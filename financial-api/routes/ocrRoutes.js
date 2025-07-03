@@ -1,0 +1,548 @@
+const express = require('express');
+const router = express.Router();
+const multer = require('multer');
+const db = require('../db');
+const xlsx = require('xlsx');
+const fs = require('fs');
+const path = require('path');
+const axios = require('axios');
+const FormData = require('form-data');
+const morgan = require('morgan');
+const verifyToken = require('../verifyToken');
+// Logging middleware
+router.use(morgan('dev'));
+function convertToDate(d) {
+  const [day, month, year] = d.split('/');
+  return `${year}-${month}-${day}`;
+}
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, 'uploads/'),
+  filename: (req, file, cb) => {
+    const timestamp = Date.now();
+    const sanitizedOriginalName = file.originalname.replace(/[^a-zA-Z0-9.\-_]/g, '_');
+    cb(null, `${timestamp}-${sanitizedOriginalName}`);
+  }
+});
+const fileFilter = (req, file, cb) => {
+  const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
+  if (allowedTypes.includes(file.mimetype)) cb(null, true);
+  else cb(new Error('Invalid file type'));
+};
+const upload = multer({ storage, fileFilter });
+
+// Upload OCR files
+router.post('/upload', upload.array('files'), async (req, res) => {
+  try {
+    const results = [];
+    const documentType = req.body.documentType;
+    if (!documentType) {
+      return res.status(400).json({ error: 'Missing documentType' });
+    }
+
+    for (const file of req.files) {
+      let response;
+      const form = new FormData();
+      form.append('file', fs.createReadStream(file.path));
+
+      if (documentType === 'invoice') {
+        // OCR ใบแจ้งหนี้ (ระบบเดิม)
+        form.append('return_image', 'false');
+        form.append('return_ocr', 'false');
+
+        response = await axios.post('https://api.iapp.co.th/ocr/v3/receipt/file', form, {
+          headers: {
+            ...form.getHeaders(),
+            apikey: process.env.IAPP_API_KEY
+          }
+        });
+
+        const processed = response.data.processed;
+        const [invoiceResult] = await db.promise().query(
+          `INSERT INTO ocr_invoices (
+            invoice_type, invoice_book, invoice_id, invoice_date, purchase_order_id,
+            issuer_name, issuer_address, issuer_tax_id, issuer_phone,
+            customer_name, customer_address, customer_tax_id, customer_phone,
+            total_cost, discount, total_cost_after_discount, vat, grand_total
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            processed.invoiceType,
+            processed.invoiceBook,
+            processed.invoiceID,
+            processed.invoiceDate,
+            processed.purchaseOrderID || null,
+            processed.issuerName,
+            processed.issuerAddress || null,
+            processed.issuerTaxID,
+            processed.issuerPhone || null,
+            processed.customerName || null,
+            processed.customerAddress || null,
+            processed.customerTaxID || null,
+            processed.customerPhone || null,
+            processed.totalCost,
+            processed.discount,
+            processed.totalCostAfterDiscount,
+            processed.vat,
+            processed.grandTotal
+          ]
+        );
+
+        const insertedInvoiceId = invoiceResult.insertId;
+
+        if (Array.isArray(processed.items)) {
+          for (const item of processed.items) {
+            await db.promise().query(
+              `INSERT INTO ocr_invoice_items (
+                invoice_id, item_no, item_code, item_name, item_unit, item_unit_cost, item_total_cost
+              ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              [
+                insertedInvoiceId,
+                item.itemNo,
+                item.itemCode || null,
+                item.itemName,
+                item.itemUnit,
+                item.itemUnitCost,
+                item.itemTotalCost
+              ]
+            );
+          }
+        }
+
+        results.push({ filename: file.originalname, result: processed });
+
+      } else if (documentType === 'tax_cert') {
+        form.append('return_image', 'false');
+        form.append('return_ocr', 'false');
+
+        response = await axios.post('https://api.iapp.co.th/ocr/v3/tax-deduction-certificate-prd/file', form, {
+          headers: {
+            ...form.getHeaders(),
+            apikey: process.env.IAPP_API_KEY
+          }
+        });
+        console.log('📦 OCR RAW Response for PDF:', JSON.stringify(response.data, null, 2));
+
+        const d = Array.isArray(response.data) ? response.data[0]?.processed : response.data?.processed;
+
+        if (!d || typeof d !== 'object' || !d.documentNumber) {
+          results.push({ filename: file.originalname, error: 'Missing processed data' });
+          fs.unlinkSync(file.path);
+          continue;
+        }
+
+
+
+        try {
+
+          const normalizedJsonRaw = Array.isArray(response.data) && response.data.length === 1
+            ? response.data[0]
+            : response.data;
+          // 1. Insert ตารางหลัก
+          const [mainResult] = await db.promise().query(
+            `INSERT INTO ocrtaxcert (
+    filename, document_type, document_form, book_number, document_number,
+    tax_deductor_name, tax_deductor_tax_id, tax_deductor_address,
+    taxpayer_name, taxpayer_tax_id, taxpayer_address,
+    payment_types,
+    total_amount, total_tax,
+    social_security_amount, social_security_year,
+    tax_payer_method, jsonraw
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              file.originalname,
+              d.documentType || '',
+              d.documentForm || '',
+              d.bookNumber || '',
+              d.documentNumber || '',
+              d.taxDeductor?.name || '',
+              d.taxDeductor?.taxId || '',
+              d.taxDeductor?.address || '',
+              d.taxpayer?.name || '',
+              d.taxpayer?.taxId || '',
+              d.taxpayer?.address || '',
+              JSON.stringify(d.paymentTypes || []),
+              d.totalAmount || 0,
+              d.totalTax || 0,
+              d.socialSecurity?.amount || 0,
+              d.socialSecurity?.year !== undefined && d.socialSecurity?.year !== ''
+                ? d.socialSecurity.year
+                : null,
+              d.taxPayerMethod || '',
+              JSON.stringify(normalizedJsonRaw)
+            ]
+          );
+
+
+
+
+
+          const taxCertId = mainResult.insertId;
+
+          // 2. Insert ตารางลูก
+          if (Array.isArray(d.paymentTypes)) {
+            for (const p of d.paymentTypes) {
+              if (!p.paymentDate) continue;
+              await db.promise().query(
+                `INSERT INTO ocrtaxcert_payments (
+        tax_cert_id, payment_date, amount, withholding_tax
+      ) VALUES (?, ?, ?, ?)`,
+                [
+                  taxCertId,
+                  convertToDate(p.paymentDate),
+                  p.amount || 0,
+                  p.withholdingTax || 0
+                ]
+              );
+            }
+          }
+
+
+          results.push({ filename: file.originalname, status: 'inserted', result: response.data });
+          // res.json({ success: true, results });
+        } catch (err) {
+          console.error(`DB insert failed for ${file.originalname}:`, err);
+          results.push({ filename: file.originalname, error: 'DB insert failed' });
+        }
+
+        fs.unlinkSync(file.path);
+      }
+      else if (documentType === 'thai_doc') {
+        const form = new FormData();
+        form.append('file', fs.createReadStream(file.path));
+
+        try {
+          const response = await axios.post(
+            'https://api.iapp.co.th/document-ocr/ocr',
+            form,
+            {
+              headers: {
+                apikey: process.env.IAPP_API_KEY,
+                ...form.getHeaders()
+              },
+              maxBodyLength: Infinity
+            }
+          );
+
+          const resultData = response.data;
+
+          // ✅ บันทึกลง MySQL
+          await db.promise().query(
+            `INSERT INTO ocr_documents (document_type, filename, content, created_at)
+       VALUES (?, ?, ?, NOW())`,
+            [
+              'iapp_doc',
+              file.originalname,
+              JSON.stringify(resultData)
+            ]
+          );
+
+          results.push({
+            filename: file.originalname,
+            status: 'inserted',
+            result: resultData
+          });
+        } catch (err) {
+          console.error('📛 OCR (iapp_doc) failed for', file.originalname, err);
+          results.push({
+            filename: file.originalname,
+            error: 'OCR failed'
+          });
+        }
+
+        fs.unlinkSync(file.path); // ลบไฟล์ออกหลัง OCR เสร็จ
+      }
+      else if (documentType === 'thai_credit') {
+        form.append('return_image', 'false');
+        form.append('return_ocr', 'false');
+
+        response = await axios.post('https://api.iapp.co.th/ocr/v3/creditcard-statement/file', form, {
+          headers: {
+            ...form.getHeaders(),
+            apikey: process.env.IAPP_API_KEY
+          }
+        });
+
+        const processed = response.data?.processed;
+        const jsonraw = response.data;
+
+        if (!processed || typeof processed !== 'object') {
+          results.push({ filename: file.originalname, error: 'Missing processed data' });
+          fs.unlinkSync(file.path);
+          return;
+        }
+
+        const [mainResult] = await db.promise().query(
+          `INSERT INTO ocr_credit_docs (
+      filename, card_holder_name, card_number, bank_name, bank_address, bank_tax_id, bank_phone,
+      statement_type, statement_date, due_date, closing_date,
+      credit_limit, new_balance_payment, minimum_payment_due, interest_rate, payment_account_no,
+      previous_balance, this_period_balance, total_payments, total_interest_charges,
+      reward_points, reward_earned, reward_bonus, reward_redeemed, reward_outstanding,
+      barcode_no, jsonraw
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, STR_TO_DATE(?, '%d/%m/%Y'), STR_TO_DATE(?, '%d/%m/%Y'), STR_TO_DATE(?, '%d/%m/%Y'),
+              ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            file.originalname,
+            processed.cardHolderName,
+            processed.cardNumber,
+            processed.bankName,
+            processed.bankAddress,
+            processed.bankTaxID,
+            processed.bankPhone,
+            processed.statementType,
+            processed.statementDate,
+            processed.dueDate,
+            processed.closingDate,
+            processed.creditLimit,
+            processed.newBalancePayment,
+            processed.minimumPaymentDue,
+            processed.interestRate,
+            processed.paymentByDebitAccountNo,
+            processed.previousBalance,
+            processed.thisPeriodBalance,
+            processed.totalPayments,
+            processed.totalInterestCharges,
+            processed.reward?.rewardAccumulatedPoints || 0,
+            processed.reward?.rewardPointsEarned || 0,
+            processed.reward?.bonusPointsEarned || 0,
+            processed.reward?.pointsRedeemed || 0,
+            processed.reward?.pointsOutstanding || 0,
+            processed.paymentBarcodeNo,
+            JSON.stringify(jsonraw)
+          ]
+        );
+
+        const creditDocId = mainResult.insertId;
+
+        // transactions
+        if (Array.isArray(processed.transactions)) {
+          for (const t of processed.transactions) {
+            await db.promise().query(
+              `INSERT INTO ocr_credit_transactions (
+          credit_doc_id, transaction_date, posting_date, description, foreign_amount, foreign_currency_code, amount_thb
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              [
+                creditDocId,
+                t.transactionDate,
+                t.postingDate,
+                t.description,
+                t.foreignAmount,
+                t.foreignCurrencyCode,
+                t.amountTHB
+              ]
+            );
+          }
+        }
+
+        // payments / adjustments
+        if (Array.isArray(processed.payments_adjustment_others)) {
+          for (const p of processed.payments_adjustment_others) {
+            await db.promise().query(
+              `INSERT INTO ocr_credit_payments (
+          credit_doc_id, transaction_date, posting_date, description, foreign_amount, foreign_currency_code, amount_thb
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              [
+                creditDocId,
+                p.transactionDate,
+                p.postingDate,
+                p.description,
+                p.foreignAmount,
+                p.foreignCurrencyCode,
+                p.amountTHB
+              ]
+            );
+          }
+        }
+
+        results.push({
+          filename: file.originalname,
+          status: 'inserted',
+          result: processed
+        });
+
+        fs.unlinkSync(file.path);
+      }
+
+
+
+    }
+    console.log('🧾 OCR Results:', results);
+
+    res.json({ success: true, results });
+
+  } catch (error) {
+    console.error('OCR error:', error);
+    res.status(500).json({ success: false, error: 'OCR processing failed' });
+  }
+
+});
+
+
+// Fetch OCR Results with optional filters
+router.get('/', async (req, res) => {
+  try {
+    const { startDate, endDate, q, documentType } = req.query;
+    const conditions = [];
+    const values = [];
+
+    if (startDate) {
+      conditions.push('invoice_date >= ?');
+      values.push(startDate);
+    }
+    if (endDate) {
+      conditions.push('invoice_date <= ?');
+      values.push(endDate);
+    }
+    if (q) {
+      conditions.push(`(
+        invoice_id LIKE ? OR
+        issuer_name LIKE ? OR
+        customer_name LIKE ? OR
+        issuer_tax_id LIKE ? OR
+        customer_tax_id LIKE ?
+      )`);
+      for (let i = 0; i < 5; i++) values.push(`%${q}%`);
+    }
+
+    if (documentType) {
+      conditions.push('invoice_type = ?');
+      values.push(documentType);
+    }
+
+    const whereClause = conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
+    const [rows] = await db.promise().query(
+      `SELECT * FROM ocr_invoices ${whereClause} ORDER BY invoice_date DESC`,
+      values
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to fetch OCR results' });
+  }
+});
+
+// Fetch items by invoice ID
+router.get('/:id/items', async (req, res) => {
+  try {
+    const [rows] = await db.promise().query('SELECT * FROM ocr_invoice_items WHERE invoice_id = ?', [req.params.id]);
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to fetch invoice items' });
+  }
+});
+
+// Delete invoice and its items
+router.delete('/:id', async (req, res) => {
+  try {
+    await db.promise().query('DELETE FROM ocr_invoice_items WHERE invoice_id = ?', [req.params.id]);
+    const [result] = await db.promise().query('DELETE FROM ocr_invoices WHERE id = ?', [req.params.id]);
+    res.json({ success: result.affectedRows > 0 });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Failed to delete invoice' });
+  }
+});
+
+// Update invoice info
+router.put('/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const fields = {
+      invoice_type: req.body.invoice_type,
+      invoice_book: req.body.invoice_book,
+      invoice_id: req.body.invoice_id,
+      invoice_date: req.body.invoice_date,
+      purchase_order_id: req.body.purchase_order_id,
+      issuer_name: req.body.issuer_name,
+      issuer_address: req.body.issuer_address,
+      issuer_tax_id: req.body.issuer_tax_id,
+      issuer_phone: req.body.issuer_phone,
+      customer_name: req.body.customer_name,
+      customer_address: req.body.customer_address,
+      customer_tax_id: req.body.customer_tax_id,
+      customer_phone: req.body.customer_phone,
+      total_cost: req.body.total_cost,
+      discount: req.body.discount,
+      total_cost_after_discount: req.body.total_cost_after_discount,
+      vat: req.body.vat,
+      grand_total: req.body.grand_total
+    };
+
+    await db.promise().query('UPDATE ocr_invoices SET ? WHERE id = ?', [fields, id]);
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Failed to update invoice:', error);
+    res.status(500).json({ error: 'Update failed' });
+  }
+});
+
+
+// Export selected invoices with items
+router.post('/export-selected', async (req, res) => {
+  try {
+    const { ids } = req.body;
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ error: 'No IDs provided for export' });
+    }
+
+    const placeholders = ids.map(() => '?').join(',');
+    const [invoices] = await db.promise().query(`SELECT * FROM ocr_invoices WHERE id IN (${placeholders}) ORDER BY invoice_date DESC`, ids);
+    const [items] = await db.promise().query(`SELECT * FROM ocr_invoice_items WHERE invoice_id IN (${placeholders}) ORDER BY invoice_id, item_no`, ids);
+
+    const wb = xlsx.utils.book_new();
+    const invoiceSheet = xlsx.utils.json_to_sheet(invoices);
+
+    const totalGrand = invoices.reduce((sum, r) => sum + (parseFloat(r.grand_total) || 0), 0);
+    const totalVat = invoices.reduce((sum, r) => sum + (parseFloat(r.vat) || 0), 0);
+    const totalDiscount = invoices.reduce((sum, r) => sum + (parseFloat(r.discount) || 0), 0);
+    const summary = [{}, {
+      'ชื่อลูกค้า': 'รวมทั้งหมด',
+      'ส่วนลด': totalDiscount.toFixed(2),
+      'ภาษีมูลค่าเพิ่ม': totalVat.toFixed(2),
+      'จำนวนเงินรวมทั้งสิ้น': totalGrand.toFixed(2)
+    }];
+    xlsx.utils.sheet_add_json(invoiceSheet, summary, { skipHeader: true, origin: -1 });
+    xlsx.utils.book_append_sheet(wb, invoiceSheet, 'Invoices');
+
+    const itemSheet = xlsx.utils.json_to_sheet(items.map(i => ({
+      InvoiceID: i.invoice_id,
+      ItemNo: i.item_no,
+      ItemName: i.item_name,
+      Unit: i.item_unit,
+      UnitCost: i.item_unit_cost,
+      TotalCost: i.item_total_cost
+    })));
+    xlsx.utils.book_append_sheet(wb, itemSheet, 'Invoice_Items');
+
+    const filename = path.join(__dirname, '../ocr_results_selected.xlsx');
+    xlsx.writeFile(wb, filename);
+    res.download(filename, 'ocr_results_selected.xlsx', () => fs.unlinkSync(filename));
+  } catch (error) {
+    console.error('Export with items failed:', error);
+    res.status(500).json({ error: 'Export failed' });
+  }
+});
+
+router.put('/items/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const fields = {
+      item_name: req.body.item_name,
+      item_unit: req.body.item_unit,
+      item_unit_cost: req.body.item_unit_cost,
+      item_total_cost: req.body.item_total_cost
+    };
+
+    await db.promise().query('UPDATE ocr_invoice_items SET ? WHERE id = ?', [fields, id]);
+    res.json({ success: true });
+  } catch (err) {
+    console.error('❌ Update item failed:', err);
+    res.status(500).json({ error: 'Update failed' });
+  }
+});
+
+
+module.exports = router;

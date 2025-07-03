@@ -1,0 +1,47 @@
+services:
+  mysql:
+    image: mysql:5.7
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: 2314
+      MYSQL_DATABASE: officedatabase
+      MYSQL_USER: admin
+      MYSQL_PASSWORD: 2314
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    restart: always
+    ports:
+      - "8080:80"
+    environment:
+      PMA_HOST: mysql
+      MYSQL_ROOT_PASSWORD: 2314
+
+  backend:
+    build: ./financial-api
+    ports:
+      - "3000:3000"
+    env_file:
+      - ./financial-api/.env
+    volumes:
+      - ./financial-api:/app          # ✅ bind mount code
+      - /app/node_modules             # ✅ ซ่อน node_modules ของ host
+    command: npm run dev              # ✅ ใช้ nodemon แบบ hot reload
+    depends_on:
+      - mysql
+
+  frontend:
+    build: ./Frontend
+    ports:
+      - "3001:80"
+    env_file:
+      - ./Frontend/.env
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:

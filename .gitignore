@@ -1,0 +1,18 @@
+# Node modules
+**/node_modules/
+
+# Env
+**/.env
+
+# Build files
+**/build/
+**/dist/
+
+# Uploads, logs
+**/uploads/
+*.log
+
+# Output data
+*.json
+!package.json
+!package-lock.json

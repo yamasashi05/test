@@ -1,0 +1,821 @@
+.dashboard-container {
+  max-width: 1200px;
+  margin: auto;
+  padding: 24px;
+  font-family: 'Prompt', sans-serif;
+  background-color: #ffffff;
+}
+
+input[type="text"] {
+  padding: 8px;
+  width: 300px;
+  margin-bottom: 20px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  transition: box-shadow 0.3s;
+}
+
+input[type="text"]:focus {
+  box-shadow: 0 0 6px rgba(0, 123, 255, 0.5);
+  outline: none;
+}
+
+.modal .button-group {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  padding: 16px 0 0;
+  border-top: 1px solid #eee;
+}
+
+.button-group {
+  margin-bottom: 24px;
+}
+
+.button-group button {
+  margin-right: 10px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 4px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.3s, transform 0.2s, box-shadow 0.3s;
+}
+
+.button-group button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.btn-danger {
+  background-color: #dc3545;
+  color: white;
+  margin-left: 8px;
+}
+
+.btn-danger:hover {
+  background-color: #c82333;
+}
+
+.btn-primary {
+  background-color: #007bff;
+  color: white;
+}
+
+.btn-secondary {
+  background-color: #6c757d;
+  color: white;
+}
+
+input[type="file"] {
+  margin-top: 8px;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  position: relative;
+  background: white;
+  border-radius: 10px;
+  padding: 16px;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  overflow: visible;
+  animation: cardBounce 0.3s ease-in-out;
+}
+
+.card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+@keyframes cardBounce {
+  0% {
+    transform: scale(0.97);
+  }
+
+  50% {
+    transform: scale(1.03);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+.card h4 {
+  margin: 0 0 6px 0;
+  font-size: 18px;
+  transition: transform 0.2s ease, color 0.3s;
+}
+
+.card:hover h4 {
+  transform: scale(1.02);
+  color: #007bff;
+}
+
+.card-status {
+  font-size: 14px;
+  margin-top: 10px;
+  opacity: 0;
+  transform: translateY(10px);
+  animation: fadeSlideUp 0.5s ease-out forwards;
+  animation-delay: 0.1s;
+}
+
+.card-footer {
+  position: absolute;
+  bottom: 8px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #666;
+  opacity: 0;
+  transform: translateY(10px);
+  animation: fadeSlideUp 0.5s ease-out forwards;
+  animation-delay: 0.2s;
+}
+
+.card-footer .due {
+  color: #444;
+}
+
+.card-footer .updated {
+  color: #999;
+  text-align: right;
+}
+
+.due-alert {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background-color: red;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 6px rgba(255, 0, 0, 0.7);
+  animation: pulse 1.5s infinite;
+  z-index: 10;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  50% {
+    transform: scale(1.2);
+    opacity: 0.8;
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
+
+
+
+@keyframes fadeInOverlay {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeOutOverlay {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+
+
+@keyframes modalZoomIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+
+
+@keyframes modalZoomOut {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+
+
+
+
+
+
+.section-box legend {
+  font-weight: bold;
+  padding: 0 6px;
+  color: #333;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  opacity: 0;
+  transform: translateY(10px);
+  animation: fadeSlideUp 0.5s ease-out forwards;
+  animation-delay: 0.1s;
+}
+
+.form-group label {
+  font-weight: 500;
+}
+
+.form-group input,
+.form-group select {
+  padding: 10px 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  transition: border-color 0.3s, box-shadow 0.3s, transform 0.2s;
+  font-size: 14px;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+  border-color: #007bff;
+  box-shadow: 0 0 5px rgba(0, 123, 255, 0.5);
+  outline: none;
+  transform: scale(1.01);
+}
+
+.status-text {
+  font-weight: bold;
+}
+
+.status-done {
+  color: #28a745;
+}
+
+.status-inprogress {
+  color: #ffc107;
+}
+
+.status-none {
+  color: #6c757d;
+}
+
+.progress-container {
+  background: #e9ecef;
+  border-radius: 10px;
+  overflow: hidden;
+  height: 10px;
+  margin-top: 8px;
+}
+
+.progress-bar {
+  height: 100%;
+  background: linear-gradient(270deg, #28a745, #60d394, #28a745);
+  background-size: 400% 100%;
+  animation: progressMove 2s linear infinite;
+  transition: width 0.6s ease-in-out;
+  border-radius: 10px;
+}
+
+@keyframes progressMove {
+  0% {
+    background-position: 100% 0;
+  }
+
+  100% {
+    background-position: 0 0;
+  }
+}
+
+.status-chip {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-left: 8px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.status-เสร็จสิ้นแล้ว {
+  background-color: #d4edda;
+  color: #155724;
+}
+
+.status-กำลังดำเนินการ {
+  background-color: #fff3cd;
+  color: #856404;
+}
+
+.status-ยังไม่มีการดำเนินงาน {
+  background-color: #f8d7da;
+  color: #721c24;
+}
+
+@media (max-width: 600px) {}
+
+
+/* ตำแหน่ง container ต้องเป็น relative ด้วย */
+.dashboard-container {
+  position: relative;
+  max-width: 1200px;
+  margin: auto;
+  padding: 24px;
+  font-family: 'Segoe UI', sans-serif;
+  background-color: #ffffff;
+}
+
+/* ที่เหลือคงไว้ตามเดิม */
+input[type="text"] {
+  padding: 8px;
+  width: 300px;
+  margin-bottom: 20px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  transition: box-shadow 0.3s;
+}
+
+/* ... (rest of your styles remain unchanged) ... */
+
+/* ArchitectUI-like Layout CSS */
+
+.dashboard-layout {
+  display: flex;
+  min-height: 100vh;
+  background-color: #f1f4f6;
+  font-family: 'Prompt', sans-serif;
+}
+
+.sidebar {
+  width: 220px;
+  background-color: #343a40;
+  color: #fff;
+  padding: 20px;
+}
+
+.main-content {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  background-color: #ffffff;
+  padding: 12px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.content-section {
+  padding: 24px;
+}
+
+.card-box {
+  background-color: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  padding: 24px;
+  margin-bottom: 24px;
+}
+
+.sidebar .logout-button {
+  background: #dc3545;
+  border: none;
+  color: white;
+  padding: 0.1px 60px;
+  border-radius: 6px;
+  font-weight: bold;
+  font-size: 14px;
+  margin-top: auto;
+  margin-bottom: 30px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+
+.sidebar .logout-button:hover {
+  background-color: #a71d2a;
+  transform: scale(1.1);
+}
+
+
+/* ตำแหน่ง container เดิมให้ใช้ร่วมกับ layout */
+.dashboard-container {
+  position: relative;
+  padding: 24px;
+}
+
+input[type="text"] {
+  padding: 8px;
+  width: 100%;
+  margin-bottom: 20px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  transition: box-shadow 0.3s;
+  box-sizing: border-box;
+}
+
+/* ... (rest of your styles remain unchanged or inherit) ... */
+/* Sidebar Expand/Collapse with Overlay and Icon Animation */
+
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100vh;
+  width: 220px;
+  background-color: #141414;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  transition: transform 0.3s ease, width 0.3s ease;
+  z-index: 1050;
+  transform: translateX(0);
+  box-shadow: 2px 0 10px rgba(0, 0, 0, 0.5);
+}
+
+.sidebar.collapsed {
+  transform: translateX(-100%);
+}
+
+.sidebar-toggle {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  z-index: 1100;
+  background: #e50914;
+  border: none;
+  color: white;
+  font-size: 22px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.sidebar-toggle:hover {
+  background: #f40612;
+}
+
+.sidebar .upload-label {
+  background-color: transparent;
+  padding: 12px 20px;
+  border-radius: 6px;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.sidebar .menu-button,
+/* .sidebar .upload-label, */
+.sidebar .menu-group {
+  background: none;
+  border: none;
+  color: white;
+  text-align: left;
+  padding: 12px 20px;
+  font-size: 15px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background 0.2s ease;
+  width: 100%;
+  white-space: nowrap;
+}
+
+.sidebar .menu-button:hover,
+.sidebar .upload-label:hover {
+  background-color: #333;
+}
+
+.sidebar .upload-label input[type="file"] {
+  display: none;
+}
+
+
+.main-content {
+  margin-left: 220px;
+  transition: margin-left 0.3s ease;
+  padding: 24px;
+}
+
+.sidebar.collapsed~.main-content {
+  margin-left: 0;
+}
+
+/* Icon support (FontAwesome or similar) */
+.sidebar i {
+  font-size: 18px;
+}
+
+/* Overlay for smaller screens */
+@media (max-width: 768px) {
+  .sidebar {
+    width: 220px;
+    transform: translateX(-100%);
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  .main-content {
+    margin-left: 0;
+  }
+}
+
+.sidebar-close {
+  background: none;
+  border: none;
+  color: white;
+  font-size: 24px;
+  align-self: flex-end;
+  cursor: pointer;
+  margin-bottom: 16px;
+}
+
+.sidebar .user-info {
+  /* text-align: center; */
+  font-size: 14px;
+  font-weight: 600;
+  color: #eb1616;
+  /* margin-bottom: 12px; */
+  /* margin-top: auto; */
+  opacity: 0.9;
+}
+
+/* === Responsive Enhancements for Sidebar & File Upload === */
+
+/* ... (existing styles above remain unchanged) ... */
+
+/* Adjust sidebar layout for small screens */
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 95vw;
+    height: 100vh;
+    transform: translateX(-100%);
+    padding: 16px;
+    z-index: 1050;
+    overflow-y: auto;
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  .sidebar .menu-button,
+  .sidebar .upload-label,
+  .sidebar .logout-button {
+    font-size: 12px;
+    padding: 12px 16px;
+  }
+
+  .sidebar .user-info {
+    font-size: 16px;
+    margin-bottom: 16px;
+    text-align: center;
+  }
+
+  .sidebar .logout-button {
+    margin-top: 16px;
+    width: 40%;
+    height: 10%;
+  }
+
+  .main-content {
+    margin-left: 0;
+    padding: 16px;
+  }
+
+  .sidebar-toggle {
+    top: 16px;
+    left: 1px;
+    padding: 8px 10px;
+    font-size: 20px;
+  }
+
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+  }
+}
+
+/* Adjust file input label for responsiveness */
+.sidebar .upload-label {
+  background-color: transparent;
+  padding: 12px 20px;
+  border-radius: 6px;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  width: 100%;
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar .upload-label:hover {
+  background-color: #333;
+}
+
+.custom-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 1055;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  overflow: auto;
+  /* ✅ สำคัญ */
+}
+
+.custom-modal {
+  background: white;
+  padding: 2rem;
+  border-radius: 10px;
+  width: 100%;
+  max-width: 800px;
+  max-height: 90vh;
+  /* ✅ จำกัดความสูงไม่เกินจอ */
+  overflow-y: auto;
+  /* ✅ ให้ scroll ได้ */
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+
+/* @keyframes slideUpFade {
+  from {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.notification-card {
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+  padding: 12px 16px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+  animation: slideUpFade 0.5s ease-in-out;
+  font-size: 14px;
+  line-height: 1.4;
+} */
+.toast-custom {
+  animation: fadeIn 0.5s ease forwards;
+  opacity: 0;
+}
+
+.toast-custom.fade-out {
+  animation: fadeOut 0.5s ease forwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeOut {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.custom-toast-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-end;
+  pointer-events: none;
+  /* ป้องกันบังคลิก */
+}
+
+.custom-toast-container>* {
+  pointer-events: auto;
+  /* ให้ toast แต่ละอันคลิกได้ */
+}
+
+.toast-custom {
+  background: white;
+  color: #333;
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+  min-width: 320px;
+  padding: 16px;
+  transition: transform 0.4s ease, opacity 0.4s ease;
+}
+
+.fade-in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.fade-out {
+  opacity: 0;
+  transform: translateY(20px);
+}
+.dashboard-container {
+  background-color: #f5f5f5; /* หรือ #f8f9fa ก็ได้ */
+  min-height: 100vh;
+  padding: 20px;
+}
+
+.menu-button.active {
+  font-weight: bold;
+  background-color: #e0f0ff;
+}

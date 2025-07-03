@@ -1,0 +1,29 @@
+.output-file-container {
+  margin: 0.5rem 0;
+  animation: fadeIn 0.4s ease-in;
+}
+
+.output-file-label {
+  font-weight: bold;
+  margin-bottom: 0.25rem;
+}
+
+.download-button {
+  display: inline-block;
+  padding: 6px 14px;
+  background-color: #f10606;
+  color: white;
+  text-decoration: none;
+  border-radius: 5px;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.download-button:hover {
+  background-color: #357ab8;
+  transform: scale(1.05);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}

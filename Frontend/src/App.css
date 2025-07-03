@@ -1,0 +1,104 @@
+.App {
+  text-align: center;
+  background-color: black;
+}
+
+.App-logo {
+  height: 40vmin;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .App-logo {
+    animation: App-logo-spin infinite 20s linear;
+  }
+}
+
+* {
+  font-family: 'Prompt', sans-serif !important;
+}
+
+
+.App-header {
+  background-color: #282c34;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(10px + 2vmin);
+  color: white;
+}
+
+.App-link {
+  color: #61dafb;
+}
+
+@keyframes App-logo-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.modal-dialog-centered {
+  display: flex !important;
+  align-items: center !important;
+  min-height: calc(100vh - 1rem);
+}
+
+:root {
+  --bs-font-sans-serif: 'Prompt', sans-serif;
+}
+
+body {
+  font-family: var(--bs-font-sans-serif);
+  background-color: #f5f5f5;
+
+}
+.bubble {
+  border-radius: 16px;
+  padding: 0.6rem 1rem;
+  display: inline-block;
+  position: relative;
+  max-width: 80%;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.bubble-out {
+  background-color: #d1f0ff;
+  border-top-right-radius: 4px;
+}
+
+.bubble-incoming {
+  background-color: #f0f0f0;
+  border-top-left-radius: 4px;
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  100% { transform: rotate(360deg); }
+}
+body.dark-mode {
+  background-color: #121212 !important;
+  color: #f1f1f1 !important;
+}
+
+body.dark-mode .modal-content {
+  background-color: #1e1e1e !important;
+  color: white;
+}
+
+body.dark-mode .bg-light {
+  background-color: #2c2c2c !important;
+  color: white;
+}
+
+body.dark-mode .text-primary {
+  color: #ffc107 !important;
+}
