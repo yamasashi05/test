@@ -6,6 +6,7 @@ const morgan = require('morgan');
 const jwt = require('jsonwebtoken');
 const http = require('http');
 const { Server } = require('socket.io');
+const fs = require('fs');
 
 dotenv.config();
 
@@ -28,6 +29,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // JWT middleware
+// JWT Middleware (ก่อน route ทุกอัน)
 app.use((req, res, next) => {
   const authHeader = req.headers['authorization'];
   if (authHeader?.startsWith('Bearer ')) {
@@ -37,15 +39,55 @@ app.use((req, res, next) => {
     } catch (err) {
       req.user = { role: 'guest' };
     }
+  } else {
+    req.user = { role: 'guest' };
   }
   next();
 });
 
+// ✅ Route ที่ไม่ต้องล็อกอิน เช่น login/register
+app.use('/api/auth', require('./auth'));
+
+// 🔒 Middleware: Block guest ยกเว้น login/register
+app.use((req, res, next) => {
+  const allowedRoles = ['admin', 'head', 'member'];
+
+  // อนุญาตเฉพาะ login/register ไม่ต้องตรวจ role
+  if (req.path.startsWith('/api/auth/login') || req.path.startsWith('/api/auth/register')) {
+    return next();
+  }
+
+  // ถ้า role ไม่ถูกต้อง → Block
+  if (!req.user || !allowedRoles.includes(req.user.role)) {
+    return res.status(403).json({ error: 'Access denied: unauthorized' });
+  }
+
+  next();
+});
+
+
+
+morgan.token('thaidate', () => {
+  return new Date().toLocaleString('th-TH', {
+    timeZone: 'Asia/Bangkok'
+  });
+});
+const accessLogStream = fs.createWriteStream(path.join(__dirname, 'logs.txt'), { flags: 'a' });
+
 // Logging
 morgan.token('user', (req) => req.user?.username || 'anonymous');
 morgan.token('role', (req) => req.user?.role || 'guest');
-app.use(morgan(':remote-addr - :user [:role] ":method :url" :status :response-time ms'));
+const format = ':thaidate :remote-addr - :user [:role] ":method :url" :status :response-time ms';
 
+// 🔁 เขียน log ทั้งลงไฟล์และ console พร้อมกัน
+app.use(morgan(format, {
+  stream: {
+    write: (message) => {
+      process.stdout.write(message); // เขียนลง console
+      accessLogStream.write(message); // เขียนลงไฟล์ logs.txt
+    }
+  }
+}));
 // Routes
 const ocrRoutes = require('./routes/ocrRoutes');
 const financialRoutes = require('./routes/financialRoutes');
@@ -81,7 +123,21 @@ const matchInvoiceRoute = require('./routes/match-invoice');
 const reconcileUobRoute = require('./routes/paymentReconcile');
 const paymentReceiptsRoute = require('./routes/payment-receipts');
 const chartOfAccountsRoute = require('./routes/chart-of-accouts');
+const meRoute = require('./routes/me');
+const logsRoute = require('./routes/logs');
+const smeCompanyDetail = require('./routes/sme_company_detail');
+const taskRoutes = require('./routes/tasksme');
+const profileRoutes = require('./routes/profile');
+const quotationsRoute = require('./routes/quotations');
 
+app.use('/api', require('./routes/quotation_items'));
+app.use('/api/quotations', quotationsRoute);
+app.use('/api/profile', profileRoutes);
+app.use('/api/tasksme', taskRoutes);
+app.use('/api/team-users', require('./routes/team_users'));
+app.use('/api/sme_company', smeCompanyDetail);
+app.use('/api/logs', logsRoute);
+app.use('/api/me', meRoute);
 app.use('/api/chart-of-accounts', chartOfAccountsRoute);
 app.use('/api/sme_company', require('./routes/sme_company'));
 app.use('/api/usersdashboard', require('./routes/usersdashboard'));

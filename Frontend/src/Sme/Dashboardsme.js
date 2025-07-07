@@ -106,8 +106,10 @@ function DashboardTeamManager() {
   };
 
   return (
+    <>
+      <NavbarWithSidebar  />
     <Container className="py-4">
-      <NavbarWithSidebar user={{ username: 'Admin' }} onLogout={() => localStorage.removeItem('token')} onLanguageToggle={() => {}} language="th" />
+      <p></p>
       <Row className="mb-3">
         <Col><h4>🧑‍🤝‍🧑 จัดการทีม</h4></Col>
         <Col className="text-end">
@@ -250,8 +252,8 @@ function DashboardTeamManager() {
         </Modal.Footer>
       </Modal>
       <CRUDSMECompany />
-    <ChartOfAccounts />
-    </Container>
+      <ChartOfAccounts />
+    </Container></>
   );
 }
 

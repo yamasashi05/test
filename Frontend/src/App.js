@@ -24,6 +24,15 @@ import UploadPreviewExcel from './Components/UploadPreviewExcel';
 // import Sidebar from './Components/Sidebar';
 import './index.css'; // หรือ App.css ที่มี dark-mode styles
 import Dashboardsme from './Sme/Dashboardsme';
+import LogViewer from './Sme/LogViewer'; // Assuming you have a LogViewer component  
+import CompanyDashboard from './Sme/CompanyDashboard'; // Assuming you have a CompanyDashboard component
+import TeamUsers from './Sme/TeamUsers'; // Assuming you have a TeamUsers component
+import QuotationPage from './pages/sales/QuotationPage';
+
+// import InvoicePage from './pages/sales/InvoicePage';
+// import ReceiptPage from './pages/sales/ReceiptPage';
+// import CreditNotePage from './pages/sales/CreditNotePage';
+// import CustomerPage from './pages/sales/CustomerPage';
 
 function App() {
   const token = localStorage.getItem('token');
@@ -76,6 +85,10 @@ function App() {
           element={token ? <ComparePage /> : <Navigate to="/login" />}
         />
         <Route
+          path="/team-management"
+          element={token ? <TeamUsers /> : <Navigate to="/login" />}
+        />
+        <Route
           path="/adminpage"
           element={token ? <AdminUserPage /> : <Navigate to="/login" />}
         />
@@ -86,6 +99,10 @@ function App() {
         <Route
           path="/credit"
           element={token ? <OcrCreditTransactionsPage /> : <Navigate to="/login" />}
+        />
+        <Route
+          path="/logsviewer"
+          element={token ? <LogViewer /> : <Navigate to="/login" />}
         />
         <Route
           path="/adminchat"
@@ -103,6 +120,30 @@ function App() {
           path="/dashboardformonth"
           element={token ? <DashboardForMonth /> : <Navigate to="/login" />}
         />
+        <Route
+          path="/:id/sme-dashboard" element={<CompanyDashboard />}
+        />
+        {/* Sales Pages */}
+        <Route
+          path="/:companyId/sales/quotations"
+          element={token ? <QuotationPage /> : <Navigate to="/login" />}
+        />
+        {/* <Route
+          path="/:id/sales/invoices"
+          element={token ? <InvoicePage /> : <Navigate to="/login" />}
+        />
+        <Route
+          path="/:id/sales/receipts"
+          element={token ? <ReceiptPage /> : <Navigate to="/login" />}
+        />
+        <Route
+          path="/:id/sales/credit-notes"
+          element={token ? <CreditNotePage /> : <Navigate to="/login" />}
+        />
+        <Route
+          path="/:id/sales/customers"
+          element={token ? <CustomerPage /> : <Navigate to="/login" />}
+        /> */}
         <Route path="/ocr-results-doc" element={token ? <OcrResultDocs /> : <Navigate to="/login" />} />
         <Route path="/" element={<Navigate to="/dashboard/2024" />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
