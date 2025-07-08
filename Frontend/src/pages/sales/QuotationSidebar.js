@@ -42,6 +42,36 @@ function QuotationSidebar({ show, onHide, mode = 'create', quotationData = null,
       Swal.fire('❌ เกิดข้อผิดพลาด', 'ไม่สามารถบันทึกใบเสนอราคาได้', 'error');
     }
   };
+  const handleUpdate = async (formData) => {
+    if (!quotationData?.id) return;
+    try {
+      const payload = {
+        ...formData,
+        company_id: quotationData.company_id, // หรือใช้ companyId ก็ได้ถ้าเหมือนกัน
+        team_id: quotationData.team_id,
+        vat: formData.vat || 0,
+        invoice_ref: formData.invoice_ref || '',
+        sales_channel: formData.sales_channel || '',
+        sales_person: formData.sales_person || '',
+        withholding_percent:
+          formData.wht_mode === 'percent' ? parseFloat(formData.wht_value || 0) : 0,
+        withholding_amount:
+          formData.wht_mode === 'amount' ? parseFloat(formData.wht_value || 0) : 0,
+      };
+
+      await axios.put(
+        `${process.env.REACT_APP_API_URL}/api/quotations/${quotationData.id}`,
+        payload,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      Swal.fire('✅ แก้ไขสำเร็จ', `แก้ไขใบเสนอราคาเรียบร้อย`, 'success');
+      onHide(); // ปิด Sidebar
+    } catch (err) {
+      console.error('❌ PUT error', err);
+      Swal.fire('❌ เกิดข้อผิดพลาด', 'ไม่สามารถแก้ไขใบเสนอราคาได้', 'error');
+    }
+  };
 
   return (
     <Offcanvas show={show} onHide={onHide} placement="end" scroll backdrop={false} style={{ width: '800px' }}>
@@ -65,8 +95,13 @@ function QuotationSidebar({ show, onHide, mode = 'create', quotationData = null,
             <QuotationForm onSubmit={handleCreate} onClose={onHide} />
           )}
           {activeTab === 'edit' && quotationData && (
-            <QuotationForm defaultData={quotationData} onSubmit={data => console.log('Edit:', data)} />
+            <QuotationForm
+              defaultData={quotationData}
+              onSubmit={handleUpdate}
+              onClose={onHide}
+            />
           )}
+
           {activeTab === 'send' && quotationData && (
             <div><h5>📤 ส่งใบเสนอราคา</h5><p>อยู่ระหว่างพัฒนา</p></div>
           )}

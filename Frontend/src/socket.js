@@ -5,7 +5,9 @@ const socket = io(process.env.REACT_APP_API_URL, {
   auth: {
     token: localStorage.getItem('token'), // หาก backend ใช้ auth
   },
-  withCredentials: true
+  withCredentials: true,
+  autoConnect: true,
+ 
 
 });
 

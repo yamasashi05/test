@@ -1,17 +1,17 @@
-// ✅ QuotationPage.js (Frontend React) with Socket.io + Toast + SweetAlert + Full Feature
+// ✅ QuotationPage.js (Frontend React) with Optimistic Update for socket.io
 
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Table, Container, Row, Col, Form, Button, Pagination, Spinner } from 'react-bootstrap';
-import * as XLSX from 'xlsx';
 import Swal from 'sweetalert2';
 import { useParams } from 'react-router-dom';
-import { io } from 'socket.io-client';
+import toast from 'react-hot-toast';
+import * as XLSX from 'xlsx';
 import QuotationSidebar from './QuotationSidebar';
 import NavbarWithSidebar from '../../Sme/NavbarWithSidebar';
-import toast from 'react-hot-toast';
-
-const socket = io(process.env.REACT_APP_SOCKET_URL);
+import QuotationChart from './QuotationChart';
+import ExportModal from './ExportModal';
+import socket from '../../socket';
 
 function QuotationPage() {
   const { companyId } = useParams();
@@ -29,6 +29,9 @@ function QuotationPage() {
   const rowsPerPage = 10;
   const [showSidebar, setShowSidebar] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [showModal, setShowModal] = useState(false);
+  const [editData, setEditData] = useState(null);
+  const team_id = user?.team_id || '';
 
   useEffect(() => {
     if (!token) {
@@ -36,6 +39,17 @@ function QuotationPage() {
         window.location.href = '/login';
       });
     }
+  }, []);
+
+  useEffect(() => {
+    socket.on('connect', () => console.log('📡 Connected'));
+    socket.on('disconnect', () => console.log('⚠️ Disconnected'));
+    socket.io.on('reconnect', () => console.log('📡 Reconnected'));
+    return () => {
+      socket.off('connect');
+      socket.off('disconnect');
+      socket.io.off('reconnect');
+    };
   }, []);
 
   useEffect(() => {
@@ -84,25 +98,85 @@ function QuotationPage() {
 
   const handleToggleStatus = async (id, currentStatus) => {
     const newStatus = currentStatus === 'approved' ? 'draft' : 'approved';
+    const statusText = newStatus === 'approved' ? 'อนุมัติ (Approve)' : 'กลับเป็นฉบับร่าง (Draft)';
+
+    const result = await Swal.fire({
+      title: 'ยืนยันการเปลี่ยนสถานะ?',
+      text: `คุณต้องการเปลี่ยนสถานะเป็น "${statusText}" หรือไม่`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'ใช่, เปลี่ยนสถานะ',
+      cancelButtonText: 'ยกเลิก',
+    });
+
+    if (!result.isConfirmed) return;
+
     try {
-      await axios.put(`${process.env.REACT_APP_API_URL}/api/quotations/${id}/status`, { status: newStatus }, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await axios.put(
+        `${process.env.REACT_APP_API_URL}/api/quotations/${id}/status`,
+        { status: newStatus },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      const { invoice_ref } = res.data;
 
       toast.success(`สถานะใบเสนอราคาถูกเปลี่ยนเป็น ${newStatus}`);
+
+      // ✅ อัปเดตสถานะ + เลขใบแจ้งหนี้ใน frontend
+      setQuotations((prev) =>
+        prev.map((q) =>
+          q.id === id ? { ...q, status: newStatus, invoice_ref: invoice_ref || q.invoice_ref } : q
+        )
+      );
+
       socket.emit('quotationStatusUpdated', { id, newStatus });
-      fetchQuotations();
+
     } catch (err) {
       toast.error('อัปเดตสถานะล้มเหลว');
     }
   };
 
+
+  // useEffect(() => {
+  //   socket.on('quotationStatusUpdated', ({ id, newStatus }) => {
+  //     setQuotations((prev) =>
+  //       prev.map((q) => (q.id === id ? { ...q, status: newStatus } : q))
+  //     );
+  //   });
+  //   return () => socket.off('quotationStatusUpdated');
+  // }, []);
+
   useEffect(() => {
-    socket.on('quotationStatusUpdated', () => {
-      fetchQuotations();
+    socket.on('quotationCreated', (data) => {
+      toast.success(`📄 เพิ่มใบเสนอราคาสำเร็จ: ${data.quotation_no}`);
+      setQuotations((prev) => [data, ...prev]);
     });
-    return () => socket.off('quotationStatusUpdated');
-  }, []);
+
+    socket.on('quotationUpdated', ({ id, ...rest }) => {
+      toast(`✏️ แก้ไขใบเสนอราคาสำเร็จ (ID: ${id})`);
+      setQuotations((prev) => prev.map((q) => (q.id === id ? { ...q, ...rest } : q)));
+    });
+
+    socket.on('quotationStatusUpdated', ({ id, newStatus, invoice_ref }) => {
+      setQuotations((prev) =>
+        prev.map((q) =>
+          q.id === id ? { ...q, status: newStatus, invoice_ref } : q
+        )
+      );
+    });
+
+    socket.on('quotationDeleted', ({ id }) => {
+      toast(`🗑️ ลบใบเสนอราคาสำเร็จ (ID: ${id})`);
+      setQuotations((prev) => prev.filter((q) => q.id !== id));
+    });
+
+    return () => {
+      socket.off('quotationStatusUpdated');
+      socket.off('quotationCreated');
+      socket.off('quotationUpdated');
+      socket.off('quotationDeleted');
+    };
+  }, [team_id, companyId]); // ✅ รอ team_id/company_id พร้อมก่อนค่อย bind socket 
 
   const pageCount = Math.ceil(filtered.length / rowsPerPage);
   const displayed = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
@@ -111,9 +185,7 @@ function QuotationPage() {
     <Container fluid className="mt-4">
       <NavbarWithSidebar />
       <Row className="mb-3">
-        <p></p>        <p></p>
-        <p></p>
-
+        <QuotationChart team_id={team_id} company_id={companyId} />
         <Col><Form.Control type="text" placeholder="ค้นหาลูกค้า" value={search} onChange={(e) => setSearch(e.target.value)} /></Col>
         <Col><Form.Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="">-- ทุกสถานะ --</option>
@@ -127,6 +199,8 @@ function QuotationPage() {
         <Col className="text-end">
           <Button variant="secondary" onClick={() => fetchQuotations()}>🔄 Refresh</Button>
           <Button className="ms-2" variant="primary" onClick={() => setShowSidebar(true)}>➕ สร้าง</Button>
+          <Button variant="success" disabled={selectedIds.length === 0} onClick={() => setShowModal(true)}>📤 Export ที่เลือก</Button>
+          <ExportModal show={showModal} onClose={() => setShowModal(false)} quotationIds={selectedIds} />
         </Col>
       </Row>
 
@@ -155,9 +229,28 @@ function QuotationPage() {
                     {q.status === 'approved' ? '↩ Draft' : '✅ Approve'}
                   </Button>
                 </td>
-                <td>{q.quotation_no}</td>
+                <td>
+                  <span style={{ color: 'blue', textDecoration: 'underline', cursor: 'pointer' }} onClick={async () => {
+                    try {
+                      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`, {
+                        headers: { Authorization: `Bearer ${token}` },
+                      });
+                      setEditData(res.data);
+                      setShowSidebar(true);
+                    } catch (err) {
+                      console.error(err);
+                      Swal.fire('เกิดข้อผิดพลาด', 'ไม่สามารถโหลดใบเสนอราคาได้', 'error');
+                    }
+                  }}>{q.quotation_no}</span>
+                </td>
                 <td>{new Date(q.quotation_date).toLocaleDateString('th-TH')}</td>
-                <td>{q.invoice_ref}</td>
+                <td>
+                  {q.invoice_ref ? (
+                    <span className="text-success fw-bold">{q.invoice_ref}</span>
+                  ) : (
+                    <span className="text-secondary"><i className="bi bi-clock"></i> ยังไม่ได้สร้าง</span>
+                  )}
+                </td>
                 <td>{q.customer_name}</td>
                 <td>{q.description}</td>
                 <td>{q.product_code}</td>
@@ -177,9 +270,12 @@ function QuotationPage() {
 
       <QuotationSidebar
         show={showSidebar}
-        onHide={() => setShowSidebar(false)}
-        mode="create"
-        quotationData={null}
+        onHide={() => {
+          setShowSidebar(false);
+          setEditData(null);
+        }}
+        mode={editData ? 'edit' : 'create'}
+        quotationData={editData}
         companyId={companyId}
         teamId={user?.team_id}
       />

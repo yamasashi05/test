@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db'); // ต้องเชื่อมต่อ MySQL ผ่าน db.js
+const authenticateToken = require('../middleware/authenticateToken');
 
 // GET: ดึงผังบัญชีทั้งหมด
 router.get('/', async (req, res) => {
@@ -47,6 +48,19 @@ router.delete('/:id', async (req, res) => {
     res.json({ message: 'Deleted' });
   } catch (err) {
     res.status(500).json({ error: 'Delete failed' });
+  }
+});
+
+
+router.get('/', authenticateToken, async (req, res) => {
+  try {
+    const [rows] = await db.promise().query(
+      'SELECT account_number, account_name FROM chart_of_accounts ORDER BY account_number'
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error('❌ Error fetching chart of accounts:', err);
+    res.status(500).json({ error: 'เกิดข้อผิดพลาด' });
   }
 });
 
