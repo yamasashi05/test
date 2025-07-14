@@ -35,14 +35,14 @@ async function insertQuotationWithRetry(connection, data, maxRetries = 5) {
     company_id, team_id, quotation_no, quotation_date, status,
     invoice_ref, customer_name, customer_tax_id, customer_address,
     contact_name, contact_phone, project_name, sales_channel,
-    sales_person, subtotal, discount, vat, total,
+    sales_person, subtotal, discount, vat, vat_percent, total,
     withholding_percent, withholding_amount, notes, created_by
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           data.company_id, data.team_id, quotation_no, data.quotation_date, 'draft',
           data.invoice_ref || '', data.customer_name, data.customer_tax_id || '', data.customer_address || '',
           data.contact_name || '', data.contact_phone || '', data.project_name || '', data.sales_channel || '',
-          data.sales_person || '', data.subtotal || 0, data.discount || 0, data.vat || 0, data.total || 0,
+          data.sales_person || '', data.subtotal || 0, data.discount || 0, data.vat || 0, data.vat_percent || 0, data.total || 0,
           data.withholding_percent || 0, data.withholding_amount || 0, data.notes || '',
           data.created_by
         ]
@@ -67,23 +67,51 @@ router.get('/', authenticateToken, async (req, res) => {
   if (!team_id || !company_id) {
     return res.status(400).json({ error: 'team_id and company_id are required' });
   }
+
   const offset = (parseInt(page) - 1) * parseInt(limit);
+
   try {
     const [rows] = await db.promise().query(
-      `SELECT * FROM quotations WHERE team_id = ? AND company_id = ?
-       ORDER BY created_at DESC LIMIT ? OFFSET ?`,
+      `SELECT 
+  q.*, 
+  u.username AS created_by_username,
+  qi.description, 
+  qi.product_code
+FROM quotations q
+LEFT JOIN users u ON q.created_by = u.id
+LEFT JOIN (
+  SELECT quotation_id, description, product_code
+  FROM quotation_items
+  WHERE id IN (
+    SELECT MIN(id) FROM quotation_items GROUP BY quotation_id
+  )
+) qi ON qi.quotation_id = q.id
+WHERE q.team_id = ? AND q.company_id = ?
+ORDER BY q.created_at DESC
+LIMIT ? OFFSET ?
+`,
       [team_id, company_id, parseInt(limit), offset]
     );
+    console.log('📦 quotations data:', rows);
+
+
     const [countRes] = await db.promise().query(
       `SELECT COUNT(*) as total FROM quotations WHERE team_id = ? AND company_id = ?`,
       [team_id, company_id]
     );
-    res.json({ data: rows, total: countRes[0].total, page: parseInt(page), limit: parseInt(limit) });
+
+    res.json({
+      data: rows,
+      total: countRes[0].total,
+      page: parseInt(page),
+      limit: parseInt(limit),
+    });
   } catch (err) {
     console.error('❌ GET quotations error:', err);
     res.status(500).json({ error: 'Failed to fetch quotations' });
   }
 });
+
 
 // ➕ POST: เพิ่มใบเสนอราคา
 router.post('/', authenticateToken, async (req, res) => {
@@ -91,7 +119,7 @@ router.post('/', authenticateToken, async (req, res) => {
     company_id, team_id, quotation_date,
     invoice_ref, customer_name, customer_tax_id, customer_address, // 👈 เพิ่มตรงนี้
     contact_name, contact_phone, project_name, sales_channel,
-    sales_person, subtotal, discount, vat, total,
+    sales_person, subtotal, discount, vat_percent, vat, total,
     withholding_percent, withholding_amount, notes,
     items = []
   } = req.body;
@@ -114,7 +142,7 @@ router.post('/', authenticateToken, async (req, res) => {
       company_id, team_id, quotation_date,
       invoice_ref, customer_name, customer_tax_id, customer_address,
       contact_name, contact_phone, project_name, sales_channel,
-      sales_person, subtotal, discount, vat, total,
+      sales_person, subtotal, discount, vat_percent, vat, total,
       withholding_percent, withholding_amount, notes,
       created_by
     });
@@ -255,49 +283,51 @@ router.post('/export-details', authenticateToken, async (req, res) => {
     const placeholders = ids.map(() => '?').join(','); // เพื่อใช้กับ IN (?, ?, ...)
     const [rows] = await db.promise().query(
       `
-     SELECT 
-  q.id AS quotation_id,
-  q.company_id,
-  q.team_id,
-  q.quotation_no,
-  DATE_FORMAT(DATE_ADD(q.quotation_date, INTERVAL 7 HOUR), '%d/%m/%Y') AS quotation_date
-  q.status,
-  q.invoice_ref,
-  q.customer_name,
-  q.customer_address,
-  q.customer_tax_id,
-  q.contact_name,
-  q.contact_phone,
-  q.project_name,
-  q.sales_channel,
-  q.sales_person,
-  q.subtotal,
-  q.discount,
-  q.vat,
-  q.total AS total,
-  q.withholding_percent,
-  q.withholding_amount,
-  q.notes,
-  q.created_by,
-  DATE_FORMAT(DATE_ADD(q.created_at, INTERVAL 7 HOUR), '%d/%m/%Y %H:%i:%s') AS created_at,
-  DATE_FORMAT(DATE_ADD(q.updated_at, INTERVAL 7 HOUR), '%d/%m/%Y %H:%i:%s') AS updated_at,
+   SELECT 
+    q.id AS quotation_id,
+    q.company_id,
+    q.team_id,
+    q.quotation_no,
+    DATE_FORMAT(DATE_ADD(q.quotation_date, INTERVAL 7 HOUR), '%d/%m/%Y') AS quotation_date,
+    q.status,
+    q.invoice_ref,
+    q.customer_name,
+    q.customer_address,
+    q.customer_tax_id,
+    q.contact_name,
+    q.contact_phone,
+    q.project_name,
+    q.sales_channel,
+    q.sales_person,
+    q.subtotal,
+    q.discount,
+    q.vat_percent, 
+    q.vat,
+    q.total AS total,
+    q.withholding_percent,
+    q.withholding_amount,
+    q.notes,
+    q.created_by,
+    DATE_FORMAT(DATE_ADD(q.created_at, INTERVAL 7 HOUR), '%d/%m/%Y %H:%i:%s') AS created_at,
+    DATE_FORMAT(DATE_ADD(q.updated_at, INTERVAL 7 HOUR), '%d/%m/%Y %H:%i:%s') AS updated_at,
 
-  qi.id AS item_id,
-  qi.quotation_id AS item_quotation_id,
-  qi.product_code,
-  qi.description,
-  qi.quantity,
-  qi.unit_price,
-  (qi.quantity * qi.unit_price) AS item_total
+    qi.id AS item_id,
+    qi.quotation_id AS item_quotation_id,
+    qi.product_code,
+    qi.description,
+    qi.quantity,
+    qi.unit_price,
+    (qi.quantity * qi.unit_price) AS item_total,
+    qi.remark
 
-FROM quotations q
-LEFT JOIN quotation_items qi ON q.id = qi.quotation_id
-WHERE q.id IN (${placeholders})
-ORDER BY q.id ASC
-
-    `,
+  FROM quotations q
+  LEFT JOIN quotation_items qi ON q.id = qi.quotation_id
+  WHERE q.id IN (${placeholders})
+  ORDER BY q.id ASC
+  `,
       ids
     );
+
     console.log('🟢 จำนวนแถวที่ดึงได้:', rows.length);
     console.log('🧾 ตัวอย่างแถวแรก:', rows[0]); // ดูโครงสร้าง object
     res.json(rows);
@@ -313,9 +343,14 @@ router.get('/:id', authenticateToken, async (req, res) => {
 
   try {
     const [[quotation]] = await db.promise().query(
-      'SELECT * FROM quotations WHERE id = ?',
+      `SELECT q.*, u.username AS created_by_username
+       FROM quotations q
+       JOIN users u ON q.created_by = u.id
+       WHERE q.id = ?`,
       [id]
     );
+
+    console.log('📄 GET quotation:', quotation);
 
     if (!quotation) {
       return res.status(404).json({ error: 'ไม่พบใบเสนอราคา' });
@@ -334,13 +369,14 @@ router.get('/:id', authenticateToken, async (req, res) => {
     res.status(500).json({ error: 'Failed to fetch quotation' });
   }
 });
+
 // ✏️ PUT: อัปเดตใบเสนอราคา
 router.put('/:id', authenticateToken, async (req, res) => {
   const quotationId = req.params.id;
   const {
     quotation_date, invoice_ref, customer_name, customer_tax_id, customer_address,
     contact_name, contact_phone, project_name, sales_channel,
-    sales_person, subtotal, discount, vat, total,
+    sales_person, subtotal, discount, vat_percent, vat, total,
     withholding_percent, withholding_amount, notes,
     items = []
   } = req.body;
@@ -355,13 +391,13 @@ router.put('/:id', authenticateToken, async (req, res) => {
   UPDATE quotations SET 
     quotation_date = ?, invoice_ref = ?, customer_name = ?, customer_tax_id = ?, customer_address = ?,
     contact_name = ?, contact_phone = ?, project_name = ?, sales_channel = ?,
-    sales_person = ?, subtotal = ?, discount = ?, vat = ?, total = ?,
+    sales_person = ?, subtotal = ?, discount = ?, vat_percent = ?, vat = ?, total = ?,
     withholding_percent = ?, withholding_amount = ?, notes = ?, updated_at = NOW()
   WHERE id = ?
 `, [
       quotation_date, invoice_ref, customer_name, customer_tax_id, customer_address,
       contact_name, contact_phone, project_name, sales_channel,
-      sales_person, subtotal, discount, vat, total,
+      sales_person, subtotal, discount, vat_percent, vat, total,
       withholding_percent, withholding_amount, notes, quotationId
     ]);
 
@@ -417,6 +453,7 @@ router.put('/:id/status', authenticateToken, async (req, res) => {
 
   try {
     let invoice_ref = null;
+    let approveIVBy = null;
 
     if (status === 'approved') {
       const today = new Date();
@@ -436,17 +473,29 @@ router.put('/:id/status', authenticateToken, async (req, res) => {
       } else {
         invoice_ref = `${prefix}001`;
       }
+
+      approveIVBy = req.user.id; // ✅ เก็บ user_id ของผู้อนุมัติ
     }
 
+    // 📝 SQL ที่อัปเดตสถานะ + ref + approveIVBy
     await db.promise().query(
-      `UPDATE quotations SET status = ?, invoice_ref = ?, updated_at = NOW() WHERE id = ?`,
-      [status, status === 'draft' ? null : invoice_ref, id]
+      `UPDATE quotations 
+       SET status = ?, 
+           invoice_ref = ?, 
+           approveIVBy = ?, 
+           updated_at = NOW() 
+       WHERE id = ?`,
+      [
+        status,
+        status === 'draft' ? null : invoice_ref,
+        status === 'approved' ? approveIVBy : null,
+        id
+      ]
     );
-
 
     res.json({ success: true, invoice_ref });
 
-    // ✅ Broadcast ชนิดเจาะจง (ดีกว่าใช้ quotationUpdated ธรรมดา)
+    // ✅ Emit event ไปยัง client
     const io = req.app.get('io');
     io.emit('quotationStatusUpdated', {
       id: parseInt(id),
@@ -459,6 +508,7 @@ router.put('/:id/status', authenticateToken, async (req, res) => {
     res.status(500).json({ error: 'เปลี่ยนสถานะไม่สำเร็จ' });
   }
 });
+
 
 
 

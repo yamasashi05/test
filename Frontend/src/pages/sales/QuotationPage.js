@@ -12,6 +12,7 @@ import NavbarWithSidebar from '../../Sme/NavbarWithSidebar';
 import QuotationChart from './QuotationChart';
 import ExportModal from './ExportModal';
 import socket from '../../socket';
+import { motion } from 'framer-motion';
 
 function QuotationPage() {
   const { companyId } = useParams();
@@ -267,18 +268,20 @@ function QuotationPage() {
           {i + 1}
         </Pagination.Item>
       ))}</Pagination>
+      <motion.div initial={{ opacity: 0, x: 100 }} animate={{ opacity: 1, x: 0 }}>
+        <QuotationSidebar
+          show={showSidebar}
+          onHide={() => {
+            setShowSidebar(false);
+            setEditData(null);
+          }}
+          mode={editData ? 'edit' : 'create'}
+          quotationData={editData}
+          companyId={companyId}
+          teamId={user?.team_id}
+        />
+      </motion.div>
 
-      <QuotationSidebar
-        show={showSidebar}
-        onHide={() => {
-          setShowSidebar(false);
-          setEditData(null);
-        }}
-        mode={editData ? 'edit' : 'create'}
-        quotationData={editData}
-        companyId={companyId}
-        teamId={user?.team_id}
-      />
     </Container>
   );
 }

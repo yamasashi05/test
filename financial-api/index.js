@@ -129,7 +129,11 @@ const smeCompanyDetail = require('./routes/sme_company_detail');
 const taskRoutes = require('./routes/tasksme');
 const profileRoutes = require('./routes/profile');
 const quotationsRoute = require('./routes/quotations');
+const invoiceRoutes = require('./routes/invoices');
+const receiptRoutes = require('./routes/receipts');
 
+app.use('/api/receipts', receiptRoutes);
+app.use('/api/invoices', invoiceRoutes);
 app.use('/api', require('./routes/quotation_items'));
 app.use('/api/quotations', quotationsRoute);
 app.use('/api/profile', profileRoutes);

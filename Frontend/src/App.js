@@ -28,7 +28,7 @@ import LogViewer from './Sme/LogViewer'; // Assuming you have a LogViewer compon
 import CompanyDashboard from './Sme/CompanyDashboard'; // Assuming you have a CompanyDashboard component
 import TeamUsers from './Sme/TeamUsers'; // Assuming you have a TeamUsers component
 import QuotationPage from './pages/sales/QuotationPage';
-
+import InvoicePage from './pages/sales/InvoicePage';
 // import InvoicePage from './pages/sales/InvoicePage';
 // import ReceiptPage from './pages/sales/ReceiptPage';
 // import CreditNotePage from './pages/sales/CreditNotePage';
@@ -127,6 +127,10 @@ function App() {
         <Route
           path="/:companyId/sales/quotations"
           element={token ? <QuotationPage /> : <Navigate to="/login" />}
+        />
+        <Route
+          path="/:companyId/sales/invoices"
+          element={token ? <InvoicePage /> : <Navigate to="/login" />}
         />
         {/* <Route
           path="/:id/sales/invoices"

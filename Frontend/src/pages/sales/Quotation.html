@@ -1,0 +1,163 @@
+<!-- quotation-template.html -->
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>ใบเสนอราคา</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Prompt:wght@400;600&display=swap');
+
+    body {
+      font-family: 'Prompt', sans-serif;
+      margin: 40px;
+      font-size: 14px;
+      color: #333;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .company-info {
+      font-size: 16px;
+    }
+
+    .title {
+      text-align: center;
+      font-size: 24px;
+      font-weight: bold;
+      margin: 20px 0;
+      text-decoration: underline;
+    }
+
+    .info-section {
+      margin-bottom: 20px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+    }
+
+    table, th, td {
+      border: 1px solid #aaa;
+    }
+
+    th, td {
+      padding: 8px;
+      text-align: center;
+    }
+
+    tfoot td {
+      text-align: right;
+      font-weight: bold;
+    }
+
+    .note {
+      margin-top: 30px;
+    }
+
+    .signature {
+      margin-top: 60px;
+      text-align: right;
+    }
+
+    .signature-line {
+      border-top: 1px solid #000;
+      width: 200px;
+      margin: 0 auto 10px auto;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="company-info">
+      <strong>บริษัท ตัวอย่าง จำกัด</strong><br>
+      123 ถนนสุขุมวิท กรุงเทพฯ 10110<br>
+      โทร: 02-123-4567
+    </div>
+    <div>
+      <img src="LOGO_URL_HERE" alt="Logo" height="60">
+    </div>
+  </header>
+
+  <div class="title">ใบเสนอราคา</div>
+
+  <div class="info-section">
+    <strong>เลขที่:</strong> QT2507013<br>
+    <strong>วันที่:</strong> 09/07/2568<br>
+    <strong>ชื่อลูกค้า:</strong> คุณไฟทด์<br>
+    <strong>ที่อยู่:</strong> Thailand
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ลำดับ</th>
+        <th>รายการ</th>
+        <th>รหัสสินค้า</th>
+        <th>จำนวน</th>
+        <th>หน่วยละ</th>
+        <th>รวม</th>
+      </tr>
+    </thead>
+    <tbody>
+      <!-- ตัวอย่างรายการ -->
+      <tr>
+        <td>1</td>
+        <td>บริการทำบัญชีรายเดือน</td>
+        <td>4001</td>
+        <td>1</td>
+        <td>10,000.00</td>
+        <td>10,000.00</td>
+      </tr>
+      <tr>
+        <td>2</td>
+        <td>ตรวจสอบงบการเงิน</td>
+        <td>4002</td>
+        <td>2</td>
+        <td>1,789.50</td>
+        <td>3,579.00</td>
+      </tr>
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="5">รวมก่อนภาษี</td>
+        <td>13,579.00</td>
+      </tr>
+      <tr>
+        <td colspan="5">ส่วนลด</td>
+        <td>0.00</td>
+      </tr>
+      <tr>
+        <td colspan="5">ภาษีมูลค่าเพิ่ม</td>
+        <td>0.00</td>
+      </tr>
+      <tr>
+        <td colspan="5">หัก ณ ที่จ่าย</td>
+        <td>0.00</td>
+      </tr>
+      <tr>
+        <td colspan="5"><strong>ยอดสุทธิ</strong></td>
+        <td><strong>13,579.00</strong></td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <div class="note">
+    <strong>หมายเหตุ:</strong><br>
+    กรุณาชำระเงินภายใน 15 วันนับจากวันที่ในใบเสนอราคา
+  </div>
+
+  <div class="signature">
+    ลงชื่อผู้เสนอราคา<br><br><br>
+    <div class="signature-line"></div>
+    (........................................)
+  </div>
+
+</body>
+</html>

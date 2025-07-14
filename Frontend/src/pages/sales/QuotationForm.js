@@ -17,6 +17,8 @@ function QuotationForm({ onSubmit, defaultData = null, onClose }) {
     discount: 0,
     wht_mode: 'none', // none, percent, amount
     wht_value: 0,
+    vat: 0,
+    vat_percent: 0, // ✅ เพิ่ม VAT
     notes: '',
   });
   const token = localStorage.getItem('token'); // 🔐 ต้องแน่ใจว่ามี JWT token
@@ -51,6 +53,9 @@ function QuotationForm({ onSubmit, defaultData = null, onClose }) {
     0
   );
   const afterDiscount = subtotal - (parseFloat(formData.discount) || 0);
+  const vatPercent = parseFloat(formData.vat_percent || 0);
+  const vat = (afterDiscount * vatPercent) / 100;
+
   const whtPercent = parseFloat(formData.wht_value);
   const wht =
     formData.wht_mode === 'percent' && !isNaN(whtPercent)
@@ -94,6 +99,8 @@ function QuotationForm({ onSubmit, defaultData = null, onClose }) {
               ? 'amount'
               : 'none',
         wht_value: defaultData.withholding_percent || defaultData.withholding_amount || 0,
+        // vat: defaultData.vat || 0, // ✅ ลบออกเพราะใช้ vat_percent แทน
+        vat_percent: defaultData.vat_percent || 0, // ✅ เพิ่มบรรทัดนี้
         notes: defaultData.notes || '',
       });
 
@@ -103,7 +110,7 @@ function QuotationForm({ onSubmit, defaultData = null, onClose }) {
     }
   }, [defaultData]);
 
-  const total = afterDiscount - wht;
+  const total = afterDiscount + vat - wht;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -112,8 +119,31 @@ function QuotationForm({ onSubmit, defaultData = null, onClose }) {
       Swal.fire('กรุณากรอกข้อมูลที่จำเป็น', '', 'warning');
       return;
     }
+    const afterDiscount = subtotal - (parseFloat(formData.discount) || 0);
+    const vat = (afterDiscount * parseFloat(formData.vat_percent || 0)) / 100;
 
-    const payload = { ...formData, items, subtotal, afterDiscount, wht, total };
+    // ✅ แยกคำนวณ
+    const withholding_percent = formData.wht_mode === 'percent' ? parseFloat(formData.wht_value) || 0 : 0;
+    const withholding_amount = formData.wht_mode === 'percent'
+      ? (afterDiscount * withholding_percent) / 100
+      : formData.wht_mode === 'amount'
+        ? parseFloat(formData.wht_value) || 0
+        : 0;
+
+    const total = afterDiscount + vat - withholding_amount;
+
+    const payload = {
+      ...formData,
+      items,
+      subtotal,
+      afterDiscount,
+      wht,
+      vat,
+      total,
+      withholding_percent,
+      withholding_amount
+    };
+
     const token = localStorage.getItem('token');
 
     try {
@@ -121,7 +151,7 @@ function QuotationForm({ onSubmit, defaultData = null, onClose }) {
         await axios.put(`${process.env.REACT_APP_API_URL}/api/quotations/${defaultData.id}`, payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        socket.emit('quotationUpdated', { id: defaultData.id }); // ✅ emit event อัปเดต
+        socket.emit('quotationUpdated', { id: defaultData.id });
         Swal.fire('✅ แก้ไขสำเร็จ', '', 'success');
       } else {
         onSubmit(payload); // สำหรับสร้างใหม่
@@ -131,6 +161,7 @@ function QuotationForm({ onSubmit, defaultData = null, onClose }) {
       Swal.fire('❌ เกิดข้อผิดพลาด', 'ไม่สามารถบันทึกได้', 'error');
     }
   };
+
 
   const handleDelete = async () => {
     const confirm = await Swal.fire({
@@ -161,7 +192,7 @@ function QuotationForm({ onSubmit, defaultData = null, onClose }) {
 
   return (
     <Form onSubmit={handleSubmit} className="p-3">
-      <h4 className="mb-4 fw-bold text-primary">📝 สร้างใบเสนอราคา</h4>
+      <h4 className="mb-4 fw-bold text-primary">📝 ใบเสนอราคา</h4>
 
       <Row className="mb-3">
         <Col md={6}>
@@ -212,21 +243,29 @@ function QuotationForm({ onSubmit, defaultData = null, onClose }) {
                   <Form.Label>เลือกรายการบัญชี</Form.Label>
                   <Select
                     options={accounts.map((a) => ({
-                      value: `${a.account_number} ${a.account_name}`,
+                      value: { code: a.account_number, name: a.account_name }, // 👈 เก็บเป็น object
                       label: `${a.account_number} - ${a.account_name}`,
                     }))}
                     value={accounts
                       .map((a) => ({
-                        value: `${a.account_number} ${a.account_name}`,
+                        value: { code: a.account_number, name: a.account_name },
                         label: `${a.account_number} - ${a.account_name}`,
                       }))
-                      .find((opt) => opt.value === item.description) || null}
+                      .find((opt) => opt.value.code === item.product_code && opt.value.name === item.description) || null}
                     onChange={(selected) => {
-                      handleItemChange(index, 'description', selected.value);
+                      // 👇 เก็บแยกเป็น 2 ฟิลด์
+                      handleItemChange(index, 'product_code', selected.value.code);
+                      handleItemChange(index, 'description', selected.value.name);
                     }}
                     placeholder="พิมพ์เลขบัญชีหรือชื่อบัญชี..."
                     isSearchable
+                    menuPortalTarget={document.body}
+                    styles={{
+                      menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+                    }}
                   />
+
+
 
                 </Form.Group>
 
@@ -312,10 +351,11 @@ function QuotationForm({ onSubmit, defaultData = null, onClose }) {
               onChange={(e) => {
                 const val = e.target.value;
                 if (!isNaN(parseFloat(val))) {
+                  // 🔴 ปัญหาคือคุณตั้งค่า wht_value แต่ไม่ได้เซต wht_mode เป็น 'percent'
                   setFormData(prev => ({
                     ...prev,
-                    wht_mode: 'percent',
-                    wht_value: parseFloat(val)
+                    wht_mode: 'percent',            // ✅ fix
+                    wht_value: parseFloat(val)      // ✅ fix
                   }));
                 } else {
                   setFormData(prev => ({ ...prev, wht_mode: val, wht_value: 0 }));
@@ -330,6 +370,7 @@ function QuotationForm({ onSubmit, defaultData = null, onClose }) {
               <option value="3">3%</option>
               <option value="5">5%</option>
             </Form.Select>
+
           </FloatingLabel>
         </Col>
         <Col md={4}>
@@ -344,13 +385,26 @@ function QuotationForm({ onSubmit, defaultData = null, onClose }) {
             </FloatingLabel>
           )}
         </Col>
+        <Col md={4}>
+          <FloatingLabel label="VAT (%)">
+            <Form.Control
+              type="number"
+              name="vat_percent"
+              value={formData.vat_percent}
+              onChange={handleChange}
+            />
+          </FloatingLabel>
+        </Col>
+
       </Row>
 
       <Row className="text-end mb-3 text-secondary small">
         <Col>🧮 มูลค่ารวม: <strong>{subtotal.toFixed(2)}</strong> บาท</Col>
         <Col>💸 หลังหักส่วนลด: <strong>{afterDiscount.toFixed(2)}</strong> บาท</Col>
+        <Col>➕ VAT ({formData.vat_percent || 0}%): <strong>{vat.toFixed(2)}</strong> บาท</Col>
         <Col>✅ ยอดสุทธิ: <strong>{total.toFixed(2)}</strong> บาท</Col>
       </Row>
+
 
       <FloatingLabel label="หมายเหตุ" className="mb-4">
         <Form.Control as="textarea" name="notes" value={formData.notes} onChange={handleChange} />

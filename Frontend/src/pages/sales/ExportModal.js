@@ -15,6 +15,8 @@ function ExportModal({ show, onClose, quotationIds }) {
         { name: 'invoice_ref', label: 'ใบแจ้งหนี้/ส่งของ', checked: true },
         { name: 'customer_name', label: 'ชื่อลูกค้า', checked: true },
         { name: 'customer_tax_id', label: 'เลขประจำตัวผู้เสียภาษี', checked: true },
+        // { name: 'customer_tax_id', label: 'เลขประจำตัวผู้เสียภาษี', checked: true },
+        { name: 'customer_address', label: 'ที่อยู่ลูกค้า', checked: true },
         { name: 'contact_name', label: 'ผู้ติดต่อ', checked: true },
         { name: 'contact_phone', label: 'เบอร์โทร', checked: true },
         { name: 'project_name', label: 'ชื่อโปรเจกต์', checked: true },
@@ -84,6 +86,7 @@ function ExportModal({ show, onClose, quotationIds }) {
                 { header: 'quantity', key: 'quantity' },
                 { header: 'unit_price', key: 'unit_price' },
                 { header: 'total', key: 'item_total' }, // คำนวณเอง
+                { header: 'remark', key: 'remark' },
             ];
 
             data.forEach(d => {
@@ -97,6 +100,7 @@ function ExportModal({ show, onClose, quotationIds }) {
                         quantity: d.quantity,
                         unit_price: d.unit_price,
                         item_total: (d.quantity || 0) * (d.unit_price || 0),
+                        remark: d.remark || '',
                     });
                 }
             });

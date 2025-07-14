@@ -1,0 +1,53 @@
+/* QuotationPaper.css */
+
+.a4-paper {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 20mm;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  background: white;
+  box-shadow: 0 0 0.5cm rgba(0, 0, 0, 0.5);
+  position: relative;
+  overflow: hidden;
+}
+
+.quotation-footer {
+  position: absolute;
+  bottom: 10mm;
+  left: 20mm;
+  right: 20mm;
+  text-align: center;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+
+@media print {
+  body {
+    -webkit-print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .a4-paper {
+    margin: 0;
+    box-shadow: none;
+    page-break-after: always;
+  }
+
+  .a4-paper:last-child {
+    page-break-after: auto;
+  }
+
+  table,
+  th,
+  td {
+    border-color: black !important;
+  }
+}
