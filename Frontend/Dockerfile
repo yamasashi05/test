@@ -7,6 +7,8 @@ RUN npm install
 
 # ✅ รวมทุกไฟล์ในโปรเจกต์ รวมถึง .env
 COPY . . 
+ENV NODE_OPTIONS=--max-old-space-size=2048
+
 RUN npm run build
 
 # Step 2: Serve with NGINX
