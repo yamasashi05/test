@@ -115,6 +115,35 @@ router.get('/', authenticateToken, async (req, res) => {
     }
 });
 
+// routes/receipts.js
+router.get('/table', authenticateToken, async (req, res) => {
+  const { team_id, company_id, limit = 100 } = req.query;
+
+  try {
+    const [rows] = await db.promise().query(
+      `SELECT 
+         r.*, 
+         q.customer_name, 
+         q.description,
+         q.invoice_ref, 
+         q.subtotal, 
+         q.total, 
+         q.invoice_date
+       FROM receipts r
+       LEFT JOIN quotations q ON r.invoice_id = q.id
+       WHERE q.team_id = ? AND q.company_id = ?
+       ORDER BY r.receipt_date DESC
+       LIMIT ?`,
+      [team_id, company_id, parseInt(limit)]
+    );
+    res.json({ data: rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'ไม่สามารถดึงข้อมูลใบเสร็จได้' });
+  }
+});
+
+
 // 🔍 GET: ใบเสร็จเดียว
 router.get('/:id', authenticateToken, async (req, res) => {
     try {

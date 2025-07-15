@@ -143,7 +143,7 @@ function QuotationForm({ onSubmit, defaultData = null, onClose }) {
       withholding_percent,
       withholding_amount
     };
-
+// console.log("Payload",payload)
     const token = localStorage.getItem('token');
 
     try {

@@ -1,9 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const authenticateToken = require('../middleware/authenticateToken');
+
 
 // 📌 GET: ดึงข้อมูล checklist แบบรวมตามเดือน
-router.get('/', async (req, res) => {
+router.get('/', authenticateToken, async (req, res) => {
     try {
         const { month } = req.query;
         if (!month) return res.status(400).json({ error: 'Missing month' });
@@ -30,14 +32,14 @@ router.get('/', async (req, res) => {
 });
 
 // 📌 POST: เพิ่มหรืออัปเดต header + checklist
-router.post('/', async (req, res) => {
+router.post('/', authenticateToken, async (req, res) => {
     const {
         company_id, month: monthString, item_type,
         amount, prepared_by, prepared_date,
         reviewed_by, reviewed_date, invoice_by,
         payment_type
     } = req.body;
-console.log(req.body)
+    console.log(req.body)
     try {
         const [yearStr, monthStr] = (monthString || '').split('-');
         const year = parseInt(yearStr, 10);
@@ -115,7 +117,7 @@ console.log(req.body)
 });
 
 // 📌 DELETE: ลบ checklist รายการเดียว
-router.delete('/', async (req, res) => {
+router.delete('/', authenticateToken, async (req, res) => {
     const { company_id, item_type, month: monthStr } = req.body;
     try {
         const [yearStr, monthNumStr] = (monthStr || '').split('-');
@@ -151,7 +153,7 @@ router.delete('/', async (req, res) => {
         res.status(500).json({ error: 'Failed to delete item' });
     }
 });
-router.get('/headers/:company_id', async (req, res) => {
+router.get('/headers/:company_id', authenticateToken, async (req, res) => {
     const { company_id } = req.params;
     try {
         const [rows] = await db.promise().query(`

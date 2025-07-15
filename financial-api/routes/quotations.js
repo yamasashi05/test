@@ -76,7 +76,8 @@ router.get('/', authenticateToken, async (req, res) => {
   q.*, 
   u.username AS created_by_username,
   qi.description, 
-  qi.product_code
+  qi.product_code,
+  r.receipt_ref  -- ✅ เพิ่ม receipt_ref เข้ามา
 FROM quotations q
 LEFT JOIN users u ON q.created_by = u.id
 LEFT JOIN (
@@ -86,9 +87,11 @@ LEFT JOIN (
     SELECT MIN(id) FROM quotation_items GROUP BY quotation_id
   )
 ) qi ON qi.quotation_id = q.id
+LEFT JOIN receipts r ON r.invoice_id = q.id  -- ✅ JOIN ใบเสร็จ
 WHERE q.team_id = ? AND q.company_id = ?
 ORDER BY q.created_at DESC
 LIMIT ? OFFSET ?
+
 `,
       [team_id, company_id, parseInt(limit), offset]
     );

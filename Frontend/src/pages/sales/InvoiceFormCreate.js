@@ -4,7 +4,7 @@ import Swal from 'sweetalert2';
 import axios from 'axios';
 import Select from 'react-select';
 
-function InvoiceFormCreate({ onSubmit, onClose }) {
+function InvoiceFormCreate({ quotation, onClose, onSubmit, companyId, teamId, created_by_username }) {
     const [formData, setFormData] = useState({
         invoice_date: new Date().toISOString().slice(0, 10),
         due_date: '',
@@ -26,6 +26,55 @@ function InvoiceFormCreate({ onSubmit, onClose }) {
         { description: '', quantity: 1, unit_price: 0, showDetails: false, remark: '', account_number: '' },
     ]);
 
+    // ✅ ดึงข้อมูลใบแจ้งหนี้มาเติมตอนแก้ไข
+    useEffect(() => {
+        if (quotation) {
+            const {
+                invoice_date,
+                due_date,
+                payment_method,
+                customer_name,
+                customer_address,
+                customer_tax_id,
+                contact_name,
+                contact_phone,
+                project_name,
+                discount,
+                wht_mode,
+                wht_value,
+                vat_percent,
+                notes,
+                items: loadedItems = [],
+            } = quotation;
+
+            setFormData({
+                invoice_date: invoice_date?.slice(0, 10) || '',
+                due_date: due_date?.slice(0, 10) || '',
+                payment_method,
+                customer_name,
+                customer_address,
+                customer_tax_id,
+                contact_name,
+                contact_phone,
+                project_name,
+                discount,
+                wht_mode,
+                wht_value,
+                vat_percent,
+                notes,
+            });
+
+            // เติมรายการสินค้า (ถ้ามี)
+            if (loadedItems.length > 0) {
+                setItems(
+                    loadedItems.map((item) => ({
+                        ...item,
+                        showDetails: false,
+                    }))
+                );
+            }
+        }
+    }, [quotation]);
     const [accounts, setAccounts] = useState([]);
     const token = localStorage.getItem('token');
 
@@ -78,12 +127,9 @@ function InvoiceFormCreate({ onSubmit, onClose }) {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (!formData.invoice_date || !formData.customer_name || !formData.customer_address) {
-            Swal.fire('กรุณากรอกข้อมูลที่จำเป็น', '', 'warning');
-            return;
-        }
-
         const payload = {
+            company_id: companyId,
+            team_id: teamId,
             ...formData,
             items,
             subtotal,
@@ -95,82 +141,152 @@ function InvoiceFormCreate({ onSubmit, onClose }) {
         };
 
         try {
-            await axios.post(`${process.env.REACT_APP_API_URL}/api/invoices`, payload, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            Swal.fire('✅ สร้างใบแจ้งหนี้สำเร็จ', '', 'success');
+            if (quotation?.id) {
+                // แก้ไข (PUT หรือ PATCH)
+                await axios.put(`${process.env.REACT_APP_API_URL}/api/invoices/${quotation.id}`, payload, {
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+                Swal.fire('✅ อัปเดตใบแจ้งหนี้แล้ว', '', 'success');
+            } else {
+                // สร้างใหม่
+                await axios.post(`${process.env.REACT_APP_API_URL}/api/invoices`, payload, {
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+                Swal.fire('✅ สร้างใบแจ้งหนี้สำเร็จ', '', 'success');
+            }
+
             onSubmit?.();
             onClose?.();
         } catch (err) {
             console.error(err);
-            Swal.fire('❌ บันทึกไม่สำเร็จ', '', 'error');
+            Swal.fire('❌ เกิดข้อผิดพลาดในการบันทึก', '', 'error');
         }
     };
 
-    const productOptions = accounts.map((acc) => ({
-        value: acc.account_number,
-        label: `${acc.account_number} - ${acc.account_name}`,
-    }));
+
 
     return (
         <Form onSubmit={handleSubmit} className="p-3">
-            <h4 className="mb-4 fw-bold text-primary">🧾 ใบแจ้งหนี้</h4>
+            <h4 className="mb-4 fw-bold text-primary">
+                🧾 สร้างใบแจ้งหนี้ (Invoice)
+            </h4>
 
             <Row className="mb-3">
                 <Col md={6}>
-                    <FloatingLabel label="📅 วันที่ออกใบแจ้งหนี้">
-                        <Form.Control type="date" name="invoice_date" value={formData.invoice_date} onChange={handleChange} required />
+                    <FloatingLabel label="📅 วันที่ออกใบแจ้งหนี้ *">
+                        <Form.Control
+                            type="date"
+                            name="invoice_date"
+                            value={formData.invoice_date}
+                            onChange={handleChange}
+                            required
+                        />
                     </FloatingLabel>
                 </Col>
                 <Col md={6}>
                     <FloatingLabel label="📆 กำหนดชำระ">
-                        <Form.Control type="date" name="due_date" value={formData.due_date} onChange={handleChange} />
+                        <Form.Control
+                            type="date"
+                            name="due_date"
+                            value={formData.due_date}
+                            onChange={handleChange}
+                        />
                     </FloatingLabel>
                 </Col>
             </Row>
 
-            <FloatingLabel label="ชื่อลูกค้า *" className="mb-3">
-                <Form.Control name="customer_name" value={formData.customer_name} onChange={handleChange} required />
+            <FloatingLabel label="👤 ชื่อลูกค้า *" className="mb-3">
+                <Form.Control
+                    name="customer_name"
+                    value={formData.customer_name}
+                    onChange={handleChange}
+                    placeholder="กรอกชื่อลูกค้า"
+                    required
+                />
             </FloatingLabel>
 
-            <FloatingLabel label="ที่อยู่ลูกค้า *" className="mb-3">
-                <Form.Control as="textarea" name="customer_address" value={formData.customer_address} onChange={handleChange} rows={2} required />
+            <FloatingLabel label="🏠 ที่อยู่ลูกค้า *" className="mb-3">
+                <Form.Control
+                    as="textarea"
+                    name="customer_address"
+                    rows={2}
+                    placeholder="กรอกที่อยู่ลูกค้า"
+                    value={formData.customer_address}
+                    onChange={handleChange}
+                    required
+                />
             </FloatingLabel>
 
             <Row className="mb-3">
                 <Col md={4}>
-                    <FloatingLabel label="เลขประจำตัวผู้เสียภาษี">
-                        <Form.Control name="customer_tax_id" value={formData.customer_tax_id} onChange={handleChange} />
+                    <FloatingLabel label="🧾 เลขประจำตัวผู้เสียภาษี">
+                        <Form.Control
+                            name="customer_tax_id"
+                            value={formData.customer_tax_id}
+                            onChange={handleChange}
+                        />
                     </FloatingLabel>
                 </Col>
                 <Col md={4}>
-                    <FloatingLabel label="ผู้ติดต่อ">
-                        <Form.Control name="contact_name" value={formData.contact_name} onChange={handleChange} />
+                    <FloatingLabel label="👨‍💼 ผู้ติดต่อ">
+                        <Form.Control
+                            name="contact_name"
+                            value={formData.contact_name}
+                            onChange={handleChange}
+                        />
                     </FloatingLabel>
                 </Col>
                 <Col md={4}>
-                    <FloatingLabel label="เบอร์โทร">
-                        <Form.Control name="contact_phone" value={formData.contact_phone} onChange={handleChange} />
+                    <FloatingLabel label="📞 เบอร์โทรศัพท์">
+                        <Form.Control
+                            name="contact_phone"
+                            value={formData.contact_phone}
+                            onChange={handleChange}
+                        />
                     </FloatingLabel>
                 </Col>
             </Row>
 
-            <h5 className="mt-4 mb-3 text-success">📦 รายการสินค้า</h5>
+            <FloatingLabel label="📌 ชื่อโปรเจกต์" className="mb-4">
+                <Form.Control
+                    name="project_name"
+                    value={formData.project_name}
+                    onChange={handleChange}
+                />
+            </FloatingLabel>
+
+            <h5 className="mt-4 mb-3 text-success">
+                📦 รายการสินค้า / บริการ
+            </h5>
+
             {items.map((item, index) => (
-                <Card key={index} className="mb-3 shadow-sm border-0">
+                <Card key={index} className="mb-3 shadow-sm">
                     <Card.Body>
                         <Row className="g-2 align-items-end">
-                            <Col md={4}>
-                                <Form.Group>
-                                    <Form.Label>รายสินค้า</Form.Label>
+                            <Col md={5}>
+                                <Form.Group className="mb-2">
+                                    <Form.Label>📚 รายการบัญชี</Form.Label>
                                     <Select
-                                        options={productOptions}
-                                        value={productOptions.find((opt) => opt.value === item.account_number)}
+                                        options={accounts.map((a) => ({
+                                            value: { code: a.account_number, name: a.account_name },
+                                            label: `${a.account_number} - ${a.account_name}`,
+                                        }))}
+                                        value={accounts
+                                            .map((a) => ({
+                                                value: { code: a.account_number, name: a.account_name },
+                                                label: `${a.account_number} - ${a.account_name}`,
+                                            }))
+                                            .find(
+                                                (opt) =>
+                                                    opt.value.code === item.product_code &&
+                                                    opt.value.name === item.description
+                                            ) || null}
                                         onChange={(selected) => {
-                                            handleItemChange(index, 'account_number', selected?.value || '');
-                                            handleItemChange(index, 'description', selected?.label || '');
+                                            handleItemChange(index, 'product_code', selected.value.code);
+                                            handleItemChange(index, 'description', selected.value.name);
                                         }}
-                                        placeholder="เลือกสินค้า..."
+                                        placeholder="🔍 พิมพ์เลขบัญชีหรือชื่อบัญชี..."
+                                        isSearchable
                                         menuPortalTarget={document.body}
                                         styles={{
                                             menuPortal: (base) => ({ ...base, zIndex: 9999 }),
@@ -179,37 +295,76 @@ function InvoiceFormCreate({ onSubmit, onClose }) {
                                 </Form.Group>
                             </Col>
                             <Col md={2}>
-                                <FloatingLabel label="จำนวน">
+                                <FloatingLabel label="🔢 จำนวน">
                                     <Form.Control
                                         type="number"
                                         value={item.quantity}
-                                        onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
+                                        onChange={(e) =>
+                                            handleItemChange(index, 'quantity', e.target.value)
+                                        }
                                     />
                                 </FloatingLabel>
                             </Col>
                             <Col md={2}>
-                                <FloatingLabel label="ราคาต่อหน่วย">
+                                <FloatingLabel label="💰 ราคาต่อหน่วย">
                                     <Form.Control
                                         type="number"
                                         value={item.unit_price}
-                                        onChange={(e) => handleItemChange(index, 'unit_price', e.target.value)}
+                                        onChange={(e) =>
+                                            handleItemChange(index, 'unit_price', e.target.value)
+                                        }
                                     />
                                 </FloatingLabel>
                             </Col>
-                            <Col md={3}>
-                                <FloatingLabel label="หมายเหตุ / รายละเอียด">
+                            <Col md={2}>
+                                <FloatingLabel label="📊 รวม">
                                     <Form.Control
-                                        value={item.remark}
-                                        onChange={(e) => handleItemChange(index, 'remark', e.target.value)}
+                                        plaintext
+                                        readOnly
+                                        className="fw-bold text-end"
+                                        value={(item.quantity * item.unit_price).toFixed(2)}
                                     />
                                 </FloatingLabel>
                             </Col>
                             <Col md={1} className="text-end">
-                                <Button variant="outline-danger" onClick={() => removeItem(index)}>
+                                <Button
+                                    variant="outline-danger"
+                                    onClick={() => removeItem(index)}
+                                >
                                     <i className="bi bi-trash-fill" />
                                 </Button>
                             </Col>
                         </Row>
+
+                        <div className="d-flex justify-content-between mt-2">
+                            <small className="text-muted"># รายการที่ {index + 1}</small>
+                            <Button
+                                variant="link"
+                                className="p-0 text-decoration-none"
+                                onClick={() =>
+                                    handleItemChange(index, 'showDetails', !item.showDetails)
+                                }
+                            >
+                                {item.showDetails
+                                    ? '🔽 ซ่อนรายละเอียด'
+                                    : '➕ เพิ่มรายละเอียด'}
+                            </Button>
+                        </div>
+
+                        {item.showDetails && (
+                            <Row className="mt-3">
+                                <Col md={12}>
+                                    <FloatingLabel label="📝 หมายเหตุเพิ่มเติม">
+                                        <Form.Control
+                                            value={item.remark || ''}
+                                            onChange={(e) =>
+                                                handleItemChange(index, 'remark', e.target.value)
+                                            }
+                                        />
+                                    </FloatingLabel>
+                                </Col>
+                            </Row>
+                        )}
                     </Card.Body>
                 </Card>
             ))}
@@ -220,13 +375,22 @@ function InvoiceFormCreate({ onSubmit, onClose }) {
 
             <Row className="mb-4">
                 <Col md={4}>
-                    <FloatingLabel label="ส่วนลด">
-                        <Form.Control type="number" name="discount" value={formData.discount} onChange={handleChange} />
+                    <FloatingLabel label="💸 ส่วนลด">
+                        <Form.Control
+                            type="number"
+                            name="discount"
+                            value={formData.discount}
+                            onChange={handleChange}
+                        />
                     </FloatingLabel>
                 </Col>
                 <Col md={4}>
-                    <FloatingLabel label="หัก ณ ที่จ่าย">
-                        <Form.Select name="wht_mode" value={formData.wht_mode} onChange={handleChange}>
+                    <FloatingLabel label="📤 หัก ณ ที่จ่าย">
+                        <Form.Select
+                            name="wht_mode"
+                            value={formData.wht_mode}
+                            onChange={handleChange}
+                        >
                             <option value="none">ไม่มี</option>
                             <option value="percent">ระบุเป็น %</option>
                             <option value="amount">ระบุจำนวน</option>
@@ -234,19 +398,20 @@ function InvoiceFormCreate({ onSubmit, onClose }) {
                     </FloatingLabel>
                 </Col>
                 <Col md={4}>
-                    {(formData.wht_mode === 'percent' || formData.wht_mode === 'amount') && (
-                        <FloatingLabel label="ระบุค่า">
-                            <Form.Control
-                                type="number"
-                                name="wht_value"
-                                value={formData.wht_value}
-                                onChange={handleChange}
-                            />
-                        </FloatingLabel>
-                    )}
+                    {(formData.wht_mode === 'percent' ||
+                        formData.wht_mode === 'amount') && (
+                            <FloatingLabel label="📐 ระบุค่า">
+                                <Form.Control
+                                    type="number"
+                                    name="wht_value"
+                                    value={formData.wht_value}
+                                    onChange={handleChange}
+                                />
+                            </FloatingLabel>
+                        )}
                 </Col>
                 <Col md={4}>
-                    <FloatingLabel label="VAT (%)">
+                    <FloatingLabel label="🔺 VAT (%)">
                         <Form.Control
                             type="number"
                             name="vat_percent"
@@ -259,21 +424,31 @@ function InvoiceFormCreate({ onSubmit, onClose }) {
 
             <Row className="text-end mb-3 text-secondary small">
                 <Col>🧮 มูลค่ารวม: <strong>{subtotal.toFixed(2)}</strong> บาท</Col>
-                <Col>💸 หลังหักส่วนลด: <strong>{afterDiscount.toFixed(2)}</strong> บาท</Col>
+                <Col>💵 หลังหักส่วนลด: <strong>{afterDiscount.toFixed(2)}</strong> บาท</Col>
                 <Col>➕ VAT: <strong>{vat.toFixed(2)}</strong> บาท</Col>
                 <Col>✅ ยอดสุทธิ: <strong>{total.toFixed(2)}</strong> บาท</Col>
             </Row>
 
-            <FloatingLabel label="หมายเหตุ" className="mb-4">
-                <Form.Control as="textarea" name="notes" value={formData.notes} onChange={handleChange} />
+            <FloatingLabel label="🗒️ หมายเหตุ" className="mb-4">
+                <Form.Control
+                    as="textarea"
+                    name="notes"
+                    value={formData.notes}
+                    onChange={handleChange}
+                />
             </FloatingLabel>
 
             <div className="d-flex justify-content-between mt-4">
-                <Button variant="outline-secondary" onClick={onClose}>❌ ยกเลิก</Button>
-                <Button type="submit" variant="primary">✅ บันทึก</Button>
+                <Button variant="outline-secondary" onClick={onClose}>
+                    ❌ ยกเลิก
+                </Button>
+                <Button type="submit" variant="primary">
+                    ✅ บันทึก
+                </Button>
             </div>
         </Form>
     );
+
 }
 
 export default InvoiceFormCreate;

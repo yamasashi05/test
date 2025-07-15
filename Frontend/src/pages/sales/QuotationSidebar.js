@@ -7,9 +7,9 @@ import QuotationForm from './QuotationForm';
 import InvoiceForm from './InvoiceForm';
 import ReceiptForm from './ReceiptForm';
 import QuotationPaper from './QuotationPaper';
-import InvoiceFormCreate from './InvoiceFormCreate'; // ✅ นำเข้าใหม่
+import InvoiceFormCreate from './InvoiceFormCreate';
 
-function QuotationSidebar({ show, onHide, mode = 'create', quotationData = null, companyId, teamId }) {
+function QuotationSidebar({ show, onHide, mode = 'qt-create', quotationData = null, companyId, teamId }) {
   const [activeTab, setActiveTab] = useState(mode);
   const token = localStorage.getItem('token');
 
@@ -18,7 +18,7 @@ function QuotationSidebar({ show, onHide, mode = 'create', quotationData = null,
   }, [show, mode]);
 
   const canEdit = Boolean(quotationData);
-  const canViewInvoice = canEdit;
+  const canViewInvoice = Boolean(quotationData);
   const canViewReceipt = Boolean(quotationData?.invoice_ref);
 
   const handleCreate = async (formData) => {
@@ -74,6 +74,20 @@ function QuotationSidebar({ show, onHide, mode = 'create', quotationData = null,
     }
   };
 
+  const [docType, modeType] = activeTab.split('-');
+
+  const tabLabels = {
+    qt: '📝 ใบเสนอราคา',
+    iv: '📄 ใบแจ้งหนี้',
+    re: '📥 ใบเสร็จรับเงิน',
+  };
+
+  const modeLabels = {
+    create: '➕ สร้าง',
+    edit: '📝 แก้ไข',
+    send: '📤 ส่ง',
+  };
+
   return (
     <Offcanvas
       show={show}
@@ -81,87 +95,67 @@ function QuotationSidebar({ show, onHide, mode = 'create', quotationData = null,
       placement="end"
       scroll
       backdrop={false}
-      style={{ width: 'min(100%, 800px)', borderTopLeftRadius: '1rem', borderBottomLeftRadius: '1rem' }}
+      style={{ width: 'min(100%, 850px)', borderTopLeftRadius: '1rem', borderBottomLeftRadius: '1rem' }}
     >
       <Offcanvas.Header closeButton>
         <Offcanvas.Title>
-          {{
-            create: '📝 สร้างใบเสนอราคา',
-            edit: '✏️ แก้ไขใบเสนอราคา',
-            send: '📤 ส่งใบเสนอราคา',
-            invoice: '📄 ใบแจ้งหนี้',
-            receipt: '📥 ใบเสร็จรับเงิน',
-          }[activeTab]}
+          {tabLabels[docType] || ''} - {modeLabels[modeType] || ''}
         </Offcanvas.Title>
       </Offcanvas.Header>
 
-      {/* Top Tabs */}
-      <Nav variant="tabs" activeKey={activeTab} onSelect={(key) => setActiveTab(key)}>
-        <Nav.Item><Nav.Link eventKey="edit" disabled={!canEdit}>✏️ QT</Nav.Link></Nav.Item>
-        <Nav.Item><Nav.Link eventKey="invoice" disabled={!canViewInvoice}>📄 IV</Nav.Link></Nav.Item>
-        <Nav.Item><Nav.Link eventKey="receipt" disabled={!canViewReceipt}>📥 RE</Nav.Link></Nav.Item>
+      {/* Tabs เอกสารหลัก */}
+      <Nav variant="tabs" activeKey={docType} onSelect={(key) => setActiveTab(`${key}-${modeType}`)}>
+        <Nav.Item><Nav.Link eventKey="qt">📝 QT</Nav.Link></Nav.Item>
+        <Nav.Item><Nav.Link eventKey="iv" disabled={!canViewInvoice}>📄 IV</Nav.Link></Nav.Item>
+        <Nav.Item><Nav.Link eventKey="re" disabled={!canViewReceipt}>📥 RE</Nav.Link></Nav.Item>
       </Nav>
 
-      <Offcanvas.Body className="d-flex">
-        {/* Side Icons */}
-        <Nav variant="pills" className="flex-column me-4" style={{ minWidth: '45px' }}>
-          <Nav.Item><Nav.Link active={activeTab === 'create'} onClick={() => setActiveTab('create')}>📝</Nav.Link></Nav.Item>
-          <Nav.Item><Nav.Link active={activeTab === 'edit'} onClick={() => setActiveTab('edit')} disabled={!canEdit}>✏️</Nav.Link></Nav.Item>
-          <Nav.Item><Nav.Link active={activeTab === 'send'} onClick={() => setActiveTab('send')} disabled={!canEdit}>📤</Nav.Link></Nav.Item>
-        </Nav>
+      {/* Sub-tabs สำหรับโหมด */}
+      <Nav variant="pills" className="mt-2 px-3" activeKey={modeType} onSelect={(key) => setActiveTab(`${docType}-${key}`)}>
+        <Nav.Item><Nav.Link eventKey="create">➕ สร้าง</Nav.Link></Nav.Item>
+        <Nav.Item><Nav.Link eventKey="edit" disabled={!canEdit}>📝 แก้ไข</Nav.Link></Nav.Item>
+        <Nav.Item><Nav.Link eventKey="send" disabled={!canEdit}>📤 ส่ง</Nav.Link></Nav.Item>
+      </Nav>
 
-        <div className="flex-grow-1">
-          {activeTab === 'create' && (
-            <QuotationForm onSubmit={handleCreate} onClose={onHide} />
-          )}
+      <Offcanvas.Body className="px-4 pt-3">
+        {(() => {
+          switch (activeTab) {
+            case 'qt-create':
+              return <QuotationForm onSubmit={handleCreate} onClose={onHide} />;
 
+            case 'qt-edit':
+              return <QuotationForm defaultData={quotationData} onSubmit={handleUpdate} onClose={onHide} />;
 
-          {activeTab === 'invoice-create' && (
-            <InvoiceFormCreate
-              onClose={onHide}
-              companyId={companyId}
-              teamId={teamId}
-            />
-          )}
+            case 'qt-send':
+              return <QuotationPaper quotation={quotationData} items={quotationData.items || []} />;
 
+            case 'iv-create':
+              return <InvoiceFormCreate quotation={quotationData} onClose={onHide} companyId={companyId} teamId={teamId} />;
 
-          {activeTab === 'edit' && quotationData && (
-            <QuotationForm defaultData={quotationData} onSubmit={handleUpdate} onClose={onHide} />
-          )}
+            case 'iv-edit':
+              return (
+                <InvoiceFormCreate
+                  quotation={quotationData}
+                  onClose={onHide}
+                  companyId={companyId}
+                  teamId={teamId}
+                  // created_by_username={quotationData.created_by_username || 'ไม่ทราบ'}
+                />
+              );
+            case 'iv-send':
+              return <InvoiceForm quotation={quotationData} onClose={onHide} readOnly />;
 
-          {activeTab === 'invoice' && quotationData && (
-            quotationData.invoice_ref
-              ? <InvoiceForm
-                quotation={quotationData}
-                onClose={onHide}
-                companyId={companyId}
-                teamId={teamId}
-                created_by_username={quotationData.created_by_username || 'ไม่ทราบ'}
-              />
-              : <InvoiceFormCreate
-                quotation={quotationData}
-                onClose={onHide}
-              />
-          )}
+            case 're-create':
+            case 're-edit':
+              return <ReceiptForm invoiceId={quotationData.id} companyId={companyId} teamId={teamId} onSuccess={(data) => console.log('🎉 Receipt saved:', data)} onClose={onHide} />;
 
+            case 're-send':
+              return <div className="text-muted">📥 แสดงใบเสร็จ (ยังไม่รองรับ)</div>; // เพิ่มภายหลัง
 
-          {activeTab === 'receipt' && quotationData && (
-            <ReceiptForm
-              invoiceId={quotationData.id}
-              companyId={companyId}
-              teamId={teamId}
-              onSuccess={(data) => console.log('🎉 Receipt saved:', data)}
-              onClose={onHide}
-            />
-          )}
-
-          {activeTab === 'send' && quotationData && (
-            <QuotationPaper
-              quotation={quotationData}
-              items={quotationData.items || []}
-            />
-          )}
-        </div>
+            default:
+              return <div className="text-muted">กรุณาเลือกเมนูที่ต้องการ</div>;
+          }
+        })()}
       </Offcanvas.Body>
     </Offcanvas>
   );

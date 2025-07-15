@@ -34,7 +34,7 @@ function InvoicePage() {
     const [showModal, setShowModal] = useState(false);
     const [editData, setEditData] = useState(null);
     const team_id = user?.team_id || '';
-    const [mode, setMode] = useState('edit'); // 👈 อยู่ใน InvoicePage.js
+    const [mode, setMode] = useState('iv-create'); // 👈 สร้าง state สำหรับ mode
 
     useEffect(() => {
         if (!token) {
@@ -150,8 +150,8 @@ function InvoicePage() {
     // }, []);
 
     useEffect(() => {
-        socket.on('quotationCreated', (data) => {
-            toast.success(`📄 เพิ่มใบเสนอราคาสำเร็จ: ${data.quotation_no}`);
+        socket.on('invoiceCreated', (data) => {
+            toast.success(`📄 เพิ่มใบเสนอราคาสำเร็จ: ${data.invoice_ref}`);
             setQuotations((prev) => [data, ...prev]);
         });
 
@@ -175,7 +175,7 @@ function InvoicePage() {
 
         return () => {
             socket.off('quotationStatusUpdated');
-            socket.off('quotationCreated');
+            socket.off('invoiceCreated');
             socket.off('quotationUpdated');
             socket.off('quotationDeleted');
         };
@@ -201,24 +201,32 @@ function InvoicePage() {
                 <Col><Form.Control type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></Col>
                 <Col className="text-end">
                     <Button variant="secondary" onClick={() => fetchQuotations()}>🔄 Refresh</Button>
-                    <Button className="ms-2" variant="primary" onClick={() => {
-                        setEditData(null);
-                        setShowSidebar(true);
-                    }}>
+                    <Button
+                        className="ms-2"
+                        variant="primary"
+                        onClick={() => {
+                            setEditData(null);
+                            setMode('iv-create'); // 👈 ต้องกำหนด mode
+                            setShowSidebar(true);
+                        }}
+                    >
                         ➕ สร้าง
                     </Button>
+
 
                     <QuotationSidebar
                         show={showSidebar}
                         onHide={() => {
                             setShowSidebar(false);
                             setEditData(null);
+                            setMode('iv-create'); // 👈 reset เป็นโหมดสร้างเมื่อปิด
                         }}
-                        mode="invoice-create" // 👈 เพิ่มตรงนี้
-                        quotationData={editData}
+                        mode={mode} // ✅ ใช้ mode ที่มาจาก state
+                        quotationData={editData || {}} // ✅ ป้องกัน null
                         companyId={companyId}
                         teamId={user?.team_id}
                     />
+
 
                     <Button variant="success" disabled={selectedIds.length === 0} onClick={() => setShowModal(true)}>📤 Export ที่เลือก</Button>
                     <ExportModal show={showModal} onClose={() => setShowModal(false)} quotationIds={selectedIds} />
@@ -274,7 +282,7 @@ function InvoicePage() {
                                                     headers: { Authorization: `Bearer ${token}` },
                                                 });
                                                 setEditData(res.data);
-                                                setMode('invoice'); // 👈 เพิ่มตรงนี้
+                                                setMode('iv-edit'); // 👈 เพิ่มตรงนี้
                                                 setShowSidebar(true);
                                             } catch (err) {
                                                 console.error(err);
@@ -293,11 +301,24 @@ function InvoicePage() {
                                 </td>
                                 <td>{new Date(q.invoice_date).toLocaleDateString('th-TH')}</td>
                                 <td>
-                                    {q.receipt_ref ? (
-                                        <span className="text-success fw-bold">{q.receipt_ref}</span>
-                                    ) : (
-                                        <span className="text-secondary"><i className="bi bi-clock"></i> ยังไม่มีใบเสร็จ</span>
-                                    )}
+                                    <span
+                                        style={{ color: 'blue', textDecoration: 'underline', cursor: 'pointer' }}
+                                        onClick={async () => {
+                                            try {
+                                                const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`, {
+                                                    headers: { Authorization: `Bearer ${token}` },
+                                                });
+                                                setEditData(res.data);
+                                                setMode('re-edit'); // 👈 
+                                                setShowSidebar(true);
+                                            } catch (err) {
+                                                console.error(err);
+                                                Swal.fire('เกิดข้อผิดพลาด', 'ไม่สามารถโหลดข้อมูลใบแจ้งหนี้ได้', 'error');
+                                            }
+                                        }}
+                                    >
+                                        {q.receipt_ref}
+                                    </span>
                                 </td>
                                 <td>{q.customer_name}</td>
                                 <td>{q.description}</td>
@@ -325,10 +346,11 @@ function InvoicePage() {
                             setShowSidebar(false);
                             setEditData(null);
                         }}
-                        mode="invoice-create" // 👈 เพิ่มตรงนี้
-                        quotationData={editData}
+                        mode={mode} // 👈 เพิ่มตรงนี้
+                        quotationData={editData || {}} // ✅ ป้องกัน null
                         companyId={companyId}
                         teamId={user?.team_id}
+
                     />
 
                 </motion.div>
