@@ -22,34 +22,37 @@ const storage = multer.diskStorage({
 const upload = multer({ storage });
 
 // ✅ POST รับเงิน
+// ✅ POST รับเงิน
 router.post('/', upload.array('files'), async (req, res) => {
     try {
-        const { company_id, amount_received, received_at, note } = req.body;
+        const { company_id, header_id, amount_received, received_at, note } = req.body;
         const amount = parseFloat(amount_received);
+        const receivedDate = received_at ? new Date(received_at) : new Date();
 
-        if (!company_id || isNaN(amount)) {
+        if (!company_id || !header_id || isNaN(amount)) {
             return res.status(400).json({ error: 'Missing or invalid data' });
         }
 
         const filePaths = req.files.map(f => `/uploads/payment_receipts/${f.filename}`);
-        const receivedDate = received_at ? new Date(received_at) : new Date();
 
         if (filePaths.length > 0) {
-            const values = filePaths.map(path => [
+            const values = filePaths.map(filePath => [
                 company_id,
+                header_id,
                 amount,
-                path,
+                filePath,
                 receivedDate,
                 note || null
             ]);
+
             await db.promise().query(
-                `INSERT INTO payment_receipts (company_id, amount_received, file_path, received_at, note) VALUES ?`,
+                `INSERT INTO payment_receipts (company_id, header_id, amount_received, file_path, received_at, note) VALUES ?`,
                 [values]
             );
         } else {
             await db.promise().query(
-                `INSERT INTO payment_receipts (company_id, amount_received, received_at, note) VALUES (?, ?, ?, ?)`,
-                [company_id, amount, receivedDate, note || null]
+                `INSERT INTO payment_receipts (company_id, header_id, amount_received, received_at, note) VALUES (?, ?, ?, ?, ?)`,
+                [company_id, header_id, amount, receivedDate, note || null]
             );
         }
 
@@ -60,19 +63,53 @@ router.post('/', upload.array('files'), async (req, res) => {
     }
 });
 
+
 router.get('/summary', async (req, res) => {
     try {
-        const [rows] = await db.promise().query(`
-      SELECT company_id, SUM(amount_received) AS total_received
-      FROM payment_receipts
-      GROUP BY company_id
-    `);
+        const { month, year, header_id } = req.query;
 
-        // แปลงเป็น object: { [company_id]: total_received }
+        let rows = [];
+
+        // 🔢 ตรวจสอบและแปลงค่าจาก query
+        const headerIdNum = parseInt(header_id, 10);
+        const yearNum = parseInt(year, 10);
+        const monthNum = parseInt(month, 10);
+
+        if (!isNaN(yearNum) && !isNaN(monthNum)) {
+            // ✅ แบบกรองตามเดือน+ปี
+            [rows] = await db.promise().query(
+                `SELECT pr.company_id, SUM(pr.amount_received) AS total_received
+                 FROM payment_receipts pr
+                 JOIN monthly_tax_headers h ON pr.header_id = h.id
+                 WHERE h.year = ? AND h.month = ?
+                 GROUP BY pr.company_id`,
+                [yearNum, monthNum]
+            );
+        } else if (!isNaN(headerIdNum)) {
+            // ✅ แบบกรองเฉพาะ header เดียว
+            [rows] = await db.promise().query(
+                `SELECT company_id, SUM(amount_received) AS total_received
+                 FROM payment_receipts
+                 WHERE header_id = ?
+                 GROUP BY company_id`,
+                [headerIdNum]
+            );
+        } else {
+            // ✅ กรณีไม่ระบุอะไรเลย: ดึงยอดรับทั้งหมด
+            [rows] = await db.promise().query(
+                `SELECT company_id, SUM(amount_received) AS total_received
+                 FROM payment_receipts
+                 GROUP BY company_id`
+            );
+        }
+
+        // 🔄 แปลงเป็น object { company_id: total_received }
         const summary = {};
         rows.forEach(row => {
             summary[row.company_id] = parseFloat(row.total_received);
         });
+
+        console.log('📊 ยอดรวมตามบริษัท:', summary);
 
         res.json(summary);
     } catch (err) {
@@ -81,20 +118,36 @@ router.get('/summary', async (req, res) => {
     }
 });
 
+
+
 // ใน routes/payment_receipts.js
 router.get('/company/:id', async (req, res) => {
     const { id } = req.params;
-    try {
-        const [rows] = await db.promise().query(
-            `SELECT id, amount_received, file_path, received_at, note FROM payment_receipts WHERE company_id = ? ORDER BY received_at DESC`,
+    const { header_id } = req.query;
+
+    let rows;
+    if (header_id) {
+        [rows] = await db.promise().query(
+            `SELECT id, amount_received, file_path, received_at, note
+       FROM payment_receipts
+       WHERE company_id = ? AND header_id = ?
+       ORDER BY received_at DESC`,
+            [id, header_id]
+        );
+    } else {
+        [rows] = await db.promise().query(
+            `SELECT id, amount_received, file_path, received_at, note
+       FROM payment_receipts
+       WHERE company_id = ?
+       ORDER BY received_at DESC`,
             [id]
         );
-        res.json(rows);
-    } catch (err) {
-        console.error('❌ Error loading receipts:', err);
-        res.status(500).json({ error: 'Server error' });
     }
+
+    res.json(rows);
 });
+
+
 router.delete('/:id', async (req, res) => {
     const { id } = req.params;
     try {
@@ -105,8 +158,6 @@ router.delete('/:id', async (req, res) => {
         res.status(500).json({ error: 'Server error' });
     }
 });
-
-module.exports = router;
 
 
 module.exports = router; // ✅ ต้องมีบรรทัดนี้

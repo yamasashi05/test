@@ -21,6 +21,8 @@ export default function TaxMonthlyCards() {
   const [formData, setFormData] = useState({});
   const [showModal, setShowModal] = useState(false);
   const [activeCompany, setActiveCompany] = useState(null);
+  const [editingForm, setEditingForm] = useState({});
+
   const [headerData, setHeaderData] = useState({
     year: new Date().getFullYear(),
     month: new Date().getMonth() + 1,
@@ -80,7 +82,8 @@ export default function TaxMonthlyCards() {
 
   const fetchAll = useCallback(async () => {
     const monthStr = `${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
-    const [companiesRes, checklistRes, receivedRes] = await Promise.all([
+
+    const [companiesRes, checklistRes] = await Promise.all([
       axios.get('/api/companies', {
         headers: {
           Authorization: `Bearer ${token}`
@@ -91,19 +94,15 @@ export default function TaxMonthlyCards() {
         headers: {
           Authorization: `Bearer ${token}`
         }
-      }),
-      axios.get('/api/payment-receipts/summary', {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
       })
     ]);
-    setPaymentsReceived(receivedRes.data); // ✅ ใหม่
 
     setCompanies(companiesRes.data);
+
     const grouped = {};
     const form = {};
     const totals = {};
+    let header_id = null;
 
     checklistRes.data.forEach(row => {
       if (!grouped[row.company_id]) {
@@ -118,9 +117,13 @@ export default function TaxMonthlyCards() {
         };
       }
 
+      // ✅ เก็บ header_id แรกเจอไว้ (ใช้ร่วมกับ summary)
+      if (!header_id && row.header_id) {
+        header_id = row.header_id;
+      }
+
       if (row.item_type) {
         const formatDate = (str) => str ? str.slice(0, 10) : '';
-
         grouped[row.company_id].checklists[row.item_type] = {
           amount: row.amount || '',
           prepared_by: row.prepared_by || '',
@@ -133,7 +136,6 @@ export default function TaxMonthlyCards() {
 
         form[`${row.company_id}_${row.item_type}`] = grouped[row.company_id].checklists[row.item_type];
 
-        // ✅ Move this OUTSIDE the 'if (!grouped)' block
         const amount = parseFloat(row.amount || 0);
         if (!isNaN(amount)) {
           if (!totals[row.item_type]) totals[row.item_type] = 0;
@@ -145,7 +147,24 @@ export default function TaxMonthlyCards() {
     setTotalsByItem(totals);
     setDataByCompany(grouped);
     setFormData(form);
+
+    // ✅ ดึง summary ตาม month และ year ทั้งเดือน
+    const receivedRes = await axios.get('/api/payment-receipts/summary', {
+      params: {
+        year: headerData.year,
+        month: headerData.month
+      },
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    });
+    setPaymentsReceived(receivedRes.data);
+    console.log('💰 Received summary:', receivedRes.data);
+
   }, [headerData.year, headerData.month]);
+
+
+
   const handlePaymentTypeClick = (type) => {
     setFilterPaymentType(filterPaymentType === type ? null : type);
   };
@@ -186,27 +205,30 @@ export default function TaxMonthlyCards() {
   const isChecklistComplete = (data) =>
     data.amount && data.prepared_by && data.prepared_date && data.reviewed_by && data.reviewed_date;
 
-  const handleInputChange = (companyId, item, field, value) => {
+  const handleEditInputChange = (companyId, item, field, value) => {
     const key = `${companyId}_${item}`;
-    setFormData(prev => ({
+    setEditingForm(prev => ({
       ...prev,
       [key]: { ...prev[key], [field]: value }
     }));
   };
 
 
-  useEffect(() => {
-    const fetchReceived = async () => {
-      const res = await axios.get('/api/payment-receipts/summary', {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      }); // ต้องรองรับ company_id → amount_received รวม
-      setPaymentsReceived(res.data); // ex: { 22: 12000, 23: 5000 }
-    };
 
-    fetchReceived();
-  }, []);
+  // useEffect(() => {
+  //   const fetchReceived = async () => {
+  //     const res = await axios.get('/api/payment-receipts/summary', {
+  //       headers: {
+  //         Authorization: `Bearer ${token}`
+  //       }
+  //     }); // ต้องรองรับ company_id → amount_received รวม
+  //     setPaymentsReceived(res.data); // ex: { 22: 12000, 23: 5000 }
+  //   };
+
+  //   fetchReceived();
+  // }, []);
+
+
   const getTotalDueByCompany = (companyId) => {
     const checklist = dataByCompany[companyId]?.checklists || {};
     return Object.values(checklist).reduce((sum, item) => {
@@ -310,8 +332,12 @@ export default function TaxMonthlyCards() {
 
   useEffect(() => {
     if (receiveModalCompany) {
+      const headerId = dataByCompany[receiveModalCompany.id]?.header?.header_id;
+      if (!headerId) return;
+
       axios
         .get(`/api/payment-receipts/company/${receiveModalCompany.id}`, {
+          params: { header_id: headerId },
           headers: {
             Authorization: `Bearer ${token}`
           }
@@ -321,19 +347,30 @@ export default function TaxMonthlyCards() {
     }
   }, [receiveModalCompany]);
 
+
   const openModal = (company) => {
     setActiveCompany(company);
-    const header = dataByCompany[company.id]?.header || {};
 
+    const header = dataByCompany[company.id]?.header || {};
     setHeaderData({
       year: globalHeaderData.year,
       month: globalHeaderData.month,
       invoice_by: header.invoice_by || ''
     });
 
+    // 🆕 ดึง formData ของบริษัทนั้นมาเฉพาะ key ที่เกี่ยวข้อง
+    const formSubset = {};
+    checklistItems.forEach(item => {
+      const key = `${company.id}_${item}`;
+      if (formData[key]) {
+        formSubset[key] = { ...formData[key] }; // copy
+      }
+    });
+    setEditingForm(formSubset);
 
     setShowModal(true);
   };
+
 
 
   const handleSaveAll = async () => {
@@ -344,7 +381,8 @@ export default function TaxMonthlyCards() {
     try {
       for (const item of checklistItems) {
         const key = `${activeCompany.id}_${item}`;
-        const data = formData[key];
+        const data = editingForm[key];
+        if (!data) continue;
 
         const amount = parseFloat(data?.amount || 0);
 
@@ -439,14 +477,19 @@ export default function TaxMonthlyCards() {
       return MySwal.fire('กรุณากรอกจำนวนเงินที่ได้รับ', '', 'warning');
     }
 
+    const header_id = dataByCompany[receiveModalCompany.id]?.header?.header_id;
+    if (!header_id) {
+      return MySwal.fire('ไม่พบข้อมูล header_id ของบริษัทนี้', '', 'error');
+    }
+
     const formData = new FormData();
     formData.append('company_id', receiveModalCompany.id);
+    formData.append('header_id', header_id); // ✅ เพิ่มตรงนี้
     formData.append('amount_received', receiveAmount);
     formData.append('received_at', receiveDate);
     formData.append('note', receiveNote);
-
     receiveFiles.forEach(file => {
-      formData.append('files', file); // แนบหลายไฟล์
+      formData.append('files', file);
     });
 
     try {
@@ -454,11 +497,9 @@ export default function TaxMonthlyCards() {
         headers: { 'Content-Type': 'multipart/form-data', Authorization: `Bearer ${token}` }
       });
 
-      await fetchAll(); // ✅ รอโหลดข้อมูลก่อน
-
+      await fetchAll();
       MySwal.fire('✅ บันทึกสำเร็จ', '', 'success');
 
-      // ✅ ค่อย reset state หลังข้อมูลอัปเดต
       setReceiveModalCompany(null);
       setReceiveAmount('');
       setReceiveNote('');
@@ -469,6 +510,7 @@ export default function TaxMonthlyCards() {
       MySwal.fire('❌ ไม่สามารถบันทึกได้', '', 'error');
     }
   };
+
 
   const filteredCompanies = companies.filter(c => {
     const nameMatch = c.company_name.toLowerCase().includes(searchTerm.toLowerCase());
@@ -684,9 +726,6 @@ export default function TaxMonthlyCards() {
         });
       });
     }
-    const isFullyPaid =
-      getTotalDueByCompany(companyId) > 0 &&
-      (getTotalDueByCompany(companyId) - (paymentsReceived[companyId] || 0)) <= 0;
 
     return sum;
   };
@@ -1119,7 +1158,7 @@ export default function TaxMonthlyCards() {
             <Col md={9} style={{ overflowY: 'auto', maxHeight: '65vh' }}>
               {activeCompany && checklistItems.map(item => {
                 const key = `${activeCompany.id}_${item}`;
-                const data = formData[key];
+                const data = editingForm[key];
                 if (!data) return null;
                 return (
                   <div key={item} id={`checklist-${item}`} className="border rounded-3 p-3 mb-4 bg-white shadow-sm">
@@ -1127,11 +1166,11 @@ export default function TaxMonthlyCards() {
                       <i className="bi bi-card-checklist me-1" />{item}
                     </h5>
                     <Row className="g-3">
-                      <Col md={6}><Form.Label>ผู้จัดทำ</Form.Label><Form.Control value={data.prepared_by} onChange={e => handleInputChange(activeCompany.id, item, 'prepared_by', e.target.value)} /></Col>
-                      <Col md={6}><Form.Label>ผู้ตรวจทาน</Form.Label><Form.Control value={data.reviewed_by} onChange={e => handleInputChange(activeCompany.id, item, 'reviewed_by', e.target.value)} /></Col>
-                      <Col md={6}><Form.Label>วันที่จัดทำ</Form.Label><Form.Control type="date" value={data.prepared_date} onChange={e => handleInputChange(activeCompany.id, item, 'prepared_date', e.target.value)} /></Col>
-                      <Col md={6}><Form.Label>วันที่ตรวจ</Form.Label><Form.Control type="date" value={data.reviewed_date} onChange={e => handleInputChange(activeCompany.id, item, 'reviewed_date', e.target.value)} /></Col>
-                      <Col md={6}><Form.Label>จำนวนเงิน</Form.Label><Form.Control type="number" step="0.01" min="0" value={data.amount} onChange={e => handleInputChange(activeCompany.id, item, 'amount', e.target.value)} /></Col>
+                      <Col md={6}><Form.Label>ผู้จัดทำ</Form.Label><Form.Control value={data.prepared_by} onChange={e => handleEditInputChange(activeCompany.id, item, 'prepared_by', e.target.value)} /></Col>
+                      <Col md={6}><Form.Label>ผู้ตรวจทาน</Form.Label><Form.Control value={data.reviewed_by} onChange={e => handleEditInputChange(activeCompany.id, item, 'reviewed_by', e.target.value)} /></Col>
+                      <Col md={6}><Form.Label>วันที่จัดทำ</Form.Label><Form.Control type="date" value={data.prepared_date} onChange={e => handleEditInputChange(activeCompany.id, item, 'prepared_date', e.target.value)} /></Col>
+                      <Col md={6}><Form.Label>วันที่ตรวจ</Form.Label><Form.Control type="date" value={data.reviewed_date} onChange={e => handleEditInputChange(activeCompany.id, item, 'reviewed_date', e.target.value)} /></Col>
+                      <Col md={6}><Form.Label>จำนวนเงิน</Form.Label><Form.Control type="number" step="0.01" min="0" value={data.amount} onChange={e => handleEditInputChange(activeCompany.id, item, 'amount', e.target.value)} /></Col>
                       <Col md={6}>
                         <Form.Label>ประเภทการจ่ายเงิน</Form.Label>
                         <div className="btn-group w-100" role="group">
@@ -1142,7 +1181,7 @@ export default function TaxMonthlyCards() {
                               className={`btn btn-outline-primary ${data.payment_type === type ? 'active' : ''} 
         ${!data.payment_type && triedSubmit ? 'border-danger' : ''}`} // 👈 เงื่อนไขเติม class
                               value={type}
-                              onClick={() => handleInputChange(activeCompany.id, item, 'payment_type', type)}
+                              onClick={() => handleEditInputChange(activeCompany.id, item, 'payment_type', type)}
                             />
                           ))}
                         </div>
