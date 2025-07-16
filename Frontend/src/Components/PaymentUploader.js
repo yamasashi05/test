@@ -18,7 +18,7 @@ export default function PaymentSteps() {
   const [file3, setFile3] = useState(null); // matched_invoice_pv_combined.xlsx
   const [file4, setFile4] = useState(null); // UOB.xlsx
   const [openStep3, setOpenStep3] = useState(false);
-
+  const token = localStorage.getItem('token');
   const onDropFile3 = useCallback((acceptedFiles) => {
     if (acceptedFiles.length > 0) {
       setFile3(acceptedFiles[0]);
@@ -61,7 +61,8 @@ export default function PaymentSteps() {
       formData.append('uob_file', file4);
 
       const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/reconcilepayment/reconcile-uob`, formData, {
-        responseType: 'blob'
+        responseType: 'blob',
+        headers: { Authorization: `Bearer ${token}` }
       });
 
       const blob = new Blob([res.data], {
@@ -162,7 +163,8 @@ export default function PaymentSteps() {
         `${process.env.REACT_APP_API_URL}/api/reconcilepayment/payment-process`,
         formData,
         {
-          responseType: 'blob'
+          responseType: 'blob',
+          headers: { Authorization: `bearer ${token}` }
         }
       );
 
@@ -221,7 +223,8 @@ export default function PaymentSteps() {
     setLoading(true);
     try {
       const res = await axios.post('/api/reconcilepayment/payment-match', formData, {
-        responseType: 'blob'
+        responseType: 'blob',
+        headers: { Authorization: `bearer ${token}` }
       });
 
       const blob = new Blob([res.data], { type: res.headers['content-type'] });

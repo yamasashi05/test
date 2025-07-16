@@ -16,6 +16,7 @@ export default function LedgerSteps() {
     const [loading, setLoading] = useState(false);
     const [openStep1, setOpenStep1] = useState(false);
     const [openStep2, setOpenStep2] = useState(false);
+    const token = localStorage.getItem('token');
 
     // STEP 1
     const step1Dropzone = useDropzone({
@@ -36,7 +37,10 @@ export default function LedgerSteps() {
             const formData = new FormData();
             formData.append('file', fileStep1);
 
-            const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/ledger-process/upload`, formData, { responseType: 'blob' });
+            const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/ledger-process/upload`, formData, { 
+                responseType: 'blob',
+            headers : {Authorization : `Bearer ${token}`}
+            }, );
 
             const blob = new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
             const url = window.URL.createObjectURL(blob);
@@ -110,8 +114,9 @@ export default function LedgerSteps() {
             formData.append('bank', file2);
 
             const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/reconcile/match-bank`, formData, {
-                responseType: 'blob'
-            });
+                responseType: 'blob',
+                headers: { Authorization: `Bearer ${token}` }
+            },);
 
             MySwal.close(); // ✅ ปิด popup loading ก่อนดาวน์โหลด
 
@@ -162,7 +167,7 @@ export default function LedgerSteps() {
 
                 {/* STEP 1 */}
                 <Button onClick={() => setOpenStep1(!openStep1)} variant="primary" className="mb-3">
-                    <i className="bi bi-1-circle me-2"></i>อัปโหลดไฟล์ รายงานรับชำระหนี้ 
+                    <i className="bi bi-1-circle me-2"></i>อัปโหลดไฟล์ รายงานรับชำระหนี้
                 </Button>
                 <Collapse in={openStep1}>
                     <div className="p-3 bg-light rounded border mb-4">
