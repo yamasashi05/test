@@ -164,7 +164,7 @@ export default function PaymentSteps() {
         formData,
         {
           responseType: 'blob',
-          headers: { Authorization: `bearer ${token}` }
+          headers: { Authorization: `Bearer ${token}` }
         }
       );
 
@@ -224,7 +224,7 @@ export default function PaymentSteps() {
     try {
       const res = await axios.post('/api/reconcilepayment/payment-match', formData, {
         responseType: 'blob',
-        headers: { Authorization: `bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` }
       });
 
       const blob = new Blob([res.data], { type: res.headers['content-type'] });
