@@ -1,0 +1,99 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import QuotationPaper from './QuotationPaper';
+import axios from 'axios';
+import { Spinner, Alert, Button, ButtonGroup } from 'react-bootstrap';
+import html2pdf from 'html2pdf.js';
+import "./QuotationPaper.css";
+
+export default function QuotationPaperPage() {
+    const { id } = useParams();
+    const [quotation, setQuotation] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const printRef = useRef();
+
+    const token = localStorage.getItem('token');
+
+    useEffect(() => {
+        setLoading(true);
+        setError('');
+        axios
+            .get(
+                `${process.env.REACT_APP_API_URL}/api/quotations/${id}`,
+                { headers: { Authorization: `Bearer ${token}` } }
+            )
+            .then((res) => {
+                const q = { ...res.data, items: res.data.items || [] };
+                setQuotation(q);
+                setLoading(false);
+            })
+            .catch((err) => {
+                if (err.response && err.response.status === 404) {
+                    setError('ไม่พบข้อมูลใบเสนอราคา');
+                } else if (err.response && err.response.status === 401) {
+                    setError('ไม่ได้รับอนุญาต กรุณา login ใหม่');
+                } else {
+                    setError('เกิดข้อผิดพลาดในการโหลดข้อมูล');
+                }
+                setLoading(false);
+            });
+    }, [id, token]);
+
+    const handlePrint = () => {
+        window.print();
+    };
+
+    const handleDownloadPDF = () => {
+        if (!printRef.current) return;
+        html2pdf()
+            .from(printRef.current)
+            .set({
+                margin: [0, 0, 0, 0], // top, right, bottom, left (mm)
+                filename: `${quotation?.quotation_no || 'quotation'}.pdf`,
+                html2canvas: { scale: 2 },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            })
+            .save();
+    };
+
+    if (loading) {
+        return (
+            <div className="p-5 text-center">
+                <Spinner animation="border" /> <span className="ms-2">กำลังโหลดใบเสนอราคา...</span>
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <div className="p-5 text-center">
+                <Alert variant="danger">{error}</Alert>
+            </div>
+        );
+    }
+
+    return (
+        <>
+            {/* ปุ่มดาวน์โหลด PDF / Print (no-print) */}
+            <div className="d-flex justify-content-end mb-3 gap-2 no-print" style={{ background: '#f8f9fa' }}>
+                <ButtonGroup>
+                    <Button variant="success" onClick={handleDownloadPDF}>
+                        <i className="bi bi-file-earmark-arrow-down"></i> ดาวน์โหลด PDF
+                    </Button>
+                    <Button variant="primary" onClick={handlePrint}>
+                        <i className="bi bi-printer"></i> พิมพ์
+                    </Button>
+                </ButtonGroup>
+            </div>
+            {/* Zone ที่ Print/Export จริง */}
+            <div ref={printRef} className="quotation-a4-paper">
+                <QuotationPaper
+                    quotation={quotation || {}}
+                    items={quotation?.items || []}
+                    mode="print"
+                />
+            </div>
+        </>
+    );
+}

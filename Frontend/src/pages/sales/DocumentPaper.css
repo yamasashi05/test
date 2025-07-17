@@ -1,0 +1,49 @@
+.doc-a4-paper {
+  width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto 24px auto;
+  background: #fff;
+  box-shadow: 0 2px 24px #e1e1e1;
+  border-radius: 8px;
+  font-size: 15px;
+  color: #222;
+  padding: 18mm 15mm 13mm 15mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+.flex { display: flex; gap: 24px; }
+.doc-header { align-items: center; margin-bottom: 12px; }
+.doc-logo img { height: 54px; margin-right: 12px; }
+.doc-title-block { flex: 1; }
+.doc-title { font-size: 1.8rem; color: #6c6df2; font-weight: bold; margin-bottom: 0; }
+.doc-title-en { font-size: 1rem; color: #bbb; }
+.doc-docinfo { text-align: right; font-size: 1.05rem; }
+.doc-info-row { margin-bottom: 12px; }
+.doc-party { flex: 1; font-size: 0.98rem; }
+.label-th { font-weight: bold; color: #444; margin-bottom: 1px; }
+.label-en { color: #aaa; font-size: 0.95em; margin-bottom: 2px; }
+.doc-party .sub { font-size: 0.95em; color: #777; margin-bottom: 2px; }
+.doc-table { width: 100%; border-collapse: collapse; margin: 12px 0 10px 0; background: #f7f7fc; }
+.doc-table th, .doc-table td { border: 1px solid #e3e3e3; padding: 6px 5px; font-size: 0.98rem; }
+.doc-table th { background: rgba(108,109,242,0.14); color: #333; font-weight: 500; }
+.doc-table td.bold { font-weight: bold; }
+.doc-table .sub { color: #aaa; font-size: 0.92em; }
+.text-right { text-align: right; }
+.doc-summary-block { margin-top: 16px; gap: 18px; }
+.doc-remark { flex: 2; }
+.doc-summary { flex: 1; border: 1px solid #eee; border-radius: 6px; background: #f8f8ff; padding: 8px 14px; }
+.sum-row { display: flex; justify-content: space-between; margin-bottom: 3px; font-size: 1rem; }
+.sum-row.bold, .sum-row.net { font-weight: bold; color: #3b2fd1; font-size: 1.08rem; }
+.baht-text { font-size: 0.96em; color: #b7b7b7; margin-top: 4px; }
+.doc-signature-row { margin-top: auto; margin-bottom: 14px; gap: 28px; }
+.sigbox { flex: 1; text-align: center; }
+.sigline { border-bottom: 1.2px solid #bbb; margin: 24px 24px 4px 24px; height: 28px; }
+.siglabel { font-size: 0.97em; color: #333; }
+.sigdate { font-size: 0.93em; color: #aaa; margin-top: 2px; }
+.doc-footer { margin-top: 12px; text-align: center; font-size: 0.96em; color: #aaa; border-top: 1px solid #eee; padding-top: 4px; }
+
+@media print {
+  .doc-a4-paper { box-shadow: none !important; border-radius: 0; margin: 0 !important; width: 210mm !important; min-height: 297mm !important; padding: 0 !important; }
+  @page { size: A4 portrait; margin: 8mm; }
+}

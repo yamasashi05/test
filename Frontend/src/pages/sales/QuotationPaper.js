@@ -1,226 +1,238 @@
-import React, { useRef } from 'react';
-import './QuotationPaper.css';
-import logo from './favicon.jpg';
-import 'bootstrap/dist/css/bootstrap.min.css';
-import thaiBahtText from 'thai-baht-text';
-import html2pdf from 'html2pdf.js';
+import React from "react";
+import "./QuotationPaper.css";
+import logo from "./favicon.jpg";
+import thaiBahtText from "thai-baht-text";
 
-function QuotationPaper({ quotation, items }) {
-    const formatCurrency = (num) => parseFloat(num || 0).toFixed(2);
-    const total = parseFloat(quotation.total || 0);
-    const pdfRef = useRef();
+export default function QuotationPaper({ quotation = {}, items = [] }) {
+  const fmt = n => (+n || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
+  const bahtTxt = v => { try { return thaiBahtText(Number(v)); } catch { return ""; } };
+  const fmtDate = d => d ? new Date(d).toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) : "-";
 
-    const paginateItems = (items, perPage = 8) => {
-        const pages = [];
-        for (let i = 0; i < items.length; i += perPage) {
-            pages.push(items.slice(i, i + perPage));
-        }
-        return pages;
-    };
+  const company = {
+    name: "Thai Tax & Law Co.,Ltd.",
+    name_th: "บริษัท ไทย แทคซ์ แอนด์ ลอว์ จำกัด",
+    address: "677/4 ซอยพิบูลอุปถัมภ์ แขวงสามเสนนอก เขตห้วยขวาง กรุงเทพมหานคร 10310",
+    tax_id: "0-1055-52137-52-2",
+    branch: "(สำนักงานใหญ่)",
+    tel: "02-276-9968",
+    email: "oattloffice@gmail.com",
+    account_name: "บริษัท ไทย แทคซ์ แอนด์ ลอว์ จำกัด",
+    bank: "ธนาคารกรุงไทย",
+    account_id: "091-0-18195-0",
+    qr_code: "/500.png"
+  };
 
-    const itemPages = paginateItems(items);
+  const fillEmpty = (minRows = 7) => Array.from({ length: Math.max(0, minRows - items.length) });
 
-    const handleDownloadPDF = () => {
-        const element = pdfRef.current;
-        const opt = {
-            margin: 0,
-            filename: `quotation_${quotation.quotation_no || 'untitled'}.pdf`,
-            image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 1.5 },
-            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        };
+  return (
+    <div className="qdoc-a4-paper">
+      {/* Header */}
+      <div className="qdoc-row qdoc-header">
+        <div className="qdoc-row-logo-company">
+          <img src={logo} alt="Logo" className="qdoc-logo-big" />
+          <div className="qdoc-company">{company.name}</div>
+        </div>
 
-        html2pdf().set(opt).from(element).toPdf().get('pdf').then(function (pdf) {
-            const totalPages = pdf.internal.getNumberOfPages();
-            for (let i = 1; i <= totalPages; i++) {
-                pdf.setPage(i);
-                pdf.setFontSize(10);
-                pdf.text(`Page ${i} of ${totalPages}`, 200, 10, { align: 'right' });
-            }
-        }).save();
-    };
-    const handlePreviewPDF = () => {
-        const element = pdfRef.current;
-        const opt = {
-            margin: 0,
-            image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 1.5 },
-            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        };
+        <div className="qdoc-col-right">
+          <div className="qdoc-type-row">
+            <span className="qdoc-type-th">ใบเสนอราคา</span>
+            <span className="qdoc-type-en">Quotation</span>
+            <span className="qdoc-copy">| ต้นฉบับ</span>
+          </div>
+          <div className="qdoc-no">QT: <b>{quotation.quotation_no || "-"}</b></div>
+        </div>
 
-        html2pdf()
-            .set(opt)
-            .from(element)
-            .outputPdf('blob')
-            .then((blob) => {
-                const blobUrl = URL.createObjectURL(blob);
-                window.open(blobUrl, '_blank'); // เปิด preview ในแท็บใหม่
-            });
-    };
+      </div>
+      <div className="qdoc-row-company">
+        <div className="qdoc-company-th">{company.name_th}</div>
+        <div className="qdoc-address">{company.address}</div>
+        <div className="qdoc-tax">
+          เลขที่ผู้เสียภาษี {company.tax_id} {company.branch && "| " + company.branch}
+        </div>
+        <div className="qdoc-contact">
+          โทร : {company.tel} | {company.email}
+        </div>
+      </div>
 
-    return (
-        <>
-            <div className="no-print text-end mb-3">
-                <button className="btn btn-primary me-2" onClick={() => window.print()}>🖨️ พิมพ์ / Print</button>
-                <button className="btn btn-success" onClick={handleDownloadPDF}>📥 ส่งออก PDF</button>
-                <button className="btn btn-info" onClick={handlePreviewPDF}>👁️ ดูตัวอย่าง PDF</button>
+
+      {/* Customer & Meta */}
+      <div className="qdoc-row qdoc-meta">
+        <div>
+          <div>
+            <b>ชื่อลูกค้า:</b> {quotation.customer_name}
+            <div className="qdoc-meta-en">Customer Name</div>
+          </div>
+          <div>
+            <b>เลขที่ผู้เสียภาษี:</b> {quotation.customer_tax_id}
+            {quotation.customer_branch && (
+              <span> ({quotation.customer_branch})</span>
+            )}
+            <div className="qdoc-meta-en">Tax ID</div>
+          </div>
+          <div>
+            <b>ที่อยู่:</b> {quotation.customer_address}
+            <div className="qdoc-meta-en">Address</div>
+          </div>
+          <div>
+            <b>โทรศัพท์:</b> {quotation.customer_phone || "-"}
+            <div className="qdoc-meta-en">Phone</div>
+          </div>
+        </div>
+
+        <div>
+          <div>
+            <b>วันที่:</b> {fmtDate(quotation.quotation_date)}
+            <div className="qdoc-meta-en">Date</div>
+          </div>
+          <div>
+            <b>ชื่อพนักงาน:</b> {quotation.created_by_username || "-"}
+            <div className="qdoc-meta-en">Staff</div>
+          </div>
+          <div>
+            <b>ชื่อโปรเจ็ค:</b> {quotation.project_name || "-"}
+            <div className="qdoc-meta-en">Project</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Table */}
+      <table className="qdoc-table">
+        <thead>
+          <tr>
+            <th style={{ width: 43 }}>เลขที่<span className="qdoc-th-en">NO</span></th>
+            <th style={{ width: "44%" }}>รายการ<span className="qdoc-th-en">Description</span></th>
+            <th style={{ width: 70 }}>จำนวน<span className="qdoc-th-en">Quantity</span></th>
+            <th style={{ width: 94 }}>ราคา/หน่วย<span className="qdoc-th-en">Unit Price</span></th>
+            <th style={{ width: 80 }}>ส่วนลด<span className="qdoc-th-en">Discount</span></th>
+            <th style={{ width: 110 }}>จำนวนเงิน (THB)<span className="qdoc-th-en">Amount</span></th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {items.map((item, i) => (
+            <React.Fragment key={i}>
+              <tr>
+                <td>{i + 1}</td>
+                <td className="qdoc-td-desc">
+                  <div className="qdoc-bold">{item.description}</div>
+                  {item.remark && (
+                    <div className="qdoc-details">: {item.remark}</div>
+                  )}
+                </td>
+                <td className="qdoc-text-right">
+                  {Number(item.quantity).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </td>
+                <td className="qdoc-text-right">
+                  {Number(item.unit_price).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </td>
+                <td className="qdoc-text-right">
+                  {item.discount
+                    ? Number(item.discount).toLocaleString(undefined, { minimumFractionDigits: 2 })
+                    : "-"}
+                </td>
+                <td className="qdoc-text-right">
+                  {Number(
+                    (item.quantity * item.unit_price) - (item.discount || 0)
+                  ).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </td>
+              </tr>
+            </React.Fragment>
+          ))}
+          {fillEmpty(7).map((_, i) =>
+            <tr key={`empty-${i}`}>
+              <td colSpan={6}>&nbsp;</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+
+
+
+      {/* Summary + Baht Text */}
+      <div className="qdoc-row qdoc-summary">
+        <div>
+          <div><b>จำนวนเงิน</b> {bahtTxt(quotation.total)}</div>
+        </div>
+        <div className="qdoc-summary-block">
+          <div className="qdoc-summary-row">
+            <span>รวมก่อน </span>
+            <span>{fmt(quotation.subtotal)} บาท</span>
+          </div>
+          {!!quotation.discount && (
+            <div className="qdoc-summary-row">
+              <span>ส่วนลด</span>
+              <span>-{fmt(quotation.discount)} บาท</span>
             </div>
-
-            <div ref={pdfRef}>
-                {itemPages.map((pageItems, pageIndex) => (
-                    <div
-                        key={pageIndex}
-                        className="quotation-paper a4-paper p-5 border bg-white mx-auto"
-                        style={{
-                            pageBreakAfter:
-                                pageIndex < itemPages.length - 1 ? 'always' : 'avoid',
-                        }}                    >
-                        {/* <p></p> */}
-                        {/* Header */}
-                        <div className="d-flex justify-content-between align-items-start mb-3">
-                            <div className="d-flex">
-                                <img src={logo} alt="Logo" style={{ height: '100px', marginRight: '20px' }} />
-                                <div>
-                                    <h4 className="fw-bold mb-1">สำนักงานอรอนงค์การบัญชีและสอบบัญชี</h4>
-                                    <div>677/5 ซอย ลาดพร้าว 48 แขวงสามเสนนอก เขตห้วยขวาง กรุงเทพมหานคร 10310</div>
-                                    <div>เลขผู้เสียภาษี: 0105538002364</div>
-                                    <div className="text-muted small">Tax ID: 0105538002364</div>
-                                </div>
-                            </div>
-                            <div className="text-end">
-                                <h5 className="fw-bold mb-0">ใบเสนอราคา<div className="text-muted small">Quotation</div></h5>
-                                <div>ต้นฉบับ<div className="text-muted small">Original</div></div>
-                                <div>เลขที่: {quotation.quotation_no}<div className="text-muted small">Quotation No.</div></div>
-                            </div>
-                        </div>
-
-                        {/* Customer Info แสดงหน้าแรกเท่านั้น */}
-                        {/* {pageIndex === 0 && ( */}
-                        <div className="border rounded p-3 mb-3">
-                            <div className="row">
-                                <div className="col-md-6">
-                                    <p className="mb-1">ชื่อลูกค้า: {quotation.customer_name}<div className="text-muted small">Customer Name</div></p>
-                                    <p className="mb-1">ที่อยู่: {quotation.customer_address}<div className="text-muted small">Address</div></p>
-                                    <p className="mb-1">เลขผู้เสียภาษี: {quotation.customer_tax_id}<div className="text-muted small">Customer Tax ID</div></p>
-                                </div>
-                                <div className="col-md-6">
-                                    <p className="mb-1">วันที่: {quotation.quotation_date}<div className="text-muted small">Date</div></p>
-                                    <p className="mb-1">ผู้ออกใบเสนอราคา: {quotation.created_by_username || 'ไม่ทราบ'}<div className="text-muted small">Issued By</div></p>
-                                    <p className="mb-1">ชื่อโปรเจค: {quotation.project_name}<div className="text-muted small">Project Name</div></p>
-                                </div>
-                            </div>
-                        </div>
-                        {/* // )} */}
-
-                        {/* Items Table */}
-                        <table className="table table-bordered mb-4">
-                            <thead className="table-light text-center align-middle">
-                                <tr>
-                                    <th>#</th>
-                                    <th>รายการ<br /><span className="text-muted small">Description</span></th>
-                                    <th>รหัสสินค้า<br /><span className="text-muted small">Code</span></th>
-                                    <th>จำนวน<br /><span className="text-muted small">Qty</span></th>
-                                    <th>ราคาต่อหน่วย<br /><span className="text-muted small">Unit Price</span></th>
-                                    <th>รวม<br /><span className="text-muted small">Amount</span></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {pageItems.map((item, idx) => (
-                                    <tr key={idx}>
-                                        <td className="text-center">{pageIndex * 8 + idx + 1}</td>
-                                        <td>
-                                            {item.description}
-                                            {item.details && (
-                                                <span className="text-muted small"> &nbsp;→ {item.details}</span>
-                                            )}
-                                        </td>
-                                        <td className="text-center">{item.product_code || '-'}</td>
-                                        <td className="text-center">{item.quantity}</td>
-                                        <td className="text-end">{formatCurrency(item.unit_price)}</td>
-                                        <td className="text-end">{formatCurrency(item.quantity * item.unit_price)}</td>
-                                    </tr>
-                                ))}
-
-                                {/* 🔻 เติมแถวเปล่าให้ครบ 8 แถว */}
-                                {Array.from({ length: 8 - pageItems.length }).map((_, i) => (
-                                    <tr key={`empty-${i}`}>
-                                        <td>&nbsp;</td> {/* ❌ ไม่ใส่เลขลำดับ */}
-                                        <td colSpan={5}>&nbsp;</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-
-                        </table>
-
-                        {/* Footer only on last page */}
-                        {pageIndex === itemPages.length - 1 && (
-                            <>
-                                <div className="row justify-content-end">
-                                    <div className="col-md-6">
-                                        <ul className="list-group small">
-                                            <li className="list-group-item d-flex justify-content-between">
-                                                <span>รวมก่อน VAT / Subtotal</span>
-                                                <span>{formatCurrency(quotation.subtotal)} บาท</span>
-                                            </li>
-
-                                            {quotation.discount > 0 && (
-                                                <li className="list-group-item d-flex justify-content-between text-danger">
-                                                    <span>ส่วนลด / Discount</span>
-                                                    <span>-{formatCurrency(quotation.discount)} บาท</span>
-                                                </li>
-                                            )}
-
-                                            {/* ✅ เพิ่ม VAT */}
-                                            {quotation.vat > 0 && (
-                                                <li className="list-group-item d-flex justify-content-between text-success">
-                                                    <span>ภาษีมูลค่าเพิ่ม (VAT)</span>
-                                                    <span>+{formatCurrency(quotation.vat)} บาท</span>
-                                                </li>
-                                            )}
-
-                                            {quotation.withholding_amount > 0 && (
-                                                <li className="list-group-item d-flex justify-content-between text-warning">
-                                                    <span>หัก ณ ที่จ่าย / Withholding Tax</span>
-                                                    <span>-{formatCurrency(quotation.withholding_amount)} บาท</span>
-                                                </li>
-                                            )}
-
-                                            <li className="list-group-item d-flex justify-content-between bg-light fw-bold">
-                                                <span>ยอดสุทธิ / Total</span>
-                                                <span>{formatCurrency(quotation.total)} บาท</span>
-                                            </li>
-                                        </ul>
-
-                                        <div className="mt-2 fst-italic text-muted small">
-                                            ({thaiBahtText(total)})
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="row mt-4">
-                                    <div className="col-md-6 text-center">
-                                        <div style={{ borderBottom: '1px solid #000', width: '80%', margin: '0 auto', height: '2rem' }}></div>
-                                        <div className="mt-1">ผู้อนุมัติสั่งซื้อ / Customer Signature</div>
-                                        <div className="mt-1 small">วันที่ / Date ..................................................</div>
-                                    </div>
-                                    <div className="col-md-6 text-center">
-                                        <div style={{ borderBottom: '1px solid #000', width: '80%', margin: '0 auto', height: '2rem' }}></div>
-                                        <div className="mt-1">ผู้มีอำนาจลงนาม / Authorized Signature</div>
-                                        <div className="mt-1 small">วันที่ / Date ..................................................</div>
-                                    </div>
-                                </div>
-
-                            </>
-                        )}
-                        <div className="quotation-footer mt-4">
-                            <hr />
-                            <div className="text-center">สำนักงานอรอนงค์การบัญชีและสอบบัญชี</div>
-                        </div>
-                    </div>
-                ))}
+          )}
+          {!!quotation.vat && (
+            <div className="qdoc-summary-row">
+              <span>VAT {quotation.vat_percent || 7}%</span>
+              <span>+{fmt(quotation.vat_amount)} บาท</span>
             </div>
-        </>
-    );
+          )}
+          {!!quotation.withholding_amount && (
+            <div className="qdoc-summary-row">
+              <span>หัก ณ ที่จ่าย</span>
+              <span>-{fmt(quotation.withholding_amount)} บาท</span>
+            </div>
+          )}
+          <div className="qdoc-summary-row qdoc-net">
+            <span>ยอดสุทธิ</span>
+            <span>{fmt(quotation.total)} บาท</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Remark */}
+      {/* Remark + Payment Info */}
+      {(quotation.notes || company.bank) && (
+        <div className="qdoc-row-remark qdoc-remark">
+          {/* Label เฉพาะเมื่อมีหมายเหตุ */}
+          {quotation.notes && <b>หมายเหตุ/เงื่อนไขการชำระเงิน:</b>}
+          <div style={{ marginTop: quotation.notes ? 3 : 0 }}>
+            {/* หมายเหตุ (ถ้ามี) */}
+            {quotation.notes && (
+              <div style={{ marginBottom: company.bank ? 6 : 0 }}>
+                {quotation.notes}
+              </div>
+            )}
+            {/* Section สำหรับแสดงข้อมูลโอนเงินและ QR code */}
+            {company.bank && (
+              <div className="qdoc-payment">
+                <div className="qdoc-bank-info">
+                  <div><b>ชื่อบัญชี:</b> {company.account_name}</div>
+                  <div><b>ธนาคาร:</b> {company.bank}</div>
+                  <div><b>เลขที่บัญชี:</b> {company.account_id}</div>
+                </div>
+                  <div className="qdoc-bank-qr">
+                    <img src={company.qr_code} alt="QR Code" className="qdoc-qr-img" />
+                    <div className="qdoc-qr-caption">สแกนเพื่อชำระเงิน</div>
+                  </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+
+
+      {/* Signature */}
+      <div className="qdoc-row qdoc-signature">
+        <div className="qdoc-sign">
+          <div className="qdoc-signline" />
+          <div>ผู้มีอำนาจลงนาม/ผู้ออกเอกสาร</div>
+          <div>วันที่ _____________________</div>
+        </div>
+        <div className="qdoc-sign">
+          <div className="qdoc-signline" />
+          <div>ผู้รับเอกสาร (ลูกค้า)</div>
+          <div>วันที่ _____________________</div>
+        </div>
+      </div>
+      {/* Footer
+      <div className="qdoc-footer">
+        {company.name} • โทร. {company.tel} • {company.address}
+      </div> */}
+    </div>
+  );
 }
-
-export default QuotationPaper;
