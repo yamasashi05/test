@@ -7,8 +7,9 @@
   position: absolute;
   left: 0;
   bottom: 0;
-  width: 100%;
+  width: 98%;
   height: 0.15em;
+  border-radius: 8px;
   background: #df6e6e;
   z-index: -1;
   transition: width 0.4s cubic-bezier(.4,0,.2,1);

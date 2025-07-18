@@ -7,6 +7,7 @@ import logoImage from "../image/favicon.jpg";
 import "../components/css/Home-page.css";
 import about from "../image/about.webp";
 import Main from "./Home-page/LandingPage";
+import Certificate from "./Home-page/Certificate";
 
 function HomePage() {
   // ใช้ localStorage เพื่อแสดง splash เฉพาะครั้งแรก
@@ -418,139 +419,10 @@ function HomePage() {
         </div>
       </section>
       {/* ใบรับรอง */}
+      <div id="certificate" style={{ scrollMarginTop: "50px" }}>
+        <Certificate />
+      </div>
 
-      <section
-        id="about-duplicate"
-        className="position-relative overflow-hidden"
-        style={{
-          paddingTop: "160px",
-          paddingBottom: "120px",
-          background: "linear-gradient(135deg, #f8fafc 0%, #ffffff 50%, #f1f5f9 100%)",
-        }}
-      >
-        {/* Background decorative elements */}
-        <div
-          style={{
-            position: "absolute",
-            top: "10%",
-            right: "-5%",
-            width: "300px",
-            height: "300px",
-            background:
-              "linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(147, 51, 234, 0.1))",
-            borderRadius: "50%",
-            filter: "blur(40px)",
-            zIndex: 1,
-          }}
-        ></div>
-        <div
-          style={{
-            position: "absolute",
-            bottom: "20%",
-            left: "-5%",
-            width: "250px",
-            height: "250px",
-            background:
-              "linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(59, 130, 246, 0.1))",
-            borderRadius: "50%",
-            filter: "blur(40px)",
-            zIndex: 1,
-          }}
-        ></div>
-
-        <div className="container">
-          <div className="text-center mb-5">
-            <h2
-              style={{
-                fontSize: "3.5rem",
-                fontWeight: "900",
-                fontFamily: "Prompt, sans-serif",
-                background: "#322a57ff",
-                WebkitBackgroundClip: "text",
-                WebkitTextFillColor: "transparent",
-                backgroundClip: "text",
-                marginBottom: "1.5rem",
-                letterSpacing: "2px",
-              }}
-            >
-              ใบรับรอง
-            </h2>
-            <motion.div
-              initial={{ width: 0 }}
-              whileInView={{ width: "120px" }}
-              transition={{ duration: 1, delay: 0.5 }}
-              viewport={{ once: true }}
-              className="mx-auto mb-4"
-              style={{
-                height: "4px",
-                background: "#ff5d5dff",
-                borderRadius: "2px",
-              }}
-            />
-            <p className="lead text-muted mt-3" style={{ fontFamily: "Prompt, sans-serif", maxWidth: "600px", margin: "0 auto" }}>
-              ตัวอย่างใบรับรองและรางวัลที่สำนักงานได้รับ
-            </p>
-            <motion.div />
-          </div>
-
-          {/* Card Gallery for Certificates */}
-          <div className="row justify-content-center g-4 mb-5">
-            {[
-              {
-                img: "https://png.pngtree.com/png-clipart/20250513/original/pngtree-certificate-design-vector-png-image_20949637.png",
-                title: "ใบรับรองคุณภาพงานบัญชี",
-                desc: "ได้รับการรับรองจากหน่วยงานราชการและสมาคมวิชาชีพ",
-              },
-              {
-                img: "https://png.pngtree.com/png-clipart/20250513/original/pngtree-certificate-design-vector-png-image_20949637.png",
-                title: "รางวัลสำนักงานดีเด่น",
-                desc: "รางวัลแห่งความสำเร็จและความไว้วางใจจากลูกค้า",
-              },
-              {
-                img: "https://png.pngtree.com/png-clipart/20250513/original/pngtree-certificate-design-vector-png-image_20949637.png",
-                title: "CPA Certified",
-                desc: "ทีมงานผู้สอบบัญชีรับอนุญาต (CPA) ครบถ้วน",
-              },
-              {
-                img: "https://png.pngtree.com/png-clipart/20250513/original/pngtree-certificate-design-vector-png-image_20949637.png",
-                title: "สมาชิกสมาคมวิชาชีพ",
-                desc: "เป็นสมาชิกสมาคมผู้สอบบัญชีและที่ปรึกษาภาษี",
-              },
-            ].map((item, i) => (
-              <motion.div
-                className="col-12 col-md-6 col-lg-6"
-                key={i}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.2, duration: 0.8 }}
-                viewport={{ once: true }}
-              >
-                <motion.div
-                  whileHover={{ scale: 1.07, boxShadow: "0 12px 40px rgba(59,130,246,0.16)" }}
-                  transition={{ duration: 0.3 }}
-                  className="card border-0 shadow-lg h-100 text-center"
-                  style={{ borderTop: "7px solid #3b82f6", borderRadius: "28px", minHeight: "420px" }}
-                >
-                  <div className="position-relative">
-                    <img
-                      src={item.img}
-                      alt={item.title}
-                      className="img-fluid rounded-4 mt-4 mb-3"
-                      style={{ width: "96%", height: "260px", objectFit: "cover", border: "4px solid rgba(59,130,246,0.16)" }}
-                    />
-                  </div>
-                  <div className="card-body pb-4">
-                    <h5 className="card-title fw-bold mb-3" style={{ fontFamily: "Prompt, sans-serif", color: "#3b82f6", fontSize: "1.45rem" }}>{item.title}</h5>
-                    <p className="card-text text-muted" style={{ fontFamily: "Prompt, sans-serif", fontSize: "1.15rem" }}>{item.desc}</p>
-                  </div>
-                </motion.div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-
-      </section>
-      
       {/* บริการของเรา */}
       <div id="our-services" style={{ scrollMarginTop: "50px" }}>
         <OurServicesSection />

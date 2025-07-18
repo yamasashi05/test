@@ -24,6 +24,9 @@ import Litigation from "./Page/Services-page/Litigation";
 import Testament from "./Page/Services-page/Testament";
 import TransferPricing from "./Page/Services-page/TransferPricing";
 
+// Career Pages
+import IT from "./Page/Career-page/IT";
+
 
 // Router Configuration
 const router = createBrowserRouter([
@@ -38,6 +41,9 @@ const router = createBrowserRouter([
   { path: "/services/litigation", element: <Litigation /> },
   { path: "/services/transfer-pricing", element: <TransferPricing /> },
   { path: "/services/testament", element: <Testament /> },
+
+  // Career Pages
+  { path: "/careers/it", element: <IT /> },
 
   // Other Pages
   { path: "/careers", element: <Career /> },

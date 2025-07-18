@@ -1,5 +1,6 @@
 
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Slider from 'react-slick';
 import 'slick-carousel/slick/slick.css';
 import 'slick-carousel/slick/slick-theme.css';
@@ -77,15 +78,15 @@ function PrevArrow(props) {
 
 const courseData = [
   {
-    title: "GraphQL: introduction to graphQL for beginners",
-    category: "GraphQL",
-    duration: "2h 46m",
+    title: "IT Support: introduction to IT Support for beginners",
+    category: "IT",
+    duration: "4 mounths",
     level: "Advance",
     rating: 4.5,
     reviews: 9300,
     author: "Ted Hawkins",
-    color: "#f44ca4",
-    icon: "🔗",
+    bgImage: "https://images.unsplash.com/photo-1515378791036-0648a3ef77b2?auto=format&fit=crop&w=900&q=80",
+    // icon: "🔗",
   },
   {
     title: "How to easily create a website with React",
@@ -95,8 +96,8 @@ const courseData = [
     rating: 4.5,
     reviews: 7700,
     author: "Morris Mccoy",
-    color: "#1cc8ee",
-    icon: "⚛️",
+    bgImage: "https://images.unsplash.com/photo-1461749280684-dccba630e2f6?auto=format&fit=crop&w=900&q=80",
+    // icon: "⚛️",
   },
   {
     title: "GraphQL: introduction to graphQL for beginners",
@@ -106,8 +107,8 @@ const courseData = [
     rating: 4.5,
     reviews: 9300,
     author: "Ted Hawkins",
-    color: "#f44ca4",
-    icon: "🔗",
+    bgImage: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80",
+    // icon: "🔗",
   },
   {
     title: "Angular - the complete guide for beginner",
@@ -117,20 +118,21 @@ const courseData = [
     rating: 4.5,
     reviews: 8890,
     author: "Juanita Bell",
-    color: "#e44d4d",
-    icon: "🅰️",
+    bgImage: "https://images.unsplash.com/photo-1465101046530-73398c7f28ca?auto=format&fit=crop&w=900&q=80",
+    // icon: "🅰️",
   },
 ];
 
 const categories = [
   "All Categories",
-  "IT & Software",
+  "IT",
   "Accounting",
   "Data Engineering",
 ];
 
 function Career() {
   const [activeTab, setActiveTab] = useState(0);
+  const navigate = useNavigate();
   // Filter by category if not 'All Categories'
   const filteredCourses =
     activeTab === 0
@@ -208,21 +210,45 @@ function Career() {
           <Slider {...sliderSettings}>
             {filteredCourses.map((course, idx) => (
               <div key={idx}>
-                <div style={{
-                  background: '#fff',
-                  borderRadius: 16,
-                  boxShadow: '0 2px 16px #f0f0f7',
-                  width: 260,
-                  minHeight: 320,
-                  margin: '0 auto',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  overflow: 'hidden',
-                  position: 'relative',
-                  border: '1px solid #f2f2f2',
-                }}>
-                  <div style={{ background: course.color, height: 120, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <span style={{ fontSize: 48 }}>{course.icon}</span>
+                <div
+                  style={{
+                    background: '#fff',
+                    borderRadius: 16,
+                    boxShadow: '0 2px 16px #f0f0f7',
+                    width: 260,
+                    minHeight: 320,
+                    margin: '0 auto',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                    position: 'relative',
+                    border: '1px solid #f2f2f2',
+                    cursor: 'pointer',
+                    transition: 'box-shadow 0.2s',
+                  }}
+                  onClick={() => navigate(`/careers/${course.category.replace(/\s+/g, '-').toLowerCase()}`)}
+                  title={`ดูรายละเอียด ${course.title}`}
+                >
+                  <div style={{
+                    height: 120,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundImage: `url(${course.bgImage})`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                    position: 'relative',
+                  }}>
+                    {/* <span style={{ fontSize: 48, zIndex: 2, color: '#fff', textShadow: '0 2px 8px rgba(0,0,0,0.3)' }}>{course.icon}</span> */}
+                    <div style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      width: '100%',
+                      height: '100%',
+                      background: 'rgba(0,0,0,0.18)',
+                      zIndex: 1,
+                    }} />
                   </div>
                   <div style={{ padding: 20, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                     <div>
