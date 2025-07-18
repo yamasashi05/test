@@ -9326,3 +9326,4 @@
 18/7/2568 14:56:52 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/me" 304 7.403 ms
 18/7/2568 14:56:52 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/quotations/summary?team_id=13&company_id=1" 304 26.912 ms
 18/7/2568 14:56:52 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/quotations?team_id=13&company_id=1&limit=100" 200 52.550 ms
+18/7/2568 15:32:36 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/quotations/124" 304 197.704 ms
