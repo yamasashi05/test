@@ -347,11 +347,12 @@ router.get('/:id', authenticateToken, async (req, res) => {
   try {
     const [[quotation]] = await db.promise().query(
       `SELECT q.*, u.username AS created_by_username
-       FROM quotations q
-       JOIN users u ON q.created_by = u.id
-       WHERE q.id = ?`,
+   FROM quotations q
+   LEFT JOIN users u ON q.created_by = u.id
+   WHERE q.id = ?`,
       [id]
     );
+
 
     console.log('📄 GET quotation:', quotation);
 

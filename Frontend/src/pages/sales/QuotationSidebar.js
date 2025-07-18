@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Offcanvas, Nav } from 'react-bootstrap';
+import { Offcanvas, Nav, Button } from 'react-bootstrap';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 
@@ -8,6 +8,7 @@ import InvoiceForm from './InvoiceForm';
 import ReceiptForm from './ReceiptForm';
 import QuotationPaper from './QuotationPaper';
 import InvoiceFormCreate from './InvoiceFormCreate';
+import { Link } from 'react-router-dom';
 
 function QuotationSidebar({ show, onHide, mode = 'qt-create', quotationData = null, companyId, teamId }) {
   const [activeTab, setActiveTab] = useState(mode);
@@ -127,7 +128,22 @@ function QuotationSidebar({ show, onHide, mode = 'qt-create', quotationData = nu
               return <QuotationForm defaultData={quotationData} onSubmit={handleUpdate} onClose={onHide} />;
 
             case 'qt-send':
-              return <QuotationPaper quotation={quotationData} items={quotationData.items || []} />;
+              return (
+                <>
+                  <div className="d-flex justify-content-end mb-2">
+                    {quotationData?.id && (
+                      <Link to={`/quotation/${quotationData.id}/print`} target="_blank">
+                        <Button>Print</Button>
+                      </Link>
+                    )}
+                  </div>
+                  <QuotationPaper
+                    quotation={quotationData || {}}
+                    items={quotationData?.items || []}
+                    mode="sidebar"
+                  />
+                </>
+              );
 
             case 'iv-create':
               return <InvoiceFormCreate quotation={quotationData} onClose={onHide} companyId={companyId} teamId={teamId} />;
@@ -139,7 +155,7 @@ function QuotationSidebar({ show, onHide, mode = 'qt-create', quotationData = nu
                   onClose={onHide}
                   companyId={companyId}
                   teamId={teamId}
-                  // created_by_username={quotationData.created_by_username || 'ไม่ทราบ'}
+                // created_by_username={quotationData.created_by_username || 'ไม่ทราบ'}
                 />
               );
             case 'iv-send':
