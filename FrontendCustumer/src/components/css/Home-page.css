@@ -1,0 +1,284 @@
+/* เคลื่อนไหวแบบ gradient พื้นหลัง */
+.bg-animated {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100vh;
+  background: url(../../image/home-bg.jpg) no-repeat center center;
+  background-size: 150% 150%;
+  animation: gradientAnimation 100s ease infinite;
+  opacity: 0.7;
+  filter: blur(10px);
+  transform: scale(1.05); /* prevents blur cutoff at edges */
+  
+}
+body {
+  overflow-x: hidden;
+}
+
+
+
+
+
+.hero-wrapper {
+  position: relative;
+  height: 100vh; /* ให้พอดีกับ bg-animated */
+  overflow: hidden;
+}
+
+@keyframes gradientAnimation {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+
+.custom-navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 30px;
+  
+  font-family: "Prompt", sans-serif;
+}
+
+.custom-navbar .nav-left {
+  font-size: 0.85rem;
+  line-height: 1rem;
+}
+
+.custom-navbar .nav-left b {
+  font-weight: 600;
+}
+
+.custom-navbar .nav-right {
+  display: flex;
+  gap: 30px;
+  align-items: center;
+}
+
+.custom-navbar .nav-item {
+  text-transform: uppercase;
+  font-size: 1.3rem;
+  letter-spacing: 0.5px;
+  color: #000;
+  cursor: pointer;
+  position: relative;
+}
+
+.custom-navbar .divider {
+  height: 16px;
+  width: 1px;
+  background-color: #000;
+}
+
+
+
+.shadow__btn {
+  padding: 12px 32px;
+  border: none;
+  font-size: 1.2rem;
+  color: #fff;
+  border-radius: 50px;
+  letter-spacing: 2px;
+  font-weight: 600;
+  text-transform: uppercase;
+  transition: all 0.3s ease;
+  background: linear-gradient(135deg, #ef6666, #da3e3e);
+  box-shadow: 0 4px 15px rgba(246, 59, 59, 0.4);
+  position: relative;
+  overflow: hidden;
+}
+
+.shadow__btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+  transition: left 0.5s;
+}
+
+.shadow__btn:hover::before {
+  left: 100%;
+}
+
+.shadow__btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 25px rgba(246, 59, 59, 0.6);
+}
+
+
+/* ลูกเล่นเมื่อ hover nav item */
+.custom-navbar .nav-item {
+  position: relative;
+  font-size: 1.25rem;
+  font-family: "Prompt", sans-serif;
+  transition: color 0.1s ease;
+}
+
+.custom-navbar .nav-item:hover {
+  color: #007bff;
+  
+}
+
+/* ขีดใต้เมนูแบบ animation */
+.custom-navbar .nav-item::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -6px;
+  width: 100%;
+  height: 2px;
+  background-color: #007bff;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.9s ease;
+}
+
+.custom-navbar .nav-item:hover::after {
+  transform: scaleX(1);
+  
+}
+
+/* background blur effect */
+.custom-navbar {
+  
+  border-radius: 15px;
+  margin: 0px 0px;
+  padding: 10px 30px;
+  
+  position: relative;
+  z-index: 10;
+  transition: all 0.3s ease;
+}
+
+/* Optional: sticky nav on scroll */
+.hero-wrapper .custom-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+
+.about-section {
+  position: relative;
+  z-index: 1;
+  padding: 80px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: "Prompt", sans-serif;
+  color: #fff;
+  text-align: center;
+}
+
+.about-card {
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(12px);
+  border-radius: 20px;
+  padding: 40px 30px;
+  max-width: 800px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  animation: fadeInUp 1s ease forwards;
+  opacity: 0;
+  transform: translateY(30px);
+  margin-top: 20px;
+  transition: all 0.3s ease;
+}
+
+.about-card:hover {
+  transform: translateY(10px) scale(1.02);
+  box-shadow: 0 15px 40px rgba(0, 140, 255, 0.4);
+}
+
+@keyframes fadeInUp {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
+
+.shadow {
+  transition: transform 0.3s ease;
+}
+
+.shadow:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}
+
+img.rounded-4 {
+  border-radius: 20px;
+}
+
+
+.service-card {
+  background-color: white;
+  border-radius: 30px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  width: 100%;
+  max-width: 320px;
+  min-height: 320px;
+}
+
+.service-card:hover {
+  transform: translateY(-10px);
+  box-shadow: 0 20px 35px rgba(0, 0, 0, 0.2);
+}
+
+.service-card .icon {
+  font-size: 3.5rem;
+}
+
+.location-section iframe {
+  transition: all 0.3s ease;
+}
+
+.location-section iframe:hover {
+  filter: brightness(0.95);
+}
+
+.contact-info p {
+  margin-bottom: 10px;
+}
+
+/* หัวข้อ h2 สีแดง */
+ h3, h4, h5 {
+  color: #D32F2F;
+  font-family: "Prompt", sans-serif;
+}
+
+
+/* Enhanced footer */
+footer {
+  background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+  color: #ffffff;
+}
+
+.footer-section {
+  padding: 3rem 0 1rem;
+}
+
+.footer-links a {
+  color: rgba(255, 255, 255, 0.8);
+  text-decoration: none;
+  transition: color 0.3s ease;
+}
+
+.footer-links a:hover {
+  color: #3b82f6;
+}

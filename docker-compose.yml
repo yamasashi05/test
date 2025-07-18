@@ -43,5 +43,10 @@ services:
     depends_on:
       - backend
 
+  userfrontend:
+    build: ./FrontendCustumer
+    ports:
+      - "3002:80"
+
 volumes:
   mysql_data:

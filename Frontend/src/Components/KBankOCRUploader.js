@@ -11,7 +11,7 @@ export default function KBankOCRUploader() {
   const [file, setFile] = useState(null);
   const [result, setResult] = useState([]);
   const [loading, setLoading] = useState(false);
-
+  const token = localStorage.getItem('token')
   const handleFileChange = (e) => {
     setFile(e.target.files[0]);
   };
@@ -34,7 +34,9 @@ const handleAnalyze = async () => {
     });
 
     const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/ocrKbank`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+      headers: { 
+        'Authorization': `Bearer ${token}` },
+        'Content-Type': 'multipart/form-data',
     });
 
     setResult(res.data.data || []);
@@ -53,7 +55,7 @@ const handleAnalyze = async () => {
 
     try {
       const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/ocrKbank/excel`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+        headers: { 'Content-Type': 'multipart/form-data', 'Authorization': `Bearer ${token}` },
         responseType: 'blob'
       });
 
