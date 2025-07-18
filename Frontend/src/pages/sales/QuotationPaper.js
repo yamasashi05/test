@@ -23,7 +23,7 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
     website: "ornthai.com"
   };
 
-  const fillEmpty = (minRows = 10) => Array.from({ length: Math.max(0, minRows - items.length) });
+  const fillEmpty = (minRows = 7) => Array.from({ length: Math.max(0, minRows - items.length) });
 
   return (
     <div className="qdoc-a4-paper">
@@ -41,6 +41,10 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
             <span className="qdoc-copy">| ต้นฉบับ</span>
           </div>
           <div className="qdoc-no">QT: <b>{quotation.quotation_no || "-"}</b></div>
+          <div>
+            <b>วันที่:</b> {fmtDate(quotation.quotation_date)}
+            <div className="qdoc-meta-en">Date</div>
+          </div>
         </div>
 
       </div>
@@ -51,13 +55,13 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
           <div className="qdoc-tax">
             เลขที่ผู้เสียภาษี {company.tax_id} {company.branch && "| " + company.branch}
           </div>
-        </div>
-        <div className="qdoc-contact">
-          <ul className="qdoc-contact-list">
-            <li>📞 {company.tel}</li>
-            <li>✉️ {company.email}</li>
-            <li>🌐 {company.website}</li>
-          </ul>
+          <div className="qdoc-contact">
+            {/* <ul className="qdoc-contact-list"> */}
+            📞 {company.tel}
+            ✉️ {company.email}
+            🌐 {company.website}
+            {/* </ul> */}
+          </div>
         </div>
 
       </div>
@@ -89,10 +93,7 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
         </div>
 
         <div className="qdoc-meta2">
-          <div>
-            <b>วันที่:</b> {fmtDate(quotation.quotation_date)}
-            <div className="qdoc-meta-en">Date</div>
-          </div>
+
           <div>
             <b>ชื่อพนักงาน:</b> {quotation.created_by_username || "-"}
             <div className="qdoc-meta-en">Staff</div>
@@ -147,24 +148,27 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
               </tr>
             </React.Fragment>
           ))}
-          {fillEmpty(10).map((_, i) =>
+          {fillEmpty(7).map((_, i) =>
             <tr key={`empty-${i}`}>
-              <td colSpan={6}>&nbsp;</td>
+              <td>&nbsp;</td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
             </tr>
           )}
+
         </tbody>
       </table>
 
 
 
-      {/* Summary + Baht Text */}
+      {/* Summary + Baht Text (Modern, Right-Aligned, One Block) */}
       <div className="qdoc-row qdoc-summary">
-        <div>
-          <div><b>จำนวนเงิน</b> {bahtTxt(quotation.total)}</div>
-        </div>
-        <div className="qdoc-summary-block">
+        <div className="qdoc-summary-block qdoc-summary-block-right">
           <div className="qdoc-summary-row">
-            <span>รวมก่อน </span>
+            <span>มูลค่ารวม</span>
             <span>{fmt(quotation.subtotal)} บาท</span>
           </div>
           {!!quotation.discount && (
@@ -189,8 +193,12 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
             <span>ยอดสุทธิ</span>
             <span>{fmt(quotation.total)} บาท</span>
           </div>
+          <div className="qdoc-bahttext-block">
+            <b>จำนวนเงิน:</b> <span className="qdoc-bahttext">{bahtTxt(quotation.total)}</span>
+          </div>
         </div>
       </div>
+
 
       {/* Remark */}
       {/* Remark + Payment Info */}
