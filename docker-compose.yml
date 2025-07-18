@@ -44,7 +44,7 @@ services:
       - backend
 
   userfrontend:
-    build: ./UserFrontend
+    build: ./FrontendCustumer
     ports:
       - "3002:80"
 
