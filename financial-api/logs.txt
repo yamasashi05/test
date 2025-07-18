@@ -9378,3 +9378,13 @@
 18/7/2568 17:24:05 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/quotations/124" 304 89.814 ms
 18/7/2568 17:24:11 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/quotations/124" 304 104.079 ms
 18/7/2568 17:33:06 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/quotations/128" 304 147.436 ms
+18/7/2568 17:36:30 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/quotations/128" 304 47.651 ms
+18/7/2568 17:36:35 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/quotations/128" 304 10.046 ms
+18/7/2568 17:40:54 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/quotations/124" 304 2154.417 ms
+18/7/2568 17:40:54 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/quotations/128" 304 733.249 ms
+18/7/2568 17:41:05 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/sme_company" 304 34.775 ms
+18/7/2568 17:41:05 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/me" 304 32.623 ms
+18/7/2568 17:41:05 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/me" 304 3.666 ms
+18/7/2568 17:41:07 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/quotations/summary?team_id=13&company_id=1" 304 76.427 ms
+18/7/2568 17:41:07 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/quotations?team_id=13&company_id=1&limit=100" 304 121.321 ms
+18/7/2568 17:44:24 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/quotations/124" 304 129.926 ms
