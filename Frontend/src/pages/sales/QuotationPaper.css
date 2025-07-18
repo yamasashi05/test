@@ -27,15 +27,64 @@
 }
 
 .qdoc-row-company {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
   font-size: 0.95rem;
   font-weight: 800;
   color: #173b7b;
-  margin-bottom: 0;
-  line-height: 1.1;
   border-bottom: 2px solid #eee;
   padding-bottom: 8px;
   margin-bottom: 13px;
-  gap: 18px;
+  line-height: 1.5;
+}
+
+.qdoc-row-company>div:first-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.qdoc-contact {
+  color: #444;
+  font-size: 11px;
+  margin-left: 16px;
+  white-space: nowrap;
+  /* กันขึ้นบรรทัดใหม่ */
+  align-self: flex-start;
+}
+
+.qdoc-contact-list,
+.qdoc-contact-list li {
+  font-size: 11px;
+  color: #444;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.qdoc-contact-list li span,
+.qdoc-contact-list span {
+  margin-right: 4px;
+  font-size: 1.08em;
+  vertical-align: middle;
+}
+
+@media (max-width: 700px) {
+  .qdoc-row-company {
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .qdoc-contact {
+    margin-left: 0;
+    margin-top: 4px;
+    white-space: normal;
+  }
 }
 
 .qdoc-row-logo-company {
@@ -67,7 +116,7 @@
 }
 
 .qdoc-company-th {
-  font-size: 0.96rem;
+  font-size: 12px;
   color: #4468a2;
   margin-bottom: 1px;
   line-height: 1.1;
@@ -76,7 +125,7 @@
 .qdoc-address,
 .qdoc-tax,
 .qdoc-contact {
-  font-size: 0.87rem;
+  font-size: 11px;
   color: #666;
   margin-bottom: 1px;
 }
@@ -134,10 +183,22 @@
   justify-content: space-between;
   gap: 32px;
   margin-bottom: 6px;
+  align-items: flex-start;
+  /* สำคัญ! ให้หัวแถวเท่ากัน */
+  flex-wrap: nowrap;
+}
+
+.qdoc-meta2 {
+  width: 40%;
+  min-width: 180px;
+  max-width: 45%;
+  flex-shrink: 0;
+  /* ไม่ให้เล็กลงเกิน min-width */
+  word-break: break-word;
 }
 
 b {
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .qdoc-meta-en {
@@ -149,7 +210,7 @@ b {
 }
 
 .qdoc-meta>div {
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .qdoc-meta b {
@@ -162,7 +223,7 @@ b {
   border-collapse: separate;
   /* ใช้ separate เพื่อควบคุมเส้นขอบ */
   border-spacing: 0;
-  font-size: 13px;
+  font-size: 12px;
   margin-bottom: 2px;
   table-layout: fixed;
   background: transparent;
@@ -266,12 +327,12 @@ b {
 }
 
 .qdoc-summary-block {
-  min-width: 150px;
+  min-width: 236px;
   background: #f6fafd;
   border-radius: 7px;
   padding: 7px 9px;
   border: 1.5px solid #e5e9ef;
-  font-size: .89em;
+  font-size: 14px;
 }
 
 .qdoc-summary-row {
@@ -307,12 +368,19 @@ b {
 /* --- SIGNATURE --- */
 .qdoc-signature {
   display: flex;
+  flex-wrap: nowrap;
+  /* << ป้องกันตกบรรทัด */
   justify-content: space-evenly;
-  margin: 20px 0 8px 0;
+  margin: 0px 0 0px 0;
   gap: 40px;
 }
 
 .qdoc-sign {
+  flex: 1 1 0;
+  min-width: 140px;
+  /* กันถูกบีบแคบ */
+  max-width: 260px;
+  /* ป้องกันกว้างเกิน */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -327,7 +395,7 @@ b {
 
 /* --- FOOTER --- */
 .qdoc-footer {
-  margin-top: 0px;
+  margin-top: auto;
   color: #bbb;
   font-size: .89em;
   padding-top: 6px;
@@ -444,7 +512,7 @@ b {
     margin: 0 auto !important;
     box-shadow: none !important;
     border-radius: 0 !important;
-    padding: 8mm 10mm 10mm 10mm !important;
+    padding: 8mm 10mm 10mm 5mm !important;
     /* top, right, bottom, left */
     font-size: 13px !important;
     display: flex;

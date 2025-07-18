@@ -19,10 +19,11 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
     account_name: "บริษัท ไทย แทคซ์ แอนด์ ลอว์ จำกัด",
     bank: "ธนาคารกรุงไทย",
     account_id: "091-0-18195-0",
-    qr_code: "/500.png"
+    qr_code: "/500.png",
+    website: "ornthai.com"
   };
 
-  const fillEmpty = (minRows = 7) => Array.from({ length: Math.max(0, minRows - items.length) });
+  const fillEmpty = (minRows = 10) => Array.from({ length: Math.max(0, minRows - items.length) });
 
   return (
     <div className="qdoc-a4-paper">
@@ -44,22 +45,30 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
 
       </div>
       <div className="qdoc-row-company">
-        <div className="qdoc-company-th">{company.name_th}</div>
-        <div className="qdoc-address">{company.address}</div>
-        <div className="qdoc-tax">
-          เลขที่ผู้เสียภาษี {company.tax_id} {company.branch && "| " + company.branch}
+        <div>
+          <div className="qdoc-company-th">{company.name_th}</div>
+          <div className="qdoc-address">{company.address}</div>
+          <div className="qdoc-tax">
+            เลขที่ผู้เสียภาษี {company.tax_id} {company.branch && "| " + company.branch}
+          </div>
         </div>
         <div className="qdoc-contact">
-          โทร : {company.tel} | {company.email}
+          <ul className="qdoc-contact-list">
+            <li>📞 {company.tel}</li>
+            <li>✉️ {company.email}</li>
+            <li>🌐 {company.website}</li>
+          </ul>
         </div>
+
       </div>
+
 
 
       {/* Customer & Meta */}
       <div className="qdoc-row qdoc-meta">
         <div>
           <div>
-            <b>ชื่อลูกค้า:</b> {quotation.customer_name}
+            <b>ชื่อลูกค้า: {quotation.customer_name}</b>
             <div className="qdoc-meta-en">Customer Name</div>
           </div>
           <div>
@@ -73,13 +82,13 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
             <b>ที่อยู่:</b> {quotation.customer_address}
             <div className="qdoc-meta-en">Address</div>
           </div>
-          <div>
+          {/* <div>
             <b>โทรศัพท์:</b> {quotation.customer_phone || "-"}
             <div className="qdoc-meta-en">Phone</div>
-          </div>
+          </div> */}
         </div>
 
-        <div>
+        <div className="qdoc-meta2">
           <div>
             <b>วันที่:</b> {fmtDate(quotation.quotation_date)}
             <div className="qdoc-meta-en">Date</div>
@@ -138,7 +147,7 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
               </tr>
             </React.Fragment>
           ))}
-          {fillEmpty(7).map((_, i) =>
+          {fillEmpty(10).map((_, i) =>
             <tr key={`empty-${i}`}>
               <td colSpan={6}>&nbsp;</td>
             </tr>
@@ -167,7 +176,7 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
           {!!quotation.vat && (
             <div className="qdoc-summary-row">
               <span>VAT {quotation.vat_percent || 7}%</span>
-              <span>+{fmt(quotation.vat_amount)} บาท</span>
+              <span>+{fmt(quotation.vat)} บาท</span>
             </div>
           )}
           {!!quotation.withholding_amount && (
@@ -204,17 +213,15 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
                   <div><b>ธนาคาร:</b> {company.bank}</div>
                   <div><b>เลขที่บัญชี:</b> {company.account_id}</div>
                 </div>
-                  <div className="qdoc-bank-qr">
-                    <img src={company.qr_code} alt="QR Code" className="qdoc-qr-img" />
-                    <div className="qdoc-qr-caption">สแกนเพื่อชำระเงิน</div>
-                  </div>
+                <div className="qdoc-bank-qr">
+                  <img src={company.qr_code} alt="QR Code" className="qdoc-qr-img" />
+                  <div className="qdoc-qr-caption">สแกนเพื่อชำระเงิน</div>
+                </div>
               </div>
             )}
           </div>
         </div>
       )}
-
-
 
       {/* Signature */}
       <div className="qdoc-row qdoc-signature">
@@ -229,8 +236,8 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
           <div>วันที่ _____________________</div>
         </div>
       </div>
-      {/* Footer
-      <div className="qdoc-footer">
+      {/* Footer */}
+      {/* <div className="qdoc-footer">
         {company.name} • โทร. {company.tel} • {company.address}
       </div> */}
     </div>
