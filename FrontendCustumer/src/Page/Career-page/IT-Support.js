@@ -1,67 +1,91 @@
+//reference : https://jobs.coxenterprises.com/en/jobs/r202562783/lead-software-engineer/
+
 import React from "react";
-// https://jobs.coxenterprises.com/en/jobs/r202562783/lead-software-engineer/
+
 
 function IT() {
+  const isMobile = window.innerWidth <= 768;
+  
   return (
     <div style={{
       minHeight: '100vh',
       background: '#f7fafd',
       fontFamily: 'Prompt, sans-serif',
       display: 'flex',
-      flexDirection: 'row',
+      flexDirection: isMobile ? 'column' : 'row',
       justifyContent: 'space-between',
       alignItems: 'stretch',
     }}>
       {/* Left Section */}
       <div style={{
         flex: 1,
-        padding: '72px 0 0 150px',
+        padding: isMobile ? '20px 20px 0 20px' : '72px 0 0 150px',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'flex-start',
       }}>
         {/* Breadcrumb */}
-        <div style={{ fontSize: 16, color: '#7a8ca3', marginBottom: 50, marginTop: 50 }}>
+        <div style={{ 
+          fontSize: isMobile ? 14 : 16, 
+          color: '#7a8ca3', 
+          marginBottom: isMobile ? 30 : 50, 
+          marginTop: isMobile ? 20 : 50 
+        }}>
           <a href="/" style={{ color: '#7a8ca3', textDecoration: 'none' }}>Home</a> / <a href="/careers" style={{ color: '#7a8ca3', textDecoration: 'none' }}>Careers</a> / <span style={{ color: '#7a8ca3' }}>IT Support (Intern)</span>
         </div>
         {/* Job Info */}
-        <div style={{ marginBottom: 12, fontSize: 15, color: '#7a8ca3' }}>Job # r202561128</div>
-        <div style={{ fontSize: 44, fontWeight: 700, color: '#222d3a', marginBottom: 32 }}>IT Support (Intern)</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginBottom: 32 }}>
+        <div style={{ marginBottom: 12, fontSize: isMobile ? 13 : 15, color: '#7a8ca3' }}>Job # r202561128</div>
+        <div style={{ 
+          fontSize: isMobile ? 28 : 44, 
+          fontWeight: 700, 
+          color: '#222d3a', 
+          marginBottom: 32,
+          lineHeight: isMobile ? 1.3 : 1.2
+        }}>IT Support (Intern)</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? 12 : 18, marginBottom: 32 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ fontSize: 22 }}>📍</span>
-            <span style={{ fontSize: 20, color: '#222d3a' }}>Atlanta, GA - 1200 Peachtree St, Suite 100</span>
+            <span style={{ fontSize: isMobile ? 18 : 22 }}>📍</span>
+            <span style={{ fontSize: isMobile ? 14 : 20, color: '#222d3a' }}>Atlanta, GA - 1200 Peachtree St, Suite 100</span>
+          </div>
+          <div style={{ display: 'flex', gap: 12, flexDirection: isMobile ? 'column' : 'row', alignItems: isMobile ? 'flex-start' : 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span style={{ fontSize: isMobile ? 18 : 22 }}>📄</span>
+              <span style={{ fontSize: isMobile ? 14 : 20, color: '#222d3a' }}>Job Level: Manager/Senior Manager</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginLeft: isMobile ? 0 : 24 }}>
+              <span style={{ fontSize: isMobile ? 18 : 22 }}>💼</span>
+              <span style={{ fontSize: isMobile ? 14 : 20, color: '#222d3a' }}>Job Category: Editorial & Newsroom</span>
+            </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ fontSize: 22 }}>📄</span>
-            <span style={{ fontSize: 20, color: '#222d3a' }}>Job Level: Manager/Senior Manager</span>
-            <span style={{ fontSize: 22, marginLeft: 24 }}>💼</span>
-            <span style={{ fontSize: 20, color: '#222d3a' }}>Job Category: Editorial & Newsroom</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ fontSize: 22 }}>🕒</span>
-            <span style={{ fontSize: 20, color: '#222d3a' }}>Mon - Fri  : 8:30 - 17:30</span>
+            <span style={{ fontSize: isMobile ? 18 : 22 }}>🕒</span>
+            <span style={{ fontSize: isMobile ? 14 : 20, color: '#222d3a' }}>Mon - Fri  : 8:30 - 17:30</span>
           </div>
         </div>
         {/* Apply Button & Icons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 24, marginBottom: 32 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 16 : 24, marginBottom: 32, flexWrap: 'wrap' }}>
           <button style={{
             background: '#19b6f7',
             color: '#fff',
-            fontSize: 22,
+            fontSize: isMobile ? 18 : 22,
             fontWeight: 600,
             border: 'none',
             borderRadius: 32,
-            padding: '18px 54px',
+            padding: isMobile ? '14px 36px' : '18px 54px',
             cursor: 'pointer',
             boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
             letterSpacing: 1,
           }}>APPLY NOW</button>
-          <span style={{ fontSize: 32, color: '#222d3a' }}>☆</span>
-          <span style={{ fontSize: 32, color: '#222d3a' }}>🔗</span>
+          <span style={{ fontSize: isMobile ? 24 : 32, color: '#222d3a' }}>☆</span>
+          <span style={{ fontSize: isMobile ? 24 : 32, color: '#222d3a' }}>🔗</span>
         </div>
         {/* Footer Info */}
-        <div style={{ fontSize: 16, color: '#1a232c', marginTop: 32 }}>
+        <div style={{ 
+          fontSize: isMobile ? 14 : 16, 
+          color: '#1a232c', 
+          marginTop: 32,
+          lineHeight: isMobile ? 1.5 : 1.2
+        }}>
           Cox Division: Cox Enterprises &nbsp; | &nbsp; Type: Full time, Day &nbsp; | &nbsp; Travel: Yes, 5% of the time
         </div>
         {/* Job Description Example */}
@@ -69,18 +93,18 @@ function IT() {
           background: '#fff',
           borderRadius: 16,
           boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
-          padding: '32px 36px',
+          padding: isMobile ? '20px 16px' : '32px 36px',
           marginTop: 40,
           marginBottom: 40,
-          maxWidth: 1000,
+          maxWidth: isMobile ? '100%' : 1000,
           color: '#222d3a',
-          fontSize: 18,
+          fontSize: isMobile ? 16 : 18,
           resize: 'both',
           overflow: 'auto',
-          minWidth: 320,
+          minWidth: isMobile ? 'auto' : 320,
           minHeight: 200,
         }}>
-          <div style={{ paddingLeft: 24, marginBottom: 0, marginTop: 24 }}>
+          <div style={{ paddingLeft: isMobile ? 12 : 24, marginBottom: 0, marginTop: isMobile ? 12 : 24 }}>
             
             <div style={{ marginBottom: 8 }}>
               <strong>หน้าที่และความรับผิดชอบ</strong>
@@ -128,14 +152,16 @@ function IT() {
       </div>
       {/* Right Section (Image) */}
       <div style={{
-        flex: '0 0 30%',
-        minWidth: 400,
+        flex: isMobile ? 'none' : '0 0 30%',
+        minWidth: isMobile ? 'auto' : 400,
+        height: isMobile ? '300px' : 'auto',
         position: 'relative',
         display: 'flex',
         alignItems: 'flex-start',
         justifyContent: 'flex-end',
         background: 'none',
         overflow: 'visible',
+        order: isMobile ? -1 : 0,
         
       }}>
         <img
@@ -143,18 +169,18 @@ function IT() {
           alt="Job Visual"
           style={{
             
-            position: 'absolute',
+            position: isMobile ? 'relative' : 'absolute',
             right: 0,
-            top: 100,
+            top: isMobile ? 0 : 100,
             width: '100%',
-            height: '100%',
+            height: isMobile ? '100%' : '100%',
             objectFit: 'cover',
             borderTopRightRadius: 0,
-            borderTopLeftRadius: 150,
+            borderTopLeftRadius: isMobile ? 8 : 150,
             borderBottomRightRadius: 0,
             borderBottomLeftRadius: 8,
-            minHeight: 400,
-            maxHeight: 520,
+            minHeight: isMobile ? 300 : 400,
+            maxHeight: isMobile ? 300 : 520,
             zIndex: 1,
           }}
         />

@@ -1,0 +1,260 @@
+/* Navigation Bar Responsive Styles */
+
+.custom-navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.nav-left {
+  display: flex;
+  align-items: center;
+  flex: 1;
+}
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex: 0 0 auto;
+}
+
+.nav-item {
+  padding: 8px 16px;
+  border-radius: 8px;
+  transition: all 0.3s ease;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nav-item:hover {
+  background-color: rgba(59, 130, 246, 0.1);
+  color: #3b82f6 !important;
+  transform: translateY(-1px);
+}
+
+.divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 10px;
+  flex-shrink: 0;
+}
+
+.services-dropdown-container {
+  position: relative;
+}
+
+.services-dropdown {
+  animation: slideDown 0.3s ease-out;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Mobile Menu Button - Hidden by default */
+.mobile-menu-btn {
+  display: none;
+}
+
+/* Mobile Menu - Hidden by default */
+.mobile-menu {
+  display: none;
+}
+
+/* Mobile Styles */
+@media (max-width: 768px) {
+  .nav-right {
+    display: none !important;
+  }
+  
+  .mobile-menu-btn {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  .mobile-menu {
+    display: block !important;
+  }
+  
+  .custom-navbar {
+    padding: 12px 15px !important;
+    min-height: 60px;
+  }
+  
+  .nav-left .fw-bold {
+    font-size: 1rem !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: calc(100vw - 100px);
+  }
+  
+  .nav-left img {
+    width: 40px !important;
+    height: 40px !important;
+    margin-right: 8px !important;
+  }
+  
+  /* Mobile menu animations */
+  .mobile-menu {
+    animation: slideInFromTop 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+  
+  @keyframes slideInFromTop {
+    from {
+      transform: translateY(-100%);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  
+  /* Ensure mobile menu is above other content */
+  .mobile-menu {
+    z-index: 1001 !important;
+  }
+}
+
+/* Small Mobile Screens */
+@media (max-width: 480px) {
+  .custom-navbar {
+    padding: 10px 12px !important;
+    min-height: 55px;
+  }
+  
+  .nav-left .fw-bold {
+    font-size: 0.9rem !important;
+    max-width: calc(100vw - 80px);
+  }
+  
+  .nav-left img {
+    width: 35px !important;
+    height: 35px !important;
+  }
+  
+  .mobile-menu {
+    padding: 20px 15px !important;
+    top: 55px !important;
+  }
+  
+  .mobile-menu-btn button {
+    font-size: 1.3rem !important;
+    padding: 6px !important;
+  }
+}
+
+/* Tablet Styles */
+@media (max-width: 1024px) and (min-width: 769px) {
+  .nav-right {
+    gap: 15px;
+  }
+  
+  .nav-item {
+    font-size: 1.1rem !important;
+    padding: 6px 12px;
+  }
+  
+  .services-dropdown {
+    right: -30px !important;
+    min-width: 280px !important;
+  }
+  
+  .services-dropdown > div > div:hover > div {
+    right: 100% !important;
+    min-width: 320px !important;
+    margin-right: -10px !important;
+  }
+}
+
+/* Large Screen Optimizations */
+@media (min-width: 1200px) {
+  .nav-right {
+    gap: 25px;
+  }
+  
+  .services-dropdown {
+    min-width: 350px;
+  }
+  
+  .services-dropdown > div > div:hover > div {
+    min-width: 400px;
+  }
+}
+
+/* Ensure proper stacking order */
+.custom-navbar {
+  z-index: 1000;
+}
+
+.mobile-menu {
+  z-index: 999;
+}
+
+/* Smooth transitions for all interactive elements */
+* {
+  box-sizing: border-box;
+}
+
+.nav-item,
+.mobile-menu-btn button,
+.mobile-menu a > div {
+  transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+/* Focus states for accessibility */
+.nav-item:focus,
+.mobile-menu-btn button:focus,
+.mobile-menu a:focus {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* Active states */
+.nav-item:active,
+.mobile-menu-btn button:active {
+  transform: scale(0.98);
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  .nav-item {
+    border: 1px solid currentColor;
+  }
+  
+  .mobile-menu {
+    border: 2px solid #000;
+    background: #fff !important;
+  }
+  
+  .mobile-menu a > div {
+    border: 1px solid #000 !important;
+  }
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  
+  .mobile-menu {
+    animation: none !important;
+  }
+}
+

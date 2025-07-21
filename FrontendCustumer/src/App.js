@@ -25,7 +25,7 @@ import Testament from "./Page/Services-page/Testament";
 import TransferPricing from "./Page/Services-page/TransferPricing";
 
 // Career Pages
-import IT from "./Page/Career-page/IT";
+import ITSupport from "./Page/Career-page/IT-Support";
 
 
 // Router Configuration
@@ -43,7 +43,7 @@ const router = createBrowserRouter([
   { path: "/services/testament", element: <Testament /> },
 
   // Career Pages
-  { path: "/careers/it", element: <IT /> },
+  { path: "/careers/it-support", element: <ITSupport /> },
 
   // Other Pages
   { path: "/careers", element: <Career /> },

@@ -112,43 +112,51 @@ function HomePage() {
               </main>
 
               <motion.div
-                className="d-flex justify-content-center gap-4 flex-wrap"
+                className="d-flex justify-content-center align-items-center flex-column flex-sm-row gap-3"
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.8, delay: 0.6 }}
+                style={{
+                  width: "100%",
+                  padding: "0 15px"
+                }}
               >
-                <a href="#getstart">
+                <a href="#getstart" className="w-100 w-sm-auto d-flex justify-content-center" style={{ textDecoration: "none" }}>
                   <button
                     style={{
                       fontSize: "1.2rem",
                       fontFamily: "Prompt, sans-serif",
-                      minWidth: "200px",
-                      height: "55px",
+                      minWidth: "180px",
+                      width: "100%",
+                      maxWidth: "240px",
+                      height: "50px",
                       borderRadius: "8px",
-                      marginTop: "20px",
+                      marginTop: "8px",
                     }}
-                    className="shadow__btn me-3"
+                    className="shadow__btn"
                   >
                     <span className="btn-txt">เกี่ยวกับเรา</span>
                   </button>
                 </a>
-                <a href="#our-services">
+                <a href="#our-services" className="w-100 w-sm-auto d-flex justify-content-center" style={{ textDecoration: "none" }}>
                   <button
                     style={{
                       fontSize: "1.2rem",
                       fontFamily: "Prompt, sans-serif",
-                      minWidth: "200px",
-                      height: "55px",
+                      minWidth: "180px",
+                      width: "100%",
+                      maxWidth: "240px",
+                      height: "50px",
                       background: "transparent",
                       border: "2px solid #f45555ff",
                       color: "#f56565ff",
-                      padding: "12px 32px",
+                      padding: "10px 28px",
                       borderRadius: "8px",
                       fontWeight: "600",
                       letterSpacing: "2px",
                       textTransform: "uppercase",
                       transition: "all 0.3s ease",
-                      marginTop: "20px",
+                      marginTop: "8px",
                     }}
                     onMouseEnter={(e) => {
                       e.target.style.background = "#f76363ff";

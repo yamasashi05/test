@@ -282,3 +282,91 @@ footer {
 .footer-links a:hover {
   color: #3b82f6;
 }
+
+/* Mobile responsive styles */
+@media (max-width: 768px) {
+  .hero-wrapper .container {
+    padding: 0 15px;
+  }
+  
+  .hero-wrapper .col-lg-8 {
+    padding: 0 10px;
+  }
+  
+  /* Button container responsive */
+  .d-flex.justify-content-center.align-items-center.flex-column.flex-sm-row {
+    flex-direction: column !important;
+    align-items: center !important;
+    width: 100% !important;
+  }
+  
+  /* Individual button responsive */
+  .w-100.w-sm-auto {
+    width: 100% !important;
+    max-width: 240px !important;
+    display: flex !important;
+    justify-content: center !important;
+  }
+  
+  /* Button styling for mobile */
+  .shadow__btn,
+  button[style*="background: transparent"] {
+    width: 100% !important;
+    max-width: 240px !important;
+    height: 48px !important;
+    font-size: 1.1rem !important;
+    min-width: 180px !important;
+    margin: 8px 0 !important;
+    text-align: center !important;
+    padding: 10px 24px !important;
+  }
+}
+
+@media (max-width: 576px) {
+  .hero-wrapper .container {
+    padding: 0 10px;
+  }
+  
+  /* Even smaller screens */
+  .w-100.w-sm-auto {
+    max-width: 220px !important;
+  }
+  
+  .shadow__btn,
+  button[style*="background: transparent"] {
+    max-width: 220px !important;
+    height: 45px !important;
+    font-size: 1rem !important;
+    min-width: 160px !important;
+    padding: 8px 20px !important;
+    letter-spacing: 1px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Extra small screens */
+  .w-100.w-sm-auto {
+    max-width: 200px !important;
+  }
+  
+  .shadow__btn,
+  button[style*="background: transparent"] {
+    max-width: 200px !important;
+    height: 42px !important;
+    font-size: 0.95rem !important;
+    min-width: 150px !important;
+    padding: 6px 16px !important;
+    letter-spacing: 0.5px !important;
+  }
+}
+
+/* Remove underline from button links */
+a[href="#getstart"], 
+a[href="#our-services"] {
+  text-decoration: none !important;
+}
+
+a[href="#getstart"]:hover, 
+a[href="#our-services"]:hover {
+  text-decoration: none !important;
+}

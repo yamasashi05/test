@@ -6,6 +6,18 @@ import React, { useRef, useEffect, useState } from "react";
 function Certificate() {
   const certificateRef = useRef(null);
   const [progress, setProgress] = useState(0);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth <= 768);
+    };
+    
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -31,41 +43,45 @@ function Certificate() {
 
   return (
     <div ref={certificateRef} className="Certificate" style={{
-      marginTop: '150px',
-      marginBottom: '150px',
-      minHeight: '70vh',
+      marginTop: isMobile ? '80px' : '150px',
+      marginBottom: isMobile ? '80px' : '150px',
+      minHeight: isMobile ? '50vh' : '70vh',
       display: 'flex',
       flexWrap: 'wrap',
+      flexDirection: isMobile ? 'column' : 'row',
       justifyContent: 'center',
-      alignItems: 'flex-start',
-      gap: 40,
+      alignItems: isMobile ? 'center' : 'flex-start',
+      gap: isMobile ? 20 : 40,
       background: '#fff',
       fontFamily: 'Prompt, sans-serif',
+      padding: isMobile ? '0 16px' : '0',
     }}>
       {/* Left Section */}
       <div style={{
-        flex: '0 0 30%',
-        maxWidth: '40%',
-        minWidth: 320,
+        flex: isMobile ? 'none' : '0 0 30%',
+        maxWidth: isMobile ? '100%' : '40%',
+        width: isMobile ? '100%' : 'auto',
+        minWidth: isMobile ? 'auto' : 320,
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'center',
-        alignItems: 'flex-start',
-        padding: '0 24px',
+        alignItems: isMobile ? 'center' : 'flex-start',
+        textAlign: isMobile ? 'center' : 'left',
+        padding: isMobile ? '0 16px' : '0 24px',
         boxSizing: 'border-box',
-        position: 'sticky',
-        top: 100,
+        position: isMobile ? 'static' : 'sticky',
+        top: isMobile ? 'auto' : 100,
         zIndex: 2,
         height: 'fit-content',
       }}>
         {/* Progress Bar */}
         <div style={{
           height: 8,
-          width: 160,
+          width: isMobile ? 120 : 160,
           background: '#eee',
           borderRadius: 4,
-          marginBottom: 24,
-          marginTop: 48,
+          marginBottom: isMobile ? 16 : 24,
+          marginTop: isMobile ? 24 : 48,
           overflow: 'hidden',
           position: 'relative',
         }}>
@@ -80,12 +96,30 @@ function Certificate() {
             top: 0,
           }} />
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 48, marginTop: 64 }}>
-          <span style={{ fontSize: 60, fontWeight: 600, color: '#222', letterSpacing: -1 }}>ใบรับรอง</span>
-          <span style={{ marginLeft: -10, marginTop: 8, transform: 'translateY(-20px)' }}>
+        <div style={{ 
+          display: 'flex', 
+          alignItems: 'center', 
+          marginBottom: isMobile ? 24 : 48, 
+          marginTop: isMobile ? 32 : 64,
+          flexDirection: isMobile ? 'column' : 'row',
+          gap: isMobile ? 8 : 0,
+        }}>
+          <span style={{ 
+            fontSize: isMobile ? 36 : 60, 
+            fontWeight: 600, 
+            color: '#222', 
+            letterSpacing: -1 
+          }}>
+            ใบรับรอง
+          </span>
+          <span style={{ 
+            marginLeft: isMobile ? 0 : -10, 
+            marginTop: isMobile ? 0 : 8, 
+            transform: isMobile ? 'none' : 'translateY(-20px)' 
+          }}>
             <svg
-              width="48"
-              height="48"
+              width={isMobile ? 32 : 48}
+              height={isMobile ? 32 : 48}
               viewBox="0 0 48 48"
               fill="none"
               style={{
@@ -106,28 +140,34 @@ function Certificate() {
             `}</style>
           </span>
         </div>
-        <div style={{ fontSize: 20, color: '#444', marginBottom: 40, lineHeight: 1.5, maxWidth: 500 }}>
+        <div style={{ 
+          fontSize: isMobile ? 16 : 20, 
+          color: '#444', 
+          marginBottom: isMobile ? 24 : 40, 
+          lineHeight: 1.5, 
+          maxWidth: isMobile ? '100%' : 500 
+        }}>
           บริษัทของเราได้รับใบรับรองต่าง ๆ ที่เป็นเครื่องยืนยันถึงความเชี่ยวชาญและความน่าเชื่อถือในงานบริการบัญชีและที่ปรึกษาทางธุรกิจ ทีมงานทุกคนผ่านการอบรมและได้รับการรับรองจากสถาบันที่มีชื่อเสียง เพื่อให้ลูกค้ามั่นใจในคุณภาพและมาตรฐานการทำงานของเรา
         </div>
         <a href="#our-services" style={{ textDecoration: 'none' }}>
           <button style={{
             background: '#1a232c',
             color: '#fff',
-            fontSize: 18,
+            fontSize: isMobile ? 16 : 18,
             fontWeight: 500,
             border: 'none',
             borderRadius: 32,
-            padding: '16px 38px',
+            padding: isMobile ? '14px 32px' : '16px 38px',
             cursor: 'pointer',
             boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
             display: 'flex',
             alignItems: 'center',
             gap: 12,
-            marginTop: 150,
+            marginTop: isMobile ? 24 : 150,
           }}>
             บริการของเรา
             <span style={{ display: 'inline-block', transform: 'translateY(1px)' }}>
-              <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><path d="M8 14h12M16 10l4 4-4 4" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              <svg width={isMobile ? 24 : 28} height={isMobile ? 24 : 28} viewBox="0 0 28 28" fill="none"><path d="M8 14h12M16 10l4 4-4 4" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
             </span>
           </button>
         </a>
@@ -135,7 +175,8 @@ function Certificate() {
       {/* Right Section */}
       <div
         style={{
-          flex: '0 0 50%',
+          flex: isMobile ? 'none' : '0 0 50%',
+          width: isMobile ? '100%' : 'auto',
           maxWidth: '100%',
           minWidth: 0,
           position: 'relative',
@@ -143,20 +184,20 @@ function Certificate() {
           alignItems: 'center',
           justifyContent: 'center',
           boxSizing: 'border-box',
-          minHeight: '1200px',
-          // overflowY removed
+          minHeight: isMobile ? '1400px' : '1200px',
+          marginTop: isMobile ? 24 : 0,
         }}
       >
         <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-          {/* รูปภาพหลัก */}
+          {/* รูปภาพที่ 1 */}
           <img
             src="https://png.pngtree.com/png-clipart/20250513/original/pngtree-certificate-design-vector-png-image_20949637.png"
             alt="Associates"
             style={{
-              width: '1000px',
-              maxWidth: 1280,
-              height: '720px',
-              borderRadius: 32,
+              width: isMobile ? '100%' : '1000px',
+              maxWidth: isMobile ? '400px' : 1280,
+              height: isMobile ? '300px' : '720px',
+              borderRadius: isMobile ? 16 : 32,
               objectFit: 'cover',
               boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
             }}
@@ -164,28 +205,28 @@ function Certificate() {
           {/* Associates Label */}
           <div style={{
             position: 'absolute',
-            top: 24,
-            right: -20,
+            top: isMobile ? 12 : 24,
+            right: isMobile ? -10 : -20,
             background: '#fff',
             color: '#222',
-            fontSize: 22,
+            fontSize: isMobile ? 14 : 22,
             fontWeight: 500,
-            padding: '10px 32px',
-            borderRadius: 24,
+            padding: isMobile ? '6px 16px' : '10px 32px',
+            borderRadius: isMobile ? 16 : 24,
             boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
           }}>
             Associates
           </div>
 
-
+          {/* รูปภาพที่ 2 */}
           <img
             src="https://png.pngtree.com/png-clipart/20250513/original/pngtree-certificate-design-vector-png-image_20949637.png"
             alt="Associates"
             style={{
-              width: '1000px',
-              maxWidth: 1280,
-              height: '720px',
-              borderRadius: 32,
+              width: isMobile ? '100%' : '1000px',
+              maxWidth: isMobile ? '400px' : 1280,
+              height: isMobile ? '300px' : '720px',
+              borderRadius: isMobile ? 16 : 32,
               objectFit: 'cover',
               boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
             }}
@@ -193,28 +234,28 @@ function Certificate() {
           {/* Associates Label */}
           <div style={{
             position: 'absolute',
-            top: 744,
-            right: -20,
+            top: isMobile ? 312 : 744,
+            right: isMobile ? -10 : -20,
             background: '#fff',
             color: '#222',
-            fontSize: 22,
+            fontSize: isMobile ? 14 : 22,
             fontWeight: 500,
-            padding: '10px 32px',
-            borderRadius: 24,
+            padding: isMobile ? '6px 16px' : '10px 32px',
+            borderRadius: isMobile ? 16 : 24,
             boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
           }}>
             Associates
           </div>
 
-
+          {/* รูปภาพที่ 3 */}
           <img
             src="https://png.pngtree.com/png-clipart/20250513/original/pngtree-certificate-design-vector-png-image_20949637.png"
             alt="Associates"
             style={{
-              width: '1000px',
-              maxWidth: 1280,
-              height: '720px',
-              borderRadius: 32,
+              width: isMobile ? '100%' : '1000px',
+              maxWidth: isMobile ? '400px' : 1280,
+              height: isMobile ? '300px' : '720px',
+              borderRadius: isMobile ? 16 : 32,
               objectFit: 'cover',
               boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
             }}
@@ -222,27 +263,28 @@ function Certificate() {
           {/* Associates Label */}
           <div style={{
             position: 'absolute',
-            top: 1464,
-            right: -20,
+            top: isMobile ? 612 : 1464,
+            right: isMobile ? -10 : -20,
             background: '#fff',
             color: '#222',
-            fontSize: 22,
+            fontSize: isMobile ? 14 : 22,
             fontWeight: 500,
-            padding: '10px 32px',
-            borderRadius: 24,
+            padding: isMobile ? '6px 16px' : '10px 32px',
+            borderRadius: isMobile ? 16 : 24,
             boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
           }}>
             Associates
           </div>
 
+          {/* รูปภาพที่ 4 */}
           <img
             src="https://png.pngtree.com/png-clipart/20250513/original/pngtree-certificate-design-vector-png-image_20949637.png"
             alt="Associates"
             style={{
-              width: '1000px',
-              maxWidth: 1280,
-              height: '720px',
-              borderRadius: 32,
+              width: isMobile ? '100%' : '1000px',
+              maxWidth: isMobile ? '400px' : 1280,
+              height: isMobile ? '300px' : '720px',
+              borderRadius: isMobile ? 16 : 32,
               objectFit: 'cover',
               boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
             }}
@@ -250,19 +292,18 @@ function Certificate() {
           {/* Associates Label */}
           <div style={{
             position: 'absolute',
-            top: 2184,
-            right: -20,
+            top: isMobile ? 912 : 2184,
+            right: isMobile ? -10 : -20,
             background: '#fff',
             color: '#222',
-            fontSize: 22,
+            fontSize: isMobile ? 14 : 22,
             fontWeight: 500,
-            padding: '10px 32px',
-            borderRadius: 24,
+            padding: isMobile ? '6px 16px' : '10px 32px',
+            borderRadius: isMobile ? 16 : 24,
             boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
           }}>
             Associates
           </div>
-
 
           
 

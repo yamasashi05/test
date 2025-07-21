@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Slider from 'react-slick';
@@ -78,56 +77,56 @@ function PrevArrow(props) {
 
 const courseData = [
   {
-    title: "IT Support: introduction to IT Support for beginners",
+    title: "IT Support",
+    description: "provides assistance with various technological issues",
     category: "IT",
-    duration: "4 mounths",
+    duration: "4 months",
     level: "Advance",
     rating: 4.5,
     reviews: 9300,
     author: "Ted Hawkins",
     bgImage: "https://images.unsplash.com/photo-1515378791036-0648a3ef77b2?auto=format&fit=crop&w=900&q=80",
-    // icon: "🔗",
   },
   {
-    title: "How to easily create a website with React",
-    category: "React",
+    title: "Data Engineering",
+    description: "Data engineers work in a variety of settings",
+    category: "Engineering",
+    duration: "4 months",
+    level: "Advance",
+    rating: 4.5,
+    reviews: 9300,
+    author: "Ted Hawkins",
+    bgImage: "https://cdn.prod.website-files.com/64fef88ee8b22d3d21b715a2/65853d9764548e4eeac17557_All%20You%20Need%20to%20Know%20about%20Data%20Engineering.webp",
+  },
+  {
+    title: "Software Developer",
+    description: "Create software to meet user needs",
+    category: "Engineering",
     duration: "3h 56m",
     level: "Beginner",
     rating: 4.5,
     reviews: 7700,
     author: "Morris Mccoy",
     bgImage: "https://images.unsplash.com/photo-1461749280684-dccba630e2f6?auto=format&fit=crop&w=900&q=80",
-    // icon: "⚛️",
   },
   {
-    title: "GraphQL: introduction to graphQL for beginners",
-    category: "GraphQL",
+    title: "Accountant",
+    description: "A practitioner of accounting or accountancy.",
+    category: "Accounting",
     duration: "2h 46m",
     level: "Advance",
     rating: 4.5,
     reviews: 9300,
     author: "Ted Hawkins",
-    bgImage: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80",
-    // icon: "🔗",
-  },
-  {
-    title: "Angular - the complete guide for beginner",
-    category: "Angular",
-    duration: "1h 30m",
-    level: "Beginner",
-    rating: 4.5,
-    reviews: 8890,
-    author: "Juanita Bell",
-    bgImage: "https://images.unsplash.com/photo-1465101046530-73398c7f28ca?auto=format&fit=crop&w=900&q=80",
-    // icon: "🅰️",
+    bgImage: "https://tgg-accounting.com/wp-content/uploads/2023/07/accounting-asset-based-2-scaled.jpeg",
   },
 ];
 
 const categories = [
   "All Categories",
   "IT",
+  "Engineering",
   "Accounting",
-  "Data Engineering",
 ];
 
 function Career() {
@@ -141,16 +140,18 @@ function Career() {
 
   const sliderSettings = {
     dots: true,
-    infinite: true,
+    infinite: filteredCourses.length > 1,
     speed: 500,
     slidesToShow: Math.min(4, filteredCourses.length),
     slidesToScroll: 1,
     arrows: true,
-    autoplay: activeTab === 0,
+    autoplay: activeTab === 0 && filteredCourses.length > 1,
     autoplaySpeed: 2500,
     pauseOnHover: true,
     nextArrow: <NextArrow />, 
     prevArrow: <PrevArrow />, 
+    centerMode: filteredCourses.length < 4, // ปรับตรงนี้
+    centerPadding: filteredCourses.length === 1 ? "0px" : filteredCourses.length === 2 ? "200px" : "60px", // ปรับตรงนี้
     responsive: [
       {
         breakpoint: 1200,
@@ -171,6 +172,24 @@ function Career() {
         },
       },
     ],
+  };
+
+  // Drag/click fix for carousel card
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStartX, setDragStartX] = useState(null);
+
+  // Handler for mouse events
+  const handleMouseDown = (e) => {
+    setIsDragging(false);
+    setDragStartX(e.clientX);
+  };
+  const handleMouseMove = (e) => {
+    if (dragStartX !== null && Math.abs(e.clientX - dragStartX) > 10) {
+      setIsDragging(true);
+    }
+  };
+  const handleMouseUp = () => {
+    setDragStartX(null);
   };
 
   return (
@@ -205,12 +224,13 @@ function Career() {
           ))}
         </div>
 
-        {/* Carousel */}
+        {/* Card List or Carousel */}
         <div style={{ maxWidth: 1200, margin: '0 auto', marginBottom: 40 }}>
-          <Slider {...sliderSettings}>
-            {filteredCourses.map((course, idx) => (
-              <div key={idx}>
+          {filteredCourses.length < 4 ? (
+            <div style={{ display: 'flex', justifyContent: filteredCourses.length === 1 ? 'center' : 'flex-start', gap: 32 }}>
+              {filteredCourses.map((course, idx) => (
                 <div
+                  key={idx}
                   style={{
                     background: '#fff',
                     borderRadius: 16,
@@ -226,7 +246,14 @@ function Career() {
                     cursor: 'pointer',
                     transition: 'box-shadow 0.2s',
                   }}
-                  onClick={() => navigate(`/careers/${course.category.replace(/\s+/g, '-').toLowerCase()}`)}
+                  onMouseDown={handleMouseDown}
+                  onMouseMove={handleMouseMove}
+                  onMouseUp={handleMouseUp}
+                  onClick={() => {
+                    if (!isDragging) {
+                      navigate(`/careers/${course.title.replace(/\s+/g, '-').toLowerCase()}`);
+                    }
+                  }}
                   title={`ดูรายละเอียด ${course.title}`}
                 >
                   <div style={{
@@ -239,7 +266,6 @@ function Career() {
                     backgroundPosition: 'center',
                     position: 'relative',
                   }}>
-                    {/* <span style={{ fontSize: 48, zIndex: 2, color: '#fff', textShadow: '0 2px 8px rgba(0,0,0,0.3)' }}>{course.icon}</span> */}
                     <div style={{
                       position: 'absolute',
                       top: 0,
@@ -252,8 +278,8 @@ function Career() {
                   </div>
                   <div style={{ padding: 20, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 8 }}>{course.category}</div>
-                      <div style={{ fontWeight: 500, fontSize: 15, marginBottom: 12 }}>{course.title}</div>
+                      <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 8 }}>{course.title}</div>
+                      <div style={{ fontWeight: 500, fontSize: 15, marginBottom: 12 }}>{course.description}</div>
                     </div>
                     <div style={{ fontSize: 14, color: '#888', marginBottom: 8 }}>
                       <span style={{ marginRight: 10 }}>⏱ {course.duration}</span>
@@ -269,9 +295,81 @@ function Career() {
                     </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </Slider>
+              ))}
+            </div>
+          ) : (
+            <Slider {...sliderSettings}>
+              {filteredCourses.map((course, idx) => (
+                <div key={idx}>
+                  <div
+                    style={{
+                      background: '#fff',
+                      borderRadius: 16,
+                      boxShadow: '0 2px 16px #f0f0f7',
+                      width: 260,
+                      minHeight: 320,
+                      margin: '0 auto',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      overflow: 'hidden',
+                      position: 'relative',
+                      border: '1px solid #f2f2f2',
+                      cursor: 'pointer',
+                      transition: 'box-shadow 0.2s',
+                    }}
+                    onMouseDown={handleMouseDown}
+                    onMouseMove={handleMouseMove}
+                    onMouseUp={handleMouseUp}
+                    onClick={() => {
+                      if (!isDragging) {
+                        navigate(`/careers/${course.title.replace(/\s+/g, '-').toLowerCase()}`);
+                      }
+                    }}
+                    title={`ดูรายละเอียด ${course.title}`}
+                  >
+                    <div style={{
+                      height: 120,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundImage: `url(${course.bgImage})`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center',
+                      position: 'relative',
+                    }}>
+                      <div style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        height: '100%',
+                        background: 'rgba(0,0,0,0.18)',
+                        zIndex: 1,
+                      }} />
+                    </div>
+                    <div style={{ padding: 20, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 8 }}>{course.title}</div>
+                        <div style={{ fontWeight: 500, fontSize: 15, marginBottom: 12 }}>{course.description}</div>
+                      </div>
+                      <div style={{ fontSize: 14, color: '#888', marginBottom: 8 }}>
+                        <span style={{ marginRight: 10 }}>⏱ {course.duration}</span>
+                        <span>• {course.level}</span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 15, marginBottom: 8 }}>
+                        <span style={{ color: '#f7b731', fontWeight: 700 }}>★ {course.rating}</span>
+                        <span style={{ color: '#888' }}>({course.reviews.toLocaleString()})</span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ width: 28, height: 28, borderRadius: '50%', background: '#eee', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 16 }}>{course.author[0]}</span>
+                        <span style={{ fontSize: 15 }}>{course.author}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </Slider>
+          )}
         </div>
       </div>
     </div>

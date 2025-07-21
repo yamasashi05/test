@@ -19,3 +19,80 @@
   font-weight: bold;
   font-size: 1em;
 }
+
+/* Container responsive styles */
+.main-container {
+  text-align: center;
+  margin-top: 80px;
+  font-family: 'Prompt, sans-serif';
+}
+
+.main-heading {
+  font-size: 3.7rem;
+  font-weight: bold;
+  color: #211c3a;
+  line-height: 1.2;
+  letter-spacing: 2px;
+}
+
+.main-paragraph {
+  color: #413f49ff;
+  font-size: 1.7rem;
+  margin-top: 32px;
+}
+
+/* Mobile responsive styles */
+@media (max-width: 768px) {
+  .main-container {
+    margin-top: 40px;
+    padding: 0 20px;
+  }
+  
+  .main-heading {
+    font-size: 2.5rem;
+    letter-spacing: 1px;
+    word-break: keep-all;
+    hyphens: auto;
+  }
+  
+  .main-paragraph {
+    font-size: 1.3rem;
+    line-height: 1.4;
+    max-width: 90%;
+    margin: 32px auto 0;
+    word-break: keep-all;
+  }
+  
+  .animated-underline::after {
+    height: 0.1em;
+    width: 95%;
+  }
+  
+  .animated-underline .typed-cursor {
+    font-size: 0.9em;
+  }
+}
+
+@media (max-width: 480px) {
+  .main-container {
+    padding: 0 15px;
+  }
+  
+  .main-heading {
+    font-size: 1.8rem;
+    letter-spacing: 0.5px;
+  }
+  
+  .main-paragraph {
+    font-size: 1.1rem;
+  }
+  
+  .animated-underline::after {
+    height: 0.08em;
+    width: 92%;
+  }
+  
+  .animated-underline .typed-cursor {
+    font-size: 0.8em;
+  }
+}

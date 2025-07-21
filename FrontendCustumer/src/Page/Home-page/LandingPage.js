@@ -4,8 +4,8 @@ import '../../components/css/Main.css';
 
 function Main() {
   return (
-    <div style={{ textAlign: 'center', marginTop: '80px', fontFamily: 'Prompt, sans-serif' }}>
-      <h1 style={{ fontSize: '3.7rem', fontWeight: 'bold', color: '#211c3a', lineHeight: '1.2', letterSpacing: '2px' }}>
+    <div className="main-container" style={{ fontFamily: "Prompt, sans-serif" }}>
+      <h1 className="main-heading">
         เราจัดการเรื่องบัญชีและภาษีของท่านด้วย
         <span className="animated-underline">
           <ReactTyped
@@ -17,7 +17,7 @@ function Main() {
           />
         </span>
       </h1>
-      <p style={{ color: '#413f49ff', fontSize: '1.7rem', marginTop: '32px' }}>
+      <p className="main-paragraph">
         ผู้เชี่ยวชาญด้านบัญชี การสอบบัญชี และการให้คำปรึกษาทางการเงินด้วยทีมงานมืออาชีพและประสบการณ์จริงกว่า 40 ปี
       </p>
     </div>
