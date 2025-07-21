@@ -1,9 +1,13 @@
-//reference : https://jobs.coxenterprises.com/en/jobs/r202562783/lead-software-engineer/
+//inspiration : https://jobs.coxenterprises.com/en/jobs/r202562783/lead-software-engineer/
 
-import React from "react";
+import React, { useEffect } from "react";
 
 
 function IT() {
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
   const isMobile = window.innerWidth <= 768;
   
   return (
@@ -34,7 +38,6 @@ function IT() {
           <a href="/" style={{ color: '#7a8ca3', textDecoration: 'none' }}>Home</a> / <a href="/careers" style={{ color: '#7a8ca3', textDecoration: 'none' }}>Careers</a> / <span style={{ color: '#7a8ca3' }}>IT Support (Intern)</span>
         </div>
         {/* Job Info */}
-        <div style={{ marginBottom: 12, fontSize: isMobile ? 13 : 15, color: '#7a8ca3' }}>Job # r202561128</div>
         <div style={{ 
           fontSize: isMobile ? 28 : 44, 
           fontWeight: 700, 
@@ -45,21 +48,23 @@ function IT() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? 12 : 18, marginBottom: 32 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <span style={{ fontSize: isMobile ? 18 : 22 }}>📍</span>
-            <span style={{ fontSize: isMobile ? 14 : 20, color: '#222d3a' }}>Atlanta, GA - 1200 Peachtree St, Suite 100</span>
+            <span style={{ fontSize: isMobile ? 14 : 20, color: '#222d3a' }}>677/5 ซอย ลาดพร้าว 48
+แขวงสามเสนนอก เขตห้วยขวาง
+กรุงเทพมหานคร 10310</span>
           </div>
           <div style={{ display: 'flex', gap: 12, flexDirection: isMobile ? 'column' : 'row', alignItems: isMobile ? 'flex-start' : 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <span style={{ fontSize: isMobile ? 18 : 22 }}>📄</span>
-              <span style={{ fontSize: isMobile ? 14 : 20, color: '#222d3a' }}>Job Level: Manager/Senior Manager</span>
+              <span style={{ fontSize: isMobile ? 14 : 20, color: '#222d3a' }}>ระดับ : นักศึกษาฝึกงาน</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginLeft: isMobile ? 0 : 24 }}>
               <span style={{ fontSize: isMobile ? 18 : 22 }}>💼</span>
-              <span style={{ fontSize: isMobile ? 14 : 20, color: '#222d3a' }}>Job Category: Editorial & Newsroom</span>
+              <span style={{ fontSize: isMobile ? 14 : 20, color: '#222d3a' }}>หมวดหมู่งาน: เทคโนโลยี</span>
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <span style={{ fontSize: isMobile ? 18 : 22 }}>🕒</span>
-            <span style={{ fontSize: isMobile ? 14 : 20, color: '#222d3a' }}>Mon - Fri  : 8:30 - 17:30</span>
+            <span style={{ fontSize: isMobile ? 14 : 20, color: '#222d3a' }}>จันทร์ - ศุกร์  : 8:30 - 17:30</span>
           </div>
         </div>
         {/* Apply Button & Icons */}
@@ -75,9 +80,7 @@ function IT() {
             cursor: 'pointer',
             boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
             letterSpacing: 1,
-          }}>APPLY NOW</button>
-          <span style={{ fontSize: isMobile ? 24 : 32, color: '#222d3a' }}>☆</span>
-          <span style={{ fontSize: isMobile ? 24 : 32, color: '#222d3a' }}>🔗</span>
+          }}>สมัครเลย</button>
         </div>
         {/* Footer Info */}
         <div style={{ 
@@ -86,7 +89,7 @@ function IT() {
           marginTop: 32,
           lineHeight: isMobile ? 1.5 : 1.2
         }}>
-          Cox Division: Cox Enterprises &nbsp; | &nbsp; Type: Full time, Day &nbsp; | &nbsp; Travel: Yes, 5% of the time
+          แผนก: IT &nbsp; | &nbsp; ประเภท: Full time, Day &nbsp; | &nbsp; ลางาน: 5% ของเวลาทำงาน
         </div>
         {/* Job Description Example */}
         <div style={{
@@ -150,40 +153,121 @@ function IT() {
           </div>
         </div>
       </div>
-      {/* Right Section (Image) */}
-      <div style={{
-        flex: isMobile ? 'none' : '0 0 30%',
-        minWidth: isMobile ? 'auto' : 400,
-        height: isMobile ? '300px' : 'auto',
-        position: 'relative',
-        display: 'flex',
-        alignItems: 'flex-start',
-        justifyContent: 'flex-end',
-        background: 'none',
-        overflow: 'visible',
-        order: isMobile ? -1 : 0,
-        
-      }}>
+      {/* Right Section (Image + Similar Jobs) */}
+      <div
+        style={{
+          flex: isMobile ? 'none' : '0 0 30%',
+          minWidth: isMobile ? 'auto' : 400,
+          height: 'auto',
+          position: isMobile ? 'relative' : 'relative',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-end',
+          justifyContent: 'flex-start',
+          background: 'none',
+          overflow: 'visible',
+          gap: isMobile ? 24 : 32,
+          marginTop: isMobile ? 32 : 0, // เพิ่ม marginTop สำหรับ mobile
+          order: 2, // ให้ Right Section อยู่ล่างสุดเสมอ
+        }}
+      >
         <img
           src="https://images.unsplash.com/photo-1515378791036-0648a3ef77b2?auto=format&fit=crop&w=900&q=80"
           alt="Job Visual"
           style={{
-            
             position: isMobile ? 'relative' : 'absolute',
             right: 0,
             top: isMobile ? 0 : 100,
             width: '100%',
-            height: isMobile ? '100%' : '100%',
+            height: isMobile ? 300 : 400,
             objectFit: 'cover',
             borderTopRightRadius: 0,
             borderTopLeftRadius: isMobile ? 8 : 150,
             borderBottomRightRadius: 0,
             borderBottomLeftRadius: 8,
-            minHeight: isMobile ? 300 : 400,
+            minHeight: isMobile ? 300 : 470,
             maxHeight: isMobile ? 300 : 520,
             zIndex: 1,
           }}
         />
+        {/* Similar Jobs */}
+        <div style={{
+          marginTop: isMobile ? 24 : 640,
+          marginRight: isMobile ? 0 : 150,
+          width: isMobile ? '100%' : 500,
+          background: '#eaf1fa',
+          borderRadius: 20,
+          padding: isMobile ? 16 : 28,
+          boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
+        }}>
+          <div style={{
+            fontSize: isMobile ? 20 : 24,
+            fontWeight: 700,
+            color: '#222d3a',
+            marginBottom: isMobile ? 16 : 24,
+          }}>
+            งานที่คล้ายกัน
+          </div>
+          {/* Job Card 1 */}
+          <div style={{
+            background: '#fff',
+            borderRadius: 12,
+            padding: isMobile ? 12 : 18,
+            marginBottom: 16,
+            boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontWeight: 600, fontSize: isMobile ? 16 : 18 }}>Lead Systems Engineer</span>
+              <span style={{ fontSize: isMobile ? 22 : 26, color: '#7a8ca3' }}>☆</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: isMobile ? 13 : 15, color: '#222d3a' }}>
+              <span>📍 Atlanta GA</span>
+              <span>💼 Hybrid work</span>
+            </div>
+          </div>
+          {/* Job Card 2 */}
+          <div style={{
+            background: '#fff',
+            borderRadius: 12,
+            padding: isMobile ? 12 : 18,
+            marginBottom: 16,
+            boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontWeight: 600, fontSize: isMobile ? 16 : 18 }}>Lead Data Engineer</span>
+              <span style={{ fontSize: isMobile ? 22 : 26, color: '#7a8ca3' }}>☆</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: isMobile ? 13 : 15, color: '#222d3a' }}>
+              <span>📍 Atlanta GA</span>
+              <span>💼 Hybrid work</span>
+            </div>
+          </div>
+          {/* Job Card 3 */}
+          <div style={{
+            background: '#fff',
+            borderRadius: 12,
+            padding: isMobile ? 12 : 18,
+            boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontWeight: 600, fontSize: isMobile ? 16 : 18 }}>Principal Software Engineer</span>
+              <span style={{ fontSize: isMobile ? 22 : 26, color: '#7a8ca3' }}>☆</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: isMobile ? 13 : 15, color: '#222d3a' }}>
+              <span>📍 Atlanta GA + 3 other locations</span>
+              <span>💼 Hybrid work</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

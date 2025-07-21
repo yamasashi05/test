@@ -90,7 +90,6 @@ const NavbarMain = () => {
       background: isScrolled 
         ? "rgba(255, 255, 255, 0.9)" 
         : "transparent",
-      backdropFilter: isScrolled ? "blur(50px)" : "none",
       borderBottom: isScrolled 
         ? "1px solid rgba(0, 0, 0, 0.1)" 
         : "none",
@@ -1019,7 +1018,7 @@ const NavbarMain = () => {
         right: 0,
         background: "rgba(255, 255, 255, 0)",
         borderRadius: "16px",
-        backdropFilter: "blur(20px)",
+        backdropFilter: "blur(20px)", // <<--- fix blur for mobile
         borderBottom: "1px solid rgba(0, 0, 0, 0.1)",
         boxShadow: "0 4px 20px rgba(0, 0, 0, 0.1)",
         zIndex: 999,
@@ -1085,8 +1084,10 @@ const NavbarMain = () => {
           </div>
         </a>
         
-          <div>
-          <a href="#our-services" onClick={closeMobileMenu} style={{ textDecoration: "none" }}>
+
+
+
+        <a href="#our-services" onClick={closeMobileMenu} style={{ textDecoration: "none" }}>
           <div style={{
             color: "#1e293b",
             fontSize: "1.1rem",
@@ -1094,6 +1095,7 @@ const NavbarMain = () => {
             padding: "15px 20px",
             borderRadius: "12px",
             border: "1px solid rgba(0, 0, 0, 0.05)",
+            background: "rgba(255, 255, 255, 0.8)",
             transition: "all 0.3s ease",
             cursor: "pointer"
           }}
@@ -1110,14 +1112,7 @@ const NavbarMain = () => {
             📜 บริการของเรา
           </div>
         </a>
-        
-        <div style={{ 
-          border: "1px solid rgba(0, 0, 0, 0.05)",
-          borderRadius: "12px",
-          background: "rgba(255, 255, 255, 0.8)",
-          overflow: "hidden"
-        }}></div>
-        </div>
+
         
         <a href="/careers" onClick={closeMobileMenu} style={{ textDecoration: "none" }}>
           <div style={{

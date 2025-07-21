@@ -5,9 +5,10 @@ import { motion } from "framer-motion";
 import OurServicesSection from "./Home-page/OurServicesSection";
 import logoImage from "../image/favicon.jpg";
 import "../components/css/Home-page.css";
-import about from "../image/about.webp";
+import about from "../image/front1.jpg";
 import Main from "./Home-page/LandingPage";
 import Certificate from "./Home-page/Certificate";
+import Contact from "./Home-page/Contact";
 
 function HomePage() {
   // ใช้ localStorage เพื่อแสดง splash เฉพาะครั้งแรก
