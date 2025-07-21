@@ -7,17 +7,16 @@ function CRUDSMECompany() {
   const [companies, setCompanies] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editingCompany, setEditingCompany] = useState(null);
-  const [formData, setFormData] = useState({
-    company_name: '',
-    tax_id: ''
-  });
+  const initialForm = {
+    company_name: '', tax_id: '', name_en: '', address: '', branch: '',
+    tel: '', email: '', account_name: '', bank: '', account_id: '', qr_code: '', website: ''
+  };
+  const [formData, setFormData] = useState(initialForm);
 
   const token = localStorage.getItem('token');
   const headers = { Authorization: `Bearer ${token}` };
 
-  useEffect(() => {
-    fetchCompanies();
-  }, []);
+  useEffect(() => { fetchCompanies(); }, []);
 
   const fetchCompanies = async () => {
     try {
@@ -31,7 +30,10 @@ function CRUDSMECompany() {
   const handleSave = async () => {
     try {
       if (editingCompany) {
-        await axios.put(`${process.env.REACT_APP_API_URL}/api/sme_company/${editingCompany.id}`, formData, { headers });
+        await axios.put(
+          `${process.env.REACT_APP_API_URL}/api/sme_company/${editingCompany.id}`,
+          formData, { headers }
+        );
         Swal.fire('สำเร็จ', 'แก้ไขข้อมูลบริษัทเรียบร้อยแล้ว', 'success');
       } else {
         await axios.post(`${process.env.REACT_APP_API_URL}/api/sme_company`, formData, { headers });
@@ -39,7 +41,7 @@ function CRUDSMECompany() {
       }
       setShowModal(false);
       setEditingCompany(null);
-      setFormData({ company_name: '', tax_id: '' });
+      setFormData(initialForm);
       fetchCompanies();
     } catch {
       Swal.fire('ผิดพลาด', 'บันทึกข้อมูลบริษัทไม่สำเร็จ', 'error');
@@ -55,7 +57,6 @@ function CRUDSMECompany() {
       confirmButtonText: 'ลบ',
       cancelButtonText: 'ยกเลิก'
     });
-
     if (confirm.isConfirmed) {
       try {
         await axios.delete(`${process.env.REACT_APP_API_URL}/api/sme_company/${id}`, { headers });
@@ -67,6 +68,19 @@ function CRUDSMECompany() {
     }
   };
 
+  // ฟอร์มรวม input หลาย field แบบ DRY
+  const renderInput = (label, key, type = 'text', required = false) => (
+    <Form.Group className="mb-2" controlId={key}>
+      <Form.Label>{label}</Form.Label>
+      <Form.Control
+        type={type}
+        value={formData[key] ?? ''}
+        onChange={e => setFormData({ ...formData, [key]: e.target.value })}
+        required={required}
+      />
+    </Form.Group>
+  );
+
   return (
     <Container className="py-4">
       <Row className="mb-3">
@@ -75,7 +89,7 @@ function CRUDSMECompany() {
           <Button onClick={() => {
             setShowModal(true);
             setEditingCompany(null);
-            setFormData({ company_name: '', tax_id: '' });
+            setFormData(initialForm);
           }}>
             ➕ เพิ่มบริษัท
           </Button>
@@ -89,38 +103,53 @@ function CRUDSMECompany() {
               <tr>
                 <th>#</th>
                 <th>ชื่อบริษัท</th>
+                <th>ชื่ออังกฤษ</th>
                 <th>เลขผู้เสียภาษี</th>
+                <th>เบอร์โทร</th>
+                <th>Email</th>
+                <th>เว็บไซต์</th>
                 <th>จัดการ</th>
               </tr>
             </thead>
             <tbody>
               {companies.length === 0 ? (
-                <tr><td colSpan="4" className="text-center">ไม่มีข้อมูล</td></tr>
+                <tr><td colSpan="8" className="text-center">ไม่มีข้อมูล</td></tr>
               ) : (
                 companies.map((c, idx) => (
                   <tr key={c.id}>
                     <td>{idx + 1}</td>
                     <td>{c.company_name}</td>
+                    <td>{c.name_en}</td>
                     <td>{c.tax_id}</td>
+                    <td>{c.tel}</td>
+                    <td>{c.email}</td>
+                    <td>{c.website}</td>
                     <td>
                       <Button
-                        variant="outline-primary"
-                        size="sm"
+                        variant="outline-primary" size="sm"
                         onClick={() => {
                           setEditingCompany(c);
-                          setFormData({ company_name: c.company_name, tax_id: c.tax_id });
+                          setFormData({
+                            company_name: c.company_name || '',
+                            tax_id: c.tax_id || '',
+                            name_en: c.name_en || '',
+                            address: c.address || '',
+                            branch: c.branch || '',
+                            tel: c.tel || '',
+                            email: c.email || '',
+                            account_name: c.account_name || '',
+                            bank: c.bank || '',
+                            account_id: c.account_id || '',
+                            qr_code: c.qr_code || '',
+                            website: c.website || ''
+                          });
                           setShowModal(true);
                         }}
-                      >
-                        ✏️ แก้ไข
-                      </Button>{' '}
+                      >✏️ แก้ไข</Button>{' '}
                       <Button
-                        variant="outline-danger"
-                        size="sm"
+                        variant="outline-danger" size="sm"
                         onClick={() => handleDelete(c.id)}
-                      >
-                        🗑 ลบ
-                      </Button>
+                      >🗑 ลบ</Button>
                     </td>
                   </tr>
                 ))
@@ -130,27 +159,23 @@ function CRUDSMECompany() {
         </Card.Body>
       </Card>
 
-      <Modal show={showModal} onHide={() => setShowModal(false)}>
+      <Modal show={showModal} onHide={() => setShowModal(false)} scrollable>
         <Modal.Header closeButton>
           <Modal.Title>{editingCompany ? '✏️ แก้ไขบริษัท' : '➕ เพิ่มบริษัทใหม่'}</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          <Form.Group className="mb-3">
-            <Form.Label>ชื่อบริษัท</Form.Label>
-            <Form.Control
-              type="text"
-              value={formData.company_name}
-              onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
-            />
-          </Form.Group>
-          <Form.Group>
-            <Form.Label>เลขผู้เสียภาษี</Form.Label>
-            <Form.Control
-              type="text"
-              value={formData.tax_id}
-              onChange={(e) => setFormData({ ...formData, tax_id: e.target.value })}
-            />
-          </Form.Group>
+          {renderInput('ชื่อบริษัท', 'company_name', 'text', true)}
+          {renderInput('ชื่ออังกฤษ', 'name_en')}
+          {renderInput('เลขผู้เสียภาษี', 'tax_id')}
+          {renderInput('ที่อยู่', 'address')}
+          {renderInput('สาขา', 'branch')}
+          {renderInput('เบอร์โทร', 'tel')}
+          {renderInput('Email', 'email')}
+          {renderInput('ชื่อบัญชี', 'account_name')}
+          {renderInput('ธนาคาร', 'bank')}
+          {renderInput('เลขที่บัญชี', 'account_id')}
+          {renderInput('QR Code (URL/Path)', 'qr_code')}
+          {renderInput('เว็บไซต์', 'website')}
         </Modal.Body>
         <Modal.Footer>
           <Button variant="secondary" onClick={() => setShowModal(false)}>ยกเลิก</Button>

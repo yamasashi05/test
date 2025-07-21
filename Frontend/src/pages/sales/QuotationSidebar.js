@@ -5,12 +5,13 @@ import Swal from 'sweetalert2';
 
 import QuotationForm from './QuotationForm';
 import InvoiceForm from './InvoiceForm';
+import InvoicePaper from './InvoicePaper';
 import ReceiptForm from './ReceiptForm';
 import QuotationPaper from './QuotationPaper';
 import InvoiceFormCreate from './InvoiceFormCreate';
 import { Link } from 'react-router-dom';
 
-function QuotationSidebar({ show, onHide, mode = 'qt-create', quotationData = null, companyId, teamId }) {
+function QuotationSidebar({ show, onHide, mode = 'qt-create', quotationData = null, companyId, teamId, company }) {
   const [activeTab, setActiveTab] = useState(mode);
   const token = localStorage.getItem('token');
 
@@ -140,6 +141,7 @@ function QuotationSidebar({ show, onHide, mode = 'qt-create', quotationData = nu
                   <QuotationPaper
                     quotation={quotationData || {}}
                     items={quotationData?.items || []}
+                    company={company || {}}   // << ส่ง {} เสมอถ้าไม่มี
                     mode="sidebar"
                   />
                 </>
@@ -159,8 +161,23 @@ function QuotationSidebar({ show, onHide, mode = 'qt-create', quotationData = nu
                 />
               );
             case 'iv-send':
-              return <InvoiceForm quotation={quotationData} onClose={onHide} readOnly />;
-
+              return (
+                <>
+                  <div className="d-flex justify-content-end mb-2">
+                    {quotationData?.id && (
+                      <Link to={`/invoice/${quotationData.id}/print`} target="_blank">
+                        <Button>Print</Button>
+                      </Link>
+                    )}
+                  </div>
+                  <InvoicePaper
+                    quotation={quotationData || {}}
+                    items={quotationData?.items || []}
+                    company={company || {}}   // << ส่ง {} เสมอถ้าไม่มี
+                    mode="sidebar"
+                  />
+                </>
+              );
             case 're-create':
             case 're-edit':
               return <ReceiptForm invoiceId={quotationData.id} companyId={companyId} teamId={teamId} onSuccess={(data) => console.log('🎉 Receipt saved:', data)} onClose={onHide} />;

@@ -1,4 +1,5 @@
 .qdoc-a4-paper {
+  position: relative;
   width: 210mm;
   min-height: 297mm;
   max-height: 297mm;
@@ -6,7 +7,6 @@
   background: #fff;
   font-family: 'Prompt', Arial, sans-serif;
   font-size: 13px;
-  /* ลดขนาดฟอนต์ */
   color: #232323;
   box-shadow: 0 6px 24px #bbb;
   border-radius: 12px;
@@ -14,7 +14,11 @@
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+  padding-bottom: 70px;
+  /* กันลายเซ็นไปชนขอบล่าง */
+
 }
+
 
 /* --- HEADER LOGO+COMPANY --- */
 .qdoc-header {
@@ -27,7 +31,7 @@
 }
 
 .qdoc-row-company {
-  margin-top: -46px;
+  margin-top: -32px;
   display: flex;
   flex-direction: row;
   align-items: flex-start;
@@ -93,6 +97,7 @@
   align-items: center;
   gap: 13px;
   min-width: 0;
+  margin-top: -9px
 }
 
 .qdoc-col-logo-company {
@@ -104,7 +109,7 @@
 }
 
 .qdoc-logo-big {
-  height: 76px;
+  height: 80px;
   margin-bottom: 0;
 }
 
@@ -285,6 +290,7 @@ b {
 
 .qdoc-table td:first-child {
   border-left: 1.5px solid #f0f1f4;
+  text-align: center;
 }
 
 .qdoc-table td:last-child {
@@ -435,12 +441,14 @@ b {
 
 /* --- SIGNATURE --- */
 .qdoc-signature {
+  width: 100%;
   display: flex;
   flex-wrap: nowrap;
-  /* << ป้องกันตกบรรทัด */
   justify-content: space-evenly;
-  margin: 0px 0 0px 0;
   gap: 40px;
+  margin-top: -20px;
+  /* หรือเพิ่ม/ลดตามต้องการ */
+  margin-bottom: 15px;
 }
 
 .qdoc-sign {
@@ -500,7 +508,7 @@ b {
   align-items: flex-start;
   gap: 28px;
   /* ระยะห่างแนวนอน */
-  margin: 10px 0 10px 0;
+  margin: 60px 0 10px 0;
 }
 
 .qdoc-bank-info {
@@ -548,10 +556,10 @@ b {
 }
 
 .qdoc-row-remark {
-    width: 100%;
-    margin: -150px 0 100px 0;
-    /* margin-top: 10px; */
-    /* margin-bottom: 0; */
+  width: 100%;
+  margin: -150px 0 100px 0;
+  /* margin-top: 10px; */
+  /* margin-bottom: 0; */
 }
 
 
@@ -573,9 +581,11 @@ b {
 @media print {
   body {
     background: #fff !important;
+    position: relative;
   }
 
   .qdoc-a4-paper {
+    /* เฉพาะที่ต้อง override */
     width: 210mm !important;
     min-height: unset !important;
     max-height: unset !important;
@@ -583,12 +593,10 @@ b {
     margin: 0 auto !important;
     box-shadow: none !important;
     border-radius: 0 !important;
-    padding: 8mm 10mm 10mm 5mm !important;
-    /* top, right, bottom, left */
+    padding: 0mm 10mm 10mm 5mm !important;
+    /* จะเปลี่ยน padding ซ้ายขวาเท่านั้น */
     font-size: 13px !important;
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
+    /* display, flex, ฯลฯ ไม่จำเป็นต้องใส่ซ้ำ */
   }
 
   .qdoc-table thead th {

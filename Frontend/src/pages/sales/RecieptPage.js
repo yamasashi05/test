@@ -34,6 +34,7 @@ function RecieptPage() {
     const [editData, setEditData] = useState(null);
     const team_id = user?.team_id || '';
     const [mode, setMode] = useState('iv-create'); // 👈 สร้าง state สำหรับ mode
+    const [company, setCompany] = useState({});
 
     useEffect(() => {
         if (!token) {
@@ -53,6 +54,19 @@ function RecieptPage() {
             socket.io.off('reconnect');
         };
     }, []);
+
+    useEffect(() => {
+        if (!companyId) return;
+        axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}`, {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+            .then(res => {
+                console.log("Fetched company", res.data);
+                setCompany(res.data || {});
+            })
+            .catch(() => setCompany({}));
+    }, [companyId, token]);
+
 
     useEffect(() => {
         const fetchUser = async () => {
@@ -184,104 +198,134 @@ function RecieptPage() {
     const displayed = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
 
     return (
-        <Container fluid className="mt-4">
+        <>
             <NavbarWithSidebar />
-            <Row className="mb-3">
-                <QuotationChart team_id={team_id} company_id={companyId} />
-                <Col><Form.Control type="text" placeholder="ค้นหาลูกค้า" value={search} onChange={(e) => setSearch(e.target.value)} /></Col>
-                <Col><Form.Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-                    <option value="">-- ทุกสถานะ --</option>
-                    <option value="draft">Draft</option>
-                    <option value="sent">Sent</option>
-                    <option value="approved">Approved</option>
-                    <option value="cancelled">Cancelled</option>
-                </Form.Select></Col>
-                <Col><Form.Control type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></Col>
-                <Col><Form.Control type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></Col>
-                <Col className="text-end">
-                    <Button variant="secondary" onClick={() => fetchQuotations()}>🔄 Refresh</Button>
-                    <Button
-                        className="ms-2"
-                        variant="primary"
-                        onClick={() => {
-                            setEditData(null);
-                            setMode('iv-create'); // 👈 ต้องกำหนด mode
-                            setShowSidebar(true);
-                        }}
-                    >
-                        ➕ สร้าง
-                    </Button>
+            <Container fluid className="mt-4">
+                <Row className="mb-3">
+                    <QuotationChart team_id={team_id} company_id={companyId} />
+                    <Col><Form.Control type="text" placeholder="ค้นหาลูกค้า" value={search} onChange={(e) => setSearch(e.target.value)} /></Col>
+                    <Col><Form.Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                        <option value="">-- ทุกสถานะ --</option>
+                        <option value="draft">Draft</option>
+                        <option value="sent">Sent</option>
+                        <option value="approved">Approved</option>
+                        <option value="cancelled">Cancelled</option>
+                    </Form.Select></Col>
+                    <Col><Form.Control type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></Col>
+                    <Col><Form.Control type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></Col>
+                    <Col className="text-end">
+                        <Button variant="secondary" onClick={() => fetchQuotations()}>🔄 Refresh</Button>
+                        <Button
+                            className="ms-2"
+                            variant="primary"
+                            onClick={() => {
+                                setEditData(null);
+                                setMode('iv-create'); // 👈 ต้องกำหนด mode
+                                setShowSidebar(true);
+                            }}
+                        >
+                            ➕ สร้าง
+                        </Button>
 
 
-                    <QuotationSidebar
-                        show={showSidebar}
-                        onHide={() => {
-                            setShowSidebar(false);
-                            setEditData(null);
-                            setMode('iv-create'); // 👈 reset เป็นโหมดสร้างเมื่อปิด
-                        }}
-                        mode={mode} // ✅ ใช้ mode ที่มาจาก state
-                        quotationData={editData || {}} // ✅ ป้องกัน null
-                        companyId={companyId}
-                        teamId={user?.team_id}
-                    />
+                        <QuotationSidebar
+                            show={showSidebar}
+                            onHide={() => {
+                                setShowSidebar(false);
+                                setEditData(null);
+                                setMode('iv-create'); // 👈 reset เป็นโหมดสร้างเมื่อปิด
+                            }}
+                            mode={mode} // ✅ ใช้ mode ที่มาจาก state
+                            quotationData={editData || {}} // ✅ ป้องกัน null
+                            companyId={companyId}
+                            teamId={user?.team_id}
+                        />
 
 
-                    <Button variant="success" disabled={selectedIds.length === 0} onClick={() => setShowModal(true)}>📤 Export ที่เลือก</Button>
-                    <ExportModal show={showModal} onClose={() => setShowModal(false)} quotationIds={selectedIds} />
-                </Col>
-            </Row>
+                        <Button variant="success" disabled={selectedIds.length === 0} onClick={() => setShowModal(true)}>📤 Export ที่เลือก</Button>
+                        <ExportModal show={showModal} onClose={() => setShowModal(false)} quotationIds={selectedIds} />
+                    </Col>
+                </Row>
 
-            {loading ? <Spinner animation="border" /> : (
-                <Table striped bordered hover>
-                    <thead>
-                        <tr>
-                            <th>
-                                <Form.Check
-                                    type="checkbox"
-                                    onChange={(e) =>
-                                        setSelectedIds(e.target.checked ? filtered.map((q) => q.id) : [])
-                                    }
-                                />
-                            </th>
-                            <th>อัปเดตสถานะ</th>
-                            <th>ใบเสร็จรับเงิน</th>
-                            <th>สถานะ</th>
-                            <th>วันที่</th>
-                            <th>ใบแจ้งหนี้</th>
-                            <th>ชื่อลูกค้า</th>
-                            <th>รายละเอียดการชำระเงิน</th>
-                            <th>สินค้า</th>
-                            <th>ยอดเงินรวม</th>
-                            <th>ยอดสุทธิ</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {displayed.map((q) => (
-                            <tr key={q.id}>
-                                <td>
+                {loading ? <Spinner animation="border" /> : (
+                    <Table striped bordered hover>
+                        <thead>
+                            <tr>
+                                <th>
                                     <Form.Check
-                                        checked={selectedIds.includes(q.id)}
+                                        type="checkbox"
                                         onChange={(e) =>
-                                            setSelectedIds((prev) =>
-                                                e.target.checked
-                                                    ? [...prev, q.id]
-                                                    : prev.filter((id) => id !== q.id)
-                                            )
+                                            setSelectedIds(e.target.checked ? filtered.map((q) => q.id) : [])
                                         }
                                     />
-                                </td>
-                                <td>
-                                    <Button
-                                        size="sm"
-                                        variant={q.status === 'approved' ? 'warning' : 'success'}
-                                        onClick={() => handleToggleStatus(q.id, q.status)}
-                                    >
-                                        {q.status === 'approved' ? '↩ Draft' : '✅ Approve'}
-                                    </Button>
-                                </td>
-                                <td>
-                                    {q.receipt_ref ? (
+                                </th>
+                                <th>อัปเดตสถานะ</th>
+                                <th>ใบเสร็จรับเงิน</th>
+                                <th>สถานะ</th>
+                                <th>วันที่</th>
+                                <th>ใบแจ้งหนี้</th>
+                                <th>ชื่อลูกค้า</th>
+                                <th>รายละเอียดการชำระเงิน</th>
+                                <th>สินค้า</th>
+                                <th>ยอดเงินรวม</th>
+                                <th>ยอดสุทธิ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {displayed.map((q) => (
+                                <tr key={q.id}>
+                                    <td>
+                                        <Form.Check
+                                            checked={selectedIds.includes(q.id)}
+                                            onChange={(e) =>
+                                                setSelectedIds((prev) =>
+                                                    e.target.checked
+                                                        ? [...prev, q.id]
+                                                        : prev.filter((id) => id !== q.id)
+                                                )
+                                            }
+                                        />
+                                    </td>
+                                    <td>
+                                        <Button
+                                            size="sm"
+                                            variant={q.status === 'approved' ? 'warning' : 'success'}
+                                            onClick={() => handleToggleStatus(q.id, q.status)}
+                                        >
+                                            {q.status === 'approved' ? '↩ Draft' : '✅ Approve'}
+                                        </Button>
+                                    </td>
+                                    <td>
+                                        {q.receipt_ref ? (
+                                            <span
+                                                style={{ color: 'blue', textDecoration: 'underline', cursor: 'pointer' }}
+                                                onClick={async () => {
+                                                    try {
+                                                        const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`, {
+                                                            headers: { Authorization: `Bearer ${token}` },
+                                                        });
+                                                        setEditData(res.data);
+                                                        setMode('re-edit');
+                                                        setShowSidebar(true);
+                                                    } catch (err) {
+                                                        console.error(err);
+                                                        Swal.fire('เกิดข้อผิดพลาด', 'ไม่สามารถโหลดข้อมูลใบเสร็จได้', 'error');
+                                                    }
+                                                }}
+                                            >
+                                                {q.receipt_ref}
+                                            </span>
+                                        ) : (
+                                            <span className="text-secondary"><i className="bi bi-clock"></i> ยังไม่มีใบเสร็จ</span>
+                                        )}
+                                    </td>
+                                    <td>
+                                        <span className={`badge bg-${q.status === 'approved' ? 'success' : 'secondary'}`}>
+                                            {q.status}
+                                        </span>
+                                    </td>
+                                    <td>{new Date(q.invoice_date).toLocaleDateString('th-TH')}</td>
+                                    <td>
                                         <span
                                             style={{ color: 'blue', textDecoration: 'underline', cursor: 'pointer' }}
                                             onClick={async () => {
@@ -290,85 +334,58 @@ function RecieptPage() {
                                                         headers: { Authorization: `Bearer ${token}` },
                                                     });
                                                     setEditData(res.data);
-                                                    setMode('re-edit');
+                                                    setMode('iv-edit');
                                                     setShowSidebar(true);
                                                 } catch (err) {
                                                     console.error(err);
-                                                    Swal.fire('เกิดข้อผิดพลาด', 'ไม่สามารถโหลดข้อมูลใบเสร็จได้', 'error');
+                                                    Swal.fire('เกิดข้อผิดพลาด', 'ไม่สามารถโหลดข้อมูลใบแจ้งหนี้ได้', 'error');
                                                 }
                                             }}
                                         >
-                                            {q.receipt_ref}
+                                            {q.invoice_ref}
                                         </span>
-                                    ) : (
-                                        <span className="text-secondary"><i className="bi bi-clock"></i> ยังไม่มีใบเสร็จ</span>
-                                    )}
-                                </td>
-                                <td>
-                                    <span className={`badge bg-${q.status === 'approved' ? 'success' : 'secondary'}`}>
-                                        {q.status}
-                                    </span>
-                                </td>
-                                <td>{new Date(q.invoice_date).toLocaleDateString('th-TH')}</td>
-                                <td>
-                                    <span
-                                        style={{ color: 'blue', textDecoration: 'underline', cursor: 'pointer' }}
-                                        onClick={async () => {
-                                            try {
-                                                const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`, {
-                                                    headers: { Authorization: `Bearer ${token}` },
-                                                });
-                                                setEditData(res.data);
-                                                setMode('iv-edit');
-                                                setShowSidebar(true);
-                                            } catch (err) {
-                                                console.error(err);
-                                                Swal.fire('เกิดข้อผิดพลาด', 'ไม่สามารถโหลดข้อมูลใบแจ้งหนี้ได้', 'error');
-                                            }
-                                        }}
-                                    >
-                                        {q.invoice_ref}
-                                    </span>
-                                </td>
-                                <td>{q.customer_name}</td>
-                                <td>{q.payment_method || '-'}</td> {/* รายละเอียดการชำระเงิน */}
-                                <td>{q.description}</td>
-                                <td>{parseFloat(q.total || 0).toLocaleString()}</td>
-                                <td>{parseFloat(q.subtotal || 0).toLocaleString()}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </Table>
-            )}
+                                    </td>
+                                    <td>{q.customer_name}</td>
+                                    <td>{q.payment_method || '-'}</td> {/* รายละเอียดการชำระเงิน */}
+                                    <td>{q.description}</td>
+                                    <td>{parseFloat(q.total || 0).toLocaleString()}</td>
+                                    <td>{parseFloat(q.subtotal || 0).toLocaleString()}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </Table>
+                )}
 
 
 
-            <Pagination>{Array.from({ length: pageCount }, (_, i) => (
-                <Pagination.Item key={i + 1} active={i + 1 === currentPage} onClick={() => setCurrentPage(i + 1)}>
-                    {i + 1}
-                </Pagination.Item>
-            ))}</Pagination>
-            {showSidebar && (
-                <motion.div initial={{ opacity: 0, x: 100 }} animate={{ opacity: 1, x: 0 }}>
+                <Pagination>{Array.from({ length: pageCount }, (_, i) => (
+                    <Pagination.Item key={i + 1} active={i + 1 === currentPage} onClick={() => setCurrentPage(i + 1)}>
+                        {i + 1}
+                    </Pagination.Item>
+                ))}</Pagination>
+                {showSidebar && (
+                    <motion.div initial={{ opacity: 0, x: 100 }} animate={{ opacity: 1, x: 0 }}>
 
-                    <QuotationSidebar
-                        show={showSidebar}
-                        onHide={() => {
-                            setShowSidebar(false);
-                            setEditData(null);
-                        }}
-                        mode={mode} // 👈 เพิ่มตรงนี้
-                        quotationData={editData || {}} // ✅ ป้องกัน null
-                        companyId={companyId}
-                        teamId={user?.team_id}
+                        <QuotationSidebar
+                            show={showSidebar}
+                            onHide={() => {
+                                setShowSidebar(false);
+                                setEditData(null);
+                            }}
+                            mode={mode} // 👈 เพิ่มตรงนี้
+                            quotationData={editData || {}} // ✅ ป้องกัน null
+                            companyId={companyId}
+                            teamId={user?.team_id}
+                            company={company}
 
-                    />
+                        />
 
-                </motion.div>
-            )}
+                    </motion.div>
+                )}
 
 
-        </Container>
+            </Container>
+        </>
     );
 }
 
