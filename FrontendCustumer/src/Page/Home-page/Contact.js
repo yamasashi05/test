@@ -27,13 +27,14 @@ function Contact() {
             <FaMapMarkerAlt size={32} className="mb-2 text-primary" />
             <h5 className="fw-bold mb-2">ที่ตั้งบริษัท</h5>
             <p className="mb-1">กรุงเทพมหานคร 10310</p>
-            <p>396 Lillian Bolavandy, Holbrook</p>
+            <p>677/5 ซอย ลาดพร้าว 48
+แขวงสามเสนนอก เขตห้วยขวาง</p>
           </div>
           <div className="col-md-3">
             <FaPhoneAlt size={32} className="mb-2 text-primary" />
-            <h5 className="fw-bold mb-2">Call us directly</h5>
+            <h5 className="fw-bold mb-2">โทร</h5>
             <p className="mb-1">Customers: 1 50 537 53 082</p>
-            <p>Franchise: 1 50 537 53 000</p>
+            <p>โทรศัพท์: 1 50 537 53 000</p>
           </div>
           <div className="col-md-3">
             <FaEnvelope size={32} className="mb-2 text-primary" />
