@@ -1,28 +1,14 @@
 import React from "react";
-import "./QuotationPaper.css";
+// import "./QuotationPaper.css";
 import logo from "./favicon.jpg";
 import thaiBahtText from "thai-baht-text";
 
-export default function QuotationPaper({ quotation = {}, items = [] }) {
+export default function QuotationPaper({ quotation = {}, items = [], company = {} }) {
   const fmt = n => (+n || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
   const bahtTxt = v => { try { return thaiBahtText(Number(v)); } catch { return ""; } };
   const fmtDate = d => d ? new Date(d).toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) : "-";
 
-  const company = {
-    name: "Thai Tax & Law Co.,Ltd.",
-    name_th: "บริษัท ไทย แทคซ์ แอนด์ ลอว์ จำกัด",
-    address: "677/4 ซอยพิบูลอุปถัมภ์ แขวงสามเสนนอก เขตห้วยขวาง กรุงเทพมหานคร 10310",
-    tax_id: "0-1055-52137-52-2",
-    branch: "(สำนักงานใหญ่)",
-    tel: "02-276-9968",
-    email: "oattloffice@gmail.com",
-    account_name: "บริษัท ไทย แทคซ์ แอนด์ ลอว์ จำกัด",
-    bank: "ธนาคารกรุงไทย",
-    account_id: "091-0-18195-0",
-    qr_code: "/500.png",
-    website: "ornthai.com"
-  };
-
+  console.log("company:", company)
   const fillEmpty = (minRows = 10) => Array.from({ length: Math.max(0, minRows - items.length) });
 
   return (
@@ -31,7 +17,7 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
       <div className="qdoc-row qdoc-header">
         <div className="qdoc-row-logo-company">
           <img src={logo} alt="Logo" className="qdoc-logo-big" />
-          <div className="qdoc-company">{company.name}</div>
+          <div className="qdoc-company">{company.name_en}</div>
         </div>
 
         <div className="qdoc-col-right">
@@ -41,23 +27,27 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
             <span className="qdoc-copy">| ต้นฉบับ</span>
           </div>
           <div className="qdoc-no">QT: <b>{quotation.quotation_no || "-"}</b></div>
+          <div>
+            <b>วันที่ / Date:</b> {fmtDate(quotation.quotation_date)}
+            {/* <div className="qdoc-meta-en">Date</div> */}
+          </div>
         </div>
 
       </div>
       <div className="qdoc-row-company">
         <div>
-          <div className="qdoc-company-th">{company.name_th}</div>
+          <div className="qdoc-company-th">{company.company_name}</div>
           <div className="qdoc-address">{company.address}</div>
           <div className="qdoc-tax">
             เลขที่ผู้เสียภาษี {company.tax_id} {company.branch && "| " + company.branch}
           </div>
-        </div>
-        <div className="qdoc-contact">
-          <ul className="qdoc-contact-list">
-            <li>📞 {company.tel}</li>
-            <li>✉️ {company.email}</li>
-            <li>🌐 {company.website}</li>
-          </ul>
+          <div className="qdoc-contact">
+            {/* <ul className="qdoc-contact-list"> */}
+            📞 {company.tel}
+            ✉️ {company.email}
+            🌐 {company.website}
+            {/* </ul> */}
+          </div>
         </div>
 
       </div>
@@ -80,8 +70,9 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
           </div>
           <div>
             <b>ที่อยู่:</b> {quotation.customer_address}
-            <div className="qdoc-meta-en">Address</div>
+            {/* <div className="qdoc-meta-en">Address</div> */}
           </div>
+
           {/* <div>
             <b>โทรศัพท์:</b> {quotation.customer_phone || "-"}
             <div className="qdoc-meta-en">Phone</div>
@@ -89,10 +80,7 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
         </div>
 
         <div className="qdoc-meta2">
-          <div>
-            <b>วันที่:</b> {fmtDate(quotation.quotation_date)}
-            <div className="qdoc-meta-en">Date</div>
-          </div>
+
           <div>
             <b>ชื่อพนักงาน:</b> {quotation.created_by_username || "-"}
             <div className="qdoc-meta-en">Staff</div>
@@ -149,48 +137,69 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
           ))}
           {fillEmpty(10).map((_, i) =>
             <tr key={`empty-${i}`}>
-              <td colSpan={6}>&nbsp;</td>
+              <td className="text-center align-middle">&nbsp;</td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
             </tr>
           )}
+
         </tbody>
       </table>
 
 
 
-      {/* Summary + Baht Text */}
+      {/* Summary + Baht Text (Modern, Right-Aligned, One Block) */}
       <div className="qdoc-row qdoc-summary">
-        <div>
-          <div><b>จำนวนเงิน</b> {bahtTxt(quotation.total)}</div>
-        </div>
-        <div className="qdoc-summary-block">
-          <div className="qdoc-summary-row">
-            <span>รวมก่อน </span>
-            <span>{fmt(quotation.subtotal)} บาท</span>
-          </div>
-          {!!quotation.discount && (
+        <div className="qdoc-summary-block qdoc-summary-block-right">
+          {/* มูลค่ารวม: ถ้า subtotal มีค่า ให้โชว์เสมอ */}
+          {!!quotation.subtotal && (
+            <div className="qdoc-summary-row">
+              <span>มูลค่ารวม</span>
+              <span>{fmt(quotation.subtotal)} บาท</span>
+            </div>
+          )}
+
+          {/* ส่วนลด */}
+          {!!quotation.discount && parseFloat(quotation.discount) !== 0 && (
             <div className="qdoc-summary-row">
               <span>ส่วนลด</span>
               <span>-{fmt(quotation.discount)} บาท</span>
             </div>
           )}
-          {!!quotation.vat && (
+
+          {/* VAT */}
+          {!!quotation.vat && parseFloat(quotation.vat) !== 0 && (
             <div className="qdoc-summary-row">
               <span>VAT {quotation.vat_percent || 7}%</span>
               <span>+{fmt(quotation.vat)} บาท</span>
             </div>
           )}
-          {!!quotation.withholding_amount && (
+
+          {/* หัก ณ ที่จ่าย */}
+          {!!quotation.withholding_amount && parseFloat(quotation.withholding_amount) !== 0 && (
             <div className="qdoc-summary-row">
               <span>หัก ณ ที่จ่าย</span>
               <span>-{fmt(quotation.withholding_amount)} บาท</span>
             </div>
           )}
+
+          {/* ยอดสุทธิ (always show) */}
           <div className="qdoc-summary-row qdoc-net">
             <span>ยอดสุทธิ</span>
             <span>{fmt(quotation.total)} บาท</span>
           </div>
+
+          {/* จำนวนเงิน (always show) */}
+          <div className="qdoc-bahttext-block">
+            <b>จำนวนเงิน:</b> <span className="qdoc-bahttext">{bahtTxt(quotation.total)}</span>
+          </div>
         </div>
+
       </div>
+
 
       {/* Remark */}
       {/* Remark + Payment Info */}
@@ -213,10 +222,13 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
                   <div><b>ธนาคาร:</b> {company.bank}</div>
                   <div><b>เลขที่บัญชี:</b> {company.account_id}</div>
                 </div>
-                <div className="qdoc-bank-qr">
-                  <img src={company.qr_code} alt="QR Code" className="qdoc-qr-img" />
-                  <div className="qdoc-qr-caption">สแกนเพื่อชำระเงิน</div>
-                </div>
+                {company.qr_code && (
+                  <div className="qdoc-bank-qr">
+                    <img src={company.qr_code} alt="QR Code" className="qdoc-qr-img" />
+                    <div className="qdoc-qr-caption">สแกนเพื่อชำระเงิน</div>
+                  </div>
+                )}
+
               </div>
             )}
           </div>
@@ -227,12 +239,12 @@ export default function QuotationPaper({ quotation = {}, items = [] }) {
       <div className="qdoc-row qdoc-signature">
         <div className="qdoc-sign">
           <div className="qdoc-signline" />
-          <div>ผู้มีอำนาจลงนาม/ผู้ออกเอกสาร</div>
+          <div>ผู้อนุมติสั่งซื้อ / Custumer Signature</div>
           <div>วันที่ _____________________</div>
         </div>
         <div className="qdoc-sign">
           <div className="qdoc-signline" />
-          <div>ผู้รับเอกสาร (ลูกค้า)</div>
+          <div>ผู้มีอำนาจลงนาม / Authorized Signature</div>
           <div>วันที่ _____________________</div>
         </div>
       </div>

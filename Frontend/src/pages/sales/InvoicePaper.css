@@ -1,0 +1,620 @@
+.idoc-a4-paper {
+  position: relative;
+  width: 210mm;
+  min-height: 297mm;
+  max-height: 297mm;
+  margin: 0 auto 20px auto;
+  background: #fff;
+  font-family: 'Prompt', Arial, sans-serif;
+  font-size: 13px;
+  color: #232323;
+  box-shadow: 0 6px 24px #bbb;
+  border-radius: 12px;
+  padding: 14mm 10mm 10mm 10mm;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding-bottom: 70px;
+  /* กันลายเซ็นไปชนขอบล่าง */
+
+}
+
+
+/* --- HEADER LOGO+COMPANY --- */
+.idoc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 8px;
+  margin-bottom: 13px;
+  gap: 18px;
+}
+
+.idoc-row-company {
+  margin-top: -75px; 
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #173b7b;
+  border-bottom: 2px solid #eee;
+  padding-bottom: 8px;
+  margin-bottom: 13px;
+  line-height: 1.5;
+}
+
+.idoc-row-company>div:first-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.idoc-contact {
+  color: #444;
+  font-size: 11px;
+  margin-left: 0px;
+  white-space: nowrap;
+  /* กันขึ้นบรรทัดใหม่ */
+  align-self: flex-start;
+}
+
+.idoc-contact-list,
+.idoc-contact-list li {
+  font-size: 11px;
+  color: #444;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  /* display: flex; */
+  /* flex-direction: column; */
+  gap: 1px;
+}
+
+.idoc-contact-list li span,
+.idoc-contact-list span {
+  margin-right: 4px;
+  font-size: 1.08em;
+  vertical-align: middle;
+}
+
+@media (max-width: 700px) {
+  .idoc-row-company {
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .idoc-contact {
+    margin-left: 0;
+    margin-top: 4px;
+    white-space: normal;
+  }
+}
+
+.idoc-row-logo-company {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  margin-top: -9px
+}
+
+.idoc-col-logo-company {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 260px;
+  max-width: 340px;
+}
+
+.idoc-logo-big {
+  height: 80px;
+  margin-bottom: 0;
+}
+
+.idoc-company {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #173b7b;
+  margin-bottom: 0;
+  line-height: 1.1;
+}
+
+.idoc-company-th {
+  font-size: 12px;
+  color: #4468a2;
+  margin-bottom: 1px;
+  line-height: 1.1;
+}
+
+.idoc-address,
+.idoc-tax,
+.idoc-contact {
+  font-size: 11px;
+  color: #666;
+  margin-bottom: 1px;
+}
+
+.idoc-tax {
+  color: #444;
+}
+
+.idoc-contact {
+  color: #444;
+}
+
+/* --- HEADER RIGHT --- */
+.idoc-col-right {
+  min-width: 125px;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
+.idoc-type-row {
+  font-size: 1.98rem;
+  font-weight: bold;
+  color: #3267d6;
+}
+
+.idoc-type-en {
+  font-size: 0.83rem;
+  color: #aaa;
+  font-weight: normal;
+  margin-left: 3px;
+}
+
+.idoc-copy {
+  font-size: 0.81rem;
+  color: #555;
+  margin-left: 5px;
+}
+
+.idoc-no {
+  margin-top: 7px;
+  font-size: 0.93rem;
+  color: #1b237e;
+}
+
+/* --- META/INFO ROW --- */
+.idoc-row {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.idoc-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 32px;
+  margin-bottom: 6px;
+  align-items: flex-start;
+  /* สำคัญ! ให้หัวแถวเท่ากัน */
+  flex-wrap: nowrap;
+}
+
+.idoc-meta2 {
+  width: 40%;
+  min-width: 180px;
+  max-width: 45%;
+  flex-shrink: 0;
+  /* ไม่ให้เล็กลงเกิน min-width */
+  word-break: break-word;
+}
+
+b {
+  font-size: 12px;
+}
+
+.idoc-meta-en {
+  font-size: 0.85em;
+  color: #b0b0b0;
+  margin-top: 0.5px;
+  margin-left: 2px;
+  font-weight: 400;
+}
+
+.idoc-meta>div {
+  font-size: 12px;
+}
+
+.idoc-meta b {
+  font-weight: 500;
+}
+
+
+
+
+
+.idoc-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12px;
+  margin-bottom: 2px;
+  table-layout: fixed;
+  background: transparent;
+  box-shadow: none;
+}
+
+
+
+.idoc-table th {
+  background: #f3f6fb;
+  color: #205085;
+  font-weight: 600;
+  text-align: center;
+  vertical-align: middle;
+  border-right: 1.5px solid #e3e8f0;
+  border-left: 1.5px solid #e3e8f0;
+  border-bottom: none;
+  border-top: none;
+  padding: 11px 7px 8px 7px;
+  line-height: 1.2;
+  font-size: 1.05em;
+  letter-spacing: .13px;
+  box-sizing: border-box;
+}
+
+.idoc-table th:first-child {
+  border-left: 1.5px solid #e3e8f0;
+}
+
+.idoc-table th:last-child {
+  border-right: 1.5px solid #e3e8f0;
+}
+
+.idoc-th-en {
+  display: block;
+  font-size: 0.76em;
+  color: #a8b2c3;
+  font-weight: 400;
+  margin-top: 2px;
+  letter-spacing: .11px;
+}
+
+.idoc-table td {
+  background: #fff;
+  border-right: 1.5px solid #f0f1f4;
+  border-left: 1.5px solid #f0f1f4;
+  border-bottom: none;
+  border-top: none;
+  padding: 8px 7px;
+  word-break: break-word;
+  font-size: 1em;
+  font-family: inherit;
+  transition: background 0.2s;
+  box-sizing: border-box;
+}
+
+.idoc-table td:first-child {
+  border-left: 1.5px solid #f0f1f4;
+  text-align: center;
+}
+
+.idoc-table td:last-child {
+  border-right: 1.5px solid #f0f1f4;
+}
+
+.idoc-table tr:hover td {
+  background: #f8fafc;
+}
+
+.idoc-td-desc {
+  text-align: left;
+  max-width: 340px;
+  min-width: 180px;
+  font-size: 1em;
+  padding-left: 8px;
+  white-space: pre-line;
+}
+
+.idoc-bold {
+  font-weight: 500;
+}
+
+.idoc-details {
+  font-size: .87em;
+  color: #666;
+  background: #f6fafd;
+  padding: 3px 11px;
+  border-radius: 3px;
+  margin-top: 1px;
+}
+
+.idoc-text-right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.98em;
+  letter-spacing: 0.03em;
+}
+
+.idoc-table tr:last-child td {
+  border-top: none;
+  border-bottom: 2px solid #e0e6ef;
+}
+
+/* Print support: ให้ header กับแนวตั้งชัด */
+@media print {
+  .idoc-table th {
+    background: #ededed !important;
+    color: #205085 !important;
+    /* border: 1.2px solid #444 !important; */
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+}
+
+
+/* Responsive */
+@media (max-width: 700px) {
+
+  .idoc-table th,
+  .idoc-table td {
+    font-size: 0.92em;
+    padding: 5px 4px;
+  }
+
+  .idoc-td-desc {
+    max-width: 130px;
+    min-width: 70px;
+  }
+}
+
+.idoc-summary {
+  display: flex;
+  justify-content: flex-end;
+  /* ให้ block summary ไปขวาสุด */
+  align-items: flex-start;
+  margin-top: 12px;
+  gap: 0;
+}
+
+.idoc-summary-block {
+  width: 240px;
+  max-width: 240px;
+  min-width: 240px;
+  background: #f8fafc;
+  border-radius: 10px;
+  padding: 9px 18px 10px 18px;
+  border: 1.5px solid #e5e9ef;
+  box-shadow: 0 2px 10px #e8edf6a1;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  word-break: break-word;
+  white-space: normal;
+}
+
+
+.idoc-summary-block-right {
+  margin-left: auto;
+}
+
+.idoc-bahttext-block {
+  color: #3e4a59;
+  font-size: 0.99em;
+  margin-bottom: 6px;
+  width: 100%;
+  text-align: right;
+  font-style: italic;
+  font-weight: 400;
+}
+
+.idoc-bahttext {
+  color: #888;
+  font-style: italic;
+  font-size: 0.96em;
+  font-weight: 500;
+  margin-left: 4px;
+}
+
+.idoc-summary-row {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 1em;
+  margin-bottom: 2px;
+}
+
+.idoc-net {
+  font-weight: 700;
+  color: #1c944b;
+  background: #eaffea;
+  border-radius: 3px;
+  padding: 2px 0;
+  margin-top: 3px;
+}
+
+
+/* --- REMARK ---
+.idoc-remark {
+  color: #888;
+  font-size: .89em;
+  margin-top: 8px;
+  margin-left: 8px;
+  margin-bottom: 0;
+} */
+
+/* --- SIGNATURE --- */
+.idoc-signature {
+  width: 100%;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: space-evenly;
+  gap: 40px;
+  margin-top: -20px;
+  /* หรือเพิ่ม/ลดตามต้องการ */
+  margin-bottom: 15px;
+}
+
+.idoc-sign {
+  flex: 1 1 0;
+  min-width: 140px;
+  /* กันถูกบีบแคบ */
+  max-width: 260px;
+  /* ป้องกันกว้างเกิน */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.idoc-signline {
+  border-bottom: 2px solid #bbb;
+  height: 22px;
+  margin-bottom: 4px;
+  width: 120px;
+}
+
+/* --- FOOTER --- */
+.idoc-footer {
+  margin-top: auto;
+  color: #bbb;
+  font-size: .89em;
+  padding-top: 6px;
+  border-top: 1.5px solid #f0f0f0;
+  text-align: center;
+  letter-spacing: .2px;
+}
+
+/* --- RESPONSIVE --- */
+@media (max-width: 700px) {
+  .idoc-header {
+    flex-direction: column;
+    gap: 0;
+    align-items: flex-start;
+  }
+
+  .idoc-col-logo-company {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .idoc-col-right {
+    text-align: left;
+    margin-top: 10px;
+    align-items: flex-start;
+  }
+}
+
+
+/* /REMARK/ */
+/* --- PAYMENT & QR --- */
+.idoc-payment {
+  display: flex;
+  align-items: flex-start;
+  gap: 28px;
+  /* ระยะห่างแนวนอน */
+  margin: 60px 0 10px 0;
+}
+
+.idoc-bank-info {
+  font-size: 0.97em;
+  color: #232323;
+  min-width: 200px;
+  /* flex: 1 1 230px; */
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 2px;
+}
+
+.idoc-bank-info div {
+  margin-bottom: 2px;
+}
+
+.idoc-bank-qr {
+  display: flex;
+  flex-direction: column;
+  /* align-items: flex-start; */
+  /* ใช้แทน center */
+  align-items: flex-start;
+  min-width: 95px;
+  max-width: 120px;
+  margin-top: -59px;
+}
+
+
+.idoc-qr-img {
+  width: 110px;
+  height: 95px;
+  object-fit: contain;
+  /* border: 1.5px solid #f1f1f1; */
+  border-radius: 8px;
+  background: #fff;
+}
+
+.idoc-qr-caption {
+  font-size: 0.89em;
+  color: #888;
+  margin-top: 6px;
+  text-align: center;
+  margin-left: 10px;
+}
+
+.idoc-row-remark {
+  width: 100%;
+  margin: -135px 0 100px 0;
+  /* margin-top: 10px; */
+  /* margin-bottom: 0; */
+}
+
+
+
+/* Responsive: ถ้าหน้าจอแคบ (<700px) ให้วางแนวตั้ง */
+@media (max-width: 700px) {
+  .idoc-payment {
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  .idoc-bank-qr {
+    align-items: flex-start;
+  }
+}
+
+/* --- PRINT --- */
+@media print {
+  body {
+    background: #fff !important;
+    position: relative;
+  }
+
+  .idoc-a4-paper {
+    /* เฉพาะที่ต้อง override */
+    width: 210mm !important;
+    min-height: unset !important;
+    max-height: unset !important;
+    height: auto !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0mm 10mm 10mm 5mm !important;
+    /* จะเปลี่ยน padding ซ้ายขวาเท่านั้น */
+    font-size: 13px !important;
+    /* display, flex, ฯลฯ ไม่จำเป็นต้องใส่ซ้ำ */
+  }
+
+  .idoc-table thead th {
+    background: #f3f6fb !important;
+    /* สี print-friendly */
+    color: #205085 !important;
+    /* border: 1.2px solid #444 !important; */
+    /* เส้น header print เข้มขึ้น */
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
