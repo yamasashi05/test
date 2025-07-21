@@ -1,7 +1,9 @@
-
-
-
 import React, { useRef, useEffect, useState } from "react";
+import certificate1 from "../../image/certificate1.webp";
+import certificate2 from "../../image/certificate2.webp";
+import certificate3 from "../../image/certificate3.webp";
+import certificate4 from "../../image/certificate4.webp";
+import certificate5 from "../../image/certificate5.webp";
 
 function Certificate() {
   const certificateRef = useRef(null);
@@ -58,7 +60,7 @@ function Certificate() {
     }}>
       {/* Left Section */}
       <div style={{
-        flex: isMobile ? 'none' : '0 0 30%',
+        flex: isMobile ? 'none' : '0 0 35%',
         maxWidth: isMobile ? '100%' : '40%',
         width: isMobile ? '100%' : 'auto',
         minWidth: isMobile ? 'auto' : 320,
@@ -181,130 +183,95 @@ function Certificate() {
           minWidth: 0,
           position: 'relative',
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
+          alignItems: 'center', // ปรับให้ภาพอยู่ตรงกลางแนวตั้ง
+          justifyContent: 'center', // ปรับให้ภาพอยู่ตรงกลางแนวนอน
           boxSizing: 'border-box',
           minHeight: isMobile ? '1400px' : '1200px',
-          marginTop: isMobile ? 24 : 0,
+          marginTop: isMobile ? 24 : 60,
         }}
       >
-        <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+        <div style={{ 
+          position: 'relative', 
+          width: '100%', 
+          height: '100%', 
+          display: 'flex', 
+          flexDirection: 'column', 
+          alignItems: 'center', // ปรับให้ภาพอยู่ตรงกลางแนวนอน
+          justifyContent: 'center', // ปรับให้ภาพอยู่ตรงกลางแนวตั้ง
+          gap: isMobile ? 32 : 120 // เพิ่มช่องว่างระหว่างภาพ
+        }}>
           {/* รูปภาพที่ 1 */}
           <img
-            src="https://png.pngtree.com/png-clipart/20250513/original/pngtree-certificate-design-vector-png-image_20949637.png"
+            src={certificate1}
             alt="Associates"
             style={{
-              width: isMobile ? '100%' : '1000px',
-              maxWidth: isMobile ? '400px' : 1280,
-              height: isMobile ? '300px' : '720px',
+              width: isMobile ? '100%' : '800px',
+              height: isMobile ? '300px' : '565px',
               borderRadius: isMobile ? 16 : 32,
               objectFit: 'cover',
+              border: '1px solid rgba(0, 0, 0, 0.1)',
               boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
             }}
           />
-          {/* Associates Label */}
-          <div style={{
-            position: 'absolute',
-            top: isMobile ? 12 : 24,
-            right: isMobile ? -10 : -20,
-            background: '#fff',
-            color: '#222',
-            fontSize: isMobile ? 14 : 22,
-            fontWeight: 500,
-            padding: isMobile ? '6px 16px' : '10px 32px',
-            borderRadius: isMobile ? 16 : 24,
-            boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-          }}>
-            Associates
-          </div>
+          
 
           {/* รูปภาพที่ 2 */}
           <img
-            src="https://png.pngtree.com/png-clipart/20250513/original/pngtree-certificate-design-vector-png-image_20949637.png"
+            src={certificate2}
             alt="Associates"
             style={{
-              width: isMobile ? '100%' : '1000px',
-              maxWidth: isMobile ? '400px' : 1280,
-              height: isMobile ? '300px' : '720px',
+              width: isMobile ? '100%' : '800px',
+              height: isMobile ? '300px' : '565px',
               borderRadius: isMobile ? 16 : 32,
               objectFit: 'cover',
+              border: '1px solid rgba(0, 0, 0, 0.1)',
               boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
             }}
           />
-          {/* Associates Label */}
-          <div style={{
-            position: 'absolute',
-            top: isMobile ? 312 : 744,
-            right: isMobile ? -10 : -20,
-            background: '#fff',
-            color: '#222',
-            fontSize: isMobile ? 14 : 22,
-            fontWeight: 500,
-            padding: isMobile ? '6px 16px' : '10px 32px',
-            borderRadius: isMobile ? 16 : 24,
-            boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-          }}>
-            Associates
-          </div>
+          
 
           {/* รูปภาพที่ 3 */}
           <img
-            src="https://png.pngtree.com/png-clipart/20250513/original/pngtree-certificate-design-vector-png-image_20949637.png"
+            src={certificate3}
             alt="Associates"
             style={{
-              width: isMobile ? '100%' : '1000px',
-              maxWidth: isMobile ? '400px' : 1280,
-              height: isMobile ? '300px' : '720px',
+              height: isMobile ? '100%' : '1000px',
+              width: isMobile ? '300px' : '720px',
               borderRadius: isMobile ? 16 : 32,
               objectFit: 'cover',
               boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
             }}
           />
-          {/* Associates Label */}
-          <div style={{
-            position: 'absolute',
-            top: isMobile ? 612 : 1464,
-            right: isMobile ? -10 : -20,
-            background: '#fff',
-            color: '#222',
-            fontSize: isMobile ? 14 : 22,
-            fontWeight: 500,
-            padding: isMobile ? '6px 16px' : '10px 32px',
-            borderRadius: isMobile ? 16 : 24,
-            boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-          }}>
-            Associates
-          </div>
+          
 
           {/* รูปภาพที่ 4 */}
           <img
-            src="https://png.pngtree.com/png-clipart/20250513/original/pngtree-certificate-design-vector-png-image_20949637.png"
+            src={certificate4}
             alt="Associates"
             style={{
-              width: isMobile ? '100%' : '1000px',
-              maxWidth: isMobile ? '400px' : 1280,
-              height: isMobile ? '300px' : '720px',
+              height: isMobile ? '100%' : '1000px',
+              width: isMobile ? '300px' : '720px',
               borderRadius: isMobile ? 16 : 32,
               objectFit: 'cover',
               boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
             }}
           />
-          {/* Associates Label */}
-          <div style={{
-            position: 'absolute',
-            top: isMobile ? 912 : 2184,
-            right: isMobile ? -10 : -20,
-            background: '#fff',
-            color: '#222',
-            fontSize: isMobile ? 14 : 22,
-            fontWeight: 500,
-            padding: isMobile ? '6px 16px' : '10px 32px',
-            borderRadius: isMobile ? 16 : 24,
-            boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-          }}>
-            Associates
-          </div>
+          
 
+
+          {/* รูปภาพที่ 5 */}
+          <img
+            src={certificate5}
+            alt="Associates"
+            style={{
+              height: isMobile ? '100%' : '1000px',
+              width: isMobile ? '280px' : '680px',
+              borderRadius: isMobile ? 16 : 32,
+              objectFit: 'cover',
+              boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
+            }}
+          />
+         
           
 
         </div>

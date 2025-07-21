@@ -1017,12 +1017,13 @@ const NavbarMain = () => {
         top: isScrolled ? "80px" : "115px",
         left: 0,
         right: 0,
-        background: "rgba(255, 255, 255, 0.98)",
+        background: "rgba(255, 255, 255, 0)",
+        borderRadius: "16px",
         backdropFilter: "blur(20px)",
         borderBottom: "1px solid rgba(0, 0, 0, 0.1)",
         boxShadow: "0 4px 20px rgba(0, 0, 0, 0.1)",
         zIndex: 999,
-        padding: "25px 20px",
+        padding: "25px 0px",
         transform: isMobileMenuOpen ? "translateY(0)" : "translateY(-100%)",
         opacity: isMobileMenuOpen ? 1 : 0,
         visibility: isMobileMenuOpen ? "visible" : "hidden",
@@ -1084,12 +1085,7 @@ const NavbarMain = () => {
           </div>
         </a>
         
-        <div style={{ 
-          border: "1px solid rgba(0, 0, 0, 0.05)",
-          borderRadius: "12px",
-          background: "rgba(255, 255, 255, 0.8)",
-          overflow: "hidden"
-        }}>
+          <div>
           <a href="#our-services" onClick={closeMobileMenu} style={{ textDecoration: "none" }}>
           <div style={{
             color: "#1e293b",
@@ -1098,7 +1094,6 @@ const NavbarMain = () => {
             padding: "15px 20px",
             borderRadius: "12px",
             border: "1px solid rgba(0, 0, 0, 0.05)",
-            background: "rgba(255, 255, 255, 0.8)",
             transition: "all 0.3s ease",
             cursor: "pointer"
           }}
