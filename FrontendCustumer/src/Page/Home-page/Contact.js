@@ -6,50 +6,119 @@ import { FaMapMarkerAlt, FaPhoneAlt, FaEnvelope, FaClock } from 'react-icons/fa'
 
 function Contact() {
   return (
-    <div className="contact-page bg-light py-5">
+    <div className="contact-page py-5" style={{ fontFamily: "Prompt, sans-serif", background: '#fff', marginTop: "50px" }}>
       <div className="container">
-        <div className="row align-items-center mb-5">
-          <div className="col-md-7">
-            <h1 className="display-4 fw-bold">Contact us</h1>
-            <p className="lead mt-3">Feel free to contact us and we will be happy to help you!</p>
-          </div>
-          <div className="col-md-5 d-flex justify-content-end">
-            <img
-              src="https://images.unsplash.com/photo-1519125323398-675f0ddb6308?auto=format&fit=crop&w=400&q=80"
-              alt="Contact"
-              className="img-fluid rounded"
-              style={{ maxHeight: '220px', objectFit: 'cover' }}
-            />
+        <div className="row mb-5">
+          <div className="col-12">
+            <h1 className="display-5 fw-bold mb-2">ติดต่อเรา</h1>
+            <p className="lead mb-4">หากคุณมีข้อสงสัยหรือต้องการข้อมูลเพิ่มเติม โปรดติดต่อเรา เรายินดีที่จะช่วยเหลือคุณ!</p>
           </div>
         </div>
-        <div className="row text-center g-4">
-          <div className="col-md-3">
-            <FaMapMarkerAlt size={32} className="mb-2 text-primary" />
-            <h5 className="fw-bold mb-2">ที่ตั้งบริษัท</h5>
-            <p className="mb-1">กรุงเทพมหานคร 10310</p>
-            <p>677/5 ซอย ลาดพร้าว 48
-แขวงสามเสนนอก เขตห้วยขวาง</p>
+        <div className="row contact-info-row">
+          <div className="col-md-3 contact-info-col">
+            <div className="d-flex align-items-center mb-2">
+              <FaMapMarkerAlt size={22} className="me-2 text-primary" />
+              <span className="fw-bold">ที่ตั้งบริษัท</span>
+            </div>
+            <hr className="contact-divider" />
+            <div className="contact-detail">
+              <div>677/5 ซอย ลาดพร้าว 48<br />แขวงสามเสนนอก เขตห้วยขวาง</div>
+              <div>กรุงเทพมหานคร 10310</div>
+            </div>
           </div>
-          <div className="col-md-3">
-            <FaPhoneAlt size={32} className="mb-2 text-primary" />
-            <h5 className="fw-bold mb-2">โทร</h5>
-            <p className="mb-1">Customers: 1 50 537 53 082</p>
-            <p>โทรศัพท์: 1 50 537 53 000</p>
+          <div className="col-md-3 contact-info-col">
+            <div className="d-flex align-items-center mb-2">
+              <FaPhoneAlt size={22} className="me-2 text-primary" />
+              <span className="fw-bold">โทร</span>
+            </div>
+            <hr className="contact-divider" />
+            <div className="contact-detail">
+              <div>โทรศัพท์: 02 276 9968</div>
+              <div>มือถือ 086 461 0170</div>
+            </div>
           </div>
-          <div className="col-md-3">
-            <FaEnvelope size={32} className="mb-2 text-primary" />
-            <h5 className="fw-bold mb-2">Send a message</h5>
-            <p className="mb-1">Customers: help@cartzilla.com</p>
-            <p>Franchise: franchise@catzilla.com</p>
+          <div className="col-md-3 contact-info-col">
+            <div className="d-flex align-items-center mb-2">
+              <FaEnvelope size={22} className="me-2 text-primary" />
+              <span className="fw-bold">อีเมล</span>
+            </div>
+            <hr className="contact-divider" />
+            <div className="contact-detail">
+              <div>oaoffice1984@gmail.com</div>
+              <div>oaoffice@ornthai.com</div>
+            </div>
           </div>
-          <div className="col-md-3">
-            <FaClock size={32} className="mb-2 text-primary" />
-            <h5 className="fw-bold mb-2">Working hours</h5>
-            <p className="mb-1">Mon - Fri 8:00 - 18:00</p>
-            <p>Sat - Sun 10:00 - 16:00</p>
+          <div className="col-md-3 contact-info-col">
+            <div className="d-flex align-items-center mb-2">
+              <FaClock size={22} className="me-2 text-primary" />
+              <span className="fw-bold">เวลาทำการ</span>
+            </div>
+            <hr className="contact-divider" />
+            <div className="contact-detail" style={{ marginBottom: "10rem" }}>
+              <div>จันทร์ - ศุกร์ 8:30 - 17:30</div>
+            </div>
+            
           </div>
         </div>
       </div>
+      <div className="container-fluid px-0 mt-4">
+        <div className="map-responsive">
+          <iframe
+            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2987.8303049194446!2d100.58491317828334!3d13.794740826538185!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x30e29d23e23da677%3A0x14a7d4d171d5a50c!2z4Liq4Liz4LiZ4Lix4LiB4LiH4Liy4LiZ4Lit4Lij4Lit4LiZ4LiH4LiE4LmM4LiB4Liy4Lij4Lia4Lix4LiN4LiK4Li14LmB4Lil4Liw4Liq4Lit4Lia4Lia4Lix4LiN4LiK4Li1!5e0!3m2!1sth!2sth!4v1753150019956!5m2!1sth!2sth"
+            width="100%"
+            height="450"
+            style={{ border: 0 }}
+            allowFullScreen=""
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            title="Google Map"
+          ></iframe>
+        </div>
+      </div>
+      {/* Custom CSS for divider, layout, and map responsiveness */}
+      <style>{`
+        .contact-page {
+          background: #f5f7fa;
+        }
+        .contact-info-row {
+          text-align: left;
+        }
+        .contact-info-col {
+          padding-left: 10px;
+          padding-right: 10px;
+        }
+        .contact-divider {
+          margin: 0 0 16px 0;
+          border-top: 1.5px solid #d1d5db;
+        }
+        .contact-detail {
+          font-size: 1rem;
+          color: #222;
+        }
+        .map-responsive {
+          position: relative;
+          width: 100vw;
+          left: 50%;
+          right: 50%;
+          margin-left: -50vw;
+          margin-right: -50vw;
+          height: 450px;
+          overflow: hidden;
+        }
+        .map-responsive iframe {
+          width: 100%;
+          height: 100%;
+          border: 0;
+        }
+        @media (max-width: 768px) {
+          .contact-info-row {
+            text-align: center;
+          }
+          .map-responsive {
+            height: 300px;
+          }
+        }
+      `}</style>
     </div>
   );
 }

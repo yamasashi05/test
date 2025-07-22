@@ -186,7 +186,6 @@ const NavbarMain = () => {
         transition: "all 0.3s ease"
       }} />
       
-      
       <div 
         className="services-dropdown-container"
         onMouseEnter={handleServicesMouseEnter}
@@ -210,12 +209,13 @@ const NavbarMain = () => {
               style={{
                 display: "inline-block",
                 transition: "transform 0.3s",
-                transform: showServicesDropdown ? "rotate(180deg)" : "none",
-                fontSize: "14px",
-                color: showServicesDropdown ? "#3b82f6" : "#64748b"
+                transform: showServicesDropdown ? "rotate(135deg)" : "none",
+                fontSize: "24px",
+                color: showServicesDropdown ? "#f63b3bff" : "#8b6464ff",
+                fontWeight: "300"
               }}
             >
-              
+              +
             </span>
           </span>
         </a>

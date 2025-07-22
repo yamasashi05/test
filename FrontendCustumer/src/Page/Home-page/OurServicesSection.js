@@ -49,7 +49,7 @@ function MostPopularCourses() {
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/MercadodeSanJuandeDios.jpg/330px-MercadodeSanJuandeDios.jpg',
+        image: 'https://cdn.pixabay.com/photo/2016/11/19/20/55/apples-1841132_640.jpg',
         color: "#007AFF",
         link: "/services/other-law"
       },
@@ -60,7 +60,7 @@ function MostPopularCourses() {
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://cdn.prod.website-files.com/6417e237f49583201f18b9ba/642b42c2d2416a68bae9be01_transfer1920x1200.jpg',
+        image: 'https://www.arac.co.th/asset/images/imageStock/myImages/5660/Transfer-Pricing-%E0%B8%84%E0%B8%B7%E0%B8%AD%E0%B8%AD%E0%B8%B0%E0%B9%84%E0%B8%A3-%E0%B8%98%E0%B8%B8%E0%B8%A3%E0%B8%81%E0%B8%B4%E0%B8%88%E0%B8%88%E0%B8%B0%E0%B8%97%E0%B8%B3%E0%B8%AD%E0%B8%A2%E0%B9%88%E0%B8%B2%E0%B8%87%E0%B9%84%E0%B8%A3-%E0%B9%80%E0%B8%A1%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%96%E0%B8%B9%E0%B8%81%E0%B8%95%E0%B8%A3%E0%B8%A7%E0%B8%88%E0%B8%AA%E0%B8%AD%E0%B8%9A_423772.png',
         color: "#007AFF",
         link: "/services/transfer-pricing"
       }
@@ -84,7 +84,7 @@ function MostPopularCourses() {
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://www.scb.co.th/content/media/personal-banking/stories-tips/testament/testament1.jpg',
+        image: 'https://www.lawyers.in.th/wp-content/uploads/2015/05/IMG_7852-0.jpg',
         color: "#007AFF",
         link: "/services/testament"
       }
@@ -168,7 +168,7 @@ function MostPopularCourses() {
         rating: 4.7,
         duration: "22h 15m",
         lectures: 78,
-        image: "https://files.ricethailand.go.th/files/13/images/slide/files-rice-1705997088643.jpg",
+        image: "https://t3.ftcdn.net/jpg/12/56/48/50/360_F_1256485098_ruk1aDq90fEVwZNYuXpwrdk0NYA8xDlG.jpg",
         color: "",
         link: "/services/photoshop"
       }
@@ -193,7 +193,7 @@ function MostPopularCourses() {
         rating: 4.5,
         duration: "5h 56m",
         lectures: 32,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "https://www.amauditgroup.com/images/2020/05/08/screen-shot-2563-05-08-at-12.33.56.png",
         color: "#FF6B6B",
         link: "/services/internal-audit"
       },
@@ -264,7 +264,7 @@ function MostPopularCourses() {
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "https://t3.ftcdn.net/jpg/12/56/48/50/360_F_1256485098_ruk1aDq90fEVwZNYuXpwrdk0NYA8xDlG.jpg",
         color: "#4ECDC4",
         link: "/services/digital-marketing"
       }

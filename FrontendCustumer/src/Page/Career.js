@@ -8,6 +8,11 @@ import 'slick-carousel/slick/slick-theme.css';
 import intern1 from '../image/intern1.jpg';
 import intern2 from '../image/intern2.jpg'; 
 import intern3 from '../image/intern3.jpg';
+import intern4 from '../image/intern4.jpg';
+import intern5 from '../image/intern5.jpg';
+import intern6 from '../image/intern6.jpg';
+import intern7 from '../image/intern7.jpg';
+
 
 // Custom Arrow Components
 function NextArrow(props) {
@@ -201,16 +206,16 @@ function Career() {
     <>
       {/* Why Intern With Us Section */}
       <div style={{
-        backgroundSize: 'cover',
-        padding: '80px 0 40px 0',
+        background: 'linear-gradient(180deg, #fafbff 0%, #f8f9ff 100%)',
+        padding: '250px 0 250px 0',
         fontFamily: 'Prompt, sans-serif',
-        marginTop: 120,
+        position: 'relative',
       }}>
         <div style={{
           maxWidth: 1200,
           margin: '0 auto',
           padding: '0 20px',
-          textAlign: 'center'
+          textAlign: 'center',
         }}>
           <div style={{
             color: '#7b7fd1',
@@ -243,7 +248,15 @@ function Career() {
             flexWrap: 'wrap'
           }}>
             {/* Card 1 */}
-            <div style={{ maxWidth: 220 }}>
+            <div style={{ 
+              maxWidth: 220,
+              background: '#ffffff',
+              borderRadius: 12,
+              padding: 24,
+              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.05)',
+              border: '1px solid rgba(123, 127, 209, 0.08)',
+              transition: 'transform 0.3s ease, box-shadow 0.3s ease',
+            }}>
               <div style={{
                 fontSize: 38,
                 color: '#7b7fd1',
@@ -259,7 +272,15 @@ function Career() {
               </div>
             </div>
             {/* Card 2 */}
-            <div style={{ maxWidth: 220 }}>
+            <div style={{ 
+              maxWidth: 220,
+              background: '#ffffff',
+              borderRadius: 12,
+              padding: 24,
+              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.05)',
+              border: '1px solid rgba(123, 127, 209, 0.08)',
+              transition: 'transform 0.3s ease, box-shadow 0.3s ease',
+            }}>
               <div style={{
                 fontSize: 38,
                 color: '#7b7fd1',
@@ -275,7 +296,15 @@ function Career() {
               </div>
             </div>
             {/* Card 3 */}
-            <div style={{ maxWidth: 220 }}>
+            <div style={{ 
+              maxWidth: 220,
+              background: '#ffffff',
+              borderRadius: 12,
+              padding: 24,
+              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.05)',
+              border: '1px solid rgba(123, 127, 209, 0.08)',
+              transition: 'transform 0.3s ease, box-shadow 0.3s ease',
+            }}>
               <div style={{
                 fontSize: 38,
                 color: '#7b7fd1',
@@ -291,7 +320,15 @@ function Career() {
               </div>
             </div>
             {/* Card 4 */}
-            <div style={{ maxWidth: 220 }}>
+            <div style={{ 
+              maxWidth: 220,
+              background: '#ffffff',
+              borderRadius: 12,
+              padding: 24,
+              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.05)',
+              border: '1px solid rgba(123, 127, 209, 0.08)',
+              transition: 'transform 0.3s ease, box-shadow 0.3s ease',
+            }}>
               <div style={{
                 fontSize: 38,
                 color: '#7b7fd1',
@@ -310,8 +347,8 @@ function Career() {
         </div>
       </div>
 
-      <div style={{ background: '#fafbff', minHeight: '100vh', paddingBottom: 60, fontFamily: 'Prompt, sans-serif' }}>
-        <div style={{ maxWidth: 1200, margin: '0 auto', padding: '60px 20px 0 20px', marginTop: 60 }}>
+      <div style={{ background: '#ffffffff', minHeight: '100vh', paddingBottom: 60, paddingTop: 60, fontFamily: 'Prompt, sans-serif' }}>
+        <div style={{ maxWidth: 1200, margin: '0 auto', padding: '60px 20px 0 20px' }}>
           <div style={{ color: '#7b7fd1', fontWeight: 600, letterSpacing: 2, fontSize: 16, marginBottom: 10 }}>
             รับสมัครนักศึกษาฝึกงาน
           </div>
@@ -505,6 +542,27 @@ function Career() {
               <figure className="gallery__item gallery__item--3 mb-0" >
                 <img src={intern3} alt="Gallery image 3" className="gallery__img rounded-3" style={{ width: '100%', borderRadius: 12 }} />
               </figure>
+            </div>
+
+              <div style={{ color: '#7b7fd1', fontWeight: 600, letterSpacing: 2, fontSize: 16, marginBottom: 10 }}>
+            </div>
+            <div style={{ fontSize: 24, fontWeight: 700, marginBottom: 24 }}>
+            </div>
+            <div className="gallery" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 20 }}>
+              {/* gallery-item */}
+              <figure className="gallery__item gallery__item--1 mb-0">
+                <img src={intern4} alt="Gallery image 1" className="gallery__img rounded-3" style={{ width: '100%', borderRadius: 12 }} />
+              </figure>
+              {/* gallery-item */}
+              <figure className="gallery__item gallery__item--3 mb-0" >
+                <img src={intern5} alt="Gallery image 3" className="gallery__img rounded-3" style={{ width: '100%', borderRadius: 12 }} />
+              </figure>
+              {/* gallery-item */}
+              <figure className="gallery__item gallery__item--3 mb-0" >
+                <img src={intern7} alt="Gallery image 3" className="gallery__img rounded-3" style={{ width: '100%', borderRadius: 12 }} />
+              </figure>
+
+
               
             </div>
           </div>
