@@ -446,7 +446,7 @@ b {
   flex-wrap: nowrap;
   justify-content: space-evenly;
   gap: 40px;
-  margin-top: -20px;
+  margin-top: 40px;
   /* หรือเพิ่ม/ลดตามต้องการ */
   margin-bottom: 15px;
 }
