@@ -15,6 +15,7 @@ import Career from "./Page/Career";
 import NotFoundPage from "./Page/NotFoundPage";
 import OurServicesSection from "./Page/Home-page/OurServicesSection";
 import Certificate from "./Page/Home-page/Certificate";
+import History from "./Page/History";
 
 // Services Pages
 import BusinessLaw from "./Page/Services-page/BusinessLaw";
@@ -47,6 +48,7 @@ const router = createBrowserRouter([
 
   // Other Pages
   { path: "/careers", element: <Career /> },
+  { path: "/history", element: <History /> },
   { path: "/services", element: <OurServicesSection /> },
   { path: "/main", element: <Main /> },
   { path: "/certificate", element: <Certificate /> },
