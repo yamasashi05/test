@@ -3,7 +3,7 @@ import React from "react";
 import logo from "./favicon.jpg";
 import thaiBahtText from "thai-baht-text";
 import PromptPayQR from './PromptpayQR';
-export default function InvoicePaper({ quotation = {}, items = [], company = {} }) {
+export default function InvoicePaper({ quotation = {}, items = [], company = {}, copyType = {} }) {
     const fmt = n => (+n || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
     const bahtTxt = v => { try { return thaiBahtText(Number(v)); } catch { return ""; } };
     const fmtDate = d => d ? new Date(d).toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) : "-";
@@ -24,9 +24,10 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {} 
                     <div className="idoc-type-row">
                         <span className="idoc-type-th">ใบแจ้งหนี้</span>
                         <span className="idoc-type-en">Invoice</span>
-                        <span className="idoc-copy">| ต้นฉบับ</span>
-                    </div>
-                    <div className="idoc-no">IV: <b>{quotation.invoice_ref || "-"}</b></div>
+                        <span className="qdoc-copy">
+                            | {copyType === 'sao-nao' ? 'สำเนา' : 'ต้นฉบับ'}
+                        </span>                    </div>
+                    <div className="idoc-no">Invoice No: <b>{quotation.invoice_ref || "-"}</b></div>
                     <div>
                         <b>วันที่ / Date :</b> {fmtDate(quotation.invoice_date)}
                         <div>
@@ -229,16 +230,16 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {} 
                                     <div><b>เลขที่บัญชี:</b> {company.account_id}</div>
                                 </div>
 
-                                    {company.qr_code && quotation.total > 0 && (
-                                <div className="idoc-bank-qr">
+                                {company.qr_code && quotation.total > 0 && (
+                                    <div className="idoc-bank-qr">
                                         <PromptPayQR
                                             account={company.qr_code}
                                             amount={quotation.total}
                                             size={100}
-                                            />
+                                        />
                                         <div className="idoc-qr-caption">สแกนเพื่อชำระเงิน</div>
-                                </div>
-                                        )}                                        
+                                    </div>
+                                )}
 
 
                             </div>

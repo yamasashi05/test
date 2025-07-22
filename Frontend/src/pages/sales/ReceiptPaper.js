@@ -3,7 +3,7 @@ import "./ReceiptPaper.css";
 import logo from "./favicon.jpg";
 import thaiBahtText from "thai-baht-text";
 
-export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [], company = {} }) {
+export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [], company = {},copyType={} }) {
   const fmt = n => (+n || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
   const bahtTxt = v => { try { return thaiBahtText(Number(v)); } catch { return ""; } };
   const fmtDate = d => d ? new Date(d).toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) : "-";
@@ -42,8 +42,9 @@ export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [],
           <div className="rdoc-type-row">
             <span className="rdoc-type-th">{typeTh}</span>
             <span className="rdoc-type-en">{typeEn}</span>
-            <span className="rdoc-copy">| ต้นฉบับ</span>
-          </div>
+            <span className="qdoc-copy">
+              | {copyType === 'sao-nao' ? 'สำเนา' : 'ต้นฉบับ'}
+            </span>          </div>
           <div className="rdoc-no">Receipt No. <b>{receipt.receipt_ref || "-"}</b></div>
           <div>
             <b>วันที่ / Date :</b> {fmtDate(receipt.receipt_date)}

@@ -143,16 +143,26 @@ function InvoiceFormCreate({ quotation, onClose, onSubmit, companyId, teamId, cr
                 await axios.put(`${process.env.REACT_APP_API_URL}/api/invoices/${quotation.id}`, payload, {
                     headers: { Authorization: `Bearer ${token}` },
                 });
-                Swal.fire('✅ อัปเดตใบแจ้งหนี้แล้ว', '', 'success');
+                await Swal.fire({
+                    title: '✅ อัปเดตใบแจ้งหนี้แล้ว',
+                    timer: 1000,
+                    timerProgressBar: true,
+                    showConfirmButton: false,
+                });
             } else {
                 await axios.post(`${process.env.REACT_APP_API_URL}/api/invoices`, payload, {
                     headers: { Authorization: `Bearer ${token}` },
                 });
-                Swal.fire('✅ สร้างใบแจ้งหนี้สำเร็จ', '', 'success');
+                await Swal.fire({
+                    title: '✅ สร้างใบแจ้งหนี้สำเร็จ',
+                    timer: 1000,
+                    timerProgressBar: true,
+                    showConfirmButton: false,
+                });
             }
 
             onSubmit?.();
-            onClose?.();
+            // onClose?.();
         } catch (err) {
             console.error(err);
             Swal.fire('❌ เกิดข้อผิดพลาดในการบันทึก', '', 'error');

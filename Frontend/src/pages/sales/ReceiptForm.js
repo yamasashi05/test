@@ -90,7 +90,12 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
                 });
                 setReceipts(res.data || []);
                 setActiveReceiptIndex(0);
-                Swal.fire('ลบเรียบร้อยแล้ว', '', 'success');
+                Swal.fire({
+                    title: 'ลบเรียบร้อยแล้ว',
+                    icon: 'success',
+                    timer: 1000,
+                    showConfirmButton: false
+                });
             } catch (err) {
                 Swal.fire('ลบไม่สำเร็จ', '', 'error');
             }
@@ -134,8 +139,14 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
             setReceipts(newRes.data || []);
             setActiveReceiptIndex(newRes.data.length - 1);
             if (onSuccess) onSuccess(res.data);
-            if (onClose) onClose();
-            Swal.fire('สำเร็จ', `เลขที่ใบเสร็จ: ${res.data.receipt_ref}`, 'success');
+            // if (onClose) onClose();
+            Swal.fire({
+                title: 'สำเร็จ',
+                text: `เลขที่ใบเสร็จ: ${res.data.receipt_ref}`,
+                icon: 'success',
+                timer: 1000,
+                showConfirmButton: false
+            });
         } catch (err) {
             Swal.fire('ไม่สามารถบันทึกได้', '', 'error');
         }

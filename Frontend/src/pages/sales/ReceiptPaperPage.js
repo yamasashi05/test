@@ -15,6 +15,7 @@ export default function ReceiptPrintPage() {
     const [error, setError] = useState('');
     const printRef = useRef();
     const token = localStorage.getItem('token');
+    const [copyType, setCopyType] = useState('original'); // 'original' หรือ 'sao-nao'
 
     useEffect(() => {
         setLoading(true);
@@ -91,12 +92,30 @@ export default function ReceiptPrintPage() {
                     </Button>
                 </ButtonGroup>
             </div>
+            <div className="d-flex justify-content-end mb-2 no-print">
+                <ButtonGroup>
+                    <Button
+                        variant={copyType === 'original' ? "primary" : "outline-primary"}
+                        onClick={() => setCopyType('original')}
+                    >
+                        ต้นฉบับ
+                    </Button>
+                    <Button
+                        variant={copyType === 'sao-nao' ? "secondary" : "outline-secondary"}
+                        onClick={() => setCopyType('sao-nao')}
+                    >
+                        สำเนา
+                    </Button>
+                </ButtonGroup>
+            </div>
+
             <div ref={printRef} className="quotation-a4-paper">
                 <ReceiptPaper
                     receipt={receipt || {}}
                     quotation={quotation || {}}
                     items={quotation?.items || []}
                     company={company || {}}
+                    copyType={copyType}
                     mode="print"
                 />
             </div>
