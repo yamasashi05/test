@@ -24,6 +24,19 @@ import OtherLaw from "./Page/Services-page/OtherLaw";
 import Litigation from "./Page/Services-page/Litigation";
 import Testament from "./Page/Services-page/Testament";
 import TransferPricing from "./Page/Services-page/TransferPricing";
+import CivilLitigation from "./Page/Services-page/CivilLitigation";
+import DivorceAndAssetManagement from "./Page/Services-page/DivorceAndAssetManagement";
+import Payroll from "./Page/Services-page/Payroll";
+import Accounting from "./Page/Services-page/Accounting";
+import StatementAudit from "./Page/Services-page/StatementAudit";
+import StatementReview from "./Page/Services-page/StatementReview";
+import SpecialAudit from "./Page/Services-page/SpecialAudit";
+import AccountingAdvisory from "./Page/Services-page/AccountingAdvisory";
+import InternalAudit from "./Page/Services-page/InternalAudit"; 
+import IPO from "./Page/Services-page/IPO";
+import CAC from "./Page/Services-page/CAC";
+import QAR from "./Page/Services-page/QAR";
+
 
 // Career Pages
 import ITSupport from "./Page/Career-page/IT-Support";
@@ -42,6 +55,18 @@ const router = createBrowserRouter([
   { path: "/services/litigation", element: <Litigation /> },
   { path: "/services/transfer-pricing", element: <TransferPricing /> },
   { path: "/services/testament", element: <Testament /> },
+  { path: "/services/civil-litigation", element: <CivilLitigation /> },
+  { path: "/services/divorce-and-asset-management", element: <DivorceAndAssetManagement /> },
+  { path: "/services/payroll", element: <Payroll /> },
+  { path: "/services/accounting", element: <Accounting /> },
+  { path: "/services/statement-audit", element: <StatementAudit /> },
+  { path: "/services/statement-review", element: <StatementReview /> },
+  { path: "/services/special-audit", element: <SpecialAudit /> },
+  { path: "/services/accounting-advisory", element: <AccountingAdvisory /> },
+  { path: "/services/internal-audit", element: <InternalAudit /> },
+  { path: "/services/ipo", element: <IPO /> },
+  { path: "/services/cac", element: <CAC /> },
+  { path: "/services/qar", element: <QAR /> },
 
   // Career Pages
   { path: "/careers/it-support", element: <ITSupport /> },

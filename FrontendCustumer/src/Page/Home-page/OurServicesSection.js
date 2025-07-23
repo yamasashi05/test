@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 
-function MostPopularCourses() {
+function OurServicesSection() {
   const [activeTab, setActiveTab] = useState('ด้านกฎหมาย');
   const [tabAnimating, setTabAnimating] = useState(false);
   const timeoutRef = useRef(null);
@@ -78,7 +78,7 @@ function MostPopularCourses() {
       }
       ,
       {
-        title: "บริการด้านอรรถคดี",
+        title: "บริการด้านอรรถคดี (ต่อสู้ในชั้นศาล) คดีแพ่งสามัญ",
         description: "บริการด้านอรรถคดี(ต่อสู้ในชั้นศาล) คดีแพ่งสามัญ",
         level: "Beginner",
         rating: 4.5,
@@ -86,7 +86,7 @@ function MostPopularCourses() {
         lectures: 24,
         image: 'https://www.lawyers.in.th/wp-content/uploads/2015/05/IMG_7852-0.jpg',
         color: "#007AFF",
-        link: "/services/testament"
+        link: "/services/civil-litigation"
       }
       ,
       {
@@ -98,7 +98,7 @@ function MostPopularCourses() {
         lectures: 24,
         image: 'https://www.scb.co.th/content/media/personal-banking/stories-tips/divorce/divorce2.jpg',
         color: "#007AFF",
-        link: "/services/testament"
+        link: "/services/divorce-and-asset-management"
       }
     ],
     'จัดทำบัญชีและเงินเดือน': [
@@ -111,7 +111,7 @@ function MostPopularCourses() {
         lectures: 99,
         image: 'https://hisp.com/wp-content/uploads/%E0%B8%A3%E0%B8%B1%E0%B8%9A%E0%B8%97%E0%B8%B3%E0%B8%9A%E0%B8%B1%E0%B8%8D%E0%B8%8A%E0%B8%B5.jpg',
         color: "#00D4FF",
-        link: "/services/accounting-payroll"
+        link: "/services/accounting"
       },
       {
         title: "บริการจัดทำเงินเดือน",
@@ -122,7 +122,7 @@ function MostPopularCourses() {
         lectures: 45,
         image: 'https://static.thairath.co.th/media/dFQROr7oWzulq5FZUECsSLQIE7CpFBvR7pgu8wlZnxTb8bJlz31kKcn4xFRUlj5iQXQ.jpg',
         color: "#F7DF1E",
-        link: "/services/js-fundamentals"
+        link: "/services/payroll"
       }
     ],
     'ตรวจสอบบัญชี': [
@@ -135,7 +135,7 @@ function MostPopularCourses() {
         lectures: 65,
         image: "https://www.house-acc.com/images/3audit_r2_c2.jpg",
         color: "#FF3B30",
-        link: "/services/audit"
+        link: "/services/statement-audit"
       },
       {
         title: "บริการสอบทานงบการเงิน",
@@ -146,7 +146,7 @@ function MostPopularCourses() {
         lectures: 78,
         image: "https://www.batcbkk.com/wp-content/uploads/2021/02/img-1200x800-1jpg.jpg",
         color: "#31A8FF",
-        link: "/services/photoshop"
+        link: "/services/statement-review"
       }
       ,
       {
@@ -170,7 +170,7 @@ function MostPopularCourses() {
         lectures: 78,
         image: "https://t3.ftcdn.net/jpg/12/56/48/50/360_F_1256485098_ruk1aDq90fEVwZNYuXpwrdk0NYA8xDlG.jpg",
         color: "",
-        link: "/services/photoshop"
+        link: "/services/special-audit"
       }
       ,
       {
@@ -182,7 +182,7 @@ function MostPopularCourses() {
         lectures: 78,
         image: "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhj7wIwomnGlGr-f6U3BFCFPdIuIkMKoFUvXH752cre9nHl3HpEZsxEbtppehEUnzJQFry5oxapnQMPKidYdLmpyVbcGUum2E8k3S9WhgAsAm14oI7hThQeFvUYqUuRGoD_ndeiQ4AoKqk/w640-h428/1498837.jpg",
         color: "",
-        link: "/services/photoshop"
+        link: "/services/accounting-advisory"
       }
     ],
     'ตรวจสอบภายใน': [
@@ -206,7 +206,19 @@ function MostPopularCourses() {
         lectures: 56,
         image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/ipo"
+      }
+      ,
+      {
+        title: "บริการงานประเมินตนเองเกี่ยวกับมาตรการต่อต้านทุจริตคอร์รัปชัน (CAC)",
+        description: "บริการงานประเมินตนเองเกี่ยวกับมาตรการต่อต้านทุจริตคอร์รัปชัน (CAC)",
+        level: "Intermediate",
+        rating: 4.3,
+        duration: "12h 40m",
+        lectures: 56,
+        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        color: "#4ECDC4",
+        link: "/services/cac"
       }
       ,
       {
@@ -218,7 +230,7 @@ function MostPopularCourses() {
         lectures: 56,
         image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/qar"
       }
       ,
       {
@@ -693,4 +705,4 @@ function MostPopularCourses() {
   );
 }
 
-export default MostPopularCourses;
+export default OurServicesSection;

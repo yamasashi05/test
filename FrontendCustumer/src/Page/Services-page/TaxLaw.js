@@ -3,6 +3,7 @@ import { Container, Row, Col, Card, ListGroup } from "react-bootstrap";
 import { FaGavel } from "react-icons/fa";
 import { motion } from "framer-motion";
 import { margin } from "@mui/system";
+import "./Services.css"; // Assuming you have a CSS file for styles
 
 function TaxLaw() {
   return (
@@ -18,7 +19,7 @@ function TaxLaw() {
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3)), url(https://moneyhub.in.th/wp-content/uploads/2015/06/shutterstock_117803314-300x201.jpg) no-repeat center center/cover`,
+          background: `url(https://www.prachachat.net/wp-content/uploads/2021/01/%E0%B8%A5%E0%B8%87%E0%B9%80%E0%B8%9F%E0%B8%8B%E0%B8%9A%E0%B8%B8%E0%B9%8A%E0%B8%81-%E0%B9%82%E0%B8%A5%E0%B9%82%E0%B8%81%E0%B9%89%E0%B8%A5%E0%B8%B2%E0%B8%A2%E0%B8%99%E0%B9%89%E0%B8%B3-2021-01-26T115721.782.png) no-repeat center center/cover`,
         }}
       >
         <div className="hero-content">
@@ -27,14 +28,13 @@ function TaxLaw() {
             style={{ marginTop: "80px", color: "rgba(255, 75, 75, 1)" }}
           >
             {" "}
-            กฎหมายภาษีอากร
+            บริการงานกฎหมายภาษีอากร
           </h1>
           <p
             className="hero-subtitle"
             style={{ color: "rgba(255, 255, 255, 1)" }}
           >
-            ให้คำปรึกษากฎหมายภาษีอากร
-            ศึกษาและวิเคราะห์ภาระภาษีจากโครงสร้างธุรกิจ
+            ปกป้องธุรกิจของคุณด้วยความเชี่ยวชาญด้านกฎหมายภาษีอากรและการวางแผนภาษีที่มีประสิทธิภาพ
           </p>
         </div>
       </section>
@@ -156,7 +156,7 @@ function TaxLaw() {
                       className="fw-bold mb-0"
                       style={{ fontSize: 28, letterSpacing: 0.5 }}
                     >
-                      กฎหมายภาษีอากร
+                      บริการงานกฎหมายภาษีอากร
                     </h2>
                   </motion.div>
                   <motion.div
@@ -181,9 +181,8 @@ function TaxLaw() {
                         paddingLeft: 16,
                       }}
                     >
-                      "ให้คำปรึกษากฎหมายภาษีอากร
-                      ศึกษาและวิเคราะห์ภาระภาษีจากโครงสร้างธุรกิจ
-                      และวางแผนภาษีอย่างมีประสิทธิภาพ"
+                      "บริหารจัดการภาษีอย่างมีประสิทธิภาพ
+                      เพื่อผลประโยชน์สูงสุดขององค์กร"
                     </blockquote>
                   </motion.div>
                   <motion.p
@@ -193,12 +192,11 @@ function TaxLaw() {
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
-                    ให้คำปรึกษากฎหมายภาษีอากร
-                    ศึกษาและวิเคราะห์ภาระภาษีจากโครงสร้างธุรกิจ สอบทานภาษีอากร
-                    (Tax Review) วางแผนภาษีของธุรกิจแต่ละประเภท
-                    การตรวจสอบภาษีอากร (Tax Audit) ให้การอบรม คำแนะนำ
-                    หลักและวิธีปฏิบัติทางภาษีอากร พบและชี้แจงเจ้าพนักงานภาษีอากร
-                    อุทรณ์คำสั่งเจ้าหน้าที่สรรพากร และฟ้องร้องต่อสู้คดีภาษีอากร
+                    ภาษีอากรเป็นเรื่องที่ซับซ้อนและมีการเปลี่ยนแปลงอยู่เสมอ
+                    การวางแผนและบริหารจัดการภาษีอย่างถูกต้องไม่เพียงแต่ช่วยให้คุณปฏิบัติตามกฎหมายและหลีกเลี่ยงเบี้ยปรับที่ไม่จำเป็น
+                    แต่ยังเป็นเครื่องมือสำคัญในการเพิ่มกระแสเงินสดและผลกำไรให้กับธุรกิจอีกด้วย
+                    ทีมผู้เชี่ยวชาญด้านกฎหมายภาษีอากรของเราพร้อมให้คำปรึกษาเชิงลึก
+                    เพื่อให้การเสียภาษีของคุณเป็นไปอย่างถูกต้องและคุ้มค่าที่สุด
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
@@ -209,56 +207,171 @@ function TaxLaw() {
                     className="mb-4"
                   >
                     <h4
-                      className="fw-semibold mb-3 d-flex align-items-center"
+                      className="fw-semibold mb-4 d-flex align-items-center"
                       style={{ color: "#db3b3bff", fontSize: 20 }}
                     >
                       <span className="me-2" role="img" aria-label="service">
                         📝
                       </span>{" "}
-                      รูปแบบการให้บริการ
+                      ขอบเขตการบริการของเรา
                     </h4>
-                    <ListGroup variant="flush">
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+
+                    {/* Service Item 1 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
                       >
-                        1. ให้บริการคำปรึกษาและแนะนำเป็นรายเรื่อง
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          1
+                        </span>
+                        การวางแผนภาษีอากร (Tax Planning)
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
                       >
-                        2. ให้บริการคำปรึกษาและแนะนำเป็นรายปี
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+                        <li className="mb-2">
+                          วางแผนภาษีเงินได้นิติบุคคลและบุคคลธรรมดา
+                          เพื่อลดภาระภาษีอย่างถูกกฎหมาย
+                        </li>
+                        <li className="mb-2">
+                          ให้คำปรึกษาด้านภาษีสำหรับการลงทุน, การควบรวมกิจการ,
+                          และการปรับโครงสร้างองค์กร
+                        </li>
+                        <li className="mb-2">
+                          วิเคราะห์และให้คำแนะนำเกี่ยวกับสิทธิประโยชน์ทางภาษีต่างๆ
+                          เช่น BOI
+                        </li>
+                      </ul>
+                    </div>
+
+                    {/* Service Item 2 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
                       >
-                        3. ดำเนินคดีจนกว่าคดีจะสิ้นสุด
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          2
+                        </span>
+                        การให้คำปรึกษาด้านภาษี (Tax Advisory)
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
                       >
-                        4. บังคับคดีจนถึงที่สุด
-                      </ListGroup.Item>
-                    </ListGroup>
+                        <li className="mb-2">
+                          ให้คำปรึกษาปัญหาภาษีอากรทุกประเภท เช่น ภาษีมูลค่าเพิ่ม
+                          (VAT), ภาษีหัก ณ ที่จ่าย (Withholding Tax),
+                          ภาษีธุรกิจเฉพาะ, และอากรแสตมป์
+                        </li>
+                        <li className="mb-0">
+                          ให้ความเห็นทางกฎหมายเกี่ยวกับประเด็นภาษีที่ซับซ้อน
+                        </li>
+                      </ul>
+                    </div>
+
+                    {/* Service Item 3 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
+                      >
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          3
+                        </span>
+                        การเป็นตัวแทนในคดีภาษี
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
+                      >
+                        <li className="mb-2">
+                          เป็นตัวแทนในการเข้าพบและชี้แจงประเด็นต่างๆ
+                          ต่อเจ้าหน้าที่กรมสรรพากร
+                        </li>
+                        <li className="mb-2">
+                          จัดเตรียมเอกสารและข้อมูลเพื่อสนับสนุนการตรวจสอบภาษี
+                        </li>
+                        <li className="mb-0">
+                          ดำเนินการอุทธรณ์การประเมินภาษี
+                          และเป็นตัวแทนในการต่อสู้คดีในชั้นศาลภาษีอากร
+                        </li>
+                      </ul>
+                    </div>
                   </motion.div>
                   <motion.div
                     initial={{ opacity: 0, x: 30 }}
@@ -269,12 +382,16 @@ function TaxLaw() {
                   >
                     <h4
                       className="fw-semibold mb-3 d-flex align-items-center"
-                      style={{ color: "#db3b3bff", fontSize: 20 }}
+                      style={{
+                        color: "#db3b3bff",
+                        fontSize: 24,
+                        marginTop: 48,
+                      }}
                     >
                       <span className="me-2" role="img" aria-label="price">
                         💸
                       </span>{" "}
-                      อัตราค่าบริการ (เบื้องต้น)
+                      ทำไมต้องเลือกบริการกฎหมายธุรกิจจากเรา?
                     </h4>
                     <ListGroup variant="flush">
                       <ListGroup.Item
@@ -285,106 +402,7 @@ function TaxLaw() {
                           color: "#444",
                         }}
                       >
-                        <span className="fw-bold">
-                          คิดค่าบริการตามอัตราชั่วโมงการทำงานมาตรฐานของนักวิชาชีพ
-                        </span>
-                        <ul
-                          className="mb-1 mt-2"
-                          style={{ paddingLeft: 0, listStyle: "none" }}
-                        >
-                          <li
-                            style={{
-                              marginBottom: 8,
-                              padding: "12px 18px",
-                              fontWeight: 500,
-                              fontSize: 17,
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              boxShadow: "0 2px 0px rgba(59,91,219,0.08)",
-                            }}
-                          >
-                            <span>ระดับกรรมการบริหาร</span>
-                            <span
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 700,
-                                fontSize: 18,
-                              }}
-                            >
-                              10,000 – 20,000 บาท
-                            </span>
-                          </li>
-                          <li
-                            style={{
-                              marginBottom: 8,
-                              padding: "12px 18px",
-                              fontWeight: 500,
-                              fontSize: 17,
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              boxShadow: "0 2px 0px rgba(59,91,219,0.06)",
-                            }}
-                          >
-                            <span>ระดับผู้ช่วยหัวหน้าฝ่ายขึ้นไป</span>
-                            <span
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 700,
-                                fontSize: 18,
-                              }}
-                            >
-                              8,000 – 10,000 บาท
-                            </span>
-                          </li>
-                          <li
-                            style={{
-                              marginBottom: 8,
-                              padding: "12px 18px",
-                              fontWeight: 500,
-                              fontSize: 17,
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              boxShadow: "0 2px 0px rgba(59,91,219,0.08)",
-                            }}
-                          >
-                            <span>ระดับที่ปรึกษากฎหมาย</span>
-                            <span
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 700,
-                                fontSize: 18,
-                              }}
-                            >
-                              5,000 – 7,500 บาท
-                            </span>
-                          </li>
-                          <li
-                            style={{
-                              marginBottom: 8,
-                              padding: "12px 18px",
-                              fontWeight: 500,
-                              fontSize: 17,
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              boxShadow: "0 2px 0px rgba(59,91,219,0.06)",
-                            }}
-                          >
-                            <span>ระดับเจ้าหน้าที่สนับสนุนงานกฎหมาย</span>
-                            <span
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 700,
-                                fontSize: 18,
-                              }}
-                            >
-                              3,500 – 4,500 บาท
-                            </span>
-                          </li>
-                        </ul>
+                        <span className="fw-bold"></span>
                       </ListGroup.Item>
                       <ListGroup.Item
                         style={{
@@ -394,19 +412,10 @@ function TaxLaw() {
                           color: "#444",
                         }}
                       >
-                        คิดค่าบริการเป็นการเหมา ตามประเภทของงาน และลักษณะของงาน
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
-                      >
-                        คิดค่าบริการเป็นรายปี
-                        โดยจะตกลงกันก่อนล่วงหน้าว่าจะใช้บริการปีละชั่วโมงและเป็นเงินเท่าใด
-                        (ซึ่งจะเป็นอัตราที่ประหยัดกว่า ข้อ 1.)
+                        เรามีความเชี่ยวชาญและติดตามการเปลี่ยนแปลงของกฎหมายและแนวปฏิบัติของกรมสรรพากรอย่างใกล้ชิด
+                        ทำให้เราสามารถให้คำแนะนำที่ทันสมัยและแม่นยำ
+                        เรามุ่งเน้นการให้คำปรึกษาเชิงรุก (Proactive)
+                        เพื่อช่วยคุณวางแผนล่วงหน้า แทนที่จะรอแก้ปัญหาที่ปลายเหตุ
                       </ListGroup.Item>
                     </ListGroup>
                   </motion.div>

@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { margin } from "@mui/system";
 import "./Services.css"; // Assuming you have a CSS file for styles
 
-function BusinessLaw() {
+function CivilLitigation() {
   return (
     <div
       style={{
@@ -28,14 +28,13 @@ function BusinessLaw() {
             style={{ marginTop: "80px", color: "rgba(255, 75, 75, 1)" }}
           >
             {" "}
-            บริการงานกฎหมายธุรกิจ
+            บริการด้านอรรถคดี (ต่อสู้ในชั้นศาล) คดีแพ่งสามัญ
           </h1>
           <p
             className="hero-subtitle"
             style={{ color: "rgba(255, 255, 255, 1)" }}
           >
-            จัดทำพินัยกรรมอย่างครบวงจร งานกฎหมายธุรกิจ
-            ให้คำปรึกษากฎหมายทุกประเภท
+            การต่อสู้คดีแพ่งในชั้นศาลเป็นกระบวนการที่ซับซ้อนและต้องใช้ความเชี่ยวชาญเฉพาะด้าน ทีมงานของเราพร้อมที่จะให้คำปรึกษาและสนับสนุนคุณในทุกขั้นตอน
           </p>
         </div>
       </section>
@@ -125,7 +124,7 @@ function BusinessLaw() {
                     }}
                   >
                     <span style={{ marginRight: 4, fontSize: 20 }}></span>
-                    กฎหมายธุรกิจ
+                    บริการด้านอรรถคดีและคดีแพ่งสามัญ
                   </a>
                 </motion.li>
               </ol>
@@ -157,7 +156,7 @@ function BusinessLaw() {
                       className="fw-bold mb-0"
                       style={{ fontSize: 28, letterSpacing: 0.5 }}
                     >
-                      บริการงานกฎหมายธุรกิจ
+                      บริการด้านอรรถคดี (ต่อสู้ในชั้นศาล) คดีแพ่งสามัญ
                     </h2>
                   </motion.div>
                   <motion.div
@@ -182,8 +181,7 @@ function BusinessLaw() {
                         paddingLeft: 16,
                       }}
                     >
-                      "เราพร้อมดูแลและให้คำปรึกษาทางกฎหมายธุรกิจอย่างครบวงจร
-                      เพื่อความมั่นใจในทุกก้าวของธุรกิจคุณ"
+                      "เมื่อข้อพิพาทเกิดขึ้น เราพร้อมยืนหยัดเคียงข้างคุณในทุกกระบวนการทางกฎหมาย"
                     </blockquote>
                   </motion.div>
                   <motion.p
@@ -193,12 +191,7 @@ function BusinessLaw() {
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
-                    งานกฎหมายธุรกิจ ให้คำปรึกษากฎหมายทุกประเภท
-                    วางระบบนิติกรรมสัญญา
-                    และจัดทำนิติกรรมสัญญาเกี่ยวกับบุคคลและธุรกิจการค้าทุกประเภท
-                    <br />
-                    จัดทำเอกสารทางกฎหมายและดำเนินงานทางกฎหมายเกี่ยวกับธุรกิจการค้าให้แก่บุคคล
-                    นิติบุคคลและวิสาหกิจทุกประเภท
+                    แม้ว่าเราจะมุ่งเน้นการป้องกันความเสี่ยงทางกฎหมายให้กับธุรกิจของคุณ แต่ในบางครั้ง ข้อพิพาทก็เป็นสิ่งที่หลีกเลี่ยงไม่ได้ เมื่อธุรกิจของคุณต้องเผชิญกับคดีความในชั้นศาล ทีมทนายความผู้เชี่ยวชาญด้านอรรถคดีของเราพร้อมเป็นตัวแทนของคุณ เพื่อปกป้องผลประโยชน์และสิทธิตามกฎหมายของคุณอย่างเต็มที่ ด้วยประสบการณ์และความเชี่ยวชาญในการดำเนินคดีแพ่งสามัญ เราจะช่วยคุณนำทางในกระบวนการยุติธรรมที่ซับซ้อน ตั้งแต่การเริ่มต้นไปจนถึงการได้รับความยุติธรรม
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
@@ -209,56 +202,244 @@ function BusinessLaw() {
                     className="mb-4"
                   >
                     <h4
-                      className="fw-semibold mb-3 d-flex align-items-center"
+                      className="fw-semibold mb-4 d-flex align-items-center"
                       style={{ color: "#db3b3bff", fontSize: 20 }}
                     >
                       <span className="me-2" role="img" aria-label="service">
                         📝
                       </span>{" "}
-                      รูปแบบการให้บริการ
+                      ขอบเขตการบริการของเรา
                     </h4>
-                    <ListGroup variant="flush">
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+
+                    {/* Service Item 1 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
                       >
-                        1. ให้บริการคำปรึกษาและแนะนำเป็นรายเรื่อง
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          1
+                        </span>
+                        คดีผิดสัญญา
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
                       >
-                        2. ให้บริการคำปรึกษาและแนะนำเป็นรายปี
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+                        <p className="mb-0">
+                          การเรียกร้องค่าเสียหายจากการผิดสัญญาซื้อขาย, สัญญาจ้าง, สัญญาเช่า, หรือสัญญาอื่นๆ
+                        </p>
+                      </ul>
+                    </div>
+
+                    {/* Service Item 2 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
                       >
-                        3. ดำเนินคดีจนกว่าคดีจะสิ้นสุด
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          2
+                        </span>
+                        คดีละเมิด
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
                       >
-                        4. บังคับคดีจนถึงที่สุด
-                      </ListGroup.Item>
-                    </ListGroup>
+                        <p className="mb-2">
+                          การเรียกร้องค่าเสียหายจากความประมาทเลินเล่อหรือการกระทำที่ก่อให้เกิดความเสียหายต่อธุรกิจของคุณ
+                        </p>
+
+                      </ul>
+                    </div>
+
+                    {/* Service Item 3 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
+                      >
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          3
+                        </span>
+                        คดีหนี้
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
+                      >
+                        <p className="mb-0">
+                          การฟ้องร้องบังคับชำระหนี้, การเรียกคืนทรัพย์สิน หรือการดำเนินการทางกฎหมายที่เกี่ยวข้องกับหนี้สิน
+                        </p>
+
+                      </ul>
+                    </div>
+
+                    {/* Service Item 4 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
+                      >
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          4
+                        </span>
+                        คดีครอบครองปรปักษ์ หรือการรบกวนสิทธิ
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
+                      >
+                        <p className="mb-0">
+                          การปกป้องสิทธิในทรัพย์สินและการแก้ไขปัญหาการรบกวนสิทธิ
+                        </p>
+
+                      </ul>
+                    </div>
+
+
+                    {/* Service Item 5 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
+                      >
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          5
+                        </span>
+                        คดีที่เกี่ยวข้องกับธุรกิจอื่นๆ
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
+                      >
+                        <p className="mb-0">
+                          รวมถึงข้อพิพาทระหว่างหุ้นส่วน, ปัญหาการร่วมทุน, หรือประเด็นอื่น ๆ ที่อาจเกิดขึ้นจากการดำเนินธุรกิจ
+                        </p>
+
+                      </ul>
+                    </div>
                   </motion.div>
                   <motion.div
                     initial={{ opacity: 0, x: 30 }}
@@ -269,12 +450,16 @@ function BusinessLaw() {
                   >
                     <h4
                       className="fw-semibold mb-3 d-flex align-items-center"
-                      style={{ color: "#db3b3bff", fontSize: 20 }}
+                      style={{
+                        color: "#db3b3bff",
+                        fontSize: 24,
+                        marginTop: 48,
+                      }}
                     >
                       <span className="me-2" role="img" aria-label="price">
-                        💸
+                        💼
                       </span>{" "}
-                      อัตราค่าบริการ (เบื้องต้น)
+                      ทำไมต้องเลือกบริการกฎหมายธุรกิจจากเรา?
                     </h4>
                     <ListGroup variant="flush">
                       <ListGroup.Item
@@ -285,106 +470,7 @@ function BusinessLaw() {
                           color: "#444",
                         }}
                       >
-                        <span className="fw-bold">
-                          คิดค่าบริการตามอัตราชั่วโมงการทำงานมาตรฐานของนักวิชาชีพ
-                        </span>
-                        <ul
-                          className="mb-1 mt-2"
-                          style={{ paddingLeft: 0, listStyle: "none" }}
-                        >
-                          <li
-                            style={{
-                              marginBottom: 8,
-                              padding: "12px 18px",
-                              fontWeight: 500,
-                              fontSize: 17,
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              boxShadow: "0 2px 0px rgba(59,91,219,0.08)",
-                            }}
-                          >
-                            <span>ระดับกรรมการบริหาร</span>
-                            <span
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 700,
-                                fontSize: 18,
-                              }}
-                            >
-                              10,000 – 20,000 บาท
-                            </span>
-                          </li>
-                          <li
-                            style={{
-                              marginBottom: 8,
-                              padding: "12px 18px",
-                              fontWeight: 500,
-                              fontSize: 17,
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              boxShadow: "0 2px 0px rgba(59,91,219,0.06)",
-                            }}
-                          >
-                            <span>ระดับผู้ช่วยหัวหน้าฝ่ายขึ้นไป</span>
-                            <span
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 700,
-                                fontSize: 18,
-                              }}
-                            >
-                              8,000 – 10,000 บาท
-                            </span>
-                          </li>
-                          <li
-                            style={{
-                              marginBottom: 8,
-                              padding: "12px 18px",
-                              fontWeight: 500,
-                              fontSize: 17,
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              boxShadow: "0 2px 0px rgba(59,91,219,0.08)",
-                            }}
-                          >
-                            <span>ระดับที่ปรึกษากฎหมาย</span>
-                            <span
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 700,
-                                fontSize: 18,
-                              }}
-                            >
-                              5,000 – 7,500 บาท
-                            </span>
-                          </li>
-                          <li
-                            style={{
-                              marginBottom: 8,
-                              padding: "12px 18px",
-                              fontWeight: 500,
-                              fontSize: 17,
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              boxShadow: "0 2px 0px rgba(59,91,219,0.06)",
-                            }}
-                          >
-                            <span>ระดับเจ้าหน้าที่สนับสนุนงานกฎหมาย</span>
-                            <span
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 700,
-                                fontSize: 18,
-                              }}
-                            >
-                              3,500 – 4,500 บาท
-                            </span>
-                          </li>
-                        </ul>
+                        <span className="fw-bold"></span>
                       </ListGroup.Item>
                       <ListGroup.Item
                         style={{
@@ -394,19 +480,7 @@ function BusinessLaw() {
                           color: "#444",
                         }}
                       >
-                        คิดค่าบริการเป็นการเหมา ตามประเภทของงาน และลักษณะของงาน
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
-                      >
-                        คิดค่าบริการเป็นรายปี
-                        โดยจะตกลงกันก่อนล่วงหน้าว่าจะใช้บริการปีละชั่วโมงและเป็นเงินเท่าใด
-                        (ซึ่งจะเป็นอัตราที่ประหยัดกว่า ข้อ 1.)
+                        เราเข้าใจดีว่าการดำเนินคดีในศาลอาจสร้างความกังวลและความท้าทายให้กับธุรกิจของคุณ ทีมทนายความของเราไม่เพียงแต่มีทักษะทางกฎหมายที่แข็งแกร่ง แต่ยังมีความมุ่งมั่นที่จะทำความเข้าใจในรายละเอียดของธุรกิจและสถานการณ์เฉพาะของคุณ เพื่อให้สามารถนำเสนอแนวทางแก้ไขปัญหาที่สร้างสรรค์ และปกป้องผลประโยชน์ของคุณได้อย่างมีประสิทธิภาพสูงสุด
                       </ListGroup.Item>
                     </ListGroup>
                   </motion.div>
@@ -522,4 +596,4 @@ function BusinessLaw() {
   );
 }
 
-export default BusinessLaw;
+export default CivilLitigation;

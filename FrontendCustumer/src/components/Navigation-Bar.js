@@ -460,6 +460,7 @@ const NavbarMain = () => {
                         • บริการจัดทำพินัยกรรม
                       </li>
                       </a>
+                      <a href="/services/civil-litigation" style={{ color: "inherit", textDecoration: "none", display: "block" }}>
                       <li style={{ 
                         marginBottom: "10px", 
                         color: "#64748b", 
@@ -481,6 +482,8 @@ const NavbarMain = () => {
                           }}>
                         • บริการด้านอรรถคดี(ต่อสู้ในชั้นศาล) คดีแพ่งสามัญ
                       </li>
+                      </a>
+                      <a href="/services/divorce-and-asset-management" style={{ color: "inherit", textDecoration: "none", display: "block" }}>
                       <li style={{ 
                         marginBottom: "10px", 
                         color: "#64748b", 
@@ -502,6 +505,7 @@ const NavbarMain = () => {
                           }}>
                         • บริการทำสัญญาหย่าโดยความยินยอม ฟ้องหย่า และการจัดการทรัพย์สิน
                       </li>
+                      </a>
                     </ul>
                   </div>
                 )}

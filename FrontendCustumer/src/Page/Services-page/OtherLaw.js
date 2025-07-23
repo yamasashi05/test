@@ -3,6 +3,7 @@ import { Container, Row, Col, Card, ListGroup } from "react-bootstrap";
 import { FaGavel } from "react-icons/fa";
 import { motion } from "framer-motion";
 import { margin } from "@mui/system";
+import "./Services.css"; // Assuming you have a CSS file for styles
 
 function OtherLaw() {
   return (
@@ -18,7 +19,7 @@ function OtherLaw() {
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `url(https://www.rayonglaw.com/wp-content/uploads/2024/09/%E0%B8%97%E0%B8%99%E0%B8%B2%E0%B8%A2%E0%B8%84%E0%B8%A7%E0%B8%B2%E0%B8%A1%E0%B8%A3%E0%B8%B0%E0%B8%A2%E0%B8%AD%E0%B8%87-1.webp) no-repeat center center/cover`,
+          background: `url(https://www.prachachat.net/wp-content/uploads/2021/01/%E0%B8%A5%E0%B8%87%E0%B9%80%E0%B8%9F%E0%B8%8B%E0%B8%9A%E0%B8%B8%E0%B9%8A%E0%B8%81-%E0%B9%82%E0%B8%A5%E0%B9%82%E0%B8%81%E0%B9%89%E0%B8%A5%E0%B8%B2%E0%B8%A2%E0%B8%99%E0%B9%89%E0%B8%B3-2021-01-26T115721.782.png) no-repeat center center/cover`,
         }}
       >
         <div className="hero-content">
@@ -27,15 +28,13 @@ function OtherLaw() {
             style={{ marginTop: "80px", color: "rgba(255, 75, 75, 1)" }}
           >
             {" "}
-            กฎหมายอื่นๆที่เกี่ยวกับ
-            <br />
-            การค้าและบุคคล
+            บริการงานกฎหมายอื่นๆ<br /> ที่เกี่ยวกับการค้าและบุคคล
           </h1>
           <p
             className="hero-subtitle"
             style={{ color: "rgba(255, 255, 255, 1)" }}
           >
-            ให้คำปรึกษากฎหมายอื่นๆที่เกี่ยวกับการค้าและบุคคล
+            เราให้บริการงานกฎหมายที่เกี่ยวข้องกับการค้าและบุคคลอย่างครบวงจรตั้งแต่การดำเนินคดีในศาล การบังคับคดี ไปจนถึงการระงับข้อพิพาททางเลือก เพื่อปกป้องสิทธิ์และผลประโยชน์ของคุณอย่างเต็มที่
           </p>
         </div>
       </section>
@@ -125,7 +124,7 @@ function OtherLaw() {
                     }}
                   >
                     <span style={{ marginRight: 4, fontSize: 20 }}></span>
-                    กฎหมายอื่นๆที่เกี่ยวกับการค้าและบุคคล
+                    กฎหมายอื่นๆ ที่เกี่ยวกับการค้าและบุคคล
                   </a>
                 </motion.li>
               </ol>
@@ -157,7 +156,7 @@ function OtherLaw() {
                       className="fw-bold mb-0"
                       style={{ fontSize: 28, letterSpacing: 0.5 }}
                     >
-                      กฎหมายอื่นๆที่เกี่ยวกับการค้าและบุคคล
+                      บริการงานกฎหมายอื่นๆ ที่เกี่ยวกับการค้าและบุคคล
                     </h2>
                   </motion.div>
                   <motion.div
@@ -182,7 +181,7 @@ function OtherLaw() {
                         paddingLeft: 16,
                       }}
                     >
-                      "ให้คำปรึกษากฎหมายอื่นๆที่เกี่ยวกับการค้าและบุคคล"
+                      "ก้าวทันโลกธุรกิจและการใช้ชีวิตในยุคดิจิทัล ด้วยบริการกฎหมายที่ครอบคลุม"
                     </blockquote>
                   </motion.div>
                   <motion.p
@@ -192,16 +191,7 @@ function OtherLaw() {
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
-                    งานยื่นคำร้อง
-                    คำขออนุญาตและจดทะเบียนตามที่กฎหมายกำหนดทุกประเภทต่อหน่วยงานของรัฐ
-                    ได้แก่ เครื่องหมายการค้า สิทธิบัตร จดทะเบียนนิติกรรม
-                    อสังหาริมทรัพย์ รังวัดสอบที่ดิน จดทะเบียนบริษัท
-                    ห้างหุ้นส่วนจำกัด มูลนิธิและสมาคม
-                    งานเลขานุการจัดประชุมผู้ถือหุ้นของบริษัทจำกัดและบริษัทมหาชนจำกัด
-                    ขอใบอนุญาตทำงานและใบอนุญาตประกอบธุรกิจของคนต่างด้าว
-                    ขออนุญาตส่งเสริมการลงทุน
-                    งานตรวจสอบและกำกับการปฏิบัติตามหลักเกณฑ์ ก.ล.ต.
-                    ของบริษัทจดทะเบียน ฯลฯ
+                    นอกเหนือจากกฎหมายธุรกิจพื้นฐานแล้ว การดำเนินธุรกิจและการใช้ชีวิตในปัจจุบันยังเกี่ยวข้องกับกฎหมายเฉพาะทางอีกหลายฉบับที่เปลี่ยนแปลงอย่างรวดเร็ว ไม่ว่าจะเป็นกฎหมายคุ้มครองข้อมูลส่วนบุคคล (PDPA) หรือกฎหมายทรัพย์สินทางปัญญา เราพร้อมให้บริการที่ครอบคลุมกฎหมายเหล่านี้ เพื่อให้คุณและธุรกิจของคุณสามารถปรับตัวและปฏิบัติตามกฎเกณฑ์ใหม่ๆ ได้อย่างมั่นใจและถูกต้อง
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
@@ -212,56 +202,165 @@ function OtherLaw() {
                     className="mb-4"
                   >
                     <h4
-                      className="fw-semibold mb-3 d-flex align-items-center"
+                      className="fw-semibold mb-4 d-flex align-items-center"
                       style={{ color: "#db3b3bff", fontSize: 20 }}
                     >
                       <span className="me-2" role="img" aria-label="service">
                         📝
                       </span>{" "}
-                      รูปแบบการให้บริการ
+                      ขอบเขตการบริการของเรา
                     </h4>
-                    <ListGroup variant="flush">
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+
+                    {/* Service Item 1 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
                       >
-                        1. ให้บริการคำปรึกษาและแนะนำเป็นรายเรื่อง
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          1
+                        </span>
+                        กฎหมายคุ้มครองข้อมูลส่วนบุคคล (PDPA)
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
                       >
-                        2. ให้บริการคำปรึกษาและแนะนำเป็นรายปี
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+                        <li className="mb-2">
+                          ให้คำปรึกษาและตรวจสอบการดำเนินงานขององค์กรให้สอดคล้องกับ พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล
+                        </li>
+                        <li className="mb-2">
+                          จัดทำเอกสารที่จำเป็น เช่น นโยบายความเป็นส่วนตัว (Privacy Policy), ประกาศการใช้คุกกี้ (Cookie Policy), และแบบฟอร์มขอความยินยอม
+                        </li>
+                        <li className="mb-0">
+                          ให้บริการเป็นเจ้าหน้าที่คุ้มครองข้อมูลส่วนบุคคลภายนอก (DPO as a Service)
+                        </li>
+                      </ul>
+                    </div>
+
+                    {/* Service Item 2 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
                       >
-                        3. ดำเนินคดีจนกว่าคดีจะสิ้นสุด
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          2
+                        </span>
+                        กฎหมายทรัพย์สินทางปัญญา (Intellectual Property)
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
                       >
-                        4. บังคับคดีจนถึงที่สุด
-                      </ListGroup.Item>
-                    </ListGroup>
+                        <li className="mb-2">
+                          ดำเนินการจดทะเบียนเครื่องหมายการค้า, ลิขสิทธิ์, และสิทธิบัตร
+                        </li>
+                        <li className="mb-2">
+                          ให้คำปรึกษาและจัดทำสัญญาอนุญาตให้ใช้สิทธิ์ (Licensing Agreement)
+                        </li>
+                        <li className="mb-0">
+                          ให้คำแนะนำและดำเนินการทางกฎหมายกรณีมีการละเมิดทรัพย์สินทางปัญญา
+                        </li>
+                      </ul>
+                    </div>
+
+                    {/* Service Item 3 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
+                      >
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          3
+                        </span>
+                        กฎหมายแรงงาน
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
+                      >
+                        <li className="mb-2">
+                          จัดทำและตรวจสอบสัญญาจ้างงาน, ข้อบังคับการทำงาน
+                        </li>
+                        <li className="mb-0">
+                          ให้คำปรึกษาด้านการบริหารจัดการบุคลากร, การเลิกจ้าง, และการจ่ายค่าชดเชยให้ถูกต้องตามกฎหมายแรงงาน
+                        </li>
+
+                      </ul>
+                    </div>
                   </motion.div>
                   <motion.div
                     initial={{ opacity: 0, x: 30 }}
@@ -272,12 +371,16 @@ function OtherLaw() {
                   >
                     <h4
                       className="fw-semibold mb-3 d-flex align-items-center"
-                      style={{ color: "#db3b3bff", fontSize: 20 }}
+                      style={{
+                        color: "#db3b3bff",
+                        fontSize: 24,
+                        marginTop: 48,
+                      }}
                     >
                       <span className="me-2" role="img" aria-label="price">
-                        💸
+                        💼
                       </span>{" "}
-                      อัตราค่าบริการ (เบื้องต้น)
+                      ทำไมต้องเลือกบริการกฎหมายธุรกิจจากเรา?
                     </h4>
                     <ListGroup variant="flush">
                       <ListGroup.Item
@@ -288,106 +391,7 @@ function OtherLaw() {
                           color: "#444",
                         }}
                       >
-                        <span className="fw-bold">
-                          คิดค่าบริการตามอัตราชั่วโมงการทำงานมาตรฐานของนักวิชาชีพ
-                        </span>
-                        <ul
-                          className="mb-1 mt-2"
-                          style={{ paddingLeft: 0, listStyle: "none" }}
-                        >
-                          <li
-                            style={{
-                              marginBottom: 8,
-                              padding: "12px 18px",
-                              fontWeight: 500,
-                              fontSize: 17,
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              boxShadow: "0 2px 0px rgba(59,91,219,0.08)",
-                            }}
-                          >
-                            <span>ระดับกรรมการบริหาร</span>
-                            <span
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 700,
-                                fontSize: 18,
-                              }}
-                            >
-                              10,000 – 20,000 บาท
-                            </span>
-                          </li>
-                          <li
-                            style={{
-                              marginBottom: 8,
-                              padding: "12px 18px",
-                              fontWeight: 500,
-                              fontSize: 17,
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              boxShadow: "0 2px 0px rgba(59,91,219,0.06)",
-                            }}
-                          >
-                            <span>ระดับผู้ช่วยหัวหน้าฝ่ายขึ้นไป</span>
-                            <span
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 700,
-                                fontSize: 18,
-                              }}
-                            >
-                              8,000 – 10,000 บาท
-                            </span>
-                          </li>
-                          <li
-                            style={{
-                              marginBottom: 8,
-                              padding: "12px 18px",
-                              fontWeight: 500,
-                              fontSize: 17,
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              boxShadow: "0 2px 0px rgba(59,91,219,0.08)",
-                            }}
-                          >
-                            <span>ระดับที่ปรึกษากฎหมาย</span>
-                            <span
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 700,
-                                fontSize: 18,
-                              }}
-                            >
-                              5,000 – 7,500 บาท
-                            </span>
-                          </li>
-                          <li
-                            style={{
-                              marginBottom: 8,
-                              padding: "12px 18px",
-                              fontWeight: 500,
-                              fontSize: 17,
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              boxShadow: "0 2px 0px rgba(59,91,219,0.06)",
-                            }}
-                          >
-                            <span>ระดับเจ้าหน้าที่สนับสนุนงานกฎหมาย</span>
-                            <span
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 700,
-                                fontSize: 18,
-                              }}
-                            >
-                              3,500 – 4,500 บาท
-                            </span>
-                          </li>
-                        </ul>
+                        <span className="fw-bold"></span>
                       </ListGroup.Item>
                       <ListGroup.Item
                         style={{
@@ -397,19 +401,7 @@ function OtherLaw() {
                           color: "#444",
                         }}
                       >
-                        คิดค่าบริการเป็นการเหมา ตามประเภทของงาน และลักษณะของงาน
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
-                      >
-                        คิดค่าบริการเป็นรายปี
-                        โดยจะตกลงกันก่อนล่วงหน้าว่าจะใช้บริการปีละชั่วโมงและเป็นเงินเท่าใด
-                        (ซึ่งจะเป็นอัตราที่ประหยัดกว่า ข้อ 1.)
+                        เราติดตามการเปลี่ยนแปลงของกฎหมายสมัยใหม่อย่างใกล้ชิด ทีมงานของเราสามารถย่อยข้อมูลที่ซับซ้อนให้กลายเป็นคำแนะนำที่นำไปปฏิบัติได้จริง ช่วยให้คุณไม่ต้องกังวลกับความเสี่ยงด้านกฎระเบียบใหม่ๆ และสามารถมุ่งเน้นไปที่การเติบโตของธุรกิจได้อย่างเต็มที่
                       </ListGroup.Item>
                     </ListGroup>
                   </motion.div>
