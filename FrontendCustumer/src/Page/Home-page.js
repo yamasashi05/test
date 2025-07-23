@@ -271,24 +271,24 @@ function HomePage() {
               }}
             />
             <p className="lead text-muted" style={{ fontFamily: "Prompt, sans-serif", maxWidth: "600px", margin: "0 auto" }}>
-              มากกว่า 40 ปีแห่งประสบการณ์ในการให้บริการด้านบัญชี การสอบบัญชี และให้คำปรึกษาทางการเงิน
+              มากกว่า 50 ปีแห่งประสบการณ์ในการให้บริการด้านบัญชี การสอบบัญชี และให้คำปรึกษาทางการเงิน
             </p>
           </motion.div>
 
           {/* Main Content Row */}
           <motion.div
-            className="row align-items-center mb-5"
+            className="row align-items-stretch mb-5"
             initial={{ opacity: 0, y: 50 }}
             whileInView={{ opacity: 1, y: 0 }}
             transition={{ duration: 1 }}
             viewport={{ once: true }}
           >
             {/* Image Column */}
-            <div className="col-lg-6 mb-4 mb-lg-0">
+            <div className="col-lg-5 mb-4 mb-lg-0">
               <motion.div
                 whileHover={{ scale: 1.02 }}
                 transition={{ duration: 0.3 }}
-                className="position-relative"
+                className="position-relative h-100"
               >
                 <img
                   src={about}
@@ -296,7 +296,8 @@ function HomePage() {
                   className="img-fluid rounded-4 shadow-lg"
                   style={{
                     width: "100%",
-                    height: "400px",
+                    height: "100%",
+                    minHeight: "450px",
                     objectFit: "cover",
                     border: "3px solid rgba(59, 130, 246, 0.1)",
                   }}
@@ -317,53 +318,65 @@ function HomePage() {
             </div>
             
             {/* Content Column */}
-            <div className="col-lg-6">
+            <div className="col-lg-7">
               <motion.div
                 initial={{ opacity: 0, x: 50 }}
                 whileInView={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.8, delay: 0.3 }}
                 viewport={{ once: true }}
+                className="h-100"
               >
                 <div className="card border-0 shadow-lg h-100">
-                  <div className="card-body p-4">
-                    <h3 className="card-title h2 mb-4 text-primary" style={{ fontFamily: "Prompt, sans-serif" }}>
-                      🏢 เราคือใคร?
-                    </h3>
-                    <p className="card-text fs-5 mb-4" style={{ fontFamily: "Prompt, sans-serif", lineHeight: "1.8" }}>
-                      <strong className="text-primary">สำนักงานอรอนงค์ การบัญชีและสอบบัญชี จำกัด</strong> 
-                      เป็นผู้เชี่ยวชาญด้านบัญชี การสอบบัญชี และการให้คำปรึกษาทางการเงิน 
-                      ด้วยทีมงานผู้สอบบัญชีรับอนุญาต (CPA) และที่ปรึกษาผู้มีประสบการณ์จริง
-                    </p>
+                  <div className="card-body p-5 d-flex flex-column justify-content-between">
+                    <div>
+                      <h3 className="card-title h2 mb-4 text-primary" style={{ fontFamily: "Prompt, sans-serif" }}>
+                        🏢 เราคือใคร?
+                      </h3>
+                      <p className="card-text fs-5 mb-4" style={{ fontFamily: "Prompt, sans-serif", lineHeight: "1.8" }}>
+                        <strong className="text-primary">บริษัท สำนักงานอรอนงค์การบัญชีและสอบบัญชี จำกัด</strong> 
+                        องค์กรที่มีประวัติศาสตร์ยาวนานกว่า <strong className="text-success">50 ปี</strong> ตั้งแต่ปี 2517 
+                        โดยคุณอรอนงค์ <br /> สหเกียรติมนตรี และต่อเนื่องมาถึงทายาทรุ่นที่ 2 ในปัจจุบัน
+                      </p>
+                      <p className="card-text fs-6 mb-4" style={{ fontFamily: "Prompt, sans-serif", lineHeight: "1.7", color: "#6b7280" }}>
+                        เราเชี่ยวชาญด้านการทำบัญชี การสอบบัญชี การให้คำปรึกษาทางกฎหมายและภาษีอากร 
+                        พร้อมทีมงานมืออาชีพที่มีใบอนุญาตครบถ้วน มีสำนักงานตั้งอยู่ที่กรุงเทพมหานคร 
+                        และบริษัทในเครือ <strong>ไทย แทคซ์ แอนด์ ลอว์ จำกัด</strong> เพื่อให้บริการที่ครอบคลุมทุกด้าน
+                      </p>
+                    </div>
 
                     {/* Achievement Stats */}
-                    <div className="row g-3 mb-4" style={{ fontFamily: "Prompt, sans-serif" }}>
-                      <div className="col-sm-6">
-                        <div className="d-flex align-items-center p-3 bg-light rounded-3">
-                          <div className="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3" style={{ width: "50px", height: "50px" }}>
-                            <span className="fw-bold">40+</span>
-                          </div>
-                          <div>
-                            <div className="fw-bold text-primary">ปีประสบการณ์</div>
-                            <small className="text-muted">ในวงการบัญชี</small>
+                    <div className="mb-4">
+                      <div className="row g-3" style={{ fontFamily: "Prompt, sans-serif" }}>
+                        <div className="col-sm-6">
+                          <div className="d-flex align-items-center p-3 bg-light rounded-3 h-100">
+                            <div className="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3 flex-shrink-0" style={{ width: "55px", height: "55px" }}>
+                              <span className="fw-bold fs-6">50+</span>
+                            </div>
+                            <div>
+                              <div className="fw-bold text-primary">ปีประสบการณ์</div>
+                              <small className="text-muted">ในวงการบัญชี</small>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <div className="col-sm-6">
-                        <div className="d-flex align-items-center p-3 bg-light rounded-3">
-                          <div className="bg-success text-white rounded-circle d-flex align-items-center justify-content-center me-3" style={{ width: "50px", height: "50px" }}>
-                            <span className="fw-bold">CPA</span>
-                          </div>
-                          <div>
-                            <div className="fw-bold text-success">ทีมผู้เชี่ยวชาญ</div>
-                            <small className="text-muted">ใบอนุญาตครบถ้วน</small>
+                        <div className="col-sm-6">
+                          <div className="d-flex align-items-center p-3 bg-light rounded-3 h-100">
+                            <div className="bg-success text-white rounded-circle d-flex align-items-center justify-content-center me-3 flex-shrink-0" style={{ width: "55px", height: "55px" }}>
+                              <span className="fw-bold fs-6">CPA</span>
+                            </div>
+                            <div>
+                              <div className="fw-bold text-success">ทีมผู้เชี่ยวชาญ</div>
+                              <small className="text-muted">ใบอนุญาตครบถ้วน</small>
+                            </div>
                           </div>
                         </div>
                       </div>
                     </div>
 
-                    <a href="#our-services" className="btn btn-primary btn-lg px-4">
-                      ดูบริการของเรา <i className="fas fa-arrow-right ms-2"></i>
-                    </a>
+                    <div className="mt-auto">
+                      <a href="history" className="btn btn-primary btn-lg px-4 py-3" style={{ fontFamily: "Prompt, sans-serif", letterSpacing: "1px", fontWeight: "600" }}>
+                        ประวัติของเรา <i className="fas fa-arrow-right ms-2"></i>
+                      </a>
+                    </div>
                   </div>
                 </div>
               </motion.div>
@@ -376,7 +389,7 @@ function HomePage() {
               {
                 icon: "💼",
                 title: "มืออาชีพ",
-                desc: "ทีมงานมีใบอนุญาตและประสบการณ์จริงในวงการบัญชีมากกว่า 40 ปี",
+                desc: "ทีมงานมีใบอนุญาตและประสบการณ์จริงในวงการบัญชีมากกว่า 50 ปี",
                 color: "primary",
                 delay: 0
               },

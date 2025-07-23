@@ -2,7 +2,7 @@ import React from 'react';
 import { ReactTyped } from 'react-typed';
 import '../../components/css/Main.css';
 
-function Main() {
+function LandingPage() {
   return (
     <div className="main-container" style={{ fontFamily: "Prompt, sans-serif" }}>
       <h1 className="main-heading">
@@ -18,10 +18,10 @@ function Main() {
         </span>
       </h1>
       <p className="main-paragraph">
-        ผู้เชี่ยวชาญด้านบัญชี การสอบบัญชี และการให้คำปรึกษาทางการเงินด้วยทีมงานมืออาชีพและประสบการณ์จริงกว่า 40 ปี
+        ผู้เชี่ยวชาญด้านบัญชี การสอบบัญชี และการให้คำปรึกษาทางการเงินด้วยทีมงานมืออาชีพและประสบการณ์จริงกว่า 50 ปี
       </p>
     </div>
   );
 }
 
-export default Main;
+export default LandingPage;

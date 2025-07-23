@@ -96,7 +96,7 @@ function MostPopularCourses() {
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://backside.legardy.com/uploads/_0a14c077ec.png',
+        image: 'https://www.scb.co.th/content/media/personal-banking/stories-tips/divorce/divorce2.jpg',
         color: "#007AFF",
         link: "/services/testament"
       }

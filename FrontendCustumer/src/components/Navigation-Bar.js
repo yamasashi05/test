@@ -169,7 +169,7 @@ const NavbarMain = () => {
         backgroundColor: isScrolled ? "rgb(115, 118, 122)" : "rgba(0, 0, 0, 0.5)",
         transition: "all 0.3s ease"
       }} />
-      <a href="#getstart" style={{ textDecoration: "none" }}>
+      <a href="/home#getstart" style={{ textDecoration: "none" }}>
         <span 
           className="nav-item"
           style={{
@@ -1058,7 +1058,7 @@ const NavbarMain = () => {
           </div>
         </a>
         
-        <a href="#getstart" onClick={closeMobileMenu} style={{ textDecoration: "none" }}>
+        <a href="/home#getstart" onClick={closeMobileMenu} style={{ textDecoration: "none" }}>
           <div style={{
             color: "#1e293b",
             fontSize: "1.1rem",
