@@ -491,7 +491,7 @@ function OurServicesSection() {
 
         {/* Tab Navigation */}
         <div style={{
-          background: '#deebffff',
+          background: '#ffdedeff',
           borderRadius: '16px',
           padding: '8px',
           marginBottom: '50px',
@@ -505,8 +505,8 @@ function OurServicesSection() {
               key={category}
               onClick={() => handleTabChange(category)}
               style={{
-                background: activeTab === category ? '#007bff' : 'transparent',
-                color: activeTab === category ? '#fff' : '#0063baff',
+                background: activeTab === category ? '#ff5959ff' : 'transparent',
+                color: activeTab === category ? '#fff' : '#ba4242ff',
                 border: 'none',
                 borderRadius: '8px',
                 padding: '12px 24px',

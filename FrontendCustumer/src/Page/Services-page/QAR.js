@@ -28,7 +28,7 @@ function QAR() {
             style={{ marginTop: "80px", color: "rgba(255, 75, 75, 1)" }}
           >
             {" "}
-            บริการงานสอบทานคุณภาพงานตรวจสอบภายใน (QAR)
+            บริการงานสอบทานคุณภาพ<br />งานตรวจสอบภายใน (QAR)
           </h1>
           <p
             className="hero-subtitle"
