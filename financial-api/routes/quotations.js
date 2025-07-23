@@ -63,45 +63,55 @@ async function insertQuotationWithRetry(connection, data, maxRetries = 5) {
 
 // 📄 GET: ใบเสนอราคาทั้งหมดของทีม
 router.get('/', authenticateToken, async (req, res) => {
-  const { team_id, company_id, page = 1, limit = 25 } = req.query;
+  const { team_id, company_id, page = 1, limit = 25, is_invoice } = req.query;
   if (!team_id || !company_id) {
     return res.status(400).json({ error: 'team_id and company_id are required' });
   }
 
   const offset = (parseInt(page) - 1) * parseInt(limit);
 
+  // ---- ส่วนนี้ปรับ SQL ----
+  let sql = `
+    SELECT 
+      q.*, 
+      u.username AS created_by_username,
+      qi.description, 
+      qi.product_code,
+      r.receipt_ref
+    FROM quotations q
+    LEFT JOIN users u ON q.created_by = u.id
+    LEFT JOIN (
+      SELECT quotation_id, description, product_code
+      FROM quotation_items
+      WHERE id IN (
+        SELECT MIN(id) FROM quotation_items GROUP BY quotation_id
+      )
+    ) qi ON qi.quotation_id = q.id
+    LEFT JOIN receipts r ON r.invoice_id = q.id
+    WHERE q.team_id = ? AND q.company_id = ?
+  `;
+  const params = [team_id, company_id];
+
+  // filter is_invoice ถ้ามี
+  if (typeof is_invoice !== 'undefined') {
+    sql += ' AND q.is_invoice = ?';
+    params.push(Number(is_invoice));
+  }
+
+  sql += ' ORDER BY q.created_at DESC LIMIT ? OFFSET ?';
+
+  params.push(parseInt(limit), offset);
+
   try {
-    const [rows] = await db.promise().query(
-      `SELECT 
-  q.*, 
-  u.username AS created_by_username,
-  qi.description, 
-  qi.product_code,
-  r.receipt_ref  -- ✅ เพิ่ม receipt_ref เข้ามา
-FROM quotations q
-LEFT JOIN users u ON q.created_by = u.id
-LEFT JOIN (
-  SELECT quotation_id, description, product_code
-  FROM quotation_items
-  WHERE id IN (
-    SELECT MIN(id) FROM quotation_items GROUP BY quotation_id
-  )
-) qi ON qi.quotation_id = q.id
-LEFT JOIN receipts r ON r.invoice_id = q.id  -- ✅ JOIN ใบเสร็จ
-WHERE q.team_id = ? AND q.company_id = ?
-ORDER BY q.created_at DESC
-LIMIT ? OFFSET ?
+    const [rows] = await db.promise().query(sql, params);
 
-`,
-      [team_id, company_id, parseInt(limit), offset]
-    );
-    console.log('📦 quotations data:', rows);
-
-
-    const [countRes] = await db.promise().query(
-      `SELECT COUNT(*) as total FROM quotations WHERE team_id = ? AND company_id = ?`,
-      [team_id, company_id]
-    );
+    let countSql = `SELECT COUNT(*) as total FROM quotations WHERE team_id = ? AND company_id = ?`;
+    const countParams = [team_id, company_id];
+    if (typeof is_invoice !== 'undefined') {
+      countSql += ' AND is_invoice = ?';
+      countParams.push(Number(is_invoice));
+    }
+    const [countRes] = await db.promise().query(countSql, countParams);
 
     res.json({
       data: rows,
@@ -114,6 +124,7 @@ LIMIT ? OFFSET ?
     res.status(500).json({ error: 'Failed to fetch quotations' });
   }
 });
+
 
 
 // ➕ POST: เพิ่มใบเสนอราคา
@@ -443,6 +454,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
     connection.release();
   }
 });
+
 
 
 

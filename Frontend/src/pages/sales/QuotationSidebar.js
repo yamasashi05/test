@@ -10,6 +10,8 @@ import InvoicePaper from './InvoicePaper';
 import ReceiptForm from './ReceiptForm';
 import ReceiptPaper from './ReceiptPaper';
 import { Link } from 'react-router-dom';
+import CreditNoteForm from './CreditNoteForm';
+import CreditNoteFormEdit from './CreditNoteFormEdit'; // เพิ่มบรรทัดนี้
 
 function QuotationSidebar({
   show,
@@ -18,13 +20,15 @@ function QuotationSidebar({
   quotationData = null,
   companyId,
   teamId,
-  company
+  company,
+  creditNoteIdToEdit
 }) {
   const [activeTab, setActiveTab] = useState(mode);
   const token = localStorage.getItem('token');
   const [activeReceiptIndex, setActiveReceiptIndex] = useState(0);
   const [receipts, setReceipts] = useState([]);
   const [receiptLoading, setReceiptLoading] = useState(false);
+  // const [creditNoteIdToEdit, setCreditNoteIdToEdit] = useState(null);
 
   // Keep tab when show/mode change
   useEffect(() => {
@@ -50,6 +54,7 @@ function QuotationSidebar({
         })
         .finally(() => setReceiptLoading(false));
     }
+    
   }, [activeTab, quotationData, token]);
 
   // reset index ถ้าเกิน (กรณีลบใบเสร็จ)
@@ -72,10 +77,10 @@ function QuotationSidebar({
 
   // Debug log สำคัญ!
   useEffect(() => {
-    console.log('[DEBUG] activeTab:', activeTab);
-    console.log('[DEBUG] receipts:', receipts);
-    console.log('[DEBUG] activeReceiptIndex:', activeReceiptIndex);
-    console.log('[DEBUG] activeReceipt:', activeReceipt);
+    // console.log('[DEBUG] activeTab:', activeTab);
+    // console.log('[DEBUG] receipts:', receipts);
+    // console.log('[DEBUG] activeReceiptIndex:', activeReceiptIndex);
+    // console.log('[DEBUG] activeReceipt:', activeReceipt);
   }, [activeTab, receipts, activeReceiptIndex, activeReceipt]);
 
   const canEdit = Boolean(quotationData);
@@ -138,6 +143,8 @@ function QuotationSidebar({
     qt: '📝 ใบเสนอราคา',
     iv: '📄 ใบแจ้งหนี้',
     re: '📥 ใบเสร็จรับเงิน',
+    cn: '💳 ใบลดหนี้'        // << เพิ่มบรรทัดนี้
+
   };
   const modeLabels = {
     create: '➕ สร้าง',
@@ -185,6 +192,12 @@ function QuotationSidebar({
               <i className="bi bi-receipt"></i> RE
             </Nav.Link>
           </Nav.Item>
+          <Nav.Item>
+            <Nav.Link eventKey="cn" className="d-flex align-items-center gap-2">
+              <i className="bi bi-journal-x"></i> CN
+            </Nav.Link>
+          </Nav.Item>
+
         </Nav>
 
         {/* Sub-tabs สำหรับโหมด */}
@@ -353,6 +366,36 @@ function QuotationSidebar({
                   </div>
                 </>
               );
+            // --- CN TAB ---
+            case 'cn-create':
+              return <CreditNoteForm quotation={quotationData} company={company} onClose={onHide} teamId={teamId} />;
+            case 'cn-edit':
+              return (
+                <CreditNoteFormEdit
+                  creditNoteId={creditNoteIdToEdit}  // <== ส่ง id ที่ต้องการ edit
+                  company={company}
+                  teamId={teamId}
+                  onClose={onHide}
+                  afterSave={() => {
+                    // callback หลัง save/edit สำเร็จ (เช่น refresh list)
+                    if (onHide) onHide();
+                    // ถ้ามี fetchCreditNotes หรือ refresh data ให้เรียกที่นี่ได้ด้วย
+                  }}
+                />
+              );
+
+
+
+
+
+            case 'cn-send':
+              return (
+                <div className="p-3 bg-white rounded shadow-sm">
+                  <div className="mb-3 fw-bold">แสดง/พิมพ์ใบลดหนี้</div>
+                  {/* <CreditNotePaper ...props /> */}
+                </div>
+              );
+
             // ---- DEFAULT ----
             default:
               return <div className="text-muted">กรุณาเลือกเมนูที่ต้องการ</div>;

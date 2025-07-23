@@ -132,6 +132,7 @@ const quotationsRoute = require('./routes/quotations');
 const invoiceRoutes = require('./routes/invoices');
 const receiptRoutes = require('./routes/receipts');
 
+app.use('/api/credit-notes', require('./routes/creditnotes'));
 app.use('/api/receipts', receiptRoutes);
 app.use('/api/invoices', invoiceRoutes);
 app.use('/api', require('./routes/quotation_items'));
