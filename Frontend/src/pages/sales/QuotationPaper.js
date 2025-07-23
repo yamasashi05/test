@@ -3,7 +3,7 @@ import React from "react";
 import logo from "./favicon.jpg";
 import thaiBahtText from "thai-baht-text";
 
-export default function QuotationPaper({ quotation = {}, items = [], company = {} }) {
+export default function QuotationPaper({ quotation = {}, items = [], company = {}, copyType={} }) {
   const fmt = n => (+n || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
   const bahtTxt = v => { try { return thaiBahtText(Number(v)); } catch { return ""; } };
   const fmtDate = d => d ? new Date(d).toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) : "-";
@@ -24,7 +24,9 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
           <div className="qdoc-type-row">
             <span className="qdoc-type-th">ใบเสนอราคา</span>
             <span className="qdoc-type-en">Quotation</span>
-            <span className="qdoc-copy">| ต้นฉบับ</span>
+            <span className="qdoc-copy">
+              | {copyType === 'sao-nao' ? 'สำเนา' : 'ต้นฉบับ'}
+            </span>
           </div>
           <div className="qdoc-no">QT: <b>{quotation.quotation_no || "-"}</b></div>
           <div>
@@ -203,37 +205,37 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
 
       {/* Remark */}
       {/* Remark + Payment Info */}
-      {(quotation.notes || company.bank) && (
-        <div className="qdoc-row-remark qdoc-remark">
-          {/* Label เฉพาะเมื่อมีหมายเหตุ */}
-          {quotation.notes && <b>หมายเหตุ/เงื่อนไขการชำระเงิน:</b>}
-          <div style={{ marginTop: quotation.notes ? 3 : 0 }}>
-            {/* หมายเหตุ (ถ้ามี) */}
-            {quotation.notes && (
-              <div style={{ marginBottom: company.bank ? 6 : 0 }}>
-                {quotation.notes}
-              </div>
-            )}
-            {/* Section สำหรับแสดงข้อมูลโอนเงินและ QR code */}
-            {company.bank && (
-              <div className="qdoc-payment">
+      {/* {(quotation.notes || company.bank) && ( */}
+      {/* <div className="qdoc-row-remark qdoc-remark"> */}
+      {/* Label เฉพาะเมื่อมีหมายเหตุ */}
+      {/* {quotation.notes && <b>หมายเหตุ/เงื่อนไขการชำระเงิน:</b>} */}
+      {/* <div style={{ marginTop: quotation.notes ? 3 : 0 }}> */}
+      {/* หมายเหตุ (ถ้ามี) */}
+      {/* {quotation.notes && ( */}
+      {/* <div style={{ marginBottom: company.bank ? 6 : 0 }}> */}
+      {/* {quotation.notes} */}
+      {/* </div> */}
+      {/* )} */}
+      {/* Section สำหรับแสดงข้อมูลโอนเงินและ QR code */}
+      {/* {company.bank && ( */}
+      {/* <div className="qdoc-payment">
                 <div className="qdoc-bank-info">
                   <div><b>ชื่อบัญชี:</b> {company.account_name}</div>
                   <div><b>ธนาคาร:</b> {company.bank}</div>
                   <div><b>เลขที่บัญชี:</b> {company.account_id}</div>
-                </div>
-                {company.qr_code && (
-                  <div className="qdoc-bank-qr">
-                    <img src={company.qr_code} alt="QR Code" className="qdoc-qr-img" />
-                    <div className="qdoc-qr-caption">สแกนเพื่อชำระเงิน</div>
-                  </div>
-                )}
+                </div> */}
+      {/* {company.qr_code && ( */}
+      {/* <div className="qdoc-bank-qr"> */}
+      {/* <img src={company.qr_code} alt="QR Code" className="qdoc-qr-img" /> */}
+      {/* <div className="qdoc-qr-caption">สแกนเพื่อชำระเงิน</div> */}
+      {/* </div> */}
+      {/* )} */}
 
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      {/* </div> */}
+      {/* )} */}
+      {/* </div> */}
+      {/* </div> */}
+      {/* )} */}
 
       {/* Signature */}
       <div className="qdoc-row qdoc-signature">

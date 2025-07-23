@@ -27,14 +27,13 @@ const toThaiDateOnly = (dateStr) => {
 };
 // ⏰ ช่วยสร้างเลขใบเสร็จแบบ REYYMMDDxxx
 // 📌 สร้างเลขที่ใบเสร็จ: REYYMMxxx (เช่น RE2507001)
-const generateReceiptRef = async () => {
+const generateReceiptRef = async (receipt_type = 'RE') => {
     const now = new Date();
     const thaiYear = now.getFullYear();
-    const yy = ('' + thaiYear).slice(-2); // 2 หลักท้ายของ พ.ศ.
+    const yy = ('' + thaiYear).slice(-2);
     const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const prefix = `RE${yy}${mm}`;
+    const prefix = `${receipt_type}${yy}${mm}`;
 
-    // 🔍 ตรวจสอบเลขล่าสุดของเดือนนั้น
     const [rows] = await db.promise().query(
         'SELECT receipt_ref FROM receipts WHERE receipt_ref LIKE ? ORDER BY receipt_ref DESC LIMIT 1',
         [`${prefix}%`]
@@ -43,13 +42,13 @@ const generateReceiptRef = async () => {
     let nextNumber = 1;
     if (rows.length > 0) {
         const lastRef = rows[0].receipt_ref;
-        const lastNumber = parseInt(lastRef.slice(-3)); // xxx
+        const lastNumber = parseInt(lastRef.slice(-3));
         nextNumber = lastNumber + 1;
     }
-
     const suffix = String(nextNumber).padStart(3, '0');
-    return `${prefix}${suffix}`; // EX: RE2507001
+    return `${prefix}${suffix}`; // เช่น RE2507001, TAX2507002, RI2507001
 };
+
 
 
 // 📥 POST: สร้างใบเสร็จ
@@ -61,22 +60,25 @@ router.post('/', authenticateToken, upload.single('attachment'), async (req, res
         bank_account,
         amount,
         payment_date,
-        receipt_note
+        receipt_note,
+        receipt_type = 'RE'   // <---- รับค่ามาจาก client
     } = req.body;
 
-    const receipt_ref = await generateReceiptRef(); // 👈 เปลี่ยนจาก Date.now()
+    const receipt_ref = await generateReceiptRef(receipt_type); // ใช้ prefix ตามประเภท
+
     const created_by = req.user.id;
 
     try {
         const sql = `
-      INSERT INTO receipts
-      (invoice_id, receipt_ref, receipt_date, payment_method, bank_account, amount, payment_date, attachment, receipt_note, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `;
+        INSERT INTO receipts
+        (invoice_id, receipt_ref, receipt_type, receipt_date, payment_method, bank_account, amount, payment_date, attachment, receipt_note, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `;
 
         const [result] = await db.promise().query(sql, [
             invoice_id,
             receipt_ref,
+            receipt_type, // <--- เพิ่มเข้า insert
             toThaiDateOnly(receipt_date),
             payment_method,
             bank_account,
@@ -93,6 +95,7 @@ router.post('/', authenticateToken, upload.single('attachment'), async (req, res
         res.status(500).json({ error: 'ไม่สามารถบันทึกใบเสร็จได้' });
     }
 });
+
 
 // 📤 GET: ทั้งหมด (เลือกตาม invoice_id ได้)
 router.get('/', authenticateToken, async (req, res) => {
@@ -117,11 +120,11 @@ router.get('/', authenticateToken, async (req, res) => {
 
 // routes/receipts.js
 router.get('/table', authenticateToken, async (req, res) => {
-  const { team_id, company_id, limit = 100 } = req.query;
+    const { team_id, company_id, limit = 100 } = req.query;
 
-  try {
-    const [rows] = await db.promise().query(
-      `SELECT 
+    try {
+        const [rows] = await db.promise().query(
+            `SELECT 
          r.*, 
          q.customer_name, 
          q.description,
@@ -134,13 +137,13 @@ router.get('/table', authenticateToken, async (req, res) => {
        WHERE q.team_id = ? AND q.company_id = ?
        ORDER BY r.receipt_date DESC
        LIMIT ?`,
-      [team_id, company_id, parseInt(limit)]
-    );
-    res.json({ data: rows });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'ไม่สามารถดึงข้อมูลใบเสร็จได้' });
-  }
+            [team_id, company_id, parseInt(limit)]
+        );
+        res.json({ data: rows });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: 'ไม่สามารถดึงข้อมูลใบเสร็จได้' });
+    }
 });
 
 
@@ -188,7 +191,7 @@ router.get('/invoice/:invoiceId', authenticateToken, async (req, res) => {
     }
 });
 
-module.exports = router;
+// module.exports = router;
 // ✏️ PUT: อัปเดต
 router.put('/:id', authenticateToken, upload.single('attachment'), async (req, res) => {
     const { id } = req.params;
@@ -198,12 +201,13 @@ router.put('/:id', authenticateToken, upload.single('attachment'), async (req, r
         bank_account,
         amount,
         payment_date,
-        receipt_note
+        receipt_note,
+        receipt_type = 'RE'
     } = req.body;
 
     try {
         const [rows] = await db.promise().query(
-            `UPDATE receipts SET receipt_date=?, payment_method=?, bank_account=?, amount=?, payment_date=?, receipt_note=?${req.file ? ', attachment=?' : ''} WHERE id=?`,
+            `UPDATE receipts SET receipt_date=?, payment_method=?, bank_account=?, amount=?, payment_date=?, receipt_note=?, receipt_type=?${req.file ? ', attachment=?' : ''} WHERE id=?`,
             req.file
                 ? [
                     toThaiDateOnly(receipt_date),
@@ -212,7 +216,8 @@ router.put('/:id', authenticateToken, upload.single('attachment'), async (req, r
                     amount,
                     toThaiDateOnly(payment_date),
                     receipt_note,
-                    req.file.path, // เปลี่ยนเป็น path ไม่ใช่แค่ filename
+                    receipt_type,
+                    req.file.path,
                     id
                 ]
                 : [
@@ -222,6 +227,7 @@ router.put('/:id', authenticateToken, upload.single('attachment'), async (req, r
                     amount,
                     toThaiDateOnly(payment_date),
                     receipt_note,
+                    receipt_type,
                     id
                 ]
         );
@@ -232,6 +238,7 @@ router.put('/:id', authenticateToken, upload.single('attachment'), async (req, r
         res.status(500).json({ error: 'Update failed' });
     }
 });
+
 
 
 // ❌ DELETE
@@ -245,6 +252,33 @@ router.delete('/:id', authenticateToken, async (req, res) => {
         res.status(500).json({ error: 'Delete failed' });
     }
 });
+
+
+// routes/receipt.js
+router.get('/by-invoice/:id', async (req, res) => {
+  const { id } = req.params;
+  const sql = `
+    SELECT 
+      r.*, 
+      q.quotation_no, q.quotation_date, q.customer_name, q.customer_address, q.customer_tax_id,
+      q.subtotal, q.discount, q.vat, q.vat_percent, q.total, q.withholding_percent, q.withholding_amount,
+      q.notes, q.project_name, q.sales_person
+    FROM 
+      receipts r
+    LEFT JOIN 
+      quotations q ON r.invoice_id = q.id
+    WHERE 
+      r.invoice_id = ?
+    ORDER BY r.id DESC
+    LIMIT 1
+  `;
+  const [rows] = await db.promise().query(sql, [id]);
+  console.log("SQL result:", rows);
+  if (!rows.length) return res.status(404).json({ error: "ไม่พบใบเสร็จ" });
+  res.json({ receipt: rows[0] });
+});
+
+
 
 
 module.exports = router;
