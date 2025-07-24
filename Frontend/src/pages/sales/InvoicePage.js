@@ -365,6 +365,7 @@ function InvoicePage() {
                             companyId={companyId}
                             teamId={user?.team_id}
                             company={company}
+                            
 
                         />
 
