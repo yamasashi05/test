@@ -98,7 +98,7 @@ function OurServicesSection() {
         lectures: 24,
         image: 'https://www.scb.co.th/content/media/personal-banking/stories-tips/divorce/divorce2.jpg',
         color: "#007AFF",
-        link: "/services/divorce-and-asset-management"
+        link: "/services/divorce"
       }
     ],
     'จัดทำบัญชีและเงินเดือน': [
@@ -187,7 +187,7 @@ function OurServicesSection() {
     ],
     'ตรวจสอบภายใน': [
       {
-        title: "บริการงานตรวจสอบภายใน (IA)",
+        title: "บริการงานตรวจสอบภายใน",
         description: "บริการงานตรวจสอบภายใน (IA) สำหรับธุรกิจทุกประเภท",
         level: "Beginner",
         rating: 4.5,
@@ -210,7 +210,7 @@ function OurServicesSection() {
       }
       ,
       {
-        title: "บริการงานประเมินตนเองเกี่ยวกับมาตรการต่อต้านทุจริตคอร์รัปชัน (CAC)",
+        title: "บริการงานประเมินตนเองเกี่ยวกับมาตรการต่อต้านทุจริตคอร์รัปชัน",
         description: "บริการงานประเมินตนเองเกี่ยวกับมาตรการต่อต้านทุจริตคอร์รัปชัน (CAC)",
         level: "Intermediate",
         rating: 4.3,
@@ -222,7 +222,7 @@ function OurServicesSection() {
       }
       ,
       {
-        title: "บริการงานการสอบทานและประเมินความเชื่อมั่นในคุณภาพงานตรวจสอบภายใน (QAR)",
+        title: "บริการงานการสอบทานและประเมินความเชื่อมั่นในคุณภาพงานตรวจสอบภายใน",
         description: "บริการงานการสอบทานและประเมินความเชื่อมั่นในคุณภาพงานตรวจสอบภายใน (QAR) สำหรับธุรกิจทุกประเภท",
         level: "Intermediate",
         rating: 4.3,
@@ -234,7 +234,7 @@ function OurServicesSection() {
       }
       ,
       {
-        title: "บริการงานประเมินระบบ IT (IT Audit)",
+        title: "บริการงานประเมินระบบ IT",
         description: "บริการงานประเมินระบบ IT (IT Audit) สำหรับธุรกิจทุกประเภท",
         level: "Intermediate",
         rating: 4.3,
@@ -302,7 +302,7 @@ function OurServicesSection() {
         lectures: 56,
         image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/due-diligence"
       }
       ,
       {
@@ -314,7 +314,7 @@ function OurServicesSection() {
         lectures: 56,
         image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/carbon-footprint"
       }
       ,
       {
@@ -326,7 +326,7 @@ function OurServicesSection() {
         lectures: 56,
         image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/in-house"
       }
       ,
       {
@@ -338,7 +338,7 @@ function OurServicesSection() {
         lectures: 56,
         image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/ai-governance"
       }
       ,
       {
@@ -350,13 +350,13 @@ function OurServicesSection() {
         lectures: 56,
         image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/ai-gra"
       }
       
     ],
     'พัฒนาเว็บไซต์และไอที': [
       {
-        title: "บริการดูแลระบบคอมพิวเตอร์และไอที (IT Maintenance Service)",
+        title: "บริการดูแลระบบคอมพิวเตอร์และไอที",
         description: "บริการดูแลระบบคอมพิวเตอร์และไอที (IT Maintenance Service) สำหรับธุรกิจทุกประเภท",
         level: "Advanced",
         rating: 4.6,
@@ -364,10 +364,10 @@ function OurServicesSection() {
         lectures: 89,
         image: "💰",
         color: "#50E3C2",
-        link: "/services/web-it"
+        link: "/services/it-maintenance"
       },
       {
-        title: "บริการจัดจำหน่ายซอฟต์แวร์และอุปกรณ์คอมพิวเตอร์ (IT Merchandise)",
+        title: "บริการจัดจำหน่ายซอฟต์แวร์และอุปกรณ์คอมพิวเตอร์",
         description: "บริการจัดจำหน่ายซอฟต์แวร์และอุปกรณ์คอมพิวเตอร์ (IT Merchandise) สำหรับธุรกิจทุกประเภท",
         level: "Intermediate",
         rating: 4.4,
@@ -375,7 +375,7 @@ function OurServicesSection() {
         lectures: 67,
         image: "🏦",
         color: "#B8E986",
-        link: "/services/investment-banking"
+        link: "/services/it-merchandise"
       }
       ,
       {
@@ -387,7 +387,7 @@ function OurServicesSection() {
         lectures: 67,
         image: "🏦",
         color: "#B8E986",
-        link: "/services/investment-banking"
+        link: "/services/website-services"
       }
       ,
       {
@@ -399,11 +399,11 @@ function OurServicesSection() {
         lectures: 67,
         image: "🏦",
         color: "#B8E986",
-        link: "/services/investment-banking"
+        link: "/services/work-from-home"
       }
       ,
       {
-        title: "บริการจำหน่ายระบบป้องกันข้อมูลรั่วไหล Data Loss Prevention (DLP)",
+        title: "บริการจำหน่ายระบบป้องกันข้อมูลรั่วไหล",
         description: "บริการจำหน่ายระบบป้องกันข้อมูลรั่วไหล Data Loss Prevention (DLP) สำหรับธุรกิจทุกประเภท",
         level: "Intermediate",
         rating: 4.4,
@@ -411,7 +411,7 @@ function OurServicesSection() {
         lectures: 67,
         image: "🏦",
         color: "#B8E986",
-        link: "/services/investment-banking"
+        link: "/services/dlp"
       }
     ]
   };

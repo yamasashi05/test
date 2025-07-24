@@ -25,7 +25,7 @@ import Litigation from "./Page/Services-page/Litigation";
 import Testament from "./Page/Services-page/Testament";
 import TransferPricing from "./Page/Services-page/TransferPricing";
 import CivilLitigation from "./Page/Services-page/CivilLitigation";
-import DivorceAndAssetManagement from "./Page/Services-page/DivorceAndAssetManagement";
+import DivorceAndAssetManagement from "./Page/Services-page/Divorce";
 import Payroll from "./Page/Services-page/Payroll";
 import Accounting from "./Page/Services-page/Accounting";
 import StatementAudit from "./Page/Services-page/StatementAudit";
@@ -41,6 +41,16 @@ import SystemDevelopment from "./Page/Services-page/SystemDevelopment";
 import BusinessDevelopment from "./Page/Services-page/BusinessDevelopment";
 import SpecialInvestigation from "./Page/Services-page/SpecialInvestigation";
 import ESGReporting from "./Page/Services-page/ESGReporting";
+import DueDiligence from "./Page/Services-page/DueDiligence";
+import CarbonFootprint from "./Page/Services-page/CarbonFootprint";
+import InHouse from "./Page/Services-page/InHouse";
+import AIGovernance from "./Page/Services-page/AIGovernance";
+import AIGRA from "./Page/Services-page/AIGRA";
+import ITMaintenance from "./Page/Services-page/ITMaintenance";
+import ITMerchandise from "./Page/Services-page/ITMerchandise";
+import WebsiteServices from "./Page/Services-page/WebsiteServices";
+import WorkFromHome from "./Page/Services-page/WorkFromHome";
+import DLP from "./Page/Services-page/DLP";
 
 
 // Career Pages
@@ -61,7 +71,7 @@ const router = createBrowserRouter([
   { path: "/services/transfer-pricing", element: <TransferPricing /> },
   { path: "/services/testament", element: <Testament /> },
   { path: "/services/civil-litigation", element: <CivilLitigation /> },
-  { path: "/services/divorce-and-asset-management", element: <DivorceAndAssetManagement /> },
+  { path: "/services/divorce", element: <DivorceAndAssetManagement /> },
   { path: "/services/payroll", element: <Payroll /> },
   { path: "/services/accounting", element: <Accounting /> },
   { path: "/services/statement-audit", element: <StatementAudit /> },
@@ -77,6 +87,16 @@ const router = createBrowserRouter([
   { path: "/services/business-development", element: <BusinessDevelopment /> },
   { path: "/services/special-investigation", element: <SpecialInvestigation /> },
   { path: "/services/esg-reporting", element: <ESGReporting /> },
+  { path: "/services/due-diligence", element: <DueDiligence /> },
+  { path: "/services/carbon-footprint", element: <CarbonFootprint /> },
+  { path: "/services/in-house", element: <InHouse /> },
+  { path: "/services/ai-governance", element: <AIGovernance /> },
+  { path: "/services/ai-gra", element: <AIGRA /> },
+  { path: "/services/it-maintenance", element: <ITMaintenance /> },
+  { path: "/services/it-merchandise", element: <ITMerchandise /> },
+  { path: "/services/website-services", element: <WebsiteServices /> },
+  { path: "/services/work-from-home", element: <WorkFromHome /> },
+  { path: "/services/dlp", element: <DLP /> },
 
   // Career Pages
   { path: "/careers/it-support", element: <ITSupport /> },
