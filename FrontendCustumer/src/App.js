@@ -46,11 +46,9 @@ import CarbonFootprint from "./Page/Services-page/CarbonFootprint";
 import InHouse from "./Page/Services-page/InHouse";
 import AIGovernance from "./Page/Services-page/AIGovernance";
 import AIGRA from "./Page/Services-page/AIGRA";
-import ITMaintenance from "./Page/Services-page/ITMaintenance";
-import ITMerchandise from "./Page/Services-page/ITMerchandise";
-import WebsiteServices from "./Page/Services-page/WebsiteServices";
-import WorkFromHome from "./Page/Services-page/WorkFromHome";
-import DLP from "./Page/Services-page/DLP";
+import WebService from "./Page/Services-page/WebService";
+import WebHosting from "./Page/Services-page/WebHosting";
+import WebMaintenance from "./Page/Services-page/WebMaintenance";
 
 
 // Career Pages
@@ -92,11 +90,9 @@ const router = createBrowserRouter([
   { path: "/services/in-house", element: <InHouse /> },
   { path: "/services/ai-governance", element: <AIGovernance /> },
   { path: "/services/ai-gra", element: <AIGRA /> },
-  { path: "/services/it-maintenance", element: <ITMaintenance /> },
-  { path: "/services/it-merchandise", element: <ITMerchandise /> },
-  { path: "/services/website-services", element: <WebsiteServices /> },
-  { path: "/services/work-from-home", element: <WorkFromHome /> },
-  { path: "/services/dlp", element: <DLP /> },
+  { path: "/services/web-service", element: <WebService /> },
+  { path: "/services/web-hosting", element: <WebHosting /> },
+  { path: "/services/web-maintenance", element: <WebMaintenance /> },
 
   // Career Pages
   { path: "/careers/it-support", element: <ITSupport /> },

@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { margin } from "@mui/system";
 import "./Services.css"; // Assuming you have a CSS file for styles
 
-function ITMerchandise() {
+function ITMaintenance() {
   return (
     <div
       style={{
@@ -28,13 +28,13 @@ function ITMerchandise() {
             style={{ marginTop: "80px", color: "rgba(255, 75, 75, 1)" }}
           >
             {" "}
-            บริการจัดจำหน่ายซอฟต์แวร์<br />และอุปกรณ์คอมพิวเตอร์
+            บริการออกแบบและพัฒนาเว็บไซต์
           </h1>
           <p
             className="hero-subtitle"
             style={{ color: "rgba(255, 255, 255, 1)" }}
           >
-            เลือกสรรโซลูชันไอทีที่ใช่และคุ้มค่าที่สุดสำหรับธุรกิจของคุณ
+            สร้างตัวตนที่โดดเด่นบนโลกออนไลน์ ด้วยเว็บไซต์ที่สะท้อนความเป็นแบรนด์ของคุณ
           </p>
         </div>
       </section>
@@ -124,7 +124,7 @@ function ITMerchandise() {
                     }}
                   >
                     <span style={{ marginRight: 4, fontSize: 20 }}></span>
-                    บริการจัดจำหน่ายซอฟต์แวร์และอุปกรณ์คอมพิวเตอร์
+                    บริการออกแบบและพัฒนาเว็บไซต์
                   </a>
                 </motion.li>
               </ol>
@@ -156,7 +156,7 @@ function ITMerchandise() {
                       className="fw-bold mb-0"
                       style={{ fontSize: 28, letterSpacing: 0.5 }}
                     >
-                      บริการจัดจำหน่ายซอฟต์แวร์และอุปกรณ์คอมพิวเตอร์
+                      บริการออกแบบและพัฒนาเว็บไซต์
                     </h2>
                   </motion.div>
                   <motion.div
@@ -181,7 +181,7 @@ function ITMerchandise() {
                         paddingLeft: 16,
                       }}
                     >
-                      "ครบ จบในที่เดียว ทั้งจัดหา ให้คำปรึกษา และติดตั้ง"
+                      "ให้เราเปลี่ยนวิสัยทัศน์ของคุณให้กลายเป็นเว็บไซต์ที่น่าจดจำ"
                     </blockquote>
                   </motion.div>
                   <motion.p
@@ -191,7 +191,7 @@ function ITMerchandise() {
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
-                    การเลือกซื้ออุปกรณ์ไอทีและซอฟต์แวร์ที่เหมาะสมกับการใช้งานและงบประมาณเป็นเรื่องที่ท้าทาย เราทำหน้าที่เป็นที่ปรึกษาและผู้จัดจำหน่ายที่ช่วยคัดสรรผลิตภัณฑ์ไอทีคุณภาพจากแบรนด์ชั้นนำ ไม่ว่าจะเป็นคอมพิวเตอร์, Server, อุปกรณ์เครือข่าย, หรือซอฟต์แวร์ลิขสิทธิ์แท้ เพื่อให้คุณมั่นใจได้ว่าจะได้รับการลงทุนที่คุ้มค่าและตอบโจทย์ความต้องการขององค์กรอย่างแท้จริง
+                    ในยุคดิจิทัล เว็บไซต์คือเครื่องมือทางการตลาดที่ทรงพลังที่สุด เป็นทั้ง "หน้าร้าน" ที่เปิดตลอด 24 ชั่วโมง และเป็น "ศูนย์กลาง" ของการสร้างแบรนด์และสื่อสารกับลูกค้า เราเชี่ยวชาญในการสร้างสรรค์เว็บไซต์ที่ไม่เพียงแต่มีดีไซน์ที่สวยงามและทันสมัย แต่ยังถูกออกแบบโดยคำนึงถึงประสบการณ์ของผู้ใช้งาน (UX/UI) เป็นหัวใจสำคัญ เพื่อเปลี่ยนผู้เข้าชมให้กลายเป็นลูกค้า และขับเคลื่อนธุรกิจของคุณให้เติบโต
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
@@ -244,24 +244,15 @@ function ITMerchandise() {
                         >
                           1
                         </span>
-                        จัดจำหน่ายฮาร์ดแวร์ (Hardware Supply)
+                        รับฟังและวางแผน (Consult & Plan)
                       </h5>
                       <ul
                         className="mb-0"
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
-                        <li className="mb-2">
-                          คอมพิวเตอร์ตั้งโต๊ะ (Desktop), โน้ตบุ๊ก (Notebook) สำหรับการใช้งานในองค์กร
-                        </li>
-                        <li className="mb-2">
-                          เครื่องแม่ข่าย (Server) และอุปกรณ์จัดเก็บข้อมูล (Storage)
-                        </li>
-                        <li className="mb-2">
-                          อุปกรณ์เครือข่าย เช่น Router, Switch, Access Point
-                        </li>
-                        <li className="mb-0">
-                          อุปกรณ์ต่อพ่วงอื่นๆ เช่น Printer, Scanner, UPS
-                        </li>
+                        <p className="mb-0">
+                          เราเริ่มต้นจากการทำความเข้าใจในธุรกิจ, กลุ่มเป้าหมาย, และวัตถุประสงค์ของคุณ เพื่อวางโครงสร้างและกลยุทธ์ของเว็บไซต์ให้ตอบโจทย์ที่สุด
+                        </p>
 
                       </ul>
                     </div>
@@ -299,24 +290,15 @@ function ITMerchandise() {
                         >
                           2
                         </span>
-                        จัดจำหน่ายซอฟต์แวร์ลิขสิทธิ์ (Software Licensing)
+                        ออกแบบ UX/UI (User Experience & Interface Design)
                       </h5>
                       <ul
                         className="mb-0"
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
-                        <li className="mb-2">
-                          ระบบปฏิบัติการ เช่น Microsoft Windows
-                        </li>
-                        <li className="mb-2">
-                          ชุดโปรแกรมสำนักงาน เช่น Microsoft 365
-                        </li>
-                        <li className="mb-2">
-                          โปรแกรมป้องกันไวรัส (Antivirus) และโปรแกรมด้านความปลอดภัยอื่นๆ
-                        </li>
-                        <li className="mb-0">
-                          ซอฟต์แวร์เฉพาะทางตามความต้องการของลูกค้า
-                        </li>
+                        <p className="mb-0">
+                          ออกแบบหน้าตาเว็บไซต์ให้สวยงาม สื่อถึงเอกลักษณ์ของแบรนด์ และจัดวางองค์ประกอบต่างๆ ให้ผู้ใช้งานสามารถเข้าถึงข้อมูลที่ต้องการได้อย่างง่ายดายและรวดเร็ว
+                        </p>
                       </ul>
                     </div>
 
@@ -353,18 +335,67 @@ function ITMerchandise() {
                         >
                           3
                         </span>
-                        บริการให้คำปรึกษาและติดตั้ง
+                       การพัฒนาเว็บไซต์ (Web Development)
                       </h5>
                       <ul
                         className="mb-0"
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <li className="mb-2">
-                          ให้คำแนะนำในการเลือกสเปกที่เหมาะสมกับการใช้งาน
+                          พัฒนาเว็บไซต์ด้วยเทคโนโลยีที่ทันสมัย ทำให้เว็บไซต์ทำงานได้อย่างรวดเร็วและมีเสถียรภาพ
+                        </li>
+                        <li className="mb-2">
+                          Responsive Design: ออกแบบให้เว็บไซต์รองรับการแสดงผลบนทุกขนาดหน้าจอ ทั้งคอมพิวเตอร์, แท็บเล็ต, และสมาร์ทโฟน
                         </li>
                         <li className="mb-0">
-                          บริการติดตั้งและตั้งค่าระบบเบื้องต้น
+                          ระบบจัดการเนื้อหา (CMS): สร้างเว็บไซต์ด้วยระบบหลังบ้านที่ใช้งานง่าย (เช่น WordPress) ช่วยให้คุณสามารถอัปเดตข้อมูลเบื้องต้นได้ด้วยตนเอง
                         </li>
+                      </ul>
+                    </div>
+
+
+                    {/* Service Item 4 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
+                      >
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          4
+                        </span>
+                       การทดสอบและส่งมอบ
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
+                      >
+                        <p className="mb-0">
+                          ตรวจสอบการทำงานของทุกฟังก์ชันอย่างละเอียดก่อนส่งมอบ เพื่อให้คุณได้รับเว็บไซต์ที่มีคุณภาพสูงสุด
+                        </p>
                       </ul>
                     </div>
                   </motion.div>
@@ -407,7 +438,7 @@ function ITMerchandise() {
                           color: "#444",
                         }}
                       >
-                        เราเป็นมากกว่าร้านค้า แต่เราคือ "ที่ปรึกษา" เราเข้าใจความต้องการของภาคธุรกิจและสามารถแนะนำโซลูชันที่เหมาะสมที่สุดได้ เราทำงานร่วมกับตัวแทนจำหน่ายอย่างเป็นทางการ ทำให้คุณมั่นใจได้ในคุณภาพของสินค้า, การรับประกัน, และบริการหลังการขาย พร้อมการให้คำปรึกษาที่ครบวงจรในที่เดียว
+                        เราเป็นมากกว่านักพัฒนาเว็บ แต่เราคือ "พาร์ทเนอร์" ที่ต้องการเห็นธุรกิจของคุณประสบความสำเร็จ เราจึงใส่ใจในทุกรายละเอียด ตั้งแต่การวางกลยุทธ์ไปจนถึงการออกแบบ เพื่อให้แน่ใจว่าเว็บไซต์ที่ได้ ไม่ใช่แค่ "บ้าน" ที่สวยงาม แต่เป็น "เครื่องมือ" ที่สร้างยอดขายและโอกาสทางธุรกิจให้คุณได้อย่างแท้จริง
                       </ListGroup.Item>
                     </ListGroup>
                   </motion.div>
@@ -523,4 +554,4 @@ function ITMerchandise() {
   );
 }
 
-export default ITMerchandise;
+export default ITMaintenance;

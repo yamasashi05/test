@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 
+
 function OurServicesSection() {
   const [activeTab, setActiveTab] = useState('ด้านกฎหมาย');
   const [tabAnimating, setTabAnimating] = useState(false);
@@ -11,7 +12,7 @@ function OurServicesSection() {
     'ด้านกฎหมาย': [
       {
         title: "งานกฎหมายธุรกิจ",
-        description: "บริการด้านกฎหมายสำหรับธุรกิจ",
+        description: "ปูเส้นทางสู่ความสำเร็จให้ธุรกิจของคุณ ด้วยรากฐานทางกฎหมายที่มั่นคง",
         level: "All level",
         rating: 3.5,
         duration: "12h 56m",
@@ -22,7 +23,7 @@ function OurServicesSection() {
       },
       {
         title: "งานกฎหมายภาษีอากร",
-        description: "ให้คำปรึกษากฎหมายภาษีอากร",
+        description: "บริหารจัดการภาษีอย่างมีประสิทธิภาพ เพื่อผลประโยชน์สูงสุดขององค์กร",
         level: "Beginner",
         rating: 4.5,
         duration: "18h 30m",
@@ -33,7 +34,7 @@ function OurServicesSection() {
       },
       {
         title: "งานอรรถคดีและบังคับคดี",
-        description: "ให้คำปรึกษากฎหมายอรรถคดีและบังคับคดี",
+        description: "ปกป้องสิทธิ์และผลประโยชน์ของคุณอย่างเต็มที่ในทุกขั้นตอนของกระบวนการยุติธรรม",
         level: "Beginner",
         rating: 4.5,
         duration: "18h 30m",
@@ -44,7 +45,7 @@ function OurServicesSection() {
       },
       {
         title: "งานกฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล",
-        description: "ให้คำปรึกษากฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล",
+        description: "ก้าวทันโลกธุรกิจและการใช้ชีวิตในยุคดิจิทัล ด้วยบริการกฎหมายที่ครอบคลุม",
         level: "Beginner",
         rating: 4.5,
         duration: "18h 30m",
@@ -55,7 +56,7 @@ function OurServicesSection() {
       },
       {
         title: "งาน Transfer Pricing",
-        description: "บริการจัดทำรายงาน Transfer Pricing",
+        description: "จัดการธุรกรรมในกลุ่มบริษัทอย่างโปร่งใส ป้องกันความเสี่ยงด้านภาษีระหว่างประเทศ",
         level: "Beginner",
         rating: 4.5,
         duration: "18h 30m",
@@ -67,7 +68,7 @@ function OurServicesSection() {
       ,
       {
         title: "บริการจัดทำพินัยกรรม",
-        description: "บริการจัดเตรียมความพร้อมเกี่ยวกับทรัพย์สินเพื่อแสดงเจตนาว่าจะจัดการกับทรัพย์สินอย่างไร",
+        description: "วางแผนมรดกอย่างรอบคอบ ส่งต่อความปรารถนาและความห่วงใยถึงคนที่คุณรัก",
         level: "Beginner",
         rating: 4.5,
         duration: "18h 30m",
@@ -91,7 +92,7 @@ function OurServicesSection() {
       ,
       {
         title: "บริการทำสัญญาหย่า",
-        description: "บริการทำสัญญาหย่าโดยความยินยอม ฟ้องหย่า และการจัดการทรัพย์สิน",
+        description: "ก้าวสู่บทใหม่ของชีวิตอย่างราบรื่นและเป็นธรรมที่สุด",
         level: "Beginner",
         rating: 4.5,
         duration: "18h 30m",
@@ -104,7 +105,7 @@ function OurServicesSection() {
     'จัดทำบัญชีและเงินเดือน': [
       {
         title: "บริการจัดทำบัญชี",
-        description: "บริการจัดทำบัญชีครบวงจรสำหรับธุรกิจทุกประเภท",
+        description: "เปลี่ยนเรื่องบัญชีที่ซับซ้อนให้เป็นเรื่องง่าย เพื่อให้คุณมีเวลาโฟกัสกับการเติบโตของธุรกิจ",
         level: "Beginner",
         rating: 4.0,
         duration: "18h 56m",
@@ -115,7 +116,7 @@ function OurServicesSection() {
       },
       {
         title: "บริการจัดทำเงินเดือน",
-        description: "บริการจัดทำเงินเดือนสำหรับธุรกิจทุกประเภท",
+        description: "บริหารจัดการเงินเดือนและบุคลากรอย่างมืออาชีพ ถูกต้อง แม่นยำ และเป็นความลับ",
         level: "Beginner",
         rating: 4.8,
         duration: "15h 20m",
@@ -128,7 +129,7 @@ function OurServicesSection() {
     'ตรวจสอบบัญชี': [
       {
         title: "บริการตรวจสอบงบการเงิน",
-        description: "บริการตรวจสอบงบการเงินสำหรับธุรกิจทุกประเภท",
+        description: "สร้างความเชื่อมั่นสูงสุดให้แก่ผู้มีส่วนได้เสีย ด้วยการรับรองงบการเงินจากผู้สอบบัญชีรับอนุญาต",
         level: "Beginner",
         rating: 4.5,
         duration: "9h 56m",
@@ -139,7 +140,7 @@ function OurServicesSection() {
       },
       {
         title: "บริการสอบทานงบการเงิน",
-        description: "บริการสอบทานงบการเงินสำหรับธุรกิจทุกประเภท",
+        description: "เพิ่มความน่าเชื่อถือให้ข้อมูลงบการเงินระหว่างกาล ด้วยบริการสอบทานอย่างมืออาชีพ",
         level: "All level",
         rating: 4.7,
         duration: "22h 15m",
@@ -151,19 +152,19 @@ function OurServicesSection() {
       ,
       {
         title: "บริการตรวจสอบการซื้อกิจการ",
-        description: "บริการตรวจสอบการซื้อกิจการสำหรับธุรกิจทุกประเภท",
+        description: "ตัดสินใจทางธุรกิจครั้งสำคัญอย่างรอบคอบ ด้วยข้อมูลเชิงลึกที่ตรวจสอบแล้ว",
         level: "All level",
         rating: 4.7,
         duration: "22h 15m",
         lectures: 78,
         image: "https://monolith.law/th/wp-content/uploads/sites/35/2024/03/acquisition-basic-procedure-i.jpg",
         color: "",
-        link: "/services/photoshop"
+        link: "/services/due-diligence"
       }
       ,
       {
         title: "บริการตรวจสอบพิเศษ",
-        description: "บริการตรวจสอบพิเศษสำหรับธุรกิจทุกประเภท",
+        description: "ตัดสินใจทางธุรกิจครั้งสำคัญอย่างรอบคอบ ด้วยข้อมูลเชิงลึกที่ตรวจสอบแล้ว",
         level: "All level",
         rating: 4.7,
         duration: "22h 15m",
@@ -175,7 +176,7 @@ function OurServicesSection() {
       ,
       {
         title: "บริการที่ปรึกษาบัญชี และ บริการที่เกี่ยวเนื่อง",
-        description: "บริการที่ปรึกษาบัญชี และ บริการที่เกี่ยวเนื่องสำหรับธุรกิจทุกประเภท",
+        description: "นำทางความท้าทายด้านบัญชีและการเงิน ด้วยคำแนะนำจากผู้เชี่ยวชาญ",
         level: "All level",
         rating: 4.7,
         duration: "22h 15m",
@@ -188,7 +189,7 @@ function OurServicesSection() {
     'ตรวจสอบภายใน': [
       {
         title: "บริการงานตรวจสอบภายใน",
-        description: "บริการงานตรวจสอบภายใน (IA) สำหรับธุรกิจทุกประเภท",
+        description: "เปลี่ยนการตรวจสอบภายในให้เป็นเครื่องมือขับเคลื่อนธุรกิจและบริหารความเสี่ยงเชิงรุก",
         level: "Beginner",
         rating: 4.5,
         duration: "5h 56m",
@@ -199,7 +200,7 @@ function OurServicesSection() {
       },
       {
         title: "บริการงานประเมินระบบการควบคุมภายใน (IPO)",
-        description: "บริการงานประเมินระบบการควบคุมภายใน (IPO) สำหรับธุรกิจทุกประเภท",
+        description: "เตรียมความพร้อมสู่การเป็นบริษัทจดทะเบียน ด้วยระบบควบคุมภายในที่ได้มาตรฐาน",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
@@ -211,7 +212,7 @@ function OurServicesSection() {
       ,
       {
         title: "บริการงานประเมินตนเองเกี่ยวกับมาตรการต่อต้านทุจริตคอร์รัปชัน",
-        description: "บริการงานประเมินตนเองเกี่ยวกับมาตรการต่อต้านทุจริตคอร์รัปชัน (CAC)",
+        description: "แสดงจุดยืนที่ชัดเจนในการต่อต้านการทุจริต และยกระดับภาพลักษณ์องค์กรสู่มาตรฐานสากล",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
@@ -223,7 +224,7 @@ function OurServicesSection() {
       ,
       {
         title: "บริการงานการสอบทานและประเมินความเชื่อมั่นในคุณภาพงานตรวจสอบภายใน",
-        description: "บริการงานการสอบทานและประเมินความเชื่อมั่นในคุณภาพงานตรวจสอบภายใน (QAR) สำหรับธุรกิจทุกประเภท",
+        description: "ยกระดับคุณภาพและความน่าเชื่อถือของหน่วยงานตรวจสอบภายในสู่มาตรฐานสากล",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
@@ -235,7 +236,7 @@ function OurServicesSection() {
       ,
       {
         title: "บริการงานประเมินระบบ IT",
-        description: "บริการงานประเมินระบบ IT (IT Audit) สำหรับธุรกิจทุกประเภท",
+        description: "ปกป้องสินทรัพย์ดิจิทัลและขับเคลื่อนธุรกิจด้วยระบบ IT ที่มั่นคงและปลอดภัย",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
@@ -247,7 +248,7 @@ function OurServicesSection() {
       ,
       {
         title: "บริการงานพัฒนาระบบ",
-        description: "บริการงานพัฒนาระบบสำหรับธุรกิจทุกประเภท",
+        description: "วางรากฐานและพัฒนาระบบงานที่ใช่ ตอบโจทย์ธุรกิจในวันนี้และอนาคต",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
@@ -259,7 +260,7 @@ function OurServicesSection() {
       ,
       {
         title: "บริการงานพัฒนาธุรกิจ",
-        description: "บริการงานพัฒนาธุรกิจสำหรับธุรกิจทุกประเภท",
+        description: "ปลดล็อกศักยภาพและสร้างการเติบโตอย่างยั่งยืนให้ธุรกิจของคุณ",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
@@ -271,7 +272,7 @@ function OurServicesSection() {
       ,
       {
         title: "บริการงานตรวจสอบพิเศษ",
-        description: "บริการงานตรวจสอบพิเศษสำหรับธุรกิจทุกประเภท",
+        description: "ค้นหาความจริงและปกป้ององค์กรของคุณเมื่อมีสัญญาณการทุจริต",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
@@ -283,7 +284,7 @@ function OurServicesSection() {
       ,
       {
         title: "บริการรายงาน ESG",
-        description: "บริการรายงาน ESG สำหรับธุรกิจทุกประเภท",
+        description: "สร้างความยั่งยืนให้ธุรกิจและตอบสนองความคาดหวังของนักลงทุนยุคใหม่",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
@@ -294,8 +295,19 @@ function OurServicesSection() {
       }
       ,
       {
+        title: "บริการรายงาน Carbon Footprint",
+        description: "วัดผลและบริหารจัดการการปล่อยก๊าซเรือนกระจก เพื่อก้าวสู่ธุรกิจคาร์บอนต่ำ",
+        level: "Intermediate",
+        rating: 4.3,
+        duration: "12h 40m",
+        lectures: 56,
+        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        color: "#4ECDC4",
+        link: "/services/carbon-footprint"
+      },
+      {
         title: "บริการ Due Diligence",
-        description: "บริการงานการตรวจสอบสถานะ (Due Diligence) สำหรับธุรกิจทุกประเภท",
+        description: "ตัดสินใจลงทุนอย่างมั่นใจ ลดความเสี่ยงที่ไม่คาดคิด ด้วยข้อมูลเชิงลึกรอบด้าน",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
@@ -306,20 +318,8 @@ function OurServicesSection() {
       }
       ,
       {
-        title: "บริการรายงาน Carbon Footprint",
-        description: "บริการรายงาน Carbon Footprint สำหรับธุรกิจทุกประเภท",
-        level: "Intermediate",
-        rating: 4.3,
-        duration: "12h 40m",
-        lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
-        color: "#4ECDC4",
-        link: "/services/carbon-footprint"
-      }
-      ,
-      {
         title: "บริการที่ปรึกษาจัดตั้งหน่วยงานตรวจสอบภายใน",
-        description: "บริการที่ปรึกษาจัดตั้งหน่วยงานตรวจสอบภายในสำหรับธุรกิจทุกประเภท",
+        description: "สร้างหน่วยงานตรวจสอบภายในที่แข็งแกร่งและเปี่ยมประสิทธิภาพจากจุดเริ่มต้น",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
@@ -331,7 +331,7 @@ function OurServicesSection() {
       ,
       {
         title: "บริการการกำกับดูแลและจัดการการใช้งานเทคโนโลยีปัญญาประดิษฐ์",
-        description: "บริการการกำกับดูแลและจัดการการใช้งานเทคโนโลยีปัญญาประดิษฐ์สำหรับธุรกิจทุกประเภท",
+        description: "ควบคุมความเสี่ยงและปลดล็อกคุณค่าจาก AI ด้วยกรอบการกำกับดูแลที่รัดกุม",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
@@ -343,7 +343,7 @@ function OurServicesSection() {
       ,
       {
         title: "บริการประเมินความพร้อมการกำกับดูแลปัญญาประดิษฐ์",
-        description: "บริการประเมินความพร้อมการกำกับดูแลปัญญาประดิษฐ์ (QAR) สำหรับธุรกิจทุกประเภท",
+        description: "สำรวจความพร้อมและวางแผนการเดินทางสู่การกำกับดูแล AI ที่มีประสิทธิภาพ",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
@@ -356,63 +356,41 @@ function OurServicesSection() {
     ],
     'พัฒนาเว็บไซต์และไอที': [
       {
-        title: "บริการดูแลระบบคอมพิวเตอร์และไอที",
-        description: "บริการดูแลระบบคอมพิวเตอร์และไอที (IT Maintenance Service) สำหรับธุรกิจทุกประเภท",
+        title: "บริการออกแบบและพัฒนาเว็บไซต์",
+        description: "สร้างตัวตนที่โดดเด่นบนโลกออนไลน์ ด้วยเว็บไซต์ที่สะท้อนความเป็นแบรนด์ของคุณ",
         level: "Advanced",
         rating: 4.6,
         duration: "25h 30m",
         lectures: 89,
         image: "💰",
         color: "#50E3C2",
-        link: "/services/it-maintenance"
+        link: "/services/web-service"
       },
       {
-        title: "บริการจัดจำหน่ายซอฟต์แวร์และอุปกรณ์คอมพิวเตอร์",
-        description: "บริการจัดจำหน่ายซอฟต์แวร์และอุปกรณ์คอมพิวเตอร์ (IT Merchandise) สำหรับธุรกิจทุกประเภท",
+        title: "บริการรับฝากพื้นที่เว็บไซต์และโดเมน",
+        description: "วางรากฐานให้บ้านดิจิทัลของคุณ ด้วยพื้นที่ที่มั่นคงและชื่อที่จดจำง่าย",
         level: "Intermediate",
         rating: 4.4,
         duration: "20h 15m",
         lectures: 67,
         image: "🏦",
         color: "#B8E986",
-        link: "/services/it-merchandise"
+        link: "/services/web-hosting"
       }
       ,
       {
-        title: "บริการด้านเว็บไซต์",
-        description: "บริการด้านเว็บไซต์ สำหรับธุรกิจทุกประเภท",
+        title: "บริการดูแลเว็บไซต์และการตลาดออนไลน์",
+        description: "ต่อยอดเว็บไซต์ของคุณให้เป็นเครื่องมือทางการตลาดที่ทรงพลังและสร้างรายได้",
         level: "Intermediate",
         rating: 4.4,
         duration: "20h 15m",
         lectures: 67,
         image: "🏦",
         color: "#B8E986",
-        link: "/services/website-services"
+        link: "/services/web-maintenance"
       }
       ,
-      {
-        title: "บริการวางระบบ Work From Home",
-        description: "บริการวางระบบ Work From Home สำหรับธุรกิจทุกประเภท",
-        level: "Intermediate",
-        rating: 4.4,
-        duration: "20h 15m",
-        lectures: 67,
-        image: "🏦",
-        color: "#B8E986",
-        link: "/services/work-from-home"
-      }
-      ,
-      {
-        title: "บริการจำหน่ายระบบป้องกันข้อมูลรั่วไหล",
-        description: "บริการจำหน่ายระบบป้องกันข้อมูลรั่วไหล Data Loss Prevention (DLP) สำหรับธุรกิจทุกประเภท",
-        level: "Intermediate",
-        rating: 4.4,
-        duration: "20h 15m",
-        lectures: 67,
-        image: "🏦",
-        color: "#B8E986",
-        link: "/services/dlp"
-      }
+      
     ]
   };
 
