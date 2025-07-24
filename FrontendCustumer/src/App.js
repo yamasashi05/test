@@ -36,6 +36,11 @@ import InternalAudit from "./Page/Services-page/InternalAudit";
 import IPO from "./Page/Services-page/IPO";
 import CAC from "./Page/Services-page/CAC";
 import QAR from "./Page/Services-page/QAR";
+import ITAudit from "./Page/Services-page/ITAudit";
+import SystemDevelopment from "./Page/Services-page/SystemDevelopment";
+import BusinessDevelopment from "./Page/Services-page/BusinessDevelopment";
+import SpecialInvestigation from "./Page/Services-page/SpecialInvestigation";
+import ESGReporting from "./Page/Services-page/ESGReporting";
 
 
 // Career Pages
@@ -67,6 +72,11 @@ const router = createBrowserRouter([
   { path: "/services/ipo", element: <IPO /> },
   { path: "/services/cac", element: <CAC /> },
   { path: "/services/qar", element: <QAR /> },
+  { path: "/services/it-audit", element: <ITAudit /> },
+  { path: "/services/system-development", element: <SystemDevelopment /> },
+  { path: "/services/business-development", element: <BusinessDevelopment /> },
+  { path: "/services/special-investigation", element: <SpecialInvestigation /> },
+  { path: "/services/esg-reporting", element: <ESGReporting /> },
 
   // Career Pages
   { path: "/careers/it-support", element: <ITSupport /> },

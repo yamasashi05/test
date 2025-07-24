@@ -242,7 +242,7 @@ function OurServicesSection() {
         lectures: 56,
         image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/it-audit"
       }
       ,
       {
@@ -254,7 +254,7 @@ function OurServicesSection() {
         lectures: 56,
         image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/system-development"
       }
       ,
       {
@@ -266,7 +266,7 @@ function OurServicesSection() {
         lectures: 56,
         image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/business-development"
       }
       ,
       {
@@ -278,7 +278,7 @@ function OurServicesSection() {
         lectures: 56,
         image: "https://t3.ftcdn.net/jpg/12/56/48/50/360_F_1256485098_ruk1aDq90fEVwZNYuXpwrdk0NYA8xDlG.jpg",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/special-investigation"
       }
       ,
       {
@@ -290,7 +290,7 @@ function OurServicesSection() {
         lectures: 56,
         image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/esg-reporting"
       }
       ,
       {
