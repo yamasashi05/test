@@ -13,13 +13,14 @@ function OtherLaw() {
         minHeight: "100vh",
         paddingTop: 0,
         paddingBottom: 48,
+        fontFamily: "Prompt, sans-serif",
       }}
     >
       <section
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `url(https://www.prachachat.net/wp-content/uploads/2021/01/%E0%B8%A5%E0%B8%87%E0%B9%80%E0%B8%9F%E0%B8%8B%E0%B8%9A%E0%B8%B8%E0%B9%8A%E0%B8%81-%E0%B9%82%E0%B8%A5%E0%B9%82%E0%B8%81%E0%B9%89%E0%B8%A5%E0%B8%B2%E0%B8%A2%E0%B8%99%E0%B9%89%E0%B8%B3-2021-01-26T115721.782.png) no-repeat center center/cover`,
+          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require('../../image/services/other-law.webp')}) center center/cover no-repeat`,
         }}
       >
         <div className="hero-content">
@@ -34,7 +35,7 @@ function OtherLaw() {
             className="hero-subtitle"
             style={{ color: "rgba(255, 255, 255, 1)" }}
           >
-            เราให้บริการงานกฎหมายที่เกี่ยวข้องกับการค้าและบุคคลอย่างครบวงจรตั้งแต่การดำเนินคดีในศาล การบังคับคดี ไปจนถึงการระงับข้อพิพาททางเลือก เพื่อปกป้องสิทธิ์และผลประโยชน์ของคุณอย่างเต็มที่
+            ก้าวทันโลกธุรกิจและการใช้ชีวิตในยุคดิจิทัล ด้วยบริการกฎหมายที่ครอบคลุม
           </p>
         </div>
       </section>
@@ -181,7 +182,7 @@ function OtherLaw() {
                         paddingLeft: 16,
                       }}
                     >
-                      "ก้าวทันโลกธุรกิจและการใช้ชีวิตในยุคดิจิทัล ด้วยบริการกฎหมายที่ครอบคลุม"
+                      "ปรึกษาเราเพื่อให้แน่ใจว่าคุณพร้อมรับมือกับทุกมิติของกฎหมาย"
                     </blockquote>
                   </motion.div>
                   <motion.p

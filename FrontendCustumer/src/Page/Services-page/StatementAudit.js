@@ -13,13 +13,14 @@ function StatementAudit() {
         minHeight: "100vh",
         paddingTop: 0,
         paddingBottom: 48,
+        fontFamily: "Prompt, sans-serif",
       }}
     >
       <section
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `url(https://www.prachachat.net/wp-content/uploads/2021/01/%E0%B8%A5%E0%B8%87%E0%B9%80%E0%B8%9F%E0%B8%8B%E0%B8%9A%E0%B8%B8%E0%B9%8A%E0%B8%81-%E0%B9%82%E0%B8%A5%E0%B9%82%E0%B8%81%E0%B9%89%E0%B8%A5%E0%B8%B2%E0%B8%A2%E0%B8%99%E0%B9%89%E0%B8%B3-2021-01-26T115721.782.png) no-repeat center center/cover`,
+          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require('../../image/services/statement-audit.webp')}) center center/cover no-repeat`,
         }}
       >
         <div className="hero-content">
@@ -28,13 +29,13 @@ function StatementAudit() {
             style={{ marginTop: "80px", color: "rgba(255, 75, 75, 1)" }}
           >
             {" "}
-            บริการตรวจสอบงบการเงิน (Financial Statement Audit)
+            บริการตรวจสอบงบการเงิน
           </h1>
           <p
             className="hero-subtitle"
             style={{ color: "rgba(255, 255, 255, 1)" }}
           >
-            เราให้บริการตรวจสอบงบการเงินที่มีคุณภาพสูง เพื่อให้มั่นใจว่าข้อมูลทางการเงินของคุณถูกต้องและเชื่อถือได้
+            เราให้บริการตรวจสอบงบการเงินที่มีคุณภาพสูง<br /> เพื่อให้มั่นใจว่าข้อมูลทางการเงินของคุณถูกต้องและเชื่อถือได้
           </p>
         </div>
       </section>
@@ -156,7 +157,7 @@ function StatementAudit() {
                       className="fw-bold mb-0"
                       style={{ fontSize: 28, letterSpacing: 0.5 }}
                     >
-                      บริการตรวจสอบงบการเงิน (Financial Statement Audit)
+                      บริการตรวจสอบงบการเงิน
                     </h2>
                   </motion.div>
                   <motion.div

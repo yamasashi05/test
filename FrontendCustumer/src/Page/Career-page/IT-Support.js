@@ -220,12 +220,12 @@ function IT() {
             gap: 8,
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontWeight: 600, fontSize: isMobile ? 16 : 18 }}>Lead Systems Engineer</span>
+              <span style={{ fontWeight: 600, fontSize: isMobile ? 16 : 18 }}>Data Engineer</span>
               <span style={{ fontSize: isMobile ? 22 : 26, color: '#7a8ca3' }}>☆</span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: isMobile ? 13 : 15, color: '#222d3a' }}>
-              <span>📍 Atlanta GA</span>
-              <span>💼 Hybrid work</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: isMobile ? 13 : 16, color: '#222d3a' }}>
+              <span>📍 กรุงเทพฯ</span>
+              <span>💼 จันทร์-ศุกร์</span>
             </div>
           </div>
           {/* Job Card 2 */}
@@ -240,33 +240,15 @@ function IT() {
             gap: 8,
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontWeight: 600, fontSize: isMobile ? 16 : 18 }}>Lead Data Engineer</span>
+              <span style={{ fontWeight: 600, fontSize: isMobile ? 16 : 18 }}>Software Engineer</span>
               <span style={{ fontSize: isMobile ? 22 : 26, color: '#7a8ca3' }}>☆</span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: isMobile ? 13 : 15, color: '#222d3a' }}>
-              <span>📍 Atlanta GA</span>
-              <span>💼 Hybrid work</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: isMobile ? 13 : 16, color: '#222d3a' }}>
+              <span>📍 กรุงเทพฯ</span>
+              <span>💼 จันทร์-ศุกร์</span>
             </div>
           </div>
-          {/* Job Card 3 */}
-          <div style={{
-            background: '#fff',
-            borderRadius: 12,
-            padding: isMobile ? 12 : 18,
-            boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontWeight: 600, fontSize: isMobile ? 16 : 18 }}>Principal Software Engineer</span>
-              <span style={{ fontSize: isMobile ? 22 : 26, color: '#7a8ca3' }}>☆</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: isMobile ? 13 : 15, color: '#222d3a' }}>
-              <span>📍 Atlanta GA + 3 other locations</span>
-              <span>💼 Hybrid work</span>
-            </div>
-          </div>
+          
         </div>
       </div>
     </div>

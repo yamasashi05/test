@@ -595,8 +595,7 @@ function HomePage() {
       
 
 
-
-      <div id="contact" style={{ scrollMarginTop: "50px" }}>
+      <div id="contact"  style={{ scrollMarginTop: "50px" }}>
         <Contact />
       </div>
     </>

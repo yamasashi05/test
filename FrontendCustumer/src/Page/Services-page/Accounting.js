@@ -13,13 +13,14 @@ function Accounting() {
         minHeight: "100vh",
         paddingTop: 0,
         paddingBottom: 48,
+        fontFamily: "Prompt, sans-serif",
       }}
     >
       <section
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `url(https://www.prachachat.net/wp-content/uploads/2021/01/%E0%B8%A5%E0%B8%87%E0%B9%80%E0%B8%9F%E0%B8%8B%E0%B8%9A%E0%B8%B8%E0%B9%8A%E0%B8%81-%E0%B9%82%E0%B8%A5%E0%B9%82%E0%B8%81%E0%B9%89%E0%B8%A5%E0%B8%B2%E0%B8%A2%E0%B8%99%E0%B9%89%E0%B8%B3-2021-01-26T115721.782.png) no-repeat center center/cover`,
+          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require('../../image/services/accounting.webp')}) center center/cover no-repeat`,
         }}
       >
         <div className="hero-content">
@@ -28,7 +29,7 @@ function Accounting() {
             style={{ marginTop: "80px", color: "rgba(255, 75, 75, 1)" }}
           >
             {" "}
-            บริการจัดทำบัญชี<br /> (Accounting Services)
+            บริการจัดทำบัญชี
           </h1>
           <p
             className="hero-subtitle"
@@ -158,7 +159,7 @@ function Accounting() {
                       className="fw-bold mb-0"
                       style={{ fontSize: 28, letterSpacing: 0.5 }}
                     >
-                      บริการจัดทำบัญชี (Accounting Services)
+                      บริการจัดทำบัญชี
                     </h2>
                   </motion.div>
                   <motion.div

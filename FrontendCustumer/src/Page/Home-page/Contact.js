@@ -6,11 +6,12 @@ import { FaMapMarkerAlt, FaPhoneAlt, FaEnvelope, FaClock } from 'react-icons/fa'
 
 function Contact() {
   return (
-    <div className="contact-page py-5" style={{ fontFamily: "Prompt, sans-serif", background: '#fff', marginTop: "50px" }}>
+    <div className="contact-page py-5" style={{ fontFamily: "Prompt, sans-serif", background: '#fff', marginTop: "50px",  }}>
+      
       <div className="container">
         <div className="row mb-5">
           <div className="col-12">
-            <h1 className="display-5 fw-bold mb-2">ติดต่อเรา</h1>
+            <h1 className="display-5 fw-bold mb-2" >ติดต่อเรา</h1>
             <p className="lead mb-4">หากคุณมีข้อสงสัยหรือต้องการข้อมูลเพิ่มเติม โปรดติดต่อเรา เรายินดีที่จะช่วยเหลือคุณ!</p>
           </div>
         </div>
@@ -34,7 +35,7 @@ function Contact() {
             <hr className="contact-divider" />
             <div className="contact-detail">
               <div>โทรศัพท์: 02 276 9968</div>
-              <div>มือถือ 086 461 0170</div>
+              <div>มือถือ: 086 461 0170</div>
             </div>
           </div>
           <div className="col-md-3 contact-info-col">
@@ -55,7 +56,8 @@ function Contact() {
             </div>
             <hr className="contact-divider" />
             <div className="contact-detail" style={{ marginBottom: "10rem" }}>
-              <div>จันทร์ - ศุกร์ 8:30 - 17:30</div>
+              <div>จันทร์ - ศุกร์</div>
+              <div>8:30 - 17:30</div>
             </div>
             
           </div>

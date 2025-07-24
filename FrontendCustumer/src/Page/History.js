@@ -204,8 +204,8 @@ function History() {
   }, []);
 
   const count1 = useCountUp(50, 0, 18000, statsInView);
-  const count2 = useCountUp(30, 0, 15200, statsInView);
-  const count3 = useCountUp(37, 0, 16500, statsInView);
+  const count2 = useCountUp(100, 0, 15200, statsInView);
+  const count3 = useCountUp(32, 0, 16500, statsInView);
 
   // CountUp animations for intro years
   const year2517Count = useCountUp(2517, 2497, 0, introStep === 0);

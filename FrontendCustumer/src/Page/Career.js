@@ -88,10 +88,10 @@ function PrevArrow(props) {
 const courseData = [
   {
     title: "IT Support",
-    description: "provides assistance with various technological issues",
+    description: "เจ้าหน้าที่ให้ความช่วยเหลือในการแก้ไขปัญหาต่างๆ ด้านระบบเทคโนโลยีสารสนเทศ",
     category: "IT",
-    duration: "4 months",
-    level: "Advance",
+    duration: " จันทร์-ศุกร์",
+    level: "นักศึกษาฝึกงาน",
     rating: 4.5,
     reviews: 9300,
     author: "Ted Hawkins",
@@ -99,10 +99,10 @@ const courseData = [
   },
   {
     title: "Data Engineering",
-    description: "Data engineers work in a variety of settings",
+    description: "ออกแบบ สร้าง และรู้การรักษาระบบโครงสร้างพื้นฐานขององค์กร",
     category: "IT",
-    duration: "4 months",
-    level: "Advance",
+    duration: " จันทร์-ศุกร์",
+    level: "นักศึกษาฝึกงาน",
     rating: 4.5,
     reviews: 9300,
     author: "Ted Hawkins",
@@ -110,10 +110,10 @@ const courseData = [
   },
   {
     title: "Software Developer",
-    description: "Create software to meet user needs",
+    description: "สร้างซอฟต์แวร์เพื่อตอบสนองความต้องการของบริษัท",
     category: "IT",
-    duration: "3h 56m",
-    level: "Beginner",
+    duration: " จันทร์-ศุกร์",
+    level: "นักศึกษาฝึกงาน",
     rating: 4.5,
     reviews: 7700,
     author: "Morris Mccoy",
@@ -121,10 +121,10 @@ const courseData = [
   },
   {
     title: "Accountant",
-    description: "A practitioner of accounting or accountancy.",
+    description: "ผู้ประกอบวิชาชีพบัญชีหรือผู้ทำบัญชี",
     category: "บัญชี",
-    duration: "2h 46m",
-    level: "Advance",
+    duration: " จันทร์-เสาร์",
+    level: "นักศึกษาฝึกงาน",
     rating: 4.5,
     reviews: 9300,
     author: "Ted Hawkins",
@@ -440,12 +440,10 @@ function Career() {
                         <span>• {course.level}</span>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 15, marginBottom: 8 }}>
-                        <span style={{ color: '#f7b731', fontWeight: 700 }}>★ {course.rating}</span>
-                        <span style={{ color: '#888' }}>({course.reviews.toLocaleString()})</span>
+                        {/* <span style={{ color: '#f7b731', fontWeight: 700 }}>★ {course.rating}</span>
+                        <span style={{ color: '#888' }}>({course.reviews.toLocaleString()})</span> */}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ width: 28, height: 28, borderRadius: '50%', background: '#eee', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 16 }}>{course.author[0]}</span>
-                        <span style={{ fontSize: 15 }}>{course.author}</span>
                       </div>
                     </div>
                   </div>
@@ -510,14 +508,13 @@ function Career() {
                           <span style={{ marginRight: 10 }}>⏱ {course.duration}</span>
                           <span>• {course.level}</span>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 15, marginBottom: 8 }}>
+                        {/* <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 15, marginBottom: 8 }}>
                           <span style={{ color: '#f7b731', fontWeight: 700 }}>★ {course.rating}</span>
                           <span style={{ color: '#888' }}>({course.reviews.toLocaleString()})</span>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <span style={{ width: 28, height: 28, borderRadius: '50%', background: '#eee', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 16 }}>{course.author[0]}</span>
-                          <span style={{ fontSize: 15 }}>{course.author}</span>
-                        </div>
+
+                        </div> */}
                       </div>
                     </div>
                   </div>
