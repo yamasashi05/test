@@ -121,7 +121,7 @@ const Footer = () => (
             >
               📞 02-276-9968
               <br />
-              ✉️ oaoffice@ornthai.com <br /> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; oaoffice1984@gmail.com
+              ✉️  oaoffice@ornthai.com <br /> &nbsp;&nbsp;&nbsp;&nbsp; oaoffice1984@gmail.com
             </p>
             <a
                     href="https://lawyerscouncil.or.th/"

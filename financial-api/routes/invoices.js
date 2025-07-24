@@ -6,7 +6,7 @@ const authenticateToken = require('../middleware/authenticateToken');
 // 🔧 ฟังก์ชันตัดเวลาออกให้เหลือ YYYY-MM-DD
 const toDateOnly = (dateStr) => {
   if (!dateStr) return null;
-  return dateStr.slice(0, 10); // '2025-07-14T17:00:00.000Z' → '2025-07-14'
+  return dateStr.slice(0, 10);
 };
 // Generate IVYYMMxxx
 async function generateInvoiceNo(connection) {
@@ -14,12 +14,10 @@ async function generateInvoiceNo(connection) {
   const yy = String(today.getFullYear()).slice(-2);
   const mm = String(today.getMonth() + 1).padStart(2, '0');
   const prefix = `IV${yy}${mm}`;
-
   const [rows] = await connection.query(
     `SELECT invoice_ref FROM quotations WHERE invoice_ref LIKE ? ORDER BY invoice_ref DESC LIMIT 1`,
     [`${prefix}%`]
   );
-
   if (rows.length > 0) {
     const last = rows[0].invoice_ref;
     const num = parseInt(last.slice(prefix.length)) + 1;
@@ -29,8 +27,6 @@ async function generateInvoiceNo(connection) {
   }
 }
 
-// Insert invoice
-// Insert invoice (quotation with is_invoice=true)
 async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
   let attempt = 0;
   while (attempt < maxRetries) {
@@ -51,8 +47,8 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
         [
           data.company_id,
           data.team_id,
-          null, // 👈 ชัดเจนว่าไม่ใช้ quotation_no สำหรับ invoice
-          data.invoice_date,         // ใช้ invoice_date เป็น quotation_date ด้วย
+          null,
+          data.invoice_date,
           data.invoice_date,
           data.due_date,
           invoiceRef,
@@ -79,7 +75,6 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
           data.created_by
         ]
       );
-
       return { invoice_id: result.insertId, invoice_ref: invoiceRef };
     } catch (err) {
       if (err.code === 'ER_DUP_ENTRY') {
@@ -90,10 +85,8 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
       }
     }
   }
-
   throw new Error('Exceeded retry limit for generating unique invoice_ref');
 }
-
 
 // POST /api/invoices
 router.post('/', authenticateToken, async (req, res) => {
@@ -128,11 +121,38 @@ router.post('/', authenticateToken, async (req, res) => {
     });
 
     for (const item of items) {
-      const { product_code, description, quantity, unit_price, remark } = item;
+      // ปรับให้รองรับ field ใหม่ทั้งหมด
+      const {
+        product_code, description, quantity, unit_price, remark,
+        item_discount = 0, item_wht_mode = 'none', item_wht_value = 0,
+        item_vat_percent = 7
+      } = item;
+
+      // ✅ คำนวณ amount ต่าง ๆ ใน backend
+      const afterDiscount = (unit_price * quantity) - (item_discount || 0);
+      let item_wht = 0;
+      if (item_wht_mode === 'percent') {
+        item_wht = (afterDiscount * (item_wht_value || 0)) / 100;
+      } else if (item_wht_mode === 'amount') {
+        item_wht = item_wht_value || 0;
+      }
+      const item_vat_amount = (afterDiscount * (item_vat_percent || 0)) / 100;
+      console.log('==== Invoice POST Payload ====');
+      console.log({
+        subtotal, discount, vat_percent, vat, total,
+        withholding_percent, withholding_amount, wht_mode,
+        // เพิ่ม field อื่นๆที่สำคัญด้วย
+      });
+
       await connection.query(
-        `INSERT INTO quotation_items (quotation_id, product_code, description, quantity, unit_price, remark)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [invoice_id, product_code || '', description || '', quantity || 0, unit_price || 0, remark || '']
+        `INSERT INTO quotation_items (
+          quotation_id, product_code, description, quantity, unit_price, remark,
+          item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          invoice_id, product_code || '', description || '', quantity || 0, unit_price || 0, remark || '',
+          item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+        ]
       );
     }
 
@@ -152,117 +172,114 @@ router.post('/', authenticateToken, async (req, res) => {
     connection.release();
   }
 });
-// 📥 PUT: อัปเดตใบแจ้งหนี้
+
+// 📥 PUT: อัปเดตใบแจ้งหนี้ (ยังไม่รวม logic อัปเดต item ทีละรายการ ถ้าต้องการบอกได้)
 router.put('/:id', authenticateToken, async (req, res) => {
   const { id } = req.params;
   const {
-    invoice_date,
-    due_date,
-    payment_method,
-    wht_mode,
-    wht_value,
-    vat_percent,
-    notes,
-    discount,
-    customer_name,
-    customer_address,
-    customer_tax_id,
-    contact_name,
-    contact_phone,
-    project_name
+    invoice_date, due_date, payment_method, wht_mode, wht_value,
+    vat_percent, notes, discount, customer_name, customer_address,
+    customer_tax_id, contact_name, contact_phone, project_name,
+    items = []
   } = req.body;
 
+  const connection = await db.promise().getConnection();
+
   try {
+    await connection.beginTransaction();
+
     const dateOnlyInvoice = toDateOnly(invoice_date);
     const dateOnlyDue = toDateOnly(due_date);
 
-    // 🔍 ดึง subtotal จาก quotations
-    const [[quotation]] = await db.promise().query(
-      'SELECT subtotal FROM quotations WHERE id = ?',
-      [id]
-    );
-
-    const subtotal = parseFloat(quotation?.subtotal || 0);
-    const afterDiscount = subtotal - (parseFloat(discount) || 0);
-    const vat = (afterDiscount * parseFloat(vat_percent || 0)) / 100;
-
-    let withholding_percent = 0;
-    let withholding_amount = 0;
-
-    if (wht_mode === 'percent') {
-      withholding_percent = parseFloat(wht_value || 0);
-      withholding_amount = (afterDiscount * withholding_percent) / 100;
-    } else if (wht_mode === 'amount') {
-      withholding_amount = parseFloat(wht_value || 0);
+    // 1. ======= สรุปยอดจาก items จริง ========
+    // subtotal = ผลรวม (unit_price * quantity - item_discount) ทุกแถว
+    // vat = ผลรวม vat ทุกรายการ (คิดตามแต่ละ item)
+    // wht = ผลรวม wht ทุกรายการ (คิดตามแต่ละ item)
+    let subtotal = 0, vat = 0, wht = 0;
+    for (const it of items) {
+      const qty = Number(it.quantity || 0);
+      const price = Number(it.unit_price || 0);
+      const discountItem = Number(it.item_discount || 0);
+      const afterDiscount = (price * qty) - discountItem;
+      subtotal += afterDiscount;
+      vat += afterDiscount * (Number(it.item_vat_percent || 0) / 100);
+      if (it.item_wht_mode === 'percent') wht += afterDiscount * (Number(it.item_wht_value || 0) / 100);
+      if (it.item_wht_mode === 'amount') wht += Number(it.item_wht_value || 0);
     }
 
-    const total = afterDiscount + vat - withholding_amount;
+    // สรุปรวม (รวมทั้งบิล)
+    const discountValue = Number(discount || 0);
+    const total = subtotal + vat - wht - discountValue;
 
-    const sql = `
-      UPDATE quotations
-      SET 
-        invoice_date = ?,
-        due_date = ?,
-        payment_method = ?,
-        wht_mode = ?,
-        withholding_percent = ?,
-        withholding_amount = ?,
-        vat_percent = ?,
-        vat = ?,
-        discount = ?,
-        total = ?,
-        notes = ?,
-        customer_name = ?,
-        customer_address = ?,
-        customer_tax_id = ?,
-        contact_name = ?,
-        contact_phone = ?,
-        project_name = ?,
-        updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `;
+    // 2. อัปเดต table quotations
+    await connection.query(
+      `UPDATE quotations SET 
+        invoice_date=?, due_date=?, payment_method=?, wht_mode=?, 
+        withholding_percent=?, withholding_amount=?, vat_percent=?, vat=?, discount=?, 
+        total=?, notes=?, customer_name=?, customer_address=?, customer_tax_id=?, 
+        contact_name=?, contact_phone=?, project_name=?, updated_at=CURRENT_TIMESTAMP 
+        WHERE id=?`,
+      [
+        dateOnlyInvoice, dateOnlyDue, wht_mode, wht_mode,
+        0, 0, 0, vat, discountValue,
+        total, notes, customer_name, customer_address, customer_tax_id,
+        contact_name, contact_phone, project_name, id
+      ]
+    );
 
-    await db.promise().query(sql, [
-      dateOnlyInvoice,
-      dateOnlyDue,
-      payment_method,
-      wht_mode,
-      withholding_percent,
-      withholding_amount,
-      vat_percent,
-      vat,
-      discount,
-      total,
-      notes,
-      customer_name,
-      customer_address,
-      customer_tax_id,
-      contact_name,
-      contact_phone,
-      project_name,
-      id
-    ]);
+    // 3. ลบรายการสินค้าเดิมทั้งหมดของ invoice นี้
+    await connection.query(
+      'DELETE FROM quotation_items WHERE quotation_id = ?', [id]
+    );
+
+    // 4. Insert รายการสินค้าใหม่ตาม items ที่ส่งมา
+    for (const it of items) {
+      const qty = Number(it.quantity || 0);
+      const price = Number(it.unit_price || 0);
+      const discountItem = Number(it.item_discount || 0);
+      const afterDiscountItem = (price * qty) - discountItem;
+      let item_wht = 0;
+      if (it.item_wht_mode === 'percent') {
+        item_wht = afterDiscountItem * (Number(it.item_wht_value || 0) / 100);
+      } else if (it.item_wht_mode === 'amount') {
+        item_wht = Number(it.item_wht_value || 0);
+      }
+      const item_vat_amount = afterDiscountItem * (Number(it.item_vat_percent || 0) / 100);
+
+      await connection.query(
+        `INSERT INTO quotation_items (
+          quotation_id, product_code, description, quantity, unit_price, remark,
+          item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          id, it.product_code || '', it.description || '', qty, price, it.remark || '',
+          discountItem, it.item_wht_mode, it.item_wht_value, it.item_vat_percent, item_vat_amount
+        ]
+      );
+    }
+
+    // ========== LOG ==============
+    console.log('=== PUT /invoices/:id Debug (CALC from items) ===');
+    console.log({
+      subtotal, vat, wht, discount: discountValue, total,
+      itemsCount: items.length
+    });
+
+    await connection.commit();
 
     res.json({
       success: true,
-      message: '✅ อัปเดตใบแจ้งหนี้สำเร็จ',
-      calculated: {
-        subtotal,
-        afterDiscount,
-        vat,
-        withholding_percent,
-        withholding_amount,
-        total
-      }
+      message: '✅ อัปเดตใบแจ้งหนี้และรายการสินค้าเรียบร้อย',
+      calculated: { subtotal, vat, wht, discount: discountValue, total }
     });
   } catch (err) {
+    await connection.rollback();
     console.error('❌ Invoice update error:', err);
     res.status(500).json({ error: 'เกิดข้อผิดพลาดในการอัปเดตใบแจ้งหนี้' });
+  } finally {
+    connection.release();
   }
 });
-
-
-
 
 // 📤 GET: ดึงข้อมูลใบแจ้งหนี้
 router.get('/:id', authenticateToken, async (req, res) => {
@@ -273,10 +290,8 @@ router.get('/:id', authenticateToken, async (req, res) => {
     if (rows.length === 0) return res.status(404).json({ error: 'ไม่พบข้อมูลใบเสนอราคา' });
 
     const result = rows[0];
-
     const formatDate = (date) =>
       date instanceof Date ? date.toLocaleDateString('sv-SE') : null;
-
     result.invoice_date = formatDate(result.invoice_date);
     result.due_date = formatDate(result.due_date);
 
@@ -286,5 +301,56 @@ router.get('/:id', authenticateToken, async (req, res) => {
     res.status(500).json({ error: 'เกิดข้อผิดพลาดในการดึงข้อมูลใบแจ้งหนี้' });
   }
 });
+// ... [ส่วน import และฟังก์ชันข้างบน เหมือนเดิม] ...
+
+
+
+// 📤 DELETE: ใบแจ้งหนี้ทั้งใบ (รวมรายการ)
+router.delete('/:id', authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const connection = await db.promise().getConnection();
+
+  try {
+    await connection.beginTransaction();
+    // ลบ items ก่อน (foreign key constraint)
+    await connection.query('DELETE FROM quotation_items WHERE quotation_id = ?', [id]);
+    // ลบหัว invoice
+    const [result] = await connection.query('DELETE FROM quotations WHERE id = ?', [id]);
+    await connection.commit();
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'ไม่พบใบแจ้งหนี้ที่ต้องการลบ' });
+    }
+
+    res.json({ success: true, message: '🗑️ ลบใบแจ้งหนี้สำเร็จ' });
+  } catch (err) {
+    await connection.rollback();
+    console.error('❌ Delete invoice error:', err);
+    res.status(500).json({ error: 'เกิดข้อผิดพลาดในการลบใบแจ้งหนี้' });
+  } finally {
+    connection.release();
+  }
+});
+
+// 📤 DELETE: เฉพาะ item เดียว (optional)
+router.delete('/:id/items/:itemId', authenticateToken, async (req, res) => {
+  const { id, itemId } = req.params;
+
+  try {
+    const [result] = await db.promise().query(
+      'DELETE FROM quotation_items WHERE quotation_id = ? AND id = ?',
+      [id, itemId]
+    );
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'ไม่พบรายการสินค้านี้' });
+    }
+    res.json({ success: true, message: '🗑️ ลบรายการสินค้าสำเร็จ' });
+  } catch (err) {
+    console.error('❌ Delete invoice item error:', err);
+    res.status(500).json({ error: 'เกิดข้อผิดพลาดในการลบรายการสินค้า' });
+  }
+});
+
+module.exports = router;
 
 module.exports = router;

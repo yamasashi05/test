@@ -1,4 +1,5 @@
 .qdoc-a4-paper {
+  position: relative;
   width: 210mm;
   min-height: 297mm;
   max-height: 297mm;
@@ -6,7 +7,6 @@
   background: #fff;
   font-family: 'Prompt', Arial, sans-serif;
   font-size: 13px;
-  /* ลดขนาดฟอนต์ */
   color: #232323;
   box-shadow: 0 6px 24px #bbb;
   border-radius: 12px;
@@ -14,7 +14,11 @@
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+  padding-bottom: 70px;
+  /* กันลายเซ็นไปชนขอบล่าง */
+
 }
+
 
 /* --- HEADER LOGO+COMPANY --- */
 .qdoc-header {
@@ -27,6 +31,7 @@
 }
 
 .qdoc-row-company {
+  margin-top: -32px;
   display: flex;
   flex-direction: row;
   align-items: flex-start;
@@ -49,7 +54,7 @@
 .qdoc-contact {
   color: #444;
   font-size: 11px;
-  margin-left: 16px;
+  margin-left: 0px;
   white-space: nowrap;
   /* กันขึ้นบรรทัดใหม่ */
   align-self: flex-start;
@@ -62,8 +67,8 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
+  /* display: flex; */
+  /* flex-direction: column; */
   gap: 1px;
 }
 
@@ -92,6 +97,7 @@
   align-items: center;
   gap: 13px;
   min-width: 0;
+  margin-top: -9px
 }
 
 .qdoc-col-logo-company {
@@ -103,7 +109,7 @@
 }
 
 .qdoc-logo-big {
-  height: 66px;
+  height: 80px;
   margin-bottom: 0;
 }
 
@@ -217,11 +223,13 @@ b {
   font-weight: 500;
 }
 
-/* --- TABLE --- */
+
+
+
+
 .qdoc-table {
   width: 100%;
   border-collapse: separate;
-  /* ใช้ separate เพื่อควบคุมเส้นขอบ */
   border-spacing: 0;
   font-size: 12px;
   margin-bottom: 2px;
@@ -230,43 +238,69 @@ b {
   box-shadow: none;
 }
 
-/* Header */
+
+
 .qdoc-table th {
-  background: #eaf1fb;
-  color: #265ea1;
+  background: #f3f6fb;
+  color: #205085;
   font-weight: 600;
   text-align: center;
   vertical-align: middle;
-  border: none;
-  border-top: 2px solid #d6e2f5;
-  border-bottom: 2px solid #d6e2f5;
-  padding: 8px 7px 5px 7px;
-  line-height: 1.18;
-  letter-spacing: .2px;
-  font-size: 1em;
+  border-right: 1.5px solid #e3e8f0;
+  border-left: 1.5px solid #e3e8f0;
+  border-bottom: none;
+  border-top: none;
+  padding: 11px 7px 8px 7px;
+  line-height: 1.2;
+  font-size: 1.05em;
+  letter-spacing: .13px;
+  box-sizing: border-box;
+}
+
+.qdoc-table th:first-child {
+  border-left: 1.5px solid #e3e8f0;
+}
+
+.qdoc-table th:last-child {
+  border-right: 1.5px solid #e3e8f0;
 }
 
 .qdoc-th-en {
   display: block;
-  font-size: 0.78em;
-  color: #b0b0b0;
+  font-size: 0.76em;
+  color: #a8b2c3;
   font-weight: 400;
   margin-top: 2px;
   letter-spacing: .11px;
 }
 
-/* Data rows */
 .qdoc-table td {
   background: #fff;
-  border: none;
-  border-bottom: 1px solid #f2f2f2;
-  padding: 7px 7px;
+  border-right: 1.5px solid #f0f1f4;
+  border-left: 1.5px solid #f0f1f4;
+  border-bottom: none;
+  border-top: none;
+  padding: 8px 7px;
   word-break: break-word;
   font-size: 1em;
   font-family: inherit;
+  transition: background 0.2s;
+  box-sizing: border-box;
 }
 
-/* ช่องรายการยาวเป็นพิเศษ */
+.qdoc-table td:first-child {
+  border-left: 1.5px solid #f0f1f4;
+  text-align: center;
+}
+
+.qdoc-table td:last-child {
+  border-right: 1.5px solid #f0f1f4;
+}
+
+.qdoc-table tr:hover td {
+  background: #f8fafc;
+}
+
 .qdoc-td-desc {
   text-align: left;
   max-width: 340px;
@@ -283,13 +317,12 @@ b {
 .qdoc-details {
   font-size: .87em;
   color: #666;
-  background: #fcfcfc;
+  background: #f6fafd;
   padding: 3px 11px;
   border-radius: 3px;
   margin-top: 1px;
 }
 
-/* ตัวเลขชิดขวา (เช่นราคาต่าง ๆ) */
 .qdoc-text-right {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -297,10 +330,23 @@ b {
   letter-spacing: 0.03em;
 }
 
-/* อยากได้แถวล่างสุดหนาขึ้นหน่อย */
 .qdoc-table tr:last-child td {
+  border-top: none;
   border-bottom: 2px solid #e0e6ef;
 }
+
+/* Print support: ให้ header กับแนวตั้งชัด */
+@media print {
+  .qdoc-table th {
+    background: #ededed !important;
+    color: #205085 !important;
+    /* border: 1.2px solid #444 !important; */
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+}
+
 
 /* Responsive */
 @media (max-width: 700px) {
@@ -317,28 +363,61 @@ b {
   }
 }
 
-/* --- SUMMARY --- */
 .qdoc-summary {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
+  /* ให้ block summary ไปขวาสุด */
   align-items: flex-start;
-  margin-top: 7px;
-  gap: 16px;
+  margin-top: 12px;
+  gap: 0;
 }
 
 .qdoc-summary-block {
-  min-width: 236px;
-  background: #f6fafd;
-  border-radius: 7px;
-  padding: 7px 9px;
+  width: 240px;
+  max-width: 240px;
+  min-width: 240px;
+  background: #f8fafc;
+  border-radius: 10px;
+  padding: 9px 18px 10px 18px;
   border: 1.5px solid #e5e9ef;
-  font-size: 14px;
+  box-shadow: 0 2px 10px #e8edf6a1;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  word-break: break-word;
+  white-space: normal;
+}
+
+
+.qdoc-summary-block-right {
+  margin-left: auto;
+}
+
+.qdoc-bahttext-block {
+  color: #3e4a59;
+  font-size: 0.99em;
+  margin-bottom: 6px;
+  width: 100%;
+  text-align: right;
+  font-style: italic;
+  font-weight: 400;
+}
+
+.qdoc-bahttext {
+  color: #888;
+  font-style: italic;
+  font-size: 0.96em;
+  font-weight: 500;
+  margin-left: 4px;
 }
 
 .qdoc-summary-row {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 3px;
+  width: 100%;
+  font-size: 1em;
+  margin-bottom: 2px;
 }
 
 .qdoc-net {
@@ -347,14 +426,9 @@ b {
   background: #eaffea;
   border-radius: 3px;
   padding: 2px 0;
+  margin-top: 3px;
 }
 
-.qdoc-bahttext {
-  font-style: italic;
-  color: #aaa;
-  font-size: .93em;
-  margin-top: 1.5px;
-}
 
 /* --- REMARK ---
 .qdoc-remark {
@@ -367,12 +441,14 @@ b {
 
 /* --- SIGNATURE --- */
 .qdoc-signature {
+  width: 100%;
   display: flex;
   flex-wrap: nowrap;
-  /* << ป้องกันตกบรรทัด */
   justify-content: space-evenly;
-  margin: 0px 0 0px 0;
   gap: 40px;
+  margin-top: 40px;
+  /* หรือเพิ่ม/ลดตามต้องการ */
+  margin-bottom: 15px;
 }
 
 .qdoc-sign {
@@ -432,7 +508,7 @@ b {
   align-items: flex-start;
   gap: 28px;
   /* ระยะห่างแนวนอน */
-  margin: 10px 0 10px 0;
+  margin: 60px 0 10px 0;
 }
 
 .qdoc-bank-info {
@@ -481,9 +557,12 @@ b {
 
 .qdoc-row-remark {
   width: 100%;
-  margin-top: -99px;
-  margin-bottom: 32px;
+  margin: -150px 0 100px 0;
+  /* margin-top: 10px; */
+  /* margin-bottom: 0; */
 }
+
+
 
 /* Responsive: ถ้าหน้าจอแคบ (<700px) ให้วางแนวตั้ง */
 @media (max-width: 700px) {
@@ -502,9 +581,11 @@ b {
 @media print {
   body {
     background: #fff !important;
+    position: relative;
   }
 
   .qdoc-a4-paper {
+    /* เฉพาะที่ต้อง override */
     width: 210mm !important;
     min-height: unset !important;
     max-height: unset !important;
@@ -512,12 +593,20 @@ b {
     margin: 0 auto !important;
     box-shadow: none !important;
     border-radius: 0 !important;
-    padding: 8mm 10mm 10mm 5mm !important;
-    /* top, right, bottom, left */
+    padding: 0mm 10mm 10mm 5mm !important;
+    /* จะเปลี่ยน padding ซ้ายขวาเท่านั้น */
     font-size: 13px !important;
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
+    /* display, flex, ฯลฯ ไม่จำเป็นต้องใส่ซ้ำ */
+  }
+
+  .qdoc-table thead th {
+    background: #f3f6fb !important;
+    /* สี print-friendly */
+    color: #205085 !important;
+    /* border: 1.2px solid #444 !important; */
+    /* เส้น header print เข้มขึ้น */
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   @page {

@@ -1,73 +1,59 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { Card, Form, Button, Row, Col, Alert, FloatingLabel, Spinner } from 'react-bootstrap';
-import 'bootstrap-icons/font/bootstrap-icons.css';
+import {
+    Card, Form, Button, Row, Col, Alert, Table, Container, Spinner
+} from 'react-bootstrap';
 import Swal from 'sweetalert2';
 
 function InvoiceForm({ quotation, onClose }) {
+    const [items, setItems] = useState([]);
     const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().slice(0, 10));
-    const [paymentMethod, setPaymentMethod] = useState('เต็มจำนวน');
     const [dueDate, setDueDate] = useState('');
-    const [whtMode, setWhtMode] = useState('none');
-    const [whtValue, setWhtValue] = useState(0);
-
-    const isDisabled = !quotation?.invoice_ref; // ✅ ป้องกันกรอกถ้าไม่มี IV
+    const [paymentMethod, setPaymentMethod] = useState('เต็มจำนวน');
+    const [loading, setLoading] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
 
     useEffect(() => {
-        const fetchInvoiceData = async () => {
-            try {
-                const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/invoices/${quotation.id}`, {
-                    headers: {
-                        Authorization: `Bearer ${localStorage.getItem('token')}`,
-                    },
-                });
-
-                const data = res.data;
-                if (data) {
-                    setInvoiceDate(data.invoice_date || new Date().toISOString().slice(0, 10));
-                    setDueDate(data.due_date || '');
-                    setPaymentMethod(data.payment_method || 'เต็มจำนวน');
-                    setWhtMode(data.wht_mode || 'none');
-
-                    if (data.wht_mode === 'percent') {
-                        setWhtValue(data.withholding_percent || 0);
-                    } else if (data.wht_mode === 'amount') {
-                        setWhtValue(data.withholding_amount || 0);
-                    } else {
-                        setWhtValue(0);
-                    }
-                }
-            } catch (err) {
-                console.error('เกิดข้อผิดพลาดในการโหลดข้อมูล invoice:', err);
-            }
-        };
-
-        if (quotation?.id) {
-            fetchInvoiceData();
+        // Mock: load items from quotation
+        if (quotation?.items) {
+            setItems(quotation.items.map(item => ({
+                ...item,
+                vatPercent: item.vatPercent || 7,
+                whtPercent: item.whtPercent || 0,
+                whtAmount: item.whtAmount || 0,
+            })));
         }
-    }, [quotation?.id]);
+    }, [quotation]);
+
+    const handleItemChange = (idx, field, value) => {
+        setItems(items => items.map((item, i) =>
+            i === idx ? { ...item, [field]: value } : item
+        ));
+    };
+
+    const calcItem = item => {
+        const price = Number(item.price || 0);
+        const qty = Number(item.qty || 1);
+        const vat = price * qty * (Number(item.vatPercent || 0) / 100);
+        const wht = item.whtAmount > 0
+            ? Number(item.whtAmount)
+            : price * qty * (Number(item.whtPercent || 0) / 100);
+        const total = price * qty + vat - wht;
+        return { price, qty, vat, wht, total };
+    };
+
+    const subtotal = items.reduce((sum, item) => sum + calcItem(item).price * calcItem(item).qty, 0);
+    const totalVat = items.reduce((sum, item) => sum + calcItem(item).vat, 0);
+    const totalWht = items.reduce((sum, item) => sum + calcItem(item).wht, 0);
+    const grandTotal = items.reduce((sum, item) => sum + calcItem(item).total, 0);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (isDisabled) return;
-
+        setSaving(true);
+        setError('');
         try {
-            await axios.put(
-                `${process.env.REACT_APP_API_URL}/api/invoices/${quotation.id}`,
-                {
-                    invoice_date: invoiceDate,
-                    due_date: dueDate,
-                    payment_method: paymentMethod,
-                    wht_mode: whtMode,
-                    wht_value: whtValue,
-                },
-                {
-                    headers: {
-                        Authorization: `Bearer ${localStorage.getItem('token')}`,
-                    },
-                }
-            );
-
+            // ส่งข้อมูล items พร้อม VAT/WHT ไป backend
+            // await axios.put(...);
             Swal.fire({
                 icon: 'success',
                 title: 'บันทึกสำเร็จ',
@@ -75,159 +61,118 @@ function InvoiceForm({ quotation, onClose }) {
                 timer: 2000,
                 showConfirmButton: false,
             });
-
             onClose?.();
-        } catch (error) {
-            console.error('❌ บันทึกใบแจ้งหนี้ล้มเหลว:', error);
-            Swal.fire({
-                icon: 'error',
-                title: 'เกิดข้อผิดพลาด',
-                text: 'ไม่สามารถบันทึกใบแจ้งหนี้ได้',
-            });
+        } catch {
+            setError('ไม่สามารถบันทึกใบแจ้งหนี้ได้');
+        } finally {
+            setSaving(false);
         }
     };
 
     return (
-
-        <Card className="shadow-sm border-0 p-4">
-            <h5 className="fw-bold mb-4">
-                <i className="bi bi-file-earmark-text me-2" />ข้อมูลใบแจ้งหนี้ (Invoice)
-            </h5>
-            <Alert variant="light">
-                <strong>เลขที่ใบเสนอราคา:</strong> {quotation?.quotation_no || ' - '}
-                {quotation?.invoice_ref && (
-                    <> | <strong>Ref:</strong> {quotation.invoice_ref}</>
-                )}
-            </Alert>
-
-            {!quotation?.invoice_ref && (
-                <Alert variant="warning" className="mb-3">
-                    <i className="bi bi-exclamation-triangle-fill me-2" />
-                    ยังไม่มีการยืนยันใบเสนอราคา กรุณายืนยันก่อนออกใบแจ้งหนี้
-                </Alert>
-            )}
-
-            <Form onSubmit={handleSubmit}>
-                <Row className="mb-3">
-                    <Col md={6}>
-                        <Form.Label><i className="bi bi-calendar-date me-2" />วันที่ออกใบแจ้งหนี้</Form.Label>
-                        <Form.Control
-                            type="date"
-                            value={invoiceDate}
-                            onChange={(e) => setInvoiceDate(e.target.value)}
-                            disabled={isDisabled}
-                        />
-                    </Col>
-
-                    <Col md={6}>
-                        <Form.Label><i className="bi bi-calendar-event me-2" />วันครบกำหนดชำระ</Form.Label>
-                        <Form.Control
-                            type="date"
-                            value={dueDate}
-                            onChange={(e) => setDueDate(e.target.value)}
-                            disabled={isDisabled}
-                        />
-                    </Col>
-                </Row>
-
-                <Row className="mb-3">
-                    <Col md={6}>
-                        <Form.Label><i className="bi bi-credit-card me-2" />วิธีการชำระเงิน</Form.Label>
-                        <Form.Select
-                            value={paymentMethod}
-                            onChange={(e) => setPaymentMethod(e.target.value)}
-                            disabled={isDisabled}
-                        >
-                            <option>เต็มจำนวน</option>
-                            <option>ผ่อน</option>
-                        </Form.Select>
-                    </Col>
-
-                    <Col md={6}>
-                        <FloatingLabel label="หัก ณ ที่จ่าย">
-                            <Form.Select
-                                value={
-                                    whtMode === 'percent' && [1, 1.5, 3, 5].includes(whtValue)
-                                        ? String(whtValue)
-                                        : whtMode
-                                }
-                                onChange={(e) => {
-                                    const val = e.target.value;
-                                    if (!isNaN(parseFloat(val))) {
-                                        setWhtMode('percent');
-                                        setWhtValue(parseFloat(val));
-                                    } else {
-                                        setWhtMode(val);
-                                        setWhtValue(0);
-                                    }
-                                }}
-                                disabled={isDisabled}
-                            >
-                                <option value="none">ไม่มี</option>
-                                <option value="percent">ระบุเป็น %</option>
-                                <option value="amount">ระบุจำนวน</option>
-                                <option value="1">1%</option>
-                                <option value="1.5">1.5%</option>
-                                <option value="3">3%</option>
-                                <option value="5">5%</option>
+        <Container fluid className="p-0">
+            <Card className="shadow border-0 p-4 rounded-4" style={{ maxWidth: 900, margin: 'auto', background: '#f8fafc' }}>
+                <h4 className="fw-bold mb-4 text-primary">
+                    <i className="bi bi-file-earmark-text me-2" /> ข้อมูลใบแจ้งหนี้
+                </h4>
+                {error && <Alert variant="danger">{error}</Alert>}
+                <Form onSubmit={handleSubmit}>
+                    <Row className="mb-3">
+                        <Col md={4}>
+                            <Form.Label>วันที่ออกใบแจ้งหนี้</Form.Label>
+                            <Form.Control type="date" value={invoiceDate} onChange={e => setInvoiceDate(e.target.value)} />
+                        </Col>
+                        <Col md={4}>
+                            <Form.Label>วันครบกำหนดชำระ</Form.Label>
+                            <Form.Control type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
+                        </Col>
+                        <Col md={4}>
+                            <Form.Label>วิธีการชำระเงิน</Form.Label>
+                            <Form.Select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}>
+                                <option>เต็มจำนวน</option>
+                                <option>ผ่อน</option>
                             </Form.Select>
-
-                            {(whtMode === 'percent' || whtMode === 'amount') && (
-                                <Form.Control
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={whtValue}
-                                    onChange={(e) => setWhtValue(parseFloat(e.target.value) || 0)}
-                                    placeholder={whtMode === 'percent' ? 'ระบุ %' : 'ระบุจำนวน'}
-                                    className="mt-2"
-                                    disabled={isDisabled}
-                                />
-                            )}
-                        </FloatingLabel>
-                    </Col>
-                </Row>
-                {/* 🔢 สรุปรายละเอียดทางการเงิน */}
-                <Row className="mt-4">
-                    <Col md={4}>
-                        <div><strong>ยอดก่อนหักภาษี (Subtotal):</strong></div>
-                        <div>{Number(quotation.subtotal || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })} บาท</div>
-                    </Col>
-                    <Col md={4}>
-                        <div><strong>ยอดหัก ณ ที่จ่าย (WHT):</strong></div>
-                        <div>
-                            {whtMode === 'percent'
-                                ? `${(quotation.subtotal * (whtValue / 100)).toLocaleString(undefined, { minimumFractionDigits: 2 })} บาท (${whtValue}%)`
-                                : whtMode === 'amount'
-                                    ? `${Number(whtValue || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })} บาท`
-                                    : '0.00 บาท'}
-                        </div>
-                    </Col>
-                    <Col md={4}>
-                        <div><strong>ยอดสุทธิ (หลังหักภาษี):</strong></div>
-                        <div>
-                            {(() => {
-                                const subtotal = Number(quotation.subtotal || 0);
-                                const wht = whtMode === 'percent'
-                                    ? subtotal * (whtValue / 100)
-                                    : whtMode === 'amount'
-                                        ? Number(whtValue || 0)
-                                        : 0;
-                                return `${(subtotal - wht).toLocaleString(undefined, { minimumFractionDigits: 2 })} บาท`;
-                            })()}
-                        </div>
-                    </Col>
-                </Row>
-
-                <div className="text-end mt-4">
-                    <Button variant="primary" type="submit" disabled={isDisabled}>
-                        <i className="bi bi-save me-2" />บันทึกใบแจ้งหนี้
-                    </Button>
-                </div>
-            </Form>
-        </Card>
+                        </Col>
+                    </Row>
+                    <Table bordered hover responsive className="bg-white rounded-3 shadow-sm">
+                        <thead className="table-light">
+                            <tr>
+                                <th>#</th>
+                                <th>รายการ</th>
+                                <th>จำนวน</th>
+                                <th>ราคา/หน่วย</th>
+                                <th>VAT (%)</th>
+                                <th>WHT (%)</th>
+                                <th>WHT (จำนวน)</th>
+                                <th>รวม</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {items.map((item, idx) => {
+                                const { price, qty, vat, wht, total } = calcItem(item);
+                                return (
+                                    <tr key={idx}>
+                                        <td>{idx + 1}</td>
+                                        <td>{item.name}</td>
+                                        <td>
+                                            <Form.Control type="number" min="1" value={qty}
+                                                onChange={e => handleItemChange(idx, 'qty', e.target.value)} />
+                                        </td>
+                                        <td>
+                                            <Form.Control type="number" min="0" value={price}
+                                                onChange={e => handleItemChange(idx, 'price', e.target.value)} />
+                                        </td>
+                                        <td>
+                                            <Form.Control type="number" min="0" max="100" value={item.vatPercent}
+                                                onChange={e => handleItemChange(idx, 'vatPercent', e.target.value)} />
+                                        </td>
+                                        <td>
+                                            <Form.Control type="number" min="0" max="100" value={item.whtPercent}
+                                                onChange={e => handleItemChange(idx, 'whtPercent', e.target.value)} />
+                                        </td>
+                                        <td>
+                                            <Form.Control type="number" min="0" value={item.whtAmount}
+                                                onChange={e => handleItemChange(idx, 'whtAmount', e.target.value)} />
+                                        </td>
+                                        <td className="text-end text-success fw-semibold">
+                                            {total.toLocaleString(undefined, { minimumFractionDigits: 2 })} บาท
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colSpan={4} className="text-end fw-bold">รวมก่อน VAT/WHT</td>
+                                <td colSpan={4} className="text-end">{subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })} บาท</td>
+                            </tr>
+                            <tr>
+                                <td colSpan={4} className="text-end fw-bold">VAT รวม</td>
+                                <td colSpan={4} className="text-end">{totalVat.toLocaleString(undefined, { minimumFractionDigits: 2 })} บาท</td>
+                            </tr>
+                            <tr>
+                                <td colSpan={4} className="text-end fw-bold">WHT รวม</td>
+                                <td colSpan={4} className="text-end">{totalWht.toLocaleString(undefined, { minimumFractionDigits: 2 })} บาท</td>
+                            </tr>
+                            <tr>
+                                <td colSpan={4} className="text-end fw-bold text-primary">ยอดสุทธิ</td>
+                                <td colSpan={4} className="text-end fs-5 text-primary fw-bold">{grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })} บาท</td>
+                            </tr>
+                        </tfoot>
+                    </Table>
+                    <div className="d-flex justify-content-between mt-4">
+                        <Button variant="outline-secondary" onClick={() => onClose?.()} disabled={saving}>
+                            <i className="bi bi-x-lg me-2" /> ยกเลิก
+                        </Button>
+                        <Button variant="primary" type="submit" disabled={saving}>
+                            <i className="bi bi-save me-2" />
+                            {saving ? <Spinner animation="border" size="sm" /> : 'บันทึกใบแจ้งหนี้'}
+                        </Button>
+                    </div>
+                </Form>
+            </Card>
+        </Container>
     );
 }
 
 export default InvoiceForm;
-

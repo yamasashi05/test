@@ -35,6 +35,10 @@ import InvoicePage from './pages/sales/InvoicePage';
 // import CustomerPage from './pages/sales/CustomerPage';
 import ReceiptPage from './pages/sales/RecieptPage';
 import QuotationPaperPage from './pages/sales/QuotationPaperPage';
+import InvoicePaperPage from './pages/sales/InvoicePaperPage';
+import ReceiptPaperPage from './pages/sales/ReceiptPaperPage';
+import CreditNotePage from './pages/sales/CreditNotePage';
+import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
 
 function App() {
   const token = localStorage.getItem('token');
@@ -139,8 +143,24 @@ function App() {
           element={token ? <ReceiptPage /> : <Navigate to="/login" />}
         />
         <Route
+          path="/:companyId/sales/credit-notes"
+          element={token ? <CreditNotePage /> : <Navigate to="/login" />}
+        />
+        <Route
           path="/quotation/:id/print"
           element={<QuotationPaperPage />}
+        />
+        <Route
+          path="/invoice/:id/print"
+          element={<InvoicePaperPage />}
+        />
+        <Route
+          path="/receipt/:id/print"
+          element={<ReceiptPaperPage />}
+        />
+        <Route
+          path="/credit-note/:id/print"
+          element={<CreditNotePaperPage />}
         />
         {/* <Route
           path="/:id/sales/invoices"

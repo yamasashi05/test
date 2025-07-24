@@ -33,6 +33,7 @@ function QuotationPage() {
   const [showModal, setShowModal] = useState(false);
   const [editData, setEditData] = useState(null);
   const team_id = user?.team_id || '';
+  const [company, setCompany] = useState({});
 
   useEffect(() => {
     if (!token) {
@@ -53,6 +54,18 @@ function QuotationPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!companyId) return;
+    axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(res => {
+        console.log("Fetched company", res.data);
+        setCompany(res.data || {});
+      })
+      .catch(() => setCompany({}));
+  }, [companyId, token]);
+  
   useEffect(() => {
     const fetchUser = async () => {
       try {
@@ -183,8 +196,9 @@ function QuotationPage() {
   const displayed = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
 
   return (
-    <Container fluid className="mt-4">
+    <>
       <NavbarWithSidebar />
+    <Container fluid className="mt-4">
       <Row className="mb-3">
         <QuotationChart team_id={team_id} company_id={companyId} />
         <Col><Form.Control type="text" placeholder="ค้นหาลูกค้า" value={search} onChange={(e) => setSearch(e.target.value)} /></Col>
@@ -279,10 +293,13 @@ function QuotationPage() {
           quotationData={editData}
           companyId={companyId}
           teamId={user?.team_id}
+          company={company}
         />
+
       </motion.div>
 
     </Container>
+    </>
   );
 }
 
