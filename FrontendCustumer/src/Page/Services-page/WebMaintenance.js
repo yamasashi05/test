@@ -256,7 +256,7 @@ function WebsiteServices() {
                         <li className="mb-2">
                           ดูแลระบบหลังบ้าน: อัปเดตซอฟต์แวร์, ปลั๊กอิน, และธีม เพื่อประสิทธิภาพและความปลอดภัยสูงสุด
                         </li>
-                        <li className="mb-0">
+                        <li className="mb-2">
                           สำรองข้อมูล: ทำการสำรองข้อมูลเว็บไซต์เป็นประจำ เพื่อป้องกันเหตุไม่คาดฝัน
                         </li>
                         <li className="mb-0">
@@ -307,10 +307,10 @@ function WebsiteServices() {
                         <li className="mb-2">
                           SEO (Search Engine Optimization): ปรับปรุงโครงสร้างและเนื้อหาเว็บไซต์ให้ติดอันดับที่ดีขึ้นบน Google Search เพื่อให้ลูกค้าค้นหาคุณเจอได้ง่ายขึ้น
                         </li>
-                        <li className="mb-0">
+                        <li className="mb-2">
                           Google Ads: บริหารจัดการแคมเปญโฆษณาบน Google เพื่อเข้าถึงลูกค้าที่กำลังมองหาสินค้าหรือบริการของคุณอย่างตรงจุด
                         </li>
-                        <li className="mb-0">
+                        <li className="mb-2">
                           การตลาดบนโซเชียลมีเดีย (Social Media Marketing): สร้างและบริหารจัดการคอนเทนต์บน Facebook, Instagram, LINE เพื่อสร้างการรับรู้และสื่อสารกับลูกค้า
                         </li>
                         <li className="mb-0">

@@ -17,7 +17,7 @@ function OurServicesSection() {
         rating: 3.5,
         duration: "12h 56m",
         lectures: 15,
-        image: 'https://cms.kapook.com/uploads/tag/24/ID_23614_58e766e34db67.jpg',
+        image: 'business-law.webp',
         color: "#FF9500",
         link: "/services/business-law"
       },
@@ -28,7 +28,7 @@ function OurServicesSection() {
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://moneyhub.in.th/wp-content/uploads/2015/06/shutterstock_117803314-300x201.jpg',
+        image: 'tax-law.webp',
         color: "#007AFF",
         link: "/services/tax-law"
       },
@@ -39,7 +39,7 @@ function OurServicesSection() {
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://lawtst.com/wp-content/uploads/2022/11/t011-1024x576.jpg',
+        image: 'litigation.webp',
         color: "#007AFF",
         link: "/services/litigation"
       },
@@ -50,7 +50,7 @@ function OurServicesSection() {
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://cdn.pixabay.com/photo/2016/11/19/20/55/apples-1841132_640.jpg',
+        image: 'other-law.webp',
         color: "#007AFF",
         link: "/services/other-law"
       },
@@ -61,7 +61,7 @@ function OurServicesSection() {
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://www.arac.co.th/asset/images/imageStock/myImages/5660/Transfer-Pricing-%E0%B8%84%E0%B8%B7%E0%B8%AD%E0%B8%AD%E0%B8%B0%E0%B9%84%E0%B8%A3-%E0%B8%98%E0%B8%B8%E0%B8%A3%E0%B8%81%E0%B8%B4%E0%B8%88%E0%B8%88%E0%B8%B0%E0%B8%97%E0%B8%B3%E0%B8%AD%E0%B8%A2%E0%B9%88%E0%B8%B2%E0%B8%87%E0%B9%84%E0%B8%A3-%E0%B9%80%E0%B8%A1%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%96%E0%B8%B9%E0%B8%81%E0%B8%95%E0%B8%A3%E0%B8%A7%E0%B8%88%E0%B8%AA%E0%B8%AD%E0%B8%9A_423772.png',
+        image: 'transfer-pricing.webp',
         color: "#007AFF",
         link: "/services/transfer-pricing"
       }
@@ -73,7 +73,7 @@ function OurServicesSection() {
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://www.scb.co.th/content/media/personal-banking/stories-tips/testament/testament1.jpg',
+        image: 'testament.webp',
         color: "#007AFF",
         link: "/services/testament"
       }
@@ -85,7 +85,7 @@ function OurServicesSection() {
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://www.lawyers.in.th/wp-content/uploads/2015/05/IMG_7852-0.jpg',
+        image: 'civil-litigation.webp',
         color: "#007AFF",
         link: "/services/civil-litigation"
       }
@@ -97,7 +97,7 @@ function OurServicesSection() {
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://www.scb.co.th/content/media/personal-banking/stories-tips/divorce/divorce2.jpg',
+        image: 'divorce.webp',
         color: "#007AFF",
         link: "/services/divorce"
       }
@@ -110,7 +110,7 @@ function OurServicesSection() {
         rating: 4.0,
         duration: "18h 56m",
         lectures: 99,
-        image: 'https://hisp.com/wp-content/uploads/%E0%B8%A3%E0%B8%B1%E0%B8%9A%E0%B8%97%E0%B8%B3%E0%B8%9A%E0%B8%B1%E0%B8%8D%E0%B8%8A%E0%B8%B5.jpg',
+        image: 'accounting.webp',
         color: "#00D4FF",
         link: "/services/accounting"
       },
@@ -121,7 +121,7 @@ function OurServicesSection() {
         rating: 4.8,
         duration: "15h 20m",
         lectures: 45,
-        image: 'https://static.thairath.co.th/media/dFQROr7oWzulq5FZUECsSLQIE7CpFBvR7pgu8wlZnxTb8bJlz31kKcn4xFRUlj5iQXQ.jpg',
+        image: 'payroll.webp',
         color: "#F7DF1E",
         link: "/services/payroll"
       }
@@ -134,7 +134,7 @@ function OurServicesSection() {
         rating: 4.5,
         duration: "9h 56m",
         lectures: 65,
-        image: "https://www.house-acc.com/images/3audit_r2_c2.jpg",
+        image: "statement-audit.webp",
         color: "#FF3B30",
         link: "/services/statement-audit"
       },
@@ -145,7 +145,7 @@ function OurServicesSection() {
         rating: 4.7,
         duration: "22h 15m",
         lectures: 78,
-        image: "https://www.batcbkk.com/wp-content/uploads/2021/02/img-1200x800-1jpg.jpg",
+        image: "statement-review.webp",
         color: "#31A8FF",
         link: "/services/statement-review"
       }
@@ -157,7 +157,7 @@ function OurServicesSection() {
         rating: 4.7,
         duration: "22h 15m",
         lectures: 78,
-        image: "https://monolith.law/th/wp-content/uploads/sites/35/2024/03/acquisition-basic-procedure-i.jpg",
+        image: "due-diligence.webp",
         color: "",
         link: "/services/due-diligence"
       }
@@ -169,7 +169,7 @@ function OurServicesSection() {
         rating: 4.7,
         duration: "22h 15m",
         lectures: 78,
-        image: "https://t3.ftcdn.net/jpg/12/56/48/50/360_F_1256485098_ruk1aDq90fEVwZNYuXpwrdk0NYA8xDlG.jpg",
+        image: "special-audit.webp",
         color: "",
         link: "/services/special-audit"
       }
@@ -181,7 +181,7 @@ function OurServicesSection() {
         rating: 4.7,
         duration: "22h 15m",
         lectures: 78,
-        image: "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhj7wIwomnGlGr-f6U3BFCFPdIuIkMKoFUvXH752cre9nHl3HpEZsxEbtppehEUnzJQFry5oxapnQMPKidYdLmpyVbcGUum2E8k3S9WhgAsAm14oI7hThQeFvUYqUuRGoD_ndeiQ4AoKqk/w640-h428/1498837.jpg",
+        image: "accounting-advisory.webp",
         color: "",
         link: "/services/accounting-advisory"
       }
@@ -194,7 +194,7 @@ function OurServicesSection() {
         rating: 4.5,
         duration: "5h 56m",
         lectures: 32,
-        image: "https://www.amauditgroup.com/images/2020/05/08/screen-shot-2563-05-08-at-12.33.56.png",
+        image: "internal-audit.webp",
         color: "#FF6B6B",
         link: "/services/internal-audit"
       },
@@ -205,7 +205,7 @@ function OurServicesSection() {
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "ipo.webp",
         color: "#4ECDC4",
         link: "/services/ipo"
       }
@@ -217,7 +217,7 @@ function OurServicesSection() {
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "cac.webp",
         color: "#4ECDC4",
         link: "/services/cac"
       }
@@ -229,7 +229,7 @@ function OurServicesSection() {
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "qar.webp",
         color: "#4ECDC4",
         link: "/services/qar"
       }
@@ -241,7 +241,7 @@ function OurServicesSection() {
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "it-audit.webp",
         color: "#4ECDC4",
         link: "/services/it-audit"
       }
@@ -253,7 +253,7 @@ function OurServicesSection() {
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "system-development.webp",
         color: "#4ECDC4",
         link: "/services/system-development"
       }
@@ -265,7 +265,7 @@ function OurServicesSection() {
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "business-development.webp",
         color: "#4ECDC4",
         link: "/services/business-development"
       }
@@ -277,7 +277,7 @@ function OurServicesSection() {
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://t3.ftcdn.net/jpg/12/56/48/50/360_F_1256485098_ruk1aDq90fEVwZNYuXpwrdk0NYA8xDlG.jpg",
+        image: "special-audit.webp",
         color: "#4ECDC4",
         link: "/services/special-investigation"
       }
@@ -289,7 +289,7 @@ function OurServicesSection() {
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "esg-reporting.webp",
         color: "#4ECDC4",
         link: "/services/esg-reporting"
       }
@@ -301,7 +301,7 @@ function OurServicesSection() {
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "carbon-footprint.webp",
         color: "#4ECDC4",
         link: "/services/carbon-footprint"
       },
@@ -312,7 +312,7 @@ function OurServicesSection() {
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "due-diligence.webp",
         color: "#4ECDC4",
         link: "/services/due-diligence"
       }
@@ -324,7 +324,7 @@ function OurServicesSection() {
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "in-house.webp",
         color: "#4ECDC4",
         link: "/services/in-house"
       }
@@ -336,7 +336,7 @@ function OurServicesSection() {
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "ai-governance.webp",
         color: "#4ECDC4",
         link: "/services/ai-governance"
       }
@@ -348,7 +348,7 @@ function OurServicesSection() {
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "ai-gra.webp",
         color: "#4ECDC4",
         link: "/services/ai-gra"
       }
@@ -362,7 +362,7 @@ function OurServicesSection() {
         rating: 4.6,
         duration: "25h 30m",
         lectures: 89,
-        image: "💰",
+        image: "web-service.webp",
         color: "#50E3C2",
         link: "/services/web-service"
       },
@@ -373,7 +373,7 @@ function OurServicesSection() {
         rating: 4.4,
         duration: "20h 15m",
         lectures: 67,
-        image: "🏦",
+        image: "web-hosting.webp",
         color: "#B8E986",
         link: "/services/web-hosting"
       }
@@ -385,7 +385,7 @@ function OurServicesSection() {
         rating: 4.4,
         duration: "20h 15m",
         lectures: 67,
-        image: "🏦",
+        image: "web-maintenance.webp",
         color: "#B8E986",
         link: "/services/web-maintenance"
       }
@@ -555,10 +555,12 @@ function OurServicesSection() {
                 }}
               >
                 {/* ...existing code for image/icon and content... */}
-                {course.image && course.image.startsWith('http') ? (
+                {course.image ? (
                   <div style={{
                     height: '200px',
-                    background: `url(${course.image}) center center/cover no-repeat`,
+                    background: course.image && !course.image.startsWith('http') && !course.image.startsWith('https')
+                      ? `url(${require('../../image/services/' + course.image)}) center center/cover no-repeat`
+                      : `url(${course.image}) center center/cover no-repeat`,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
