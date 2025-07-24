@@ -12,6 +12,7 @@ import ReceiptPaper from './ReceiptPaper';
 import { Link } from 'react-router-dom';
 import CreditNoteForm from './CreditNoteForm';
 import CreditNoteFormEdit from './CreditNoteFormEdit'; // เพิ่มบรรทัดนี้
+import CreditNotePaper from './CreditNotePaper';
 
 function QuotationSidebar({
   show,
@@ -21,14 +22,43 @@ function QuotationSidebar({
   companyId,
   teamId,
   company,
-  creditNoteIdToEdit
 }) {
   const [activeTab, setActiveTab] = useState(mode);
   const token = localStorage.getItem('token');
   const [activeReceiptIndex, setActiveReceiptIndex] = useState(0);
   const [receipts, setReceipts] = useState([]);
   const [receiptLoading, setReceiptLoading] = useState(false);
-  // const [creditNoteIdToEdit, setCreditNoteIdToEdit] = useState(null);
+  const [creditNoteIdToEdit, setCreditNoteIdToEdit] = useState(null);
+  const [creditNoteLoading, setCreditNoteLoading] = useState(false);
+  const [creditNoteSend, setCreditNoteSend] = useState(null);
+  const [creditNoteSendLoading, setCreditNoteSendLoading] = useState(false);
+  const [creditNoteSendError, setCreditNoteSendError] = useState('');
+
+  useEffect(() => {
+    if (activeTab === 'cn-edit' && quotationData?.id) {
+      setCreditNoteLoading(true);
+      // 1. ถ้า Quotation มี credit_note_id เลย
+      // setCreditNoteIdToEdit(quotationData.credit_note_id);
+
+      // 2. หรือค้นจาก backend ด้วย quotation_id
+      axios.get(`${process.env.REACT_APP_API_URL}/api/credit-notes`, {
+        params: { quotation_id: quotationData.id },
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => {
+          if (Array.isArray(res.data) && res.data.length > 0) {
+            setCreditNoteIdToEdit(res.data[0].id); // ใช้ใบลดหนี้ล่าสุด (หรือเลือกจาก list)
+          } else {
+            setCreditNoteIdToEdit(null);
+          }
+        })
+        .catch(() => setCreditNoteIdToEdit(null))
+        .finally(() => setCreditNoteLoading(false));
+    } else {
+      setCreditNoteIdToEdit(null);
+      setCreditNoteLoading(false);
+    }
+  }, [activeTab, quotationData, token]);
 
   // Keep tab when show/mode change
   useEffect(() => {
@@ -54,8 +84,42 @@ function QuotationSidebar({
         })
         .finally(() => setReceiptLoading(false));
     }
-    
+
   }, [activeTab, quotationData, token]);
+
+  useEffect(() => {
+    if (activeTab === 'cn-send' && quotationData?.id) {
+      setCreditNoteSendLoading(true);
+      setCreditNoteSendError('');
+      axios.get(`${process.env.REACT_APP_API_URL}/api/credit-notes`, {
+        params: { quotation_id: quotationData.id },
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(res => {
+          if (Array.isArray(res.data) && res.data.length > 0) {
+            // กรณีมีใบลดหนี้ (เอาใบแรก หรือเลือกตามต้องการ)
+            return axios.get(`${process.env.REACT_APP_API_URL}/api/credit-notes/${res.data[0].id}`, {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+          } else {
+            throw new Error('ไม่พบใบลดหนี้สำหรับใบแจ้งหนี้นี้');
+          }
+        })
+        .then(res2 => {
+          setCreditNoteSend(res2.data);
+        })
+        .catch(err => {
+          setCreditNoteSend(null);
+          setCreditNoteSendError(err?.response?.data?.error || err.message || 'เกิดข้อผิดพลาด');
+        })
+        .finally(() => setCreditNoteSendLoading(false));
+    } else {
+      setCreditNoteSend(null);
+      setCreditNoteSendError('');
+      setCreditNoteSendLoading(false);
+    }
+  }, [activeTab, quotationData, token]);
+
 
   // reset index ถ้าเกิน (กรณีลบใบเสร็จ)
   useEffect(() => {
@@ -370,17 +434,27 @@ function QuotationSidebar({
             case 'cn-create':
               return <CreditNoteForm quotation={quotationData} company={company} onClose={onHide} teamId={teamId} />;
             case 'cn-edit':
+              if (creditNoteLoading) {
+                return (
+                  <div className="d-flex align-items-center gap-2 text-primary mb-3">
+                    <Spinner animation="border" size="sm" />
+                    <span>กำลังโหลดข้อมูลใบลดหนี้...</span>
+                  </div>
+                );
+              }
+              if (!creditNoteIdToEdit) {
+                return (
+                  <div className="text-muted">
+                    ไม่พบใบลดหนี้ที่เกี่ยวข้องกับใบแจ้งหนี้นี้
+                  </div>
+                );
+              }
               return (
                 <CreditNoteFormEdit
-                  creditNoteId={creditNoteIdToEdit}  // <== ส่ง id ที่ต้องการ edit
+                  creditNoteId={creditNoteIdToEdit}
+                  quotation={quotationData}
                   company={company}
-                  teamId={teamId}
                   onClose={onHide}
-                  afterSave={() => {
-                    // callback หลัง save/edit สำเร็จ (เช่น refresh list)
-                    if (onHide) onHide();
-                    // ถ้ามี fetchCreditNotes หรือ refresh data ให้เรียกที่นี่ได้ด้วย
-                  }}
                 />
               );
 
@@ -388,11 +462,42 @@ function QuotationSidebar({
 
 
 
+
             case 'cn-send':
+              if (creditNoteSendLoading) {
+                return (
+                  <div className="d-flex align-items-center gap-2 text-primary mb-3">
+                    <Spinner animation="border" size="sm" />
+                    <span>กำลังโหลดข้อมูลใบลดหนี้...</span>
+                  </div>
+                );
+              }
+              if (creditNoteSendError) {
+                return <div className="text-danger">{creditNoteSendError}</div>;
+              }
+              if (!creditNoteSend) {
+                return <div className="text-muted">ไม่พบใบลดหนี้ที่เกี่ยวข้องกับใบแจ้งหนี้นี้</div>;
+              }
               return (
                 <div className="p-3 bg-white rounded shadow-sm">
                   <div className="mb-3 fw-bold">แสดง/พิมพ์ใบลดหนี้</div>
-                  {/* <CreditNotePaper ...props /> */}
+                  <div className="mb-3 text-end">
+                    <Link to={`/credit-note/${creditNoteSend.id}/print`} target="_blank">
+                      <Button variant="outline-primary" size="sm">
+                        <i className="bi bi-printer me-1"></i> Print
+                      </Button>
+                    </Link>
+                  </div>
+                  {/* CreditNotePaper หรือสรุป */}
+                  <div className="shadow-sm rounded p-3 bg-white">
+                    <CreditNotePaper
+                      creditNote={creditNoteSend}
+                      quotation={quotationData || {}} // หรือดึง quotation ใหม่ก็ได้
+                      items={creditNoteSend?.items || []}
+                      company={company || {}}
+                      mode="sidebar"
+                    />
+                  </div>
                 </div>
               );
 

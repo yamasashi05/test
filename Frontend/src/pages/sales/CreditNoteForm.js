@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-    Form, Button, FloatingLabel, Row, Col, Card, Nav, Badge,
-    OverlayTrigger, Tooltip, Spinner, Alert, Table
+    Form, Button, Row, Col, Card, Spinner, Alert, Table
 } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import axios from 'axios';
@@ -10,32 +9,31 @@ import Select from 'react-select';
 function CreditNoteForm({ quotation, company, teamId, onClose }) {
     const token = localStorage.getItem('token');
     const [form, setForm] = useState({
-        credit_note_no: '',
         credit_note_date: new Date().toISOString().slice(0, 10),
         reason: '',
         note: '',
-        iv_id: quotation?.id || '',      // รหัส invoice เริ่มต้น (ถ้ามี)
-        iv_ref: quotation?.invoice_ref || '', // เลขที่ใบแจ้งหนี้ (invoice_ref)
+        iv_id: quotation?.id || '',
+        iv_ref: quotation?.invoice_ref || '',
     });
 
-    const [allIVs, setAllIVs] = useState([]);   // รายการ IV (quotation ที่เป็นใบแจ้งหนี้)
-    const [items, setItems] = useState([]);     // สินค้าใน IV
+    const [allIVs, setAllIVs] = useState([]);
+    const [items, setItems] = useState([]);
     const [loadingItems, setLoadingItems] = useState(false);
     const [saving, setSaving] = useState(false);
 
-    // 1. โหลดรายชื่อ IV (เฉพาะบริษัทนี้)
+    // โหลด IV (ใบแจ้งหนี้) ทั้งหมด
     useEffect(() => {
         async function fetchIVs() {
             try {
                 const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations`, {
                     params: {
                         company_id: company?.id,
-                        team_id: teamId || quotation?.team_id,    // ✅ ต้องมี team_id ด้วย!
+                        team_id: teamId || quotation?.team_id,
                         is_invoice: 1
                     },
                     headers: { Authorization: `Bearer ${token}` }
                 });
-                setAllIVs(res.data?.data || []); // แก้ตาม structure backend (ถ้า res.data มี .data)
+                setAllIVs(res.data?.data || []);
             } catch (err) {
                 setAllIVs([]);
                 console.error('❌ ดึงรายชื่อ IV ไม่สำเร็จ', err);
@@ -44,7 +42,7 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
         if (company?.id && (teamId || quotation?.team_id)) fetchIVs();
     }, [company, teamId, quotation, token]);
 
-    // 2. โหลดรายละเอียด IV และ items เมื่อเลือก
+    // เมื่อเลือก IV แล้วโหลดรายละเอียดสินค้า
     useEffect(() => {
         async function fetchIVDetail() {
             if (!form.iv_id) return;
@@ -53,13 +51,10 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
                 const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${form.iv_id}`, {
                     headers: { Authorization: `Bearer ${token}` }
                 });
-                // set iv_ref อัตโนมัติ
                 setForm(f => ({
                     ...f,
                     iv_ref: res.data.invoice_ref,
-                    credit_note_no: `CN-${res.data.invoice_ref || ''}` // ตัวอย่าง auto gen
                 }));
-                // set items
                 setItems(
                     (res.data.items || []).map(it => ({
                         ...it,
@@ -76,17 +71,15 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
             }
         }
         if (form.iv_id) fetchIVDetail();
-        // eslint-disable-next-line
     }, [form.iv_id, token]);
 
-    // ถ้าเปิดฟอร์มพร้อมกับ quotationData, preload
+    // preload ถ้ามี quotation มาเป็น props
     useEffect(() => {
         if (quotation?.id && (!form.iv_id || form.iv_id !== quotation.id)) {
             setForm(f => ({
                 ...f,
                 iv_id: quotation.id,
                 iv_ref: quotation.invoice_ref,
-                credit_note_no: `CN-${quotation.invoice_ref || ''}-${new Date().getFullYear()}`
             }));
             setItems(
                 (quotation.items || []).map(it => ({
@@ -97,16 +90,15 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
                 }))
             );
         }
-        // eslint-disable-next-line
     }, [quotation]);
 
-    // handle เปลี่ยนค่าในฟอร์ม
+    // handle change ในฟอร์ม
     const handleFormChange = (e) => {
         const { name, value } = e.target;
         setForm(f => ({ ...f, [name]: value }));
     };
 
-    // handle เปลี่ยนจำนวนสินค้า/ราคา/คำอธิบายในรายการ
+    // handle แก้ไขสินค้า
     const handleItemChange = (idx, field, value) => {
         setItems(arr =>
             arr.map((item, i) =>
@@ -120,22 +112,20 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
         (sum, it) => sum + (Number(it.cn_quantity || 0) * Number(it.cn_unit_price || 0)),
         0
     );
-    // VAT
     const vat_percent = quotation?.vat_percent || 0;
     const vat_amount = vat_percent ? amount * (Number(vat_percent) / 100) : 0;
 
-    // handle submit
+    // บันทึกข้อมูล
     const handleSubmit = async (e) => {
         e.preventDefault();
-        // if (!form.credit_note_no || amount <= 0) {
-        //     Swal.fire('กรุณากรอกเลขที่ใบลดหนี้ และจำนวนคืนมากกว่า 0', '', 'warning');
-        //     return;
-        // }
+        if (items.filter(it => Number(it.cn_quantity) > 0).length === 0) {
+            Swal.fire('กรุณาระบุจำนวนคืนอย่างน้อย 1 รายการ', '', 'warning');
+            return;
+        }
         setSaving(true);
         try {
             const payload = {
                 quotation_id: form.iv_id,
-                credit_note_no: form.credit_note_no,
                 credit_note_date: form.credit_note_date,
                 amount: amount,
                 vat_amount: vat_amount,
@@ -152,10 +142,10 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
                         remark: it.remark,
                     })),
             };
-            await axios.post(`${process.env.REACT_APP_API_URL}/api/credit-notes`, payload, {
+            const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/credit-notes`, payload, {
                 headers: { Authorization: `Bearer ${token}` }
             });
-            Swal.fire('✅ บันทึกสำเร็จ', 'สร้างใบลดหนี้เรียบร้อย', 'success');
+            Swal.fire('✅ บันทึกสำเร็จ', `เลขที่ใบลดหนี้: ${res.data.credit_note_no}`, 'success');
             if (onClose) onClose();
         } catch (err) {
             Swal.fire('❌ เกิดข้อผิดพลาด', err.response?.data?.error || err.message, 'error');
@@ -167,19 +157,14 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
     return (
         <Card className="shadow-sm border-0" style={{ maxWidth: 900, margin: '0 auto' }}>
             <Card.Header className="bg-white pb-2 pt-3 px-4 border-0">
-                <div className="d-flex justify-content-between align-items-center">
-                    <span className="fs-5 fw-bold">
-                        <i className="bi bi-journal-x me-2 text-danger" />
-                        สร้างใบลดหนี้ (Credit Note)
-                    </span>
-                    <Badge bg="light" text="dark" className="fw-normal">
-                        <i className="bi bi-hash"></i> {form.credit_note_no || 'CN-XXXX'}
-                    </Badge>
-                </div>
+                <span className="fs-5 fw-bold">
+                    <i className="bi bi-journal-x me-2 text-danger" />
+                    สร้างใบลดหนี้ (Credit Note)
+                </span>
             </Card.Header>
             <Card.Body className="px-4 pt-3 pb-2">
                 <Form onSubmit={handleSubmit}>
-                    {/* เลือก Invoice (react-select) */}
+                    {/* เลือก Invoice */}
                     <Row>
                         <Col md={8}>
                             <Form.Group className="mb-3">
@@ -254,23 +239,6 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
                         <Col md={6}>
                             <Form.Group className="mb-3">
                                 <Form.Label>
-                                    <i className="bi bi-journal-x me-1" />
-                                    เลขที่ใบลดหนี้ <span className="text-danger">*</span>
-                                </Form.Label>
-                                <Form.Control
-                                    name="credit_note_no"
-                                    value={form.credit_note_no}
-                                    onChange={handleFormChange}
-                                    required
-                                    autoFocus
-                                />
-                            </Form.Group>
-                        </Col>
-                    </Row>
-                    <Row>
-                        <Col md={6}>
-                            <Form.Group className="mb-3">
-                                <Form.Label>
                                     <i className="bi bi-exclamation-circle me-1" />
                                     เหตุผลในการออกใบลดหนี้ <span className="text-danger">*</span>
                                 </Form.Label>
@@ -285,7 +253,9 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
                                 />
                             </Form.Group>
                         </Col>
-                        <Col md={6}>
+                    </Row>
+                    <Row>
+                        <Col>
                             <Form.Group className="mb-3">
                                 <Form.Label>
                                     <i className="bi bi-chat-dots me-1" />
@@ -303,7 +273,7 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
                         </Col>
                     </Row>
 
-                    {/* Step 2: รายการสินค้า */}
+                    {/* รายการสินค้า */}
                     <div className="mb-4">
                         <h6 className="fw-bold text-primary mb-2">
                             <i className="bi bi-box-seam me-1" />
@@ -319,7 +289,7 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
                                 <tr className="align-middle bg-light">
                                     <th>#</th>
                                     <th>สินค้า/บริการ</th>
-                                    <th>จำนวนใน IV</th> {/* <== ปรับให้แก้ไขได้ */}
+                                    <th>จำนวนใน IV</th>
                                     <th>จำนวนคืน</th>
                                     <th>ราคาต่อหน่วย</th>
                                     <th>ยอดย่อย</th>
@@ -338,7 +308,7 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
                                                 placeholder="ชื่อสินค้า/บริการ"
                                             />
                                         </td>
-                                        {/* จำนวนใน IV (ปรับเป็นแก้ไขได้) */}
+                                        {/* จำนวนใน IV */}
                                         <td>
                                             <Form.Control
                                                 type="number"
