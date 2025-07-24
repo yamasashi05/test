@@ -33,6 +33,15 @@ function QuotationSidebar({
   const [creditNoteSend, setCreditNoteSend] = useState(null);
   const [creditNoteSendLoading, setCreditNoteSendLoading] = useState(false);
   const [creditNoteSendError, setCreditNoteSendError] = useState('');
+  function handleInvoiceCreated(invoice) {
+    // รีเฟรชข้อมูล, ปิด sidebar/modal
+    onHide();
+    // หรืออื่นๆ เช่น reload, toast
+  }
+
+  function handleInvoiceEdited(invoice) {
+    onHide();
+  }
 
   useEffect(() => {
     if (activeTab === 'cn-edit' && quotationData?.id) {
@@ -323,19 +332,22 @@ function QuotationSidebar({
             case 'iv-create':
               return (
                 <InvoiceFormCreate
-                  quotation={quotationData}
-                  onClose={onHide}
+                  onClose={onHide} // หรือฟังก์ชันปิด sidebar/offcanvas
+                  onSubmit={handleInvoiceCreated} // callback หลัง submit (เช่น refresh หรือปิด modal)
                   companyId={companyId}
                   teamId={teamId}
+                  // created_by_username={user?.username}
                 />
               );
             case 'iv-edit':
               return (
                 <InvoiceFormCreate
-                  quotation={quotationData}
+                  quotation={quotationData} // ข้อมูลที่จะแก้ไข (object) ถ้าแก้ไข
                   onClose={onHide}
+                  onSubmit={handleInvoiceEdited} // callback หลัง submit
                   companyId={companyId}
                   teamId={teamId}
+                  // created_by_username={user?.username}
                 />
               );
             case 'iv-send':
