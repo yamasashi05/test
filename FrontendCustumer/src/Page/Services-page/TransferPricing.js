@@ -3,6 +3,7 @@ import { Container, Row, Col, Card, ListGroup } from "react-bootstrap";
 import { FaGavel } from "react-icons/fa";
 import { motion } from "framer-motion";
 import { margin } from "@mui/system";
+import "./Services.css"; // Assuming you have a CSS file for styles
 
 function TransferPricing() {
   return (
@@ -19,7 +20,7 @@ function TransferPricing() {
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `url(https://www.rayonglaw.com/wp-content/uploads/2024/09/%E0%B8%97%E0%B8%99%E0%B8%B2%E0%B8%A2%E0%B8%84%E0%B8%A7%E0%B8%B2%E0%B8%A1%E0%B8%A3%E0%B8%B0%E0%B8%A2%E0%B8%AD%E0%B8%87-1.webp) no-repeat center center/cover`,
+          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require('../../image/services/transfer-pricing.webp')}) center center/cover no-repeat`,
         }}
       >
         <div className="hero-content">
@@ -27,14 +28,14 @@ function TransferPricing() {
             className="hero-title"
             style={{ marginTop: "80px", color: "rgba(255, 75, 75, 1)" }}
           >
-            Transfer Pricing
+            {" "}
+            บริการงาน Transfer Pricing
           </h1>
           <p
             className="hero-subtitle"
             style={{ color: "rgba(255, 255, 255, 1)" }}
           >
-            บริษัทหรือห้างหุ้นส่วนนิติบุคคลที่เข้าลักษณะความสัมพันธ์ตามที่กฎหมายกำหนด
-            จะต้องเตรียมความพร้อมเพื่อทำความเข้าใจและดำเนินการให้สอดคล้องกับหลักเกณฑ์ที่กฎหมายกำหนด
+            การกำหนดราคาที่เหมาะสมเป็นสิ่งจำเป็นเพื่อหลีกเลี่ยงปัญหาด้านภาษีและกฎหมาย
           </p>
         </div>
       </section>
@@ -156,7 +157,7 @@ function TransferPricing() {
                       className="fw-bold mb-0"
                       style={{ fontSize: 28, letterSpacing: 0.5 }}
                     >
-                      Transfer Pricing
+                      บริการงาน Transfer Pricing
                     </h2>
                   </motion.div>
                   <motion.div
@@ -181,7 +182,7 @@ function TransferPricing() {
                         paddingLeft: 16,
                       }}
                     >
-                      "สืบเนื่องจากที่มีบทบัญญัติแห่งกฎหมายตามประมวลรัษฎากรและแนวทางปฏิบัติของกรมสรรพากรเกี่ยวกับกำหนดราคาโอนระหว่างบริษัท"
+                      "จัดการธุรกรรมในกลุ่มบริษัทอย่างโปร่งใส ป้องกันความเสี่ยงด้านภาษีระหว่างประเทศ"
                     </blockquote>
                   </motion.div>
                   <motion.p
@@ -191,16 +192,7 @@ function TransferPricing() {
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
-                    สืบเนื่องจากที่มีบทบัญญัติแห่งกฎหมายตามประมวลรัษฎากรและแนวทางปฏิบัติของกรมสรรพากรเกี่ยวกับกำหนดราคาโอนระหว่างบริษัทหรือห้างหุ้นส่วนนิติบุคคลที่มีความสัมพันธ์กัน
-                    (Transfer Pricing)
-                    โดยกำหนดให้บริษัทหรือห้างหุ้นส่วนนิติบุคคลที่มีความสัมพันธ์กัน
-                    (บริษัทในเครือเดียวกัน)
-                    จัดทำรายงานเพื่อเปิดเผยข้อมูลเกี่ยวกับบริษัทหรือห้างหุ้นส่วนนิติบุคคลที่มีความสัมพันธ์กันและมูลค่ารวมของธุรกรรมระหว่างกันในแต่ละรอบระยะเวลาบัญชี
-                    ซึ่งใช้บังคับสำหรับรอบระยะเวลาบัญชีปี 2562 เป็นต้นไป
-                    ด้วยเหตุนี้
-                    บริษัทหรือห้างหุ้นส่วนนิติบุคคลที่เข้าลักษณะความสัมพันธ์ตามที่กฎหมายกำหนด
-                    จะต้องเตรียมความพร้อม
-                    เพื่อทำความเข้าใจและดำเนินการให้สอดคล้องกับหลักเกณฑ์ที่กฎหมายกำหนด
+                    Transfer Pricing หรือการกำหนดราคาโอน เป็นกฎหมายที่ควบคุมการกำหนดราคาของธุรกรรมระหว่างบริษัทในเครือที่มีความสัมพันธ์กัน เพื่อป้องกันการถ่ายโอนกำไรไปยังประเทศที่มีอัตราภาษีต่ำกว่า กรมสรรพากรให้ความสำคัญกับเรื่องนี้เป็นอย่างมาก การมีเอกสารและนโยบายที่ถูกต้องจึงเป็นสิ่งจำเป็นเพื่อหลีกเลี่ยงการถูกประเมินภาษีเพิ่มเติมพร้อมเบี้ยปรับและเงินเพิ่มจำนวนมหาศาล
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
@@ -211,88 +203,160 @@ function TransferPricing() {
                     className="mb-4"
                   >
                     <h4
-                      className="fw-semibold mb-3 d-flex align-items-center"
+                      className="fw-semibold mb-4 d-flex align-items-center"
                       style={{ color: "#db3b3bff", fontSize: 20 }}
                     >
                       <span className="me-2" role="img" aria-label="service">
                         📝
                       </span>{" "}
-                      รูปแบบการให้บริการ
+                      ขอบเขตการบริการของเรา
                     </h4>
-                    <ListGroup variant="flush">
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+
+                    {/* Service Item 1 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
                       >
-                        1. ศึกษาข้อเท็จจริง ตรวจทาน
-                        และวิเคราะห์ข้อมูลของบริษัทในกลุ่มของบริษัทท่านที่มีความสัมพันธ์ระหว่างกันและข้อกำหนดของธุรกรรมระหว่างกัน
-                        ตามกฎหมายมาตรการป้องกันการกำหนดราคาโอนระหว่างบริษัทที่มีความสัมพันธ์กัน
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          1
+                        </span>
+                        การวางแผนและให้คำปรึกษา (TP Planning & Advisory)
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
                       >
-                        2.
-                        จัดทำแบบรายงานประจำปีสำหรับบริษัทหรือห้างหุ้นส่วนนิติบุคคลที่มีความสัมพันธ์กันตามมาตรา
-                        71 ทวิ แห่งประมวลรัษฎากร (Disclosure Form) ของบริษัทท่าน
-                        พร้อมยื่นแบบต่อกรมสรรพากร
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+                        <li className="mb-2">
+                          วิเคราะห์โครงสร้างธุรกิจและธุรกรรมระหว่างบริษัทในเครือ
+                        </li>
+                        <li className="mb-2">
+                          ให้คำแนะนำในการเลือกวิธีการกำหนดราคาที่เหมาะสมตามหลักสากล (Arm's Length Principle)
+                        </li>
+                        <li className="mb-0">
+                          วางแผนนโยบายการกำหนดราคาโอนให้สอดคล้องกับรูปแบบธุรกิจ
+                        </li>
+                      </ul>
+                    </div>
+
+                    {/* Service Item 2 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
                       >
-                        3.
-                        จัดทำเอกสารหรือหลักฐานแสดงข้อมูลที่จำเป็นสำหรับการวิเคราะห์ข้อกำหนดของธุรกรรมระหว่างกันของบริษัทท่าน
-                        (Local File)
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          2
+                        </span>
+                        การจัดทำเอกสาร (TP Documentation)
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
                       >
-                        4. ตรวจทาน Disclosure Form และ / หรือ Local File
-                        ที่บริษัทท่านจัดทำด้วยตนเอง
-                        พร้อมให้ความเห็นหรือข้อเสนอแนะเพิ่มเติม
-                        เพื่อให้สอดคล้องกับกฎหมายที่เกี่ยวข้องกำหนด
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+                        <p className="mb-2">
+                          จัดทำเอกสารประกอบการกำหนดราคาโอน (TP Documentation) ตามที่กฎหมายกำหนด ได้แก่ Local File, Master File และรายงาน Country-by-Country (CbC Report)
+                        </p>
+
+                      </ul>
+                    </div>
+
+                    {/* Service Item 3 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
                       >
-                        5. เข้าร่วมประชุมเพื่อนำเสนอและให้ความเห็น คำแนะนำ
-                        ตามความเหมาะสม (ถ้ามี)
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          3
+                        </span>
+                        การป้องกันความเสี่ยงและเป็นตัวแทน (TP Audit Defense)
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
                       >
-                        6. ให้คำปรึกษาแนะนำเกี่ยวกับกฎหมาย
-                        รวมทั้งแนวทางในการดำเนินงานในส่วนที่เกี่ยวข้อง
-                      </ListGroup.Item>
-                    </ListGroup>
+                        <li className="mb-2">
+                          เป็นตัวแทนในการชี้แจงและเจรจากับเจ้าหน้าที่สรรพากรในระหว่างการตรวจสอบภาษี
+                        </li>
+                        <li className="mb-0">
+                          จัดเตรียมข้อมูลและเหตุผลสนับสนุนเพื่อปกป้องนโยบายการกำหนดราคาของบริษัท
+                        </li>
+
+                      </ul>
+                    </div>
                   </motion.div>
                   <motion.div
                     initial={{ opacity: 0, x: 30 }}
@@ -303,12 +367,16 @@ function TransferPricing() {
                   >
                     <h4
                       className="fw-semibold mb-3 d-flex align-items-center"
-                      style={{ color: "#db3b3bff", fontSize: 20 }}
+                      style={{
+                        color: "#db3b3bff",
+                        fontSize: 24,
+                        marginTop: 48,
+                      }}
                     >
                       <span className="me-2" role="img" aria-label="price">
-                        💸
+                        💼
                       </span>{" "}
-                      อัตราค่าบริการ
+                      ทำไมต้องเลือกบริการกฎหมายธุรกิจจากเรา?
                     </h4>
                     <ListGroup variant="flush">
                       <ListGroup.Item
@@ -317,260 +385,21 @@ function TransferPricing() {
                           border: 0,
                           paddingLeft: 0,
                           color: "#444",
-                          marginBottom: 24,
                         }}
                       >
-                        <span className="fw-bold">
-                          ราคาขึ้นอยู่กับลักษณะโครงสร้างของธุรกิจ
-                          และรายการธุรกรรม
-                        </span>
+                        <span className="fw-bold"></span>
+                      </ListGroup.Item>
+                      <ListGroup.Item
+                        style={{
+                          background: "none",
+                          border: 0,
+                          paddingLeft: 0,
+                          color: "#444",
+                        }}
+                      >
+                        ทีมงานของเรามีความเชี่ยวชาญด้าน Transfer Pricing ทั้งในแง่ของกฎหมายไทยและมาตรฐานสากล เราสามารถให้คำแนะนำที่ปฏิบัติได้จริงและสอดคล้องกับการดำเนินธุรกิจของคุณ เพื่อสร้างเกราะป้องกันความเสี่ยงด้านภาษีและสร้างความเชื่อมั่นให้กับการทำธุรกรรมภายในกลุ่มบริษัท
                       </ListGroup.Item>
                     </ListGroup>
-
-                    <motion.div
-                      initial={{ opacity: 0, x: 30 }}
-                      whileInView={{ opacity: 1, x: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.7, delay: 0.7 }}
-                      className="mb-4"
-                    >
-                      <h4
-                        className="fw-semibold mb-3 d-flex align-items-center"
-                        style={{ color: "#db3b3bff", fontSize: 20 }}
-                      >
-                        <span className="me-2" role="img" aria-label="service">
-                          📦
-                        </span>{" "}
-                        สิ่งที่จะได้รับ
-                      </h4>
-                      <ListGroup variant="flush">
-                        <ListGroup.Item
-                          style={{
-                            background: "none",
-                            border: 0,
-                            paddingLeft: 0,
-                            color: "#444",
-                          }}
-                        >
-                          1.
-                          แบบรายงานประจำปีสำหรับบริษัทหรือห้างหุ้นส่วนนิติบุคคลที่มีความสัมพันธ์กันตามมาตรา
-                          71 ทวิ แห่งประมวลรัษฎากร (Disclosure Form)
-                        </ListGroup.Item>
-                        <ListGroup.Item
-                          style={{
-                            background: "none",
-                            border: 0,
-                            paddingLeft: 0,
-                            color: "#444",
-                          }}
-                        >
-                          2.
-                          เอกสารหรือหลักฐานแสดงข้อมูลที่จำเป็นสำหรับการวิเคราะห์ข้อกำหนดของธุรกรรมระหว่างกันของบริษัทท่าน
-                          (Local File)
-                        </ListGroup.Item>
-                        <ListGroup.Item
-                          style={{
-                            background: "none",
-                            border: 0,
-                            paddingLeft: 0,
-                            color: "#444",
-                          }}
-                        >
-                          3. รายงานผลการตรวจทาน Disclosure Form และ / หรือ Local
-                          File
-                        </ListGroup.Item>
-                      </ListGroup>
-                      {/* ตารางข้อมูลบริการ */}
-                      <div style={{ margin: "32px 0" }}>
-                        <Card
-                          style={{
-                            borderRadius: 8,
-                            border: " 1px solid #eee",
-                            overflowX: "auto",
-                            background:
-                              "linear-gradient(135deg, #fff7f7 0%, #ffeaea 100%)",
-                          }}
-                        >
-                          <Card.Body style={{ padding: 0 }}>
-                            <table
-                              className="table"
-                              style={{
-                                marginBottom: 0,
-                                fontSize: 17,
-                                borderRadius: 8,
-                                overflow: "hidden",
-                                minWidth: 320,
-                              }}
-                            >
-                              <thead>
-                                <tr
-                                  style={{
-                                    background:
-                                      "linear-gradient(90deg, #ffeaea 0%, #ffd6d6 100%)",
-                                  }}
-                                >
-                                  <th
-                                    style={{
-                                      width: "30%",
-                                      textAlign: "center",
-                                      verticalAlign: "middle",
-                                      fontWeight: 700,
-                                      color: "#db3b3b",
-                                      fontSize: 19,
-                                      padding: "18px 8px",
-                                      borderTopLeftRadius: 20,
-                                    }}
-                                  >
-                                    <span role="img" aria-label="target">
-                                      🎯
-                                    </span>{" "}
-                                    <span style={{ marginLeft: 6 }}>
-                                      บริการนี้เหมาะสำหรับ
-                                    </span>
-                                  </th>
-                                  <th
-                                    style={{
-                                      width: "35%",
-                                      textAlign: "center",
-                                      verticalAlign: "middle",
-                                      fontWeight: 700,
-                                      color: "#db3b3b",
-                                      fontSize: 19,
-                                      padding: "18px 8px",
-                                    }}
-                                  >
-                                    <span role="img" aria-label="benefit">
-                                      🌟
-                                    </span>{" "}
-                                    <span style={{ marginLeft: 6 }}>ข้อดี</span>
-                                  </th>
-                                  <th
-                                    style={{
-                                      width: "35%",
-                                      textAlign: "center",
-                                      verticalAlign: "middle",
-                                      fontWeight: 700,
-                                      color: "#db3b3b",
-                                      fontSize: 19,
-                                      padding: "18px 8px",
-                                      borderTopRightRadius: 20,
-                                    }}
-                                  >
-                                    <span role="img" aria-label="prepare">
-                                      📝
-                                    </span>{" "}
-                                    <span style={{ marginLeft: 6 }}>
-                                      สิ่งที่ลูกค้าต้องเตรียม
-                                    </span>
-                                  </th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                <tr>
-                                  <td
-                                    style={{
-                                      verticalAlign: "top",
-                                      background: "#fff",
-                                      borderBottom: "none",
-                                      borderLeft: "none",
-                                      borderRight: "none",
-                                      borderRadius: 0,
-                                      padding: "20px 16px",
-                                      fontSize: 16,
-                                      color: "#444",
-                                    }}
-                                  >
-                                    <ul
-                                      style={{
-                                        paddingLeft: 18,
-                                        marginBottom: 0,
-                                      }}
-                                    >
-                                      <li>
-                                        นิติบุคคลที่ประกอบธุรกิจในลักษณะของบริษัทในเครือ
-                                        ไม่ว่าจะเป็นบริษัทแม่ หรือเป็นบริษัทลูก
-                                      </li>
-                                      <li>
-                                        นิติบุคคลที่มีรายได้จากการประกอบกิจการหรือเนื่องจากการประกอบกิจการ
-                                        200 ล้านบาทขึ้นไป
-                                      </li>
-                                    </ul>
-                                  </td>
-                                  <td
-                                    style={{
-                                      verticalAlign: "top",
-                                      background: "#fff",
-                                      borderBottom: "none",
-                                      borderLeft: "none",
-                                      borderRight: "none",
-                                      borderRadius: 0,
-                                      padding: "20px 16px",
-                                      fontSize: 16,
-                                      color: "#444",
-                                    }}
-                                  >
-                                    <ul
-                                      style={{
-                                        paddingLeft: 18,
-                                        marginBottom: 0,
-                                      }}
-                                    >
-                                      <li>
-                                        จัดเตรียม Disclosure Form ได้ถูกต้อง
-                                      </li>
-                                      <li>
-                                        จัดเตรียม Local File
-                                        ให้สอดคล้องกับที่กฎหมายกำหนด
-                                      </li>
-                                      <li>
-                                        แบ่งเบาหน้าที่งานของฝ่ายบัญชีการเงิน
-                                        หรือพนักงานส่วนที่เกี่ยวข้องของบริษัทท่าน
-                                        เนื่องจากการจัดเตรียมเอกสารดังกล่าว
-                                        ต้องศึกษาทำความเข้าใจกฎหมาย
-                                        ตลอดทั้งวิเคราะห์ข้อมูลต่างๆ
-                                        ซึ่งอาจกระทบต่อหน้าที่งานประจำของตำแหน่งนั้นๆ
-                                      </li>
-                                    </ul>
-                                  </td>
-                                  <td
-                                    style={{
-                                      verticalAlign: "top",
-                                      background: "#fff",
-                                      borderBottom: "none",
-                                      borderLeft: "none",
-                                      borderRight: "none",
-                                      borderRadius: 0,
-                                      padding: "20px 16px",
-                                      fontSize: 16,
-                                      color: "#444",
-                                    }}
-                                  >
-                                    <ul
-                                      style={{
-                                        paddingLeft: 18,
-                                        marginBottom: 0,
-                                      }}
-                                    >
-                                      <li>
-                                        เอกสารแสดงโครงสร้างการถือหุ้นและความสัมพันธ์ของกิจการในกลุ่มเดียวกัน
-                                      </li>
-                                      <li>
-                                        ลักษณะการประกอบธุรกิจของบริษัท
-                                        กับบริษัทในเครือ
-                                      </li>
-                                      <li>
-                                        รายการธุรกรรมระหว่างกันที่เกิดขึ้นในแต่ละรอบระยะเวลาบัญชี
-                                      </li>
-                                      <li>corporate profile (ถ้ามี)</li>
-                                    </ul>
-                                  </td>
-                                </tr>
-                              </tbody>
-                            </table>
-                          </Card.Body>
-                        </Card>
-                      </div>
-                    </motion.div>
                   </motion.div>
                   <motion.div
                     initial={{ opacity: 0, x: 30 }}

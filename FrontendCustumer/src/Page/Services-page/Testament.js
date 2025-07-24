@@ -3,6 +3,7 @@ import { Container, Row, Col, Card, ListGroup } from "react-bootstrap";
 import { FaGavel } from "react-icons/fa";
 import { motion } from "framer-motion";
 import { margin } from "@mui/system";
+import "./Services.css"; // Assuming you have a CSS file for styles
 
 function Testament() {
   return (
@@ -12,13 +13,14 @@ function Testament() {
         minHeight: "100vh",
         paddingTop: 0,
         paddingBottom: 48,
+        fontFamily: "Prompt, sans-serif",
       }}
     >
       <section
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `url(https://www.rayonglaw.com/wp-content/uploads/2024/09/%E0%B8%97%E0%B8%99%E0%B8%B2%E0%B8%A2%E0%B8%84%E0%B8%A7%E0%B8%B2%E0%B8%A1%E0%B8%A3%E0%B8%B0%E0%B8%A2%E0%B8%AD%E0%B8%87-1.webp) no-repeat center center/cover`,
+          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require('../../image/services/testament.webp')}) center center/cover no-repeat`,
         }}
       >
         <div className="hero-content">
@@ -27,13 +29,13 @@ function Testament() {
             style={{ marginTop: "80px", color: "rgba(255, 75, 75, 1)" }}
           >
             {" "}
-            จัดทำพินัยกรรม
+            บริการจัดทำพินัยกรรม
           </h1>
           <p
             className="hero-subtitle"
             style={{ color: "rgba(255, 255, 255, 1)" }}
           >
-            ให้คำปรึกษาและจัดทำพินัยกรรมเพื่อการจัดการทรัพย์สินหลังความตายอย่างมีประสิทธิภาพ
+            การวางแผนมรดกและการจัดการทรัพย์สินอย่างมืออาชีพ เพื่อความมั่นคงของครอบครัวและธุรกิจ
           </p>
         </div>
       </section>
@@ -155,7 +157,7 @@ function Testament() {
                       className="fw-bold mb-0"
                       style={{ fontSize: 28, letterSpacing: 0.5 }}
                     >
-                      จัดทำพินัยกรรม
+                      บริการจัดทำพินัยกรรม
                     </h2>
                   </motion.div>
                   <motion.div
@@ -180,8 +182,7 @@ function Testament() {
                         paddingLeft: 16,
                       }}
                     >
-                      "การจัดทำพินัยกรรมเป็นเครื่องมือสำคัญในการวางแผนทรัพย์สินหลังความตาย
-                      เพื่อให้แน่ใจว่าทรัพย์สินของคุณจะถูกจัดการตามความประสงค์ของคุณอย่างถูกต้องและมีประสิทธิภาพ"
+                      "วางแผนมรดกอย่างรอบคอบ ส่งต่อความปรารถนาและความห่วงใยถึงคนที่คุณรัก"
                     </blockquote>
                   </motion.div>
                   <motion.p
@@ -191,15 +192,7 @@ function Testament() {
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
-                    การจัดทำพินัยกรรมเป็นกระบวนการที่สำคัญในการวางแผนทรัพย์สินหลังความตาย
-                    เพื่อให้แน่ใจว่าทรัพย์สินของคุณจะถูกจัดการตามความประสงค์ของคุณอย่างถูกต้องและมีประสิทธิภาพ
-                    ทีมงานของเรามีความเชี่ยวชาญในการให้คำปรึกษาและจัดทำพินัยกรรมที่เหมาะสมกับความต้องการและสถานการณ์ของแต่ละบุคคล
-                    เราให้บริการที่ครอบคลุมตั้งแต่การให้คำปรึกษาเบื้องต้นเกี่ยวกับกฎหมายพินัยกรรม
-                    การจัดทำพินัยกรรมที่ถูกต้องตามกฎหมาย
-                    ไปจนถึงการให้คำแนะนำในการจัดการทรัพย์สินหลังความตาย
-                    ทีมงานของเรามีประสบการณ์ในการจัดทำพินัยกรรมที่ซับซ้อนและมีความละเอียดอ่อน
-                    เราเข้าใจถึงความสำคัญของการวางแผนทรัพย์สินและมุ่งมั่นที่จะให้บริการที่ดีที่สุดเพื่อให้คุณมั่นใจว่าทรัพย์สินของคุณจะถูกจัดการตามความประสงค์ของคุณอย่างถูกต้อง
-                    และมีประสิทธิภาพ
+                    การทำพินัยกรรมไม่ใช่เรื่องของความตาย แต่เป็นเรื่องของการวางแผนและการแสดงความรับผิดชอบ เพื่อให้ทรัพย์สินที่คุณหามาทั้งชีวิตได้ถูกจัดสรรและส่งต่อไปยังบุคคลที่คุณต้องการอย่างแท้จริง การมีพินัยกรรมที่ถูกต้องตามกฎหมายจะช่วยป้องกันความขัดแย้งที่อาจเกิดขึ้นในหมู่ทายาท และทำให้เจตนารมณ์สุดท้ายของคุณได้รับการปฏิบัติตามอย่างสมบูรณ์
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
@@ -210,92 +203,197 @@ function Testament() {
                     className="mb-4"
                   >
                     <h4
-                      className="fw-semibold mb-3 d-flex align-items-center"
+                      className="fw-semibold mb-4 d-flex align-items-center"
                       style={{ color: "#db3b3bff", fontSize: 20 }}
                     >
                       <span className="me-2" role="img" aria-label="service">
                         📝
                       </span>{" "}
-                      รูปแบบการให้บริการ
+                      ขอบเขตการบริการของเรา
                     </h4>
-                    <ListGroup variant="flush">
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
-                      >
-                        1.
-                        ดำเนินการตรวจสอบรวบรวมข้อเท็จจริงและเอกสารที่เกี่ยวข้อง
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
-                      >
-                        2. ดำเนินการไปพบท่านเพื่อเข้าร่วมประชุมและให้คำปรึกษา
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
-                      >
-                        3.
-                        ดำเนินการจัดทำพินัยกรรมและบันทึกข้อตกลงการถือครองและแบ่งทรัพย์สิน
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
-                      >
-                        4. ดำเนินการไปพบท่านเพื่อเข้าร่วมประชุมลงนามทำพินัยกรรม,
-                        บันทึกข้อตกลง และร่วมลงนามเป็นพยาน
-                      </ListGroup.Item>
-                    </ListGroup>
-                  </motion.div>
 
-                  <motion.div
-                    initial={{ opacity: 0, x: 30 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.7, delay: 0 }}
-                    className="mb-4"
-                  >
-                    <h4
-                      className="fw-semibold mb-3 d-flex align-items-center"
-                      style={{ color: "#db3b3bff", fontSize: 20 }}
+                    {/* Service Item 1 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
                     >
-                      <span className="me-2" role="img" aria-label="price">
-                        👤
-                      </span>{" "}
-                      บริการนี้เหมาะสำหรับ
-                    </h4>
-                    <ListGroup variant="flush">
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
                       >
-                        <span>
-                          1.
-                          บุคคลธรรมดาที่มีทรัพย์สินและต้องการจัดสรรให้เป็นไปตามวัตถุประสงค์ของเจ้าของทรัพย์สิน
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          1
                         </span>
-                      </ListGroup.Item>
-                    </ListGroup>
+                        ให้คำปรึกษาการวางแผนมรดก
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
+                      >
+
+                        <p className="mb-0">
+                          รับฟังความต้องการของคุณ และให้คำแนะนำเกี่ยวกับรูปแบบของพินัยกรรมและการแบ่งทรัพย์สินที่เหมาะสมและรัดกุมที่สุด
+                        </p>
+                      </ul>
+                    </div>
+
+                    {/* Service Item 2 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
+                      >
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          2
+                        </span>
+                        ยกร่างพินัยกรรม
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
+                      >
+                        <p className="mb-0">
+                          จัดทำพินัยกรรมที่มีผลสมบูรณ์ตามกฎหมาย ใช้ถ้อยคำที่ชัดเจน ไม่ก่อให้เกิดปัญหาการตีความในอนาคต
+                        </p>
+                      </ul>
+                    </div>
+
+                    {/* Service Item 3 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
+                      >
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          3
+                        </span>
+                        ให้คำแนะนำเรื่องผู้จัดการมรดก
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
+                      >
+                        <p className="mb-0">
+                          ให้คำปรึกษาในการแต่งตั้งผู้จัดการมรดกที่ไว้วางใจได้ เพื่อทำหน้าที่รวบรวมและแบ่งปันทรัพย์สินตามพินัยกรรม
+                        </p>
+
+                      </ul>
+                    </div>
+
+                    {/* Service Item 3 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
+                      >
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          4
+                        </span>
+                        ดำเนินการให้ถูกต้องตามแบบของกฎหมาย
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
+                      >
+                        <p className="mb-0">
+                          ดูแลขั้นตอนการลงนามและพยานให้ครบถ้วนสมบูรณ์ตามที่กฎหมายกำหนด
+                        </p>
+
+                      </ul>
+                    </div>
                   </motion.div>
                   <motion.div
                     initial={{ opacity: 0, x: 30 }}
@@ -306,12 +404,16 @@ function Testament() {
                   >
                     <h4
                       className="fw-semibold mb-3 d-flex align-items-center"
-                      style={{ color: "#db3b3bff", fontSize: 20 }}
+                      style={{
+                        color: "#db3b3bff",
+                        fontSize: 24,
+                        marginTop: 48,
+                      }}
                     >
                       <span className="me-2" role="img" aria-label="price">
-                        ✅
+                        💼
                       </span>{" "}
-                      ข้อดี
+                      ทำไมต้องเลือกบริการกฎหมายธุรกิจจากเรา?
                     </h4>
                     <ListGroup variant="flush">
                       <ListGroup.Item
@@ -322,7 +424,7 @@ function Testament() {
                           color: "#444",
                         }}
                       >
-                        <span>1. สะดวกและง่ายสำหรับการจัดการมรดก</span>
+                        <span className="fw-bold"></span>
                       </ListGroup.Item>
                       <ListGroup.Item
                         style={{
@@ -332,104 +434,7 @@ function Testament() {
                           color: "#444",
                         }}
                       >
-                        <span>2. ลดข้อขัดแย้งในครอบครัว</span>
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
-                      >
-                        <span>
-                          3. สามารถระบุให้กับบุตรหรือภรรยานอกกฎหมายได้
-                        </span>
-                      </ListGroup.Item>
-                    </ListGroup>
-                  </motion.div>
-                  <motion.div
-                    initial={{ opacity: 0, x: 30 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.7, delay: 0 }}
-                    className="mb-4"
-                  >
-                    <h4
-                      className="fw-semibold mb-3 d-flex align-items-center"
-                      style={{ color: "#db3b3bff", fontSize: 20 }}
-                    >
-                      <span className="me-2" role="img" aria-label="price">
-                        📦
-                      </span>{" "}
-                      สิ่งที่ลูกค้าต้องเตรียม
-                    </h4>
-                    <ListGroup variant="flush">
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
-                      >
-                        <span>
-                          1. รายละเอียดเกี่ยวกับทรัพย์สิน สินสมรส หนี้สิน
-                        </span>
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
-                      >
-                        <span>
-                          2. ข้อเท็จจริงที่เกิดขึ้นประกอบเอกสารหลักฐาน
-                        </span>
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
-                      >
-                        <span>3. วัตถุประสงค์ที่แท้จริง</span>
-                      </ListGroup.Item>
-                    </ListGroup>
-                  </motion.div>
-                  <motion.div
-                    initial={{ opacity: 0, x: 30 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.7, delay: 0 }}
-                    className="mb-4"
-                  >
-                    <h4
-                      className="fw-semibold mb-3 d-flex align-items-center"
-                      style={{ color: "#db3b3bff", fontSize: 20 }}
-                    >
-                      <span className="me-2" role="img" aria-label="price">
-                        💸
-                      </span>{" "}
-                      อัตราค่าบริการ
-                    </h4>
-                    <ListGroup variant="flush">
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
-                      >
-                        <span className="fw-bold">
-                          ขึ้นอยู่กับการประมาณการชั่วโมงการทำงาน
-                          โดยคิดจากชั่วโมงการทำงานจริงไม่รวมกับค่าใช้จ่ายเพื่อดำเนินการ
-                        </span>
+                        เราเข้าใจดีว่านี่เป็นเรื่องส่วนตัวและละเอียดอ่อน เราจึงให้บริการด้วยความใส่ใจ เป็นความลับ และแม่นยำในทุกรายละเอียดทางกฎหมาย เพื่อให้คุณมั่นใจได้ว่าพินัยกรรมของคุณจะสะท้อนความตั้งใจที่แท้จริงและมีผลบังคับใช้ได้โดยสมบูรณ์
                       </ListGroup.Item>
                     </ListGroup>
                   </motion.div>
