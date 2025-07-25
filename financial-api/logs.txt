@@ -25909,3 +25909,9 @@
 24/7/2568 18:04:53 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/quotations/146" 304 23.924 ms
 24/7/2568 18:04:53 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/chart-of-accounts" 304 5.848 ms
 24/7/2568 18:04:53 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/chart-of-accounts" 304 4.159 ms
+24/7/2568 18:12:18 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/sme_company" 304 202.010 ms
+24/7/2568 18:12:18 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/sme_company/1" 304 299.734 ms
+24/7/2568 18:12:18 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/me" 304 320.196 ms
+24/7/2568 18:12:18 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/me" 304 4.403 ms
+24/7/2568 18:12:19 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/quotations/summary?team_id=13&company_id=1" 304 37.392 ms
+24/7/2568 18:12:19 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/quotations?team_id=13&company_id=1&limit=100" 304 46.666 ms
