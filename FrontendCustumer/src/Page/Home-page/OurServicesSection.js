@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 
-function MostPopularCourses() {
+
+function OurServicesSection() {
   const [activeTab, setActiveTab] = useState('ด้านกฎหมาย');
   const [tabAnimating, setTabAnimating] = useState(false);
   const timeoutRef = useRef(null);
@@ -11,396 +12,385 @@ function MostPopularCourses() {
     'ด้านกฎหมาย': [
       {
         title: "งานกฎหมายธุรกิจ",
-        description: "บริการด้านกฎหมายสำหรับธุรกิจ",
+        description: "ปูเส้นทางสู่ความสำเร็จให้ธุรกิจของคุณ ด้วยรากฐานทางกฎหมายที่มั่นคง",
         level: "All level",
         rating: 3.5,
         duration: "12h 56m",
         lectures: 15,
-        image: 'https://cms.kapook.com/uploads/tag/24/ID_23614_58e766e34db67.jpg',
+        image: 'business-law.webp',
         color: "#FF9500",
         link: "/services/business-law"
       },
       {
         title: "งานกฎหมายภาษีอากร",
-        description: "ให้คำปรึกษากฎหมายภาษีอากร",
+        description: "บริหารจัดการภาษีอย่างมีประสิทธิภาพ เพื่อผลประโยชน์สูงสุดขององค์กร",
         level: "Beginner",
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://moneyhub.in.th/wp-content/uploads/2015/06/shutterstock_117803314-300x201.jpg',
+        image: 'tax-law.webp',
         color: "#007AFF",
         link: "/services/tax-law"
       },
       {
         title: "งานอรรถคดีและบังคับคดี",
-        description: "ให้คำปรึกษากฎหมายอรรถคดีและบังคับคดี",
+        description: "ปกป้องสิทธิ์และผลประโยชน์ของคุณอย่างเต็มที่ในทุกขั้นตอนของกระบวนการยุติธรรม",
         level: "Beginner",
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://lawtst.com/wp-content/uploads/2022/11/t011-1024x576.jpg',
+        image: 'litigation.webp',
         color: "#007AFF",
         link: "/services/litigation"
       },
       {
         title: "งานกฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล",
-        description: "ให้คำปรึกษากฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล",
+        description: "ก้าวทันโลกธุรกิจและการใช้ชีวิตในยุคดิจิทัล ด้วยบริการกฎหมายที่ครอบคลุม",
         level: "Beginner",
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/MercadodeSanJuandeDios.jpg/330px-MercadodeSanJuandeDios.jpg',
+        image: 'other-law.webp',
         color: "#007AFF",
         link: "/services/other-law"
       },
       {
         title: "งาน Transfer Pricing",
-        description: "บริการจัดทำรายงาน Transfer Pricing",
+        description: "จัดการธุรกรรมในกลุ่มบริษัทอย่างโปร่งใส ป้องกันความเสี่ยงด้านภาษีระหว่างประเทศ",
         level: "Beginner",
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://cdn.prod.website-files.com/6417e237f49583201f18b9ba/642b42c2d2416a68bae9be01_transfer1920x1200.jpg',
+        image: 'transfer-pricing.webp',
         color: "#007AFF",
         link: "/services/transfer-pricing"
       }
       ,
       {
         title: "บริการจัดทำพินัยกรรม",
-        description: "บริการจัดเตรียมความพร้อมเกี่ยวกับทรัพย์สินเพื่อแสดงเจตนาว่าจะจัดการกับทรัพย์สินอย่างไร",
+        description: "วางแผนมรดกอย่างรอบคอบ ส่งต่อความปรารถนาและความห่วงใยถึงคนที่คุณรัก",
         level: "Beginner",
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://www.scb.co.th/content/media/personal-banking/stories-tips/testament/testament1.jpg',
+        image: 'testament.webp',
         color: "#007AFF",
         link: "/services/testament"
       }
       ,
       {
-        title: "บริการด้านอรรถคดี",
+        title: "บริการด้านอรรถคดี (ต่อสู้ในชั้นศาล) คดีแพ่งสามัญ",
         description: "บริการด้านอรรถคดี(ต่อสู้ในชั้นศาล) คดีแพ่งสามัญ",
         level: "Beginner",
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://www.scb.co.th/content/media/personal-banking/stories-tips/testament/testament1.jpg',
+        image: 'civil-litigation.webp',
         color: "#007AFF",
-        link: "/services/testament"
+        link: "/services/civil-litigation"
       }
       ,
       {
         title: "บริการทำสัญญาหย่า",
-        description: "บริการทำสัญญาหย่าโดยความยินยอม ฟ้องหย่า และการจัดการทรัพย์สิน",
+        description: "ก้าวสู่บทใหม่ของชีวิตอย่างราบรื่นและเป็นธรรมที่สุด",
         level: "Beginner",
         rating: 4.5,
         duration: "18h 30m",
         lectures: 24,
-        image: 'https://backside.legardy.com/uploads/_0a14c077ec.png',
+        image: 'divorce.webp',
         color: "#007AFF",
-        link: "/services/testament"
+        link: "/services/divorce"
       }
     ],
     'จัดทำบัญชีและเงินเดือน': [
       {
         title: "บริการจัดทำบัญชี",
-        description: "บริการจัดทำบัญชีครบวงจรสำหรับธุรกิจทุกประเภท",
+        description: "เปลี่ยนเรื่องบัญชีที่ซับซ้อนให้เป็นเรื่องง่าย เพื่อให้คุณมีเวลาโฟกัสกับการเติบโตของธุรกิจ",
         level: "Beginner",
         rating: 4.0,
         duration: "18h 56m",
         lectures: 99,
-        image: 'https://hisp.com/wp-content/uploads/%E0%B8%A3%E0%B8%B1%E0%B8%9A%E0%B8%97%E0%B8%B3%E0%B8%9A%E0%B8%B1%E0%B8%8D%E0%B8%8A%E0%B8%B5.jpg',
+        image: 'accounting.webp',
         color: "#00D4FF",
-        link: "/services/accounting-payroll"
+        link: "/services/accounting"
       },
       {
         title: "บริการจัดทำเงินเดือน",
-        description: "บริการจัดทำเงินเดือนสำหรับธุรกิจทุกประเภท",
+        description: "บริหารจัดการเงินเดือนและบุคลากรอย่างมืออาชีพ ถูกต้อง แม่นยำ และเป็นความลับ",
         level: "Beginner",
         rating: 4.8,
         duration: "15h 20m",
         lectures: 45,
-        image: 'https://static.thairath.co.th/media/dFQROr7oWzulq5FZUECsSLQIE7CpFBvR7pgu8wlZnxTb8bJlz31kKcn4xFRUlj5iQXQ.jpg',
+        image: 'payroll.webp',
         color: "#F7DF1E",
-        link: "/services/js-fundamentals"
+        link: "/services/payroll"
       }
     ],
     'ตรวจสอบบัญชี': [
       {
         title: "บริการตรวจสอบงบการเงิน",
-        description: "บริการตรวจสอบงบการเงินสำหรับธุรกิจทุกประเภท",
+        description: "สร้างความเชื่อมั่นสูงสุดให้แก่ผู้มีส่วนได้เสีย ด้วยการรับรองงบการเงินจากผู้สอบบัญชีรับอนุญาต",
         level: "Beginner",
         rating: 4.5,
         duration: "9h 56m",
         lectures: 65,
-        image: "https://www.house-acc.com/images/3audit_r2_c2.jpg",
+        image: "statement-audit.webp",
         color: "#FF3B30",
-        link: "/services/audit"
+        link: "/services/statement-audit"
       },
       {
         title: "บริการสอบทานงบการเงิน",
-        description: "บริการสอบทานงบการเงินสำหรับธุรกิจทุกประเภท",
+        description: "เพิ่มความน่าเชื่อถือให้ข้อมูลงบการเงินระหว่างกาล ด้วยบริการสอบทานอย่างมืออาชีพ",
         level: "All level",
         rating: 4.7,
         duration: "22h 15m",
         lectures: 78,
-        image: "https://www.batcbkk.com/wp-content/uploads/2021/02/img-1200x800-1jpg.jpg",
+        image: "statement-review.webp",
         color: "#31A8FF",
-        link: "/services/photoshop"
+        link: "/services/statement-review"
       }
       ,
       {
         title: "บริการตรวจสอบการซื้อกิจการ",
-        description: "บริการตรวจสอบการซื้อกิจการสำหรับธุรกิจทุกประเภท",
+        description: "ตัดสินใจทางธุรกิจครั้งสำคัญอย่างรอบคอบ ด้วยข้อมูลเชิงลึกที่ตรวจสอบแล้ว",
         level: "All level",
         rating: 4.7,
         duration: "22h 15m",
         lectures: 78,
-        image: "https://monolith.law/th/wp-content/uploads/sites/35/2024/03/acquisition-basic-procedure-i.jpg",
+        image: "due-diligence.webp",
         color: "",
-        link: "/services/photoshop"
+        link: "/services/due-diligence"
       }
       ,
       {
         title: "บริการตรวจสอบพิเศษ",
-        description: "บริการตรวจสอบพิเศษสำหรับธุรกิจทุกประเภท",
+        description: "ตัดสินใจทางธุรกิจครั้งสำคัญอย่างรอบคอบ ด้วยข้อมูลเชิงลึกที่ตรวจสอบแล้ว",
         level: "All level",
         rating: 4.7,
         duration: "22h 15m",
         lectures: 78,
-        image: "https://files.ricethailand.go.th/files/13/images/slide/files-rice-1705997088643.jpg",
+        image: "special-audit.webp",
         color: "",
-        link: "/services/photoshop"
+        link: "/services/special-audit"
       }
       ,
       {
         title: "บริการที่ปรึกษาบัญชี และ บริการที่เกี่ยวเนื่อง",
-        description: "บริการที่ปรึกษาบัญชี และ บริการที่เกี่ยวเนื่องสำหรับธุรกิจทุกประเภท",
+        description: "นำทางความท้าทายด้านบัญชีและการเงิน ด้วยคำแนะนำจากผู้เชี่ยวชาญ",
         level: "All level",
         rating: 4.7,
         duration: "22h 15m",
         lectures: 78,
-        image: "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhj7wIwomnGlGr-f6U3BFCFPdIuIkMKoFUvXH752cre9nHl3HpEZsxEbtppehEUnzJQFry5oxapnQMPKidYdLmpyVbcGUum2E8k3S9WhgAsAm14oI7hThQeFvUYqUuRGoD_ndeiQ4AoKqk/w640-h428/1498837.jpg",
+        image: "accounting-advisory.webp",
         color: "",
-        link: "/services/photoshop"
+        link: "/services/accounting-advisory"
       }
     ],
     'ตรวจสอบภายใน': [
       {
-        title: "บริการงานตรวจสอบภายใน (IA)",
-        description: "บริการงานตรวจสอบภายใน (IA) สำหรับธุรกิจทุกประเภท",
+        title: "บริการงานตรวจสอบภายใน",
+        description: "เปลี่ยนการตรวจสอบภายในให้เป็นเครื่องมือขับเคลื่อนธุรกิจและบริหารความเสี่ยงเชิงรุก",
         level: "Beginner",
         rating: 4.5,
         duration: "5h 56m",
         lectures: 32,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "internal-audit.webp",
         color: "#FF6B6B",
         link: "/services/internal-audit"
       },
       {
         title: "บริการงานประเมินระบบการควบคุมภายใน (IPO)",
-        description: "บริการงานประเมินระบบการควบคุมภายใน (IPO) สำหรับธุรกิจทุกประเภท",
+        description: "เตรียมความพร้อมสู่การเป็นบริษัทจดทะเบียน ด้วยระบบควบคุมภายในที่ได้มาตรฐาน",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "ipo.webp",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/ipo"
       }
       ,
       {
-        title: "บริการงานการสอบทานและประเมินความเชื่อมั่นในคุณภาพงานตรวจสอบภายใน (QAR)",
-        description: "บริการงานการสอบทานและประเมินความเชื่อมั่นในคุณภาพงานตรวจสอบภายใน (QAR) สำหรับธุรกิจทุกประเภท",
+        title: "บริการงานประเมินตนเองเกี่ยวกับมาตรการต่อต้านทุจริตคอร์รัปชัน",
+        description: "แสดงจุดยืนที่ชัดเจนในการต่อต้านการทุจริต และยกระดับภาพลักษณ์องค์กรสู่มาตรฐานสากล",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "cac.webp",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/cac"
       }
       ,
       {
-        title: "บริการงานประเมินระบบ IT (IT Audit)",
-        description: "บริการงานประเมินระบบ IT (IT Audit) สำหรับธุรกิจทุกประเภท",
+        title: "บริการงานการสอบทานและประเมินความเชื่อมั่นในคุณภาพงานตรวจสอบภายใน",
+        description: "ยกระดับคุณภาพและความน่าเชื่อถือของหน่วยงานตรวจสอบภายในสู่มาตรฐานสากล",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "qar.webp",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/qar"
+      }
+      ,
+      {
+        title: "บริการงานประเมินระบบ IT",
+        description: "ปกป้องสินทรัพย์ดิจิทัลและขับเคลื่อนธุรกิจด้วยระบบ IT ที่มั่นคงและปลอดภัย",
+        level: "Intermediate",
+        rating: 4.3,
+        duration: "12h 40m",
+        lectures: 56,
+        image: "it-audit.webp",
+        color: "#4ECDC4",
+        link: "/services/it-audit"
       }
       ,
       {
         title: "บริการงานพัฒนาระบบ",
-        description: "บริการงานพัฒนาระบบสำหรับธุรกิจทุกประเภท",
+        description: "วางรากฐานและพัฒนาระบบงานที่ใช่ ตอบโจทย์ธุรกิจในวันนี้และอนาคต",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "system-development.webp",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/system-development"
       }
       ,
       {
         title: "บริการงานพัฒนาธุรกิจ",
-        description: "บริการงานพัฒนาธุรกิจสำหรับธุรกิจทุกประเภท",
+        description: "ปลดล็อกศักยภาพและสร้างการเติบโตอย่างยั่งยืนให้ธุรกิจของคุณ",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "business-development.webp",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/business-development"
       }
       ,
       {
         title: "บริการงานตรวจสอบพิเศษ",
-        description: "บริการงานตรวจสอบพิเศษสำหรับธุรกิจทุกประเภท",
+        description: "ค้นหาความจริงและปกป้ององค์กรของคุณเมื่อมีสัญญาณการทุจริต",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "special-audit.webp",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/special-investigation"
       }
       ,
       {
         title: "บริการรายงาน ESG",
-        description: "บริการรายงาน ESG สำหรับธุรกิจทุกประเภท",
+        description: "สร้างความยั่งยืนให้ธุรกิจและตอบสนองความคาดหวังของนักลงทุนยุคใหม่",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "esg-reporting.webp",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
-      }
-      ,
-      {
-        title: "บริการ Due Diligence",
-        description: "บริการงานการตรวจสอบสถานะ (Due Diligence) สำหรับธุรกิจทุกประเภท",
-        level: "Intermediate",
-        rating: 4.3,
-        duration: "12h 40m",
-        lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
-        color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/esg-reporting"
       }
       ,
       {
         title: "บริการรายงาน Carbon Footprint",
-        description: "บริการรายงาน Carbon Footprint สำหรับธุรกิจทุกประเภท",
+        description: "วัดผลและบริหารจัดการการปล่อยก๊าซเรือนกระจก เพื่อก้าวสู่ธุรกิจคาร์บอนต่ำ",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "carbon-footprint.webp",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/carbon-footprint"
+      },
+      {
+        title: "บริการ Due Diligence",
+        description: "ตัดสินใจลงทุนอย่างมั่นใจ ลดความเสี่ยงที่ไม่คาดคิด ด้วยข้อมูลเชิงลึกรอบด้าน",
+        level: "Intermediate",
+        rating: 4.3,
+        duration: "12h 40m",
+        lectures: 56,
+        image: "due-diligence.webp",
+        color: "#4ECDC4",
+        link: "/services/due-diligence"
       }
       ,
       {
         title: "บริการที่ปรึกษาจัดตั้งหน่วยงานตรวจสอบภายใน",
-        description: "บริการที่ปรึกษาจัดตั้งหน่วยงานตรวจสอบภายในสำหรับธุรกิจทุกประเภท",
+        description: "สร้างหน่วยงานตรวจสอบภายในที่แข็งแกร่งและเปี่ยมประสิทธิภาพจากจุดเริ่มต้น",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "in-house.webp",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/in-house"
       }
       ,
       {
         title: "บริการการกำกับดูแลและจัดการการใช้งานเทคโนโลยีปัญญาประดิษฐ์",
-        description: "บริการการกำกับดูแลและจัดการการใช้งานเทคโนโลยีปัญญาประดิษฐ์สำหรับธุรกิจทุกประเภท",
+        description: "ควบคุมความเสี่ยงและปลดล็อกคุณค่าจาก AI ด้วยกรอบการกำกับดูแลที่รัดกุม",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "ai-governance.webp",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/ai-governance"
       }
       ,
       {
         title: "บริการประเมินความพร้อมการกำกับดูแลปัญญาประดิษฐ์",
-        description: "บริการประเมินความพร้อมการกำกับดูแลปัญญาประดิษฐ์ (QAR) สำหรับธุรกิจทุกประเภท",
+        description: "สำรวจความพร้อมและวางแผนการเดินทางสู่การกำกับดูแล AI ที่มีประสิทธิภาพ",
         level: "Intermediate",
         rating: 4.3,
         duration: "12h 40m",
         lectures: 56,
-        image: "https://www.accounting-journey.co.th/wp-content/uploads/2024/07/IA-2-1024x531.png",
+        image: "ai-gra.webp",
         color: "#4ECDC4",
-        link: "/services/digital-marketing"
+        link: "/services/ai-gra"
       }
       
     ],
     'พัฒนาเว็บไซต์และไอที': [
       {
-        title: "บริการดูแลระบบคอมพิวเตอร์และไอที (IT Maintenance Service)",
-        description: "บริการดูแลระบบคอมพิวเตอร์และไอที (IT Maintenance Service) สำหรับธุรกิจทุกประเภท",
+        title: "บริการออกแบบและพัฒนาเว็บไซต์",
+        description: "สร้างตัวตนที่โดดเด่นบนโลกออนไลน์ ด้วยเว็บไซต์ที่สะท้อนความเป็นแบรนด์ของคุณ",
         level: "Advanced",
         rating: 4.6,
         duration: "25h 30m",
         lectures: 89,
-        image: "💰",
+        image: "web-service.webp",
         color: "#50E3C2",
-        link: "/services/web-it"
+        link: "/services/web-service"
       },
       {
-        title: "บริการจัดจำหน่ายซอฟต์แวร์และอุปกรณ์คอมพิวเตอร์ (IT Merchandise)",
-        description: "บริการจัดจำหน่ายซอฟต์แวร์และอุปกรณ์คอมพิวเตอร์ (IT Merchandise) สำหรับธุรกิจทุกประเภท",
+        title: "บริการรับฝากพื้นที่เว็บไซต์และโดเมน",
+        description: "วางรากฐานให้บ้านดิจิทัลของคุณ ด้วยพื้นที่ที่มั่นคงและชื่อที่จดจำง่าย",
         level: "Intermediate",
         rating: 4.4,
         duration: "20h 15m",
         lectures: 67,
-        image: "🏦",
+        image: "web-hosting.webp",
         color: "#B8E986",
-        link: "/services/investment-banking"
+        link: "/services/web-hosting"
       }
       ,
       {
-        title: "บริการด้านเว็บไซต์",
-        description: "บริการด้านเว็บไซต์ สำหรับธุรกิจทุกประเภท",
+        title: "บริการดูแลเว็บไซต์และการตลาดออนไลน์",
+        description: "ต่อยอดเว็บไซต์ของคุณให้เป็นเครื่องมือทางการตลาดที่ทรงพลังและสร้างรายได้",
         level: "Intermediate",
         rating: 4.4,
         duration: "20h 15m",
         lectures: 67,
-        image: "🏦",
+        image: "web-maintenance.webp",
         color: "#B8E986",
-        link: "/services/investment-banking"
+        link: "/services/web-maintenance"
       }
       ,
-      {
-        title: "บริการวางระบบ Work From Home",
-        description: "บริการวางระบบ Work From Home สำหรับธุรกิจทุกประเภท",
-        level: "Intermediate",
-        rating: 4.4,
-        duration: "20h 15m",
-        lectures: 67,
-        image: "🏦",
-        color: "#B8E986",
-        link: "/services/investment-banking"
-      }
-      ,
-      {
-        title: "บริการจำหน่ายระบบป้องกันข้อมูลรั่วไหล Data Loss Prevention (DLP)",
-        description: "บริการจำหน่ายระบบป้องกันข้อมูลรั่วไหล Data Loss Prevention (DLP) สำหรับธุรกิจทุกประเภท",
-        level: "Intermediate",
-        rating: 4.4,
-        duration: "20h 15m",
-        lectures: 67,
-        image: "🏦",
-        color: "#B8E986",
-        link: "/services/investment-banking"
-      }
+      
     ]
   };
 
@@ -479,7 +469,7 @@ function MostPopularCourses() {
 
         {/* Tab Navigation */}
         <div style={{
-          background: '#deebffff',
+          background: '#ffdedeff',
           borderRadius: '16px',
           padding: '8px',
           marginBottom: '50px',
@@ -493,8 +483,8 @@ function MostPopularCourses() {
               key={category}
               onClick={() => handleTabChange(category)}
               style={{
-                background: activeTab === category ? '#007bff' : 'transparent',
-                color: activeTab === category ? '#fff' : '#0063baff',
+                background: activeTab === category ? '#ff5959ff' : 'transparent',
+                color: activeTab === category ? '#fff' : '#ba4242ff',
                 border: 'none',
                 borderRadius: '8px',
                 padding: '12px 24px',
@@ -565,10 +555,12 @@ function MostPopularCourses() {
                 }}
               >
                 {/* ...existing code for image/icon and content... */}
-                {course.image && course.image.startsWith('http') ? (
+                {course.image ? (
                   <div style={{
                     height: '200px',
-                    background: `url(${course.image}) center center/cover no-repeat`,
+                    background: course.image && !course.image.startsWith('http') && !course.image.startsWith('https')
+                      ? `url(${require('../../image/services/' + course.image)}) center center/cover no-repeat`
+                      : `url(${course.image}) center center/cover no-repeat`,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -693,4 +685,4 @@ function MostPopularCourses() {
   );
 }
 
-export default MostPopularCourses;
+export default OurServicesSection;
