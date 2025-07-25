@@ -1,6 +1,7 @@
 //inspiration : https://jobs.coxenterprises.com/en/jobs/r202562783/lead-software-engineer/
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import Form from "../Form";
 
 
 function IT() {
@@ -8,18 +9,58 @@ function IT() {
     window.scrollTo(0, 0);
   }, []);
 
+  const [showModal, setShowModal] = useState(false);
   const isMobile = window.innerWidth <= 768;
-  
+
+  // Bootstrap 5 modal backdrop fix for React
+  useEffect(() => {
+    if (showModal) {
+      document.body.classList.add('modal-open');
+      const backdrop = document.createElement('div');
+      backdrop.className = 'modal-backdrop fade show';
+      backdrop.style.zIndex = 1050;
+      backdrop.id = 'custom-bs5-backdrop';
+      document.body.appendChild(backdrop);
+    } else {
+      document.body.classList.remove('modal-open');
+      const backdrop = document.getElementById('custom-bs5-backdrop');
+      if (backdrop) document.body.removeChild(backdrop);
+    }
+    return () => {
+      document.body.classList.remove('modal-open');
+      const backdrop = document.getElementById('custom-bs5-backdrop');
+      if (backdrop) document.body.removeChild(backdrop);
+    };
+  }, [showModal]);
+
   return (
-    <div style={{
-      minHeight: '100vh',
-      background: '#f7fafd',
-      fontFamily: 'Prompt, sans-serif',
-      display: 'flex',
-      flexDirection: isMobile ? 'column' : 'row',
-      justifyContent: 'space-between',
-      alignItems: 'stretch',
-    }}>
+    <>
+      {/* Bootstrap Modal */}
+      {showModal && (
+        <div className="modal fade show" tabIndex="-1" style={{ display: 'block', background: 'rgba(0,0,0,0.3)', zIndex: 1060 }} role="dialog" aria-modal="true">
+          <div className="modal-dialog modal-lg modal-dialog-centered" role="document" style={{ maxWidth: 1500, width: '90%', height: 'auto', borderRadius: 16 }}>
+            <div className="modal-content" style={{ borderRadius: 16, minHeight: 400 }}>
+              <div className="modal-header" style={{ borderBottom: '1px solid #e0e0e0' }}>
+                <h5 className="modal-title">สมัครฝึกงาน IT Support</h5>
+                <button type="button" className="btn-close" aria-label="Close" onClick={() => setShowModal(false)}></button>
+              </div>
+              <div className="modal-body" style={{ padding: 0 }}>
+                <Form />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div style={{
+        minHeight: '100vh',
+        background: '#f7fafd',
+        fontFamily: 'Prompt, sans-serif',
+        display: 'flex',
+        flexDirection: isMobile ? 'column' : 'row',
+        justifyContent: 'space-between',
+        alignItems: 'stretch',
+      }}>
       {/* Left Section */}
       <div style={{
         flex: 1,
@@ -69,18 +110,21 @@ function IT() {
         </div>
         {/* Apply Button & Icons */}
         <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 16 : 24, marginBottom: 32, flexWrap: 'wrap' }}>
-          <button style={{
-            background: '#19b6f7',
-            color: '#fff',
-            fontSize: isMobile ? 18 : 22,
-            fontWeight: 600,
-            border: 'none',
-            borderRadius: 32,
-            padding: isMobile ? '14px 36px' : '18px 54px',
-            cursor: 'pointer',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-            letterSpacing: 1,
-          }}>สมัครเลย</button>
+          <button
+            style={{
+              background: '#19b6f7',
+              color: '#fff',
+              fontSize: isMobile ? 18 : 22,
+              fontWeight: 600,
+              border: 'none',
+              borderRadius: 32,
+              padding: isMobile ? '14px 36px' : '18px 54px',
+              cursor: 'pointer',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+              letterSpacing: 1,
+            }}
+            onClick={() => setShowModal(true)}
+          >สมัครเลย</button>
         </div>
         {/* Footer Info */}
         <div style={{ 
@@ -219,6 +263,7 @@ function IT() {
             flexDirection: 'column',
             gap: 8,
           }}>
+            <a href="/careers/data-engineering" style={{ textDecoration: 'none', color: '#222d3a' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontWeight: 600, fontSize: isMobile ? 16 : 18 }}>Data Engineer</span>
               <span style={{ fontSize: isMobile ? 22 : 26, color: '#7a8ca3' }}>☆</span>
@@ -227,6 +272,7 @@ function IT() {
               <span>📍 กรุงเทพฯ</span>
               <span>💼 จันทร์-ศุกร์</span>
             </div>
+            </a>
           </div>
           {/* Job Card 2 */}
           <div style={{
@@ -239,19 +285,22 @@ function IT() {
             flexDirection: 'column',
             gap: 8,
           }}>
+            <a href="/careers/software-developer" style={{ textDecoration: 'none', color: '#222d3a' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontWeight: 600, fontSize: isMobile ? 16 : 18 }}>Software Engineer</span>
+              <span style={{ fontWeight: 600, fontSize: isMobile ? 16 : 18 }}>Software Developer</span>
               <span style={{ fontSize: isMobile ? 22 : 26, color: '#7a8ca3' }}>☆</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: isMobile ? 13 : 16, color: '#222d3a' }}>
               <span>📍 กรุงเทพฯ</span>
               <span>💼 จันทร์-ศุกร์</span>
             </div>
+            </a>
           </div>
           
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }
 

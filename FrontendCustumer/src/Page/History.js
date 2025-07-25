@@ -209,9 +209,9 @@ function History() {
 
   // CountUp animations for intro years
   const year2517Count = useCountUp(2517, 2497, 0, introStep === 0);
-  const year2538Count = useCountUp(2538, 2511, 1500, introStep === 1);
-  const year2552Count = useCountUp(2552, 2538, 1500, introStep === 2);
-  const year2563Count = useCountUp(2563, 2538, 1500, introStep === 3);
+  const year2538Count = useCountUp(2538, 2517, 1000, introStep === 1);
+  const year2552Count = useCountUp(2552, 2538, 1000, introStep === 2);
+  const year2563Count = useCountUp(2563, 2552, 1000, introStep === 3);
 
   // Typewriter animations for each timeline element separately
   const element0TitleTypewriter = useTypewriter(timelineData[0]?.title || '', 60, introStep === 0, 800);
