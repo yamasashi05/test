@@ -7,11 +7,17 @@ function ChartOfAccounts() {
   const [accounts, setAccounts] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editingAccount, setEditingAccount] = useState(null);
-  const [formData, setFormData] = useState({ account_name: '', account_number: '' });
+  const [formData, setFormData] = useState({
+    account_code: '',
+    sub_account_code: '',
+    account_name_th: '',
+    account_name_en: ''
+  });
 
   const token = localStorage.getItem('token');
   const headers = { Authorization: `Bearer ${token}` };
 
+  // โหลดบัญชี
   const fetchAccounts = async () => {
     try {
       const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/chart-of-accounts`, { headers });
@@ -23,12 +29,39 @@ function ChartOfAccounts() {
 
   useEffect(() => {
     fetchAccounts();
+    // eslint-disable-next-line
   }, []);
 
+  // บันทึกบัญชี (ทั้งเพิ่มและแก้ไข)
   const handleSave = async () => {
+    // Validation
+    if (!formData.account_code || !formData.account_name_th) {
+      Swal.fire('กรุณากรอก "รหัสบัญชี" และ "ชื่อบัญชี (ไทย)"', '', 'warning');
+      return;
+    }
+    if (formData.account_code.length < 4) {
+      Swal.fire('รหัสบัญชีควรมีอย่างน้อย 4 หลัก', '', 'warning');
+      return;
+    }
+    // ตรวจห้ามรหัสบัญชีหลักซ้ำ (ตอนเพิ่มใหม่)
+    if (!editingAccount && accounts.some(a => a.account_code === formData.account_code && a.sub_account_code === formData.sub_account_code)) {
+      Swal.fire('รหัสบัญชีและรหัสบัญชีย่อยนี้ถูกใช้ไปแล้ว', '', 'warning');
+      return;
+    }
+    // ตรวจห้ามบัญชีย่อยซ้ำ (optional: อาจ disable ได้ถ้าจะใช้ได้มากกว่า 1)
+    if (!editingAccount && formData.sub_account_code) {
+      if (accounts.some(a => a.sub_account_code === formData.sub_account_code)) {
+        Swal.fire('รหัสบัญชีย่อยซ้ำกับบัญชีอื่น', '', 'warning');
+        return;
+      }
+    }
     try {
       if (editingAccount) {
-        await axios.put(`${process.env.REACT_APP_API_URL}/api/chart-of-accounts/${editingAccount.id}`, formData, { headers });
+        await axios.put(
+          `${process.env.REACT_APP_API_URL}/api/chart-of-accounts/${editingAccount.id}`,
+          formData,
+          { headers }
+        );
         Swal.fire('สำเร็จ', 'อัปเดตบัญชีแล้ว', 'success');
       } else {
         await axios.post(`${process.env.REACT_APP_API_URL}/api/chart-of-accounts`, formData, { headers });
@@ -36,13 +69,14 @@ function ChartOfAccounts() {
       }
       setShowModal(false);
       setEditingAccount(null);
-      setFormData({ account_name: '', account_number: '' });
+      setFormData({ account_code: '', sub_account_code: '', account_name_th: '', account_name_en: '' });
       fetchAccounts();
-    } catch {
-      Swal.fire('ผิดพลาด', 'ไม่สามารถบันทึกข้อมูลได้', 'error');
+    } catch (err) {
+      Swal.fire('ผิดพลาด', err.response?.data?.error || 'ไม่สามารถบันทึกข้อมูลได้', 'error');
     }
   };
 
+  // ลบบัญชี
   const handleDelete = async (id) => {
     const confirm = await Swal.fire({
       title: 'ลบบัญชี?',
@@ -63,23 +97,36 @@ function ChartOfAccounts() {
     }
   };
 
+  // เปิด Modal สำหรับเพิ่ม/แก้ไข
+  const openModal = (acc = null) => {
+    setShowModal(true);
+    setEditingAccount(acc);
+    setFormData(acc
+      ? {
+          account_code: acc.account_code,
+          sub_account_code: acc.sub_account_code || '',
+          account_name_th: acc.account_name_th,
+          account_name_en: acc.account_name_en || ''
+        }
+      : { account_code: '', sub_account_code: '', account_name_th: '', account_name_en: '' }
+    );
+  };
+
   return (
     <Container className="py-4">
       <h4>📘 ผังบัญชี (Chart of Accounts)</h4>
-      <Button className="mb-3" onClick={() => {
-        setShowModal(true);
-        setEditingAccount(null);
-        setFormData({ account_name: '', account_number: '' });
-      }}>
+      <Button className="mb-3" onClick={() => openModal(null)}>
         ➕ เพิ่มบัญชี
       </Button>
 
-      <Table striped bordered hover>
+      <Table striped bordered hover responsive>
         <thead>
           <tr>
             <th>#</th>
-            <th>ชื่อบัญชี</th>
-            <th>เลขบัญชี</th>
+            <th>รหัสบัญชี</th>
+            <th>รหัสบัญชีย่อย</th>
+            <th>ชื่อบัญชี (ไทย)</th>
+            <th>ชื่อบัญชี (อังกฤษ)</th>
             <th>การจัดการ</th>
           </tr>
         </thead>
@@ -87,18 +134,13 @@ function ChartOfAccounts() {
           {accounts.map((acc, idx) => (
             <tr key={acc.id}>
               <td>{idx + 1}</td>
-              <td>{acc.account_name}</td>
-              <td>{acc.account_number}</td>
+              <td>{acc.account_code}</td>
+              <td>{acc.sub_account_code || '-'}</td>
+              <td>{acc.account_name_th}</td>
+              <td>{acc.account_name_en}</td>
               <td>
                 <Button size="sm" variant="outline-primary" className="me-2"
-                  onClick={() => {
-                    setEditingAccount(acc);
-                    setFormData({
-                      account_name: acc.account_name,
-                      account_number: acc.account_number
-                    });
-                    setShowModal(true);
-                  }}>
+                  onClick={() => openModal(acc)}>
                   ✏️ แก้ไข
                 </Button>
                 <Button size="sm" variant="outline-danger" onClick={() => handleDelete(acc.id)}>🗑 ลบ</Button>
@@ -109,25 +151,44 @@ function ChartOfAccounts() {
       </Table>
 
       {/* Modal */}
-      <Modal show={showModal} onHide={() => setShowModal(false)}>
+      <Modal show={showModal} onHide={() => setShowModal(false)} centered>
         <Modal.Header closeButton>
           <Modal.Title>{editingAccount ? '✏️ แก้ไขบัญชี' : '➕ เพิ่มบัญชีใหม่'}</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <Form.Group className="mb-2">
-            <Form.Label>ชื่อบัญชี</Form.Label>
+            <Form.Label>รหัสบัญชีหลัก (account_code) <span className="text-danger">*</span></Form.Label>
             <Form.Control
               type="text"
-              value={formData.account_name}
-              onChange={(e) => setFormData({ ...formData, account_name: e.target.value })}
+              value={formData.account_code}
+              onChange={e => setFormData({ ...formData, account_code: e.target.value })}
+              disabled={!!editingAccount}
+              autoFocus
             />
           </Form.Group>
-          <Form.Group>
-            <Form.Label>เลขบัญชี</Form.Label>
+          <Form.Group className="mb-2">
+            <Form.Label>รหัสบัญชีย่อย (sub_account_code)</Form.Label>
             <Form.Control
               type="text"
-              value={formData.account_number}
-              onChange={(e) => setFormData({ ...formData, account_number: e.target.value })}
+              value={formData.sub_account_code}
+              onChange={e => setFormData({ ...formData, sub_account_code: e.target.value })}
+              maxLength={10}
+            />
+          </Form.Group>
+          <Form.Group className="mb-2">
+            <Form.Label>ชื่อบัญชี (ไทย) <span className="text-danger">*</span></Form.Label>
+            <Form.Control
+              type="text"
+              value={formData.account_name_th}
+              onChange={e => setFormData({ ...formData, account_name_th: e.target.value })}
+            />
+          </Form.Group>
+          <Form.Group className="mb-2">
+            <Form.Label>ชื่อบัญชี (อังกฤษ)</Form.Label>
+            <Form.Control
+              type="text"
+              value={formData.account_name_en}
+              onChange={e => setFormData({ ...formData, account_name_en: e.target.value })}
             />
           </Form.Group>
         </Modal.Body>
