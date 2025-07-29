@@ -6,6 +6,58 @@ import { margin } from "@mui/system";
 import "./Services.css"; // Assuming you have a CSS file for styles
 
 function CivilLitigation() {
+  // รายการบริการ
+  const services = [
+    {
+      title: "งานกฎหมายธุรกิจ",
+      desc: "ให้คำปรึกษาและดำเนินการเกี่ยวกับกฎหมายธุรกิจทุกประเภท",
+      img: require("../../image/services/business-law.webp"),
+    },
+    {
+      title: "งานกฎหมายภาษีอากร",
+      desc: "ให้คำปรึกษาและดำเนินการเกี่ยวกับกฎหมายภาษีอากรทุกประเภท",
+      img: require("../../image/services/tax-law.webp"),
+    },
+    {
+      title: "งานอรรถคดีและบังคับคดี",
+      desc: "รับดำเนินคดีและบังคับคดีในทุกขั้นตอนอย่างมืออาชีพ",
+      img: require("../../image/services/litigation.webp"),
+    },
+    {
+      title: "งานกฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล",
+      desc: "ครอบคลุมงานกฎหมายที่เกี่ยวข้องกับการค้าและบุคคลทุกประเภท",
+      img: require("../../image/services/other-law.webp"),
+    },
+    {
+      title: "งาน Transfer Pricing",
+      desc: "ให้คำปรึกษาและดำเนินการเกี่ยวกับ Transfer Pricing",
+      img: require("../../image/services/accounting-advisory.webp"),
+    },
+    {
+      title: "บริการจัดทำพินัยกรรม",
+      desc: "ให้บริการจัดทำพินัยกรรมและให้คำปรึกษาด้านกฎหมายมรดก",
+      img: require("../../image/services/testament.webp"),
+    },
+    {
+      title: "บริการด้านอรรถคดี(ต่อสู้ในชั้นศาล) คดีแพ่งสามัญ",
+      desc: "รับดำเนินคดีแพ่งสามัญและต่อสู้ในชั้นศาลอย่างมืออาชีพ",
+      img: require("../../image/services/civil-litigation.webp"),
+    },
+    {
+      title: "บริการทำสัญญาหย่าโดยความยินยอม ฟ้องหย่า และการจัดการทรัพย์สิน",
+      desc: "ให้บริการทำสัญญาหย่า ฟ้องหย่า และจัดการทรัพย์สินอย่างถูกต้องตามกฎหมาย",
+      img: require("../../image/services/divorce.webp"),
+    },
+  ];
+
+  // สุ่มเลือก 3 รายการ โดยไม่รวมบริการของหน้าปัจจุบัน
+  function getRandomServices(arr, n, excludeTitle) {
+    const filtered = arr.filter((s) => s.title !== excludeTitle);
+    const shuffled = filtered.slice().sort(() => 0.5 - Math.random());
+    return shuffled.slice(0, n);
+  }
+  const randomServices = getRandomServices(services, 3, "บริการด้านอรรถคดี(ต่อสู้ในชั้นศาล) คดีแพ่งสามัญ");
+
   return (
     <div
       style={{
@@ -20,7 +72,7 @@ function CivilLitigation() {
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require('../../image/services/civil-litigation.webp')}) center center/cover no-repeat`,
+          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require("../../image/services/civil-litigation.webp")}) center center/cover no-repeat`,
         }}
       >
         <div className="hero-content">
@@ -35,7 +87,8 @@ function CivilLitigation() {
             className="hero-subtitle"
             style={{ color: "rgba(255, 255, 255, 1)" }}
           >
-            การต่อสู้คดีแพ่งในชั้นศาลเป็นกระบวนการที่ซับซ้อนและต้องใช้ความเชี่ยวชาญเฉพาะด้าน ทีมงานของเราพร้อมที่จะให้คำปรึกษาและสนับสนุนคุณในทุกขั้นตอน
+            การต่อสู้คดีแพ่งในชั้นศาลเป็นกระบวนการที่ซับซ้อนและต้องใช้ความเชี่ยวชาญเฉพาะด้าน
+            ทีมงานของเราพร้อมที่จะให้คำปรึกษาและสนับสนุนคุณในทุกขั้นตอน
           </p>
         </div>
       </section>
@@ -182,7 +235,8 @@ function CivilLitigation() {
                         paddingLeft: 16,
                       }}
                     >
-                      "เมื่อข้อพิพาทเกิดขึ้น เราพร้อมยืนหยัดเคียงข้างคุณในทุกกระบวนการทางกฎหมาย"
+                      "เมื่อข้อพิพาทเกิดขึ้น
+                      เราพร้อมยืนหยัดเคียงข้างคุณในทุกกระบวนการทางกฎหมาย"
                     </blockquote>
                   </motion.div>
                   <motion.p
@@ -192,7 +246,14 @@ function CivilLitigation() {
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
-                    แม้ว่าเราจะมุ่งเน้นการป้องกันความเสี่ยงทางกฎหมายให้กับธุรกิจของคุณ แต่ในบางครั้ง ข้อพิพาทก็เป็นสิ่งที่หลีกเลี่ยงไม่ได้ เมื่อธุรกิจของคุณต้องเผชิญกับคดีความในชั้นศาล ทีมทนายความผู้เชี่ยวชาญด้านอรรถคดีของเราพร้อมเป็นตัวแทนของคุณ เพื่อปกป้องผลประโยชน์และสิทธิตามกฎหมายของคุณอย่างเต็มที่ ด้วยประสบการณ์และความเชี่ยวชาญในการดำเนินคดีแพ่งสามัญ เราจะช่วยคุณนำทางในกระบวนการยุติธรรมที่ซับซ้อน ตั้งแต่การเริ่มต้นไปจนถึงการได้รับความยุติธรรม
+                    แม้ว่าเราจะมุ่งเน้นการป้องกันความเสี่ยงทางกฎหมายให้กับธุรกิจของคุณ
+                    แต่ในบางครั้ง ข้อพิพาทก็เป็นสิ่งที่หลีกเลี่ยงไม่ได้
+                    เมื่อธุรกิจของคุณต้องเผชิญกับคดีความในชั้นศาล
+                    ทีมทนายความผู้เชี่ยวชาญด้านอรรถคดีของเราพร้อมเป็นตัวแทนของคุณ
+                    เพื่อปกป้องผลประโยชน์และสิทธิตามกฎหมายของคุณอย่างเต็มที่
+                    ด้วยประสบการณ์และความเชี่ยวชาญในการดำเนินคดีแพ่งสามัญ
+                    เราจะช่วยคุณนำทางในกระบวนการยุติธรรมที่ซับซ้อน
+                    ตั้งแต่การเริ่มต้นไปจนถึงการได้รับความยุติธรรม
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
@@ -252,7 +313,8 @@ function CivilLitigation() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <p className="mb-0">
-                          การเรียกร้องค่าเสียหายจากการผิดสัญญาซื้อขาย, สัญญาจ้าง, สัญญาเช่า, หรือสัญญาอื่นๆ
+                          การเรียกร้องค่าเสียหายจากการผิดสัญญาซื้อขาย,
+                          สัญญาจ้าง, สัญญาเช่า, หรือสัญญาอื่นๆ
                         </p>
                       </ul>
                     </div>
@@ -299,7 +361,6 @@ function CivilLitigation() {
                         <p className="mb-2">
                           การเรียกร้องค่าเสียหายจากความประมาทเลินเล่อหรือการกระทำที่ก่อให้เกิดความเสียหายต่อธุรกิจของคุณ
                         </p>
-
                       </ul>
                     </div>
 
@@ -343,9 +404,9 @@ function CivilLitigation() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <p className="mb-0">
-                          การฟ้องร้องบังคับชำระหนี้, การเรียกคืนทรัพย์สิน หรือการดำเนินการทางกฎหมายที่เกี่ยวข้องกับหนี้สิน
+                          การฟ้องร้องบังคับชำระหนี้, การเรียกคืนทรัพย์สิน
+                          หรือการดำเนินการทางกฎหมายที่เกี่ยวข้องกับหนี้สิน
                         </p>
-
                       </ul>
                     </div>
 
@@ -391,10 +452,8 @@ function CivilLitigation() {
                         <p className="mb-0">
                           การปกป้องสิทธิในทรัพย์สินและการแก้ไขปัญหาการรบกวนสิทธิ
                         </p>
-
                       </ul>
                     </div>
-
 
                     {/* Service Item 5 */}
                     <div
@@ -436,54 +495,11 @@ function CivilLitigation() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <p className="mb-0">
-                          รวมถึงข้อพิพาทระหว่างหุ้นส่วน, ปัญหาการร่วมทุน, หรือประเด็นอื่น ๆ ที่อาจเกิดขึ้นจากการดำเนินธุรกิจ
+                          รวมถึงข้อพิพาทระหว่างหุ้นส่วน, ปัญหาการร่วมทุน,
+                          หรือประเด็นอื่น ๆ ที่อาจเกิดขึ้นจากการดำเนินธุรกิจ
                         </p>
-
                       </ul>
                     </div>
-                  </motion.div>
-                  <motion.div
-                    initial={{ opacity: 0, x: 30 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.7, delay: 0 }}
-                    className="mb-4"
-                  >
-                    <h4
-                      className="fw-semibold mb-3 d-flex align-items-center"
-                      style={{
-                        color: "#db3b3bff",
-                        fontSize: 24,
-                        marginTop: 48,
-                      }}
-                    >
-                      <span className="me-2" role="img" aria-label="price">
-                        💼
-                      </span>{" "}
-                      ทำไมต้องเลือกบริการกฎหมายธุรกิจจากเรา?
-                    </h4>
-                    <ListGroup variant="flush">
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
-                      >
-                        <span className="fw-bold"></span>
-                      </ListGroup.Item>
-                      <ListGroup.Item
-                        style={{
-                          background: "none",
-                          border: 0,
-                          paddingLeft: 0,
-                          color: "#444",
-                        }}
-                      >
-                        เราเข้าใจดีว่าการดำเนินคดีในศาลอาจสร้างความกังวลและความท้าทายให้กับธุรกิจของคุณ ทีมทนายความของเราไม่เพียงแต่มีทักษะทางกฎหมายที่แข็งแกร่ง แต่ยังมีความมุ่งมั่นที่จะทำความเข้าใจในรายละเอียดของธุรกิจและสถานการณ์เฉพาะของคุณ เพื่อให้สามารถนำเสนอแนวทางแก้ไขปัญหาที่สร้างสรรค์ และปกป้องผลประโยชน์ของคุณได้อย่างมีประสิทธิภาพสูงสุด
-                      </ListGroup.Item>
-                    </ListGroup>
                   </motion.div>
                   <motion.div
                     initial={{ opacity: 0, x: 30 }}
@@ -510,81 +526,125 @@ function CivilLitigation() {
                       บริการอื่นๆ
                     </h4>
                     <Row xs={1} md={3} className="g-3">
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายภาษีอากร
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ให้คำปรึกษาและดำเนินการเกี่ยวกับกฎหมายภาษีอากรทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานอรรถคดีและบังคับคดี
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              รับดำเนินคดีและบังคับคดีในทุกขั้นตอนอย่างมืออาชีพ
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ครอบคลุมงานกฎหมายที่เกี่ยวข้องกับการค้าและบุคคลทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
+                      {randomServices.map((service, idx) => {
+                        // กำหนดลิงก์สำหรับแต่ละบริการ
+                        let link = "#";
+                        switch (service.title) {
+                          case "งานกฎหมายธุรกิจ":
+                            link = "/services/business-law";
+                            break;
+                          case "งานกฎหมายภาษีอากร":
+                            link = "/services/tax-law";
+                            break;
+                          case "งานอรรถคดีและบังคับคดี":
+                            link = "/services/litigation";
+                            break;
+                          case "งานกฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล":
+                            link = "/services/other-law";
+                            break;
+                          case "งาน Transfer Pricing":
+                            link = "/services/transfer-pricing";
+                            break;
+                          case "บริการจัดทำพินัยกรรม":
+                            link = "/services/testament";
+                            break;
+                          case "บริการด้านอรรถคดี(ต่อสู้ในชั้นศาล) คดีแพ่งสามัญ":
+                            link = "/services/civil-litigation";
+                            break;
+                          case "บริการทำสัญญาหย่าโดยความยินยอม ฟ้องหย่า และการจัดการทรัพย์สิน":
+                            link = "/services/divorce";
+                            break;
+                          default:
+                            link = "#";
+                        }
+                        return (
+                          <Col key={idx}>
+                            <a href={link} style={{ textDecoration: "none" }}>
+                              <Card
+                                className="h-100 shadow-sm card-hover"
+                                style={{
+                                  borderRadius: 18,
+                                  background: `linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(220,38,38,0.08) 100%), url(${service.img}) center center/cover no-repeat`,
+                                  border: "none",
+                                  minHeight: 240,
+                                  color: "#fff",
+                                  position: "relative",
+                                  boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
+                                  transition: "transform 0.2s, box-shadow 0.2s",
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.transform =
+                                    "translateY(-6px) scale(1.03)";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 12px 32px rgba(220,38,38,0.18)";
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.transform = "none";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 6px 24px rgba(220,38,38,0.10)";
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    position: "absolute",
+                                    top: 0,
+                                    left: 0,
+                                    width: "100%",
+                                    height: "100%",
+                                    background: "rgba(98, 98, 98, 0.5)",
+                                    borderRadius: 18,
+                                    zIndex: 1,
+                                  }}
+                                ></div>
+                                <Card.Body
+                                  style={{
+                                    position: "relative",
+                                    zIndex: 2,
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    justifyContent: "center",
+                                    alignItems: "center",
+                                    height: "100%",
+                                  }}
+                                >
+                                  <Card.Title
+                                    style={{
+                                      color: "#ec3e3eff",
+                                      fontWeight: 700,
+                                      fontSize: 20,
+                                      textAlign: "center",
+                                      marginBottom: 12,
+                                      letterSpacing: 0.5,
+                                      textShadow:
+                                        "0 2px 8px rgba(220,38,38,0.08)",
+                                    }}
+                                  >
+                                    {service.title
+                                      .split("\n")
+                                      .map((line, idx) => (
+                                        <React.Fragment key={idx}>
+                                          {line}
+                                          <br />
+                                        </React.Fragment>
+                                      ))}
+                                  </Card.Title>
+                                  <Card.Text
+                                    style={{
+                                      color: "#dcdcdcff",
+                                      fontSize: 16,
+                                      textAlign: "center",
+                                      fontWeight: 500,
+                                      lineHeight: 1.6,
+                                    }}
+                                  >
+                                    {service.desc}
+                                  </Card.Text>
+                                </Card.Body>
+                              </Card>
+                            </a>
+                          </Col>
+                        );
+                      })}
                     </Row>
                   </motion.div>
                 </Card.Body>

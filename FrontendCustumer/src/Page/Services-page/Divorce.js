@@ -6,6 +6,62 @@ import { margin } from "@mui/system";
 import "./Services.css"; // Assuming you have a CSS file for styles
 
 function DivorceAndAssetManagement() {
+  // รายการบริการ
+  const services = [
+    {
+      title: "งานกฎหมายธุรกิจ",
+      desc: "ให้คำปรึกษาและดำเนินการเกี่ยวกับกฎหมายธุรกิจทุกประเภท",
+      img: require("../../image/services/business-law.webp"),
+    },
+    {
+      title: "งานกฎหมายภาษีอากร",
+      desc: "ให้คำปรึกษาและดำเนินการเกี่ยวกับกฎหมายภาษีอากรทุกประเภท",
+      img: require("../../image/services/tax-law.webp"),
+    },
+    {
+      title: "งานอรรถคดีและบังคับคดี",
+      desc: "รับดำเนินคดีและบังคับคดีในทุกขั้นตอนอย่างมืออาชีพ",
+      img: require("../../image/services/litigation.webp"),
+    },
+    {
+      title: "งานกฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล",
+      desc: "ครอบคลุมงานกฎหมายที่เกี่ยวข้องกับการค้าและบุคคลทุกประเภท",
+      img: require("../../image/services/other-law.webp"),
+    },
+    {
+      title: "งาน Transfer Pricing",
+      desc: "ให้คำปรึกษาและดำเนินการเกี่ยวกับ Transfer Pricing",
+      img: require("../../image/services/accounting-advisory.webp"),
+    },
+    {
+      title: "บริการจัดทำพินัยกรรม",
+      desc: "ให้บริการจัดทำพินัยกรรมและให้คำปรึกษาด้านกฎหมายมรดก",
+      img: require("../../image/services/testament.webp"),
+    },
+    {
+      title: "บริการด้านอรรถคดี(ต่อสู้ในชั้นศาล) คดีแพ่งสามัญ",
+      desc: "รับดำเนินคดีแพ่งสามัญและต่อสู้ในชั้นศาลอย่างมืออาชีพ",
+      img: require("../../image/services/civil-litigation.webp"),
+    },
+    {
+      title: "บริการทำสัญญาหย่าโดยความยินยอม ฟ้องหย่า และการจัดการทรัพย์สิน",
+      desc: "ให้บริการทำสัญญาหย่า ฟ้องหย่า และจัดการทรัพย์สินอย่างถูกต้องตามกฎหมาย",
+      img: require("../../image/services/divorce.webp"),
+    },
+  ];
+
+  // สุ่มเลือก 3 รายการ โดยไม่รวมบริการของหน้าปัจจุบัน
+  function getRandomServices(arr, n, excludeTitle) {
+    const filtered = arr.filter((s) => s.title !== excludeTitle);
+    const shuffled = filtered.slice().sort(() => 0.5 - Math.random());
+    return shuffled.slice(0, n);
+  }
+  const randomServices = getRandomServices(
+    services,
+    3,
+    "บริการทำสัญญาหย่าโดยความยินยอม ฟ้องหย่า และการจัดการทรัพย์สิน"
+  );
+
   return (
     <div
       style={{
@@ -20,7 +76,7 @@ function DivorceAndAssetManagement() {
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require('../../image/services/divorce.webp')}) center center/cover no-repeat`,
+          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require("../../image/services/divorce.webp")}) center center/cover no-repeat`,
         }}
       >
         <div className="hero-content">
@@ -29,13 +85,15 @@ function DivorceAndAssetManagement() {
             style={{ marginTop: "80px", color: "rgba(255, 75, 75, 1)" }}
           >
             {" "}
-            บริการทำสัญญาหย่า ฟ้องหย่า<br /> และการจัดการทรัพย์สิน
+            บริการทำสัญญาหย่า ฟ้องหย่า
+            <br /> และการจัดการทรัพย์สิน
           </h1>
           <p
             className="hero-subtitle"
             style={{ color: "rgba(255, 255, 255, 1)" }}
           >
-            เราให้บริการด้านกฎหมายที่เกี่ยวข้องกับการหย่า การแบ่งสินสมรส และการจัดการทรัพย์สิน
+            เราให้บริการด้านกฎหมายที่เกี่ยวข้องกับการหย่า การแบ่งสินสมรส
+            และการจัดการทรัพย์สิน
           </p>
         </div>
       </section>
@@ -192,7 +250,11 @@ function DivorceAndAssetManagement() {
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
-                    การยุติความสัมพันธ์ในชีวิตสมรสเป็นช่วงเวลาที่ยากลำบากและละเอียดอ่อน เราพร้อมที่จะเป็นที่ปรึกษาและตัวแทนทางกฎหมายเพื่อนำทางคุณผ่านกระบวนการนี้ไปได้อย่างราบรื่นที่สุด โดยมุ่งเน้นการหาทางออกที่เป็นธรรม ปกป้องสิทธิและผลประโยชน์ของคุณ ทั้งในเรื่องทรัพย์สินและบุตร เพื่อให้คุณสามารถเริ่มต้นบทใหม่ของชีวิตได้อย่างมั่นคง
+                    การยุติความสัมพันธ์ในชีวิตสมรสเป็นช่วงเวลาที่ยากลำบากและละเอียดอ่อน
+                    เราพร้อมที่จะเป็นที่ปรึกษาและตัวแทนทางกฎหมายเพื่อนำทางคุณผ่านกระบวนการนี้ไปได้อย่างราบรื่นที่สุด
+                    โดยมุ่งเน้นการหาทางออกที่เป็นธรรม
+                    ปกป้องสิทธิและผลประโยชน์ของคุณ ทั้งในเรื่องทรัพย์สินและบุตร
+                    เพื่อให้คุณสามารถเริ่มต้นบทใหม่ของชีวิตได้อย่างมั่นคง
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
@@ -255,10 +317,13 @@ function DivorceAndAssetManagement() {
                           เป็นคนกลางในการเจรจาต่อรองข้อตกลงต่างๆ
                         </li>
                         <li className="mb-2">
-                          จัดทำ "หนังสือสัญญาหย่า" ที่ครอบคลุมการแบ่งสินสมรส, การชำระหนี้สิน, ค่าอุปการะเลี้ยงดูบุตร และอำนาจปกครองบุตรอย่างชัดเจนและเป็นธรรม
+                          จัดทำ "หนังสือสัญญาหย่า" ที่ครอบคลุมการแบ่งสินสมรส,
+                          การชำระหนี้สิน, ค่าอุปการะเลี้ยงดูบุตร
+                          และอำนาจปกครองบุตรอย่างชัดเจนและเป็นธรรม
                         </li>
                         <li className="mb-2">
-                          อำนวยความสะดวกและเป็นพยานในการจดทะเบียนหย่า ณ สำนักงานเขต/อำเภอ
+                          อำนวยความสะดวกและเป็นพยานในการจดทะเบียนหย่า ณ
+                          สำนักงานเขต/อำเภอ
                         </li>
                       </ul>
                     </div>
@@ -404,7 +469,10 @@ function DivorceAndAssetManagement() {
                           color: "#444",
                         }}
                       >
-                        เราให้บริการด้านกฎหมายครอบครัวด้วยความเข้าอกเข้าใจและรักษาความลับของลูกค้าเป็นที่สุด เป้าหมายของเราคือการหาข้อยุติที่เป็นมิตรหากเป็นไปได้ แต่เราก็พร้อมที่จะต่อสู้อย่างเต็มที่เพื่อปกป้องสิทธิ์ของคุณในชั้นศาล เราดูแลให้ทุกประเด็นทั้งด้านการเงินและบุตรได้รับการจัดการอย่างเป็นธรรมและรอบคอบ
+                        เราให้บริการด้านกฎหมายครอบครัวด้วยความเข้าอกเข้าใจและรักษาความลับของลูกค้าเป็นที่สุด
+                        เป้าหมายของเราคือการหาข้อยุติที่เป็นมิตรหากเป็นไปได้
+                        แต่เราก็พร้อมที่จะต่อสู้อย่างเต็มที่เพื่อปกป้องสิทธิ์ของคุณในชั้นศาล
+                        เราดูแลให้ทุกประเด็นทั้งด้านการเงินและบุตรได้รับการจัดการอย่างเป็นธรรมและรอบคอบ
                       </ListGroup.Item>
                     </ListGroup>
                   </motion.div>
@@ -433,81 +501,125 @@ function DivorceAndAssetManagement() {
                       บริการอื่นๆ
                     </h4>
                     <Row xs={1} md={3} className="g-3">
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายภาษีอากร
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ให้คำปรึกษาและดำเนินการเกี่ยวกับกฎหมายภาษีอากรทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานอรรถคดีและบังคับคดี
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              รับดำเนินคดีและบังคับคดีในทุกขั้นตอนอย่างมืออาชีพ
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ครอบคลุมงานกฎหมายที่เกี่ยวข้องกับการค้าและบุคคลทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
+                      {randomServices.map((service, idx) => {
+                        // กำหนดลิงก์สำหรับแต่ละบริการ
+                        let link = "#";
+                        switch (service.title) {
+                          case "งานกฎหมายธุรกิจ":
+                            link = "/services/business-law";
+                            break;
+                          case "งานกฎหมายภาษีอากร":
+                            link = "/services/tax-law";
+                            break;
+                          case "งานอรรถคดีและบังคับคดี":
+                            link = "/services/litigation";
+                            break;
+                          case "งานกฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล":
+                            link = "/services/other-law";
+                            break;
+                          case "งาน Transfer Pricing":
+                            link = "/services/transfer-pricing";
+                            break;
+                          case "บริการจัดทำพินัยกรรม":
+                            link = "/services/testament";
+                            break;
+                          case "บริการด้านอรรถคดี(ต่อสู้ในชั้นศาล) คดีแพ่งสามัญ":
+                            link = "/services/civil-litigation";
+                            break;
+                          case "บริการทำสัญญาหย่าโดยความยินยอม ฟ้องหย่า และการจัดการทรัพย์สิน":
+                            link = "/services/divorce";
+                            break;
+                          default:
+                            link = "#";
+                        }
+                        return (
+                          <Col key={idx}>
+                            <a href={link} style={{ textDecoration: "none" }}>
+                              <Card
+                                className="h-100 shadow-sm card-hover"
+                                style={{
+                                  borderRadius: 18,
+                                  background: `linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(220,38,38,0.08) 100%), url(${service.img}) center center/cover no-repeat`,
+                                  border: "none",
+                                  minHeight: 240,
+                                  color: "#fff",
+                                  position: "relative",
+                                  boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
+                                  transition: "transform 0.2s, box-shadow 0.2s",
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.transform =
+                                    "translateY(-6px) scale(1.03)";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 12px 32px rgba(220,38,38,0.18)";
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.transform = "none";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 6px 24px rgba(220,38,38,0.10)";
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    position: "absolute",
+                                    top: 0,
+                                    left: 0,
+                                    width: "100%",
+                                    height: "100%",
+                                    background: "rgba(98, 98, 98, 0.5)",
+                                    borderRadius: 18,
+                                    zIndex: 1,
+                                  }}
+                                ></div>
+                                <Card.Body
+                                  style={{
+                                    position: "relative",
+                                    zIndex: 2,
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    justifyContent: "center",
+                                    alignItems: "center",
+                                    height: "100%",
+                                  }}
+                                >
+                                  <Card.Title
+                                    style={{
+                                      color: "#ec3e3eff",
+                                      fontWeight: 700,
+                                      fontSize: 20,
+                                      textAlign: "center",
+                                      marginBottom: 12,
+                                      letterSpacing: 0.5,
+                                      textShadow:
+                                        "0 2px 8px rgba(220,38,38,0.08)",
+                                    }}
+                                  >
+                                    {service.title
+                                      .split("\n")
+                                      .map((line, idx) => (
+                                        <React.Fragment key={idx}>
+                                          {line}
+                                          <br />
+                                        </React.Fragment>
+                                      ))}
+                                  </Card.Title>
+                                  <Card.Text
+                                    style={{
+                                      color: "#dcdcdcff",
+                                      fontSize: 16,
+                                      textAlign: "center",
+                                      fontWeight: 500,
+                                      lineHeight: 1.6,
+                                    }}
+                                  >
+                                    {service.desc}
+                                  </Card.Text>
+                                </Card.Body>
+                              </Card>
+                            </a>
+                          </Col>
+                        );
+                      })}
                     </Row>
                   </motion.div>
                 </Card.Body>

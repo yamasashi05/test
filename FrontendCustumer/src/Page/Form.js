@@ -144,8 +144,7 @@ function Form() {
     e.preventDefault();
     try {
       // ส่งเฉพาะข้อมูลฟอร์ม (ไม่แนบไฟล์)
-      await axios.post(
-        "http://192.168.0.158:3000/api/internship-applicants",
+      await axios.post(process.env.REACT_APP_API_URL + "/internship-applicants",
         formData,
         { headers: { "Content-Type": "application/json" } }
       );
@@ -175,7 +174,7 @@ function Form() {
         <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
           <div style={{ flex: 1, minWidth: 220 }}>
             <label style={labelStyle}>
-              Name:
+              ชื่อ:
               <input
                 style={inputStyle}
                 type="text"
@@ -183,13 +182,13 @@ function Form() {
                 value={formData.name}
                 onChange={handleChange}
                 required
-                placeholder="Enter name"
+                placeholder="กรุณาใส่ชื่อ"
               />
             </label>
           </div>
           <div style={{ flex: 1, minWidth: 220 }}>
             <label style={labelStyle}>
-              Surname:
+              นามสกุล:
               <input
                 style={inputStyle}
                 type="text"
@@ -197,7 +196,7 @@ function Form() {
                 value={formData.surname}
                 onChange={handleChange}
                 required
-                placeholder="Enter surname"
+                placeholder="กรุณาใส่นามสกุล"
               />
             </label>
           </div>
@@ -219,23 +218,28 @@ function Form() {
           </div>
           <div style={{ flex: 1, minWidth: 220 }}>
             <label style={labelStyle}>
-              Position:
-              <input
+              ตำแหน่งที่สนใจ:
+              <select
                 style={inputStyle}
-                type="text"
                 name="position"
                 value={formData.position}
                 onChange={handleChange}
                 required
-                placeholder="Enter position"
-              />
+              >
+                <option value="" disabled>เลือกตำแหน่งที่สนใจ</option>
+                <option value="บัญชี">IT Support</option>
+                <option value="กฎหมาย">Data Engineering</option>
+                <option value="ที่ปรึกษาธุรกิจ">Software Developer</option>
+                <option value="ไอที">Accountant</option>
+                <option value="อื่นๆ">อื่นๆ</option>
+              </select>
             </label>
           </div>
         </div>
         <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
           <div style={{ flex: 1, minWidth: 220 }}>
             <label style={labelStyle}>
-              Start:
+              วันที่เริ่มฝึกงาน:
               <input
                 style={inputStyle}
                 type="date"
@@ -248,7 +252,7 @@ function Form() {
           </div>
           <div style={{ flex: 1, minWidth: 220 }}>
             <label style={labelStyle}>
-              Finish:
+              วันที่สิ้นสุดการฝึกงาน:
               <input
                 style={inputStyle}
                 type="date"
@@ -263,7 +267,7 @@ function Form() {
         <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
           <div style={{ flex: 1, minWidth: 220 }}>
             <label style={labelStyle}>
-              Phone:
+              เบอร์โทรศัพท์:
               <input
                 style={inputStyle}
                 type="text"
@@ -277,7 +281,7 @@ function Form() {
           </div>
           <div style={{ flex: 1, minWidth: 220 }}>
             <label style={labelStyle}>
-              Education:
+              วุฒิการศึกษา:
               <input
                 style={inputStyle}
                 type="text"
@@ -285,7 +289,7 @@ function Form() {
                 value={formData.education}
                 onChange={handleChange}
                 required
-                placeholder="Enter education"
+                placeholder="ปริญญาตรี, ปริญญาโท, ฯลฯ"
               />
             </label>
           </div>
@@ -369,14 +373,14 @@ function Form() {
           </div>
         </div>
         <label style={labelStyle}>
-          Description:
+          รายละเอียดเพิ่มเติม:
           <textarea
             style={textareaStyle}
             name="desc"
             value={formData.desc}
             onChange={handleChange}
             rows={4}
-            placeholder="Additional information or questions (if any)"
+            placeholder="กรุณาใส่รายละเอียดเพิ่มเติมเกี่ยวกับตัวคุณ (ถ้ามี)"
           />
         </label>
         
