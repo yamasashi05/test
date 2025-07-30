@@ -40,6 +40,22 @@ function History() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  // Hide/show scrollbar based on intro state
+  useEffect(() => {
+    if (showIntro) {
+      // Hide scrollbar
+      document.body.style.overflow = 'hidden';
+    } else {
+      // Show scrollbar
+      document.body.style.overflow = 'auto';
+    }
+    
+    // Cleanup function to restore scrollbar when component unmounts
+    return () => {
+      document.body.style.overflow = 'auto';
+    };
+  }, [showIntro]);
+
   const timelineData = [
     {
       year: "2517",
@@ -351,6 +367,11 @@ function History() {
             opacity: showIntro ? 1 : 0,
             pointerEvents: showIntro ? 'auto' : 'none',
             overflow: 'hidden',
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            width: '100vw',
+            height: '100vh',
           }}
         >
           {/* Skip Button */}
