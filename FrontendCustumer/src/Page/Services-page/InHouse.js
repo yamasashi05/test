@@ -90,7 +90,7 @@ function InHouse() {
   const randomServices = getRandomServices(
     services,
     3,
-    "บริการงานตรวจสอบภายใน"
+    "บริการที่ปรึกษาจัดตั้งหน่วยงานตรวจสอบภายใน"
   );
 
   return (

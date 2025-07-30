@@ -90,7 +90,7 @@ function AIGovernance() {
   const randomServices = getRandomServices(
     services,
     3,
-    "บริการงานตรวจสอบภายใน"
+    "บริการการกำกับดูแลและจัดการการใช้งานเทคโนโลยีปัญญาประดิษฐ์"
   );
 
   return (

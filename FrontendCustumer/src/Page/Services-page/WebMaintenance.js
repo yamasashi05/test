@@ -6,6 +6,37 @@ import { margin } from "@mui/system";
 import "./Services.css"; // Assuming you have a CSS file for styles
 
 function WebsiteServices() {
+  // รายการบริการ
+  const services = [
+    {
+      title: "บริการออกแบบและพัฒนาเว็บไซต์",
+      desc: "สร้างตัวตนที่โดดเด่นบนโลกออนไลน์ ด้วยเว็บไซต์ที่สะท้อนความเป็นแบรนด์ของคุณ",
+      img: require("../../image/services/web-service.webp"),
+    },
+    {
+      title: "บริการรับฝากพื้นที่เว็บไซต์และโดเมน",
+      desc: "วางรากฐานให้บ้านดิจิทัลของคุณ ด้วยพื้นที่ที่มั่นคงและชื่อที่จดจำง่าย",
+      img: require("../../image/services/web-hosting.webp"),
+    },
+    {
+      title: "บริการดูแลเว็บไซต์และการตลาดออนไลน์",
+      desc: "ต่อยอดเว็บไซต์ของคุณให้เป็นเครื่องมือทางการตลาดที่ทรงพลังและสร้างรายได้",
+      img: require("../../image/services/web-maintenance.webp"),
+    },
+  ];
+
+  // สุ่มเลือก 3 รายการ โดยไม่รวมบริการของหน้าปัจจุบัน
+  function getRandomServices(arr, n, excludeTitle) {
+    const filtered = arr.filter((s) => s.title !== excludeTitle);
+    const shuffled = filtered.slice().sort(() => 0.5 - Math.random());
+    return shuffled.slice(0, n);
+  }
+  const randomServices = getRandomServices(
+    services,
+    2,
+    "บริการดูแลเว็บไซต์และการตลาดออนไลน์"
+  );
+
   return (
     <div
       style={{
@@ -20,7 +51,7 @@ function WebsiteServices() {
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require('../../image/services/web-maintenance.webp')}) center center/cover no-repeat`,
+          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require("../../image/services/web-maintenance.webp")}) center center/cover no-repeat`,
         }}
       >
         <div className="hero-content">
@@ -192,7 +223,11 @@ function WebsiteServices() {
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
-                    การมีเว็บไซต์เป็นเพียงจุดเริ่มต้น ความสำเร็จที่แท้จริงคือการทำให้เว็บไซต์นั้นเข้าถึงกลุ่มเป้าหมาย, สร้างการมีส่วนร่วม, และเปลี่ยนผู้เข้าชมให้กลายเป็นลูกค้า บริการของเราครอบคลุมตั้งแต่การดูแลรักษาให้เว็บไซต์ทำงานได้อย่างสมบูรณ์อยู่เสมอ ไปจนถึงการทำการตลาดออนไลน์เพื่อดึงดูดผู้คนให้เข้ามายังเว็บไซต์ของคุณอย่างต่อเนื่อง
+                    การมีเว็บไซต์เป็นเพียงจุดเริ่มต้น
+                    ความสำเร็จที่แท้จริงคือการทำให้เว็บไซต์นั้นเข้าถึงกลุ่มเป้าหมาย,
+                    สร้างการมีส่วนร่วม, และเปลี่ยนผู้เข้าชมให้กลายเป็นลูกค้า
+                    บริการของเราครอบคลุมตั้งแต่การดูแลรักษาให้เว็บไซต์ทำงานได้อย่างสมบูรณ์อยู่เสมอ
+                    ไปจนถึงการทำการตลาดออนไลน์เพื่อดึงดูดผู้คนให้เข้ามายังเว็บไซต์ของคุณอย่างต่อเนื่อง
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
@@ -252,16 +287,20 @@ function WebsiteServices() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <li className="mb-2">
-                          อัปเดตเนื้อหา: เพิ่มเติมข้อมูล, รูปภาพ, บทความ, และโปรโมชันให้เว็บไซต์ของคุณทันสมัยอยู่เสมอ
+                          อัปเดตเนื้อหา: เพิ่มเติมข้อมูล, รูปภาพ, บทความ,
+                          และโปรโมชันให้เว็บไซต์ของคุณทันสมัยอยู่เสมอ
                         </li>
                         <li className="mb-2">
-                          ดูแลระบบหลังบ้าน: อัปเดตซอฟต์แวร์, ปลั๊กอิน, และธีม เพื่อประสิทธิภาพและความปลอดภัยสูงสุด
+                          ดูแลระบบหลังบ้าน: อัปเดตซอฟต์แวร์, ปลั๊กอิน, และธีม
+                          เพื่อประสิทธิภาพและความปลอดภัยสูงสุด
                         </li>
                         <li className="mb-2">
-                          สำรองข้อมูล: ทำการสำรองข้อมูลเว็บไซต์เป็นประจำ เพื่อป้องกันเหตุไม่คาดฝัน
+                          สำรองข้อมูล: ทำการสำรองข้อมูลเว็บไซต์เป็นประจำ
+                          เพื่อป้องกันเหตุไม่คาดฝัน
                         </li>
                         <li className="mb-0">
-                          ตรวจสอบความปลอดภัย: สแกนหามัลแวร์และช่องโหว่ เพื่อให้เว็บไซต์ของคุณปลอดภัย
+                          ตรวจสอบความปลอดภัย: สแกนหามัลแวร์และช่องโหว่
+                          เพื่อให้เว็บไซต์ของคุณปลอดภัย
                         </li>
                       </ul>
                     </div>
@@ -306,16 +345,23 @@ function WebsiteServices() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <li className="mb-2">
-                          SEO (Search Engine Optimization): ปรับปรุงโครงสร้างและเนื้อหาเว็บไซต์ให้ติดอันดับที่ดีขึ้นบน Google Search เพื่อให้ลูกค้าค้นหาคุณเจอได้ง่ายขึ้น
+                          SEO (Search Engine Optimization):
+                          ปรับปรุงโครงสร้างและเนื้อหาเว็บไซต์ให้ติดอันดับที่ดีขึ้นบน
+                          Google Search เพื่อให้ลูกค้าค้นหาคุณเจอได้ง่ายขึ้น
                         </li>
                         <li className="mb-2">
-                          Google Ads: บริหารจัดการแคมเปญโฆษณาบน Google เพื่อเข้าถึงลูกค้าที่กำลังมองหาสินค้าหรือบริการของคุณอย่างตรงจุด
+                          Google Ads: บริหารจัดการแคมเปญโฆษณาบน Google
+                          เพื่อเข้าถึงลูกค้าที่กำลังมองหาสินค้าหรือบริการของคุณอย่างตรงจุด
                         </li>
                         <li className="mb-2">
-                          การตลาดบนโซเชียลมีเดีย (Social Media Marketing): สร้างและบริหารจัดการคอนเทนต์บน Facebook, Instagram, LINE เพื่อสร้างการรับรู้และสื่อสารกับลูกค้า
+                          การตลาดบนโซเชียลมีเดีย (Social Media Marketing):
+                          สร้างและบริหารจัดการคอนเทนต์บน Facebook, Instagram,
+                          LINE เพื่อสร้างการรับรู้และสื่อสารกับลูกค้า
                         </li>
                         <li className="mb-0">
-                          การตลาดผ่านเนื้อหา (Content Marketing): สร้างสรรค์บทความหรือวิดีโอที่มีประโยชน์ เพื่อดึงดูดกลุ่มเป้าหมายและสร้างภาพลักษณ์ผู้เชี่ยวชาญในธุรกิจของคุณ
+                          การตลาดผ่านเนื้อหา (Content Marketing):
+                          สร้างสรรค์บทความหรือวิดีโอที่มีประโยชน์
+                          เพื่อดึงดูดกลุ่มเป้าหมายและสร้างภาพลักษณ์ผู้เชี่ยวชาญในธุรกิจของคุณ
                         </li>
                       </ul>
                     </div>
@@ -359,7 +405,12 @@ function WebsiteServices() {
                           color: "#444",
                         }}
                       >
-                        เราคือทีมงานการตลาดดิจิทัลแบบครบวงจรที่เข้าใจว่าทุกส่วนต้องทำงานร่วมกัน เราไม่ได้แค่ดูแลเว็บไซต์ แต่เราวางแผนกลยุทธ์ที่เชื่อมโยงการดูแลรักษาเข้ากับการตลาดออนไลน์ เพื่อให้ทุกการลงทุนของคุณสร้างผลลัพธ์ที่วัดผลได้จริง ไม่ว่าจะเป็นจำนวนผู้เข้าชมที่เพิ่มขึ้น, ยอดขาย, หรือการรับรู้แบรนด์ที่แข็งแกร่งขึ้น
+                        เราคือทีมงานการตลาดดิจิทัลแบบครบวงจรที่เข้าใจว่าทุกส่วนต้องทำงานร่วมกัน
+                        เราไม่ได้แค่ดูแลเว็บไซต์
+                        แต่เราวางแผนกลยุทธ์ที่เชื่อมโยงการดูแลรักษาเข้ากับการตลาดออนไลน์
+                        เพื่อให้ทุกการลงทุนของคุณสร้างผลลัพธ์ที่วัดผลได้จริง
+                        ไม่ว่าจะเป็นจำนวนผู้เข้าชมที่เพิ่มขึ้น, ยอดขาย,
+                        หรือการรับรู้แบรนด์ที่แข็งแกร่งขึ้น
                       </ListGroup.Item>
                     </ListGroup>
                   </motion.div>
@@ -388,81 +439,110 @@ function WebsiteServices() {
                       บริการอื่นๆ
                     </h4>
                     <Row xs={1} md={3} className="g-3">
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายภาษีอากร
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ให้คำปรึกษาและดำเนินการเกี่ยวกับกฎหมายภาษีอากรทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานอรรถคดีและบังคับคดี
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              รับดำเนินคดีและบังคับคดีในทุกขั้นตอนอย่างมืออาชีพ
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ครอบคลุมงานกฎหมายที่เกี่ยวข้องกับการค้าและบุคคลทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
+                      {randomServices.map((service, idx) => {
+                        // กำหนดลิงก์สำหรับแต่ละบริการ
+                        let link = "#";
+                        switch (service.title) {
+                          case "บริการออกแบบและพัฒนาเว็บไซต์":
+                            link = "/services/web-service";
+                            break;
+                          case "บริการรับฝากพื้นที่เว็บไซต์และโดเมน":
+                            link = "/services/web-hosting";
+                            break;
+                          case "บริการดูแลเว็บไซต์และการตลาดออนไลน์":
+                            link = "/services/web-maintenance";
+                            break;
+                          default:
+                            link = "#";
+                        }
+                        return (
+                          <Col key={idx}>
+                            <a href={link} style={{ textDecoration: "none" }}>
+                              <Card
+                                className="h-100 shadow-sm card-hover"
+                                style={{
+                                  borderRadius: 18,
+                                  background: `linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(220,38,38,0.08) 100%), url(${service.img}) center center/cover no-repeat`,
+                                  border: "none",
+                                  minHeight: 240,
+                                  color: "#fff",
+                                  position: "relative",
+                                  boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
+                                  transition: "transform 0.2s, box-shadow 0.2s",
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.transform =
+                                    "translateY(-6px) scale(1.03)";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 12px 32px rgba(220,38,38,0.18)";
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.transform = "none";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 6px 24px rgba(220,38,38,0.10)";
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    position: "absolute",
+                                    top: 0,
+                                    left: 0,
+                                    width: "100%",
+                                    height: "100%",
+                                    background: "rgba(98, 98, 98, 0.5)",
+                                    borderRadius: 18,
+                                    zIndex: 1,
+                                  }}
+                                ></div>
+                                <Card.Body
+                                  style={{
+                                    position: "relative",
+                                    zIndex: 2,
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    justifyContent: "center",
+                                    alignItems: "center",
+                                    height: "100%",
+                                  }}
+                                >
+                                  <Card.Title
+                                    style={{
+                                      color: "#ec3e3eff",
+                                      fontWeight: 700,
+                                      fontSize: 20,
+                                      textAlign: "center",
+                                      marginBottom: 12,
+                                      letterSpacing: 0.5,
+                                      textShadow:
+                                        "0 2px 8px rgba(220,38,38,0.08)",
+                                    }}
+                                  >
+                                    {service.title
+                                      .split("\n")
+                                      .map((line, idx) => (
+                                        <React.Fragment key={idx}>
+                                          {line}
+                                          <br />
+                                        </React.Fragment>
+                                      ))}
+                                  </Card.Title>
+                                  <Card.Text
+                                    style={{
+                                      color: "#dcdcdcff",
+                                      fontSize: 16,
+                                      textAlign: "center",
+                                      fontWeight: 500,
+                                      lineHeight: 1.6,
+                                    }}
+                                  >
+                                    {service.desc}
+                                  </Card.Text>
+                                </Card.Body>
+                              </Card>
+                            </a>
+                          </Col>
+                        );
+                      })}
                     </Row>
                   </motion.div>
                 </Card.Body>

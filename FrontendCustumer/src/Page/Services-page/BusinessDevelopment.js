@@ -90,7 +90,7 @@ function BusinessDevelopment() {
   const randomServices = getRandomServices(
     services,
     3,
-    "บริการงานตรวจสอบภายใน"
+    "บริการงานพัฒนาธุรกิจ"
   );
 
   return (

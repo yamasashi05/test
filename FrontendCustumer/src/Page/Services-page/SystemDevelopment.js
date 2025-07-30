@@ -90,7 +90,7 @@ function SystemDevelopment() {
   const randomServices = getRandomServices(
     services,
     3,
-    "บริการงานตรวจสอบภายใน"
+    "บริการงานพัฒนาระบบ"
   );
 
   return (

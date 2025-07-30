@@ -90,7 +90,7 @@ function ESGReporting() {
   const randomServices = getRandomServices(
     services,
     3,
-    "บริการงานตรวจสอบภายใน"
+    "บริการรายงาน ESG"
   );
 
   return (

@@ -90,7 +90,7 @@ function ITAudit() {
   const randomServices = getRandomServices(
     services,
     3,
-    "บริการงานตรวจสอบภายใน"
+    "บริการงานประเมินระบบ IT"
   );
 
   return (

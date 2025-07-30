@@ -90,7 +90,7 @@ function CarbonFootprint() {
   const randomServices = getRandomServices(
     services,
     3,
-    "บริการงานตรวจสอบภายใน"
+    "บริการรายงาน Carbon Footprint"
   );
 
   return (

@@ -90,7 +90,7 @@ function IPO() {
   const randomServices = getRandomServices(
     services,
     3,
-    "บริการงานตรวจสอบภายใน"
+    "บริการงานประเมินระบบการควบคุมภายใน (IPO)"
   );
 
   return (

@@ -90,7 +90,7 @@ function AIGRA() {
   const randomServices = getRandomServices(
     services,
     3,
-    "บริการงานตรวจสอบภายใน"
+    "บริการประเมินความพร้อมการกำกับดูแลปัญญาประดิษฐ์"
   );
 
   return (

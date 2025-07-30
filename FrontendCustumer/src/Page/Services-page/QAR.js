@@ -90,7 +90,7 @@ function QAR() {
   const randomServices = getRandomServices(
     services,
     3,
-    "บริการงานตรวจสอบภายใน"
+    "บริการงานสอบทานคุณภาพงานตรวจสอบภายใน (QAR)"
   );
 
   return (
