@@ -18,7 +18,7 @@ function Contact() {
         <div className="row contact-info-row">
           <div className="col-md-3 contact-info-col">
             <div className="d-flex align-items-center mb-2">
-              <FaMapMarkerAlt size={22} className="me-2 text-primary" />
+              <FaMapMarkerAlt size={22} className="me-2 text-danger" />
               <span className="fw-bold">ที่ตั้งบริษัท</span>
             </div>
             <hr className="contact-divider" />
@@ -29,7 +29,7 @@ function Contact() {
           </div>
           <div className="col-md-3 contact-info-col">
             <div className="d-flex align-items-center mb-2">
-              <FaPhoneAlt size={22} className="me-2 text-primary" />
+              <FaPhoneAlt size={22} className="me-2 text-danger" />
               <span className="fw-bold">โทร</span>
             </div>
             <hr className="contact-divider" />
@@ -40,7 +40,7 @@ function Contact() {
           </div>
           <div className="col-md-3 contact-info-col">
             <div className="d-flex align-items-center mb-2">
-              <FaEnvelope size={22} className="me-2 text-primary" />
+              <FaEnvelope size={22} className="me-2 text-danger" />
               <span className="fw-bold">อีเมล</span>
             </div>
             <hr className="contact-divider" />
@@ -51,7 +51,7 @@ function Contact() {
           </div>
           <div className="col-md-3 contact-info-col">
             <div className="d-flex align-items-center mb-2">
-              <FaClock size={22} className="me-2 text-primary" />
+              <FaClock size={22} className="me-2 text-danger" />
               <span className="fw-bold">เวลาทำการ</span>
             </div>
             <hr className="contact-divider" />

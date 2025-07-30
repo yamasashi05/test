@@ -315,6 +315,20 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .history-page,
+  .timeline-carousel-item,
+  .intro-overlay,
+  .timeline-carousel-item.active,
+  .timeline-arrow {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  /* Keep hover color but remove transition */
+  .timeline-arrow:hover { color: #007bff; }
+}
+
 .timeline-content {
   background: white;
   padding: 20px;

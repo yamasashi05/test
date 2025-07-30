@@ -353,6 +353,28 @@ function History() {
             overflow: 'hidden',
           }}
         >
+          {/* Skip Button */}
+          <button
+            onClick={() => setShowIntro(false)}
+            style={{
+              position: 'absolute',
+              top: '24px',
+              right: '32px',
+              padding: '10px 24px',
+              backgroundColor: '#4F46E5',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '6px',
+              fontSize: '1.1rem',
+              fontWeight: 500,
+              cursor: 'pointer',
+              zIndex: 10000,
+              boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+            }}
+            aria-label="Skip intro animation"
+          >
+            ข้าม Intro
+          </button>
           {/* Multi-step intro timeline */}
           <div style={{
             width: '100vw',
