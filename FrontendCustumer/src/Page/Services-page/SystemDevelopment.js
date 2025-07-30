@@ -6,6 +6,93 @@ import { margin } from "@mui/system";
 import "./Services.css"; // Assuming you have a CSS file for styles
 
 function SystemDevelopment() {
+  // รายการบริการ
+  const services = [
+    {
+      title: "บริการงานตรวจสอบภายใน",
+      desc: "การตรวจสอบภายในช่วยให้มั่นใจว่ากระบวนการทำงานเป็นไปตามมาตรฐานและกฎหมายที่เกี่ยวข้อง",
+      img: require("../../image/services/internal-audit.webp"),
+    },
+    {
+      title: "บริการงานประเมินระบบการควบคุมภายใน (IPO)",
+      desc: "มุ่งเน้นการสร้างความเชื่อมั่นในข้อมูลทางการเงินและการดำเนินงานของบริษัท",
+      img: require("../../image/services/ipo.webp"),
+    },
+    {
+      title:
+        "บริการงานประเมินตนเองเกี่ยวกับมาตรการต่อต้านทุจริตคอร์รัปชัน (CAC)",
+      desc: "ช่วยให้บริษัทสามารถประเมินและปรับปรุงมาตรการป้องกันการทุจริตได้อย่างมีประสิทธิภาพ",
+      img: require("../../image/services/cac.webp"),
+    },
+    {
+      title: "บริการงานสอบทานคุณภาพงานตรวจสอบภายใน (QAR)",
+      desc: "มุ่งมั่นในการยกระดับมาตรฐานการตรวจสอบภายในขององค์กรคุณ",
+      img: require("../../image/services/qar.webp"),
+    },
+    {
+      title: "บริการงานประเมินระบบ IT",
+      desc: "การตรวจสอบระบบ IT ที่มุ่งเน้นการประเมินความเสี่ยงและการควบคุมภายใน เพื่อให้มั่นใจว่าระบบ IT ขององค์กรมีความปลอดภัยและเชื่อถือได้",
+      img: require("../../image/services/it-audit.webp"),
+    },
+    {
+      title: "บริการงานพัฒนาระบบ",
+      desc: "วางรากฐานและพัฒนาระบบงานที่ใช่ ตอบโจทย์ธุรกิจในวันนี้และอนาคต",
+      img: require("../../image/services/system-development.webp"),
+    },
+    {
+      title: "บริการงานพัฒนาธุรกิจ",
+      desc: "ปลดล็อกศักยภาพและสร้างการเติบโตอย่างยั่งยืนให้ธุรกิจของคุณ",
+      img: require("../../image/services/business-development.webp"),
+    },
+    {
+      title: "บริการงานตรวจสอบพิเศษ",
+      desc: "ค้นหาความจริงและปกป้ององค์กรของคุณเมื่อมีสัญญาณการทุจริต",
+      img: require("../../image/services/special-audit.webp"),
+    },
+    {
+      title: "บริการรายงาน ESG",
+      desc: "สร้างความยั่งยืนให้ธุรกิจและตอบสนองความคาดหวังของนักลงทุนยุคใหม่",
+      img: require("../../image/services/esg-reporting.webp"),
+    },
+    {
+      title: "บริการ Due Diligence",
+      desc: "ตัดสินใจลงทุนอย่างมั่นใจ ลดความเสี่ยงที่ไม่คาดคิด ด้วยข้อมูลเชิงลึกรอบด้าน",
+      img: require("../../image/services/due-diligence.webp"),
+    },
+    {
+      title: "บริการรายงาน Carbon Footprint",
+      desc: "วัดผลและบริหารจัดการการปล่อยก๊าซเรือนกระจก เพื่อก้าวสู่ธุรกิจคาร์บอนต่ำ",
+      img: require("../../image/services/carbon-footprint.webp"),
+    },
+    {
+      title: "บริการที่ปรึกษาจัดตั้งหน่วยงานตรวจสอบภายใน",
+      desc: "สร้างหน่วยงานตรวจสอบภายในที่แข็งแกร่งและเปี่ยมประสิทธิภาพจากจุดเริ่มต้น",
+      img: require("../../image/services/in-house.webp"),
+    },
+    {
+      title: "บริการการกำกับดูแลและจัดการการใช้งานเทคโนโลยีปัญญาประดิษฐ์",
+      desc: "ควบคุมความเสี่ยงและปลดล็อกคุณค่าจาก AI ด้วยกรอบการกำกับดูแลที่รัดกุม",
+      img: require("../../image/services/ai-governance.webp"),
+    },
+    {
+      title: "บริการประเมินความพร้อมการกำกับดูแลปัญญาประดิษฐ์",
+      desc: "สำรวจความพร้อมและวางแผนการเดินทางสู่การกำกับดูแล AI ที่มีประสิทธิภาพ",
+      img: require("../../image/services/ai-gra.webp"),
+    },
+  ];
+
+  // สุ่มเลือก 3 รายการ โดยไม่รวมบริการของหน้าปัจจุบัน
+  function getRandomServices(arr, n, excludeTitle) {
+    const filtered = arr.filter((s) => s.title !== excludeTitle);
+    const shuffled = filtered.slice().sort(() => 0.5 - Math.random());
+    return shuffled.slice(0, n);
+  }
+  const randomServices = getRandomServices(
+    services,
+    3,
+    "บริการงานตรวจสอบภายใน"
+  );
+
   return (
     <div
       style={{
@@ -20,7 +107,7 @@ function SystemDevelopment() {
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require('../../image/services/system-development.webp')}) center center/cover no-repeat`,
+          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require("../../image/services/system-development.webp")}) center center/cover no-repeat`,
         }}
       >
         <div className="hero-content">
@@ -192,7 +279,12 @@ function SystemDevelopment() {
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
-                    การมีระบบการทำงานและเอกสารประกอบที่ดีเป็นรากฐานสำคัญของการเติบโตอย่างมีประสิทธิภาพและยั่งยืน หลายองค์กรเผชิญความท้าทายจากกระบวนการที่ซ้ำซ้อน, ขาดเอกสารอ้างอิงที่ชัดเจน, หรือระบบควบคุมที่ไม่รัดกุม เราเข้ามาเป็นที่ปรึกษาเพื่อช่วยวิเคราะห์, ออกแบบ, และวางระบบการทำงาน รวมถึงจัดทำคู่มือและนโยบายต่างๆ ให้สอดคล้องกับหลักการควบคุมภายในที่ดีและเหมาะสมกับลักษณะธุรกิจของคุณ
+                    การมีระบบการทำงานและเอกสารประกอบที่ดีเป็นรากฐานสำคัญของการเติบโตอย่างมีประสิทธิภาพและยั่งยืน
+                    หลายองค์กรเผชิญความท้าทายจากกระบวนการที่ซ้ำซ้อน,
+                    ขาดเอกสารอ้างอิงที่ชัดเจน, หรือระบบควบคุมที่ไม่รัดกุม
+                    เราเข้ามาเป็นที่ปรึกษาเพื่อช่วยวิเคราะห์, ออกแบบ,
+                    และวางระบบการทำงาน รวมถึงจัดทำคู่มือและนโยบายต่างๆ
+                    ให้สอดคล้องกับหลักการควบคุมภายในที่ดีและเหมาะสมกับลักษณะธุรกิจของคุณ
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
@@ -245,7 +337,8 @@ function SystemDevelopment() {
                         >
                           1
                         </span>
-                        การวิเคราะห์และออกแบบกระบวนการทำงาน (Process Analysis & Design)
+                        การวิเคราะห์และออกแบบกระบวนการทำงาน (Process Analysis &
+                        Design)
                       </h5>
                       <ul
                         className="mb-0"
@@ -255,9 +348,9 @@ function SystemDevelopment() {
                           วิเคราะห์กระบวนการทำงานปัจจุบันเพื่อหาจุดที่ไม่มีประสิทธิภาพหรือมีความเสี่ยง
                         </li>
                         <li className="mb-0">
-                          ออกแบบกระบวนการทำงานใหม่ (To-Be Process) ที่รัดกุมและลดขั้นตอนที่ซ้ำซ้อน
+                          ออกแบบกระบวนการทำงานใหม่ (To-Be Process)
+                          ที่รัดกุมและลดขั้นตอนที่ซ้ำซ้อน
                         </li>
-
                       </ul>
                     </div>
 
@@ -301,13 +394,15 @@ function SystemDevelopment() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <li className="mb-2">
-                          จัดทำคู่มือการปฏิบัติงาน (Standard Operating Procedures - SOPs)
+                          จัดทำคู่มือการปฏิบัติงาน (Standard Operating
+                          Procedures - SOPs)
                         </li>
                         <li className="mb-2">
                           จัดทำผังกระบวนการทำงาน (Process Flowchart)
                         </li>
                         <li className="mb-0">
-                          ยกร่างนโยบายและระเบียบปฏิบัติที่สำคัญขององค์กร (Corporate Policies)
+                          ยกร่างนโยบายและระเบียบปฏิบัติที่สำคัญขององค์กร
+                          (Corporate Policies)
                         </li>
                       </ul>
                     </div>
@@ -352,13 +447,12 @@ function SystemDevelopment() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <p className="mb-0">
-                          ให้คำแนะนำในการออกแบบและฝังการควบคุม (Control Activities) เข้าไปในกระบวนการทำงานประจำวัน เพื่อป้องกันและลดความเสี่ยงต่างๆ
+                          ให้คำแนะนำในการออกแบบและฝังการควบคุม (Control
+                          Activities) เข้าไปในกระบวนการทำงานประจำวัน
+                          เพื่อป้องกันและลดความเสี่ยงต่างๆ
                         </p>
                       </ul>
                     </div>
-
-
-                    
                   </motion.div>
                   <motion.div
                     initial={{ opacity: 0, x: 30 }}
@@ -399,7 +493,11 @@ function SystemDevelopment() {
                           color: "#444",
                         }}
                       >
-                        เราไม่ได้มองแค่การสร้างเอกสาร แต่เรามุ่งเน้นการสร้าง "ระบบ" ที่ใช้งานได้จริงและช่วยให้พนักงานทำงานได้ง่ายขึ้น เราผสมผสานความรู้ด้านการควบคุมภายใน, การบริหารความเสี่ยง, และความเข้าใจในธุรกิจ เพื่อพัฒนาระบบที่ช่วยขับเคลื่อนองค์กรของคุณไปข้างหน้าอย่างเป็นระบบและมีมาตรฐาน
+                        เราไม่ได้มองแค่การสร้างเอกสาร แต่เรามุ่งเน้นการสร้าง
+                        "ระบบ" ที่ใช้งานได้จริงและช่วยให้พนักงานทำงานได้ง่ายขึ้น
+                        เราผสมผสานความรู้ด้านการควบคุมภายใน,
+                        การบริหารความเสี่ยง, และความเข้าใจในธุรกิจ
+                        เพื่อพัฒนาระบบที่ช่วยขับเคลื่อนองค์กรของคุณไปข้างหน้าอย่างเป็นระบบและมีมาตรฐาน
                       </ListGroup.Item>
                     </ListGroup>
                   </motion.div>
@@ -428,81 +526,140 @@ function SystemDevelopment() {
                       บริการอื่นๆ
                     </h4>
                     <Row xs={1} md={3} className="g-3">
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายภาษีอากร
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ให้คำปรึกษาและดำเนินการเกี่ยวกับกฎหมายภาษีอากรทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานอรรถคดีและบังคับคดี
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              รับดำเนินคดีและบังคับคดีในทุกขั้นตอนอย่างมืออาชีพ
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ครอบคลุมงานกฎหมายที่เกี่ยวข้องกับการค้าและบุคคลทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
+                      {randomServices.map((service, idx) => {
+                        // กำหนดลิงก์สำหรับแต่ละบริการ
+                        let link = "#";
+                        switch (service.title) {
+                          case "บริการงานตรวจสอบภายใน":
+                            link = "/services/internal-audit";
+                            break;
+                          case "บริการงานประเมินระบบการควบคุมภายใน (IPO)":
+                            link = "/services/ipo";
+                            break;
+                          case "บริการงานประเมินตนเองเกี่ยวกับมาตรการต่อต้านทุจริตคอร์รัปชัน (CAC)":
+                            link = "/services/cac";
+                            break;
+                          case "บริการงานสอบทานคุณภาพงานตรวจสอบภายใน (QAR)":
+                            link = "/services/aqr";
+                            break;
+                          case "บริการงานประเมินระบบ IT":
+                            link = "/services/it-audit";
+                            break;
+                          case "บริการงานพัฒนาระบบ":
+                            link = "/services/system-development";
+                            break;
+                          case "บริการงานตรวจสอบพิเศษ":
+                            link = "/services/special-audit";
+                            break;
+                          case "บริการรายงาน ESG":
+                            link = "/services/esg-reporting";
+                            break;
+                          case "บริการ Due Diligence":
+                            link = "/services/due-diligence";
+                            break;
+                          case "บริการรายงาน Carbon Footprint":
+                            link = "/services/carbon-footprint";
+                            break;
+                          case "บริการที่ปรึกษาจัดตั้งหน่วยงานตรวจสอบภายใน":
+                            link = "/services/internal-audit";
+                            break;
+                          case "บริการการกำกับดูแลและจัดการการใช้งานเทคโนโลยีปัญญาประดิษฐ์":
+                            link = "/services/ai-governance";
+                            break;
+                          case "บริการประเมินความพร้อมการกำกับดูแลปัญญาประดิษฐ์":
+                            link = "/services/ai-governance";
+                            break;
+                          default:
+                            link = "#";
+                        }
+                        return (
+                          <Col key={idx}>
+                            <a href={link} style={{ textDecoration: "none" }}>
+                              <Card
+                                className="h-100 shadow-sm card-hover"
+                                style={{
+                                  borderRadius: 18,
+                                  background: `linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(220,38,38,0.08) 100%), url(${service.img}) center center/cover no-repeat`,
+                                  border: "none",
+                                  minHeight: 240,
+                                  color: "#fff",
+                                  position: "relative",
+                                  boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
+                                  transition: "transform 0.2s, box-shadow 0.2s",
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.transform =
+                                    "translateY(-6px) scale(1.03)";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 12px 32px rgba(220,38,38,0.18)";
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.transform = "none";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 6px 24px rgba(220,38,38,0.10)";
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    position: "absolute",
+                                    top: 0,
+                                    left: 0,
+                                    width: "100%",
+                                    height: "100%",
+                                    background: "rgba(98, 98, 98, 0.5)",
+                                    borderRadius: 18,
+                                    zIndex: 1,
+                                  }}
+                                ></div>
+                                <Card.Body
+                                  style={{
+                                    position: "relative",
+                                    zIndex: 2,
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    justifyContent: "center",
+                                    alignItems: "center",
+                                    height: "100%",
+                                  }}
+                                >
+                                  <Card.Title
+                                    style={{
+                                      color: "#ec3e3eff",
+                                      fontWeight: 700,
+                                      fontSize: 20,
+                                      textAlign: "center",
+                                      marginBottom: 12,
+                                      letterSpacing: 0.5,
+                                      textShadow:
+                                        "0 2px 8px rgba(220,38,38,0.08)",
+                                    }}
+                                  >
+                                    {service.title
+                                      .split("\n")
+                                      .map((line, idx) => (
+                                        <React.Fragment key={idx}>
+                                          {line}
+                                          <br />
+                                        </React.Fragment>
+                                      ))}
+                                  </Card.Title>
+                                  <Card.Text
+                                    style={{
+                                      color: "#dcdcdcff",
+                                      fontSize: 16,
+                                      textAlign: "center",
+                                      fontWeight: 500,
+                                      lineHeight: 1.6,
+                                    }}
+                                  >
+                                    {service.desc}
+                                  </Card.Text>
+                                </Card.Body>
+                              </Card>
+                            </a>
+                          </Col>
+                        );
+                      })}
                     </Row>
                   </motion.div>
                 </Card.Body>
