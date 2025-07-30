@@ -6,6 +6,28 @@ import { margin } from "@mui/system";
 import "./Services.css"; // Assuming you have a CSS file for styles
 
 function Payroll() {
+  // รายการบริการ
+  const services = [
+    {
+      title: "บริการจัดทำบัญชี",
+      desc: "เราให้บริการจัดทำบัญชีที่มีคุณภาพและเชื่อถือได้ เพื่อช่วยให้ธุรกิจของคุณสามารถมุ่งเน้นไปที่การเติบโตและการพัฒนา โดยไม่ต้องกังวลเกี่ยวกับการจัดการบัญชีและภาษี",
+      img: require("../../image/services/accounting.webp"),
+    },
+    {
+      title: "บริการจัดทำเงินเดือน",
+      desc: "เราให้บริการจัดทำเงินเดือนอย่างมืออาชีพ เพื่อให้คุณสามารถมุ่งเน้นที่การเติบโตของธุรกิจได้",
+      img: require("../../image/services/payroll.webp"),
+    },
+  ];
+
+  // สุ่มเลือก 3 รายการ โดยไม่รวมบริการของหน้าปัจจุบัน
+  function getRandomServices(arr, n, excludeTitle) {
+    const filtered = arr.filter((s) => s.title !== excludeTitle);
+    const shuffled = filtered.slice().sort(() => 0.5 - Math.random());
+    return shuffled.slice(0, n);
+  }
+  const randomServices = getRandomServices(services, 1, "บริการจัดทำเงินเดือน");
+
   return (
     <div
       style={{
@@ -20,7 +42,7 @@ function Payroll() {
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require('../../image/services/payroll.webp')}) center center/cover no-repeat`,
+          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require("../../image/services/payroll.webp")}) center center/cover no-repeat`,
         }}
       >
         <div className="hero-content">
@@ -183,7 +205,8 @@ function Payroll() {
                         paddingLeft: 16,
                       }}
                     >
-                      "บริหารจัดการเงินเดือนและบุคลากรอย่างมืออาชีพ ถูกต้อง แม่นยำ และเป็นความลับ"
+                      "บริหารจัดการเงินเดือนและบุคลากรอย่างมืออาชีพ ถูกต้อง
+                      แม่นยำ และเป็นความลับ"
                     </blockquote>
                   </motion.div>
                   <motion.p
@@ -193,7 +216,12 @@ function Payroll() {
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
-                    การจ่ายเงินเดือนเป็นหนึ่งในงานที่สำคัญและละเอียดอ่อนที่สุดขององค์กร เพราะเกี่ยวข้องโดยตรงกับขวัญและกำลังใจของพนักงาน รวมถึงกฎหมายและข้อบังคับต่างๆ เช่น ประกันสังคมและภาษี การใช้บริการจัดทำเงินเดือนจากภายนอก (Payroll Outsourcing) ช่วยลดความซับซ้อน ลดความเสี่ยงจากความผิดพลาด และรักษาข้อมูลเงินเดือนของพนักงานให้เป็นความลับสูงสุด
+                    การจ่ายเงินเดือนเป็นหนึ่งในงานที่สำคัญและละเอียดอ่อนที่สุดขององค์กร
+                    เพราะเกี่ยวข้องโดยตรงกับขวัญและกำลังใจของพนักงาน
+                    รวมถึงกฎหมายและข้อบังคับต่างๆ เช่น ประกันสังคมและภาษี
+                    การใช้บริการจัดทำเงินเดือนจากภายนอก (Payroll Outsourcing)
+                    ช่วยลดความซับซ้อน ลดความเสี่ยงจากความผิดพลาด
+                    และรักษาข้อมูลเงินเดือนของพนักงานให้เป็นความลับสูงสุด
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
@@ -253,10 +281,13 @@ function Payroll() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <li className="mb-2">
-                          คำนวณเงินเดือน, ค่าล่วงเวลา (OT), ค่าคอมมิชชั่น, และเงินได้อื่นๆ ของพนักงาน
+                          คำนวณเงินเดือน, ค่าล่วงเวลา (OT), ค่าคอมมิชชั่น,
+                          และเงินได้อื่นๆ ของพนักงาน
                         </li>
                         <li className="mb-2">
-                          คำนวณรายการหักต่างๆ เช่น ภาษีหัก ณ ที่จ่าย, เงินสมทบประกันสังคม, กองทุนสำรองเลี้ยงชีพ และรายการหักอื่นๆ
+                          คำนวณรายการหักต่างๆ เช่น ภาษีหัก ณ ที่จ่าย,
+                          เงินสมทบประกันสังคม, กองทุนสำรองเลี้ยงชีพ
+                          และรายการหักอื่นๆ
                         </li>
                       </ul>
                     </div>
@@ -304,10 +335,12 @@ function Payroll() {
                           จัดทำรายงานสรุปเงินเดือนเพื่อการจ่ายเงิน
                         </li>
                         <li className="mb-2">
-                          จัดทำสลิปเงินเดือน (Pay Slip) ในรูปแบบกระดาษคาร์บอนหรือแบบอิเล็กทรอนิกส์ (e-Payslip)
+                          จัดทำสลิปเงินเดือน (Pay Slip)
+                          ในรูปแบบกระดาษคาร์บอนหรือแบบอิเล็กทรอนิกส์ (e-Payslip)
                         </li>
                         <li className="mb-0">
-                          จัดทำและนำส่งแบบ ภ.ง.ด.1 และแบบนำส่งเงินสมทบประกันสังคม (สปส. 1-10) ประจำเดือน
+                          จัดทำและนำส่งแบบ ภ.ง.ด.1
+                          และแบบนำส่งเงินสมทบประกันสังคม (สปส. 1-10) ประจำเดือน
                         </li>
                       </ul>
                     </div>
@@ -357,7 +390,6 @@ function Payroll() {
                         <li className="mb-0">
                           จัดทำและนำส่งรายงานค่าจ้างประจำปี (กท.20)
                         </li>
-
                       </ul>
                     </div>
 
@@ -401,12 +433,12 @@ function Payroll() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <li className="mb-2">
-                          จัดทำหนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ) ให้กับพนักงานเมื่อสิ้นปีหรือเมื่อลาออก
+                          จัดทำหนังสือรับรองการหักภาษี ณ ที่จ่าย (50 ทวิ)
+                          ให้กับพนักงานเมื่อสิ้นปีหรือเมื่อลาออก
                         </li>
                         <li className="mb-0">
                           ให้คำปรึกษาเบื้องต้นเกี่ยวกับกฎหมายแรงงานที่เกี่ยวข้องกับการจ่ายค่าจ้าง
                         </li>
-
                       </ul>
                     </div>
                   </motion.div>
@@ -449,7 +481,11 @@ function Payroll() {
                           color: "#444",
                         }}
                       >
-                        เราให้ความสำคัญสูงสุดกับ ความถูกต้อง ความตรงต่อเวลา และ การรักษาความลับ ทีมงานของเรามีความเชี่ยวชาญในกฎระเบียบที่เกี่ยวข้องและใช้ซอฟต์แวร์ที่ได้มาตรฐาน ทำให้คุณมั่นใจได้ว่าพนักงานจะได้รับค่าตอบแทนที่ถูกต้องและตรงเวลาเสมอ ช่วยลดภาระงานของฝ่ายบุคคลและสร้างความพึงพอใจให้กับพนักงานในองค์กร
+                        เราให้ความสำคัญสูงสุดกับ ความถูกต้อง ความตรงต่อเวลา และ
+                        การรักษาความลับ
+                        ทีมงานของเรามีความเชี่ยวชาญในกฎระเบียบที่เกี่ยวข้องและใช้ซอฟต์แวร์ที่ได้มาตรฐาน
+                        ทำให้คุณมั่นใจได้ว่าพนักงานจะได้รับค่าตอบแทนที่ถูกต้องและตรงเวลาเสมอ
+                        ช่วยลดภาระงานของฝ่ายบุคคลและสร้างความพึงพอใจให้กับพนักงานในองค์กร
                       </ListGroup.Item>
                     </ListGroup>
                   </motion.div>
@@ -478,81 +514,107 @@ function Payroll() {
                       บริการอื่นๆ
                     </h4>
                     <Row xs={1} md={3} className="g-3">
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายภาษีอากร
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ให้คำปรึกษาและดำเนินการเกี่ยวกับกฎหมายภาษีอากรทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานอรรถคดีและบังคับคดี
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              รับดำเนินคดีและบังคับคดีในทุกขั้นตอนอย่างมืออาชีพ
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ครอบคลุมงานกฎหมายที่เกี่ยวข้องกับการค้าและบุคคลทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
+                      {randomServices.map((service, idx) => {
+                        // กำหนดลิงก์สำหรับแต่ละบริการ
+                        let link = "#";
+                        switch (service.title) {
+                          case "บริการจัดทำบัญชี":
+                            link = "/services/accounting";
+                            break;
+                          case "บริการจัดทำเงินเดือน":
+                            link = "/services/payroll";
+                            break;
+                          default:
+                            link = "#";
+                        }
+                        return (
+                          <Col key={idx}>
+                            <a href={link} style={{ textDecoration: "none" }}>
+                              <Card
+                                className="h-100 shadow-sm card-hover"
+                                style={{
+                                  borderRadius: 18,
+                                  background: `linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(220,38,38,0.08) 100%), url(${service.img}) center center/cover no-repeat`,
+                                  border: "none",
+                                  minHeight: 240,
+                                  color: "#fff",
+                                  position: "relative",
+                                  boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
+                                  transition: "transform 0.2s, box-shadow 0.2s",
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.transform =
+                                    "translateY(-6px) scale(1.03)";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 12px 32px rgba(220,38,38,0.18)";
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.transform = "none";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 6px 24px rgba(220,38,38,0.10)";
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    position: "absolute",
+                                    top: 0,
+                                    left: 0,
+                                    width: "100%",
+                                    height: "100%",
+                                    background: "rgba(98, 98, 98, 0.5)",
+                                    borderRadius: 18,
+                                    zIndex: 1,
+                                  }}
+                                ></div>
+                                <Card.Body
+                                  style={{
+                                    position: "relative",
+                                    zIndex: 2,
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    justifyContent: "center",
+                                    alignItems: "center",
+                                    height: "100%",
+                                  }}
+                                >
+                                  <Card.Title
+                                    style={{
+                                      color: "#ec3e3eff",
+                                      fontWeight: 700,
+                                      fontSize: 20,
+                                      textAlign: "center",
+                                      marginBottom: 12,
+                                      letterSpacing: 0.5,
+                                      textShadow:
+                                        "0 2px 8px rgba(220,38,38,0.08)",
+                                    }}
+                                  >
+                                    {service.title
+                                      .split("\n")
+                                      .map((line, idx) => (
+                                        <React.Fragment key={idx}>
+                                          {line}
+                                          <br />
+                                        </React.Fragment>
+                                      ))}
+                                  </Card.Title>
+                                  <Card.Text
+                                    style={{
+                                      color: "#dcdcdcff",
+                                      fontSize: 16,
+                                      textAlign: "center",
+                                      fontWeight: 500,
+                                      lineHeight: 1.6,
+                                    }}
+                                  >
+                                    {service.desc}
+                                  </Card.Text>
+                                </Card.Body>
+                              </Card>
+                            </a>
+                          </Col>
+                        );
+                      })}
                     </Row>
                   </motion.div>
                 </Card.Body>

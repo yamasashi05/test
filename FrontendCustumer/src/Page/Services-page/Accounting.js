@@ -6,6 +6,28 @@ import { margin } from "@mui/system";
 import "./Services.css"; // Assuming you have a CSS file for styles
 
 function Accounting() {
+  // รายการบริการ
+  const services = [
+    {
+      title: "บริการจัดทำบัญชี",
+      desc: "เราให้บริการจัดทำบัญชีที่มีคุณภาพและเชื่อถือได้ เพื่อช่วยให้ธุรกิจของคุณสามารถมุ่งเน้นไปที่การเติบโตและการพัฒนา โดยไม่ต้องกังวลเกี่ยวกับการจัดการบัญชีและภาษี",
+      img: require("../../image/services/payroll.webp"),
+    },
+    {
+      title: "บริการจัดทำเงินเดือน",
+      desc: "เราให้บริการจัดทำเงินเดือนอย่างมืออาชีพ เพื่อให้คุณสามารถมุ่งเน้นที่การเติบโตของธุรกิจได้",
+      img: require("../../image/services/payroll.webp"),
+    },
+  ];
+
+  // สุ่มเลือก 3 รายการ โดยไม่รวมบริการของหน้าปัจจุบัน
+  function getRandomServices(arr, n, excludeTitle) {
+    const filtered = arr.filter((s) => s.title !== excludeTitle);
+    const shuffled = filtered.slice().sort(() => 0.5 - Math.random());
+    return shuffled.slice(0, n);
+  }
+  const randomServices = getRandomServices(services, 1, "บริการจัดทำบัญชี");
+
   return (
     <div
       style={{
@@ -20,7 +42,7 @@ function Accounting() {
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require('../../image/services/accounting.webp')}) center center/cover no-repeat`,
+          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require("../../image/services/accounting.webp")}) center center/cover no-repeat`,
         }}
       >
         <div className="hero-content">
@@ -184,7 +206,8 @@ function Accounting() {
                         paddingLeft: 16,
                       }}
                     >
-                      "เปลี่ยนเรื่องบัญชีที่ซับซ้อนให้เป็นเรื่องง่าย เพื่อให้คุณมีเวลาโฟกัสกับการเติบโตของธุรกิจ"
+                      "เปลี่ยนเรื่องบัญชีที่ซับซ้อนให้เป็นเรื่องง่าย
+                      เพื่อให้คุณมีเวลาโฟกัสกับการเติบโตของธุรกิจ"
                     </blockquote>
                   </motion.div>
                   <motion.p
@@ -194,7 +217,12 @@ function Accounting() {
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
-                    การทำบัญชีที่ถูกต้องและเป็นระบบคือหัวใจของการบริหารธุรกิจที่มีประสิทธิภาพ ข้อมูลทางบัญชีที่แม่นยำไม่เพียงแต่จำเป็นต่อการปฏิบัติตามกฎหมายและยื่นภาษีเท่านั้น แต่ยังเป็นเครื่องมือสำคัญที่ช่วยให้ผู้บริหารเห็นภาพรวมทางการเงินของบริษัท เพื่อการตัดสินใจทางธุรกิจที่เฉียบคมและวางแผนกลยุทธ์ได้อย่างมั่นคง เราพร้อมเข้ามาดูแลงานบัญชีทั้งหมดของคุณด้วยทีมงานมืออาชีพ เพื่อลดภาระของคุณและสร้างความน่าเชื่อถือให้กับกิจการ
+                    การทำบัญชีที่ถูกต้องและเป็นระบบคือหัวใจของการบริหารธุรกิจที่มีประสิทธิภาพ
+                    ข้อมูลทางบัญชีที่แม่นยำไม่เพียงแต่จำเป็นต่อการปฏิบัติตามกฎหมายและยื่นภาษีเท่านั้น
+                    แต่ยังเป็นเครื่องมือสำคัญที่ช่วยให้ผู้บริหารเห็นภาพรวมทางการเงินของบริษัท
+                    เพื่อการตัดสินใจทางธุรกิจที่เฉียบคมและวางแผนกลยุทธ์ได้อย่างมั่นคง
+                    เราพร้อมเข้ามาดูแลงานบัญชีทั้งหมดของคุณด้วยทีมงานมืออาชีพ
+                    เพื่อลดภาระของคุณและสร้างความน่าเชื่อถือให้กับกิจการ
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
@@ -254,12 +282,14 @@ function Accounting() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <li className="mb-2">
-                          บันทึกรายการค้าทั้งหมดตามมาตรฐานการรายงานทางการเงิน (TFRS)
+                          บันทึกรายการค้าทั้งหมดตามมาตรฐานการรายงานทางการเงิน
+                          (TFRS)
                         </li>
                         <li className="mb-2">
-                          จัดทำสมุดบัญชีต่างๆ ที่กฎหมายกำหนด เช่น สมุดรายวันซื้อ-ขาย, สมุดรายวันทั่วไป, และบัญชีแยกประเภท
+                          จัดทำสมุดบัญชีต่างๆ ที่กฎหมายกำหนด เช่น
+                          สมุดรายวันซื้อ-ขาย, สมุดรายวันทั่วไป,
+                          และบัญชีแยกประเภท
                         </li>
-
                       </ul>
                     </div>
 
@@ -306,11 +336,10 @@ function Accounting() {
                           จัดทำและนำส่งแบบภาษีมูลค่าเพิ่ม (ภ.พ.30)
                         </li>
                         <li className="mb-2">
-                          จัดทำและนำส่งแบบภาษีเงินได้หัก ณ ที่จ่าย (ภ.ง.ด. 1, 3, 53)
+                          จัดทำและนำส่งแบบภาษีเงินได้หัก ณ ที่จ่าย (ภ.ง.ด. 1, 3,
+                          53)
                         </li>
-                        <li className="mb-0">
-                          จัดทำรายงานภาษีซื้อและภาษีขาย
-                        </li>
+                        <li className="mb-0">จัดทำรายงานภาษีซื้อและภาษีขาย</li>
                       </ul>
                     </div>
 
@@ -354,13 +383,17 @@ function Accounting() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <li className="mb-2">
-                          จัดทำงบการเงินประจำเดือนและประจำปี ประกอบด้วย งบแสดงฐานะการเงิน, งบกำไรขาดทุน, และหมายเหตุประกอบงบการเงิน
+                          จัดทำงบการเงินประจำเดือนและประจำปี ประกอบด้วย
+                          งบแสดงฐานะการเงิน, งบกำไรขาดทุน,
+                          และหมายเหตุประกอบงบการเงิน
                         </li>
                         <li className="mb-2">
-                          จัดทำและยื่นแบบภาษีเงินได้นิติบุคคลกลางปี (ภ.ง.ด.51) และสิ้นปี (ภ.ง.ด.50)
+                          จัดทำและยื่นแบบภาษีเงินได้นิติบุคคลกลางปี (ภ.ง.ด.51)
+                          และสิ้นปี (ภ.ง.ด.50)
                         </li>
                         <li className="mb-0">
-                          จัดเตรียมรายละเอียดประกอบการยื่นงบการเงิน เช่น ส.บช.3 และสำเนารายชื่อผู้ถือหุ้น (บอจ.5)
+                          จัดเตรียมรายละเอียดประกอบการยื่นงบการเงิน เช่น ส.บช.3
+                          และสำเนารายชื่อผู้ถือหุ้น (บอจ.5)
                         </li>
                       </ul>
                     </div>
@@ -455,7 +488,11 @@ function Accounting() {
                           color: "#444",
                         }}
                       >
-                        เราผสมผสานความเชี่ยวชาญด้านบัญชีเข้ากับการใช้เทคโนโลยีที่ทันสมัย ทำให้กระบวนการทำงานรวดเร็ว แม่นยำ และมีประสิทธิภาพ คุณจะได้รับรายงานทางการเงินที่ถูกต้องและทันเวลาเสมอ เราเป็นมากกว่าผู้รับทำบัญชี แต่เราคือ "พาร์ทเนอร์" ที่พร้อมให้คำปรึกษาและเติบโตไปพร้อมกับธุรกิจของคุณ
+                        เราผสมผสานความเชี่ยวชาญด้านบัญชีเข้ากับการใช้เทคโนโลยีที่ทันสมัย
+                        ทำให้กระบวนการทำงานรวดเร็ว แม่นยำ และมีประสิทธิภาพ
+                        คุณจะได้รับรายงานทางการเงินที่ถูกต้องและทันเวลาเสมอ
+                        เราเป็นมากกว่าผู้รับทำบัญชี แต่เราคือ "พาร์ทเนอร์"
+                        ที่พร้อมให้คำปรึกษาและเติบโตไปพร้อมกับธุรกิจของคุณ
                       </ListGroup.Item>
                     </ListGroup>
                   </motion.div>
@@ -484,81 +521,107 @@ function Accounting() {
                       บริการอื่นๆ
                     </h4>
                     <Row xs={1} md={3} className="g-3">
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายภาษีอากร
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ให้คำปรึกษาและดำเนินการเกี่ยวกับกฎหมายภาษีอากรทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานอรรถคดีและบังคับคดี
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              รับดำเนินคดีและบังคับคดีในทุกขั้นตอนอย่างมืออาชีพ
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ครอบคลุมงานกฎหมายที่เกี่ยวข้องกับการค้าและบุคคลทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
+                      {randomServices.map((service, idx) => {
+                        // กำหนดลิงก์สำหรับแต่ละบริการ
+                        let link = "#";
+                        switch (service.title) {
+                          case "บริการจัดทำบัญชี":
+                            link = "/services/accounting";
+                            break;
+                          case "บริการจัดทำเงินเดือน":
+                            link = "/services/payroll";
+                            break;
+                          default:
+                            link = "#";
+                        }
+                        return (
+                          <Col key={idx}>
+                            <a href={link} style={{ textDecoration: "none" }}>
+                              <Card
+                                className="h-100 shadow-sm card-hover"
+                                style={{
+                                  borderRadius: 18,
+                                  background: `linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(220,38,38,0.08) 100%), url(${service.img}) center center/cover no-repeat`,
+                                  border: "none",
+                                  minHeight: 240,
+                                  color: "#fff",
+                                  position: "relative",
+                                  boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
+                                  transition: "transform 0.2s, box-shadow 0.2s",
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.transform =
+                                    "translateY(-6px) scale(1.03)";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 12px 32px rgba(220,38,38,0.18)";
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.transform = "none";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 6px 24px rgba(220,38,38,0.10)";
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    position: "absolute",
+                                    top: 0,
+                                    left: 0,
+                                    width: "100%",
+                                    height: "100%",
+                                    background: "rgba(98, 98, 98, 0.5)",
+                                    borderRadius: 18,
+                                    zIndex: 1,
+                                  }}
+                                ></div>
+                                <Card.Body
+                                  style={{
+                                    position: "relative",
+                                    zIndex: 2,
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    justifyContent: "center",
+                                    alignItems: "center",
+                                    height: "100%",
+                                  }}
+                                >
+                                  <Card.Title
+                                    style={{
+                                      color: "#ec3e3eff",
+                                      fontWeight: 700,
+                                      fontSize: 20,
+                                      textAlign: "center",
+                                      marginBottom: 12,
+                                      letterSpacing: 0.5,
+                                      textShadow:
+                                        "0 2px 8px rgba(220,38,38,0.08)",
+                                    }}
+                                  >
+                                    {service.title
+                                      .split("\n")
+                                      .map((line, idx) => (
+                                        <React.Fragment key={idx}>
+                                          {line}
+                                          <br />
+                                        </React.Fragment>
+                                      ))}
+                                  </Card.Title>
+                                  <Card.Text
+                                    style={{
+                                      color: "#dcdcdcff",
+                                      fontSize: 16,
+                                      textAlign: "center",
+                                      fontWeight: 500,
+                                      lineHeight: 1.6,
+                                    }}
+                                  >
+                                    {service.desc}
+                                  </Card.Text>
+                                </Card.Body>
+                              </Card>
+                            </a>
+                          </Col>
+                        );
+                      })}
                     </Row>
                   </motion.div>
                 </Card.Body>
