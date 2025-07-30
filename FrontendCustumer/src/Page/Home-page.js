@@ -269,7 +269,7 @@ function HomePage() {
                 borderRadius: "2px",
               }}
             />
-            <p className="lead text-muted" style={{ fontFamily: "Prompt, sans-serif", maxWidth: "600px", margin: "0 auto" }}>
+            <p className="lead text-muted" style={{ fontFamily: "Prompt, sans-serif", maxWidth: "1000px", margin: "0 auto" }}>
               มากกว่า 50 ปีแห่งประสบการณ์ในการให้บริการด้านบัญชี การสอบบัญชี และให้คำปรึกษาทางการเงิน
             </p>
           </motion.div>

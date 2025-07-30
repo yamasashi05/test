@@ -5,6 +5,50 @@ import { motion } from "framer-motion";
 import { margin } from "@mui/system";
 import "./Services.css"; // Assuming you have a CSS file for styles
 
+
+// framer-motion variants
+const containerVariants = {
+  hidden: { opacity: 0, y: 40 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      type: "spring",
+      stiffness: 60,
+      damping: 18,
+      staggerChildren: 0.18,
+    },
+  },
+};
+
+const cardVariants = {
+  hidden: { opacity: 0, y: 30, scale: 0.97 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: {
+      type: "spring",
+      stiffness: 80,
+      damping: 16,
+    },
+  },
+  whileHover: {
+    scale: 1.04,
+    boxShadow: "0 12px 32px rgba(220,38,38,0.18)",
+    transition: { type: "spring", stiffness: 200, damping: 12 },
+  },
+  whileTap: {
+    scale: 0.98,
+    transition: { type: "spring", stiffness: 300, damping: 18 },
+  },
+};
+
+const breadcrumbVariants = {
+  hidden: { opacity: 0, y: -20 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: "easeOut" } },
+};
+
 function AccountingAdvisory() {
 
 // รายการบริการ
@@ -83,9 +127,9 @@ function AccountingAdvisory() {
           <Col xs={120} md={110} lg={100} xl={90} xxl={80}>
             <motion.nav
               aria-label="breadcrumb"
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: "easeOut" }}
+              variants={breadcrumbVariants}
+              initial="hidden"
+              animate="visible"
               style={{ marginBottom: 0 }}
             >
               <ol
@@ -107,7 +151,8 @@ function AccountingAdvisory() {
               >
                 <motion.li
                   className="breadcrumb-item"
-                  whileHover={{ scale: 1.08, color: "#848484ff" }}
+                  whileHover={{ scale: 1.08, color: "#848484ff", x: 2 }}
+                  whileTap={{ scale: 0.97, color: "#db3b3b" }}
                   style={{ transition: "0.2s", marginRight: 4 }}
                 >
                   <a
@@ -129,7 +174,8 @@ function AccountingAdvisory() {
                 </span>
                 <motion.li
                   className="breadcrumb-item"
-                  whileHover={{ scale: 1.08, color: "#848484ff" }}
+                  whileHover={{ scale: 1.08, color: "#848484ff", x: 2 }}
+                  whileTap={{ scale: 0.97, color: "#db3b3b" }}
                   style={{ transition: "0.2s", marginRight: 4 }}
                 >
                   <a
@@ -151,7 +197,8 @@ function AccountingAdvisory() {
                 </span>
                 <motion.li
                   className="breadcrumb-item"
-                  whileHover={{ scale: 1.08, color: "#848484ff" }}
+                  whileHover={{ scale: 1.08, color: "#848484ff", x: 2 }}
+                  whileTap={{ scale: 0.97, color: "#db3b3b" }}
                   style={{ transition: "0.2s", marginRight: 4 }}
                 >
                   <a
@@ -175,9 +222,9 @@ function AccountingAdvisory() {
         <Row className="justify-content-center" style={{ marginTop: 24 }}>
           <Col xs={120} md={110} lg={100} xl={90} xxl={80}>
             <motion.div
-              initial={{ opacity: 0, y: 40 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: "easeOut" }}
+              variants={containerVariants}
+              initial="hidden"
+              animate="visible"
             >
               <Card
                 className="border-0 shadow-sm"
@@ -187,7 +234,7 @@ function AccountingAdvisory() {
                   <motion.div
                     initial={{ opacity: 0, x: -30 }}
                     animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.7, delay: 0.2 }}
+                    transition={{ type: "spring", stiffness: 80, damping: 18, delay: 0.2 }}
                     className="d-flex align-items-center mb-3"
                   >
                     <FaGavel className="me-2" color=" #db3b3bff" size={28} />
@@ -201,7 +248,7 @@ function AccountingAdvisory() {
                   <motion.div
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 0.7, delay: 0.4 }}
+                    transition={{ type: "spring", stiffness: 70, damping: 16, delay: 0.4 }}
                     className="mb-4"
                     style={{
                       background: "#f3f4f6",
@@ -226,7 +273,7 @@ function AccountingAdvisory() {
                   <motion.p
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.7, delay: 0.6 }}
+                    transition={{ type: "spring", stiffness: 60, damping: 18, delay: 0.6 }}
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
@@ -237,7 +284,7 @@ function AccountingAdvisory() {
                     initial={{ opacity: 0, x: 30 }}
                     whileInView={{ opacity: 1, x: 0 }}
                     viewport={{ once: true }}
-                    transition={{ duration: 0.7, delay: 0.7 }}
+                    transition={{ type: "spring", stiffness: 70, damping: 16, delay: 0.7 }}
                     className="mb-4"
                   >
                     <h4
@@ -439,7 +486,7 @@ function AccountingAdvisory() {
                     initial={{ opacity: 0, x: 30 }}
                     whileInView={{ opacity: 1, x: 0 }}
                     viewport={{ once: true }}
-                    transition={{ duration: 0.7, delay: 0 }}
+                    transition={{ type: "spring", stiffness: 70, damping: 16, delay: 0 }}
                     className="mb-4"
                   >
                     <h4
@@ -502,118 +549,120 @@ function AccountingAdvisory() {
                       </span>{" "}
                       บริการอื่นๆ
                     </h4>
-                    <Row xs={1} md={3} className="g-3">
-                      {randomServices.map((service, idx) => {
-                        // กำหนดลิงก์สำหรับแต่ละบริการ
-                        let link = "#";
-                        switch (service.title) {
-                          case "บริการตรวจสอบงบการเงิน":
-                            link = "/services/statement-audit";
-                            break;
-                          case "บริการสอบทานงบการเงิน":
-                            link = "/services/statement-review";
-                            break;
-                          case "บริการตรวจสอบการซื้อกิจการ (Due Diligence)":
-                            link = "/services/due-diligence";
-                            break;
-                          case "บริการตรวจสอบพิเศษ (Special Audit)":
-                            link = "/services/special-audit";
-                            break;
-                          case "บริการที่ปรึกษาบัญชี และ บริการที่เกี่ยวเนื่อง":
-                            link = "/services/accounting-advisory";
-                            break;
-                          default:
-                            link = "#";
-                        }
-                        return (
-                          <Col key={idx}>
-                            <a href={link} style={{ textDecoration: "none" }}>
-                              <Card
-                                className="h-100 shadow-sm card-hover"
-                                style={{
-                                  borderRadius: 18,
-                                  background: `linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(220,38,38,0.08) 100%), url(${service.img}) center center/cover no-repeat`,
-                                  border: "none",
-                                  minHeight: 240,
-                                  color: "#fff",
-                                  position: "relative",
-                                  boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
-                                  transition: "transform 0.2s, box-shadow 0.2s",
-                                }}
-                                onMouseEnter={(e) => {
-                                  e.currentTarget.style.transform =
-                                    "translateY(-6px) scale(1.03)";
-                                  e.currentTarget.style.boxShadow =
-                                    "0 12px 32px rgba(220,38,38,0.18)";
-                                }}
-                                onMouseLeave={(e) => {
-                                  e.currentTarget.style.transform = "none";
-                                  e.currentTarget.style.boxShadow =
-                                    "0 6px 24px rgba(220,38,38,0.10)";
-                                }}
-                              >
-                                <div
-                                  style={{
-                                    position: "absolute",
-                                    top: 0,
-                                    left: 0,
-                                    width: "100%",
-                                    height: "100%",
-                                    background: "rgba(98, 98, 98, 0.5)",
-                                    borderRadius: 18,
-                                    zIndex: 1,
-                                  }}
-                                ></div>
-                                <Card.Body
-                                  style={{
-                                    position: "relative",
-                                    zIndex: 2,
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    justifyContent: "center",
-                                    alignItems: "center",
-                                    height: "100%",
-                                  }}
+                    <motion.div
+                      variants={containerVariants}
+                      initial="hidden"
+                      animate="visible"
+                    >
+                      <Row xs={1} md={3} className="g-3">
+                        {randomServices.map((service, idx) => {
+                          let link = "#";
+                          switch (service.title) {
+                            case "บริการตรวจสอบงบการเงิน":
+                              link = "/services/statement-audit";
+                              break;
+                            case "บริการสอบทานงบการเงิน":
+                              link = "/services/statement-review";
+                              break;
+                            case "บริการตรวจสอบการซื้อกิจการ (Due Diligence)":
+                              link = "/services/due-diligence";
+                              break;
+                            case "บริการตรวจสอบพิเศษ (Special Audit)":
+                              link = "/services/special-audit";
+                              break;
+                            case "บริการที่ปรึกษาบัญชี และ บริการที่เกี่ยวเนื่อง":
+                              link = "/services/accounting-advisory";
+                              break;
+                            default:
+                              link = "#";
+                          }
+                          return (
+                            <Col key={idx}>
+                              <a href={link} style={{ textDecoration: "none" }}>
+                                <motion.div
+                                  variants={cardVariants}
+                                  whileHover="whileHover"
+                                  whileTap="whileTap"
+                                  initial="hidden"
+                                  animate="visible"
+                                  style={{ height: "100%" }}
                                 >
-                                  <Card.Title
+                                  <Card
+                                    className="h-100 shadow-sm card-hover"
                                     style={{
-                                      color: "#ec3e3eff",
-                                      fontWeight: 700,
-                                      fontSize: 20,
-                                      textAlign: "center",
-                                      marginBottom: 12,
-                                      letterSpacing: 0.5,
-                                      textShadow:
-                                        "0 2px 8px rgba(220,38,38,0.08)",
+                                      borderRadius: 18,
+                                      background: `linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(220,38,38,0.08) 100%), url(${service.img}) center center/cover no-repeat`,
+                                      border: "none",
+                                      minHeight: 240,
+                                      color: "#fff",
+                                      position: "relative",
+                                      boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
                                     }}
                                   >
-                                    {service.title
-                                      .split("\n")
-                                      .map((line, idx) => (
-                                        <React.Fragment key={idx}>
-                                          {line}
-                                          <br />
-                                        </React.Fragment>
-                                      ))}
-                                  </Card.Title>
-                                  <Card.Text
-                                    style={{
-                                      color: "#dcdcdcff",
-                                      fontSize: 16,
-                                      textAlign: "center",
-                                      fontWeight: 500,
-                                      lineHeight: 1.6,
-                                    }}
-                                  >
-                                    {service.desc}
-                                  </Card.Text>
-                                </Card.Body>
-                              </Card>
-                            </a>
-                          </Col>
-                        );
-                      })}
-                    </Row>
+                                    <div
+                                      style={{
+                                        position: "absolute",
+                                        top: 0,
+                                        left: 0,
+                                        width: "100%",
+                                        height: "100%",
+                                        background: "rgba(98, 98, 98, 0.5)",
+                                        borderRadius: 18,
+                                        zIndex: 1,
+                                      }}
+                                    ></div>
+                                    <Card.Body
+                                      style={{
+                                        position: "relative",
+                                        zIndex: 2,
+                                        display: "flex",
+                                        flexDirection: "column",
+                                        justifyContent: "center",
+                                        alignItems: "center",
+                                        height: "100%",
+                                      }}
+                                    >
+                                      <Card.Title
+                                        style={{
+                                          color: "#ec3e3eff",
+                                          fontWeight: 700,
+                                          fontSize: 20,
+                                          textAlign: "center",
+                                          marginBottom: 12,
+                                          letterSpacing: 0.5,
+                                          textShadow:
+                                            "0 2px 8px rgba(220,38,38,0.08)",
+                                        }}
+                                      >
+                                        {service.title
+                                          .split("\n")
+                                          .map((line, idx) => (
+                                            <React.Fragment key={idx}>
+                                              {line}
+                                              <br />
+                                            </React.Fragment>
+                                          ))}
+                                      </Card.Title>
+                                      <Card.Text
+                                        style={{
+                                          color: "#dcdcdcff",
+                                          fontSize: 16,
+                                          textAlign: "center",
+                                          fontWeight: 500,
+                                          lineHeight: 1.6,
+                                        }}
+                                      >
+                                        {service.desc}
+                                      </Card.Text>
+                                    </Card.Body>
+                                  </Card>
+                                </motion.div>
+                              </a>
+                            </Col>
+                          );
+                        })}
+                      </Row>
+                    </motion.div>
                   </motion.div>
                 </Card.Body>
               </Card>

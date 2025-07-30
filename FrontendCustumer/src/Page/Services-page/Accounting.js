@@ -69,9 +69,13 @@ function Accounting() {
           <Col xs={120} md={110} lg={100} xl={90} xxl={80}>
             <motion.nav
               aria-label="breadcrumb"
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: "easeOut" }}
+              initial={{ opacity: 0, y: -30, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ 
+                duration: 0.8, 
+                ease: [0.25, 0.46, 0.45, 0.94],
+                delay: 0.2
+              }}
               style={{ marginBottom: 0 }}
             >
               <ol
@@ -93,7 +97,11 @@ function Accounting() {
               >
                 <motion.li
                   className="breadcrumb-item"
-                  whileHover={{ scale: 1.08, color: "#848484ff" }}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.6, delay: 0.4 }}
+                  whileHover={{ scale: 1.1, color: "#848484ff", y: -2 }}
+                  whileTap={{ scale: 0.95 }}
                   style={{ transition: "0.2s", marginRight: 4 }}
                 >
                   <a
@@ -108,14 +116,21 @@ function Accounting() {
                     หน้าแรก
                   </a>
                 </motion.li>
-                <span
+                <motion.span
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.6, delay: 0.5 }}
                   style={{ color: "#848484ff", fontSize: 20, margin: "0 4px" }}
                 >
                   ›
-                </span>
+                </motion.span>
                 <motion.li
                   className="breadcrumb-item"
-                  whileHover={{ scale: 1.08, color: "#848484ff" }}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.6, delay: 0.6 }}
+                  whileHover={{ scale: 1.1, color: "#848484ff", y: -2 }}
+                  whileTap={{ scale: 0.95 }}
                   style={{ transition: "0.2s", marginRight: 4 }}
                 >
                   <a
@@ -130,14 +145,21 @@ function Accounting() {
                     บริการของเรา
                   </a>
                 </motion.li>
-                <span
+                <motion.span
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.6, delay: 0.7 }}
                   style={{ color: "#ffb3b3", fontSize: 18, margin: "0 4px" }}
                 >
                   ›
-                </span>
+                </motion.span>
                 <motion.li
                   className="breadcrumb-item"
-                  whileHover={{ scale: 1.08, color: "#848484ff" }}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.6, delay: 0.8 }}
+                  whileHover={{ scale: 1.1, color: "#848484ff", y: -2 }}
+                  whileTap={{ scale: 0.95 }}
                   style={{ transition: "0.2s", marginRight: 4 }}
                 >
                   <a
@@ -161,9 +183,17 @@ function Accounting() {
         <Row className="justify-content-center" style={{ marginTop: 24 }}>
           <Col xs={120} md={110} lg={100} xl={90} xxl={80}>
             <motion.div
-              initial={{ opacity: 0, y: 40 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: "easeOut" }}
+              initial={{ opacity: 0, y: 50, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ 
+                duration: 0.8, 
+                ease: [0.25, 0.46, 0.45, 0.94],
+                delay: 0.3
+              }}
+              whileHover={{ 
+                y: -5,
+                boxShadow: "0 20px 40px rgba(0, 0, 0, 0.15)"
+              }}
             >
               <Card
                 className="border-0 shadow-sm"
@@ -171,9 +201,14 @@ function Accounting() {
               >
                 <Card.Body style={{ padding: 40, marginBottom: 32 }}>
                   <motion.div
-                    initial={{ opacity: 0, x: -30 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.7, delay: 0.2 }}
+                    initial={{ opacity: 0, x: -40, rotateY: -15 }}
+                    animate={{ opacity: 1, x: 0, rotateY: 0 }}
+                    transition={{ 
+                      duration: 0.8, 
+                      delay: 0.5,
+                      ease: [0.25, 0.46, 0.45, 0.94]
+                    }}
+                    whileHover={{ x: 5, scale: 1.02 }}
                     className="d-flex align-items-center mb-3"
                   >
                     <FaGavel className="me-2" color=" #db3b3bff" size={28} />
@@ -185,9 +220,18 @@ function Accounting() {
                     </h2>
                   </motion.div>
                   <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 0.7, delay: 0.4 }}
+                    initial={{ opacity: 0, scale: 0.8, rotateX: -10 }}
+                    animate={{ opacity: 1, scale: 1, rotateX: 0 }}
+                    transition={{ 
+                      duration: 0.9, 
+                      delay: 0.7,
+                      ease: [0.175, 0.885, 0.32, 1.275]
+                    }}
+                    whileHover={{ 
+                      scale: 1.02, 
+                      y: -2,
+                      boxShadow: "0 8px 25px rgba(219, 59, 59, 0.15)"
+                    }}
                     className="mb-4"
                     style={{
                       background: "#f3f4f6",
@@ -211,9 +255,18 @@ function Accounting() {
                     </blockquote>
                   </motion.div>
                   <motion.p
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.7, delay: 0.6 }}
+                    initial={{ opacity: 0, y: 30, filter: "blur(10px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    transition={{ 
+                      duration: 1,
+                      delay: 0.9,
+                      ease: [0.25, 0.46, 0.45, 0.94]
+                    }}
+                    whileInView={{ 
+                      opacity: 1,
+                      transition: { duration: 0.6 }
+                    }}
+                    viewport={{ once: true, margin: "-100px" }}
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
@@ -226,10 +279,14 @@ function Accounting() {
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
-                    initial={{ opacity: 0, x: 30 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.7, delay: 0.7 }}
+                    initial={{ opacity: 0, x: 40, rotateY: 15 }}
+                    whileInView={{ opacity: 1, x: 0, rotateY: 0 }}
+                    viewport={{ once: true, margin: "-50px" }}
+                    transition={{ 
+                      duration: 0.8, 
+                      delay: 0.2,
+                      ease: [0.25, 0.46, 0.45, 0.94]
+                    }}
                     className="mb-4"
                   >
                     <h4
@@ -243,7 +300,20 @@ function Accounting() {
                     </h4>
 
                     {/* Service Item 1 */}
-                    <div
+                    <motion.div
+                      initial={{ opacity: 0, x: -50, scale: 0.9 }}
+                      whileInView={{ opacity: 1, x: 0, scale: 1 }}
+                      viewport={{ once: true, margin: "-30px" }}
+                      transition={{ 
+                        duration: 0.7,
+                        delay: 0.1,
+                        ease: [0.25, 0.46, 0.45, 0.94]
+                      }}
+                      whileHover={{ 
+                        scale: 1.02, 
+                        x: 10,
+                        boxShadow: "0 10px 30px rgba(220, 38, 38, 0.1)"
+                      }}
                       className="mb-4"
                       style={{
                         background:
@@ -291,10 +361,23 @@ function Accounting() {
                           และบัญชีแยกประเภท
                         </li>
                       </ul>
-                    </div>
+                    </motion.div>
 
                     {/* Service Item 2 */}
-                    <div
+                    <motion.div
+                      initial={{ opacity: 0, x: 50, scale: 0.9 }}
+                      whileInView={{ opacity: 1, x: 0, scale: 1 }}
+                      viewport={{ once: true, margin: "-30px" }}
+                      transition={{ 
+                        duration: 0.7,
+                        delay: 0.2,
+                        ease: [0.25, 0.46, 0.45, 0.94]
+                      }}
+                      whileHover={{ 
+                        scale: 1.02, 
+                        x: 10,
+                        boxShadow: "0 10px 30px rgba(220, 38, 38, 0.1)"
+                      }}
                       className="mb-4"
                       style={{
                         background:
@@ -341,10 +424,23 @@ function Accounting() {
                         </li>
                         <li className="mb-0">จัดทำรายงานภาษีซื้อและภาษีขาย</li>
                       </ul>
-                    </div>
+                    </motion.div>
 
                     {/* Service Item 3 */}
-                    <div
+                    <motion.div
+                      initial={{ opacity: 0, x: -50, scale: 0.9 }}
+                      whileInView={{ opacity: 1, x: 0, scale: 1 }}
+                      viewport={{ once: true, margin: "-30px" }}
+                      transition={{ 
+                        duration: 0.7,
+                        delay: 0.3,
+                        ease: [0.25, 0.46, 0.45, 0.94]
+                      }}
+                      whileHover={{ 
+                        scale: 1.02, 
+                        x: 10,
+                        boxShadow: "0 10px 30px rgba(220, 38, 38, 0.1)"
+                      }}
                       className="mb-4"
                       style={{
                         background:
@@ -396,10 +492,23 @@ function Accounting() {
                           และสำเนารายชื่อผู้ถือหุ้น (บอจ.5)
                         </li>
                       </ul>
-                    </div>
+                    </motion.div>
 
                     {/* Service Item 4 */}
-                    <div
+                    <motion.div
+                      initial={{ opacity: 0, x: 50, scale: 0.9 }}
+                      whileInView={{ opacity: 1, x: 0, scale: 1 }}
+                      viewport={{ once: true, margin: "-30px" }}
+                      transition={{ 
+                        duration: 0.7,
+                        delay: 0.4,
+                        ease: [0.25, 0.46, 0.45, 0.94]
+                      }}
+                      whileHover={{ 
+                        scale: 1.02, 
+                        x: 10,
+                        boxShadow: "0 10px 30px rgba(220, 38, 38, 0.1)"
+                      }}
                       className="mb-4"
                       style={{
                         background:
@@ -447,13 +556,17 @@ function Accounting() {
                           ประสานงานกับผู้สอบบัญชีในการตรวจสอบงบการเงินประจำปี
                         </li>
                       </ul>
-                    </div>
+                    </motion.div>
                   </motion.div>
                   <motion.div
-                    initial={{ opacity: 0, x: 30 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.7, delay: 0 }}
+                    initial={{ opacity: 0, y: 40, scale: 0.95 }}
+                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    viewport={{ once: true, margin: "-50px" }}
+                    transition={{ 
+                      duration: 0.8, 
+                      delay: 0.1,
+                      ease: [0.25, 0.46, 0.45, 0.94]
+                    }}
                     className="mb-4"
                   >
                     <h4
@@ -497,10 +610,14 @@ function Accounting() {
                     </ListGroup>
                   </motion.div>
                   <motion.div
-                    initial={{ opacity: 0, x: 30 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.7, delay: 0 }}
+                    initial={{ opacity: 0, y: 50, rotateX: -10 }}
+                    whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
+                    viewport={{ once: true, margin: "-50px" }}
+                    transition={{ 
+                      duration: 0.8, 
+                      delay: 0.2,
+                      ease: [0.25, 0.46, 0.45, 0.94]
+                    }}
                   >
                     <hr
                       style={{
@@ -536,7 +653,34 @@ function Accounting() {
                         }
                         return (
                           <Col key={idx}>
-                            <a href={link} style={{ textDecoration: "none" }}>
+                            <motion.div
+                              initial={{ 
+                                opacity: 0, 
+                                y: 60, 
+                                scale: 0.8,
+                                rotateY: -20
+                              }}
+                              whileInView={{ 
+                                opacity: 1, 
+                                y: 0, 
+                                scale: 1,
+                                rotateY: 0
+                              }}
+                              viewport={{ once: true, margin: "-100px" }}
+                              transition={{ 
+                                duration: 0.8,
+                                delay: idx * 0.2,
+                                ease: [0.25, 0.46, 0.45, 0.94]
+                              }}
+                              whileHover={{
+                                scale: 1.05,
+                                y: -10,
+                                rotateY: 5,
+                                transition: { duration: 0.3 }
+                              }}
+                              whileTap={{ scale: 0.95 }}
+                            >
+                              <a href={link} style={{ textDecoration: "none" }}>
                               <Card
                                 className="h-100 shadow-sm card-hover"
                                 style={{
@@ -619,6 +763,7 @@ function Accounting() {
                                 </Card.Body>
                               </Card>
                             </a>
+                            </motion.div>
                           </Col>
                         );
                       })}

@@ -5,6 +5,43 @@ import { motion } from "framer-motion";
 import { margin } from "@mui/system";
 import "./Services.css"; // Assuming you have a CSS file for styles
 
+// framer-motion variants
+const containerVariants = {
+  hidden: { opacity: 0, y: 40 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      staggerChildren: 0.15,
+      duration: 0.7,
+      ease: "easeOut",
+    },
+  },
+};
+
+const fadeInUp = {
+  hidden: { opacity: 0, y: 30 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: "easeOut" } },
+};
+
+const fadeIn = {
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: { duration: 0.7, ease: "easeOut" } },
+};
+
+const cardHover = {
+  hover: {
+    scale: 1.04,
+    boxShadow: "0 12px 32px rgba(220,38,38,0.18)",
+    transition: { duration: 0.25, ease: "easeOut" },
+  },
+  rest: {
+    scale: 1,
+    boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
+    transition: { duration: 0.25, ease: "easeOut" },
+  },
+};
+
 function BusinessLaw() {
   // รายการบริการ
   const services = [
@@ -68,38 +105,42 @@ function BusinessLaw() {
         fontFamily: "Prompt, sans-serif",
       }}
     >
-      <section
+      <motion.section
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
           background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require("../../image/services/business-law.webp")}) center center/cover no-repeat`,
         }}
+        initial="hidden"
+        animate="visible"
+        variants={fadeIn}
       >
         <div className="hero-content">
-          <h1
+          <motion.h1
             className="hero-title"
             style={{ marginTop: "80px", color: "rgba(255, 75, 75, 1)" }}
+            variants={fadeInUp}
           >
-            {" "}
             บริการงานกฎหมายธุรกิจ
-          </h1>
-          <p
+          </motion.h1>
+          <motion.p
             className="hero-subtitle"
             style={{ color: "rgba(255, 255, 255, 1)" }}
+            variants={fadeInUp}
           >
             เราพร้อมดูแลและให้คำปรึกษาทางกฎหมายธุรกิจอย่างครบวงจรเพื่อความมั่นใจในทุกก้าวของธุรกิจคุณ
-          </p>
+          </motion.p>
         </div>
-      </section>
+      </motion.section>
       {/* Breadcrumbs Section - Red Tone */}
       <Container fluid="md" style={{ marginTop: 0 }}>
         <Row className="justify-content-center">
           <Col xs={120} md={110} lg={100} xl={90} xxl={80}>
             <motion.nav
               aria-label="breadcrumb"
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: "easeOut" }}
+              initial="hidden"
+              animate="visible"
+              variants={fadeInUp}
               style={{ marginBottom: 0 }}
             >
               <ol
@@ -189,9 +230,9 @@ function BusinessLaw() {
         <Row className="justify-content-center" style={{ marginTop: 24 }}>
           <Col xs={120} md={110} lg={100} xl={90} xxl={80}>
             <motion.div
-              initial={{ opacity: 0, y: 40 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: "easeOut" }}
+              variants={containerVariants}
+              initial="hidden"
+              animate="visible"
             >
               <Card
                 className="border-0 shadow-sm"
@@ -199,9 +240,7 @@ function BusinessLaw() {
               >
                 <Card.Body style={{ padding: 40, marginBottom: 32 }}>
                   <motion.div
-                    initial={{ opacity: 0, x: -30 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.7, delay: 0.2 }}
+                    variants={fadeInUp}
                     className="d-flex align-items-center mb-3"
                   >
                     <FaGavel className="me-2" color=" #db3b3bff" size={28} />
@@ -213,9 +252,7 @@ function BusinessLaw() {
                     </h2>
                   </motion.div>
                   <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ duration: 0.7, delay: 0.4 }}
+                    variants={fadeIn}
                     className="mb-4"
                     style={{
                       background: "#f3f4f6",
@@ -239,9 +276,7 @@ function BusinessLaw() {
                     </blockquote>
                   </motion.div>
                   <motion.p
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.7, delay: 0.6 }}
+                    variants={fadeInUp}
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
@@ -256,10 +291,7 @@ function BusinessLaw() {
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
-                    initial={{ opacity: 0, x: 30 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.7, delay: 0.7 }}
+                    variants={fadeInUp}
                     className="mb-4"
                   >
                     <h4
@@ -273,7 +305,8 @@ function BusinessLaw() {
                     </h4>
 
                     {/* Service Item 1 */}
-                    <div
+                    <motion.div
+                      variants={fadeIn}
                       className="mb-4"
                       style={{
                         background:
@@ -327,10 +360,11 @@ function BusinessLaw() {
                           และจัดเตรียมเอกสารสำคัญสำหรับผู้ถือหุ้น
                         </li>
                       </ul>
-                    </div>
+                    </motion.div>
 
                     {/* Service Item 2 */}
-                    <div
+                    <motion.div
+                      variants={fadeIn}
                       className="mb-4"
                       style={{
                         background:
@@ -378,10 +412,11 @@ function BusinessLaw() {
                           เจรจาต่อรองเงื่อนไขในสัญญาเพื่อปกป้องผลประโยชน์สูงสุดของคุณ
                         </li>
                       </ul>
-                    </div>
+                    </motion.div>
 
                     {/* Service Item 3 */}
-                    <div
+                    <motion.div
+                      variants={fadeIn}
                       className="mb-4"
                       style={{
                         background:
@@ -424,10 +459,11 @@ function BusinessLaw() {
                         ใบอนุญาตจากสำนักงานคณะกรรมการอาหารและยา (อย.),
                         ใบอนุญาตนำเที่ยว เป็นต้น
                       </p>
-                    </div>
+                    </motion.div>
 
                     {/* Service Item 4 */}
-                    <div
+                    <motion.div
+                      variants={fadeIn}
                       className="mb-0"
                       style={{
                         background:
@@ -474,13 +510,10 @@ function BusinessLaw() {
                           หรือการเพิ่ม/ลดทุน
                         </li>
                       </ul>
-                    </div>
+                    </motion.div>
                   </motion.div>
                   <motion.div
-                    initial={{ opacity: 0, x: 30 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.7, delay: 0 }}
+                    variants={fadeInUp}
                     className="mb-4"
                   >
                     <h4
@@ -524,10 +557,7 @@ function BusinessLaw() {
                     </ListGroup>
                   </motion.div>
                   <motion.div
-                    initial={{ opacity: 0, x: 30 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.7, delay: 0 }}
+                    variants={fadeInUp}
                   >
                     <hr
                       style={{
@@ -549,7 +579,6 @@ function BusinessLaw() {
                     </h4>
                     <Row xs={1} md={3} className="g-3">
                       {randomServices.map((service, idx) => {
-                        // กำหนดลิงก์สำหรับแต่ละบริการ
                         let link = "#";
                         switch (service.title) {
                           case "งานกฎหมายธุรกิจ":
@@ -582,87 +611,83 @@ function BusinessLaw() {
                         return (
                           <Col key={idx}>
                             <a href={link} style={{ textDecoration: "none" }}>
-                              <Card
-                                className="h-100 shadow-sm card-hover"
-                                style={{
-                                  borderRadius: 18,
-                                  background: `linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(220,38,38,0.08) 100%), url(${service.img}) center center/cover no-repeat`,
-                                  border: "none",
-                                  minHeight: 240,
-                                  color: "#fff",
-                                  position: "relative",
-                                  boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
-                                  transition: "transform 0.2s, box-shadow 0.2s",
-                                }}
-                                onMouseEnter={(e) => {
-                                  e.currentTarget.style.transform =
-                                    "translateY(-6px) scale(1.03)";
-                                  e.currentTarget.style.boxShadow =
-                                    "0 12px 32px rgba(220,38,38,0.18)";
-                                }}
-                                onMouseLeave={(e) => {
-                                  e.currentTarget.style.transform = "none";
-                                  e.currentTarget.style.boxShadow =
-                                    "0 6px 24px rgba(220,38,38,0.10)";
-                                }}
+                              <motion.div
+                                variants={fadeInUp}
+                                initial="rest"
+                                whileHover="hover"
+                                animate="rest"
+                                style={{ height: "100%" }}
                               >
-                                <div
+                                <Card
+                                  className="h-100 shadow-sm card-hover"
                                   style={{
-                                    position: "absolute",
-                                    top: 0,
-                                    left: 0,
-                                    width: "100%",
-                                    height: "100%",
-                                    background: "rgba(98, 98, 98, 0.5)",
                                     borderRadius: 18,
-                                    zIndex: 1,
-                                  }}
-                                ></div>
-                                <Card.Body
-                                  style={{
+                                    background: `linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(220,38,38,0.08) 100%), url(${service.img}) center center/cover no-repeat`,
+                                    border: "none",
+                                    minHeight: 240,
+                                    color: "#fff",
                                     position: "relative",
-                                    zIndex: 2,
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    justifyContent: "center",
-                                    alignItems: "center",
-                                    height: "100%",
+                                    boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
                                   }}
                                 >
-                                  <Card.Title
+                                  <div
                                     style={{
-                                      color: "#ec3e3eff",
-                                      fontWeight: 700,
-                                      fontSize: 20,
-                                      textAlign: "center",
-                                      marginBottom: 12,
-                                      letterSpacing: 0.5,
-                                      textShadow:
-                                        "0 2px 8px rgba(220,38,38,0.08)",
+                                      position: "absolute",
+                                      top: 0,
+                                      left: 0,
+                                      width: "100%",
+                                      height: "100%",
+                                      background: "rgba(98, 98, 98, 0.5)",
+                                      borderRadius: 18,
+                                      zIndex: 1,
+                                    }}
+                                  ></div>
+                                  <Card.Body
+                                    style={{
+                                      position: "relative",
+                                      zIndex: 2,
+                                      display: "flex",
+                                      flexDirection: "column",
+                                      justifyContent: "center",
+                                      alignItems: "center",
+                                      height: "100%",
                                     }}
                                   >
-                                    {service.title
-                                      .split("\n")
-                                      .map((line, idx) => (
-                                        <React.Fragment key={idx}>
-                                          {line}
-                                          <br />
-                                        </React.Fragment>
-                                      ))}
-                                  </Card.Title>
-                                  <Card.Text
-                                    style={{
-                                      color: "#dcdcdcff",
-                                      fontSize: 16,
-                                      textAlign: "center",
-                                      fontWeight: 500,
-                                      lineHeight: 1.6,
-                                    }}
-                                  >
-                                    {service.desc}
-                                  </Card.Text>
-                                </Card.Body>
-                              </Card>
+                                    <Card.Title
+                                      style={{
+                                        color: "#ec3e3eff",
+                                        fontWeight: 700,
+                                        fontSize: 20,
+                                        textAlign: "center",
+                                        marginBottom: 12,
+                                        letterSpacing: 0.5,
+                                        textShadow:
+                                          "0 2px 8px rgba(220,38,38,0.08)",
+                                      }}
+                                    >
+                                      {service.title
+                                        .split("\n")
+                                        .map((line, idx) => (
+                                          <React.Fragment key={idx}>
+                                            {line}
+                                            <br />
+                                          </React.Fragment>
+                                        ))}
+                                    </Card.Title>
+                                    <Card.Text
+                                      style={{
+                                        color: "#dcdcdcff",
+                                        fontSize: 16,
+                                        textAlign: "center",
+                                        fontWeight: 500,
+                                        lineHeight: 1.6,
+                                      }}
+                                    >
+                                      {service.desc}
+                                    </Card.Text>
+                                  </Card.Body>
+                                </Card>
+                              </motion.div>
                             </a>
                           </Col>
                         );

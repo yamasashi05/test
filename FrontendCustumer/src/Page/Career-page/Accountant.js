@@ -172,7 +172,7 @@ function Accountant() {
             >
               <span style={{ fontSize: isMobile ? 18 : 22 }}>💼</span>
               <span style={{ fontSize: isMobile ? 14 : 20, color: "#222d3a" }}>
-                หมวดหมู่งาน: เทคโนโลยี
+                หมวดหมู่งาน: บัญชี
               </span>
             </div>
           </div>
