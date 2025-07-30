@@ -6,7 +6,7 @@
   text-align: center;
   font-size: 6vw;
   font-weight: 700;
-  color: #8282ff;
+  color: #ff8282;
   letter-spacing: 0.1em;
   z-index: 0;
   user-select: none;
@@ -41,7 +41,7 @@
   z-index: 2;
 }
 .timeline-arrow:hover {
-  color: #007bff;
+  color: #ff0000;
 }
 .timeline-arrow.left {
   margin-right: 10px;
@@ -148,7 +148,7 @@
   display: inline-block;
 }
 .timeline-dot.active {
-  background: #6c63ff;
+  background: #ff6363;
 }
 
 @media (max-width: 768px) {
@@ -177,7 +177,7 @@
   .timeline-circle {
     width: 12vw;
     height: 12vw;
-    border: 0.8vw solid #d1d5e7;
+    border: 0.8vw solid #e7d1d1;
     margin-bottom: 2.5vw;
   }
   .timeline-year {
@@ -227,7 +227,7 @@
   .timeline-circle {
     width: 4.5vw;
     height: 4.5vw;
-    border: 0.3vw solid #d1d5e7;
+    border: 0.3vw solid #e7d1d1;
   }
   .timeline-year {
     font-size: 1.2vw;
@@ -282,7 +282,7 @@
   width: 80%;
   margin-left: 10%;
   height: 2px;
-  background: #007bff;
+  background: #ff0000;
   top: 50%;
   transform: translateY(-50%);
   z-index: 1;
@@ -326,7 +326,7 @@
   }
 
   /* Keep hover color but remove transition */
-  .timeline-arrow:hover { color: #007bff; }
+  .timeline-arrow:hover { color: #ff0000; }
 }
 
 .timeline-content {
@@ -342,7 +342,7 @@
 .point {
   width: 20px;
   height: 20px;
-  background: #007bff;
+  background: #ff0000;
   border-radius: 50%;
   position: absolute;
   top: -40px;
@@ -352,7 +352,7 @@
 }
 
 .year {
-  background: #007bff;
+  background: #ff0000;
   color: white;
   padding: 5px 15px;
   border-radius: 20px;

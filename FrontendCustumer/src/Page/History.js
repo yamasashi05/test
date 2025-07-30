@@ -325,7 +325,7 @@ function History() {
         key={`intro-${elementIndex}`}
         style={getIntroElementStyle(elementIndex, timelineData.length)}
       >
-        <div style={{ fontSize: yearFontSize, fontWeight: 700, color: '#4F46E5', marginBottom: marginBottom1, textAlign: 'center' }}>
+        <div style={{ fontSize: yearFontSize, fontWeight: 700, color: '#e54646ff', marginBottom: marginBottom1, textAlign: 'center' }}>
           {displayYear}
         </div>
         <div style={{ fontSize: titleFontSize, fontWeight: 500, color: '#222', marginBottom: marginBottom2, textAlign: 'center', minHeight: titleFontSize }}>
@@ -361,7 +361,7 @@ function History() {
               top: '24px',
               right: '32px',
               padding: '10px 24px',
-              backgroundColor: '#4F46E5',
+              backgroundColor: '#e54646ff',
               color: '#fff',
               border: 'none',
               borderRadius: '6px',
@@ -424,15 +424,15 @@ function History() {
           {/* Stats Section */}
           <div ref={statsRef} className="stats-section" style={{ display: "flex", justifyContent: "center", gap: "2vw", marginTop: "4vw" }}>
             <div style={{ background: "#fff", borderRadius: "1vw", boxShadow: "0 0.1vw 1vw rgba(0,0,0,0.07)", padding: "2vw 2.5vw", minWidth: "14vw", textAlign: "center" }}>
-              <div style={{ fontSize: "2vw", fontWeight: "bold", color: "#4F46E5" }}>{count1}+ </div>
+              <div style={{ fontSize: "2vw", fontWeight: "bold", color: "#e54646ff" }}>{count1}+ </div>
               <div style={{ fontSize: "0.9vw", color: "#555", marginTop: "0.5vw" }}>ประสบการณ์ในวงการบัญชี</div>
             </div>
             <div style={{ background: "#fff", borderRadius: "1vw", boxShadow: "0 0.1vw 1vw rgba(0,0,0,0.07)", padding: "2vw 2.5vw", minWidth: "14vw", textAlign: "center" }}>
-              <div style={{ fontSize: "2vw", fontWeight: "bold", color: "#4F46E5" }}>{count2}+ </div>
+              <div style={{ fontSize: "2vw", fontWeight: "bold", color: "#e54646ff" }}>{count2}+ </div>
               <div style={{ fontSize: "0.9vw", color: "#555", marginTop: "0.5vw" }}>บริษัทที่ไว้วางใจ</div>
             </div>
             <div style={{ background: "#fff", borderRadius: "1vw", boxShadow: "0 0.1vw 1vw rgba(0,0,0,0.07)", padding: "2vw 2.5vw", minWidth: "14vw", textAlign: "center" }}>
-              <div style={{ fontSize: "2vw", fontWeight: "bold", color: "#4F46E5" }}>{count3}</div>
+              <div style={{ fontSize: "2vw", fontWeight: "bold", color: "#e54646ff" }}>{count3}</div>
               <div style={{ fontSize: "0.9vw", color: "#555", marginTop: "0.5vw" }}>บริการบัญชีและตรวจสอบบัญชี</div>
             </div>
           </div>
@@ -452,7 +452,7 @@ function History() {
         
         .cursor {
           animation: blink 1s infinite;
-          color: #4F46E5;
+          color: #e54646ff;
           font-weight: bold;
           margin-left: 2px;
         }
