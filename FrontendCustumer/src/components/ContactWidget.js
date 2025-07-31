@@ -109,6 +109,7 @@ function ContactWidget() {
               textDecoration: "none",
               boxShadow: "0 4px 12px rgba(234, 67, 53, 0.3)",
               fontSize: "20px",
+              marginRight: "5px"
             }}
           >
             <FaEnvelope />

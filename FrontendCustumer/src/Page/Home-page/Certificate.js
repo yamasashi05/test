@@ -45,18 +45,19 @@ function Certificate() {
 
   return (
     <div ref={certificateRef} className="Certificate" style={{
-      marginTop: isMobile ? '80px' : '150px',
-      marginBottom: isMobile ? '80px' : '150px',
+      marginTop: isMobile ? '80px' : '7.81vw',
+      marginBottom: isMobile ? '80px' : '7.81vw',
       minHeight: isMobile ? '50vh' : '70vh',
       display: 'flex',
       flexWrap: 'wrap',
       flexDirection: isMobile ? 'column' : 'row',
       justifyContent: 'center',
       alignItems: isMobile ? 'center' : 'flex-start',
-      gap: isMobile ? 20 : 40,
+      gap: isMobile ? 20 : '2.08vw',
       background: '#fff',
       fontFamily: 'Prompt, sans-serif',
       padding: isMobile ? '0 16px' : '0',
+      ...(isMobile ? {} : { zoom: '1', transform: 'scale(1)', transformOrigin: 'top left' }),
     }}>
       {/* Left Section */}
       <div style={{
@@ -69,21 +70,22 @@ function Certificate() {
         justifyContent: 'center',
         alignItems: isMobile ? 'center' : 'flex-start',
         textAlign: isMobile ? 'center' : 'left',
-        padding: isMobile ? '0 16px' : '0 24px',
+        padding: isMobile ? '0 16px' : '0 1.25vw',
         boxSizing: 'border-box',
         position: isMobile ? 'static' : 'sticky',
-        top: isMobile ? 'auto' : 100,
+        top: isMobile ? 'auto' : '5.21vw',
         zIndex: 2,
         height: 'fit-content',
+        ...(isMobile ? {} : { zoom: '1', transform: 'scale(1)' }),
       }}>
         {/* Progress Bar */}
         <div style={{
-          height: 8,
-          width: isMobile ? 120 : 160,
+          height: isMobile ? 8 : '0.42vw',
+          width: isMobile ? 120 : '8.33vw',
           background: '#eee',
-          borderRadius: 4,
-          marginBottom: isMobile ? 16 : 24,
-          marginTop: isMobile ? 24 : 48,
+          borderRadius: isMobile ? 4 : '0.21vw',
+          marginBottom: isMobile ? 16 : '1.25vw',
+          marginTop: isMobile ? 24 : '2.5vw',
           overflow: 'hidden',
           position: 'relative',
         }}>
@@ -91,7 +93,7 @@ function Certificate() {
             height: '100%',
             width: `${progress}%`,
             background: 'linear-gradient(90deg, #f53f3f 0%, #ff6f61 100%)',
-            borderRadius: 4,
+            borderRadius: isMobile ? 4 : '0.21vw',
             transition: 'width 0.2s',
             position: 'absolute',
             left: 0,
@@ -101,27 +103,28 @@ function Certificate() {
         <div style={{ 
           display: 'flex', 
           alignItems: 'center', 
-          marginBottom: isMobile ? 24 : 48, 
-          marginTop: isMobile ? 32 : 64,
+          marginBottom: isMobile ? 24 : '2.5vw', 
+          marginTop: isMobile ? 32 : '3.33vw',
           flexDirection: isMobile ? 'column' : 'row',
           gap: isMobile ? 8 : 0,
         }}>
           <span style={{ 
-            fontSize: isMobile ? 36 : 60, 
+            fontSize: isMobile ? 36 : '3.13vw', 
             fontWeight: 600, 
             color: '#222', 
-            letterSpacing: -1 
+            letterSpacing: isMobile ? -1 : '-0.05vw' 
           }}>
             ใบรับรอง
           </span>
           <span style={{ 
-            marginLeft: isMobile ? 0 : -10, 
-            marginTop: isMobile ? 0 : 8, 
-            transform: isMobile ? 'none' : 'translateY(-20px)' 
+            marginLeft: isMobile ? 150 : '-0.6vw', 
+            marginTop: isMobile ? 0 : '0.42vw',
+            transform: isMobile ? 'translateY(-60px)' : 'translateY(-20px)',
+
           }}>
             <svg
-              width={isMobile ? 32 : 48}
-              height={isMobile ? 32 : 48}
+              width={isMobile ? 32 : '2.5vw'}
+              height={isMobile ? 32 : '2.5vw'}
               viewBox="0 0 48 48"
               fill="none"
               style={{
@@ -143,11 +146,11 @@ function Certificate() {
           </span>
         </div>
         <div style={{ 
-          fontSize: isMobile ? 16 : 20, 
+          fontSize: isMobile ? 16 : '1.04vw', 
           color: '#444', 
-          marginBottom: isMobile ? 24 : 40, 
+          marginBottom: isMobile ? 24 : '2.08vw', 
           lineHeight: 1.5, 
-          maxWidth: isMobile ? '100%' : 500 
+          maxWidth: isMobile ? '100%' : '26.04vw' 
         }}>
           บริษัทของเราได้รับใบรับรองต่าง ๆ ที่เป็นเครื่องยืนยันถึงความเชี่ยวชาญและความน่าเชื่อถือในงานบริการบัญชีและที่ปรึกษาทางธุรกิจ ทีมงานทุกคนผ่านการอบรมและได้รับการรับรองจากสถาบันที่มีชื่อเสียง เพื่อให้ลูกค้ามั่นใจในคุณภาพและมาตรฐานการทำงานของเรา
         </div>
@@ -155,21 +158,21 @@ function Certificate() {
           <button style={{
             background: '#1a232c',
             color: '#fff',
-            fontSize: isMobile ? 16 : 18,
+            fontSize: isMobile ? 16 : '0.94vw',
             fontWeight: 500,
             border: 'none',
-            borderRadius: 32,
-            padding: isMobile ? '14px 32px' : '16px 38px',
+            borderRadius: isMobile ? 32 : '1.67vw',
+            padding: isMobile ? '14px 32px' : '0.83vw 1.98vw',
             cursor: 'pointer',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+            boxShadow: isMobile ? '0 2px 8px rgba(0,0,0,0.08)' : '0 0.1vw 0.42vw rgba(0,0,0,0.08)',
             display: 'flex',
             alignItems: 'center',
-            gap: 12,
-            marginTop: isMobile ? 24 : 80,
+            gap: isMobile ? 12 : '0.63vw',
+            marginTop: isMobile ? 24 : '4.17vw',
           }}>
             บริการของเรา
-            <span style={{ display: 'inline-block', transform: 'translateY(1px)' }}>
-              <svg width={isMobile ? 24 : 28} height={isMobile ? 24 : 28} viewBox="0 0 28 28" fill="none"><path d="M8 14h12M16 10l4 4-4 4" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            <span style={{ display: 'inline-block', transform: isMobile ? 'translateY(1px)' : 'translateY(0.05vw)' }}>
+              <svg width={isMobile ? 24 : '1.46vw'} height={isMobile ? 24 : '1.46vw'} viewBox="0 0 28 28" fill="none"><path d="M8 14h12M16 10l4 4-4 4" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
             </span>
           </button>
         </a>
@@ -186,8 +189,9 @@ function Certificate() {
           alignItems: 'center', // ปรับให้ภาพอยู่ตรงกลางแนวตั้ง
           justifyContent: 'center', // ปรับให้ภาพอยู่ตรงกลางแนวนอน
           boxSizing: 'border-box',
-          minHeight: isMobile ? '1400px' : '1200px',
-          marginTop: isMobile ? 24 : 60,
+          minHeight: isMobile ? '1400px' : '62.5vw',
+          marginTop: isMobile ? 24 : '3.13vw',
+          ...(isMobile ? {} : { zoom: '1', transform: 'scale(1)' }),
         }}
       >
         <div style={{ 
@@ -198,19 +202,19 @@ function Certificate() {
           flexDirection: 'column', 
           alignItems: 'center', // ปรับให้ภาพอยู่ตรงกลางแนวนอน
           justifyContent: 'center', // ปรับให้ภาพอยู่ตรงกลางแนวตั้ง
-          gap: isMobile ? 32 : 120 // เพิ่มช่องว่างระหว่างภาพ
+          gap: isMobile ? 32 : '6.25vw' // เพิ่มช่องว่างระหว่างภาพ
         }}>
           {/* รูปภาพที่ 1 */}
           <img
             src={certificate1}
             alt="Associates"
             style={{
-              width: isMobile ? '100%' : '800px',
-              height: isMobile ? '300px' : '565px',
-              borderRadius: isMobile ? 16 : 32,
+              width: isMobile ? '100%' : '41.67vw',
+              height: isMobile ? '300px' : '29.43vw',
+              borderRadius: isMobile ? 16 : '1.67vw',
               objectFit: 'cover',
-              border: '1px solid rgba(0, 0, 0, 0.1)',
-              boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
+              border: isMobile ? '1px solid rgba(0, 0, 0, 0.1)' : '0.05vw solid rgba(0, 0, 0, 0.1)',
+              boxShadow: isMobile ? '0 4px 24px rgba(0,0,0,0.10)' : '0 0.21vw 1.25vw rgba(0,0,0,0.10)',
             }}
           />
           
@@ -220,12 +224,12 @@ function Certificate() {
             src={certificate2}
             alt="Associates"
             style={{
-              width: isMobile ? '100%' : '800px',
-              height: isMobile ? '300px' : '565px',
-              borderRadius: isMobile ? 16 : 32,
+              width: isMobile ? '100%' : '41.67vw',
+              height: isMobile ? '300px' : '29.43vw',
+              borderRadius: isMobile ? 16 : '1.67vw',
               objectFit: 'cover',
-              border: '1px solid rgba(0, 0, 0, 0.1)',
-              boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
+              border: isMobile ? '1px solid rgba(0, 0, 0, 0.1)' : '0.05vw solid rgba(0, 0, 0, 0.1)',
+              boxShadow: isMobile ? '0 4px 24px rgba(0,0,0,0.10)' : '0 0.21vw 1.25vw rgba(0,0,0,0.10)',
             }}
           />
           
@@ -235,11 +239,11 @@ function Certificate() {
             src={certificate3}
             alt="Associates"
             style={{
-              height: isMobile ? '100%' : '1000px',
-              width: isMobile ? '300px' : '720px',
-              borderRadius: isMobile ? 16 : 32,
+              height: isMobile ? '100%' : '52.08vw',
+              width: isMobile ? '300px' : '37.5vw',
+              borderRadius: isMobile ? 16 : '1.67vw',
               objectFit: 'cover',
-              boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
+              boxShadow: isMobile ? '0 4px 24px rgba(0,0,0,0.10)' : '0 0.21vw 1.25vw rgba(0,0,0,0.10)',
             }}
           />
           
@@ -249,11 +253,11 @@ function Certificate() {
             src={certificate4}
             alt="Associates"
             style={{
-              height: isMobile ? '100%' : '1000px',
-              width: isMobile ? '300px' : '720px',
-              borderRadius: isMobile ? 16 : 32,
+              height: isMobile ? '100%' : '52.08vw',
+              width: isMobile ? '300px' : '37.5vw',
+              borderRadius: isMobile ? 16 : '1.67vw',
               objectFit: 'cover',
-              boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
+              boxShadow: isMobile ? '0 4px 24px rgba(0,0,0,0.10)' : '0 0.21vw 1.25vw rgba(0,0,0,0.10)',
             }}
           />
           
@@ -264,11 +268,11 @@ function Certificate() {
             src={certificate5}
             alt="Associates"
             style={{
-              height: isMobile ? '100%' : '1000px',
-              width: isMobile ? '280px' : '680px',
-              borderRadius: isMobile ? 16 : 32,
+              height: isMobile ? '100%' : '52.08vw',
+              width: isMobile ? '280px' : '35.42vw',
+              borderRadius: isMobile ? 16 : '1.67vw',
               objectFit: 'cover',
-              boxShadow: '0 4px 24px rgba(0,0,0,0.10)',
+              boxShadow: isMobile ? '0 4px 24px rgba(0,0,0,0.10)' : '0 0.21vw 1.25vw rgba(0,0,0,0.10)',
             }}
           />
          
