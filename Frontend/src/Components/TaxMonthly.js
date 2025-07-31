@@ -12,7 +12,7 @@ const socket = io(`${process.env.REACT_APP_API_URL}`);
 
 const checklistItems = [
   'ภงด.1', 'ภงด.2', 'SSO', 'กยศ.', 'ภงด.53', 'ภงด.3',
-  'ภพ.30', 'ภธ.40', 'ภพ.36', 'ภงด.54', 'ภาษีอื่นๆ', 'รายงานภาษีขาย', 'รายงานภาษีซื้อ', 'Invoice By'
+  'ภพ.30', 'ภธ.40', 'ภพ.36', 'ภงด.54', 'ภาษีอื่นๆ', 'รายงานภาษีขาย', 'รายงานภาษีซื้อ', 'Invoice By','Invoice Tax'
 ];
 
 export default function TaxMonthlyCards() {

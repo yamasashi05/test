@@ -89,13 +89,13 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
 }
 
 // POST /api/invoices
+// POST /api/invoices
 router.post('/', authenticateToken, async (req, res) => {
   const {
     company_id, team_id, invoice_date, due_date,
     customer_name, customer_tax_id, customer_address,
     contact_name, contact_phone, project_name, payment_method,
     sales_channel, sales_person,
-    subtotal, discount, vat_percent, vat, total,
     wht_mode, notes,
     items = []
   } = req.body;
@@ -104,24 +104,36 @@ router.post('/', authenticateToken, async (req, res) => {
     return res.status(400).json({ error: 'Missing required fields' });
   }
 
-  // ====== คำนวณยอด WHT รวมทุกบรรทัด (withholding_amount) ======
+  // ====== คำนวณ discount, subtotal, vat, total, WHT ======
+  let subtotal = 0;
+  let vat = 0;
+  let totalDiscount = 0;
   let withholding_amount = 0;
-  let withholding_percent = 0; // เก็บ % สุดท้าย/แรกก็ได้ ถ้าใช้
+  let withholding_percent = 0; // เอาจากรายการแรกหรือมากสุดก็ได้
+  let vat_percent = 0;
+
   for (const it of items) {
     const qty = Number(it.quantity || 0);
     const price = Number(it.unit_price || 0);
-    const discountItem = Number(it.item_discount || 0);
-    const afterDiscount = (price * qty) - discountItem;
+    const itemDiscount = Number(it.item_discount || 0);
+    const afterDiscount = (price * qty) - itemDiscount;
+    subtotal += afterDiscount;
+    totalDiscount += itemDiscount;
+    const itemVatPercent = Number(it.item_vat_percent || 0);
+    vat += afterDiscount * (itemVatPercent / 100);
+    vat_percent = itemVatPercent || vat_percent;
+
     let item_wht = 0;
     if (it.item_wht_mode === 'percent') {
       item_wht = afterDiscount * (Number(it.item_wht_value || 0) / 100);
-      withholding_percent = Number(it.item_wht_value || 0); // หรือเลือกจากรายการแรก/รายการที่มากสุด
+      withholding_percent = Number(it.item_wht_value || 0);
     } else if (it.item_wht_mode === 'amount') {
       item_wht = Number(it.item_wht_value || 0);
     }
     withholding_amount += item_wht;
   }
-  // ====== END คำนวณ WHT รวม ======
+
+  const total = subtotal + vat - withholding_amount - totalDiscount;
 
   const connection = await db.promise().getConnection();
   const created_by = req.user.id;
@@ -134,10 +146,15 @@ router.post('/', authenticateToken, async (req, res) => {
       customer_name, customer_tax_id, customer_address,
       contact_name, contact_phone, project_name, payment_method,
       sales_channel, sales_person,
-      subtotal, discount, vat_percent, vat, total,
-      withholding_percent, // ค่านี้เอาจากรายการใดรายการหนึ่ง หรือ 0
-      withholding_amount,  // ค่านี้คือผลรวม wht ทุกบรรทัด
-      wht_mode, notes,
+      subtotal,
+      discount: totalDiscount,  // <<<<<< ใช้ที่คำนวณเอง
+      vat_percent,
+      vat,
+      total,
+      withholding_percent,
+      withholding_amount,
+      wht_mode,
+      notes,
       created_by
     });
 
@@ -148,14 +165,17 @@ router.post('/', authenticateToken, async (req, res) => {
         item_vat_percent = 7
       } = item;
 
-      const afterDiscount = (unit_price * quantity) - (item_discount || 0);
+      const qty = Number(quantity || 0);
+      const price = Number(unit_price || 0);
+      const discountItem = Number(item_discount || 0);
+      const afterDiscount = (price * qty) - discountItem;
       let item_wht = 0;
       if (item_wht_mode === 'percent') {
-        item_wht = (afterDiscount * (item_wht_value || 0)) / 100;
+        item_wht = afterDiscount * (Number(item_wht_value || 0) / 100);
       } else if (item_wht_mode === 'amount') {
-        item_wht = item_wht_value || 0;
+        item_wht = Number(item_wht_value || 0);
       }
-      const item_vat_amount = (afterDiscount * (item_vat_percent || 0)) / 100;
+      const item_vat_amount = afterDiscount * (Number(item_vat_percent || 0) / 100);
 
       await connection.query(
         `INSERT INTO quotation_items (
@@ -163,8 +183,8 @@ router.post('/', authenticateToken, async (req, res) => {
           item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          invoice_id, product_code || '', description || '', quantity || 0, unit_price || 0, remark || '',
-          item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+          invoice_id, product_code || '', description || '', qty, price, remark || '',
+          discountItem, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
         ]
       );
     }
@@ -187,12 +207,14 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 
+
+// 📥 PUT: อัปเดตใบแจ้งหนี้และรายการสินค้า
 // 📥 PUT: อัปเดตใบแจ้งหนี้และรายการสินค้า
 router.put('/:id', authenticateToken, async (req, res) => {
   const { id } = req.params;
   const {
     invoice_date, due_date, payment_method, wht_mode,
-    notes, discount, customer_name, customer_address, customer_tax_id,
+    notes, customer_name, customer_address, customer_tax_id,
     contact_name, contact_phone, project_name,
     sales_channel, sales_person,
     items = []
@@ -210,7 +232,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
     // ==== คำนวณยอดรวมใหม่ ====
     let subtotal = 0, vat = 0, wht = 0, vat_percent = 0;
     let withholding_percent = 0, withholding_amount = 0;
-    let totalDiscount = Number(discount || 0);
+    let totalDiscount = 0; // <<<<<<<<<<<<<<<<<<<
 
     for (const it of items) {
       const qty = Number(it.quantity || 0);
@@ -231,7 +253,8 @@ router.put('/:id', authenticateToken, async (req, res) => {
         item_wht = Number(it.item_wht_value || 0);
       }
       wht += item_wht;
-      // ไม่มีการ sum withholding_amount แบบแยก ให้ใช้ wht สะสมรวมเลย
+
+      totalDiscount += itemDiscount; // <<<<<<<<<<<<<<<<<<<
     }
     withholding_amount = wht; // <<<<<< สำคัญ!
     const total = subtotal + vat - wht - totalDiscount;
