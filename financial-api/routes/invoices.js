@@ -96,13 +96,32 @@ router.post('/', authenticateToken, async (req, res) => {
     contact_name, contact_phone, project_name, payment_method,
     sales_channel, sales_person,
     subtotal, discount, vat_percent, vat, total,
-    withholding_percent, withholding_amount, wht_mode, notes,
+    wht_mode, notes,
     items = []
   } = req.body;
 
   if (!company_id || !team_id || !invoice_date || !customer_name) {
     return res.status(400).json({ error: 'Missing required fields' });
   }
+
+  // ====== คำนวณยอด WHT รวมทุกบรรทัด (withholding_amount) ======
+  let withholding_amount = 0;
+  let withholding_percent = 0; // เก็บ % สุดท้าย/แรกก็ได้ ถ้าใช้
+  for (const it of items) {
+    const qty = Number(it.quantity || 0);
+    const price = Number(it.unit_price || 0);
+    const discountItem = Number(it.item_discount || 0);
+    const afterDiscount = (price * qty) - discountItem;
+    let item_wht = 0;
+    if (it.item_wht_mode === 'percent') {
+      item_wht = afterDiscount * (Number(it.item_wht_value || 0) / 100);
+      withholding_percent = Number(it.item_wht_value || 0); // หรือเลือกจากรายการแรก/รายการที่มากสุด
+    } else if (it.item_wht_mode === 'amount') {
+      item_wht = Number(it.item_wht_value || 0);
+    }
+    withholding_amount += item_wht;
+  }
+  // ====== END คำนวณ WHT รวม ======
 
   const connection = await db.promise().getConnection();
   const created_by = req.user.id;
@@ -116,19 +135,19 @@ router.post('/', authenticateToken, async (req, res) => {
       contact_name, contact_phone, project_name, payment_method,
       sales_channel, sales_person,
       subtotal, discount, vat_percent, vat, total,
-      withholding_percent, withholding_amount, wht_mode, notes,
+      withholding_percent, // ค่านี้เอาจากรายการใดรายการหนึ่ง หรือ 0
+      withholding_amount,  // ค่านี้คือผลรวม wht ทุกบรรทัด
+      wht_mode, notes,
       created_by
     });
 
     for (const item of items) {
-      // ปรับให้รองรับ field ใหม่ทั้งหมด
       const {
         product_code, description, quantity, unit_price, remark,
         item_discount = 0, item_wht_mode = 'none', item_wht_value = 0,
         item_vat_percent = 7
       } = item;
 
-      // ✅ คำนวณ amount ต่าง ๆ ใน backend
       const afterDiscount = (unit_price * quantity) - (item_discount || 0);
       let item_wht = 0;
       if (item_wht_mode === 'percent') {
@@ -137,12 +156,6 @@ router.post('/', authenticateToken, async (req, res) => {
         item_wht = item_wht_value || 0;
       }
       const item_vat_amount = (afterDiscount * (item_vat_percent || 0)) / 100;
-      console.log('==== Invoice POST Payload ====');
-      console.log({
-        subtotal, discount, vat_percent, vat, total,
-        withholding_percent, withholding_amount, wht_mode,
-        // เพิ่ม field อื่นๆที่สำคัญด้วย
-      });
 
       await connection.query(
         `INSERT INTO quotation_items (
@@ -173,66 +186,78 @@ router.post('/', authenticateToken, async (req, res) => {
   }
 });
 
-// 📥 PUT: อัปเดตใบแจ้งหนี้ (ยังไม่รวม logic อัปเดต item ทีละรายการ ถ้าต้องการบอกได้)
+
+// 📥 PUT: อัปเดตใบแจ้งหนี้และรายการสินค้า
 router.put('/:id', authenticateToken, async (req, res) => {
   const { id } = req.params;
   const {
-    invoice_date, due_date, payment_method, wht_mode, wht_value,
-    vat_percent, notes, discount, customer_name, customer_address,
-    customer_tax_id, contact_name, contact_phone, project_name,
+    invoice_date, due_date, payment_method, wht_mode,
+    notes, discount, customer_name, customer_address, customer_tax_id,
+    contact_name, contact_phone, project_name,
+    sales_channel, sales_person,
     items = []
   } = req.body;
+
+  if (!invoice_date || !customer_name || !items || items.length === 0) {
+    return res.status(400).json({ error: 'ข้อมูลไม่ครบ' });
+  }
 
   const connection = await db.promise().getConnection();
 
   try {
     await connection.beginTransaction();
 
-    const dateOnlyInvoice = toDateOnly(invoice_date);
-    const dateOnlyDue = toDateOnly(due_date);
+    // ==== คำนวณยอดรวมใหม่ ====
+    let subtotal = 0, vat = 0, wht = 0, vat_percent = 0;
+    let withholding_percent = 0, withholding_amount = 0;
+    let totalDiscount = Number(discount || 0);
 
-    // 1. ======= สรุปยอดจาก items จริง ========
-    // subtotal = ผลรวม (unit_price * quantity - item_discount) ทุกแถว
-    // vat = ผลรวม vat ทุกรายการ (คิดตามแต่ละ item)
-    // wht = ผลรวม wht ทุกรายการ (คิดตามแต่ละ item)
-    let subtotal = 0, vat = 0, wht = 0;
     for (const it of items) {
       const qty = Number(it.quantity || 0);
       const price = Number(it.unit_price || 0);
-      const discountItem = Number(it.item_discount || 0);
-      const afterDiscount = (price * qty) - discountItem;
-      subtotal += afterDiscount;
-      vat += afterDiscount * (Number(it.item_vat_percent || 0) / 100);
-      if (it.item_wht_mode === 'percent') wht += afterDiscount * (Number(it.item_wht_value || 0) / 100);
-      if (it.item_wht_mode === 'amount') wht += Number(it.item_wht_value || 0);
+      const itemDiscount = Number(it.item_discount || 0);
+      const afterDisc = (price * qty) - itemDiscount;
+      subtotal += afterDisc;
+      vat += afterDisc * (Number(it.item_vat_percent || 0) / 100);
+
+      vat_percent = Number(it.item_vat_percent || vat_percent);
+
+      let item_wht = 0;
+      if (it.item_wht_mode === 'percent') {
+        item_wht = afterDisc * (Number(it.item_wht_value || 0) / 100);
+        withholding_percent = Number(it.item_wht_value || 0);
+      }
+      if (it.item_wht_mode === 'amount') {
+        item_wht = Number(it.item_wht_value || 0);
+      }
+      wht += item_wht;
+      // ไม่มีการ sum withholding_amount แบบแยก ให้ใช้ wht สะสมรวมเลย
     }
+    withholding_amount = wht; // <<<<<< สำคัญ!
+    const total = subtotal + vat - wht - totalDiscount;
 
-    // สรุปรวม (รวมทั้งบิล)
-    const discountValue = Number(discount || 0);
-    const total = subtotal + vat - wht - discountValue;
-
-    // 2. อัปเดต table quotations
+    // 1. อัปเดต table quotations
     await connection.query(
       `UPDATE quotations SET 
         invoice_date=?, due_date=?, payment_method=?, wht_mode=?, 
         withholding_percent=?, withholding_amount=?, vat_percent=?, vat=?, discount=?, 
         total=?, notes=?, customer_name=?, customer_address=?, customer_tax_id=?, 
-        contact_name=?, contact_phone=?, project_name=?, updated_at=CURRENT_TIMESTAMP 
+        contact_name=?, contact_phone=?, project_name=?, sales_channel=?, sales_person=?,
+        updated_at=CURRENT_TIMESTAMP 
         WHERE id=?`,
       [
-        dateOnlyInvoice, dateOnlyDue, wht_mode, wht_mode,
-        0, 0, 0, vat, discountValue,
-        total, notes, customer_name, customer_address, customer_tax_id,
-        contact_name, contact_phone, project_name, id
+        toDateOnly(invoice_date), toDateOnly(due_date), payment_method || '', wht_mode || 'none',
+        withholding_percent, withholding_amount, vat_percent, vat, totalDiscount,
+        total, notes || '', customer_name, customer_address || '', customer_tax_id || '',
+        contact_name || '', contact_phone || '', project_name || '', sales_channel || '', sales_person || '',
+        id
       ]
     );
 
-    // 3. ลบรายการสินค้าเดิมทั้งหมดของ invoice นี้
-    await connection.query(
-      'DELETE FROM quotation_items WHERE quotation_id = ?', [id]
-    );
+    // 2. ลบสินค้าเดิมทั้งหมด
+    await connection.query('DELETE FROM quotation_items WHERE quotation_id = ?', [id]);
 
-    // 4. Insert รายการสินค้าใหม่ตาม items ที่ส่งมา
+    // 3. Insert รายการสินค้าใหม่
     for (const it of items) {
       const qty = Number(it.quantity || 0);
       const price = Number(it.unit_price || 0);
@@ -258,19 +283,12 @@ router.put('/:id', authenticateToken, async (req, res) => {
       );
     }
 
-    // ========== LOG ==============
-    console.log('=== PUT /invoices/:id Debug (CALC from items) ===');
-    console.log({
-      subtotal, vat, wht, discount: discountValue, total,
-      itemsCount: items.length
-    });
-
     await connection.commit();
 
     res.json({
       success: true,
       message: '✅ อัปเดตใบแจ้งหนี้และรายการสินค้าเรียบร้อย',
-      calculated: { subtotal, vat, wht, discount: discountValue, total }
+      calculated: { subtotal, vat, wht, discount: totalDiscount, total }
     });
   } catch (err) {
     await connection.rollback();
@@ -280,6 +298,8 @@ router.put('/:id', authenticateToken, async (req, res) => {
     connection.release();
   }
 });
+
+
 
 // 📤 GET: ดึงข้อมูลใบแจ้งหนี้
 router.get('/:id', authenticateToken, async (req, res) => {
@@ -351,6 +371,5 @@ router.delete('/:id/items/:itemId', authenticateToken, async (req, res) => {
   }
 });
 
-module.exports = router;
 
 module.exports = router;

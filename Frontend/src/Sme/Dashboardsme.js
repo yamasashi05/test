@@ -5,6 +5,7 @@ import Swal from 'sweetalert2';
 import CRUDSMECompany from './CRUDSMECompany';
 import ChartOfAccounts from './ChartOfAccounts';
 import NavbarWithSidebar from './NavbarWithSidebar'; // Assuming you have a NavbarWithSidebar component
+import ChartOfAccountSub from './ChartOfAccountSub';
 function DashboardTeamManager() {
   const [teams, setTeams] = useState([]);
   const [users, setUsers] = useState([]);
@@ -253,6 +254,7 @@ function DashboardTeamManager() {
       </Modal>
       <CRUDSMECompany />
       <ChartOfAccounts />
+      <ChartOfAccountSub/>
     </Container></>
   );
 }

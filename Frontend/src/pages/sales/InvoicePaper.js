@@ -99,116 +99,108 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                 </div>
             </div>
 
-            {/* Table */}
-            <table className="idoc-table">
-                <thead>
-                    <tr>
-                        <th style={{ width: 43 }}>เลขที่<span className="idoc-th-en">NO</span></th>
-                        <th style={{ width: "44%" }}>รายการ<span className="idoc-th-en">Description</span></th>
-                        <th style={{ width: 70 }}>จำนวน<span className="idoc-th-en">Quantity</span></th>
-                        <th style={{ width: 94 }}>ราคา/หน่วย<span className="idoc-th-en">Unit Price</span></th>
-                        <th style={{ width: 80 }}>ส่วนลด<span className="idoc-th-en">Discount</span></th>
-                        <th style={{ width: 110 }}>จำนวนเงิน (THB)<span className="idoc-th-en">Amount</span></th>
-                    </tr>
-                </thead>
 
-                <tbody>
-                    {items.map((item, i) => (
-                        <React.Fragment key={i}>
-                            <tr>
-                                <td>{i + 1}</td>
-                                <td className="idoc-td-desc">
-                                    <div className="idoc-bold">{item.description}</div>
-                                    {item.remark && (
-                                        <div className="idoc-details">: {item.remark}</div>
-                                    )}
-                                </td>
-                                <td className="idoc-text-right">
-                                    {Number(item.quantity).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                </td>
-                                <td className="idoc-text-right">
-                                    {Number(item.unit_price).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                </td>
-                                <td className="idoc-text-right">
-                                    {item.discount
-                                        ? Number(item.discount).toLocaleString(undefined, { minimumFractionDigits: 2 })
-                                        : "-"}
-                                </td>
-                                <td className="idoc-text-right">
-                                    {Number(
-                                        (item.quantity * item.unit_price) - (item.discount || 0)
-                                    ).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                                </td>
-                            </tr>
-                        </React.Fragment>
-                    ))}
-                    {fillEmpty(10).map((_, i) =>
-                        <tr key={`empty-${i}`}>
-                            <td className="text-center align-middle">&nbsp;</td>
-                            <td></td>
-                            <td></td>
-                            <td></td>
-                            <td></td>
-                            <td></td>
-                        </tr>
-                    )}
+                        <table className="idoc-table">
+                            <thead>
+                                <tr>
+                                    <th style={{ width: 43 }}>เลขที่<span className="idoc-th-en">NO</span></th>
+                                    <th style={{ width: "44%" }}>รายการ<span className="idoc-th-en">Description</span></th>
+                                    <th style={{ width: 70 }}>จำนวน<span className="idoc-th-en">Quantity</span></th>
+                                    <th style={{ width: 94 }}>ราคา/หน่วย<span className="idoc-th-en">Unit Price</span></th>
+                                    <th style={{ width: 80 }}>ส่วนลด<span className="idoc-th-en">Discount</span></th>
+                                    <th style={{ width: 110 }}>จำนวนเงิน (THB)<span className="idoc-th-en">Amount</span></th>
+                                </tr>
+                            </thead>
 
-                </tbody>
-            </table>
+                            <tbody>
+                                {items.map((item, i) => (
+                                    <React.Fragment key={i}>
+                                        <tr>
+                                            <td>{i + 1}</td>
+                                            <td className="idoc-td-desc">
+                                                <div className="idoc-bold">{item.description}</div>
+                                                {item.remark && (
+                                                    <div className="idoc-details">: {item.remark}</div>
+                                                )}
+                                            </td>
+                                            <td className="idoc-text-right">
+                                                {Number(item.quantity).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                            </td>
+                                            <td className="idoc-text-right">
+                                                {Number(item.unit_price).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                            </td>
+                                            <td className="idoc-text-right">
+                                                {item.discount
+                                                    ? Number(item.discount).toLocaleString(undefined, { minimumFractionDigits: 2 })
+                                                    : "-"}
+                                            </td>
+                                            <td className="idoc-text-right">
+                                                {Number(
+                                                    (item.quantity * item.unit_price) - (item.discount || 0)
+                                                ).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                            </td>
+                                        </tr>
+                                    </React.Fragment>
+                                ))}
+                                {fillEmpty(10).map((_, i) =>
+                                    <tr key={`empty-${i}`}>
+                                        <td className="text-center align-middle">&nbsp;</td>
+                                        <td></td>
+                                        <td></td>
+                                        <td></td>
+                                        <td></td>
+                                        <td></td>
+                                    </tr>
+                                )}
 
+                            </tbody>
+                        </table>
 
-
-            {/* Summary + Baht Text (Modern, Right-Aligned, One Block) */}
-            <div className="idoc-row idoc-summary">
-                <div className="idoc-summary-block idoc-summary-block-right">
-                    {/* มูลค่ารวม: ถ้า subtotal มีค่า ให้โชว์เสมอ */}
-                    {!!quotation.subtotal && (
-                        <div className="idoc-summary-row">
-                            <span>มูลค่ารวม</span>
-                            <span>{fmt(quotation.subtotal)} บาท</span>
+                        {/* Summary + Baht Text (Custom as requested) */}
+                        <div className="idoc-row idoc-summary">
+                            <div className="idoc-summary-block idoc-summary-block-right">
+                                {/* รวมเป็นเงิน Subtotal */}
+                                <div className="idoc-summary-row">
+                                    <span>รวมเป็นเงิน</span>
+                                    <span>{fmt(quotation.subtotal)} </span>
+                                </div>
+                                {/* ส่วนลด Discount */}
+                                <div className="idoc-summary-row">
+                                    <span>ส่วนลด</span>
+                                    <span>-{fmt(quotation.discount || 0)} </span>
+                                </div>
+                                {/* ยอดรวมหลังหักส่วนลด After Discount */}
+                                <div className="idoc-summary-row">
+                                    <span>ยอดรวมหลังหักส่วนลด</span>
+                                    <span>{fmt((+quotation.subtotal || 0) - (+quotation.discount || 0))} </span>
+                                </div>
+                                {/* จำนวนภาษีมูลค่าเพิ่ม Value Added Tax */}
+                                <div className="idoc-summary-row">
+                                    <span>จำนวนภาษีมูลค่าเพิ่ม</span>
+                                    <span>+{fmt(quotation.vat || 0)} </span>
+                                </div>
+                                {/* จำนวนเงินรวมทั้งสิ้น */}
+                                <div className="idoc-summary-row">
+                                    <span>จำนวนเงินรวมทั้งสิ้น</span>
+                                    <span>{fmt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))} </span>
+                                </div>
+                                {/* หัก ณ ที่จ่าย 1% */}
+                                <div className="idoc-summary-row">
+                                    <span>หัก ณ ที่จ่าย</span>
+                                    <span>-{fmt(quotation.withholding_amount || 0)} </span>
+                                </div>
+                                {/* ยอดชำระ */}
+                                <div className="idoc-summary-row idoc-net">
+                                    <span>ยอดชำระ</span>
+                                    <span>{fmt(quotation.total)} บาท</span>
+                                </div>
+                                {/* จำนวนเงิน (Amount) */}
+                                <div className="idoc-bahttext-block">
+                                    <b>จำนวนเงิน:</b> <span className="idoc-bahttext">{bahtTxt(quotation.total)}</span>
+                                </div>
+                            </div>
                         </div>
-                    )}
-
-                    {/* ส่วนลด */}
-                    {!!quotation.discount && parseFloat(quotation.discount) !== 0 && (
-                        <div className="idoc-summary-row">
-                            <span>ส่วนลด</span>
-                            <span>-{fmt(quotation.discount)} บาท</span>
-                        </div>
-                    )}
-
-                    {/* VAT */}
-                    {!!quotation.vat && parseFloat(quotation.vat) !== 0 && (
-                        <div className="idoc-summary-row">
-                            <span>VAT {quotation.vat_percent || 7}%</span>
-                            <span>+{fmt(quotation.vat)} บาท</span>
-                        </div>
-                    )}
-
-                    {/* หัก ณ ที่จ่าย */}
-                    {!!quotation.withholding_amount && parseFloat(quotation.withholding_amount) !== 0 && (
-                        <div className="idoc-summary-row">
-                            <span>หัก ณ ที่จ่าย</span>
-                            <span>-{fmt(quotation.withholding_amount)} บาท</span>
-                        </div>
-                    )}
-
-                    {/* ยอดสุทธิ (always show) */}
-                    <div className="idoc-summary-row idoc-net">
-                        <span>ยอดสุทธิ</span>
-                        <span>{fmt(quotation.total)} บาท</span>
-                    </div>
-
-                    {/* จำนวนเงิน (always show) */}
-                    <div className="idoc-bahttext-block">
-                        <b>จำนวนเงิน:</b> <span className="idoc-bahttext">{bahtTxt(quotation.total)}</span>
-                    </div>
-                </div>
-
-            </div>
-
-
-            {/* Remark */}
+                        {/* Remark */}
             {/* Remark + Payment Info */}
             {(quotation.notes || company.bank) && (
                 <div className="idoc-row-remark idoc-remark">

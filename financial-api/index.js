@@ -28,6 +28,10 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
+
+const internshipApplicants = require('./routes/internshipApplicants');
+
+app.use('/api/internship-applicants', internshipApplicants);
 // JWT middleware
 // JWT Middleware (ก่อน route ทุกอัน)
 app.use((req, res, next) => {
@@ -131,7 +135,9 @@ const profileRoutes = require('./routes/profile');
 const quotationsRoute = require('./routes/quotations');
 const invoiceRoutes = require('./routes/invoices');
 const receiptRoutes = require('./routes/receipts');
+const chartOfAccountsSub = require('./routes/chartOfAccountsSub');
 
+app.use('/api/chart-of-accounts-sub', chartOfAccountsSub);
 app.use('/api/credit-notes', require('./routes/creditnotes'));
 app.use('/api/receipts', receiptRoutes);
 app.use('/api/invoices', invoiceRoutes);
