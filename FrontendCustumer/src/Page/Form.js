@@ -282,15 +282,22 @@ function Form() {
           <div style={{ flex: 1, minWidth: 220 }}>
             <label style={labelStyle}>
               วุฒิการศึกษา:
-              <input
+              <select
                 style={inputStyle}
                 type="text"
                 name="education"
                 value={formData.education}
                 onChange={handleChange}
                 required
-                placeholder="ปริญญาตรี, ปริญญาโท, ฯลฯ"
-              />
+              >
+                <option value="" disabled>เลือกวุฒิการศึกษา</option>
+                <option value="ปวช.">ปวช.</option>
+                <option value="ปวส.">ปวส.</option>
+                <option value="ปริญญาตรี">ปริญญาตรี</option>
+                <option value="ปริญญาโท">ปริญญาโท</option>
+                <option value="ปริญญาเอก">ปริญญาเอก</option>
+                <option value="อื่นๆ">อื่นๆ</option>
+              </select>
             </label>
           </div>
         </div>

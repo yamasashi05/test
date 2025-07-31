@@ -157,8 +157,8 @@ function ContactWidget() {
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.95 }}
           style={{
-            width: "48px",
-            height: "48px",
+            width: "50px",
+            height: "50px",
             borderRadius: "50%",
             background: "#fbbf24",
             border: "none",
@@ -169,14 +169,17 @@ function ContactWidget() {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            marginBottom: "8px",
-            transition: "all 0.3s"
+            marginBottom: "5px",
+            transition: "all 0.3s",
+            marginRight: "5px"
           }}
           aria-label="Scroll to top"
         >
           ↑
         </motion.button>
+        
       )}
+      
     </div>
   );
 }

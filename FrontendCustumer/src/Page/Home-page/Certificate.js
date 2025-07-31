@@ -165,7 +165,7 @@ function Certificate() {
             display: 'flex',
             alignItems: 'center',
             gap: 12,
-            marginTop: isMobile ? 24 : 150,
+            marginTop: isMobile ? 24 : 80,
           }}>
             บริการของเรา
             <span style={{ display: 'inline-block', transform: 'translateY(1px)' }}>

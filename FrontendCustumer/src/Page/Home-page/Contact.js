@@ -56,7 +56,7 @@ function Contact() {
             </div>
             <hr className="contact-divider" />
             <div className="contact-detail" style={{ marginBottom: "10rem" }}>
-              <div>จันทร์ - ศุกร์</div>
+              <div>จันทร์ - เสาร์</div>
               <div>8:30 - 17:30</div>
             </div>
             
