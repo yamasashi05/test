@@ -59,7 +59,6 @@ function Contact() {
               <div>จันทร์ - เสาร์</div>
               <div>8:30 - 17:30</div>
             </div>
-            
           </div>
         </div>
       </div>

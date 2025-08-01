@@ -159,20 +159,20 @@ function ContactWidget() {
           whileTap={{ scale: 0.95 }}
           style={{
             width: "50px",
-            height: "50px",
-            borderRadius: "50%",
-            background: "#fbbf24",
-            border: "none",
-            color: "#fff",
-            fontSize: "22px",
-            cursor: "pointer",
-            boxShadow: "0 4px 16px rgba(251, 191, 36, 0.3)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            marginBottom: "5px",
-            transition: "all 0.3s",
-            marginRight: "5px"
+          height: "50px",
+          borderRadius: "50%",
+          background:
+            "linear-gradient(135deg, #6668eaff 0%,rgba(75, 84, 162, 1) 100%)",
+          border: "none",
+          color: "white",
+          fontSize: "24px",
+          cursor: "pointer",
+          boxShadow: "0 6px 20px rgba(102, 126, 234, 0.4)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          transition: "all 0.3s ease",
+          marginRight: "5px",
           }}
           aria-label="Scroll to top"
         >
