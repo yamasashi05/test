@@ -284,8 +284,7 @@ function HomePage() {
             {/* Image Column */}
             <div className="col-lg-5 mb-4 mb-lg-0">
               <motion.div
-                whileHover={{ scale: 1.02 }}
-                transition={{ duration: 0.3 }}
+
                 className="position-relative h-100"
               >
                 <img

@@ -212,7 +212,7 @@ function Certificate() {
               src={require("../../image/dbd-certified.png")}
               alt="DBD Certified Accounting Practice"
               style={{
-                maxWidth: "20vw",
+                maxWidth: "16vw",
                 width: "100%",
                 height: "auto",
                 background: "white",

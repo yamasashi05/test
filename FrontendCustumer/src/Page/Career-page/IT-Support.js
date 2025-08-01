@@ -240,8 +240,8 @@ function IT() {
         {/* Similar Jobs */}
         <div style={{
           marginTop: isMobile ? 24 : 640,
-          marginRight: isMobile ? 0 : 150,
-          width: isMobile ? '100%' : 500,
+          marginRight: isMobile ? 0 : '10vh',
+          width: isMobile ? '100%' : '50vh',
           background: '#eaf1fa',
           borderRadius: 20,
           padding: isMobile ? 16 : 28,

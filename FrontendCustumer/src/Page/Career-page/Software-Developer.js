@@ -349,8 +349,8 @@ function SoftwareDeveloper() {
               <br />
               หรือสมัครผ่านช่องทางสมัครงานของบริษัท
               <br />
-              สอบถามรายละเอียดเพิ่มเติมได้ที่ โทร 02-276-9968 หรือ
-              Line : @443namoj
+              สอบถามรายละเอียดเพิ่มเติมได้ที่ โทร 02-276-9968 หรือ Line :
+              @443namoj
             </div>
             <div style={{ marginBottom: 8 }}>
               <strong>หมายเหตุ:</strong> เปิดรับสมัครตั้งแต่วันนี้เป็นต้นไป
@@ -399,8 +399,8 @@ function SoftwareDeveloper() {
         <div
           style={{
             marginTop: isMobile ? 24 : 640,
-            marginRight: isMobile ? 0 : 150,
-            width: isMobile ? "100%" : 500,
+            marginRight: isMobile ? 0 : "10vh",
+            width: isMobile ? "100%" : "50vh",
             background: "#eaf1fa",
             borderRadius: 20,
             padding: isMobile ? 16 : 28,
