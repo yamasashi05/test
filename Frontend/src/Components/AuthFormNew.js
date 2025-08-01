@@ -1,0 +1,198 @@
+import React, { useState } from 'react';
+import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
+
+export default function AuthFormNew({ onAuthSuccess }) {
+  const [form, setForm] = useState({
+    username: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+    isRegister: false,
+  });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
+  const navigate = useNavigate();
+
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  const toggleMode = () => {
+    setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: !form.isRegister });
+    setError('');
+  };
+
+  const handleForgot = async () => {
+    if (!form.email) {
+      setError('Please enter your email to reset password.');
+      return;
+    }
+    try {
+      const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/auth/forgot-password`, {
+        email: form.email,
+      });
+      alert(res.data.message);
+      setForgotMode(false);
+    } catch (err) {
+      setError(err.response?.data?.error || 'An error occured.');
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const base = `${process.env.REACT_APP_API_URL}`;
+    const url = `${base}/api/auth/${form.isRegister ? 'register' : 'login'}`;
+
+    if (!form.username || !form.password || (form.isRegister && (!form.confirmPassword || !form.email))) {
+      setError('Please fill all information.');
+      return;
+    }
+    if (form.isRegister && form.password !== form.confirmPassword) {
+      setError('Password do not match');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const payload = form.isRegister
+        ? { username: form.username, email: form.email, password: form.password, confirmPassword: form.confirmPassword }
+        : { username: form.username, password: form.password };
+
+      const res = await axios.post(url, payload);
+
+      if (form.isRegister) {
+        alert('Successful Registration. Please confirm your email before logging in.');
+        setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
+      } else {
+        localStorage.setItem('token', res.data.token);
+        localStorage.setItem('role', res.data.user.role);
+        localStorage.setItem('username', res.data.user.username);
+
+        await axios.post(`${base}/api/auth/log`, {
+          username: res.data.user.username,
+          action: 'Login',
+          role: res.data.user.role,
+          timestamp: new Date().toISOString(),
+        });
+
+        onAuthSuccess?.(res.data.user);
+        navigate('/dashboard/2024');
+      }
+    } catch (err) {
+      setError(err.response?.data?.error || 'Error logging in.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="container-fluid d-flex justify-content-center align-items-center min-vh-100 bg-light">
+      <div className="row shadow rounded overflow-hidden" style={{ maxWidth: 900, width: '100%' }}>
+        {/* Left Panel */}
+        <div className="col-md-6 bg-white text-center p-5">
+          <div className="mb-4">
+            <div className="d-flex justify-content-center mb-4">
+              <img src="/favicon.ico" alt="logo" className="rounded-circle Logo" style={{ width: 80, height: 80 }} />
+            </div>
+          </div>
+          <h4>WELCOME!</h4>
+          <p>Log in to continue</p>
+        </div>
+
+        {/* Right Panel */}
+        <div className="col-md-6 bg-dark text-white p-5">
+          <h4 className="mb-4 text-center">
+            {forgotMode ? 'Reset Password' : form.isRegister ? 'Register' : 'Login'}
+          </h4>
+
+          <form onSubmit={forgotMode ? (e) => { e.preventDefault(); handleForgot(); } : handleSubmit}>
+            <div className="mb-3">
+              <input
+                type="text"
+                name="username"
+                placeholder="Username"
+                value={form.username}
+                onChange={handleChange}
+                className="form-control"
+                required={!forgotMode}
+              />
+            </div>
+
+            {(form.isRegister || forgotMode) && (
+              <div className="mb-3">
+                <input
+                  type="email"
+                  name="email"
+                  placeholder="Email"
+                  value={form.email}
+                  onChange={handleChange}
+                  className="form-control"
+                  required
+                />
+              </div>
+            )}
+
+            {!forgotMode && (
+              <div className="mb-3">
+                <input
+                  type="password"
+                  name="password"
+                  placeholder="Password"
+                  value={form.password}
+                  onChange={handleChange}
+                  className="form-control"
+                  required
+                />
+              </div>
+            )}
+
+            {form.isRegister && (
+              <div className="mb-3">
+                <input
+                  type="password"
+                  name="confirmPassword"
+                  placeholder="Confirm Password"
+                  value={form.confirmPassword}
+                  onChange={handleChange}
+                  className="form-control"
+                  required
+                />
+              </div>
+            )}
+
+            <button type="submit" className="btn w-100" style={{ backgroundColor: '#3C0001', color: 'white' }}>
+              {loading ? 'Wait a moment...' : forgotMode ? 'Reset' : form.isRegister ? 'Register' : 'Login'}
+            </button>
+          </form>
+
+          {error && <p className="text-warning mt-3 text-center">{error}</p>}
+
+          <div className="text-center mt-3">
+            {!forgotMode && (
+              <p>
+                {form.isRegister ? 'Have an account?' : 'Do not have an account?'}{' '}
+                <button onClick={toggleMode} className="btn btn-link text-white p-0">
+                  {form.isRegister ? 'Login' : 'Register'}
+                </button>
+              </p>
+            )}
+            <p>
+              <button
+                onClick={() => {
+                  setForgotMode(!forgotMode);
+                  setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
+                  setError('');
+                }}
+                className="btn btn-link text-white p-0"
+              >
+                {forgotMode ? 'Back to Login' : 'Forgot your password?'}
+              </button>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
