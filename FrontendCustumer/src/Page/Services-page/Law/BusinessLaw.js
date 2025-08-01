@@ -2,7 +2,6 @@ import React from "react";
 import { Container, Row, Col, Card, ListGroup } from "react-bootstrap";
 import { FaGavel } from "react-icons/fa";
 import { motion } from "framer-motion";
-import { margin } from "@mui/system";
 import "../Services.css"; // Assuming you have a CSS file for styles
 
 // framer-motion variants
@@ -29,18 +28,7 @@ const fadeIn = {
   visible: { opacity: 1, transition: { duration: 0.7, ease: "easeOut" } },
 };
 
-const cardHover = {
-  hover: {
-    scale: 1.04,
-    boxShadow: "0 12px 32px rgba(220,38,38,0.18)",
-    transition: { duration: 0.25, ease: "easeOut" },
-  },
-  rest: {
-    scale: 1,
-    boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
-    transition: { duration: 0.25, ease: "easeOut" },
-  },
-};
+
 
 function BusinessLaw() {
   // รายการบริการ

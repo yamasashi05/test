@@ -1,5 +1,5 @@
 import React, { useState, useRef } from "react";
-import { Navbar, Dropdown } from "react-bootstrap";
+import { Navbar } from "react-bootstrap";
 import logoImage from "../image/favicon.jpg";
 import "./css/Navigation-Bar.css";
 
@@ -294,10 +294,6 @@ const NavbarMain = () => {
                         ? "rgba(255,255,255,1)"
                         : "rgba(255,255,255,0.98)",
                       backdropFilter: "blur(50px)",
-                      boxShadow: isScrolled
-                        ? "0 2px 20px rgba(0,0,0,0.1)"
-                        : "0 4px 24px rgba(0,0,0,0.08)",
-                      transition: "all 0.3s ease"
                     }}
                   >
                     <h6 style={{ 

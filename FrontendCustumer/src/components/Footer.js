@@ -40,7 +40,6 @@ const Footer = () => (
             <div style={{ display: "flex", justifyContent: "left", alignItems: "left", gap: "18px" }}>
                 <a
                     href="https://www.consultant.pdmo.go.th/"
-                    target="_blank"
                     rel="www.consultant.pdmo.go.th"
                   > 
                 <img
@@ -125,7 +124,6 @@ const Footer = () => (
             </p>
             <a
                     href="https://lawyerscouncil.or.th/"
-                    target="_blank"
                     rel="lawyerscouncil.or.th"
                   > 
             <img
@@ -193,7 +191,6 @@ const Footer = () => (
               }}>
                   <a
                     href="https://www.dbd.go.th/"
-                    target="_blank"
                     rel="www.dbd.go.th"
                   >
                     <img
