@@ -185,13 +185,10 @@ const Footer = () => (
                 fontSize: "0.9rem",
                 color: "rgba(255, 255, 255, 0.8)",
                 marginTop: "0.5rem",
-
               }}
             >
               เวลาทำการ: จันทร์-เสาร์ 8:30-17:30 น.
               <div style={{
-
-
                 marginRight: "75px",
               }}>
                   <a
@@ -213,8 +210,6 @@ const Footer = () => (
                       }}
                     />
                   </a>
-                
-                
               </div>
             </p>
           </div>

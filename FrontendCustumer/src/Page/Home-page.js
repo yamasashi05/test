@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import OurServicesSection from "./Home-page/OurServicesSection";
 import logoImage from "../image/favicon.jpg";
 import "../components/css/Home-page.css";
-import about from "../image/about.webp";
+import about from "../image/front.jpg";
 import Main from "./Home-page/LandingPage";
 import Certificate from "./Home-page/Certificate";
 import Contact from "./Home-page/Contact";
@@ -110,7 +110,6 @@ function HomePage() {
               <main style={{  }}>
                 <Main />
               </main>
-
               <motion.div
                 className="d-flex justify-content-center align-items-center flex-column flex-sm-row gap-3"
                 initial={{ opacity: 0, scale: 0.8 }}
