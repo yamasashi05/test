@@ -50,7 +50,6 @@ function App() {
 
     <div className="container-fluid py-3">
       {/* <Sidebar /> */}
-      <div className="stars"></div>
 
       <div className="d-flex justify-content-between align-items-center px-3 mb-3">
         {/* <h4 className="mb-0">📊 ระบบติดตามและ OCR</h4> */}
@@ -61,7 +60,7 @@ function App() {
       <Routes>
         <Route
           path="/login"
-          element={<Login onAuthSuccess={() => navigate('/dashboard')} />}
+          element={<Login onAuthSuccess={() => navigate('/dashboardformonth')} />}
         />
 
         <Route
@@ -179,7 +178,7 @@ function App() {
           element={token ? <CustomerPage /> : <Navigate to="/login" />}
         /> */}
         <Route path="/ocr-results-doc" element={token ? <OcrResultDocs /> : <Navigate to="/login" />} />
-        <Route path="/" element={<Navigate to="/dashboard/2024" />} />
+        <Route path="/" element={<Navigate to="/dashboardformonth" />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
 

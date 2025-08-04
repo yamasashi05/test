@@ -72,7 +72,7 @@ export default function AuthForm({ onAuthSuccess }) {
         });
 
         onAuthSuccess?.(res.data.user);
-        navigate('/dashboard/2024');
+        navigate('/dashboardformonth');
       }
     } catch (err) {
       setError(err.response?.data?.error || 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ');

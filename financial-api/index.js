@@ -136,7 +136,10 @@ const quotationsRoute = require('./routes/quotations');
 const invoiceRoutes = require('./routes/invoices');
 const receiptRoutes = require('./routes/receipts');
 const chartOfAccountsSub = require('./routes/chartOfAccountsSub');
+const customersRoutes = require('./routes/customers');
 
+
+app.use('/api/customers', customersRoutes);
 app.use('/api/chart-of-accounts-sub', chartOfAccountsSub);
 app.use('/api/credit-notes', require('./routes/creditnotes'));
 app.use('/api/receipts', receiptRoutes);

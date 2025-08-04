@@ -28,6 +28,22 @@ export default function DashboardForMonth() {
     const itemsPerPage = 10;
 
     const token = localStorage.getItem('token');
+    function handleAxiosError(err) {
+        if (err.response && (err.response.status === 401 || err.response.status === 403)) {
+            MySwal.fire({
+                icon: 'error',
+                title: 'หมดสิทธิ์เข้าถึงหรือ Token หมดอายุ',
+                text: 'กรุณา Login ใหม่ หรือขอสิทธิ์จากผู้ดูแลระบบ',
+                confirmButtonText: 'เข้าสู่ระบบ',
+            }).then(() => {
+                // ตัวอย่าง: redirect ไปหน้า login หรือลบ token ทิ้ง
+                localStorage.removeItem('token');
+                window.location.href = '/login'; // หรือ path ที่คุณใช้
+            });
+        } else {
+            MySwal.fire('❌ เกิดข้อผิดพลาด', err.message, 'error');
+        }
+    }
 
     const fetchCompanies = async () => {
         try {
@@ -36,7 +52,7 @@ export default function DashboardForMonth() {
             });
             setCompanies(res.data);
         } catch (err) {
-            console.error('❌ โหลดรายชื่อบริษัทล้มเหลว', err);
+             handleAxiosError(err);
         }
     };
 

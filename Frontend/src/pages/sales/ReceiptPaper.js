@@ -3,7 +3,7 @@ import "./ReceiptPaper.css";
 import logo from "./favicon.jpg";
 import thaiBahtText from "thai-baht-text";
 
-export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [], company = {},copyType={} }) {
+export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [], company = {}, copyType = {} }) {
   const fmt = n => (+n || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
   const bahtTxt = v => { try { return thaiBahtText(Number(v)); } catch { return ""; } };
   const fmtDate = d => d ? new Date(d).toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) : "-";
@@ -139,42 +139,60 @@ export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [],
         </tbody>
       </table>
 
-      {/* Summary + Baht Text */}
+      {/* Summary + Baht Text (Custom as requested) */}
       <div className="rdoc-row rdoc-summary">
+        <div className="rdoc-bahttext-block-outside">
+          <b>จำนวนเงิน:</b>
+          <span className="rdoc-bahttext">
+            {bahtTxt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}
+          </span>
+        </div>
+        {/* BahtText ฝั่งซ้าย อยู่นอกกล่อง summary */}
+        {/* กล่อง summary ฝั่งขวา */}
         <div className="rdoc-summary-block rdoc-summary-block-right">
-          {!!quotation.subtotal && (
-            <div className="rdoc-summary-row">
-              <span>มูลค่ารวม</span>
-              <span>{fmt(quotation.subtotal)} บาท</span>
-            </div>
-          )}
-          {!!quotation.discount && parseFloat(quotation.discount) !== 0 && (
+          {/* รวมเป็นเงิน Subtotal */}
+          <div className="rdoc-summary-row">
+            <span>รวมเป็นเงิน</span>
+            <span>{fmt(quotation.subtotal)}</span>
+          </div>
+          {/* ส่วนลด Discount */}
+          {(+quotation.discount || 0) > 0 && (
             <div className="rdoc-summary-row">
               <span>ส่วนลด</span>
-              <span>-{fmt(quotation.discount)} บาท</span>
-            </div>
-          )}
-          {!!quotation.vat && parseFloat(quotation.vat) !== 0 && (
-            <div className="rdoc-summary-row">
-              <span>VAT {quotation.vat_percent || 7}%</span>
-              <span>+{fmt(quotation.vat)} บาท</span>
-            </div>
-          )}
-          {!!quotation.withholding_amount && parseFloat(quotation.withholding_amount) !== 0 && (
-            <div className="rdoc-summary-row">
-              <span>หัก ณ ที่จ่าย</span>
-              <span>-{fmt(quotation.withholding_amount)} บาท</span>
+              <span>-{fmt(quotation.discount)}</span>
             </div>
           )}
 
-          {/* ยอดที่รับจริง */}
-          <div className="rdoc-summary-row rdoc-net">
-            <span>ยอดที่รับชำระ</span>
-            <span>{fmt(receipt.amount)} บาท</span>
+          {/* ยอดรวมหลังหักส่วนลด */}
+          {(+quotation.discount || 0) > 0 && (
+            <div className="rdoc-summary-row">
+              <span>ยอดรวมหลังหักส่วนลด</span>
+              <span>{fmt((+quotation.subtotal || 0) - (+quotation.discount || 0))}</span>
+            </div>
+          )}
+          {/* จำนวนภาษีมูลค่าเพิ่ม */}
+          {(+quotation.vat || 0) > 0 && (
+            <div className="rdoc-summary-row">
+              <span>จำนวนภาษีมูลค่าเพิ่ม</span>
+              <span>+{fmt(quotation.vat)}</span>
+            </div>
+          )}
+          {/* จำนวนเงินรวมทั้งสิ้น */}
+          <div className="rdoc-summary-row">
+            <span>จำนวนเงินรวมทั้งสิ้น</span>
+            <span>{fmt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}</span>
           </div>
-          {/* จำนวนเงิน (ตัวอักษร) */}
-          <div className="rdoc-bahttext-block">
-            <b>จำนวนเงิน:</b> <span className="rdoc-bahttext">{bahtTxt(receipt.amount)}</span>
+          {/* หัก ณ ที่จ่าย */}
+          {(+quotation.withholding_amount || 0) > 0 && (
+            <div className="rdoc-summary-row">
+              <span>หัก ณ ที่จ่าย</span>
+              <span>-{fmt(quotation.withholding_amount)}</span>
+            </div>
+          )}
+          {/* ยอดชำระ */}
+          <div className="rdoc-summary-row rdoc-net">
+            <span>ยอดชำระ</span>
+            <span>{fmt(quotation.total)} บาท</span>
           </div>
         </div>
       </div>

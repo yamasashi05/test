@@ -6,6 +6,8 @@ import Swal from 'sweetalert2';
 import axios from 'axios';
 import dayjs from 'dayjs';
 import ItemListModal from './ItemListModal';
+import Select from 'react-select';
+import CreatableSelect from 'react-select/creatable';
 
 const blankItem = {
   product_code: '',
@@ -18,6 +20,27 @@ const blankItem = {
   item_vat_percent: 7,
   remark: ''
 };
+
+// เพิ่มฟังก์ชันสำหรับ format ชื่อลูกค้า
+function formatCustomerName(customer) {
+  if (!customer) return '';
+  switch (customer.business_type) {
+    case 'บริษัทจำกัด':
+      return `บริษัท ${customer.name} จำกัด`;
+    case 'ห้างหุ้นส่วนจำกัด':
+      return `ห้างหุ้นส่วนจำกัด ${customer.name}`;
+    case 'สมาคม':
+      return `สมาคม ${customer.name}`;
+    case 'มูลนิธิ':
+      return `มูลนิธิ ${customer.name}`;
+    case 'บุคคลธรรมดา':
+      return `${customer.prefix || ''} ${customer.name || ''} ${customer.surname || ''}`.replace(/\s+/g, ' ').trim();
+    case 'บริษัทมหาชนจำกัด':
+      return `บริษัท ${customer.name} จำกัด(มหาชน)`;
+    default:
+      return customer.name || '';
+  }
+}
 
 export default function InvoiceFormCreate({
   quotation = null,
@@ -42,6 +65,7 @@ export default function InvoiceFormCreate({
   });
 
   const [accounts, setAccounts] = useState([]);
+  const [customers, setCustomers] = useState([]);
   const [showEditItemsModal, setShowEditItemsModal] = useState(false);
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -61,6 +85,22 @@ export default function InvoiceFormCreate({
       }
     };
     fetchAccounts();
+  }, []);
+
+  // โหลดรายชื่อลูกค้า (customers)
+  useEffect(() => {
+    const fetchCustomers = async () => {
+      try {
+        const res = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/customers`,
+          { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
+        );
+        setCustomers(res.data || []);
+      } catch (err) {
+        Swal.fire('โหลดข้อมูลลูกค้าไม่สำเร็จ', '', 'error');
+      }
+    };
+    fetchCustomers();
   }, []);
 
   // โหลดใบแจ้งหนี้เดิม
@@ -113,6 +153,13 @@ export default function InvoiceFormCreate({
     const { name, value } = e.target;
     setForm(f => ({ ...f, [name]: value }));
   };
+
+  // เปลี่ยนลูกค้าด้วย React-Select
+  const customerOptions = customers.map(cust => ({
+    value: cust.id,
+    label: formatCustomerName(cust),
+    ...cust
+  }));
 
   // DELETE invoice
   const handleDelete = async () => {
@@ -222,68 +269,151 @@ export default function InvoiceFormCreate({
         {apiError && <Alert variant="danger">{apiError}</Alert>}
 
         <Row>
-          <Col md={4}><FloatingLabel label="วันที่ใบแจ้งหนี้">
-            <Form.Control
-              type="date"
-              name="invoice_date"
-              value={form.invoice_date}
-              onChange={handleChange}
-              required
-            />
-          </FloatingLabel></Col>
-          <Col md={4}><FloatingLabel label="วันครบกำหนด">
-            <Form.Control
-              type="date"
-              name="due_date"
-              value={form.due_date}
-              onChange={handleChange}
-            />
-          </FloatingLabel></Col>
-          <Col md={4}><FloatingLabel label="ชื่อลูกค้า">
-            <Form.Control
-              type="text"
-              name="customer_name"
-              value={form.customer_name}
-              onChange={handleChange}
-              required
-            />
-          </FloatingLabel></Col>
+          <Col md={4}>
+            <FloatingLabel label="วันที่ใบแจ้งหนี้">
+              <Form.Control
+                type="date"
+                name="invoice_date"
+                value={form.invoice_date}
+                onChange={handleChange}
+                required
+              />
+            </FloatingLabel>
+          </Col>
+          <Col md={4}>
+            <FloatingLabel label="วันครบกำหนด">
+              <Form.Control
+                type="date"
+                name="due_date"
+                value={form.due_date}
+                onChange={handleChange}
+              />
+            </FloatingLabel>
+          </Col>
+          <Col md={4}>
+            <FloatingLabel>
+              <CreatableSelect
+                options={customerOptions}
+                isClearable
+                placeholder="เลือกชื่อลูกค้า หรือพิมพ์เพิ่ม"
+                value={customerOptions.find(opt => opt.label === form.customer_name) || (form.customer_name ? { label: form.customer_name, value: null } : null)}
+                onChange={opt => {
+                  if (opt && opt.value) {
+                    // กรณีเลือกจากรายชื่อเดิม
+                    const fullAddress = [
+                      opt.address || '',
+                      opt.subdistrict ? `แขวง/ตำบล ${opt.subdistrict}` : '',
+                      opt.district ? `เขต/อำเภอ ${opt.district}` : '',
+                      opt.province ? `จังหวัด ${opt.province}` : '',
+                      opt.zipcode || ''
+                    ].filter(Boolean).join(' ');
+
+                    setForm(f => ({
+                      ...f,
+                      customer_name: opt.label,
+                      customer_tax_id: opt.tax_id || '',
+                      customer_address: fullAddress,
+                    }));
+                  } else if (opt && opt.label) {
+                    // กรณีคีย์ชื่อเอง (option ใหม่)
+                    setForm(f => ({
+                      ...f,
+                      customer_name: opt.label,
+                      customer_tax_id: '',
+                      customer_address: '',
+                    }));
+                  } else {
+                    // กรณี clear เลือก
+                    setForm(f => ({
+                      ...f,
+                      customer_name: '',
+                      customer_tax_id: '',
+                      customer_address: '',
+                    }));
+                  }
+                }}
+                onCreateOption={inputValue => {
+                  setForm(f => ({
+                    ...f,
+                    customer_name: inputValue,
+                    customer_tax_id: '',
+                    customer_address: '',
+                  }));
+                }}
+                styles={{ zIndex: 10 }}
+              />
+            </FloatingLabel>
+          </Col>
         </Row>
+
         <Row className="mt-2">
-          <Col md={4}><FloatingLabel label="เลขผู้เสียภาษี">
-            <Form.Control
-              type="text"
-              name="customer_tax_id"
-              value={form.customer_tax_id}
-              onChange={handleChange}
-            />
-          </FloatingLabel></Col>
-          <Col md={8}><FloatingLabel label="ที่อยู่ลูกค้า">
-            <Form.Control
-              type="text"
-              name="customer_address"
-              value={form.customer_address}
-              onChange={handleChange}
-            />
-          </FloatingLabel></Col>
+          <Col md={4}>
+            <FloatingLabel label="เลขผู้เสียภาษี">
+              <Form.Control
+                type="text"
+                name="customer_tax_id"
+                value={form.customer_tax_id}
+                onChange={e => {
+                  const taxId = e.target.value;
+                  setForm(f => ({ ...f, customer_tax_id: taxId }));
+                  // ตรวจสอบความยาวเลขผู้เสียภาษี (10/13 หลัก)
+                  if (/^\d{10,13}$/.test(taxId)) {
+                    const found = customers.find(cus => cus.tax_id === taxId);
+                    if (found) {
+                      // เติมข้อมูลให้อัตโนมัติ
+                      const fullAddress = [
+                        found.address || '',
+                        found.subdistrict ? `แขวง/ตำบล ${found.subdistrict}` : '',
+                        found.district ? `เขต/อำเภอ ${found.district}` : '',
+                        found.province ? `จังหวัด ${found.province}` : '',
+                        found.zipcode || ''
+                      ].filter(Boolean).join(' ');
+                      setForm(f => ({
+                        ...f,
+                        customer_name: formatCustomerName(found),
+                        customer_tax_id: found.tax_id,
+                        customer_address: fullAddress
+                      }));
+                      Swal.fire('พบข้อมูลลูกค้า', `ชื่อลูกค้า: ${formatCustomerName(found)}`, 'success');
+                    }
+                  }
+                }}
+              />
+            </FloatingLabel>
+          </Col>
+          <Col md={8}>
+            <FloatingLabel label="ที่อยู่ลูกค้า">
+              <Form.Control
+                type="text"
+                name="customer_address"
+                value={form.customer_address}
+                onChange={handleChange}
+              />
+            </FloatingLabel>
+          </Col>
         </Row>
+
         <Row className="mt-2">
-          <Col md={6}><FloatingLabel label="ชื่อโครงการ">
-            <Form.Control
-              type="text"
-              name="project_name"
-              value={form.project_name}
-              onChange={handleChange}
-            />
-          </FloatingLabel></Col>
-          <Col md={6}><FloatingLabel label="วิธีชำระเงิน">
-            <Form.Control
-              type="text"
-              name="payment_method"
-              value={form.payment_method}
-              onChange={handleChange}
-            />
-          </FloatingLabel></Col>
+          <Col md={6}>
+            <FloatingLabel label="ชื่อโครงการ">
+              <Form.Control
+                type="text"
+                name="project_name"
+                value={form.project_name}
+                onChange={handleChange}
+              />
+            </FloatingLabel>
+          </Col>
+          <Col md={6}>
+            <FloatingLabel label="วิธีชำระเงิน">
+              <Form.Control
+                type="text"
+                name="payment_method"
+                value={form.payment_method}
+                onChange={handleChange}
+              />
+            </FloatingLabel>
+          </Col>
         </Row>
         <FloatingLabel className="mt-2" label="หมายเหตุ">
           <Form.Control

@@ -34,7 +34,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
 
                             <b>กำหนดชำระ / Due Date :</b> {fmtDate(quotation.due_date)}
                         </div>
-                        <div>อ้างอิง QT: <b>{quotation.quotation_no || "-"}</b></div>
+                        <div>Quotation No: <b>{quotation.quotation_no || "-"}</b></div>
 
                         {/* <div className="idoc-meta-en">Date</div> */}
                     </div>
@@ -158,48 +158,62 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
 
             {/* Summary + Baht Text (Custom as requested) */}
             <div className="idoc-row idoc-summary">
+                <div className="idoc-bahttext-block-outside">
+                    <b>จำนวนเงิน:</b>
+                    <span className="idoc-bahttext">
+                        {bahtTxt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}
+                    </span>
+                </div>
+                {/* BahtText ฝั่งซ้าย อยู่นอกกล่อง summary */}
+                {/* กล่อง summary ฝั่งขวา */}
                 <div className="idoc-summary-block idoc-summary-block-right">
                     {/* รวมเป็นเงิน Subtotal */}
                     <div className="idoc-summary-row">
                         <span>รวมเป็นเงิน</span>
-                        <span>{fmt(quotation.subtotal)} </span>
+                        <span>{fmt(quotation.subtotal)}</span>
                     </div>
                     {/* ส่วนลด Discount */}
-                    <div className="idoc-summary-row">
-                        <span>ส่วนลด</span>
-                        <span>-{fmt(quotation.discount || 0)} </span>
-                    </div>
-                    {/* ยอดรวมหลังหักส่วนลด After Discount */}
-                    <div className="idoc-summary-row">
-                        <span>ยอดรวมหลังหักส่วนลด</span>
-                        <span>{fmt((+quotation.subtotal || 0) - (+quotation.discount || 0))} </span>
-                    </div>
-                    {/* จำนวนภาษีมูลค่าเพิ่ม Value Added Tax */}
-                    <div className="idoc-summary-row">
-                        <span>จำนวนภาษีมูลค่าเพิ่ม</span>
-                        <span>+{fmt(quotation.vat || 0)} </span>
-                    </div>
+                    {(+quotation.discount || 0) > 0 && (
+                        <div className="idoc-summary-row">
+                            <span>ส่วนลด</span>
+                            <span>{fmt(quotation.discount)}</span>
+                        </div>
+                    )}
+
+                    {/* ยอดรวมหลังหักส่วนลด */}
+                    {(+quotation.discount || 0) > 0 && (
+                        <div className="idoc-summary-row">
+                            <span>ยอดรวมหลังหักส่วนลด</span>
+                            <span>{fmt((+quotation.subtotal || 0) - (+quotation.discount || 0))}</span>
+                        </div>
+                    )}
+                    {/* จำนวนภาษีมูลค่าเพิ่ม */}
+                    {(+quotation.vat || 0) > 0 && (
+                        <div className="idoc-summary-row">
+                            <span>จำนวนภาษีมูลค่าเพิ่ม7%</span>
+                            <span>{fmt(quotation.vat)}</span>
+                        </div>
+                    )}
                     {/* จำนวนเงินรวมทั้งสิ้น */}
                     <div className="idoc-summary-row">
                         <span>จำนวนเงินรวมทั้งสิ้น</span>
-                        <span>{fmt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))} </span>
+                        <span>{fmt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}</span>
                     </div>
-                    {/* หัก ณ ที่จ่าย 1% */}
-                    <div className="idoc-summary-row">
-                        <span>หัก ณ ที่จ่าย</span>
-                        <span>-{fmt(quotation.withholding_amount || 0)} </span>
-                    </div>
+                    {/* หัก ณ ที่จ่าย */}
+                    {(+quotation.withholding_amount || 0) > 0 && (
+                        <div className="idoc-summary-row">
+                            <span>หัก ณ ที่จ่าย</span>
+                            <span>{fmt(quotation.withholding_amount)}</span>
+                        </div>
+                    )}
                     {/* ยอดชำระ */}
                     <div className="idoc-summary-row idoc-net">
                         <span>ยอดชำระ</span>
                         <span>{fmt(quotation.total)} บาท</span>
                     </div>
-                    {/* จำนวนเงิน (Amount) */}
-                    <div className="idoc-bahttext-block">
-                        <b>จำนวนเงิน:</b> <span className="idoc-bahttext">{bahtTxt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}</span>
-                    </div>
                 </div>
             </div>
+
             {/* Remark */}
             {/* Remark + Payment Info */}
             {(quotation.notes || company.bank) && (

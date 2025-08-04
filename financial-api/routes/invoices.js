@@ -262,20 +262,23 @@ router.put('/:id', authenticateToken, async (req, res) => {
     // 1. อัปเดต table quotations
     await connection.query(
       `UPDATE quotations SET 
-        invoice_date=?, due_date=?, payment_method=?, wht_mode=?, 
-        withholding_percent=?, withholding_amount=?, vat_percent=?, vat=?, discount=?, 
-        total=?, notes=?, customer_name=?, customer_address=?, customer_tax_id=?, 
-        contact_name=?, contact_phone=?, project_name=?, sales_channel=?, sales_person=?,
-        updated_at=CURRENT_TIMESTAMP 
-        WHERE id=?`,
+    invoice_date=?, due_date=?, payment_method=?, wht_mode=?, 
+    withholding_percent=?, withholding_amount=?, vat_percent=?, vat=?, discount=?, 
+    total=?, notes=?, customer_name=?, customer_address=?, customer_tax_id=?, 
+    contact_name=?, contact_phone=?, project_name=?, sales_channel=?, sales_person=?,
+    subtotal=?,                  -- <<<< เพิ่มบรรทัดนี้
+    updated_at=CURRENT_TIMESTAMP 
+    WHERE id=?`,
       [
         toDateOnly(invoice_date), toDateOnly(due_date), payment_method || '', wht_mode || 'none',
         withholding_percent, withholding_amount, vat_percent, vat, totalDiscount,
         total, notes || '', customer_name, customer_address || '', customer_tax_id || '',
         contact_name || '', contact_phone || '', project_name || '', sales_channel || '', sales_person || '',
+        subtotal,                   // <<<< เพิ่มบรรทัดนี้
         id
       ]
     );
+
 
     // 2. ลบสินค้าเดิมทั้งหมด
     await connection.query('DELETE FROM quotation_items WHERE quotation_id = ?', [id]);
