@@ -10,6 +10,8 @@ export default function AuthFormNew({ onAuthSuccess }) {
     confirmPassword: '',
     isRegister: false,
   });
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
@@ -91,18 +93,16 @@ export default function AuthFormNew({ onAuthSuccess }) {
     <div className="container-fluid d-flex justify-content-center align-items-center min-vh-100 bg-light">
       <div className="row shadow rounded overflow-hidden" style={{ maxWidth: 900, width: '100%' }}>
         {/* Left Panel */}
-        <div className="col-md-6 bg-white text-center p-5">
-          <div className="mb-4">
-            <div className="d-flex justify-content-center mb-4">
-              <img src="/favicon.ico" alt="logo" className="rounded-circle Logo" style={{ width: 80, height: 80 }} />
-            </div>
+        <div className="col-md-5 bg-white text-center d-flex flex-column align-items-center justify-content-center p-4">
+          <div className="text-center">
+            <img src="/favicon.ico" alt="logo" className="rounded-circle mb-3" style={{ width: 100, height: 100 }} />
+            <h4 className="fw-bold">WELCOME!</h4>
+            <p className="text-muted">Log in to continue</p>
           </div>
-          <h4>WELCOME!</h4>
-          <p>Log in to continue</p>
         </div>
 
         {/* Right Panel */}
-        <div className="col-md-6 bg-dark text-white p-5">
+        <div className="col-md-7 bg-dark text-white p-5" style={{backgroundColor: '#D80210'}}>
           <h4 className="mb-4 text-center">
             {forgotMode ? 'Reset Password' : form.isRegister ? 'Register' : 'Login'}
           </h4>
@@ -116,6 +116,7 @@ export default function AuthFormNew({ onAuthSuccess }) {
                 value={form.username}
                 onChange={handleChange}
                 className="form-control"
+                style={{ color:'black'}}
                 required={!forgotMode}
               />
             </div>
@@ -135,34 +136,51 @@ export default function AuthFormNew({ onAuthSuccess }) {
             )}
 
             {!forgotMode && (
-              <div className="mb-3">
+              <div className="mb-3 position-relative">
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : "password"}
                   name="password"
                   placeholder="Password"
                   value={form.password}
                   onChange={handleChange}
-                  className="form-control"
+                  className="form-control pe-5"
                   required
                 />
+                <button type="button"
+                  className="btn position-absolute top-50 end-0 translate-middle-y me-2 p-0 border-0 bg-transparent"
+                  onClick={() => setShowPassword(!showPassword)}
+                  tabIndex={-1}
+                  style={{ zIndex: 10 }}
+                >
+                  <i className={`bi ${showPassword ? 'bi-eye' : 'bi-eye-slash'}`}></i>
+                </button>
               </div>
             )}
 
             {form.isRegister && (
-              <div className="mb-3">
+              <div className="mb-3 position-relative">
                 <input
-                  type="password"
+                  type={showConfirmPassword ? 'text' : 'password'}
                   name="confirmPassword"
                   placeholder="Confirm Password"
                   value={form.confirmPassword}
                   onChange={handleChange}
-                  className="form-control"
+                  className="form-control pe-5"
                   required
                 />
+                <button
+                  type="button"
+                  className ="btn position-absolute top-50 end-0 translate-middle-y me-2 p-0 border-0 bg-transparent"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  tabIndex={-1}
+                  STYLE={{ zIndex: 10}}
+                >
+                  <i className={`bi ${showConfirmPassword ? 'bi-eye' : 'bi-eye-slash'}`}></i>
+                </button>
               </div>
             )}
 
-            <button type="submit" className="btn w-100" style={{ backgroundColor: '#3C0001', color: 'white' }}>
+            <button type="submit" className="btn w-100" style={{ backgroundColor: '#D80210', color: 'white' }}>
               {loading ? 'Wait a moment...' : forgotMode ? 'Reset' : form.isRegister ? 'Register' : 'Login'}
             </button>
           </form>
@@ -171,23 +189,24 @@ export default function AuthFormNew({ onAuthSuccess }) {
 
           <div className="text-center mt-3">
             {!forgotMode && (
-              <p>
-                {form.isRegister ? 'Have an account?' : 'Do not have an account?'}{' '}
-                <button onClick={toggleMode} className="btn btn-link text-white p-0">
-                  {form.isRegister ? 'Login' : 'Register'}
+              <p style={{ color: 'gray'}}>
+                {form.isRegister ? 'Have an account? ' : 'Do not have an account? '}
+                <button onClick={toggleMode} className="btn btn-link p-0" style={{ color: 'white', textDecoration: 'underline'}}>
+                  {form.isRegister ? 'Login' : 'Create an account'}
                 </button>
               </p>
             )}
-            <p>
+            <p style= {{ color: 'gray'}}>
+              {forgotMode ? '' : 'forgot your '}
               <button
                 onClick={() => {
                   setForgotMode(!forgotMode);
                   setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
                   setError('');
                 }}
-                className="btn btn-link text-white p-0"
-              >
-                {forgotMode ? 'Back to Login' : 'Forgot your password?'}
+                className="btn btn-link p-0"
+                style={{ color: 'white', textDecoration: 'underline'}}>
+                {forgotMode ? 'Back to Login' : 'Password?'}
               </button>
             </p>
           </div>
