@@ -1,0 +1,557 @@
+import React from "react";
+import { Container, Row, Col, Card, ListGroup } from "react-bootstrap";
+import { FaGavel } from "react-icons/fa";
+import { motion } from "framer-motion";
+import "../Services.css"; // Assuming you have a CSS file for styles
+
+function WebsiteServices() {
+  // รายการบริการ
+  const services = [
+    {
+      title: "บริการออกแบบและพัฒนาเว็บไซต์",
+      desc: "สร้างตัวตนที่โดดเด่นบนโลกออนไลน์ ด้วยเว็บไซต์ที่สะท้อนความเป็นแบรนด์ของคุณ",
+      img: require("../../../image/services/web-service.webp"),
+    },
+    {
+      title: "บริการรับฝากพื้นที่เว็บไซต์และโดเมน",
+      desc: "วางรากฐานให้บ้านดิจิทัลของคุณ ด้วยพื้นที่ที่มั่นคงและชื่อที่จดจำง่าย",
+      img: require("../../../image/services/web-hosting.webp"),
+    },
+    {
+      title: "บริการดูแลเว็บไซต์และการตลาดออนไลน์",
+      desc: "ต่อยอดเว็บไซต์ของคุณให้เป็นเครื่องมือทางการตลาดที่ทรงพลังและสร้างรายได้",
+      img: require("../../../image/services/web-maintenance.webp"),
+    },
+  ];
+
+  // สุ่มเลือก 3 รายการ โดยไม่รวมบริการของหน้าปัจจุบัน
+  function getRandomServices(arr, n, excludeTitle) {
+    const filtered = arr.filter((s) => s.title !== excludeTitle);
+    const shuffled = filtered.slice().sort(() => 0.5 - Math.random());
+    return shuffled.slice(0, n);
+  }
+  const randomServices = getRandomServices(
+    services,
+    2,
+    "บริการดูแลเว็บไซต์และการตลาดออนไลน์"
+  );
+
+  return (
+    <div
+      style={{
+        background: "#f8f9fa",
+        minHeight: "100vh",
+        paddingTop: 0,
+        paddingBottom: 48,
+        fontFamily: "Prompt, sans-serif",
+      }}
+    >
+      <section
+        className="hero-section"
+        style={{
+          fontFamily: "Prompt, sans-serif",
+          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require("../../../image/services/web-maintenance.webp")}) center center/cover no-repeat`,
+        }}
+      >
+        <div className="hero-content">
+          <h1
+            className="hero-title"
+            style={{ marginTop: "80px", color: "rgba(255, 75, 75, 1)" }}
+          >
+            {" "}
+            บริการดูแลเว็บไซต์และการตลาดออนไลน์
+          </h1>
+          <p
+            className="hero-subtitle"
+            style={{ color: "rgba(255, 255, 255, 1)" }}
+          >
+            ต่อยอดเว็บไซต์ของคุณให้เป็นเครื่องมือทางการตลาดที่ทรงพลังและสร้างรายได้
+          </p>
+        </div>
+      </section>
+      {/* Breadcrumbs Section - Red Tone */}
+      <Container fluid="md" style={{ marginTop: 0 }}>
+        <Row className="justify-content-center">
+          <Col xs={120} md={110} lg={100} xl={90} xxl={80}>
+            <motion.nav
+              aria-label="breadcrumb"
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, ease: "easeOut" }}
+              style={{ marginBottom: 0 }}
+            >
+              <ol
+                className="breadcrumb"
+                style={{
+                  background: "rgba(255, 255, 255, 1)",
+                  borderRadius: 14,
+                  padding: "12px 24px",
+                  boxShadow: "0 2px 8px rgba(0, 0, 0, 0.1)",
+                  display: "flex",
+                  gap: 8,
+                  fontSize: 16,
+                  fontWeight: 500,
+                  marginBottom: 0,
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  border: "1px solid #ffffffff",
+                }}
+              >
+                <motion.li
+                  className="breadcrumb-item"
+                  whileHover={{ scale: 1.08, color: "#848484ff" }}
+                  style={{ transition: "0.2s", marginRight: 4 }}
+                >
+                  <a
+                    href="/"
+                    style={{
+                      color: "#848484ff",
+                      textDecoration: "none",
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span style={{ marginRight: 4, fontSize: 18 }}></span>
+                    หน้าแรก
+                  </a>
+                </motion.li>
+                <span
+                  style={{ color: "#848484ff", fontSize: 20, margin: "0 4px" }}
+                >
+                  ›
+                </span>
+                <motion.li
+                  className="breadcrumb-item"
+                  whileHover={{ scale: 1.08, color: "#848484ff" }}
+                  style={{ transition: "0.2s", marginRight: 4 }}
+                >
+                  <a
+                    href="/services"
+                    style={{
+                      color: "#848484ff",
+                      textDecoration: "none",
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span style={{ marginRight: 4, fontSize: 20 }}></span>
+                    บริการของเรา
+                  </a>
+                </motion.li>
+                <span
+                  style={{ color: "#ffb3b3", fontSize: 18, margin: "0 4px" }}
+                >
+                  ›
+                </span>
+                <motion.li
+                  className="breadcrumb-item"
+                  whileHover={{ scale: 1.08, color: "#848484ff" }}
+                  style={{ transition: "0.2s", marginRight: 4 }}
+                >
+                  <a
+                    href="/services"
+                    style={{
+                      color: "#ff7070ff",
+                      textDecoration: "none",
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span style={{ marginRight: 4, fontSize: 20 }}></span>
+                    บริการดูแลเว็บไซต์และการตลาดออนไลน์
+                  </a>
+                </motion.li>
+              </ol>
+            </motion.nav>
+          </Col>
+        </Row>
+      </Container>
+      <Container fluid="md">
+        <Row className="justify-content-center" style={{ marginTop: 24 }}>
+          <Col xs={120} md={110} lg={100} xl={90} xxl={80}>
+            <motion.div
+              initial={{ opacity: 0, y: 40 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, ease: "easeOut" }}
+            >
+              <Card
+                className="border-0 shadow-sm"
+                style={{ borderRadius: 18, background: "#fff" }}
+              >
+                <Card.Body style={{ padding: 40, marginBottom: 32 }}>
+                  <motion.div
+                    initial={{ opacity: 0, x: -30 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.7, delay: 0.2 }}
+                    className="d-flex align-items-center mb-3"
+                  >
+                    <FaGavel className="me-2" color=" #db3b3bff" size={28} />
+                    <h2
+                      className="fw-bold mb-0"
+                      style={{ fontSize: 28, letterSpacing: 0.5 }}
+                    >
+                      บริการดูแลเว็บไซต์และการตลาดออนไลน์
+                    </h2>
+                  </motion.div>
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.7, delay: 0.4 }}
+                    className="mb-4"
+                    style={{
+                      background: "#f3f4f6",
+                      borderRadius: 12,
+                      padding: 20,
+                      marginBottom: 32,
+                    }}
+                  >
+                    <blockquote
+                      className="mb-0"
+                      style={{
+                        fontSize: 16,
+                        color: "#555",
+                        fontStyle: "italic",
+                        borderLeft: "4px solid #db3b3bff",
+                        paddingLeft: 16,
+                      }}
+                    >
+                      "ให้เราเป็นผู้ช่วยขับเคลื่อนการเติบโตทางธุรกิจของคุณบนโลกออนไลน์"
+                    </blockquote>
+                  </motion.div>
+                  <motion.p
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.7, delay: 0.6 }}
+                    className="mb-4"
+                    style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
+                  >
+                    การมีเว็บไซต์เป็นเพียงจุดเริ่มต้น
+                    ความสำเร็จที่แท้จริงคือการทำให้เว็บไซต์นั้นเข้าถึงกลุ่มเป้าหมาย,
+                    สร้างการมีส่วนร่วม, และเปลี่ยนผู้เข้าชมให้กลายเป็นลูกค้า
+                    บริการของเราครอบคลุมตั้งแต่การดูแลรักษาให้เว็บไซต์ทำงานได้อย่างสมบูรณ์อยู่เสมอ
+                    ไปจนถึงการทำการตลาดออนไลน์เพื่อดึงดูดผู้คนให้เข้ามายังเว็บไซต์ของคุณอย่างต่อเนื่อง
+                  </motion.p>
+                  <hr className="my-4" style={{ opacity: 0.15 }} />
+                  <motion.div
+                    initial={{ opacity: 0, x: 30 }}
+                    whileInView={{ opacity: 1, x: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.7, delay: 0.7 }}
+                    className="mb-4"
+                  >
+                    <h4
+                      className="fw-semibold mb-4 d-flex align-items-center"
+                      style={{ color: "#db3b3bff", fontSize: 20 }}
+                    >
+                      <span className="me-2" role="img" aria-label="service">
+                        📝
+                      </span>{" "}
+                      ขอบเขตการบริการของเรา
+                    </h4>
+
+                    {/* Service Item 1 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
+                      >
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          1
+                        </span>
+                        บริการดูแลเว็บไซต์ (Website Maintenance)
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
+                      >
+                        <li className="mb-2">
+                          อัปเดตเนื้อหา: เพิ่มเติมข้อมูล, รูปภาพ, บทความ,
+                          และโปรโมชันให้เว็บไซต์ของคุณทันสมัยอยู่เสมอ
+                        </li>
+                        <li className="mb-2">
+                          ดูแลระบบหลังบ้าน: อัปเดตซอฟต์แวร์, ปลั๊กอิน, และธีม
+                          เพื่อประสิทธิภาพและความปลอดภัยสูงสุด
+                        </li>
+                        <li className="mb-2">
+                          สำรองข้อมูล: ทำการสำรองข้อมูลเว็บไซต์เป็นประจำ
+                          เพื่อป้องกันเหตุไม่คาดฝัน
+                        </li>
+                        <li className="mb-0">
+                          ตรวจสอบความปลอดภัย: สแกนหามัลแวร์และช่องโหว่
+                          เพื่อให้เว็บไซต์ของคุณปลอดภัย
+                        </li>
+                      </ul>
+                    </div>
+
+                    {/* Service Item 2 */}
+                    <div
+                      className="mb-4"
+                      style={{
+                        background:
+                          "linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%)",
+                        borderRadius: 8,
+                        padding: 24,
+                        border: "1px solid #ffffffff",
+                        boxShadow: "0 4px 12px rgba(255, 255, 255, 0.08)",
+                      }}
+                    >
+                      <h5
+                        className="fw-bold mb-3 d-flex align-items-center"
+                        style={{ color: "#dc2626", fontSize: 18 }}
+                      >
+                        <span
+                          className="me-2"
+                          style={{
+                            background: "#dc2626",
+                            color: "white",
+                            borderRadius: "50%",
+                            width: 28,
+                            height: 28,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontSize: 14,
+                            fontWeight: 700,
+                          }}
+                        >
+                          2
+                        </span>
+                        บริการการตลาดออนไลน์ (Online Marketing)
+                      </h5>
+                      <ul
+                        className="mb-0"
+                        style={{ paddingLeft: 20, color: "#374151" }}
+                      >
+                        <li className="mb-2">
+                          SEO (Search Engine Optimization):
+                          ปรับปรุงโครงสร้างและเนื้อหาเว็บไซต์ให้ติดอันดับที่ดีขึ้นบน
+                          Google Search เพื่อให้ลูกค้าค้นหาคุณเจอได้ง่ายขึ้น
+                        </li>
+                        <li className="mb-2">
+                          Google Ads: บริหารจัดการแคมเปญโฆษณาบน Google
+                          เพื่อเข้าถึงลูกค้าที่กำลังมองหาสินค้าหรือบริการของคุณอย่างตรงจุด
+                        </li>
+                        <li className="mb-2">
+                          การตลาดบนโซเชียลมีเดีย (Social Media Marketing):
+                          สร้างและบริหารจัดการคอนเทนต์บน Facebook, Instagram,
+                          LINE เพื่อสร้างการรับรู้และสื่อสารกับลูกค้า
+                        </li>
+                        <li className="mb-0">
+                          การตลาดผ่านเนื้อหา (Content Marketing):
+                          สร้างสรรค์บทความหรือวิดีโอที่มีประโยชน์
+                          เพื่อดึงดูดกลุ่มเป้าหมายและสร้างภาพลักษณ์ผู้เชี่ยวชาญในธุรกิจของคุณ
+                        </li>
+                      </ul>
+                    </div>
+                  </motion.div>
+                  <motion.div
+                    initial={{ opacity: 0, x: 30 }}
+                    whileInView={{ opacity: 1, x: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.7, delay: 0 }}
+                    className="mb-4"
+                  >
+                    <h4
+                      className="fw-semibold mb-3 d-flex align-items-center"
+                      style={{
+                        color: "#db3b3bff",
+                        fontSize: 24,
+                        marginTop: 48,
+                      }}
+                    >
+                      <span className="me-2" role="img" aria-label="price">
+                        💸
+                      </span>{" "}
+                      ทำไมต้องเลือกบริการกฎหมายธุรกิจจากเรา?
+                    </h4>
+                    <ListGroup variant="flush">
+                      <ListGroup.Item
+                        style={{
+                          background: "none",
+                          border: 0,
+                          paddingLeft: 0,
+                          color: "#444",
+                        }}
+                      >
+                        <span className="fw-bold"></span>
+                      </ListGroup.Item>
+                      <ListGroup.Item
+                        style={{
+                          background: "none",
+                          border: 0,
+                          paddingLeft: 0,
+                          color: "#444",
+                        }}
+                      >
+                        เราคือทีมงานการตลาดดิจิทัลแบบครบวงจรที่เข้าใจว่าทุกส่วนต้องทำงานร่วมกัน
+                        เราไม่ได้แค่ดูแลเว็บไซต์
+                        แต่เราวางแผนกลยุทธ์ที่เชื่อมโยงการดูแลรักษาเข้ากับการตลาดออนไลน์
+                        เพื่อให้ทุกการลงทุนของคุณสร้างผลลัพธ์ที่วัดผลได้จริง
+                        ไม่ว่าจะเป็นจำนวนผู้เข้าชมที่เพิ่มขึ้น, ยอดขาย,
+                        หรือการรับรู้แบรนด์ที่แข็งแกร่งขึ้น
+                      </ListGroup.Item>
+                    </ListGroup>
+                  </motion.div>
+                  <motion.div
+                    initial={{ opacity: 0, x: 30 }}
+                    whileInView={{ opacity: 1, x: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.7, delay: 0 }}
+                  >
+                    <hr
+                      style={{
+                        border: "none",
+                        borderTop: "2px solid #e0e0e0",
+                        margin: "32px 0 24px 0",
+                        marginBottom: "32px",
+                        opacity: 0.7,
+                      }}
+                    />
+                    <h4
+                      className="fw-semibold mb-3 d-flex align-items-center"
+                      style={{ color: "#db3b3bff", fontSize: 20 }}
+                    >
+                      <span className="me-2" role="img" aria-label="related">
+                        🔗
+                      </span>{" "}
+                      บริการอื่นๆ
+                    </h4>
+                    <Row xs={1} md={3} className="g-3">
+                      {randomServices.map((service, idx) => {
+                        // กำหนดลิงก์สำหรับแต่ละบริการ
+                        let link = "#";
+                        switch (service.title) {
+                          case "บริการออกแบบและพัฒนาเว็บไซต์":
+                            link = "/services/web-service";
+                            break;
+                          case "บริการรับฝากพื้นที่เว็บไซต์และโดเมน":
+                            link = "/services/web-hosting";
+                            break;
+                          case "บริการดูแลเว็บไซต์และการตลาดออนไลน์":
+                            link = "/services/web-maintenance";
+                            break;
+                          default:
+                            link = "#";
+                        }
+                        return (
+                          <Col key={idx}>
+                            <a href={link} style={{ textDecoration: "none" }}>
+                              <Card
+                                className="h-100 shadow-sm card-hover"
+                                style={{
+                                  borderRadius: 18,
+                                  background: `linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(220,38,38,0.08) 100%), url(${service.img}) center center/cover no-repeat`,
+                                  border: "none",
+                                  minHeight: 240,
+                                  color: "#fff",
+                                  position: "relative",
+                                  boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
+                                  transition: "transform 0.2s, box-shadow 0.2s",
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.transform =
+                                    "translateY(-6px) scale(1.03)";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 12px 32px rgba(220,38,38,0.18)";
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.transform = "none";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 6px 24px rgba(220,38,38,0.10)";
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    position: "absolute",
+                                    top: 0,
+                                    left: 0,
+                                    width: "100%",
+                                    height: "100%",
+                                    background: "rgba(98, 98, 98, 0.5)",
+                                    borderRadius: 18,
+                                    zIndex: 1,
+                                  }}
+                                ></div>
+                                <Card.Body
+                                  style={{
+                                    position: "relative",
+                                    zIndex: 2,
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    justifyContent: "center",
+                                    alignItems: "center",
+                                    height: "100%",
+                                  }}
+                                >
+                                  <Card.Title
+                                    style={{
+                                      color: "#ec3e3eff",
+                                      fontWeight: 700,
+                                      fontSize: 20,
+                                      textAlign: "center",
+                                      marginBottom: 12,
+                                      letterSpacing: 0.5,
+                                      textShadow:
+                                        "0 2px 8px rgba(220,38,38,0.08)",
+                                    }}
+                                  >
+                                    {service.title
+                                      .split("\n")
+                                      .map((line, idx) => (
+                                        <React.Fragment key={idx}>
+                                          {line}
+                                          <br />
+                                        </React.Fragment>
+                                      ))}
+                                  </Card.Title>
+                                  <Card.Text
+                                    style={{
+                                      color: "#dcdcdcff",
+                                      fontSize: 16,
+                                      textAlign: "center",
+                                      fontWeight: 500,
+                                      lineHeight: 1.6,
+                                    }}
+                                  >
+                                    {service.desc}
+                                  </Card.Text>
+                                </Card.Body>
+                              </Card>
+                            </a>
+                          </Col>
+                        );
+                      })}
+                    </Row>
+                  </motion.div>
+                </Card.Body>
+              </Card>
+            </motion.div>
+          </Col>
+        </Row>
+      </Container>
+    </div>
+  );
+}
+
+export default WebsiteServices;

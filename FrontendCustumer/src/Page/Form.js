@@ -2,9 +2,6 @@ import React, { useState, useRef } from "react";
 import "../components/css/Main.css";
 import axios from "axios";
 
-
-
-
 const formStyle = {
   maxWidth: "1500px",
   margin: "0px auto",
@@ -57,6 +54,27 @@ const buttonStyle = {
   transition: "background 0.2s",
 };
 
+const shakeAnimation = {
+  animation: 'shake 0.5s ease-in-out',
+};
+
+// เพิ่ม CSS animation สำหรับการสั่น
+const shakeKeyframes = `
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+  20%, 40%, 60%, 80% { transform: translateX(5px); }
+}
+`;
+
+// เพิ่ม CSS animation ลงใน document head
+if (typeof document !== 'undefined' && !document.getElementById('shake-animation')) {
+  const style = document.createElement('style');
+  style.id = 'shake-animation';
+  style.textContent = shakeKeyframes;
+  document.head.appendChild(style);
+}
+
 
 
 function Form() {
@@ -75,8 +93,21 @@ function Form() {
   const [transcriptFile, setTranscriptFile] = useState(null);
   const [dragActiveResume, setDragActiveResume] = useState(false);
   const [dragActiveTranscript, setDragActiveTranscript] = useState(false);
+  const [showResumeError, setShowResumeError] = useState(false);
+  const [showTranscriptError, setShowTranscriptError] = useState(false);
+  const [resumeErrorMessage, setResumeErrorMessage] = useState('');
+  const [transcriptErrorMessage, setTranscriptErrorMessage] = useState('');
+  const [shakeResume, setShakeResume] = useState(false);
+  const [shakeTranscript, setShakeTranscript] = useState(false);
   const resumeInputRef = useRef(null);
   const transcriptInputRef = useRef(null);
+
+  // ฟังก์ชันตรวจสอบประเภทไฟล์
+  const isValidFileType = (file) => {
+    const allowedTypes = ['.pdf', '.doc', '.docx', '.jpg', '.jpeg', '.png'];
+    const fileName = file.name.toLowerCase();
+    return allowedTypes.some(type => fileName.endsWith(type));
+  };
 
   const handleChange = (e) => {
     setFormData({
@@ -88,7 +119,21 @@ function Form() {
   // Resume
   const handleResumeFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
-      setResumeFile(e.target.files[0]);
+      const file = e.target.files[0];
+      if (isValidFileType(file)) {
+        setResumeFile(file);
+        setShowResumeError(false); // รีเซ็ตข้อผิดพลาดเมื่อเลือกไฟล์
+        setResumeErrorMessage('');
+        setShakeResume(false); // รีเซ็ตการสั่น
+      } else {
+        // แสดงข้อผิดพลาดเมื่อไฟล์ไม่ใช่ประเภทที่รองรับ
+        setShowResumeError(true);
+        setResumeErrorMessage('กรุณาเลือกไฟล์ประเภท .pdf, .doc, .docx, .jpg, .jpeg, .png เท่านั้น');
+        setShakeResume(true);
+        setTimeout(() => setShakeResume(false), 500);
+        // ล้างค่าใน input
+        e.target.value = '';
+      }
     }
   };
   const handleDragResume = (e) => {
@@ -105,7 +150,19 @@ function Form() {
     e.stopPropagation();
     setDragActiveResume(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      setResumeFile(e.dataTransfer.files[0]);
+      const file = e.dataTransfer.files[0];
+      if (isValidFileType(file)) {
+        setResumeFile(file);
+        setShowResumeError(false); // รีเซ็ตข้อผิดพลาดเมื่อเลือกไฟล์
+        setResumeErrorMessage('');
+        setShakeResume(false); // รีเซ็ตการสั่น
+      } else {
+        // แสดงข้อผิดพลาดเมื่อไฟล์ไม่ใช่ประเภทที่รองรับ
+        setShowResumeError(true);
+        setResumeErrorMessage('กรุณาเลือกไฟล์ประเภท .pdf, .doc, .docx, .jpg, .jpeg, .png เท่านั้น');
+        setShakeResume(true);
+        setTimeout(() => setShakeResume(false), 500);
+      }
     }
   };
   const handleResumeDropzoneClick = () => {
@@ -114,7 +171,21 @@ function Form() {
   // Transcript
   const handleTranscriptFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
-      setTranscriptFile(e.target.files[0]);
+      const file = e.target.files[0];
+      if (isValidFileType(file)) {
+        setTranscriptFile(file);
+        setShowTranscriptError(false); // รีเซ็ตข้อผิดพลาดเมื่อเลือกไฟล์
+        setTranscriptErrorMessage('');
+        setShakeTranscript(false); // รีเซ็ตการสั่น
+      } else {
+        // แสดงข้อผิดพลาดเมื่อไฟล์ไม่ใช่ประเภทที่รองรับ
+        setShowTranscriptError(true);
+        setTranscriptErrorMessage('กรุณาเลือกไฟล์ประเภท .pdf, .doc, .docx, .jpg, .jpeg, .png เท่านั้น');
+        setShakeTranscript(true);
+        setTimeout(() => setShakeTranscript(false), 500);
+        // ล้างค่าใน input
+        e.target.value = '';
+      }
     }
   };
   const handleDragTranscript = (e) => {
@@ -131,7 +202,19 @@ function Form() {
     e.stopPropagation();
     setDragActiveTranscript(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      setTranscriptFile(e.dataTransfer.files[0]);
+      const file = e.dataTransfer.files[0];
+      if (isValidFileType(file)) {
+        setTranscriptFile(file);
+        setShowTranscriptError(false); // รีเซ็ตข้อผิดพลาดเมื่อเลือกไฟล์
+        setTranscriptErrorMessage('');
+        setShakeTranscript(false); // รีเซ็ตการสั่น
+      } else {
+        // แสดงข้อผิดพลาดเมื่อไฟล์ไม่ใช่ประเภทที่รองรับ
+        setShowTranscriptError(true);
+        setTranscriptErrorMessage('กรุณาเลือกไฟล์ประเภท .pdf, .doc, .docx, .jpg, .jpeg, .png เท่านั้น');
+        setShakeTranscript(true);
+        setTimeout(() => setShakeTranscript(false), 500);
+      }
     }
   };
   const handleTranscriptDropzoneClick = () => {
@@ -142,6 +225,31 @@ function Form() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // ตรวจสอบไฟล์ที่จำเป็น
+    let hasError = false;
+    if (!resumeFile) {
+      setShowResumeError(true);
+      setResumeErrorMessage('กรุณาเลือกไฟล์ Resume');
+      setShakeResume(true);
+      // รีเซ็ตการสั่นหลังจาก animation เสร็จ
+      setTimeout(() => setShakeResume(false), 500);
+      hasError = true;
+    }
+    if (!transcriptFile) {
+      setShowTranscriptError(true);
+      setTranscriptErrorMessage('กรุณาเลือกไฟล์ Transcript');
+      setShakeTranscript(true);
+      // รีเซ็ตการสั่นหลังจาก animation เสร็จ
+      setTimeout(() => setShakeTranscript(false), 500);
+      hasError = true;
+    }
+    
+    // ถ้ามีข้อผิดพลาด ไม่ส่งฟอร์ม
+    if (hasError) {
+      return;
+    }
+    
     try {
       // ส่งเฉพาะข้อมูลฟอร์ม (ไม่แนบไฟล์)
       await axios.post(process.env.REACT_APP_API_URL + "/internship-applicants",
@@ -169,7 +277,6 @@ function Form() {
 
   return (
     <div style={formStyle}>
-      
       <form onSubmit={handleSubmit} autoComplete="off">
         <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
           <div style={{ flex: 1, minWidth: 220 }}>
@@ -282,30 +389,36 @@ function Form() {
           <div style={{ flex: 1, minWidth: 220 }}>
             <label style={labelStyle}>
               วุฒิการศึกษา:
-              <input
+              <select
                 style={inputStyle}
                 type="text"
                 name="education"
                 value={formData.education}
                 onChange={handleChange}
                 required
-                placeholder="ปริญญาตรี, ปริญญาโท, ฯลฯ"
-              />
+              >
+                <option value="" disabled>เลือกวุฒิการศึกษา</option>
+                <option value="ปวช.">ปวช.</option>
+                <option value="ปวส.">ปวส.</option>
+                <option value="ปริญญาตรี">ปริญญาตรี</option>
+                <option value="ปริญญาโท">ปริญญาโท</option>
+                <option value="ปริญญาเอก">ปริญญาเอก</option>
+                <option value="อื่นๆ">อื่นๆ</option>
+              </select>
             </label>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 10 }}>
-          <div style={{ flex: 1, minWidth: 220 }}>
-            <label style={labelStyle}>
+          <div style={{ flex: 1, minWidth: 220, ...(shakeResume ? shakeAnimation : {}) }}>
+            <label style={{ ...labelStyle, color: showResumeError ? '#ff0000' : '#222' }}>
               Resume:
               <div
                 onDragEnter={handleDragResume}
                 onDragOver={handleDragResume}
                 onDragLeave={handleDragResume}
                 onDrop={handleDropResume}
-                onClick={handleResumeDropzoneClick}
                 style={{
-                  border: dragActiveResume ? '2px solid #1a73e8' : '2px dashed #b0b0b0',
+                  border: showResumeError ? '2px solid #ff0000' : (dragActiveResume ? '2px solid #1a73e8' : '2px dashed #b0b0b0'),
                   borderRadius: 8,
                   padding: 24,
                   textAlign: 'center',
@@ -313,7 +426,7 @@ function Form() {
                   cursor: 'pointer',
                   marginTop: 6,
                   marginBottom: 8,
-                  color: '#222',
+                  color: showResumeError ? '#ff0000' : '#222',
                   transition: 'border 0.2s, background 0.2s',
                 }}
               >
@@ -331,19 +444,23 @@ function Form() {
                   accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
                 />
               </div>
+              {showResumeError && (
+                <div style={{ color: '#ff0000', fontSize: '0.9rem', marginTop: '4px' }}>
+                  {resumeErrorMessage || 'กรุณาเลือกไฟล์ Resume'}
+                </div>
+              )}
             </label>
           </div>
-          <div style={{ flex: 1, minWidth: 220 }}>
-            <label style={labelStyle}>
+          <div style={{ flex: 1, minWidth: 220, ...(shakeTranscript ? shakeAnimation : {}) }}>
+            <label style={{ ...labelStyle, color: showTranscriptError ? '#ff0000' : '#222' }}>
               Transcript:
               <div
                 onDragEnter={handleDragTranscript}
                 onDragOver={handleDragTranscript}
                 onDragLeave={handleDragTranscript}
                 onDrop={handleDropTranscript}
-                onClick={handleTranscriptDropzoneClick}
                 style={{
-                  border: dragActiveTranscript ? '2px solid #1a73e8' : '2px dashed #b0b0b0',
+                  border: showTranscriptError ? '2px solid #ff0000' : (dragActiveTranscript ? '2px solid #1a73e8' : '2px dashed #b0b0b0'),
                   borderRadius: 8,
                   padding: 24,
                   textAlign: 'center',
@@ -351,7 +468,7 @@ function Form() {
                   cursor: 'pointer',
                   marginTop: 6,
                   marginBottom: 8,
-                  color: '#222',
+                  color: showTranscriptError ? '#ff0000' : '#222',
                   transition: 'border 0.2s, background 0.2s',
                 }}
               >
@@ -369,6 +486,11 @@ function Form() {
                   accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
                 />
               </div>
+              {showTranscriptError && (
+                <div style={{ color: '#ff0000', fontSize: '0.9rem', marginTop: '4px' }}>
+                  {transcriptErrorMessage || 'กรุณาเลือกไฟล์ Transcript'}
+                </div>
+              )}
             </label>
           </div>
         </div>

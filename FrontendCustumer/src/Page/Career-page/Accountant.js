@@ -333,18 +333,15 @@ function Accountant() {
             </div>
             <div style={{ marginBottom: 8 }}>
               <strong>วิธีการสมัคร</strong> กรุณาส่ง Resume/CV และ Portfolio
-              (ถ้ามี) พร้อมข้อมูลการติดต่อของคุณ มาที่ [อีเมลบริษัท]
+              (ถ้ามี) พร้อมข้อมูลการติดต่อของคุณ มาที่ oaoffice@ornthai.com
               <br />
-              หรือสมัครผ่าน [ช่องทางสมัครงานของบริษัท]
+              หรือสมัครผ่านช่องทางสมัครงานของบริษัท
               <br />
-              สอบถามรายละเอียดเพิ่มเติมได้ที่ โทร [เบอร์โทรศัพท์] หรือ
-              [ช่องทางติดต่ออื่นๆ เช่น Line OA, Facebook Page]
+              สอบถามรายละเอียดเพิ่มเติมได้ที่ โทร 02-276-9968 หรือ Line :
+              @443namoj
             </div>
             <div style={{ marginBottom: 8 }}>
-              <strong>หมายเหตุ:</strong> ระยะเวลาฝึกงาน [ระบุระยะเวลาฝึกงาน เช่น
-              3 เดือน 6 เดือน]
-              <br />
-              เปิดรับสมัครตั้งแต่วันนี้ ถึง [ระบุวันสิ้นสุดการรับสมัคร]
+              <strong>หมายเหตุ:</strong> เปิดรับสมัครตั้งแต่วันนี้เป็นต้นไป
             </div>
           </div>
         </div>
@@ -390,8 +387,8 @@ function Accountant() {
         <div
           style={{
             marginTop: isMobile ? 24 : 640,
-            marginRight: isMobile ? 0 : 150,
-            width: isMobile ? "100%" : 500,
+            marginRight: isMobile ? 0 : "10vh",
+            width: isMobile ? "100%" : "50vh",
             background: "#eaf1fa",
             borderRadius: 20,
             padding: isMobile ? 16 : 28,
