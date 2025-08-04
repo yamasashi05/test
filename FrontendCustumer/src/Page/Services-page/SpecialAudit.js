@@ -6,6 +6,47 @@ import { margin } from "@mui/system";
 import "./Services.css"; // Assuming you have a CSS file for styles
 
 function SpecialAudit() {
+  // รายการบริการ
+  const services = [
+    {
+      title: "บริการตรวจสอบงบการเงิน",
+      desc: "เราให้บริการตรวจสอบงบการเงินที่มีคุณภาพสูง เพื่อให้มั่นใจว่าข้อมูลทางการเงินของคุณถูกต้องและเชื่อถือได้",
+      img: require("../../image/services/statement-audit.webp"),
+    },
+    {
+      title: "บริการสอบทานงบการเงิน",
+      desc: "การสอบทานงบการเงินเป็นกระบวนการที่สำคัญในการตรวจสอบความถูกต้องและความน่าเชื่อถือของข้อมูลทางการเงินขององค์กร",
+      img: require("../../image/services/statement-review.webp"),
+    },
+    {
+      title: "บริการตรวจสอบการซื้อกิจการ (Due Diligence)",
+      desc: "ตัดสินใจลงทุนอย่างมั่นใจ ลดความเสี่ยงที่ไม่คาดคิด ด้วยข้อมูลเชิงลึกรอบด้าน",
+      img: require("../../image/services/due-diligence.webp"),
+    },
+    {
+      title: "บริการตรวจสอบพิเศษ (Special Audit)",
+      desc: "การตรวจสอบเพื่อวัตถุประสงค์พิเศษเป็นเครื่องมือสำคัญในการประเมินความเสี่ยงและความน่าเชื่อถือของข้อมูลทางการเงินและการดำเนินงานขององค์กร",
+      img: require("../../image/services/special-audit.webp"),
+    },
+    {
+      title: "บริการที่ปรึกษาบัญชี และ บริการที่เกี่ยวเนื่อง",
+      desc: "เราให้บริการที่ปรึกษาด้านบัญชีและบริการที่เกี่ยวเนื่อง เพื่อช่วยให้ธุรกิจของคุณดำเนินงานได้อย่างมีประสิทธิภาพและสอดคล้องกับมาตรฐานบัญชี",
+      img: require("../../image/services/accounting-advisory.webp"),
+    },
+  ];
+
+  // สุ่มเลือก 3 รายการ โดยไม่รวมบริการของหน้าปัจจุบัน
+  function getRandomServices(arr, n, excludeTitle) {
+    const filtered = arr.filter((s) => s.title !== excludeTitle);
+    const shuffled = filtered.slice().sort(() => 0.5 - Math.random());
+    return shuffled.slice(0, n);
+  }
+  const randomServices = getRandomServices(
+    services,
+    3,
+    "บริการตรวจสอบพิเศษ (Special Audit)"
+  );
+
   return (
     <div
       style={{
@@ -20,7 +61,7 @@ function SpecialAudit() {
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require('../../image/services/special-audit.webp')}) center center/cover no-repeat`,
+          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require("../../image/services/special-audit.webp")}) center center/cover no-repeat`,
         }}
       >
         <div className="hero-content">
@@ -29,7 +70,9 @@ function SpecialAudit() {
             style={{ marginTop: "80px", color: "rgba(255, 75, 75, 1)" }}
           >
             {" "}
-            บริการตรวจสอบเพื่อ<br/>วัตถุประสงค์พิเศษ
+            บริการตรวจสอบเพื่อ
+            <br />
+            วัตถุประสงค์พิเศษ
           </h1>
           <p
             className="hero-subtitle"
@@ -157,7 +200,8 @@ function SpecialAudit() {
                       className="fw-bold mb-0"
                       style={{ fontSize: 28, letterSpacing: 0.5 }}
                     >
-                      บริการตรวจสอบเพื่อวัตถุประสงค์พิเศษ (Due Diligence & Special Audit)
+                      บริการตรวจสอบเพื่อวัตถุประสงค์พิเศษ (Due Diligence &
+                      Special Audit)
                     </h2>
                   </motion.div>
                   <motion.div
@@ -182,7 +226,8 @@ function SpecialAudit() {
                         paddingLeft: 16,
                       }}
                     >
-                      "ตัดสินใจทางธุรกิจครั้งสำคัญอย่างรอบคอบ ด้วยข้อมูลเชิงลึกที่ตรวจสอบแล้ว"
+                      "ตัดสินใจทางธุรกิจครั้งสำคัญอย่างรอบคอบ
+                      ด้วยข้อมูลเชิงลึกที่ตรวจสอบแล้ว"
                     </blockquote>
                   </motion.div>
                   <motion.p
@@ -192,7 +237,12 @@ function SpecialAudit() {
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
-                    ในการทำธุรกรรมทางธุรกิจที่มีความสำคัญสูง เช่น การเข้าซื้อกิจการ, การร่วมลงทุน, หรือการตรวจสอบการทุจริต การตัดสินใจที่ผิดพลาดอาจนำมาซึ่งความเสียหายมหาศาล บริการตรวจสอบเพื่อวัตถุประสงค์พิเศษของเราถูกออกแบบมาเพื่อเจาะลึกในประเด็นที่คุณกังวล และให้ข้อมูลที่ถูกต้อง ครบถ้วน เพื่อให้คุณสามารถประเมินความเสี่ยงและตัดสินใจได้อย่างมั่นใจที่สุด
+                    ในการทำธุรกรรมทางธุรกิจที่มีความสำคัญสูง เช่น
+                    การเข้าซื้อกิจการ, การร่วมลงทุน, หรือการตรวจสอบการทุจริต
+                    การตัดสินใจที่ผิดพลาดอาจนำมาซึ่งความเสียหายมหาศาล
+                    บริการตรวจสอบเพื่อวัตถุประสงค์พิเศษของเราถูกออกแบบมาเพื่อเจาะลึกในประเด็นที่คุณกังวล
+                    และให้ข้อมูลที่ถูกต้อง ครบถ้วน
+                    เพื่อให้คุณสามารถประเมินความเสี่ยงและตัดสินใจได้อย่างมั่นใจที่สุด
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
@@ -255,7 +305,9 @@ function SpecialAudit() {
                           วิเคราะห์และประเมินฐานะการเงินและผลการดำเนินงานในอดีตของกิจการเป้าหมาย
                         </li>
                         <li className="mb-2">
-                          ตรวจสอบคุณภาพของสินทรัพย์ หนี้สิน และกำไร เพื่อให้แน่ใจว่าไม่มีภาระผูกพันซ่อนเร้น (Hidden Liabilities)
+                          ตรวจสอบคุณภาพของสินทรัพย์ หนี้สิน และกำไร
+                          เพื่อให้แน่ใจว่าไม่มีภาระผูกพันซ่อนเร้น (Hidden
+                          Liabilities)
                         </li>
                         <li className="mb-2">
                           ประเมินความสมเหตุสมผลของประมาณการทางการเงินในอนาคต
@@ -309,15 +361,16 @@ function SpecialAudit() {
                           ดำเนินการตรวจสอบตามวัตถุประสงค์เฉพาะที่ได้รับมอบหมาย
                         </li>
                         <li className="mb-2">
-                          การตรวจสอบการทุจริต (Fraud Investigation): ค้นหาหลักฐานและประเมินความเสียหายที่เกิดจากการทุจริตของพนักงานหรือผู้บริหาร
+                          การตรวจสอบการทุจริต (Fraud Investigation):
+                          ค้นหาหลักฐานและประเมินความเสียหายที่เกิดจากการทุจริตของพนักงานหรือผู้บริหาร
                         </li>
                         <li className="mb-0">
-                          การตรวจสอบตามเงื่อนไขของสัญญา: ตรวจสอบเพื่อยืนยันว่าคู่สัญญาได้ปฏิบัติตามเงื่อนไขทางการเงินที่ระบุไว้หรือไม่ เช่น การคำนวณส่วนแบ่งรายได้
+                          การตรวจสอบตามเงื่อนไขของสัญญา:
+                          ตรวจสอบเพื่อยืนยันว่าคู่สัญญาได้ปฏิบัติตามเงื่อนไขทางการเงินที่ระบุไว้หรือไม่
+                          เช่น การคำนวณส่วนแบ่งรายได้
                         </li>
                       </ul>
                     </div>
-
-                    
                   </motion.div>
                   <motion.div
                     initial={{ opacity: 0, x: 30 }}
@@ -358,7 +411,11 @@ function SpecialAudit() {
                           color: "#444",
                         }}
                       >
-                        ทีมงานของเรามีความเชี่ยวชาญในการวิเคราะห์ข้อมูลที่ซับซ้อน สามารถระบุประเด็นความเสี่ยงได้อย่างรวดเร็วและแม่นยำ เรารายงานผลอย่างตรงไปตรงมาและเป็นกลาง พร้อมให้คำแนะนำที่นำไปปฏิบัติได้จริง เพื่อปกป้องผลประโยชน์สูงสุดของคุณในการทำธุรกรรมที่สำคัญ
+                        ทีมงานของเรามีความเชี่ยวชาญในการวิเคราะห์ข้อมูลที่ซับซ้อน
+                        สามารถระบุประเด็นความเสี่ยงได้อย่างรวดเร็วและแม่นยำ
+                        เรารายงานผลอย่างตรงไปตรงมาและเป็นกลาง
+                        พร้อมให้คำแนะนำที่นำไปปฏิบัติได้จริง
+                        เพื่อปกป้องผลประโยชน์สูงสุดของคุณในการทำธุรกรรมที่สำคัญ
                       </ListGroup.Item>
                     </ListGroup>
                   </motion.div>
@@ -387,81 +444,116 @@ function SpecialAudit() {
                       บริการอื่นๆ
                     </h4>
                     <Row xs={1} md={3} className="g-3">
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายภาษีอากร
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ให้คำปรึกษาและดำเนินการเกี่ยวกับกฎหมายภาษีอากรทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานอรรถคดีและบังคับคดี
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              รับดำเนินคดีและบังคับคดีในทุกขั้นตอนอย่างมืออาชีพ
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ครอบคลุมงานกฎหมายที่เกี่ยวข้องกับการค้าและบุคคลทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
+                      {randomServices.map((service, idx) => {
+                        // กำหนดลิงก์สำหรับแต่ละบริการ
+                        let link = "#";
+                        switch (service.title) {
+                          case "บริการตรวจสอบงบการเงิน":
+                            link = "/services/statement-audit";
+                            break;
+                          case "บริการสอบทานงบการเงิน":
+                            link = "/services/statement-review";
+                            break;
+                          case "บริการตรวจสอบการซื้อกิจการ (Due Diligence)":
+                            link = "/services/due-diligence";
+                            break;
+                          case "บริการตรวจสอบพิเศษ (Special Audit)":
+                            link = "/services/special-audit";
+                            break;
+                          case "บริการที่ปรึกษาบัญชี และ บริการที่เกี่ยวเนื่อง":
+                            link = "/services/accounting-advisory";
+                            break;
+                          default:
+                            link = "#";
+                        }
+                        return (
+                          <Col key={idx}>
+                            <a href={link} style={{ textDecoration: "none" }}>
+                              <Card
+                                className="h-100 shadow-sm card-hover"
+                                style={{
+                                  borderRadius: 18,
+                                  background: `linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(220,38,38,0.08) 100%), url(${service.img}) center center/cover no-repeat`,
+                                  border: "none",
+                                  minHeight: 240,
+                                  color: "#fff",
+                                  position: "relative",
+                                  boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
+                                  transition: "transform 0.2s, box-shadow 0.2s",
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.transform =
+                                    "translateY(-6px) scale(1.03)";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 12px 32px rgba(220,38,38,0.18)";
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.transform = "none";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 6px 24px rgba(220,38,38,0.10)";
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    position: "absolute",
+                                    top: 0,
+                                    left: 0,
+                                    width: "100%",
+                                    height: "100%",
+                                    background: "rgba(98, 98, 98, 0.5)",
+                                    borderRadius: 18,
+                                    zIndex: 1,
+                                  }}
+                                ></div>
+                                <Card.Body
+                                  style={{
+                                    position: "relative",
+                                    zIndex: 2,
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    justifyContent: "center",
+                                    alignItems: "center",
+                                    height: "100%",
+                                  }}
+                                >
+                                  <Card.Title
+                                    style={{
+                                      color: "#ec3e3eff",
+                                      fontWeight: 700,
+                                      fontSize: 20,
+                                      textAlign: "center",
+                                      marginBottom: 12,
+                                      letterSpacing: 0.5,
+                                      textShadow:
+                                        "0 2px 8px rgba(220,38,38,0.08)",
+                                    }}
+                                  >
+                                    {service.title
+                                      .split("\n")
+                                      .map((line, idx) => (
+                                        <React.Fragment key={idx}>
+                                          {line}
+                                          <br />
+                                        </React.Fragment>
+                                      ))}
+                                  </Card.Title>
+                                  <Card.Text
+                                    style={{
+                                      color: "#dcdcdcff",
+                                      fontSize: 16,
+                                      textAlign: "center",
+                                      fontWeight: 500,
+                                      lineHeight: 1.6,
+                                    }}
+                                  >
+                                    {service.desc}
+                                  </Card.Text>
+                                </Card.Body>
+                              </Card>
+                            </a>
+                          </Col>
+                        );
+                      })}
                     </Row>
                   </motion.div>
                 </Card.Body>

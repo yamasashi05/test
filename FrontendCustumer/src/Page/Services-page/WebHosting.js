@@ -6,6 +6,37 @@ import { margin } from "@mui/system";
 import "./Services.css"; // Assuming you have a CSS file for styles
 
 function WebHosting() {
+  // รายการบริการ
+  const services = [
+    {
+      title: "บริการออกแบบและพัฒนาเว็บไซต์",
+      desc: "สร้างตัวตนที่โดดเด่นบนโลกออนไลน์ ด้วยเว็บไซต์ที่สะท้อนความเป็นแบรนด์ของคุณ",
+      img: require("../../image/services/web-service.webp"),
+    },
+    {
+      title: "บริการรับฝากพื้นที่เว็บไซต์และโดเมน",
+      desc: "วางรากฐานให้บ้านดิจิทัลของคุณ ด้วยพื้นที่ที่มั่นคงและชื่อที่จดจำง่าย",
+      img: require("../../image/services/web-hosting.webp"),
+    },
+    {
+      title: "บริการดูแลเว็บไซต์และการตลาดออนไลน์",
+      desc: "ต่อยอดเว็บไซต์ของคุณให้เป็นเครื่องมือทางการตลาดที่ทรงพลังและสร้างรายได้",
+      img: require("../../image/services/web-maintenance.webp"),
+    },
+  ];
+
+  // สุ่มเลือก 3 รายการ โดยไม่รวมบริการของหน้าปัจจุบัน
+  function getRandomServices(arr, n, excludeTitle) {
+    const filtered = arr.filter((s) => s.title !== excludeTitle);
+    const shuffled = filtered.slice().sort(() => 0.5 - Math.random());
+    return shuffled.slice(0, n);
+  }
+  const randomServices = getRandomServices(
+    services,
+    2,
+    "บริการรับฝากพื้นที่เว็บไซต์และโดเมน"
+  );
+
   return (
     <div
       style={{
@@ -20,7 +51,7 @@ function WebHosting() {
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require('../../image/services/web-hosting.webp')}) center center/cover no-repeat`,
+          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require("../../image/services/web-hosting.webp")}) center center/cover no-repeat`,
         }}
       >
         <div className="hero-content">
@@ -182,7 +213,8 @@ function WebHosting() {
                         paddingLeft: 16,
                       }}
                     >
-                      "ครบวงจรในที่เดียว ทั้งบ้านและบ้านเลขที่สำหรับธุรกิจออนไลน์ของคุณ"
+                      "ครบวงจรในที่เดียว
+                      ทั้งบ้านและบ้านเลขที่สำหรับธุรกิจออนไลน์ของคุณ"
                     </blockquote>
                   </motion.div>
                   <motion.p
@@ -192,7 +224,13 @@ function WebHosting() {
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
-                    เว็บไซต์ก็เปรียบเสมือนบ้านบนโลกออนไลน์ ซึ่งต้องการ "ที่ดิน" (Web Hosting) ที่มั่นคง ปลอดภัย และเข้าถึงได้รวดเร็ว และ "บ้านเลขที่" (Domain Name) ที่เป็นเอกลักษณ์และจดจำง่าย เพื่อให้ลูกค้าสามารถเข้ามาเยี่ยมชมได้ตลอดเวลา เราให้บริการรับฝากพื้นที่เว็บไซต์ (Hosting) คุณภาพสูง และบริการจดทะเบียนชื่อโดเมน เพื่อเป็นรากฐานที่แข็งแกร่งให้กับการทำธุรกิจออนไลน์ของคุณ
+                    เว็บไซต์ก็เปรียบเสมือนบ้านบนโลกออนไลน์ ซึ่งต้องการ "ที่ดิน"
+                    (Web Hosting) ที่มั่นคง ปลอดภัย และเข้าถึงได้รวดเร็ว และ
+                    "บ้านเลขที่" (Domain Name) ที่เป็นเอกลักษณ์และจดจำง่าย
+                    เพื่อให้ลูกค้าสามารถเข้ามาเยี่ยมชมได้ตลอดเวลา
+                    เราให้บริการรับฝากพื้นที่เว็บไซต์ (Hosting) คุณภาพสูง
+                    และบริการจดทะเบียนชื่อโดเมน
+                    เพื่อเป็นรากฐานที่แข็งแกร่งให้กับการทำธุรกิจออนไลน์ของคุณ
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
@@ -255,13 +293,13 @@ function WebHosting() {
                           ให้คำปรึกษาในการเลือกชื่อโดเมนที่เหมาะสมกับแบรนด์ของคุณ
                         </li>
                         <li className="mb-2">
-                          ดำเนินการจดทะเบียนชื่อโดเมนทั้ง .com, .net, .co.th และนามสกุลอื่นๆ
+                          ดำเนินการจดทะเบียนชื่อโดเมนทั้ง .com, .net, .co.th
+                          และนามสกุลอื่นๆ
                         </li>
                         <li className="mb-0">
-                          บริการต่ออายุและบริหารจัดการโดเมน เพื่อป้องกันการหมดอายุ
+                          บริการต่ออายุและบริหารจัดการโดเมน
+                          เพื่อป้องกันการหมดอายุ
                         </li>
-
-
                       </ul>
                     </div>
 
@@ -305,19 +343,26 @@ function WebHosting() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <li className="mb-2">
-                          ให้บริการเช่าพื้นที่สำหรับจัดเก็บข้อมูลเว็บไซต์บน Server ประสิทธิภาพสูง
+                          ให้บริการเช่าพื้นที่สำหรับจัดเก็บข้อมูลเว็บไซต์บน
+                          Server ประสิทธิภาพสูง
                         </li>
                         <li className="mb-2">
-                          รับประกัน Uptime: มั่นใจได้ว่าเว็บไซต์ของคุณจะออนไลน์และพร้อมใช้งานอยู่เสมอ
+                          รับประกัน Uptime:
+                          มั่นใจได้ว่าเว็บไซต์ของคุณจะออนไลน์และพร้อมใช้งานอยู่เสมอ
                         </li>
                         <li className="mb-2">
-                          ความเร็วในการโหลด: ใช้เทคโนโลยีที่ช่วยให้เว็บไซต์ของคุณโหลดได้รวดเร็ว เพื่อประสบการณ์ที่ดีของผู้ใช้
+                          ความเร็วในการโหลด:
+                          ใช้เทคโนโลยีที่ช่วยให้เว็บไซต์ของคุณโหลดได้รวดเร็ว
+                          เพื่อประสบการณ์ที่ดีของผู้ใช้
                         </li>
                         <li className="mb-2">
-                          ระบบความปลอดภัย: มีระบบป้องกันไวรัสและมัลแวร์ พร้อมติดตั้ง SSL Certificate (HTTPS) ฟรี เพื่อความปลอดภัยในการรับ-ส่งข้อมูล
+                          ระบบความปลอดภัย: มีระบบป้องกันไวรัสและมัลแวร์
+                          พร้อมติดตั้ง SSL Certificate (HTTPS) ฟรี
+                          เพื่อความปลอดภัยในการรับ-ส่งข้อมูล
                         </li>
                         <li className="mb-0">
-                          บริการอีเมลธุรกิจ: สร้างอีเมลในชื่อโดเมนของคุณ (เช่น contact@yourcompany.com) เพื่อภาพลักษณ์ที่เป็นมืออาชีพ
+                          บริการอีเมลธุรกิจ: สร้างอีเมลในชื่อโดเมนของคุณ (เช่น
+                          contact@yourcompany.com) เพื่อภาพลักษณ์ที่เป็นมืออาชีพ
                         </li>
                       </ul>
                     </div>
@@ -406,7 +451,11 @@ function WebHosting() {
                           color: "#444",
                         }}
                       >
-                        เราคัดสรรเฉพาะบริการโฮสติ้งที่มีเสถียรภาพและความปลอดภัยสูง เพราะเราเข้าใจว่า "ความเร็ว" และ "ความน่าเชื่อถือ" คือหัวใจสำคัญของเว็บไซต์ เราดูแลจัดการเรื่องทางเทคนิคที่ซับซ้อนให้ทั้งหมด ทำให้คุณไม่ต้องกังวลและสามารถมุ่งเน้นไปที่การบริหารธุรกิจของคุณได้อย่างเต็มที่
+                        เราคัดสรรเฉพาะบริการโฮสติ้งที่มีเสถียรภาพและความปลอดภัยสูง
+                        เพราะเราเข้าใจว่า "ความเร็ว" และ "ความน่าเชื่อถือ"
+                        คือหัวใจสำคัญของเว็บไซต์
+                        เราดูแลจัดการเรื่องทางเทคนิคที่ซับซ้อนให้ทั้งหมด
+                        ทำให้คุณไม่ต้องกังวลและสามารถมุ่งเน้นไปที่การบริหารธุรกิจของคุณได้อย่างเต็มที่
                       </ListGroup.Item>
                     </ListGroup>
                   </motion.div>
@@ -435,81 +484,110 @@ function WebHosting() {
                       บริการอื่นๆ
                     </h4>
                     <Row xs={1} md={3} className="g-3">
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายภาษีอากร
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ให้คำปรึกษาและดำเนินการเกี่ยวกับกฎหมายภาษีอากรทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานอรรถคดีและบังคับคดี
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              รับดำเนินคดีและบังคับคดีในทุกขั้นตอนอย่างมืออาชีพ
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ครอบคลุมงานกฎหมายที่เกี่ยวข้องกับการค้าและบุคคลทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
+                      {randomServices.map((service, idx) => {
+                        // กำหนดลิงก์สำหรับแต่ละบริการ
+                        let link = "#";
+                        switch (service.title) {
+                          case "บริการออกแบบและพัฒนาเว็บไซต์":
+                            link = "/services/web-service";
+                            break;
+                          case "บริการรับฝากพื้นที่เว็บไซต์และโดเมน":
+                            link = "/services/web-hosting";
+                            break;
+                          case "บริการดูแลเว็บไซต์และการตลาดออนไลน์":
+                            link = "/services/web-maintenance";
+                            break;
+                          default:
+                            link = "#";
+                        }
+                        return (
+                          <Col key={idx}>
+                            <a href={link} style={{ textDecoration: "none" }}>
+                              <Card
+                                className="h-100 shadow-sm card-hover"
+                                style={{
+                                  borderRadius: 18,
+                                  background: `linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(220,38,38,0.08) 100%), url(${service.img}) center center/cover no-repeat`,
+                                  border: "none",
+                                  minHeight: 240,
+                                  color: "#fff",
+                                  position: "relative",
+                                  boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
+                                  transition: "transform 0.2s, box-shadow 0.2s",
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.transform =
+                                    "translateY(-6px) scale(1.03)";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 12px 32px rgba(220,38,38,0.18)";
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.transform = "none";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 6px 24px rgba(220,38,38,0.10)";
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    position: "absolute",
+                                    top: 0,
+                                    left: 0,
+                                    width: "100%",
+                                    height: "100%",
+                                    background: "rgba(98, 98, 98, 0.5)",
+                                    borderRadius: 18,
+                                    zIndex: 1,
+                                  }}
+                                ></div>
+                                <Card.Body
+                                  style={{
+                                    position: "relative",
+                                    zIndex: 2,
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    justifyContent: "center",
+                                    alignItems: "center",
+                                    height: "100%",
+                                  }}
+                                >
+                                  <Card.Title
+                                    style={{
+                                      color: "#ec3e3eff",
+                                      fontWeight: 700,
+                                      fontSize: 20,
+                                      textAlign: "center",
+                                      marginBottom: 12,
+                                      letterSpacing: 0.5,
+                                      textShadow:
+                                        "0 2px 8px rgba(220,38,38,0.08)",
+                                    }}
+                                  >
+                                    {service.title
+                                      .split("\n")
+                                      .map((line, idx) => (
+                                        <React.Fragment key={idx}>
+                                          {line}
+                                          <br />
+                                        </React.Fragment>
+                                      ))}
+                                  </Card.Title>
+                                  <Card.Text
+                                    style={{
+                                      color: "#dcdcdcff",
+                                      fontSize: 16,
+                                      textAlign: "center",
+                                      fontWeight: 500,
+                                      lineHeight: 1.6,
+                                    }}
+                                  >
+                                    {service.desc}
+                                  </Card.Text>
+                                </Card.Body>
+                              </Card>
+                            </a>
+                          </Col>
+                        );
+                      })}
                     </Row>
                   </motion.div>
                 </Card.Body>

@@ -6,6 +6,47 @@ import { margin } from "@mui/system";
 import "./Services.css"; // Assuming you have a CSS file for styles
 
 function DueDiligence() {
+  // รายการบริการ
+  const services = [
+    {
+      title: "บริการตรวจสอบงบการเงิน",
+      desc: "เราให้บริการตรวจสอบงบการเงินที่มีคุณภาพสูง เพื่อให้มั่นใจว่าข้อมูลทางการเงินของคุณถูกต้องและเชื่อถือได้",
+      img: require("../../image/services/statement-audit.webp"),
+    },
+    {
+      title: "บริการสอบทานงบการเงิน",
+      desc: "การสอบทานงบการเงินเป็นกระบวนการที่สำคัญในการตรวจสอบความถูกต้องและความน่าเชื่อถือของข้อมูลทางการเงินขององค์กร",
+      img: require("../../image/services/statement-review.webp"),
+    },
+    {
+      title: "บริการตรวจสอบการซื้อกิจการ (Due Diligence)",
+      desc: "ตัดสินใจลงทุนอย่างมั่นใจ ลดความเสี่ยงที่ไม่คาดคิด ด้วยข้อมูลเชิงลึกรอบด้าน",
+      img: require("../../image/services/due-diligence.webp"),
+    },
+    {
+      title: "บริการตรวจสอบพิเศษ (Special Audit)",
+      desc: "การตรวจสอบเพื่อวัตถุประสงค์พิเศษเป็นเครื่องมือสำคัญในการประเมินความเสี่ยงและความน่าเชื่อถือของข้อมูลทางการเงินและการดำเนินงานขององค์กร",
+      img: require("../../image/services/special-audit.webp"),
+    },
+    {
+      title: "บริการที่ปรึกษาบัญชี และ บริการที่เกี่ยวเนื่อง",
+      desc: "เราให้บริการที่ปรึกษาด้านบัญชีและบริการที่เกี่ยวเนื่อง เพื่อช่วยให้ธุรกิจของคุณดำเนินงานได้อย่างมีประสิทธิภาพและสอดคล้องกับมาตรฐานบัญชี",
+      img: require("../../image/services/accounting-advisory.webp"),
+    },
+  ];
+
+  // สุ่มเลือก 3 รายการ โดยไม่รวมบริการของหน้าปัจจุบัน
+  function getRandomServices(arr, n, excludeTitle) {
+    const filtered = arr.filter((s) => s.title !== excludeTitle);
+    const shuffled = filtered.slice().sort(() => 0.5 - Math.random());
+    return shuffled.slice(0, n);
+  }
+  const randomServices = getRandomServices(
+    services,
+    3,
+    "บริการตรวจสอบการซื้อกิจการ (Due Diligence)"
+  );
+
   return (
     <div
       style={{
@@ -20,7 +61,7 @@ function DueDiligence() {
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require('../../image/services/due-diligence.webp')}) center center/cover no-repeat`,
+          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require("../../image/services/due-diligence.webp")}) center center/cover no-repeat`,
         }}
       >
         <div className="hero-content">
@@ -35,7 +76,8 @@ function DueDiligence() {
             className="hero-subtitle"
             style={{ color: "rgba(255, 255, 255, 1)" }}
           >
-            ตัดสินใจลงทุนอย่างมั่นใจ ลดความเสี่ยงที่ไม่คาดคิด ด้วยข้อมูลเชิงลึกรอบด้าน
+            ตัดสินใจลงทุนอย่างมั่นใจ ลดความเสี่ยงที่ไม่คาดคิด
+            ด้วยข้อมูลเชิงลึกรอบด้าน
           </p>
         </div>
       </section>
@@ -182,7 +224,8 @@ function DueDiligence() {
                         paddingLeft: 16,
                       }}
                     >
-                      "ลดความไม่แน่นอนให้เหลือน้อยที่สุด ก่อนตัดสินใจครั้งสำคัญ ปรึกษาเรา"
+                      "ลดความไม่แน่นอนให้เหลือน้อยที่สุด ก่อนตัดสินใจครั้งสำคัญ
+                      ปรึกษาเรา"
                     </blockquote>
                   </motion.div>
                   <motion.p
@@ -192,7 +235,14 @@ function DueDiligence() {
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
-                    Due Diligence คือกระบวนการตรวจสอบและประเมินสถานะของกิจการอย่างละเอียด ซึ่งเป็นขั้นตอนที่ขาดไม่ได้ก่อนการตัดสินใจลงทุนครั้งสำคัญ ไม่ว่าจะเป็นการเข้าซื้อหรือควบรวมกิจการ (M&A), การร่วมลงทุน, หรือการให้สินเชื่อขนาดใหญ่ การทำ Due Diligence ที่ดีจะช่วยให้คุณเห็นภาพที่แท้จริงของกิจการเป้าหมาย ระบุความเสี่ยงที่ซ่อนอยู่ และประเมินมูลค่าได้อย่างสมเหตุสมผล เพื่อประกอบการตัดสินใจและเจรจาต่อรองได้อย่างดีที่สุด
+                    Due Diligence
+                    คือกระบวนการตรวจสอบและประเมินสถานะของกิจการอย่างละเอียด
+                    ซึ่งเป็นขั้นตอนที่ขาดไม่ได้ก่อนการตัดสินใจลงทุนครั้งสำคัญ
+                    ไม่ว่าจะเป็นการเข้าซื้อหรือควบรวมกิจการ (M&A), การร่วมลงทุน,
+                    หรือการให้สินเชื่อขนาดใหญ่ การทำ Due Diligence
+                    ที่ดีจะช่วยให้คุณเห็นภาพที่แท้จริงของกิจการเป้าหมาย
+                    ระบุความเสี่ยงที่ซ่อนอยู่ และประเมินมูลค่าได้อย่างสมเหตุสมผล
+                    เพื่อประกอบการตัดสินใจและเจรจาต่อรองได้อย่างดีที่สุด
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
@@ -255,9 +305,9 @@ function DueDiligence() {
                           วิเคราะห์คุณภาพของกำไรและกระแสเงินสดในอดีต
                         </li>
                         <li className="mb-0">
-                          ตรวจสอบความถูกต้องของสินทรัพย์และหนี้สิน เพื่อค้นหาภาระผูกพันที่อาจไม่ปรากฏในงบการเงิน
+                          ตรวจสอบความถูกต้องของสินทรัพย์และหนี้สิน
+                          เพื่อค้นหาภาระผูกพันที่อาจไม่ปรากฏในงบการเงิน
                         </li>
-
                       </ul>
                     </div>
 
@@ -349,7 +399,8 @@ function DueDiligence() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <p className="mb-0">
-                          ตรวจสอบสัญญาที่สำคัญ, ใบอนุญาต, ข้อพิพาททางกฎหมาย, และโครงสร้างองค์กร
+                          ตรวจสอบสัญญาที่สำคัญ, ใบอนุญาต, ข้อพิพาททางกฎหมาย,
+                          และโครงสร้างองค์กร
                         </p>
                       </ul>
                     </div>
@@ -387,22 +438,22 @@ function DueDiligence() {
                         >
                           4
                         </span>
-                        Commercial/Operational Due Diligence (ด้านการค้าและการดำเนินงาน)
+                        Commercial/Operational Due Diligence
+                        (ด้านการค้าและการดำเนินงาน)
                       </h5>
                       <ul
                         className="mb-0"
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <li className="mb-2">
-                          วิเคราะห์ตลาด, คู่แข่ง, และความสามารถในการแข่งขันของกิจการ
+                          วิเคราะห์ตลาด, คู่แข่ง,
+                          และความสามารถในการแข่งขันของกิจการ
                         </li>
                         <li className="mb-0">
                           ประเมินประสิทธิภาพของกระบวนการดำเนินงานหลัก
                         </li>
                       </ul>
                     </div>
-
-                    
                   </motion.div>
                   <motion.div
                     initial={{ opacity: 0, x: 30 }}
@@ -443,7 +494,13 @@ function DueDiligence() {
                           color: "#444",
                         }}
                       >
-                        เราให้บริการแบบครบวงจร (One-Stop Service) โดยทีมงานผู้เชี่ยวชาญในแต่ละด้านที่ทำงานประสานกันอย่างใกล้ชิด ทำให้คุณได้เห็นภาพรวมความเสี่ยงและความสัมพันธ์ของประเด็นต่างๆ อย่างชัดเจน รายงานของเราไม่ได้มีแค่ข้อมูล แต่มาพร้อมบทวิเคราะห์และข้อสังเกตที่สำคัญ (Red Flag Issues) เพื่อให้คุณใช้เป็นเครื่องมือในการตัดสินใจและเจรจาต่อรองได้อย่างทรงพลัง
+                        เราให้บริการแบบครบวงจร (One-Stop Service)
+                        โดยทีมงานผู้เชี่ยวชาญในแต่ละด้านที่ทำงานประสานกันอย่างใกล้ชิด
+                        ทำให้คุณได้เห็นภาพรวมความเสี่ยงและความสัมพันธ์ของประเด็นต่างๆ
+                        อย่างชัดเจน รายงานของเราไม่ได้มีแค่ข้อมูล
+                        แต่มาพร้อมบทวิเคราะห์และข้อสังเกตที่สำคัญ (Red Flag
+                        Issues)
+                        เพื่อให้คุณใช้เป็นเครื่องมือในการตัดสินใจและเจรจาต่อรองได้อย่างทรงพลัง
                       </ListGroup.Item>
                     </ListGroup>
                   </motion.div>
@@ -472,81 +529,116 @@ function DueDiligence() {
                       บริการอื่นๆ
                     </h4>
                     <Row xs={1} md={3} className="g-3">
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายภาษีอากร
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ให้คำปรึกษาและดำเนินการเกี่ยวกับกฎหมายภาษีอากรทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานอรรถคดีและบังคับคดี
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              รับดำเนินคดีและบังคับคดีในทุกขั้นตอนอย่างมืออาชีพ
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ครอบคลุมงานกฎหมายที่เกี่ยวข้องกับการค้าและบุคคลทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
+                      {randomServices.map((service, idx) => {
+                        // กำหนดลิงก์สำหรับแต่ละบริการ
+                        let link = "#";
+                        switch (service.title) {
+                          case "บริการตรวจสอบงบการเงิน":
+                            link = "/services/statement-audit";
+                            break;
+                          case "บริการสอบทานงบการเงิน":
+                            link = "/services/statement-review";
+                            break;
+                          case "บริการตรวจสอบการซื้อกิจการ (Due Diligence)":
+                            link = "/services/due-diligence";
+                            break;
+                          case "บริการตรวจสอบพิเศษ (Special Audit)":
+                            link = "/services/special-audit";
+                            break;
+                          case "บริการที่ปรึกษาบัญชี และ บริการที่เกี่ยวเนื่อง":
+                            link = "/services/accounting-advisory";
+                            break;
+                          default:
+                            link = "#";
+                        }
+                        return (
+                          <Col key={idx}>
+                            <a href={link} style={{ textDecoration: "none" }}>
+                              <Card
+                                className="h-100 shadow-sm card-hover"
+                                style={{
+                                  borderRadius: 18,
+                                  background: `linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(220,38,38,0.08) 100%), url(${service.img}) center center/cover no-repeat`,
+                                  border: "none",
+                                  minHeight: 240,
+                                  color: "#fff",
+                                  position: "relative",
+                                  boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
+                                  transition: "transform 0.2s, box-shadow 0.2s",
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.transform =
+                                    "translateY(-6px) scale(1.03)";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 12px 32px rgba(220,38,38,0.18)";
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.transform = "none";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 6px 24px rgba(220,38,38,0.10)";
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    position: "absolute",
+                                    top: 0,
+                                    left: 0,
+                                    width: "100%",
+                                    height: "100%",
+                                    background: "rgba(98, 98, 98, 0.5)",
+                                    borderRadius: 18,
+                                    zIndex: 1,
+                                  }}
+                                ></div>
+                                <Card.Body
+                                  style={{
+                                    position: "relative",
+                                    zIndex: 2,
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    justifyContent: "center",
+                                    alignItems: "center",
+                                    height: "100%",
+                                  }}
+                                >
+                                  <Card.Title
+                                    style={{
+                                      color: "#ec3e3eff",
+                                      fontWeight: 700,
+                                      fontSize: 20,
+                                      textAlign: "center",
+                                      marginBottom: 12,
+                                      letterSpacing: 0.5,
+                                      textShadow:
+                                        "0 2px 8px rgba(220,38,38,0.08)",
+                                    }}
+                                  >
+                                    {service.title
+                                      .split("\n")
+                                      .map((line, idx) => (
+                                        <React.Fragment key={idx}>
+                                          {line}
+                                          <br />
+                                        </React.Fragment>
+                                      ))}
+                                  </Card.Title>
+                                  <Card.Text
+                                    style={{
+                                      color: "#dcdcdcff",
+                                      fontSize: 16,
+                                      textAlign: "center",
+                                      fontWeight: 500,
+                                      lineHeight: 1.6,
+                                    }}
+                                  >
+                                    {service.desc}
+                                  </Card.Text>
+                                </Card.Body>
+                              </Card>
+                            </a>
+                          </Col>
+                        );
+                      })}
                     </Row>
                   </motion.div>
                 </Card.Body>

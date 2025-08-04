@@ -6,6 +6,43 @@ import { margin } from "@mui/system";
 import "./Services.css"; // Assuming you have a CSS file for styles
 
 function StatementAudit() {
+  // รายการบริการ
+  const services = [
+    {
+      title: "บริการตรวจสอบงบการเงิน",
+      desc: "เราให้บริการตรวจสอบงบการเงินที่มีคุณภาพสูง เพื่อให้มั่นใจว่าข้อมูลทางการเงินของคุณถูกต้องและเชื่อถือได้",
+      img: require("../../image/services/statement-audit.webp"),
+    },
+    {
+      title: "บริการสอบทานงบการเงิน",
+      desc: "การสอบทานงบการเงินเป็นกระบวนการที่สำคัญในการตรวจสอบความถูกต้องและความน่าเชื่อถือของข้อมูลทางการเงินขององค์กร",
+      img: require("../../image/services/statement-review.webp"),
+    },
+    {
+      title: "บริการตรวจสอบการซื้อกิจการ (Due Diligence)",
+      desc: "ตัดสินใจลงทุนอย่างมั่นใจ ลดความเสี่ยงที่ไม่คาดคิด ด้วยข้อมูลเชิงลึกรอบด้าน",
+      img: require("../../image/services/due-diligence.webp"),
+    },
+    {
+      title: "บริการตรวจสอบพิเศษ (Special Audit)",
+      desc: "การตรวจสอบเพื่อวัตถุประสงค์พิเศษเป็นเครื่องมือสำคัญในการประเมินความเสี่ยงและความน่าเชื่อถือของข้อมูลทางการเงินและการดำเนินงานขององค์กร",
+      img: require("../../image/services/special-audit.webp"),
+    },
+    {
+      title: "บริการที่ปรึกษาบัญชี และ บริการที่เกี่ยวเนื่อง",
+      desc: "เราให้บริการที่ปรึกษาด้านบัญชีและบริการที่เกี่ยวเนื่อง เพื่อช่วยให้ธุรกิจของคุณดำเนินงานได้อย่างมีประสิทธิภาพและสอดคล้องกับมาตรฐานบัญชี",
+      img: require("../../image/services/accounting-advisory.webp"),
+    },
+  ];
+
+  // สุ่มเลือก 3 รายการ โดยไม่รวมบริการของหน้าปัจจุบัน
+  function getRandomServices(arr, n, excludeTitle) {
+    const filtered = arr.filter((s) => s.title !== excludeTitle);
+    const shuffled = filtered.slice().sort(() => 0.5 - Math.random());
+    return shuffled.slice(0, n);
+  }
+  const randomServices = getRandomServices(services, 3, "บริการตรวจสอบงบการเงิน");
+
   return (
     <div
       style={{
@@ -20,7 +57,7 @@ function StatementAudit() {
         className="hero-section"
         style={{
           fontFamily: "Prompt, sans-serif",
-          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require('../../image/services/statement-audit.webp')}) center center/cover no-repeat`,
+          background: `linear-gradient(rgba(30, 30, 30, 0.2), rgba(30,30,30,0.2)), url(${require("../../image/services/statement-audit.webp")}) center center/cover no-repeat`,
         }}
       >
         <div className="hero-content">
@@ -35,7 +72,8 @@ function StatementAudit() {
             className="hero-subtitle"
             style={{ color: "rgba(255, 255, 255, 1)" }}
           >
-            เราให้บริการตรวจสอบงบการเงินที่มีคุณภาพสูง<br /> เพื่อให้มั่นใจว่าข้อมูลทางการเงินของคุณถูกต้องและเชื่อถือได้
+            เราให้บริการตรวจสอบงบการเงินที่มีคุณภาพสูง
+            <br /> เพื่อให้มั่นใจว่าข้อมูลทางการเงินของคุณถูกต้องและเชื่อถือได้
           </p>
         </div>
       </section>
@@ -182,7 +220,8 @@ function StatementAudit() {
                         paddingLeft: 16,
                       }}
                     >
-                      "สร้างความเชื่อมั่นสูงสุดให้แก่ผู้มีส่วนได้เสีย ด้วยการรับรองงบการเงินจากผู้สอบบัญชีรับอนุญาต"
+                      "สร้างความเชื่อมั่นสูงสุดให้แก่ผู้มีส่วนได้เสีย
+                      ด้วยการรับรองงบการเงินจากผู้สอบบัญชีรับอนุญาต"
                     </blockquote>
                   </motion.div>
                   <motion.p
@@ -192,7 +231,14 @@ function StatementAudit() {
                     className="mb-4"
                     style={{ fontSize: 17, color: "#222", lineHeight: 1.7 }}
                   >
-                    งบการเงินที่ผ่านการตรวจสอบและรับรองโดยผู้สอบบัญชีรับอนุญาต (CPA) คือเครื่องหมายแสดงความโปร่งใสและความน่าเชื่อถือขององค์กร ซึ่งไม่เพียงแต่เป็นข้อบังคับทางกฎหมายสำหรับนิติบุคคลส่วนใหญ่ แต่ยังเป็นปัจจัยสำคัญที่สร้างความมั่นใจให้แก่ผู้ถือหุ้น, นักลงทุน, สถาบันการเงิน และกรมสรรพากรอีกด้วย เราให้บริการตรวจสอบงบการเงินตามมาตรฐานการสอบบัญชี เพื่อแสดงความเห็นต่องบการเงินว่าได้จัดทำขึ้นตามมาตรฐานการรายงานทางการเงินอย่างถูกต้องตามที่ควรในสาระสำคัญหรือไม่
+                    งบการเงินที่ผ่านการตรวจสอบและรับรองโดยผู้สอบบัญชีรับอนุญาต
+                    (CPA)
+                    คือเครื่องหมายแสดงความโปร่งใสและความน่าเชื่อถือขององค์กร
+                    ซึ่งไม่เพียงแต่เป็นข้อบังคับทางกฎหมายสำหรับนิติบุคคลส่วนใหญ่
+                    แต่ยังเป็นปัจจัยสำคัญที่สร้างความมั่นใจให้แก่ผู้ถือหุ้น,
+                    นักลงทุน, สถาบันการเงิน และกรมสรรพากรอีกด้วย
+                    เราให้บริการตรวจสอบงบการเงินตามมาตรฐานการสอบบัญชี
+                    เพื่อแสดงความเห็นต่องบการเงินว่าได้จัดทำขึ้นตามมาตรฐานการรายงานทางการเงินอย่างถูกต้องตามที่ควรในสาระสำคัญหรือไม่
                   </motion.p>
                   <hr className="my-4" style={{ opacity: 0.15 }} />
                   <motion.div
@@ -252,7 +298,8 @@ function StatementAudit() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <p className="mb-0">
-                          ศึกษาและทำความเข้าใจในธุรกิจของลูกค้า เพื่อประเมินความเสี่ยงและกำหนดแนวทางการตรวจสอบที่เหมาะสมและมีประสิทธิภาพ
+                          ศึกษาและทำความเข้าใจในธุรกิจของลูกค้า
+                          เพื่อประเมินความเสี่ยงและกำหนดแนวทางการตรวจสอบที่เหมาะสมและมีประสิทธิภาพ
                         </p>
                       </ul>
                     </div>
@@ -342,9 +389,11 @@ function StatementAudit() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <p className="mb-0">
-                          ใช้วิธีการตรวจสอบที่หลากหลาย เช่น การสุ่มตัวอย่าง, การตรวจสอบเอกสารหลักฐาน, การขอคำยืนยันจากบุคคลภายนอก, และการสังเกตการณ์ เพื่อให้ได้มาซึ่งหลักฐานที่เพียงพอและเหมาะสม
+                          ใช้วิธีการตรวจสอบที่หลากหลาย เช่น การสุ่มตัวอย่าง,
+                          การตรวจสอบเอกสารหลักฐาน, การขอคำยืนยันจากบุคคลภายนอก,
+                          และการสังเกตการณ์
+                          เพื่อให้ได้มาซึ่งหลักฐานที่เพียงพอและเหมาะสม
                         </p>
-
                       </ul>
                     </div>
 
@@ -388,9 +437,10 @@ function StatementAudit() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <p className="mb-0">
-                          สรุปผลการตรวจสอบและแสดงความเห็นต่องบการเงินใน "รายงานของผู้สอบบัญชีรับอนุญาต" ซึ่งเป็นเอกสารสำคัญสำหรับยื่นต่อกรมพัฒนาธุรกิจการค้าและกรมสรรพากร
+                          สรุปผลการตรวจสอบและแสดงความเห็นต่องบการเงินใน
+                          "รายงานของผู้สอบบัญชีรับอนุญาต"
+                          ซึ่งเป็นเอกสารสำคัญสำหรับยื่นต่อกรมพัฒนาธุรกิจการค้าและกรมสรรพากร
                         </p>
-
                       </ul>
                     </div>
 
@@ -434,9 +484,10 @@ function StatementAudit() {
                         style={{ paddingLeft: 20, color: "#374151" }}
                       >
                         <p className="mb-0">
-                          จัดทำข้อเสนอแนะต่อผู้บริหาร (Management Letter) เพื่อชี้ให้เห็นถึงจุดอ่อนของระบบควบคุมภายในที่ตรวจพบ (ถ้ามี) และแนวทางการปรับปรุงแก้ไข
+                          จัดทำข้อเสนอแนะต่อผู้บริหาร (Management Letter)
+                          เพื่อชี้ให้เห็นถึงจุดอ่อนของระบบควบคุมภายในที่ตรวจพบ
+                          (ถ้ามี) และแนวทางการปรับปรุงแก้ไข
                         </p>
-
                       </ul>
                     </div>
                   </motion.div>
@@ -479,7 +530,13 @@ function StatementAudit() {
                           color: "#444",
                         }}
                       >
-                        ทีมผู้สอบบัญชีรับอนุญาต (CPA) ของเราปฏิบัติงานด้วยความเป็นอิสระ ยึดมั่นในจรรยาบรรณวิชาชีพ และปฏิบัติตามมาตรฐานการสอบบัญชีอย่างเคร่งครัด เราไม่ได้มุ่งเน้นเพียงการออกรายงาน แต่เรามองหาโอกาสในการให้ข้อเสนอแนะที่เป็นประโยชน์ เพื่อช่วยพัฒนากระบวนการทำงานภายในของลูกค้าให้มีประสิทธิภาพยิ่งขึ้น
+                        ทีมผู้สอบบัญชีรับอนุญาต (CPA)
+                        ของเราปฏิบัติงานด้วยความเป็นอิสระ
+                        ยึดมั่นในจรรยาบรรณวิชาชีพ
+                        และปฏิบัติตามมาตรฐานการสอบบัญชีอย่างเคร่งครัด
+                        เราไม่ได้มุ่งเน้นเพียงการออกรายงาน
+                        แต่เรามองหาโอกาสในการให้ข้อเสนอแนะที่เป็นประโยชน์
+                        เพื่อช่วยพัฒนากระบวนการทำงานภายในของลูกค้าให้มีประสิทธิภาพยิ่งขึ้น
                       </ListGroup.Item>
                     </ListGroup>
                   </motion.div>
@@ -508,81 +565,116 @@ function StatementAudit() {
                       บริการอื่นๆ
                     </h4>
                     <Row xs={1} md={3} className="g-3">
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายภาษีอากร
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ให้คำปรึกษาและดำเนินการเกี่ยวกับกฎหมายภาษีอากรทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานอรรถคดีและบังคับคดี
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              รับดำเนินคดีและบังคับคดีในทุกขั้นตอนอย่างมืออาชีพ
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
-                      <Col>
-                        <Card
-                          className="h-100 shadow-sm"
-                          style={{
-                            borderRadius: 14,
-                            background: "#f3f4f6",
-                            border: "none",
-                          }}
-                        >
-                          <Card.Body>
-                            <Card.Title
-                              style={{
-                                color: "#db3b3bff",
-                                fontWeight: 600,
-                                fontSize: 18,
-                              }}
-                            >
-                              งานกฎหมายอื่น ๆ ที่เกี่ยวกับการค้าและบุคคล
-                            </Card.Title>
-                            <Card.Text style={{ color: "#444", fontSize: 15 }}>
-                              ครอบคลุมงานกฎหมายที่เกี่ยวข้องกับการค้าและบุคคลทุกประเภท
-                            </Card.Text>
-                          </Card.Body>
-                        </Card>
-                      </Col>
+                      {randomServices.map((service, idx) => {
+                        // กำหนดลิงก์สำหรับแต่ละบริการ
+                        let link = "#";
+                        switch (service.title) {
+                          case "บริการตรวจสอบงบการเงิน":
+                            link = "/services/statement-audit";
+                            break;
+                          case "บริการสอบทานงบการเงิน":
+                            link = "/services/statement-review";
+                            break;
+                          case "บริการตรวจสอบการซื้อกิจการ (Due Diligence)":
+                            link = "/services/due-diligence";
+                            break;
+                          case "บริการตรวจสอบพิเศษ (Special Audit)":
+                            link = "/services/special-audit";
+                            break;
+                          case "บริการที่ปรึกษาบัญชี และ บริการที่เกี่ยวเนื่อง":
+                            link = "/services/accounting-advisory";
+                            break;
+                          default:
+                            link = "#";
+                        }
+                        return (
+                          <Col key={idx}>
+                            <a href={link} style={{ textDecoration: "none" }}>
+                              <Card
+                                className="h-100 shadow-sm card-hover"
+                                style={{
+                                  borderRadius: 18,
+                                  background: `linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(220,38,38,0.08) 100%), url(${service.img}) center center/cover no-repeat`,
+                                  border: "none",
+                                  minHeight: 240,
+                                  color: "#fff",
+                                  position: "relative",
+                                  boxShadow: "0 6px 24px rgba(220,38,38,0.10)",
+                                  transition: "transform 0.2s, box-shadow 0.2s",
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.transform =
+                                    "translateY(-6px) scale(1.03)";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 12px 32px rgba(220,38,38,0.18)";
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.transform = "none";
+                                  e.currentTarget.style.boxShadow =
+                                    "0 6px 24px rgba(220,38,38,0.10)";
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    position: "absolute",
+                                    top: 0,
+                                    left: 0,
+                                    width: "100%",
+                                    height: "100%",
+                                    background: "rgba(98, 98, 98, 0.5)",
+                                    borderRadius: 18,
+                                    zIndex: 1,
+                                  }}
+                                ></div>
+                                <Card.Body
+                                  style={{
+                                    position: "relative",
+                                    zIndex: 2,
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    justifyContent: "center",
+                                    alignItems: "center",
+                                    height: "100%",
+                                  }}
+                                >
+                                  <Card.Title
+                                    style={{
+                                      color: "#ec3e3eff",
+                                      fontWeight: 700,
+                                      fontSize: 20,
+                                      textAlign: "center",
+                                      marginBottom: 12,
+                                      letterSpacing: 0.5,
+                                      textShadow:
+                                        "0 2px 8px rgba(220,38,38,0.08)",
+                                    }}
+                                  >
+                                    {service.title
+                                      .split("\n")
+                                      .map((line, idx) => (
+                                        <React.Fragment key={idx}>
+                                          {line}
+                                          <br />
+                                        </React.Fragment>
+                                      ))}
+                                  </Card.Title>
+                                  <Card.Text
+                                    style={{
+                                      color: "#dcdcdcff",
+                                      fontSize: 16,
+                                      textAlign: "center",
+                                      fontWeight: 500,
+                                      lineHeight: 1.6,
+                                    }}
+                                  >
+                                    {service.desc}
+                                  </Card.Text>
+                                </Card.Body>
+                              </Card>
+                            </a>
+                          </Col>
+                        );
+                      })}
                     </Row>
                   </motion.div>
                 </Card.Body>

@@ -7,6 +7,7 @@ import { createBrowserRouter, RouterProvider, Navigate } from "react-router-dom"
 import NavbarMain from "./components/Navigation-Bar";
 import Footer from "./components/Footer";
 import ContactWidget from "./components/ContactWidget";
+import ScrollToTop from "./components/ScrollToTop";
 
 // Pages
 import HomePage from "./Page/Home-page";
@@ -16,6 +17,8 @@ import NotFoundPage from "./Page/NotFoundPage";
 import OurServicesSection from "./Page/Home-page/OurServicesSection";
 import Certificate from "./Page/Home-page/Certificate";
 import History from "./Page/History";
+import Form from "./Page/Form";
+import About from "./Page/Home-page/About";
 
 // Services Pages
 import BusinessLaw from "./Page/Services-page/BusinessLaw";
@@ -53,6 +56,9 @@ import WebMaintenance from "./Page/Services-page/WebMaintenance";
 
 // Career Pages
 import ITSupport from "./Page/Career-page/IT-Support";
+import DataEngineering from "./Page/Career-page/Data-Engineering";
+import SoftwareDeveloper from "./Page/Career-page/Software-Developer";
+import Accountant from "./Page/Career-page/Accountant";
 
 
 // Router Configuration
@@ -94,16 +100,22 @@ const router = createBrowserRouter([
   { path: "/services/web-hosting", element: <WebHosting /> },
   { path: "/services/web-maintenance", element: <WebMaintenance /> },
 
+
   // Career Pages
   { path: "/careers/it-support", element: <ITSupport /> },
+  { path: "/careers/data-engineering", element: <DataEngineering /> },
+  { path: "/careers/software-developer", element: <SoftwareDeveloper /> },
+  { path: "/careers/accountant", element: <Accountant /> },
 
   // Other Pages
   { path: "/careers", element: <Career /> },
+  { path: "/form", element: <Form /> },
   { path: "/history", element: <History /> },
   { path: "/services", element: <OurServicesSection /> },
   { path: "/main", element: <Main /> },
   { path: "/certificate", element: <Certificate /> },
   { path: "/*", element: <NotFoundPage /> },
+  { path: "/about", element: <About /> },
 ]);
 
 
@@ -116,6 +128,7 @@ function App() {
         <RouterProvider router={router} />
       </header>
       <Footer />
+      <ScrollToTop />
       <ContactWidget />
     </div>
   );

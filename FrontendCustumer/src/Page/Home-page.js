@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from "react";
-// ...existing code...
 import { FaFacebookSquare, FaLine, FaEnvelope } from "react-icons/fa";
 import { motion } from "framer-motion";
 import OurServicesSection from "./Home-page/OurServicesSection";
 import logoImage from "../image/favicon.jpg";
 import "../components/css/Home-page.css";
-import about from "../image/front1.jpg";
+import about from "../image/about.webp";
 import Main from "./Home-page/LandingPage";
 import Certificate from "./Home-page/Certificate";
 import Contact from "./Home-page/Contact";
@@ -270,7 +269,7 @@ function HomePage() {
                 borderRadius: "2px",
               }}
             />
-            <p className="lead text-muted" style={{ fontFamily: "Prompt, sans-serif", maxWidth: "600px", margin: "0 auto" }}>
+            <p className="lead text-muted" style={{ fontFamily: "Prompt, sans-serif", maxWidth: "1000px", margin: "0 auto" }}>
               มากกว่า 50 ปีแห่งประสบการณ์ในการให้บริการด้านบัญชี การสอบบัญชี และให้คำปรึกษาทางการเงิน
             </p>
           </motion.div>
@@ -329,11 +328,11 @@ function HomePage() {
                 <div className="card border-0 shadow-lg h-100">
                   <div className="card-body p-5 d-flex flex-column justify-content-between">
                     <div>
-                      <h3 className="card-title h2 mb-4 text-primary" style={{ fontFamily: "Prompt, sans-serif" }}>
+                      <h3 className="card-title h2 mb-4 text-danger" style={{ fontFamily: "Prompt, sans-serif" }}>
                         🏢 เราคือใคร?
                       </h3>
                       <p className="card-text fs-5 mb-4" style={{ fontFamily: "Prompt, sans-serif", lineHeight: "1.8" }}>
-                        <strong className="text-primary">บริษัท สำนักงานอรอนงค์การบัญชีและสอบบัญชี จำกัด</strong> 
+                        <strong className="text-danger">บริษัท สำนักงานอรอนงค์การบัญชีและสอบบัญชี จำกัด</strong> 
                         องค์กรที่มีประวัติศาสตร์ยาวนานกว่า <strong className="text-success">50 ปี</strong> ตั้งแต่ปี 2517 
                         โดยคุณอรอนงค์ <br /> สหเกียรติมนตรี และต่อเนื่องมาถึงทายาทรุ่นที่ 2 ในปัจจุบัน
                       </p>
@@ -349,22 +348,22 @@ function HomePage() {
                       <div className="row g-3" style={{ fontFamily: "Prompt, sans-serif" }}>
                         <div className="col-sm-6">
                           <div className="d-flex align-items-center p-3 bg-light rounded-3 h-100">
-                            <div className="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3 flex-shrink-0" style={{ width: "55px", height: "55px" }}>
+                            <div className="bg-danger text-white rounded-circle d-flex align-items-center justify-content-center me-3 flex-shrink-0" style={{ width: "55px", height: "55px" }}>
                               <span className="fw-bold fs-6">50+</span>
                             </div>
                             <div>
-                              <div className="fw-bold text-primary">ปีประสบการณ์</div>
+                              <div className="fw-bold text-danger">ปีประสบการณ์</div>
                               <small className="text-muted">ในวงการบัญชี</small>
                             </div>
                           </div>
                         </div>
                         <div className="col-sm-6">
                           <div className="d-flex align-items-center p-3 bg-light rounded-3 h-100">
-                            <div className="bg-success text-white rounded-circle d-flex align-items-center justify-content-center me-3 flex-shrink-0" style={{ width: "55px", height: "55px" }}>
+                            <div className="bg-danger text-white rounded-circle d-flex align-items-center justify-content-center me-3 flex-shrink-0" style={{ width: "55px", height: "55px" }}>
                               <span className="fw-bold fs-6">CPA</span>
                             </div>
                             <div>
-                              <div className="fw-bold text-success">ทีมผู้เชี่ยวชาญ</div>
+                              <div className="fw-bold text-danger">ทีมผู้เชี่ยวชาญ</div>
                               <small className="text-muted">ใบอนุญาตครบถ้วน</small>
                             </div>
                           </div>
@@ -373,7 +372,7 @@ function HomePage() {
                     </div>
 
                     <div className="mt-auto">
-                      <a href="history" className="btn btn-primary btn-lg px-4 py-3" style={{ fontFamily: "Prompt, sans-serif", letterSpacing: "1px", fontWeight: "600" }}>
+                      <a href="history" className="btn btn-danger btn-lg px-4 py-3" style={{ fontFamily: "Prompt, sans-serif", letterSpacing: "1px", fontWeight: "600" }}>
                         ประวัติของเรา <i className="fas fa-arrow-right ms-2"></i>
                       </a>
                     </div>
@@ -382,60 +381,6 @@ function HomePage() {
               </motion.div>
             </div>
           </motion.div>
-
-          {/* Features Cards */}
-          <div className="row g-4 mb-5">
-            {[
-              {
-                icon: "💼",
-                title: "มืออาชีพ",
-                desc: "ทีมงานมีใบอนุญาตและประสบการณ์จริงในวงการบัญชีมากกว่า 50 ปี",
-                color: "primary",
-                delay: 0
-              },
-              {
-                icon: "🔍",
-                title: "โปร่งใส",
-                desc: "รายงานตรงไปตรงมา ตรวจสอบได้ทุกขั้นตอน พร้อมคำอธิบายที่เข้าใจง่าย",
-                color: "success",
-                delay: 0.2
-              },
-              {
-                icon: "🤝",
-                title: "ดูแลคุณเสมอ",
-                desc: "ให้คำปรึกษาแบบเข้าใจง่าย ตรงจุด และพร้อมช่วยเหลือตลอด 24/7",
-                color: "info",
-                delay: 0.4
-              },
-            ].map((item, i) => (
-              <motion.div
-                className="col-lg-4 col-md-6"
-                key={i}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ delay: item.delay, duration: 0.8 }}
-                viewport={{ once: true }}
-              >
-                <motion.div
-                  whileHover={{ y: -10, scale: 1.02 }}
-                  transition={{ duration: 0.3 }}
-                  className={`card border-0 shadow h-100 border-top border-${item.color} border-4`}
-                >
-                  <div className="card-body text-center p-4">
-                    <div className={`bg-${item.color} bg-opacity-10 rounded-circle d-inline-flex align-items-center justify-content-center mb-3`} style={{ width: "80px", height: "80px" }}>
-                      <span style={{ fontSize: "2.5rem" }}>{item.icon}</span>
-                    </div>
-                    <h4 className={`card-title text-${item.color} mb-3`} style={{ fontFamily: "Prompt, sans-serif" }}>
-                      {item.title}
-                    </h4>
-                    <p className="card-text text-muted" style={{ fontFamily: "Prompt, sans-serif", lineHeight: "1.7" }}>
-                      {item.desc}
-                    </p>
-                  </div>
-                </motion.div>
-              </motion.div>
-            ))}
-          </div>
 
           
         </div>

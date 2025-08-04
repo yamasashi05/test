@@ -40,6 +40,22 @@ function History() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  // Hide/show scrollbar based on intro state
+  useEffect(() => {
+    if (showIntro) {
+      // Hide scrollbar
+      document.body.style.overflow = 'hidden';
+    } else {
+      // Show scrollbar
+      document.body.style.overflow = 'auto';
+    }
+    
+    // Cleanup function to restore scrollbar when component unmounts
+    return () => {
+      document.body.style.overflow = 'auto';
+    };
+  }, [showIntro]);
+
   const timelineData = [
     {
       year: "2517",
@@ -209,9 +225,9 @@ function History() {
 
   // CountUp animations for intro years
   const year2517Count = useCountUp(2517, 2497, 0, introStep === 0);
-  const year2538Count = useCountUp(2538, 2511, 1500, introStep === 1);
-  const year2552Count = useCountUp(2552, 2538, 1500, introStep === 2);
-  const year2563Count = useCountUp(2563, 2538, 1500, introStep === 3);
+  const year2538Count = useCountUp(2538, 2517, 1000, introStep === 1);
+  const year2552Count = useCountUp(2552, 2538, 1000, introStep === 2);
+  const year2563Count = useCountUp(2563, 2552, 1000, introStep === 3);
 
   // Typewriter animations for each timeline element separately
   const element0TitleTypewriter = useTypewriter(timelineData[0]?.title || '', 60, introStep === 0, 800);
@@ -325,7 +341,7 @@ function History() {
         key={`intro-${elementIndex}`}
         style={getIntroElementStyle(elementIndex, timelineData.length)}
       >
-        <div style={{ fontSize: yearFontSize, fontWeight: 700, color: '#4F46E5', marginBottom: marginBottom1, textAlign: 'center' }}>
+        <div style={{ fontSize: yearFontSize, fontWeight: 700, color: '#e54646ff', marginBottom: marginBottom1, textAlign: 'center' }}>
           {displayYear}
         </div>
         <div style={{ fontSize: titleFontSize, fontWeight: 500, color: '#222', marginBottom: marginBottom2, textAlign: 'center', minHeight: titleFontSize }}>
@@ -351,8 +367,35 @@ function History() {
             opacity: showIntro ? 1 : 0,
             pointerEvents: showIntro ? 'auto' : 'none',
             overflow: 'hidden',
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            width: '100vw',
+            height: '100vh',
           }}
         >
+          {/* Skip Button */}
+          <button
+            onClick={() => setShowIntro(false)}
+            style={{
+              position: 'absolute',
+              top: '24px',
+              right: '32px',
+              padding: '10px 24px',
+              backgroundColor: '#e54646ff',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '6px',
+              fontSize: '1.1rem',
+              fontWeight: 500,
+              cursor: 'pointer',
+              zIndex: 10000,
+              boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+            }}
+            aria-label="Skip intro animation"
+          >
+            ข้าม Intro
+          </button>
           {/* Multi-step intro timeline */}
           <div style={{
             width: '100vw',
@@ -402,15 +445,15 @@ function History() {
           {/* Stats Section */}
           <div ref={statsRef} className="stats-section" style={{ display: "flex", justifyContent: "center", gap: "2vw", marginTop: "4vw" }}>
             <div style={{ background: "#fff", borderRadius: "1vw", boxShadow: "0 0.1vw 1vw rgba(0,0,0,0.07)", padding: "2vw 2.5vw", minWidth: "14vw", textAlign: "center" }}>
-              <div style={{ fontSize: "2vw", fontWeight: "bold", color: "#4F46E5" }}>{count1}+ </div>
+              <div style={{ fontSize: "2vw", fontWeight: "bold", color: "#e54646ff" }}>{count1}+ </div>
               <div style={{ fontSize: "0.9vw", color: "#555", marginTop: "0.5vw" }}>ประสบการณ์ในวงการบัญชี</div>
             </div>
             <div style={{ background: "#fff", borderRadius: "1vw", boxShadow: "0 0.1vw 1vw rgba(0,0,0,0.07)", padding: "2vw 2.5vw", minWidth: "14vw", textAlign: "center" }}>
-              <div style={{ fontSize: "2vw", fontWeight: "bold", color: "#4F46E5" }}>{count2}+ </div>
+              <div style={{ fontSize: "2vw", fontWeight: "bold", color: "#e54646ff" }}>{count2}+ </div>
               <div style={{ fontSize: "0.9vw", color: "#555", marginTop: "0.5vw" }}>บริษัทที่ไว้วางใจ</div>
             </div>
             <div style={{ background: "#fff", borderRadius: "1vw", boxShadow: "0 0.1vw 1vw rgba(0,0,0,0.07)", padding: "2vw 2.5vw", minWidth: "14vw", textAlign: "center" }}>
-              <div style={{ fontSize: "2vw", fontWeight: "bold", color: "#4F46E5" }}>{count3}</div>
+              <div style={{ fontSize: "2vw", fontWeight: "bold", color: "#e54646ff" }}>{count3}</div>
               <div style={{ fontSize: "0.9vw", color: "#555", marginTop: "0.5vw" }}>บริการบัญชีและตรวจสอบบัญชี</div>
             </div>
           </div>
@@ -430,7 +473,7 @@ function History() {
         
         .cursor {
           animation: blink 1s infinite;
-          color: #4F46E5;
+          color: #e54646ff;
           font-weight: bold;
           margin-left: 2px;
         }

@@ -1,9 +1,23 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { FaFacebookSquare, FaLine, FaEnvelope } from "react-icons/fa";
 import { motion } from "framer-motion";
 
 function ContactWidget() {
   const [showContactWidget, setShowContactWidget] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  // Show scroll-to-top button when scrollY > 200
+  useEffect(() => {
+    const handleScroll = () => {
+      setShowScrollTop(window.scrollY > 200);
+    };
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  const handleScrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
     <div
@@ -12,6 +26,9 @@ function ContactWidget() {
         bottom: "20px",
         right: "20px",
         zIndex: 1000,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-end"
       }}
     >
       {/* Contact Options */}
@@ -119,6 +136,7 @@ function ContactWidget() {
           alignItems: "center",
           justifyContent: "center",
           transition: "all 0.3s ease",
+          marginBottom: showScrollTop ? "12px" : 0
         }}
         onMouseEnter={(e) => {
           e.target.style.transform = "scale(1.1)";
@@ -131,6 +149,34 @@ function ContactWidget() {
       >
         {showContactWidget ? "✕" : "💭"}
       </motion.button>
+
+      {/* Scroll to Top Button */}
+      {showScrollTop && (
+        <motion.button
+          onClick={handleScrollToTop}
+          whileHover={{ scale: 1.1 }}
+          whileTap={{ scale: 0.95 }}
+          style={{
+            width: "48px",
+            height: "48px",
+            borderRadius: "50%",
+            background: "#fbbf24",
+            border: "none",
+            color: "#fff",
+            fontSize: "22px",
+            cursor: "pointer",
+            boxShadow: "0 4px 16px rgba(251, 191, 36, 0.3)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            marginBottom: "8px",
+            transition: "all 0.3s"
+          }}
+          aria-label="Scroll to top"
+        >
+          ↑
+        </motion.button>
+      )}
     </div>
   );
 }

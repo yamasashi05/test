@@ -204,18 +204,36 @@ function Career() {
 
   return (
     <>
-      {/* Why Intern With Us Section */}
+      {/* Why Intern With Us Section + Animated Background */}
       <div style={{
         background: 'linear-gradient(180deg, #fafbff 0%, #f8f9ff 100%)',
         padding: '250px 0 250px 0',
         fontFamily: 'Prompt, sans-serif',
         position: 'relative',
+        overflow: 'hidden',
       }}>
+        {/* Animated SVG background elements */}
+        <svg style={{position:'absolute',top:0,left:0,width:'100%',height:'100%',zIndex:0,pointerEvents:'none'}} width="100%" height="100%" viewBox="0 0 1440 600" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="200" cy="120" r="90" fill="#e0e7ff" style={{opacity:0.6}}>
+            <animate attributeName="cy" values="120;160;120" dur="6s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="1200" cy="180" r="60" fill="#c7d2fe" style={{opacity:0.5}}>
+            <animate attributeName="cy" values="180;220;180" dur="7s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="400" cy="400" r="50" fill="#dbeafe" style={{opacity:0.4}}>
+            <animate attributeName="cx" values="400;440;400" dur="5s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="1100" cy="500" r="80" fill="#f3e8ff" style={{opacity:0.3}}>
+            <animate attributeName="cy" values="500;540;500" dur="9s" repeatCount="indefinite"/>
+          </circle>
+        </svg>
         <div style={{
           maxWidth: 1200,
           margin: '0 auto',
           padding: '0 20px',
           textAlign: 'center',
+          position: 'relative',
+          zIndex: 1,
         }}>
           <div style={{
             color: '#7b7fd1',
