@@ -15,7 +15,7 @@ import socket from '../../socket';
 import { motion } from 'framer-motion';
 import InvoiceForm from './InvoiceForm'; // ปรับ path ตามที่คุณเก็บไฟล์
 
-function InvoicePage() {
+function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     const { companyId } = useParams();
     const token = localStorage.getItem('token');
 
@@ -199,10 +199,10 @@ function InvoicePage() {
 
     return (
         <>
-            <NavbarWithSidebar />
-            <Container fluid className="mt-4">
-                <Row className="mb-3">
-                    <QuotationChart team_id={team_id} company_id={companyId} />
+           {!hideNavbar && <NavbarWithSidebar />}
+    <Container fluid className="mt-4">
+      <Row className="mb-3">
+        {!hideChart && <QuotationChart team_id={team_id} company_id={companyId} />}
                     <Col><Form.Control type="text" placeholder="ค้นหาลูกค้า" value={search} onChange={(e) => setSearch(e.target.value)} /></Col>
                     <Col><Form.Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                         <option value="">-- ทุกสถานะ --</option>

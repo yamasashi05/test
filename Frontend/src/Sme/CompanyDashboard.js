@@ -1,205 +1,271 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { Container, Row, Col, Card, Spinner, Alert, Badge } from 'react-bootstrap';
-import axios from 'axios';
-import Swal from 'sweetalert2';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
-import io from 'socket.io-client';
-import NavbarWithSidebar from './NavbarWithSidebar'; // Assuming you have a NavbarWithSidebar component
+import React, { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import {
+  Container,
+  Row,
+  Col,
+  Card,
+  Spinner,
+  Alert,
+  Badge,
+} from "react-bootstrap";
+import axios from "axios";
+import Swal from "sweetalert2";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  LineChart,
+  Line,
+} from "recharts";
+import io from "socket.io-client";
+import NavbarWithSidebar from "../Sme/NavbarWithSidebar";
+
+import QuotationPage from "../pages/sales/QuotationPage";
+import InvoicePage from "../pages/sales/InvoicePage";
+import ReceiptPage from "../pages/sales/RecieptPage";
+import CreditNotePage from "../pages/sales/CreditNotePage";
 
 const socket = io(process.env.REACT_APP_API_URL);
 
-function CompanyDashboard() {
-    const { id } = useParams();
-    const navigate = useNavigate();
-    const [user, setUser] = useState({});
-    const [summary, setSummary] = useState({
-        sales_today: 0,
-        sales_month: 0,
-        sales_year: 0,
-        net_income: 0,
-        total_expense: 0,
-        company_name: '',
+function TabNavigation() {
+  const { companyId } = useParams();
+  const [activeTab, setActiveTab] = useState("quotation");
+  const [summary, setSummary] = useState({
+    sales_today: 0,
+    sales_month: 0,
+    sales_year: 0,
+    net_income: 0,
+    total_expense: 0,
+    company_name: "",
+  });
+
+  const [quotes, setQuotes] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [charts, setCharts] = useState({ sales: [], expenses: [] });
+  const [loading, setLoading] = useState(true);
+  const token = localStorage.getItem("token");
+  const headers = { Authorization: `Bearer ${token}` };
+
+  const fetchData = async () => {
+    try {
+      const [sumRes, quoteRes, taskRes, chartRes] = await Promise.all([
+        axios.get(
+          `${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}/summary`,
+          { headers }
+        ),
+        axios.get(
+          `${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}/quotes`,
+          { headers }
+        ),
+        axios.get(
+          `${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}/tasks`,
+          { headers }
+        ),
+        axios.get(
+          `${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}/charts`,
+          { headers }
+        ),
+      ]);
+      console.log("Summary:", sumRes.data); // 👉 ดูว่ามี company_name หรือไม่
+
+      setSummary(sumRes.data || {});
+      setQuotes(quoteRes.data || []);
+      setTasks(taskRes.data || []);
+      setCharts({
+        sales: chartRes.data.map((c) => ({
+          date: `${c.month}/${c.year}`,
+          amount: c.total_income || 0,
+        })),
+        expenses: chartRes.data.map((c) => ({
+          date: `${c.month}/${c.year}`,
+          amount: c.total_expense || 0,
+        })),
+      });
+    } catch {
+      Swal.fire("ผิดพลาด", "โหลดข้อมูลบริษัทไม่สำเร็จ", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const loadAll = async () => {
+      await fetchData();
+    };
+    loadAll();
+
+    socket.on("companyDataUpdated", (data) => {
+      if (data.company_id === parseInt(companyId)) fetchData();
     });
-    const [quotes, setQuotes] = useState([]);
-    const [tasks, setTasks] = useState([]);
-    const [charts, setCharts] = useState({ sales: [], expenses: [] });
-    const [loading, setLoading] = useState(true);
 
-    const token = localStorage.getItem('token');
-    const headers = { Authorization: `Bearer ${token}` };
+    return () => socket.off("companyDataUpdated");
+  }, [companyId]);
 
-    const fetchUser = async () => {
-        try {
-            const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/me`, { headers });
-            setUser(res.data);
-            if (res.data.role !== 'admin') {
-                Swal.fire('ไม่อนุญาต', 'เฉพาะผู้ดูแลระบบเท่านั้น', 'error');
-                navigate('/');
-            }
-        } catch {
-            Swal.fire('ผิดพลาด', 'ไม่สามารถโหลดข้อมูลผู้ใช้ได้', 'error');
-            navigate('/');
-        }
-    };
+  if (loading)
+    return <Spinner animation="border" className="mt-4 mx-auto d-block" />;
 
-    const fetchData = async () => {
-        try {
-            const [sumRes, quoteRes, taskRes, chartRes] = await Promise.all([
-                axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${id}/summary`, { headers }),
-                axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${id}/quotes`, { headers }),
-                axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${id}/tasks`, { headers }),
-                axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${id}/charts`, { headers }),
-            ]);
-            console.log('Summary:', sumRes.data); // 👉 ดูว่ามี company_name หรือไม่
+  const tabs = [
+    { key: "quotation", label: "📄 ใบเสนอราคา" },
+    { key: "delivery", label: "📦 ใบส่งของ/แจ้งหนี้" },
+    { key: "receipt", label: "🧾 ใบเสร็จรับเงิน" },
+    { key: "creditnote", label: "🔁 ใบลดหนี้" },
+    { key: "customer", label: "👥 ลูกค้า" },
+  ];
 
-            setSummary(sumRes.data || {});
-            setQuotes(quoteRes.data || []);
-            setTasks(taskRes.data || []);
-            setCharts({
-                sales: chartRes.data.map((c) => ({
-                    date: `${c.month}/${c.year}`,
-                    amount: c.total_income || 0
-                })),
-                expenses: chartRes.data.map((c) => ({
-                    date: `${c.month}/${c.year}`,
-                    amount: c.total_expense || 0
-                }))
-            });
-        } catch {
-            Swal.fire('ผิดพลาด', 'โหลดข้อมูลบริษัทไม่สำเร็จ', 'error');
-        } finally {
-            setLoading(false);
-        }
-    };
+  const renderTabContent = () => {
+    switch (activeTab) {
+      case "quotation":
+        return (
+          <QuotationPage
+            companyId={companyId}
+            hideNavbar={true}
+            hideChart={true}
+          />
+        );
+      case "delivery":
+        return (
+          <InvoicePage
+            companyId={companyId}
+            hideNavbar={true}
+            hideChart={true}
+          />
+        );
+      case "receipt":
+        return (
+          <ReceiptPage
+            companyId={companyId}
+            hideNavbar={true}
+            hideChart={true}
+          />
+        );
+      case "creditnote":
+        return (
+          <CreditNotePage
+            companyId={companyId}
+            hideNavbar={true}
+            hideChart={true}
+          />
+        );
+      case "customer":
+        return <div>เนื้อหาลูกค้า</div>;
+      default:
+        return null;
+    }
+  };
 
-    useEffect(() => {
-        const loadAll = async () => {
-            await fetchUser();
-            await fetchData();
-        };
-        loadAll();
+  return (
+    <Container
+      fluid
+      className="py-5"
+      style={{ maxWidth: "98vw", width: "100%" }}
+    >
+      <h1 className="text-center mb-4 mt-2">
+        🏢 Dashboard บริษัท {summary.company_name || "ไม่พบชื่อบริษัท"}
+      </h1>
+      <NavbarWithSidebar />
+      <Row className="mb-3" style={{ justifyContent: "center" }}>
+        <Col xs={15} style={{ maxWidth: "1400px" }}>
+          <h4
+            className="p-2"
+            style={{
+              background: "#ffffffff",
+              border: "none",
+              borderRadius: "1rem",
+              boxShadow: "0 4px 16px 0 rgba(0,0,0,0.10)",
+              width: "100%",
+              margin: "0 auto",
+              maxWidth: "1300px",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                gap: "3rem",
+                justifyContent: "center",
+                flexWrap: "wrap",
+              }}
+            >
+              {tabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  onClick={() => setActiveTab(tab.key)}
+                  style={{
+                    padding: "0.8rem 2rem",
+                    border: "none",
+                    borderRadius: "0.75rem",
+                    background:
+                      activeTab === tab.key ? "#ff6b6b" : "transparent",
+                    color: activeTab === tab.key ? "#fff" : "#000000c1",
+                    fontSize: "1.1rem",
+                    cursor: "pointer",
+                    transition: "background 0.2s",
+                    minWidth: "200px",
+                  }}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </h4>
+        </Col>
+      </Row>
+      <Row style={{ justifyContent: "center" }}>
+        <Col xs={11} style={{ maxWidth: "2000px" }}>
+          <div
+            style={{
+              borderRadius: "1rem",
+              boxShadow: "0 2px 8px #eee",
+              width: "100%",
+              margin: "0 auto",
+              maxWidth: "2000px",
+            }}
+          >
+            <Card.Body style={{ minHeight: "300px" }}>
+              {renderTabContent()}
+            </Card.Body>
+          </div>
+        </Col>
+      </Row>
 
-        socket.on('companyDataUpdated', (data) => {
-            if (data.company_id === parseInt(id)) fetchData();
-        });
+      <Row>
+        <Col md={6}>
+          <Card>
+            <Card.Header>📊 กราฟยอดขาย</Card.Header>
+            <Card.Body>
+              <ResponsiveContainer width="100%" height={250}>
+                <BarChart data={charts?.sales || []}>
+                  <XAxis dataKey="date" />
+                  <YAxis />
+                  <Tooltip />
+                  <Bar dataKey="amount" fill="#28a745" />
+                </BarChart>
+              </ResponsiveContainer>
+            </Card.Body>
+          </Card>
+        </Col>
 
-        return () => socket.off('companyDataUpdated');
-    }, [id]);
-
-    if (loading) return <Spinner animation="border" className="mt-4 mx-auto d-block" />;
-
-    return (
-        <Container className="py-4">
-            <NavbarWithSidebar/>
-            <p></p>
-            <h4>🏢 Dashboard บริษัท {summary.company_name || 'ไม่พบชื่อบริษัท'}</h4>
-
-            <Row className="my-3">
-                <Col md={4}>
-                    <Card body bg="success" text="white">
-                        💰 ยอดขายวันนี้: {(summary.sales_today || 0).toLocaleString()}
-                    </Card>
-                </Col>
-                <Col md={4}>
-                    <Card body bg="info" text="white">
-                        📆 เดือนนี้: {(summary.sales_month || 0).toLocaleString()}
-                    </Card>
-                </Col>
-                <Col md={4}>
-                    <Card body bg="dark" text="white">
-                        📅 ปีนี้: {(summary.sales_year || 0).toLocaleString()}
-                    </Card>
-                </Col>
-            </Row>
-
-            <Row className="mb-3">
-                <Col md={6}>
-                    <Card body>
-                        💼 รายได้สุทธิ: <strong>{(summary.net_income || 0).toLocaleString()}</strong>
-                    </Card>
-                </Col>
-                <Col md={6}>
-                    <Card body>
-                        💸 ค่าใช้จ่ายรวม: <strong>{(summary.total_expense || 0).toLocaleString()}</strong>
-                    </Card>
-                </Col>
-            </Row>
-
-            <Row className="mb-4">
-                <Col md={6}>
-                    <Card>
-                        <Card.Header>📄 ใบเสนอราคาที่ยังไม่ชำระ</Card.Header>
-                        <Card.Body style={{ maxHeight: '200px', overflowY: 'auto' }}>
-                            {(quotes || []).length === 0 ? (
-                                <Alert variant="success">ไม่มีใบเสนอราคาค้างชำระ</Alert>
-                            ) : (
-                                <ul className="mb-0">
-                                    {quotes.map((q, idx) => (
-                                        <li key={idx}>{q.quote_number} - {q.total_amount.toLocaleString()} บาท</li>
-                                    ))}
-                                </ul>
-                            )}
-                        </Card.Body>
-                    </Card>
-                </Col>
-
-                <Col md={6}>
-                    <Card>
-                        <Card.Header>🛠 งานที่ยังไม่เสร็จ</Card.Header>
-                        <Card.Body style={{ maxHeight: '200px', overflowY: 'auto' }}>
-                            {(tasks || []).length === 0 ? (
-                                <Alert variant="success">ไม่มีงานค้าง</Alert>
-                            ) : (
-                                <ul className="mb-0">
-                                    {tasks.map((t, idx) => (
-                                        <li key={idx}>
-                                            {t.task_name} <Badge bg="warning">{t.status}</Badge>
-                                        </li>
-                                    ))}
-
-                                </ul>
-                            )}
-                        </Card.Body>
-                    </Card>
-                </Col>
-            </Row>
-
-            <Row>
-                <Col md={6}>
-                    <Card>
-                        <Card.Header>📊 กราฟยอดขาย</Card.Header>
-                        <Card.Body>
-                            <ResponsiveContainer width="100%" height={250}>
-                                <BarChart data={(charts?.sales || [])}>
-                                    <XAxis dataKey="date" />
-                                    <YAxis />
-                                    <Tooltip />
-                                    <Bar dataKey="amount" fill="#28a745" />
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </Card.Body>
-                    </Card>
-                </Col>
-
-                <Col md={6}>
-                    <Card>
-                        <Card.Header>📈 กราฟค่าใช้จ่าย</Card.Header>
-                        <Card.Body>
-                            <ResponsiveContainer width="100%" height={250}>
-                                <LineChart data={(charts?.expenses || [])}>
-                                    <XAxis dataKey="date" />
-                                    <YAxis />
-                                    <Tooltip />
-                                    <Line type="monotone" dataKey="amount" stroke="#dc3545" />
-                                </LineChart>
-                            </ResponsiveContainer>
-                        </Card.Body>
-                    </Card>
-                </Col>
-            </Row>
-        </Container>
-    );
+        <Col md={6}>
+          <Card>
+            <Card.Header>📈 กราฟค่าใช้จ่าย</Card.Header>
+            <Card.Body>
+              <ResponsiveContainer width="100%" height={250}>
+                <LineChart data={charts?.expenses || []}>
+                  <XAxis dataKey="date" />
+                  <YAxis />
+                  <Tooltip />
+                  <Line type="monotone" dataKey="amount" stroke="#dc3545" />
+                </LineChart>
+              </ResponsiveContainer>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
+    </Container>
+  );
 }
 
-export default CompanyDashboard;
+export default TabNavigation;
