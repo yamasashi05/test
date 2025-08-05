@@ -3,7 +3,7 @@ import React from "react";
 import logo from "./favicon.jpg";
 import thaiBahtText from "thai-baht-text";
 
-export default function QuotationPaper({ quotation = {}, items = [], company = {}, copyType={} }) {
+export default function QuotationPaper({ quotation = {}, items = [], company = {}, copyType = {} }) {
   const fmt = n => (+n || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
   const bahtTxt = v => { try { return thaiBahtText(Number(v)); } catch { return ""; } };
   const fmtDate = d => d ? new Date(d).toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) : "-";
@@ -31,6 +31,9 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
           <div className="qdoc-no">QT: <b>{quotation.quotation_no || "-"}</b></div>
           <div>
             <b>วันที่ / Date:</b> {fmtDate(quotation.quotation_date)}
+          </div>
+          <div>
+            <b>ใช้ได้ถึง / Valid Until:</b> {fmtDate(quotation.expire_date)}
             {/* <div className="qdoc-meta-en">Date</div> */}
           </div>
         </div>
@@ -98,19 +101,42 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
       <table className="qdoc-table">
         <thead>
           <tr>
-            <th style={{ width: 43 }}>เลขที่<span className="qdoc-th-en">NO</span></th>
-            <th style={{ width: "44%" }}>รายการ<span className="qdoc-th-en">Description</span></th>
-            <th style={{ width: 70 }}>จำนวน<span className="qdoc-th-en">Quantity</span></th>
-            <th style={{ width: 94 }}>ราคา/หน่วย<span className="qdoc-th-en">Unit Price</span></th>
-            <th style={{ width: 80 }}>ส่วนลด<span className="qdoc-th-en">Discount</span></th>
-            <th style={{ width: 110 }}>จำนวนเงิน (THB)<span className="qdoc-th-en">Amount</span></th>
+            <th style={{ width: 43 }}>เลขที่<br /><span className="qdoc-th-en">NO</span></th>
+            <th style={{ width: "30%" }}>รายการ<br /><span className="qdoc-th-en">Description</span></th>
+            <th style={{ width: 70 }}>จำนวน<br /><span className="qdoc-th-en">Quantity</span></th>
+            <th style={{ width: 94 }}>ราคา/หน่วย<br /><span className="qdoc-th-en">Unit Price</span></th>
+            <th style={{ width: 60 }}>ส่วนลด<br /><span className="qdoc-th-en">Discount</span></th>
+            <th style={{ width: 60 }}>หัก ณ ที่จ่าย<br /><span className="qdoc-th-en">WHT</span></th>
+            <th style={{ width: 60 }}>VAT<br /><span className="qdoc-th-en">VAT</span></th>
+            <th style={{ width: 110 }}>จำนวนเงิน (THB)<br /><span className="qdoc-th-en">Amount</span></th>
           </tr>
         </thead>
 
         <tbody>
-          {items.map((item, i) => (
-            <React.Fragment key={i}>
-              <tr>
+          {items.map((item, i) => {
+            const qty = Number(item.quantity) || 0;
+            const price = Number(item.unit_price) || 0;
+            const discount = Number(item.item_discount) || 0;
+            const amt = qty * price ;
+
+            // WHT Logic
+            let whtText = "-";
+            if (item.item_wht_mode === "percent" && Number(item.item_wht_value) > 0) {
+              const whtVal = amt * Number(item.item_wht_value) / 100;
+              whtText = `${Number(item.item_wht_value)}%`;
+            } else if (item.item_wht_mode === "amount" && Number(item.item_wht_value) > 0) {
+              whtText = Number(item.item_wht_value).toLocaleString(undefined, { minimumFractionDigits: 2 });
+            }
+
+            // VAT Logic
+            let vatText = "-";
+            if (Number(item.item_vat_percent) > 0) {
+              const vatVal = amt * Number(item.item_vat_percent) / 100;
+              vatText = `${Number(item.item_vat_percent)}%`;
+            }
+
+            return (
+              <tr key={i}>
                 <td>{i + 1}</td>
                 <td className="qdoc-td-desc">
                   <div className="qdoc-bold">{item.description}</div>
@@ -119,24 +145,24 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
                   )}
                 </td>
                 <td className="qdoc-text-right">
-                  {Number(item.quantity).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  {qty.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </td>
                 <td className="qdoc-text-right">
-                  {Number(item.unit_price).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  {price.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </td>
                 <td className="qdoc-text-right">
-                  {item.discount
-                    ? Number(item.discount).toLocaleString(undefined, { minimumFractionDigits: 2 })
+                  {discount
+                    ? discount.toLocaleString(undefined, { minimumFractionDigits: 2 })
                     : "-"}
                 </td>
+                <td className="qdoc-text-right">{whtText}</td>
+                <td className="qdoc-text-right">{vatText}</td>
                 <td className="qdoc-text-right">
-                  {Number(
-                    (item.quantity * item.unit_price) - (item.discount || 0)
-                  ).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  {amt.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </td>
               </tr>
-            </React.Fragment>
-          ))}
+            );
+          })}
           {fillEmpty(10).map((_, i) =>
             <tr key={`empty-${i}`}>
               <td className="text-center align-middle">&nbsp;</td>
@@ -145,61 +171,71 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
               <td></td>
               <td></td>
               <td></td>
+              <td></td>
+              <td></td>
             </tr>
           )}
-
         </tbody>
       </table>
 
 
 
-      {/* Summary + Baht Text (Modern, Right-Aligned, One Block) */}
-      <div className="qdoc-row qdoc-summary">
-        <div className="qdoc-summary-block qdoc-summary-block-right">
-          {/* มูลค่ารวม: ถ้า subtotal มีค่า ให้โชว์เสมอ */}
-          {!!quotation.subtotal && (
-            <div className="qdoc-summary-row">
-              <span>มูลค่ารวม</span>
-              <span>{fmt(quotation.subtotal)} บาท</span>
-            </div>
-          )}
-
-          {/* ส่วนลด */}
-          {!!quotation.discount && parseFloat(quotation.discount) !== 0 && (
-            <div className="qdoc-summary-row">
+      {/* Summary + Baht Text (Custom as requested) */}
+      <div className="idoc-row idoc-summary">
+        <div className="idoc-bahttext-block-outside">
+          <b>จำนวนเงิน:</b>
+          <span className="idoc-bahttext">
+            {bahtTxt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}
+          </span>
+        </div>
+        {/* BahtText ฝั่งซ้าย อยู่นอกกล่อง summary */}
+        {/* กล่อง summary ฝั่งขวา */}
+        <div className="idoc-summary-block idoc-summary-block-right">
+          {/* รวมเป็นเงิน Subtotal */}
+          <div className="idoc-summary-row">
+            <span>รวมเป็นเงิน</span>
+            <span>{fmt(quotation.subtotal)}</span>
+          </div>
+          {/* ส่วนลด Discount */}
+          {(+quotation.discount || 0) > 0 && (
+            <div className="idoc-summary-row">
               <span>ส่วนลด</span>
-              <span>-{fmt(quotation.discount)} บาท</span>
+              <span>{fmt(quotation.discount)}</span>
             </div>
           )}
 
-          {/* VAT */}
-          {!!quotation.vat && parseFloat(quotation.vat) !== 0 && (
-            <div className="qdoc-summary-row">
-              <span>VAT {quotation.vat_percent || 7}%</span>
-              <span>+{fmt(quotation.vat)} บาท</span>
+          {/* ยอดรวมหลังหักส่วนลด */}
+          {(+quotation.discount || 0) > 0 && (
+            <div className="idoc-summary-row">
+              <span>ยอดรวมหลังหักส่วนลด</span>
+              <span>{fmt((+quotation.subtotal || 0) - (+quotation.discount || 0))}</span>
             </div>
           )}
-
+          {/* จำนวนภาษีมูลค่าเพิ่ม */}
+          {(+quotation.vat || 0) > 0 && (
+            <div className="idoc-summary-row">
+              <span>จำนวนภาษีมูลค่าเพิ่ม7%</span>
+              <span>{fmt(quotation.vat)}</span>
+            </div>
+          )}
+          {/* จำนวนเงินรวมทั้งสิ้น */}
+          <div className="idoc-summary-row">
+            <span>จำนวนเงินรวมทั้งสิ้น</span>
+            <span>{fmt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}</span>
+          </div>
           {/* หัก ณ ที่จ่าย */}
-          {!!quotation.withholding_amount && parseFloat(quotation.withholding_amount) !== 0 && (
-            <div className="qdoc-summary-row">
+          {(+quotation.withholding_amount || 0) > 0 && (
+            <div className="idoc-summary-row">
               <span>หัก ณ ที่จ่าย</span>
-              <span>-{fmt(quotation.withholding_amount)} บาท</span>
+              <span>{fmt(quotation.withholding_amount)}</span>
             </div>
           )}
-
-          {/* ยอดสุทธิ (always show) */}
-          <div className="qdoc-summary-row qdoc-net">
-            <span>ยอดสุทธิ</span>
+          {/* ยอดชำระ */}
+          <div className="idoc-summary-row idoc-net">
+            <span>ยอดชำระ</span>
             <span>{fmt(quotation.total)} บาท</span>
           </div>
-
-          {/* จำนวนเงิน (always show) */}
-          <div className="qdoc-bahttext-block">
-            <b>จำนวนเงิน:</b> <span className="qdoc-bahttext">{bahtTxt(quotation.total)}</span>
-          </div>
         </div>
-
       </div>
 
 

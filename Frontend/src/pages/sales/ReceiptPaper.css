@@ -489,7 +489,9 @@ b {
   flex-wrap: nowrap;
   justify-content: space-evenly;
   gap: 40px;
-
+  position: absolute;
+  bottom: 100px;
+  left: -10px;
 }
 
 .rdoc-sign {
@@ -634,7 +636,7 @@ b {
     width: 210mm !important;
     min-height: unset !important;
     max-height: unset !important;
-    height: auto !important;
+    height: 276 !important;
     margin: 0 auto !important;
     box-shadow: none !important;
     border-radius: 0 !important;
@@ -643,7 +645,16 @@ b {
     font-size: 13px !important;
     /* display, flex, ฯลฯ ไม่จำเป็นต้องใส่ซ้ำ */
   }
-
+.rdoc-signature {
+  width: 100%;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: space-evenly;
+  gap: 40px;
+  position: absolute;
+  bottom: -50px;
+  left: -10px;
+}
   .rdoc-table thead th {
     background: #f3f6fb !important;
     /* สี print-friendly */

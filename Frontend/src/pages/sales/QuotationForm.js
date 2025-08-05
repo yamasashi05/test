@@ -1,431 +1,534 @@
-import React, { useState, useEffect, } from 'react';
-import { Form, Row, Col, Button, Card, FloatingLabel } from 'react-bootstrap';
+// QuotationForm.js
+import React, { useState, useEffect } from 'react';
+import {
+  Card, Table, Button, FloatingLabel, Row, Col, Form, InputGroup, Alert, Spinner
+} from 'react-bootstrap';
 import Swal from 'sweetalert2';
-import axios from 'axios'; // ✅ เพิ่มบรรทัดนี้
-import socket from '../../socket'; // ✅ นำเข้า socket.io client
+import axios from 'axios';
+import dayjs from 'dayjs';
+import ItemListModal from './ItemListModal'; // ต้องมีไฟล์นี้หรือแทนที่ตามโครงสร้างโปรเจกต์ของคุณ
 import Select from 'react-select';
+import CreatableSelect from 'react-select/creatable';
 
-function QuotationForm({ onSubmit, defaultData = null, onClose }) {
-  const [formData, setFormData] = useState({
+// โครงสร้างสินค้าเปล่า
+const blankItem = {
+  product_code: '',
+  description: '',
+  quantity: 1,
+  unit_price: 0,
+  item_discount: 0,
+  item_wht_mode: 'none',
+  item_wht_value: 0,
+  item_vat_percent: 7,
+  remark: ''
+};
+
+function formatCustomerName(customer) {
+  if (!customer) return '';
+  switch (customer.business_type) {
+    case 'บริษัทจำกัด':
+      return `บริษัท ${customer.name} จำกัด`;
+    case 'ห้างหุ้นส่วนจำกัด':
+      return `ห้างหุ้นส่วนจำกัด ${customer.name}`;
+    case 'สมาคม':
+      return `สมาคม ${customer.name}`;
+    case 'มูลนิธิ':
+      return `มูลนิธิ ${customer.name}`;
+    case 'บุคคลธรรมดา':
+      return `${customer.prefix || ''} ${customer.name || ''} ${customer.surname || ''}`.replace(/\s+/g, ' ').trim();
+    case 'บริษัทมหาชนจำกัด':
+      return `บริษัท ${customer.name} จำกัด(มหาชน)`;
+    default:
+      return customer.name || '';
+  }
+}
+
+export default function QuotationForm({
+  quotation = null,
+  onClose,
+  onSubmit,
+  companyId,
+  teamId,
+  created_by_username
+}) {
+  const isEdit = !!quotation;
+  const [form, setForm] = useState({
     quotation_date: '',
+    expire_date: '',
     customer_name: '',
-    customer_address: '',
     customer_tax_id: '',
-    contact_name: '',
-    contact_phone: '',
+    customer_address: '',
     project_name: '',
-    discount: 0,
-    wht_mode: 'none', // none, percent, amount
-    wht_value: 0,
-    vat: 0,
-    vat_percent: 0, // ✅ เพิ่ม VAT
     notes: '',
+    items: [{ ...blankItem }],
+    discount: 0,
+    // payment_term: '',
   });
-  const token = localStorage.getItem('token'); // 🔐 ต้องแน่ใจว่ามี JWT token
-  const [items, setItems] = useState([
-    {
-      description: '',
-      quantity: 1,
-      unit_price: 0,
-      showDetails: false, // 👈 toggle แสดงรายละเอียดเพิ่มเติม
-      remark: ''
-    }
-  ]);
-  // const [accounts, setAccounts] = useState([]);
 
-
-  const handleChange = (e) => {
-    const { name, value } = e.target
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleItemChange = (index, field, value) => {
-    const newItems = [...items];
-    newItems[index][field] = value;
-    setItems(newItems);
-  };
-
-  const addItem = () => setItems([...items, { description: '', quantity: 1, unit_price: 0 }]);
-  const removeItem = (i) => setItems(items.filter((_, idx) => idx !== i));
-
-  const subtotal = items.reduce(
-    (sum, i) => sum + (parseFloat(i.quantity) || 0) * (parseFloat(i.unit_price) || 0),
-    0
-  );
-  const afterDiscount = subtotal - (parseFloat(formData.discount) || 0);
-  const vatPercent = parseFloat(formData.vat_percent || 0);
-  const vat = (afterDiscount * vatPercent) / 100;
-
-  const whtPercent = parseFloat(formData.wht_value);
-  const wht =
-    formData.wht_mode === 'percent' && !isNaN(whtPercent)
-      ? (afterDiscount * whtPercent) / 100
-      : formData.wht_mode === 'amount' && !isNaN(whtPercent)
-        ? whtPercent
-        : 0;
-  // const total = afterDiscount - wht;
   const [accounts, setAccounts] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [showEditItemsModal, setShowEditItemsModal] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [apiError, setApiError] = useState('');
 
+  // โหลดบัญชี/สินค้า
   useEffect(() => {
     const fetchAccounts = async () => {
       try {
-        const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/chart-of-accounts`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const res = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/chart-of-accounts-sub`,
+          { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
+        );
         setAccounts(res.data || []);
       } catch (err) {
-        console.error('❌ โหลดบัญชีผิดพลาด:', err);
+        Swal.fire('โหลดบัญชี/สินค้าไม่สำเร็จ', '', 'error');
       }
     };
-
     fetchAccounts();
   }, []);
 
+  // โหลดลูกค้า
   useEffect(() => {
-    if (defaultData) {
-      setFormData({
-        quotation_date: defaultData.quotation_date?.split('T')[0] || '',
-        customer_name: defaultData.customer_name || '',
-        customer_address: defaultData.customer_address || '',
-        customer_tax_id: defaultData.customer_tax_id || '',
-        contact_name: defaultData.contact_name || '',
-        contact_phone: defaultData.contact_phone || '',
-        project_name: defaultData.project_name || '',
-        discount: defaultData.discount || 0,
-        wht_mode:
-          defaultData.withholding_percent > 0
-            ? 'percent'
-            : defaultData.withholding_amount > 0
-              ? 'amount'
-              : 'none',
-        wht_value: defaultData.withholding_percent || defaultData.withholding_amount || 0,
-        // vat: defaultData.vat || 0, // ✅ ลบออกเพราะใช้ vat_percent แทน
-        vat_percent: defaultData.vat_percent || 0, // ✅ เพิ่มบรรทัดนี้
-        notes: defaultData.notes || '',
-      });
-
-      if (defaultData.items && Array.isArray(defaultData.items)) {
-        setItems(defaultData.items);
+    const fetchCustomers = async () => {
+      try {
+        const res = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/customers`,
+          { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
+        );
+        setCustomers(res.data || []);
+      } catch (err) {
+        Swal.fire('โหลดข้อมูลลูกค้าไม่สำเร็จ', '', 'error');
       }
-    }
-  }, [defaultData]);
-
-  const total = afterDiscount + vat - wht;
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (!formData.quotation_date || !formData.customer_name || !formData.customer_address) {
-      Swal.fire('กรุณากรอกข้อมูลที่จำเป็น', '', 'warning');
-      return;
-    }
-    const afterDiscount = subtotal - (parseFloat(formData.discount) || 0);
-    const vat = (afterDiscount * parseFloat(formData.vat_percent || 0)) / 100;
-
-    // ✅ แยกคำนวณ
-    const withholding_percent = formData.wht_mode === 'percent' ? parseFloat(formData.wht_value) || 0 : 0;
-    const withholding_amount = formData.wht_mode === 'percent'
-      ? (afterDiscount * withholding_percent) / 100
-      : formData.wht_mode === 'amount'
-        ? parseFloat(formData.wht_value) || 0
-        : 0;
-
-    const total = afterDiscount + vat - withholding_amount;
-
-    const payload = {
-      ...formData,
-      items,
-      subtotal,
-      afterDiscount,
-      wht,
-      vat,
-      total,
-      withholding_percent,
-      withholding_amount
     };
-// console.log("Payload",payload)
-    const token = localStorage.getItem('token');
+    fetchCustomers();
+  }, []);
 
-    try {
-      if (defaultData?.id) {
-        await axios.put(`${process.env.REACT_APP_API_URL}/api/quotations/${defaultData.id}`, payload, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        socket.emit('quotationUpdated', { id: defaultData.id });
-        Swal.fire('✅ แก้ไขสำเร็จ', '', 'success');
-      } else {
-        onSubmit(payload); // สำหรับสร้างใหม่
+  // โหลดใบเสนอราคาเดิม
+  useEffect(() => {
+    if (quotation) {
+      setForm(f => ({
+        ...f,
+        ...quotation,
+        quotation_date: quotation.quotation_date ? dayjs(quotation.quotation_date).format('YYYY-MM-DD') : '',
+        expire_date: quotation.expire_date ? dayjs(quotation.expire_date).format('YYYY-MM-DD') : '',
+        items: (quotation.items && quotation.items.length > 0)
+          ? quotation.items.map(item => ({ ...blankItem, ...item }))
+          : [{ ...blankItem }],
+      }));
+    }
+    // eslint-disable-next-line
+  }, [quotation]);
+
+  // สรุปยอด
+  const calculate = (field) => {
+    let subtotal = 0, vat = 0, wht = 0;
+    for (const it of form.items) {
+      const afterDisc = (Number(it.unit_price) * Number(it.quantity)) - Number(it.item_discount || 0);
+      subtotal += afterDisc;
+      vat += afterDisc * (Number(it.item_vat_percent || 0) / 100);
+      if (it.item_wht_mode === 'percent') wht += afterDisc * (Number(it.item_wht_value || 0) / 100);
+      if (it.item_wht_mode === 'amount') wht += Number(it.item_wht_value || 0);
+    }
+    subtotal = subtotal || 0;
+    vat = vat || 0;
+    wht = wht || 0;
+    const total = subtotal + vat - wht - Number(form.discount || 0);
+
+    if (field === 'subtotal') return subtotal.toFixed(2);
+    if (field === 'vat') return vat.toFixed(2);
+    if (field === 'wht') return wht.toFixed(2);
+    if (field === 'total') return total.toFixed(2);
+    return '';
+  };
+
+  // Modal: แก้ไขรายการสินค้า
+  const handleEditItems = () => setShowEditItemsModal(true);
+  const handleSaveItems = (items) => {
+    setForm(f => ({ ...f, items }));
+    setShowEditItemsModal(false);
+  };
+
+  // Form Change
+  const handleChange = e => {
+    const { name, value } = e.target;
+    setForm(f => ({ ...f, [name]: value }));
+  };
+
+  // Customer options
+  const customerOptions = customers.map(cust => ({
+    value: cust.id,
+    label: formatCustomerName(cust),
+    ...cust
+  }));
+
+  // DELETE quotation
+  const handleDelete = async () => {
+    const result = await Swal.fire({
+      title: 'ลบใบเสนอราคา?',
+      text: 'คุณต้องการลบใบเสนอราคานี้ถาวรหรือไม่',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'ลบ',
+      cancelButtonText: 'ยกเลิก'
+    });
+    if (result.isConfirmed) {
+      setDeleting(true);
+      try {
+        const token = localStorage.getItem('token');
+        await axios.delete(
+          `${process.env.REACT_APP_API_URL}/api/quotations/${quotation.id}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        Swal.fire('ลบสำเร็จ', '', 'success');
+        if (onClose) onClose();
+      } catch (err) {
+        Swal.fire('ลบไม่สำเร็จ', '', 'error');
+      } finally {
+        setDeleting(false);
       }
-      onClose();
-    } catch (err) {
-      Swal.fire('❌ เกิดข้อผิดพลาด', 'ไม่สามารถบันทึกได้', 'error');
     }
   };
 
+  // SUBMIT
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setApiError('');
+    setLoading(true);
 
-  const handleDelete = async () => {
-    const confirm = await Swal.fire({
-      title: 'คุณแน่ใจหรือไม่?',
-      text: 'เอกสารนี้จะถูกลบถาวร',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'ใช่, ลบเลย',
-      cancelButtonText: 'ยกเลิก',
-    });
-
-    if (confirm.isConfirmed) {
-      try {
-        const token = localStorage.getItem('token');
-        await axios.delete(`${process.env.REACT_APP_API_URL}/api/quotations/${defaultData.id}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        socket.emit('quotationDeleted', { id: defaultData.id }); // ✅ emit event ลบ
-        Swal.fire('ลบสำเร็จ', '', 'success');
-
-        onClose(); // ปิดหน้าต่าง
-      } catch (err) {
-        console.error('❌ Delete error:', err);
-        Swal.fire('เกิดข้อผิดพลาด', 'ไม่สามารถลบได้', 'error');
+    // คำนวณ summary
+    const subtotal = form.items.reduce((sum, it) => {
+      const afterDisc = (Number(it.unit_price) * Number(it.quantity)) - Number(it.item_discount || 0);
+      return sum + afterDisc;
+    }, 0);
+    const afterDiscount = subtotal - (Number(form.discount) || 0);
+    const vat = form.items.reduce(
+      (sum, it) => sum + (((Number(it.unit_price) * Number(it.quantity)) - Number(it.item_discount || 0)) * (Number(it.item_vat_percent || 0) / 100)),
+      0
+    );
+    const wht = form.items.reduce((sum, it) => {
+      const afterDisc = (Number(it.unit_price) * Number(it.quantity)) - Number(it.item_discount || 0);
+      if (it.item_wht_mode === 'percent')
+        return sum + afterDisc * (Number(it.item_wht_value || 0) / 100);
+      if (it.item_wht_mode === 'amount')
+        return sum + Number(it.item_wht_value || 0);
+      return sum;
+    }, 0);
+    const total = afterDiscount + vat - wht;
+    const payload = {
+      ...form,
+      company_id: companyId,
+      team_id: teamId,
+      created_by_username,
+      subtotal,
+      vat,
+      discount: Number(form.discount) || 0,
+      wht,
+      total,
+      items: form.items.map(it => ({
+        ...it,
+        quantity: Number(it.quantity) || 1,
+        unit_price: Number(it.unit_price) || 0,
+        item_discount: Number(it.item_discount) || 0,
+        item_wht_value: Number(it.item_wht_value) || 0,
+        item_vat_percent: Number(it.item_vat_percent) || 0,
+      }))
+    };
+console.log('Payload:', payload);
+    try {
+      let response;
+      const token = localStorage.getItem('token');
+      if (isEdit) {
+        response = await axios.put(
+          `${process.env.REACT_APP_API_URL}/api/quotations/${quotation.id}`,
+          payload,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        Swal.fire('สำเร็จ', 'อัปเดตใบเสนอราคาแล้ว', 'success');
+      } else {
+        response = await axios.post(
+          `${process.env.REACT_APP_API_URL}/api/quotations`,
+          payload,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        Swal.fire('สำเร็จ', 'สร้างใบเสนอราคาแล้ว', 'success');
       }
+      if (onSubmit) onSubmit(response.data);
+    } catch (err) {
+      setApiError('เกิดข้อผิดพลาด กรุณาตรวจสอบข้อมูล');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <Form onSubmit={handleSubmit} className="p-3">
-      <h4 className="mb-4 fw-bold text-primary">📝 ใบเสนอราคา</h4>
+    <Card className="shadow-sm mb-3">
+      <Card.Header>
+        {isEdit ? 'แก้ไขใบเสนอราคา' : 'สร้างใบเสนอราคา'}
+      </Card.Header>
+      <Form className="p-3" onSubmit={handleSubmit}>
+        {apiError && <Alert variant="danger">{apiError}</Alert>}
 
-      <Row className="mb-3">
-        <Col md={6}>
-          <FloatingLabel label="📅 วันที่">
-            <Form.Control type="date" name="quotation_date" value={formData.quotation_date} onChange={handleChange} required />
-          </FloatingLabel>
-        </Col>
-      </Row>
-
-      <FloatingLabel label="👤 ชื่อลูกค้า *" className="mb-3">
-        <Form.Control name="customer_name" value={formData.customer_name} onChange={handleChange} required />
-      </FloatingLabel>
-
-      <FloatingLabel label="🏠 ที่อยู่ลูกค้า *" className="mb-3">
-        <Form.Control name="customer_address" as="textarea" rows={2} value={formData.customer_address} onChange={handleChange} required />
-      </FloatingLabel>
-
-      <Row className="mb-3">
-        <Col md={4}>
-          <FloatingLabel label="เลขประจำตัวผู้เสียภาษี">
-            <Form.Control name="customer_tax_id" value={formData.customer_tax_id} onChange={handleChange} />
-          </FloatingLabel>
-        </Col>
-        <Col md={4}>
-          <FloatingLabel label="ผู้ติดต่อ">
-            <Form.Control name="contact_name" value={formData.contact_name} onChange={handleChange} />
-          </FloatingLabel>
-        </Col>
-        <Col md={4}>
-          <FloatingLabel label="เบอร์โทร">
-            <Form.Control name="contact_phone" value={formData.contact_phone} onChange={handleChange} />
-          </FloatingLabel>
-        </Col>
-      </Row>
-
-      <FloatingLabel label="📌 ชื่อโปรเจกต์" className="mb-3">
-        <Form.Control name="project_name" value={formData.project_name} onChange={handleChange} />
-      </FloatingLabel>
-
-      <h5 className="mt-4 mb-3 text-success">📦 รายการสินค้า</h5>
-
-      {items.map((item, index) => (
-        <Card key={index} className="mb-3 shadow-sm border-0">
-          <Card.Body>
-            <Row className="g-2 align-items-end">
-              <Col md={5}>
-                <Form.Group className="mb-2">
-                  <Form.Label>เลือกรายการบัญชี</Form.Label>
-                  <Select
-                    options={accounts.map((a) => ({
-                      value: { code: a.account_number, name: a.account_name }, // 👈 เก็บเป็น object
-                      label: `${a.account_number} - ${a.account_name}`,
-                    }))}
-                    value={accounts
-                      .map((a) => ({
-                        value: { code: a.account_number, name: a.account_name },
-                        label: `${a.account_number} - ${a.account_name}`,
-                      }))
-                      .find((opt) => opt.value.code === item.product_code && opt.value.name === item.description) || null}
-                    onChange={(selected) => {
-                      // 👇 เก็บแยกเป็น 2 ฟิลด์
-                      handleItemChange(index, 'product_code', selected.value.code);
-                      handleItemChange(index, 'description', selected.value.name);
-                    }}
-                    placeholder="พิมพ์เลขบัญชีหรือชื่อบัญชี..."
-                    isSearchable
-                    menuPortalTarget={document.body}
-                    styles={{
-                      menuPortal: (base) => ({ ...base, zIndex: 9999 }),
-                    }}
-                  />
-
-
-
-                </Form.Group>
-
-
-              </Col>
-              <Col md={2}>
-                <FloatingLabel label="จำนวน">
-                  <Form.Control
-                    type="number"
-                    value={item.quantity}
-                    onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
-                  />
-                </FloatingLabel>
-              </Col>
-              <Col md={2}>
-                <FloatingLabel label="ราคาต่อหน่วย">
-                  <Form.Control
-                    type="number"
-                    value={item.unit_price}
-                    onChange={(e) => handleItemChange(index, 'unit_price', e.target.value)}
-                  />
-                </FloatingLabel>
-              </Col>
-              <Col md={2}>
-                <FloatingLabel label="รวม">
-                  <Form.Control
-                    plaintext
-                    readOnly
-                    className="fw-bold text-end"
-                    value={(item.quantity * item.unit_price).toFixed(2)}
-                  />
-                </FloatingLabel>
-              </Col>
-              <Col md={1} className="text-end">
-                <Button variant="outline-danger" onClick={() => removeItem(index)}>
-                  <i className="bi bi-trash-fill" />
-                </Button>
-              </Col>
-            </Row>
-
-            <div className="d-flex justify-content-between mt-2">
-              <small className="text-muted"># รายการที่ {index + 1}</small>
-              <Button
-                variant="link"
-                className="p-0 text-decoration-none"
-                onClick={() => handleItemChange(index, 'showDetails', !item.showDetails)}
-              >
-                {item.showDetails ? '🔽 ซ่อนรายละเอียด' : '➕ เพิ่มรายละเอียด'}
-              </Button>
-            </div>
-
-            {item.showDetails && (
-              <Row className="mt-3">
-                <Col md={12}>
-                  <FloatingLabel label="หมายเหตุเพิ่มเติม">
-                    <Form.Control
-                      value={item.remark || ''}
-                      onChange={(e) => handleItemChange(index, 'remark', e.target.value)}
-                    />
-                  </FloatingLabel>
-                </Col>
-              </Row>
-            )}
-          </Card.Body>
-        </Card>
-      ))}
-
-      <Button variant="outline-secondary" className="mb-4" onClick={addItem}>
-        ➕ เพิ่มรายการสินค้า
-      </Button>
-
-      <Row className="mb-4">
-        <Col md={4}>
-          <FloatingLabel label="ส่วนลด">
-            <Form.Control type="number" name="discount" value={formData.discount} onChange={handleChange} />
-          </FloatingLabel>
-        </Col>
-        <Col md={4}>
-          <FloatingLabel label="หัก ณ ที่จ่าย">
-            <Form.Select
-              name="wht_mode"
-              value={formData.wht_mode}
-              onChange={(e) => {
-                const val = e.target.value;
-                if (!isNaN(parseFloat(val))) {
-                  // 🔴 ปัญหาคือคุณตั้งค่า wht_value แต่ไม่ได้เซต wht_mode เป็น 'percent'
-                  setFormData(prev => ({
-                    ...prev,
-                    wht_mode: 'percent',            // ✅ fix
-                    wht_value: parseFloat(val)      // ✅ fix
-                  }));
-                } else {
-                  setFormData(prev => ({ ...prev, wht_mode: val, wht_value: 0 }));
-                }
-              }}
-            >
-              <option value="none">ไม่มี</option>
-              <option value="percent">ระบุเป็น %</option>
-              <option value="amount">ระบุจำนวน</option>
-              <option value="1">1%</option>
-              <option value="1.5">1.5%</option>
-              <option value="3">3%</option>
-              <option value="5">5%</option>
-            </Form.Select>
-
-          </FloatingLabel>
-        </Col>
-        <Col md={4}>
-          {(formData.wht_mode === 'percent' || formData.wht_mode === 'amount') && (
-            <FloatingLabel label="ระบุค่า">
+        <Row>
+          <Col md={4}>
+            <FloatingLabel label="วันที่ใบเสนอราคา">
               <Form.Control
-                type="number"
-                name="wht_value"
-                value={formData.wht_value}
+                type="date"
+                name="quotation_date"
+                value={form.quotation_date}
+                onChange={handleChange}
+                required
+              />
+            </FloatingLabel>
+          </Col>
+          <Col md={4}>
+            <FloatingLabel label="วันหมดอายุ/วันสิ้นสุดเสนอราคา">
+              <Form.Control
+                type="date"
+                name="expire_date"
+                value={form.expire_date}
                 onChange={handleChange}
               />
             </FloatingLabel>
-          )}
-        </Col>
-        <Col md={4}>
-          <FloatingLabel label="VAT (%)">
-            <Form.Control
-              type="number"
-              name="vat_percent"
-              value={formData.vat_percent}
-              onChange={handleChange}
-            />
-          </FloatingLabel>
-        </Col>
+          </Col>
+          <Col md={4}>
+            <FloatingLabel>
+              <CreatableSelect
+                options={customerOptions}
+                isClearable
+                placeholder="เลือกชื่อลูกค้า หรือพิมพ์เพิ่ม"
+                value={customerOptions.find(opt => opt.label === form.customer_name) || (form.customer_name ? { label: form.customer_name, value: null } : null)}
+                onChange={opt => {
+                  if (opt && opt.value) {
+                    // เลือกลูกค้าเดิม
+                    const fullAddress = [
+                      opt.address || '',
+                      opt.subdistrict ? `แขวง/ตำบล ${opt.subdistrict}` : '',
+                      opt.district ? `เขต/อำเภอ ${opt.district}` : '',
+                      opt.province ? `จังหวัด ${opt.province}` : '',
+                      opt.zipcode || ''
+                    ].filter(Boolean).join(' ');
 
-      </Row>
+                    setForm(f => ({
+                      ...f,
+                      customer_name: opt.label,
+                      customer_tax_id: opt.tax_id || '',
+                      customer_address: fullAddress,
+                    }));
+                  } else if (opt && opt.label) {
+                    // คีย์เอง (option ใหม่)
+                    setForm(f => ({
+                      ...f,
+                      customer_name: opt.label,
+                      customer_tax_id: '',
+                      customer_address: '',
+                    }));
+                  } else {
+                    // clear
+                    setForm(f => ({
+                      ...f,
+                      customer_name: '',
+                      customer_tax_id: '',
+                      customer_address: '',
+                    }));
+                  }
+                }}
+                onCreateOption={inputValue => {
+                  setForm(f => ({
+                    ...f,
+                    customer_name: inputValue,
+                    customer_tax_id: '',
+                    customer_address: '',
+                  }));
+                }}
+                styles={{ zIndex: 10 }}
+              />
+            </FloatingLabel>
+          </Col>
+        </Row>
 
-      <Row className="text-end mb-3 text-secondary small">
-        <Col>🧮 มูลค่ารวม: <strong>{subtotal.toFixed(2)}</strong> บาท</Col>
-        <Col>💸 หลังหักส่วนลด: <strong>{afterDiscount.toFixed(2)}</strong> บาท</Col>
-        <Col>➕ VAT ({formData.vat_percent || 0}%): <strong>{vat.toFixed(2)}</strong> บาท</Col>
-        <Col>✅ ยอดสุทธิ: <strong>{total.toFixed(2)}</strong> บาท</Col>
-      </Row>
+        <Row className="mt-2">
+          <Col md={4}>
+            <FloatingLabel label="เลขผู้เสียภาษี">
+              <Form.Control
+                type="text"
+                name="customer_tax_id"
+                value={form.customer_tax_id}
+                onChange={e => {
+                  const taxId = e.target.value;
+                  setForm(f => ({ ...f, customer_tax_id: taxId }));
+                  // ตรวจสอบและ auto-fill ชื่อลูกค้า/ที่อยู่
+                  if (/^\d{10,13}$/.test(taxId)) {
+                    const found = customers.find(cus => cus.tax_id === taxId);
+                    if (found) {
+                      const fullAddress = [
+                        found.address || '',
+                        found.subdistrict ? `แขวง/ตำบล ${found.subdistrict}` : '',
+                        found.district ? `เขต/อำเภอ ${found.district}` : '',
+                        found.province ? `จังหวัด ${found.province}` : '',
+                        found.zipcode || ''
+                      ].filter(Boolean).join(' ');
+                      setForm(f => ({
+                        ...f,
+                        customer_name: formatCustomerName(found),
+                        customer_tax_id: found.tax_id,
+                        customer_address: fullAddress
+                      }));
+                      Swal.fire('พบข้อมูลลูกค้า', `ชื่อลูกค้า: ${formatCustomerName(found)}`, 'success');
+                    }
+                  }
+                }}
+              />
+            </FloatingLabel>
+          </Col>
+          <Col md={8}>
+            <FloatingLabel label="ที่อยู่ลูกค้า">
+              <Form.Control
+                type="text"
+                name="customer_address"
+                value={form.customer_address}
+                onChange={handleChange}
+              />
+            </FloatingLabel>
+          </Col>
+        </Row>
 
+        <Row className="mt-2">
+          <Col md={6}>
+            <FloatingLabel label="ชื่อโครงการ">
+              <Form.Control
+                type="text"
+                name="project_name"
+                value={form.project_name}
+                onChange={handleChange}
+              />
+            </FloatingLabel>
+          </Col>
+          {/* <Col md={6}>
+            <FloatingLabel label="เงื่อนไขการชำระเงิน">
+              <Form.Control
+                type="text"
+                name="payment_term"
+                value={form.payment_term}
+                onChange={handleChange}
+              />
+            </FloatingLabel>
+          </Col> */}
+        </Row>
+        <FloatingLabel className="mt-2" label="หมายเหตุ">
+          <Form.Control
+            type="text"
+            name="notes"
+            value={form.notes}
+            onChange={handleChange}
+          />
+        </FloatingLabel>
 
-      <FloatingLabel label="หมายเหตุ" className="mb-4">
-        <Form.Control as="textarea" name="notes" value={formData.notes} onChange={handleChange} />
-      </FloatingLabel>
+        {/* รายการสินค้า */}
+        <Card className="mb-2 shadow-sm mt-3">
+          <Card.Header>
+            <div className="d-flex justify-content-between align-items-center">
+              <span>รายการสินค้า/บริการ</span>
+              <Button variant="info" size="sm" onClick={handleEditItems}>
+                <i className="bi bi-pencil-square" /> แก้ไขรายการ
+              </Button>
+            </div>
+          </Card.Header>
+          <Card.Body className="p-0">
+            <Table bordered hover responsive size="sm" className="mb-0 align-middle text-center">
+              <thead className="table-light">
+                <tr>
+                  <th>#</th>
+                  <th>รหัสสินค้า</th>
+                  <th>รายละเอียด</th>
+                  <th>จำนวน</th>
+                  <th>ราคา/หน่วย</th>
+                  <th>ส่วนลด</th>
+                  <th>WHT</th>
+                  <th>WHT (%)</th>
+                  <th>VAT (%)</th>
+                  <th>หมายเหตุ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {form.items.map((it, idx) => (
+                  <tr key={idx}>
+                    <td>{idx + 1}</td>
+                    <td className="text-start">{it.product_code}</td>
+                    <td>{it.description}</td>
+                    <td>{it.quantity}</td>
+                    <td>{Number(it.unit_price).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                    <td>{Number(it.item_discount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                    <td>{it.item_wht_mode === 'none' ? 'ไม่' : (it.item_wht_mode === 'percent' ? '%' : 'จำนวน')}</td>
+                    <td>{Number(it.item_wht_value).toLocaleString()}</td>
+                    <td>{Number(it.item_vat_percent).toLocaleString()}</td>
+                    <td>{it.remark || '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </Card.Body>
+        </Card>
 
-      <div className="d-flex justify-content-between mt-4">
-        <div>
-          {defaultData && (
-            <Button variant="outline-danger" onClick={handleDelete}>
-              🗑 ลบเอกสาร
+        {/* ItemListModal */}
+        <ItemListModal
+          show={showEditItemsModal}
+          onHide={() => setShowEditItemsModal(false)}
+          items={form.items}
+          onSave={handleSaveItems}
+          accounts={accounts}
+        />
+
+        {/* Summary */}
+        <Row className="mt-3 mb-2">
+          <Col md={3}>
+            <FloatingLabel label="ส่วนลดทั้งบิล">
+              <Form.Control
+                type="number"
+                name="discount"
+                value={form.discount}
+                onChange={e => setForm(f => ({ ...f, discount: e.target.value }))}
+                step="0.01"
+                min="0"
+              />
+            </FloatingLabel>
+          </Col>
+          <Col md={3}>
+            <InputGroup>
+              <InputGroup.Text>รวมเงิน</InputGroup.Text>
+              <Form.Control value={calculate('subtotal')} readOnly />
+            </InputGroup>
+          </Col>
+          <Col md={3}>
+            <InputGroup>
+              <InputGroup.Text>VAT</InputGroup.Text>
+              <Form.Control value={calculate('vat')} readOnly />
+            </InputGroup>
+          </Col>
+          <Col md={3}>
+            <InputGroup>
+              <InputGroup.Text>ยอดสุทธิ</InputGroup.Text>
+              <Form.Control value={calculate('total')} readOnly />
+            </InputGroup>
+          </Col>
+        </Row>
+        <div className="d-flex mt-3 justify-content-between">
+          <div>
+            {isEdit &&
+              <Button variant="danger" onClick={handleDelete} disabled={deleting}>
+                {deleting ? <Spinner size="sm" /> : 'ลบใบเสนอราคา'}
+              </Button>
+            }
+          </div>
+          <div>
+            <Button type="submit" variant="success" disabled={loading}>
+              {loading ? <Spinner size="sm" /> : (isEdit ? 'บันทึก' : 'สร้างใบเสนอราคา')}
             </Button>
-          )}
+            {' '}
+            <Button variant="secondary" onClick={onClose}>ปิด</Button>
+          </div>
         </div>
-        <div className="d-flex gap-2">
-          <Button variant="outline-secondary" onClick={onClose}>❌ ยกเลิก</Button>
-          <Button type="submit" variant="primary">✅ บันทึก</Button>
-        </div>
-      </div>
-    </Form>
+      </Form>
+    </Card>
   );
-
 }
-
-export default QuotationForm;

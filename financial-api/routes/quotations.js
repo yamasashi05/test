@@ -32,22 +32,32 @@ async function insertQuotationWithRetry(connection, data, maxRetries = 5) {
     try {
       const [result] = await connection.query(
         `INSERT INTO quotations (
-    company_id, team_id, quotation_no, quotation_date, status,
-    invoice_ref, customer_name, customer_tax_id, customer_address,
-    contact_name, contact_phone, project_name, sales_channel,
-    sales_person, subtotal, discount, vat, vat_percent, total,
-    withholding_percent, withholding_amount, notes, created_by
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          company_id, team_id, quotation_no, quotation_date, expire_date, customer_name,
+          customer_tax_id, customer_address, project_name, notes, discount,
+          subtotal, vat, total, wht_mode, withholding_percent, withholding_amount, status, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          data.company_id, data.team_id, quotation_no, data.quotation_date, 'draft',
-          data.invoice_ref || '', data.customer_name, data.customer_tax_id || '', data.customer_address || '',
-          data.contact_name || '', data.contact_phone || '', data.project_name || '', data.sales_channel || '',
-          data.sales_person || '', data.subtotal || 0, data.discount || 0, data.vat || 0, data.vat_percent || 0, data.total || 0,
-          data.withholding_percent || 0, data.withholding_amount || 0, data.notes || '',
-          data.created_by
+          data.company_id,
+          data.team_id,
+          quotation_no,
+          data.quotation_date,
+          data.expire_date || null,
+          data.customer_name,
+          data.customer_tax_id || '',
+          data.customer_address || '',
+          data.project_name || '',
+          data.notes || '',
+          data.discount || 0,
+          data.subtotal || 0,
+          data.vat || 0,
+          data.total || 0,
+          data.wht_mode || 'none',
+          data.withholding_percent || 0,
+          data.withholding_amount || 0,
+          data.status || 'draft',
+          data.created_by || null   // <<== ส่ง id ของ user ที่ login
         ]
       );
-
       return { quotation_id: result.insertId, quotation_no };
     } catch (err) {
       if (err.code === 'ER_DUP_ENTRY') {
@@ -60,6 +70,8 @@ async function insertQuotationWithRetry(connection, data, maxRetries = 5) {
   }
   throw new Error('Exceeded retry limit for generating unique quotation_no');
 }
+
+
 
 // 📄 GET: ใบเสนอราคาทั้งหมดของทีม
 router.get('/', authenticateToken, async (req, res) => {
@@ -128,22 +140,54 @@ router.get('/', authenticateToken, async (req, res) => {
 
 
 // ➕ POST: เพิ่มใบเสนอราคา
+// POST /api/quotations
 router.post('/', authenticateToken, async (req, res) => {
   const {
-    company_id, team_id, quotation_date,
-    invoice_ref, customer_name, customer_tax_id, customer_address, // 👈 เพิ่มตรงนี้
-    contact_name, contact_phone, project_name, sales_channel,
-    sales_person, subtotal, discount, vat_percent, vat, total,
-    withholding_percent, withholding_amount, notes,
+    company_id, team_id, quotation_date, expire_date,
+    customer_name, customer_tax_id, customer_address,
+    contact_name, contact_phone, project_name, payment_term,
+    sales_channel, sales_person, notes,
     items = []
   } = req.body;
-
-
-  console.log('📦 POST body:', req.body);
 
   if (!company_id || !team_id || !quotation_date || !customer_name) {
     return res.status(400).json({ error: 'Missing required fields' });
   }
+
+  // ====== คำนวณ summary ======
+  let subtotal = 0;
+  let vat = 0;
+  let totalDiscount = 0;
+  let withholding_amount = 0;
+  let withholding_percent = 0;
+  let vat_percent = 0;
+  let wht_mode = 'none';
+
+  for (const it of items) {
+    const qty = Number(it.quantity || 0);
+    const price = Number(it.unit_price || 0);
+    const itemDiscount = Number(it.item_discount || 0);
+    const afterDiscount = (price * qty);
+    subtotal += afterDiscount;
+    totalDiscount += itemDiscount;
+
+    const itemVatPercent = Number(it.item_vat_percent || 0);
+    vat += afterDiscount * (itemVatPercent / 100);
+    if (itemVatPercent > 0) vat_percent = itemVatPercent; // เก็บ vat_percent สุดท้ายที่เจอ
+
+    let item_wht = 0;
+    if (it.item_wht_mode === 'percent') {
+      item_wht = afterDiscount * (Number(it.item_wht_value || 0) / 100);
+      withholding_percent = Number(it.item_wht_value || 0);
+      wht_mode = 'percent';
+    } else if (it.item_wht_mode === 'amount') {
+      item_wht = Number(it.item_wht_value || 0);
+      wht_mode = 'amount';
+    }
+    withholding_amount += item_wht;
+  }
+
+  const total = subtotal + vat - withholding_amount - totalDiscount;
 
   const connection = await db.promise().getConnection();
   const created_by = req.user.id;
@@ -151,32 +195,57 @@ router.post('/', authenticateToken, async (req, res) => {
   try {
     await connection.beginTransaction();
 
-    // ✅ ใช้ฟังก์ชัน retry-safe
+    // ⬇️ INSERT quotations
     const { quotation_id, quotation_no } = await insertQuotationWithRetry(connection, {
-      company_id, team_id, quotation_date,
-      invoice_ref, customer_name, customer_tax_id, customer_address,
-      contact_name, contact_phone, project_name, sales_channel,
-      sales_person, subtotal, discount, vat_percent, vat, total,
-      withholding_percent, withholding_amount, notes,
+      company_id, team_id, quotation_date, expire_date,
+      customer_name, customer_tax_id, customer_address,
+      contact_name, contact_phone, project_name, payment_term,
+      sales_channel, sales_person, notes,
+      subtotal,
+      discount: totalDiscount,
+      vat_percent,
+      vat,
+      total,
+      withholding_percent,
+      withholding_amount,
+      wht_mode,
       created_by
     });
 
-
-    console.log('🧾 Created Quotation:', quotation_no, 'ID:', quotation_id);
-
+    // ⬇️ INSERT quotation_items
     for (const item of items) {
-      const { product_code, description, quantity, unit_price, remark } = item;
+      const {
+        product_code, description, quantity, unit_price, remark,
+        item_discount = 0, item_wht_mode = 'none', item_wht_value = 0, item_vat_percent = 7
+      } = item;
+
+      const qty = Number(quantity || 0);
+      const price = Number(unit_price || 0);
+      const discountItem = Number(item_discount || 0);
+      const afterDiscount = (price * qty) ;
+      let item_wht = 0;
+      if (item_wht_mode === 'percent') {
+        item_wht = afterDiscount * (Number(item_wht_value || 0) / 100);
+      } else if (item_wht_mode === 'amount') {
+        item_wht = Number(item_wht_value || 0);
+      }
+      const item_vat_amount = afterDiscount * (Number(item_vat_percent || 0) / 100);
+
       await connection.query(
-        `INSERT INTO quotation_items (quotation_id, product_code, description, quantity, unit_price, remark)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [quotation_id, product_code || '', description || '', quantity || 0, unit_price || 0, remark || '']
+        `INSERT INTO quotation_items (
+          quotation_id, product_code, description, quantity, unit_price, remark,
+          item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          quotation_id, product_code || '', description || '', qty, price, remark || '',
+          discountItem, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+        ]
       );
     }
 
     await connection.commit();
 
     const [[newQuotation]] = await connection.query('SELECT * FROM quotations WHERE id = ?', [quotation_id]);
-
     const io = req.app.get('io');
     io.emit('quotationCreated', newQuotation);
 
@@ -187,9 +256,11 @@ router.post('/', authenticateToken, async (req, res) => {
     console.error('❌ POST quotation error:', err);
     res.status(500).json({ error: 'Failed to create quotation' });
   } finally {
-    if (connection) connection.release();
+    connection.release();
   }
 });
+
+
 
 // ❌ DELETE: ลบใบเสนอราคา
 router.delete('/:id', authenticateToken, async (req, res) => {
@@ -389,48 +460,105 @@ router.get('/:id', authenticateToken, async (req, res) => {
 router.put('/:id', authenticateToken, async (req, res) => {
   const quotationId = req.params.id;
   const {
-    quotation_date, invoice_ref, customer_name, customer_tax_id, customer_address,
-    contact_name, contact_phone, project_name, sales_channel,
-    sales_person, subtotal, discount, vat_percent, vat, total,
-    withholding_percent, withholding_amount, notes,
+    quotation_date, expire_date,
+    invoice_ref, customer_name, customer_tax_id, customer_address,
+    contact_name, contact_phone, project_name,
+    sales_channel, sales_person, notes,
     items = []
   } = req.body;
 
+  // ===== คำนวณ summary =====
+  let subtotal = 0;
+  let vat = 0;
+  let totalDiscount = 0;
+  let withholding_amount = 0;
+  let withholding_percent = 0;
+  let vat_percent = 0;
+  let wht_mode = 'none';
+
+  for (const it of items) {
+    const qty = Number(it.quantity || 0);
+    const price = Number(it.unit_price || 0);
+    const itemDiscount = Number(it.item_discount || 0);
+    const afterDiscount = (price * qty) ;
+    subtotal += afterDiscount;
+    totalDiscount += itemDiscount;
+
+    const itemVatPercent = Number(it.item_vat_percent || 0);
+    vat += afterDiscount * (itemVatPercent / 100);
+    if (itemVatPercent > 0) vat_percent = itemVatPercent;
+
+    let item_wht = 0;
+    if (it.item_wht_mode === 'percent') {
+      item_wht = afterDiscount * (Number(it.item_wht_value || 0) / 100);
+      withholding_percent = Number(it.item_wht_value || 0);
+      wht_mode = 'percent';
+    } else if (it.item_wht_mode === 'amount') {
+      item_wht = Number(it.item_wht_value || 0);
+      wht_mode = 'amount';
+    }
+    withholding_amount += item_wht;
+  }
+
+  const total = subtotal + vat - withholding_amount - totalDiscount;
 
   const connection = await db.promise().getConnection();
   try {
     await connection.beginTransaction();
 
-    // 1. อัปเดตใบเสนอราคาหลัก
+    // 1. อัปเดตใบเสนอราคาหลัก (ลบ payment_term)
     await connection.query(`
-  UPDATE quotations SET 
-    quotation_date = ?, invoice_ref = ?, customer_name = ?, customer_tax_id = ?, customer_address = ?,
-    contact_name = ?, contact_phone = ?, project_name = ?, sales_channel = ?,
-    sales_person = ?, subtotal = ?, discount = ?, vat_percent = ?, vat = ?, total = ?,
-    withholding_percent = ?, withholding_amount = ?, notes = ?, updated_at = NOW()
-  WHERE id = ?
-`, [
-      quotation_date, invoice_ref, customer_name, customer_tax_id, customer_address,
-      contact_name, contact_phone, project_name, sales_channel,
-      sales_person, subtotal, discount, vat_percent, vat, total,
-      withholding_percent, withholding_amount, notes, quotationId
+      UPDATE quotations SET 
+        quotation_date = ?, 
+        expire_date = ?, 
+        invoice_ref = ?, customer_name = ?, customer_tax_id = ?, customer_address = ?,
+        contact_name = ?, contact_phone = ?, project_name = ?,
+        sales_channel = ?, sales_person = ?, subtotal = ?, discount = ?, vat_percent = ?, vat = ?, total = ?,
+        withholding_percent = ?, withholding_amount = ?, wht_mode = ?, notes = ?, updated_at = NOW()
+      WHERE id = ?
+    `, [
+      quotation_date, expire_date,
+      invoice_ref, customer_name, customer_tax_id, customer_address,
+      contact_name, contact_phone, project_name,
+      sales_channel, sales_person,
+      subtotal, totalDiscount, vat_percent, vat, total,
+      withholding_percent, withholding_amount, wht_mode, notes, quotationId
     ]);
-
 
     // 2. ลบ items เดิม
     await connection.query('DELETE FROM quotation_items WHERE quotation_id = ?', [quotationId]);
 
     // 3. เพิ่ม items ใหม่
     for (const item of items) {
-      const { product_code, description, quantity, unit_price, remark } = item;
+      const {
+        product_code, description, quantity, unit_price, remark,
+        item_discount = 0, item_wht_mode = 'none', item_wht_value = 0, item_vat_percent = 7
+      } = item;
+
+      const qty = Number(quantity || 0);
+      const price = Number(unit_price || 0);
+      const discountItem = Number(item_discount || 0);
+      const afterDiscount = (price * qty);
+      let item_wht = 0;
+      if (item_wht_mode === 'percent') {
+        item_wht = afterDiscount * (Number(item_wht_value || 0) / 100);
+      } else if (item_wht_mode === 'amount') {
+        item_wht = Number(item_wht_value || 0);
+      }
+      const item_vat_amount = afterDiscount * (Number(item_vat_percent || 0) / 100);
+
       await connection.query(
-        `INSERT INTO quotation_items (quotation_id, product_code, description, quantity, unit_price, remark)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [quotationId, product_code || '', description || '', quantity || 0, unit_price || 0, remark || '']
+        `INSERT INTO quotation_items (
+          quotation_id, product_code, description, quantity, unit_price, remark,
+          item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          quotationId, product_code || '', description || '', qty, price, remark || '',
+          discountItem, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+        ]
       );
     }
 
-    // หลังจาก commit
     await connection.commit();
 
     // ✅ ดึงข้อมูลใหม่ล่าสุด (ใบเสนอราคา + field ที่ frontend ต้องการ)
@@ -454,6 +582,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
     connection.release();
   }
 });
+
 
 
 
