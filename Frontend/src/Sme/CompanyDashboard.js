@@ -228,7 +228,7 @@ function TabNavigation() {
       style={{ maxWidth: "98vw", width: "100%" }}
     >
       <h1 className="text-center mb-4 mt-2">
-        🏢 Dashboard บริษัท {summary.company_name || "ไม่พบชื่อบริษัท"}
+        🏢  {summary.company_name || "ไม่พบชื่อบริษัท"}
       </h1>
       <NavbarWithSidebar />
       <Row className="mb-3" style={{ justifyContent: "center" }}>
