@@ -300,10 +300,24 @@ function QuotationSidebar({
           switch (activeTab) {
             // --- QT TAB ---
             case 'qt-create':
-              return <QuotationForm onSubmit={handleCreate} onClose={onHide} />;
+              return <QuotationForm
+                onClose={onHide} // หรือฟังก์ชันปิด sidebar/offcanvas
+                onSubmit={handleInvoiceCreated} // callback หลัง submit (เช่น refresh หรือปิด modal)
+                companyId={companyId}
+                teamId={teamId}
+              // created_by_username={user?.username}
+              />
 
             case 'qt-edit':
-              return <QuotationForm defaultData={quotationData} onSubmit={handleUpdate} onClose={onHide} />;
+              return <QuotationForm
+                mode="edit"
+                quotation={quotationData} // ข้อมูลที่จะแก้ไข (object) ถ้าแก้ไข
+                onClose={onHide}
+                onSubmit={handleInvoiceEdited} // callback หลัง submit
+                companyId={companyId}
+                teamId={teamId}
+              // created_by_username={user?.username}
+              />
 
             case 'qt-send':
               return (
@@ -336,7 +350,7 @@ function QuotationSidebar({
                   onSubmit={handleInvoiceCreated} // callback หลัง submit (เช่น refresh หรือปิด modal)
                   companyId={companyId}
                   teamId={teamId}
-                  // created_by_username={user?.username}
+                // created_by_username={user?.username}
                 />
               );
             case 'iv-edit':
@@ -347,7 +361,7 @@ function QuotationSidebar({
                   onSubmit={handleInvoiceEdited} // callback หลัง submit
                   companyId={companyId}
                   teamId={teamId}
-                  // created_by_username={user?.username}
+                // created_by_username={user?.username}
                 />
               );
             case 'iv-send':

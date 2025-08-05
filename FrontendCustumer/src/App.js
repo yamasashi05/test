@@ -16,43 +16,48 @@ import NotFoundPage from "./Page/NotFoundPage";
 import OurServicesSection from "./Page/Home-page/OurServicesSection";
 import Certificate from "./Page/Home-page/Certificate";
 import History from "./Page/History";
+import Form from "./Page/Form";
+import About from "./Page/Home-page/About";
 
 // Services Pages
-import BusinessLaw from "./Page/Services-page/BusinessLaw";
-import TaxLaw from "./Page/Services-page/TaxLaw";
-import OtherLaw from "./Page/Services-page/OtherLaw";
-import Litigation from "./Page/Services-page/Litigation";
-import Testament from "./Page/Services-page/Testament";
-import TransferPricing from "./Page/Services-page/TransferPricing";
-import CivilLitigation from "./Page/Services-page/CivilLitigation";
-import DivorceAndAssetManagement from "./Page/Services-page/Divorce";
-import Payroll from "./Page/Services-page/Payroll";
-import Accounting from "./Page/Services-page/Accounting";
-import StatementAudit from "./Page/Services-page/StatementAudit";
-import StatementReview from "./Page/Services-page/StatementReview";
-import SpecialAudit from "./Page/Services-page/SpecialAudit";
-import AccountingAdvisory from "./Page/Services-page/AccountingAdvisory";
-import InternalAudit from "./Page/Services-page/InternalAudit"; 
-import IPO from "./Page/Services-page/IPO";
-import CAC from "./Page/Services-page/CAC";
-import QAR from "./Page/Services-page/QAR";
-import ITAudit from "./Page/Services-page/ITAudit";
-import SystemDevelopment from "./Page/Services-page/SystemDevelopment";
-import BusinessDevelopment from "./Page/Services-page/BusinessDevelopment";
-import SpecialInvestigation from "./Page/Services-page/SpecialInvestigation";
-import ESGReporting from "./Page/Services-page/ESGReporting";
-import DueDiligence from "./Page/Services-page/DueDiligence";
-import CarbonFootprint from "./Page/Services-page/CarbonFootprint";
-import InHouse from "./Page/Services-page/InHouse";
-import AIGovernance from "./Page/Services-page/AIGovernance";
-import AIGRA from "./Page/Services-page/AIGRA";
-import WebService from "./Page/Services-page/WebService";
-import WebHosting from "./Page/Services-page/WebHosting";
-import WebMaintenance from "./Page/Services-page/WebMaintenance";
+import BusinessLaw from "./Page/Services-page/Law/BusinessLaw";
+import TaxLaw from "./Page/Services-page/Law/TaxLaw";
+import OtherLaw from "./Page/Services-page/Law/OtherLaw";
+import Litigation from "./Page/Services-page/Law/Litigation";
+import Testament from "./Page/Services-page/Law/Testament";
+import TransferPricing from "./Page/Services-page/Law/TransferPricing";
+import CivilLitigation from "./Page/Services-page/Law/CivilLitigation";
+import DivorceAndAssetManagement from "./Page/Services-page/Law/Divorce";
+import Payroll from "./Page/Services-page/Accounting-and-payroll/Payroll";
+import Accounting from "./Page/Services-page/Accounting-and-payroll/Accounting";
+import StatementAudit from "./Page/Services-page/Check-account/StatementAudit";
+import StatementReview from "./Page/Services-page/Check-account/StatementReview";
+import SpecialAudit from "./Page/Services-page/Check-account/SpecialAudit";
+import AccountingAdvisory from "./Page/Services-page/Check-account/AccountingAdvisory";
+import InternalAudit from "./Page/Services-page/Internal-audit/InternalAudit"; 
+import IPO from "./Page/Services-page/Internal-audit/IPO";
+import CAC from "./Page/Services-page/Internal-audit/CAC";
+import QAR from "./Page/Services-page/Internal-audit/QAR";
+import ITAudit from "./Page/Services-page/Internal-audit/ITAudit";
+import SystemDevelopment from "./Page/Services-page/Internal-audit/SystemDevelopment";
+import BusinessDevelopment from "./Page/Services-page/Internal-audit/BusinessDevelopment";
+import SpecialInvestigation from "./Page/Services-page/Internal-audit/SpecialInvestigation";
+import ESGReporting from "./Page/Services-page/Internal-audit/ESGReporting";
+import DueDiligence from "./Page/Services-page/Check-account/DueDiligence";
+import CarbonFootprint from "./Page/Services-page/Internal-audit/CarbonFootprint";
+import InHouse from "./Page/Services-page/Internal-audit/InHouse";
+import AIGovernance from "./Page/Services-page/Internal-audit/AIGovernance";
+import AIGRA from "./Page/Services-page/Internal-audit/AIGRA";
+import WebService from "./Page/Services-page/Website-and-IT-development/WebService";
+import WebHosting from "./Page/Services-page/Website-and-IT-development/WebHosting";
+import WebMaintenance from "./Page/Services-page/Website-and-IT-development/WebMaintenance";
 
 
 // Career Pages
 import ITSupport from "./Page/Career-page/IT-Support";
+import DataEngineering from "./Page/Career-page/Data-Engineering";
+import SoftwareDeveloper from "./Page/Career-page/Software-Developer";
+import Accountant from "./Page/Career-page/Accountant";
 
 
 // Router Configuration
@@ -94,16 +99,22 @@ const router = createBrowserRouter([
   { path: "/services/web-hosting", element: <WebHosting /> },
   { path: "/services/web-maintenance", element: <WebMaintenance /> },
 
+
   // Career Pages
   { path: "/careers/it-support", element: <ITSupport /> },
+  { path: "/careers/data-engineering", element: <DataEngineering /> },
+  { path: "/careers/software-developer", element: <SoftwareDeveloper /> },
+  { path: "/careers/accountant", element: <Accountant /> },
 
   // Other Pages
   { path: "/careers", element: <Career /> },
+  { path: "/form", element: <Form /> },
   { path: "/history", element: <History /> },
   { path: "/services", element: <OurServicesSection /> },
   { path: "/main", element: <Main /> },
   { path: "/certificate", element: <Certificate /> },
   { path: "/*", element: <NotFoundPage /> },
+  { path: "/about", element: <About /> },
 ]);
 
 

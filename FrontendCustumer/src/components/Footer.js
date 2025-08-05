@@ -40,7 +40,6 @@ const Footer = () => (
             <div style={{ display: "flex", justifyContent: "left", alignItems: "left", gap: "18px" }}>
                 <a
                     href="https://www.consultant.pdmo.go.th/"
-                    target="_blank"
                     rel="www.consultant.pdmo.go.th"
                   > 
                 <img
@@ -125,7 +124,6 @@ const Footer = () => (
             </p>
             <a
                     href="https://lawyerscouncil.or.th/"
-                    target="_blank"
                     rel="lawyerscouncil.or.th"
                   > 
             <img
@@ -185,18 +183,14 @@ const Footer = () => (
                 fontSize: "0.9rem",
                 color: "rgba(255, 255, 255, 0.8)",
                 marginTop: "0.5rem",
-
               }}
             >
-              เวลาทำการ: จันทร์-ศุกร์ 8:30-17:30 น.
+              เวลาทำการ: จันทร์-เสาร์ 8:30-17:30 น.
               <div style={{
-
-
                 marginRight: "75px",
               }}>
                   <a
                     href="https://www.dbd.go.th/"
-                    target="_blank"
                     rel="www.dbd.go.th"
                   >
                     <img
@@ -213,8 +207,6 @@ const Footer = () => (
                       }}
                     />
                   </a>
-                
-                
               </div>
             </p>
           </div>

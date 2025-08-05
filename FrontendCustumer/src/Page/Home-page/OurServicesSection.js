@@ -1,12 +1,31 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 
+// Hook สำหรับตรวจสอบขนาดหน้าจอ
+const useIsMobile = () => {
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const checkIsMobile = () => {
+      setIsMobile(window.innerWidth <= 768);
+    };
+
+    checkIsMobile();
+    window.addEventListener('resize', checkIsMobile);
+
+    return () => window.removeEventListener('resize', checkIsMobile);
+  }, []);
+
+  return isMobile;
+};
+
 
 function OurServicesSection() {
   const [activeTab, setActiveTab] = useState('ด้านกฎหมาย');
   const [tabAnimating, setTabAnimating] = useState(false);
   const timeoutRef = useRef(null);
   const [visibleCards, setVisibleCards] = useState([]);
+  const isMobile = useIsMobile();
 
   const courseCategories = {
     'ด้านกฎหมาย': [
@@ -432,16 +451,16 @@ function OurServicesSection() {
   };
 
   return (
-    <div style={{ background: '#f8f8faff', padding: '80px 0', fontFamily: 'Prompt, sans-serif' }}>
-      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 16px' }}>
+    <div style={{ background: '#f8f8faff', padding: isMobile ? '80px 0' : '4vw 0', fontFamily: 'Prompt, sans-serif' }}>
+      <div style={{ maxWidth: isMobile ? '1200px' : '85vw', margin: '0 auto', padding: isMobile ? '0 16px' : '0 1.5vw' }}>
         {/* Header */}
-        <div style={{ textAlign: 'center', marginBottom: '60px' }}>
+        <div style={{ textAlign: 'center', marginBottom: isMobile ? '60px' : '3vw' }}>
           <h2 style={{
-            fontSize: '3.5rem',
+            fontSize: isMobile ? '3.5rem' : '2.8vw',
             fontWeight: 700,
             color: '#2d3a4b',
-            marginBottom: '16px',
-            letterSpacing: '-1px'
+            marginBottom: isMobile ? '16px' : '1vw',
+            letterSpacing: isMobile ? '-1px' : '-0.06vw'
           }}>
             บริการของเรา
           </h2>
@@ -452,13 +471,13 @@ function OurServicesSection() {
               viewport={{ once: true }}
               className="mx-auto mb-4"
               style={{
-                height: "4px",
+                height: isMobile ? "4px" : "0.25vw",
                 background: "#ff5d5dff",
-                borderRadius: "2px",
+                borderRadius: isMobile ? "2px" : "0.125vw",
               }}
             />
           <p style={{
-            fontSize: '1.1rem',
+            fontSize: isMobile ? '1.1rem' : '1.1vw',
             color: '#6c6f7dff',
             margin: 0
           }}>
@@ -470,12 +489,12 @@ function OurServicesSection() {
         {/* Tab Navigation */}
         <div style={{
           background: '#ffdedeff',
-          borderRadius: '16px',
-          padding: '8px',
-          marginBottom: '50px',
+          borderRadius: isMobile ? '16px' : '1vw',
+          padding: isMobile ? '8px' : '0.5vw',
+          marginBottom: isMobile ? '50px' : '2.5vw',
           display: 'flex',
           flexWrap: 'wrap',
-          gap: '15px',
+          gap: isMobile ? '15px' : '0.8vw',
           justifyContent: 'center'
         }}>
           {Object.keys(courseCategories).map((category) => (
@@ -486,9 +505,9 @@ function OurServicesSection() {
                 background: activeTab === category ? '#ff5959ff' : 'transparent',
                 color: activeTab === category ? '#fff' : '#ba4242ff',
                 border: 'none',
-                borderRadius: '8px',
-                padding: '12px 24px',
-                fontSize: '1rem',
+                borderRadius: isMobile ? '8px' : '0.5vw',
+                padding: isMobile ? '12px 24px' : '0.7vw 1.4vw',
+                fontSize: isMobile ? '1rem' : '1vw',
                 fontWeight: 500,
                 cursor: 'pointer',
                 transition: 'all 0.3s ease',
@@ -505,12 +524,12 @@ function OurServicesSection() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-            gap: '30px',
-            maxWidth: '1000px',
+            gridTemplateColumns: isMobile ? 'repeat(auto-fit, minmax(280px, 1fr))' : 'repeat(auto-fit, minmax(15vw, 1fr))',
+            gap: isMobile ? '25px' : '1.5vw',
+            maxWidth: isMobile ? '900px' : '60vw',
             margin: '0 auto',
             opacity: tabAnimating ? 0 : 1,
-            transform: tabAnimating ? 'translateY(20px)' : 'translateY(0)',
+            transform: tabAnimating ? (isMobile ? 'translateY(20px)' : 'translateY(1.2vw)') : 'translateY(0)',
             transition: 'opacity 0.35s cubic-bezier(.4,0,.2,1), transform 0.35s cubic-bezier(.4,0,.2,1)'
           }}
         >
@@ -528,9 +547,9 @@ function OurServicesSection() {
               <div
                 style={{
                   background: '#fff',
-                  borderRadius: '16px',
+                  borderRadius: isMobile ? '16px' : '1vw',
                   overflow: 'hidden',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+                  boxShadow: isMobile ? '0 4px 20px rgba(0,0,0,0.08)' : '0 0.25vw 1.2vw rgba(0,0,0,0.08)',
                   transition: 'all 0.5s cubic-bezier(.4,0,.2,1)',
                   cursor: 'pointer',
                   height: '100%',
@@ -539,25 +558,25 @@ function OurServicesSection() {
                   opacity: visibleCards.includes(idx) ? 1 : 0,
                   transform: visibleCards.includes(idx)
                     ? 'translateY(0) scale(1)'
-                    : 'translateY(40px) scale(0.96)',
+                    : (isMobile ? 'translateY(40px) scale(0.96)' : 'translateY(2.4vw) scale(0.96)'),
                   pointerEvents: visibleCards.includes(idx) ? 'auto' : 'none',
                   zIndex: visibleCards.includes(idx) ? 1 : 0
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = 'translateY(-8px) scale(1.03)';
-                  e.currentTarget.style.boxShadow = '0 12px 40px rgba(0,0,0,0.15)';
+                  e.currentTarget.style.transform = isMobile ? 'translateY(-8px) scale(1.03)' : 'translateY(-0.5vw) scale(1.03)';
+                  e.currentTarget.style.boxShadow = isMobile ? '0 12px 40px rgba(0,0,0,0.15)' : '0 0.7vw 2.4vw rgba(0,0,0,0.15)';
                 }}
                 onMouseLeave={(e) => {
                   e.currentTarget.style.transform = visibleCards.includes(idx)
                     ? 'translateY(0) scale(1)'
-                    : 'translateY(40px) scale(0.96)';
-                  e.currentTarget.style.boxShadow = '0 4px 20px rgba(0,0,0,0.08)';
+                    : (isMobile ? 'translateY(40px) scale(0.96)' : 'translateY(2.4vw) scale(0.96)');
+                  e.currentTarget.style.boxShadow = isMobile ? '0 4px 20px rgba(0,0,0,0.08)' : '0 0.25vw 1.2vw rgba(0,0,0,0.08)';
                 }}
               >
                 {/* ...existing code for image/icon and content... */}
                 {course.image ? (
                   <div style={{
-                    height: '200px',
+                    height: isMobile ? '200px' : '12vh',
                     background: course.image && !course.image.startsWith('http') && !course.image.startsWith('https')
                       ? `url(${require('../../image/services/' + course.image)}) center center/cover no-repeat`
                       : `url(${course.image}) center center/cover no-repeat`,
@@ -571,15 +590,15 @@ function OurServicesSection() {
                       position: 'absolute',
                       top: 0,
                       right: 0,
-                      width: '100px',
-                      height: '100px',
+                      width: isMobile ? '100px' : '6vw',
+                      height: isMobile ? '100px' : '6vw',
                       background: `radial-gradient(circle, ${course.color}30 0%, transparent 70%)`,
-                      transform: 'translate(30px, -30px)'
+                      transform: isMobile ? 'translate(30px, -30px)' : 'translate(1.8vw, -1.8vw)'
                     }} />
                   </div>
                 ) : (
                   <div style={{
-                    height: '200px',
+                    height: isMobile ? '200px' : '12vh',
                     background: `linear-gradient(135deg, ${course.color}20 0%, ${course.color}40 100%)`,
                     display: 'flex',
                     alignItems: 'center',
@@ -588,7 +607,7 @@ function OurServicesSection() {
                     overflow: 'hidden'
                   }}>
                     <span style={{
-                      fontSize: '4rem',
+                      fontSize: isMobile ? '4rem' : '2.4vw',
                       opacity: 0.8
                     }}>
                       {course.image}
@@ -597,15 +616,15 @@ function OurServicesSection() {
                       position: 'absolute',
                       top: 0,
                       right: 0,
-                      width: '100px',
-                      height: '100px',
+                      width: isMobile ? '100px' : '6vw',
+                      height: isMobile ? '100px' : '6vw',
                       background: `radial-gradient(circle, ${course.color}30 0%, transparent 70%)`,
-                      transform: 'translate(30px, -30px)'
+                      transform: isMobile ? 'translate(30px, -30px)' : 'translate(1.8vw, -1.8vw)'
                     }} />
                   </div>
                 )}
-                <div style={{ padding: '24px' }}>
-                  <div style={{ marginBottom: '12px' }}>
+                <div style={{ padding: isMobile ? '24px' : '1.4vw' }}>
+                  <div style={{ marginBottom: isMobile ? '12px' : '0.7vw' }}>
                     {/* <span style={{
                       background: course.level === 'Beginner' ? '#e8f5e8' : 
                                  course.level === 'Intermediate' ? '#fff3cd' : 
@@ -630,27 +649,27 @@ function OurServicesSection() {
                     </span> */}
                   </div>
                   <h4 style={{
-                    fontSize: '1.25rem',
+                    fontSize: isMobile ? '1.25rem' : '1vw',
                     fontWeight: 600,
                     color: '#2d3a4b',
-                    marginBottom: '8px',
+                    marginBottom: isMobile ? '8px' : '0.5vw',
                     lineHeight: 1.3
                   }}>
                     {course.title}
                   </h4>
                   <p style={{
                     color: '#6c757d',
-                    fontSize: '0.9rem',
+                    fontSize: isMobile ? '0.9rem' : '0.8vw',
                     lineHeight: 1.5,
-                    marginBottom: '16px'
+                    marginBottom: isMobile ? '16px' : '1vw'
                   }}>
                     {course.description}
                   </p>
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '8px',
-                    marginBottom: '16px'
+                    gap: isMobile ? '8px' : '0.5vw',
+                    marginBottom: isMobile ? '16px' : '1vw'
                   }}>
                     {/* <div style={{ color: '#ffc107' }}>
                       {'★'.repeat(Math.floor(course.rating))}

@@ -1,9 +1,23 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { FaFacebookSquare, FaLine, FaEnvelope } from "react-icons/fa";
 import { motion } from "framer-motion";
 
 function ContactWidget() {
   const [showContactWidget, setShowContactWidget] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  // Show scroll-to-top button when scrollY > 200
+  useEffect(() => {
+    const handleScroll = () => {
+      setShowScrollTop(window.scrollY > 200);
+    };
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  const handleScrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
     <div
@@ -12,6 +26,9 @@ function ContactWidget() {
         bottom: "20px",
         right: "20px",
         zIndex: 1000,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-end"
       }}
     >
       {/* Contact Options */}
@@ -92,6 +109,7 @@ function ContactWidget() {
               textDecoration: "none",
               boxShadow: "0 4px 12px rgba(234, 67, 53, 0.3)",
               fontSize: "20px",
+              marginRight: "5px"
             }}
           >
             <FaEnvelope />
@@ -119,6 +137,7 @@ function ContactWidget() {
           alignItems: "center",
           justifyContent: "center",
           transition: "all 0.3s ease",
+          marginBottom: showScrollTop ? "12px" : 0
         }}
         onMouseEnter={(e) => {
           e.target.style.transform = "scale(1.1)";
@@ -131,6 +150,37 @@ function ContactWidget() {
       >
         {showContactWidget ? "✕" : "💭"}
       </motion.button>
+
+      {/* Scroll to Top Button */}
+      {showScrollTop && (
+        <motion.button
+          onClick={handleScrollToTop}
+          whileHover={{ scale: 1.1 }}
+          whileTap={{ scale: 0.95 }}
+          style={{
+            width: "50px",
+          height: "50px",
+          borderRadius: "50%",
+          background:
+            "linear-gradient(135deg, #6668eaff 0%,rgba(75, 84, 162, 1) 100%)",
+          border: "none",
+          color: "white",
+          fontSize: "24px",
+          cursor: "pointer",
+          boxShadow: "0 6px 20px rgba(102, 126, 234, 0.4)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          transition: "all 0.3s ease",
+          marginRight: "5px",
+          }}
+          aria-label="Scroll to top"
+        >
+          ↑
+        </motion.button>
+        
+      )}
+      
     </div>
   );
 }

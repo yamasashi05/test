@@ -116,7 +116,7 @@ router.post('/', authenticateToken, async (req, res) => {
     const qty = Number(it.quantity || 0);
     const price = Number(it.unit_price || 0);
     const itemDiscount = Number(it.item_discount || 0);
-    const afterDiscount = (price * qty) - itemDiscount;
+    const afterDiscount = (price * qty);
     subtotal += afterDiscount;
     totalDiscount += itemDiscount;
     const itemVatPercent = Number(it.item_vat_percent || 0);
@@ -168,7 +168,7 @@ router.post('/', authenticateToken, async (req, res) => {
       const qty = Number(quantity || 0);
       const price = Number(unit_price || 0);
       const discountItem = Number(item_discount || 0);
-      const afterDiscount = (price * qty) - discountItem;
+      const afterDiscount = (price * qty);
       let item_wht = 0;
       if (item_wht_mode === 'percent') {
         item_wht = afterDiscount * (Number(item_wht_value || 0) / 100);
@@ -262,20 +262,23 @@ router.put('/:id', authenticateToken, async (req, res) => {
     // 1. อัปเดต table quotations
     await connection.query(
       `UPDATE quotations SET 
-        invoice_date=?, due_date=?, payment_method=?, wht_mode=?, 
-        withholding_percent=?, withholding_amount=?, vat_percent=?, vat=?, discount=?, 
-        total=?, notes=?, customer_name=?, customer_address=?, customer_tax_id=?, 
-        contact_name=?, contact_phone=?, project_name=?, sales_channel=?, sales_person=?,
-        updated_at=CURRENT_TIMESTAMP 
-        WHERE id=?`,
+    invoice_date=?, due_date=?, payment_method=?, wht_mode=?, 
+    withholding_percent=?, withholding_amount=?, vat_percent=?, vat=?, discount=?, 
+    total=?, notes=?, customer_name=?, customer_address=?, customer_tax_id=?, 
+    contact_name=?, contact_phone=?, project_name=?, sales_channel=?, sales_person=?,
+    subtotal=?,                  -- <<<< เพิ่มบรรทัดนี้
+    updated_at=CURRENT_TIMESTAMP 
+    WHERE id=?`,
       [
         toDateOnly(invoice_date), toDateOnly(due_date), payment_method || '', wht_mode || 'none',
         withholding_percent, withholding_amount, vat_percent, vat, totalDiscount,
         total, notes || '', customer_name, customer_address || '', customer_tax_id || '',
         contact_name || '', contact_phone || '', project_name || '', sales_channel || '', sales_person || '',
+        subtotal,                   // <<<< เพิ่มบรรทัดนี้
         id
       ]
     );
+
 
     // 2. ลบสินค้าเดิมทั้งหมด
     await connection.query('DELETE FROM quotation_items WHERE quotation_id = ?', [id]);
