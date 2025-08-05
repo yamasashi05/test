@@ -7,7 +7,18 @@ export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [],
   const fmt = n => (+n || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
   const bahtTxt = v => { try { return thaiBahtText(Number(v)); } catch { return ""; } };
   const fmtDate = d => d ? new Date(d).toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) : "-";
-  const fillEmpty = (minRows = 10) => Array.from({ length: Math.max(0, minRows - items.length) });
+
+  // ประกาศ filteredItems ก่อน fillEmpty
+  const filteredItems =
+    receipt.receipt_type === 'TAX'
+      ? items.filter(it => Number(it.item_vat_percent) > 0)
+      : receipt.receipt_type === 'RE'
+        ? items.filter(it => Number(it.item_vat_percent) === 0)
+        : items;
+
+  // fillEmpty ต้องอยู่หลัง filteredItems
+  const fillEmpty = (minRows = 10) => Array.from({ length: Math.max(0, minRows - filteredItems.length) });
+
   const getReceiptTypeLabel = (type = 'RE') => {
     switch (type) {
       case 'TAX':
@@ -17,8 +28,8 @@ export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [],
         };
       case 'RI':
         return {
-          th: "ใบเสร็จเงินทดลอง",
-          en: "Receipt Invoice"
+          th: "ใบสำคัญรับ",
+          en: "ReceiptInvoice"
         };
       case 'RE':
       default:
@@ -29,6 +40,46 @@ export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [],
     }
   };
   const { th: typeTh, en: typeEn } = getReceiptTypeLabel(receipt.receipt_type);
+  // สรุปยอดรวมจาก filteredItems
+  const calcSummary = (items) => {
+    let subtotal = 0;
+    let discount = 0;
+    let vat = 0;
+    let vat_percent = 0;
+    let total_wht = 0;
+
+    items.forEach(it => {
+      const qty = Number(it.quantity) || 0;
+      const price = Number(it.unit_price) || 0;
+      const disc = Number(it.discount) || 0;
+      const amt = qty * price - disc;
+      subtotal += qty * price;
+      discount += disc;
+
+      // WHT Per Row
+      let item_wht = 0;
+      if (it.item_wht_mode === 'percent') {
+        item_wht = amt * (Number(it.item_wht_value) / 100);
+      } else if (it.item_wht_mode === 'amount') {
+        item_wht = Number(it.item_wht_value) || 0;
+      }
+      total_wht += item_wht;
+
+      // VAT
+      const itemVatPercent = Number(it.item_vat_percent) || 0;
+      if (itemVatPercent > 0) {
+        vat_percent = itemVatPercent; // สมมติทั้งก้อนใช้ % เดียว
+        vat += amt * itemVatPercent / 100;
+      }
+    });
+
+    const total = subtotal - discount + vat - total_wht;
+
+    return { subtotal, discount, vat, vat_percent, wht: total_wht, total };
+  };
+
+
+  const summary = calcSummary(filteredItems);
 
   return (
     <div className="rdoc-a4-paper">
@@ -98,103 +149,128 @@ export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [],
         </div>
       </div>
 
-      {/* Table */}
-      <table className="rdoc-table">
-        <thead>
-          <tr>
-            <th style={{ width: 43 }}>เลขที่<span className="rdoc-th-en">NO</span></th>
-            <th style={{ width: "44%" }}>รายการ<span className="rdoc-th-en">Description</span></th>
-            <th style={{ width: 70 }}>จำนวน<span className="rdoc-th-en">Quantity</span></th>
-            <th style={{ width: 94 }}>ราคา/หน่วย<span className="rdoc-th-en">Unit Price</span></th>
-            <th style={{ width: 80 }}>ส่วนลด<span className="rdoc-th-en">Discount</span></th>
-            <th style={{ width: 110 }}>จำนวนเงิน (THB)<span className="rdoc-th-en">Amount</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item, i) => (
-            <React.Fragment key={i}>
-              <tr>
-                <td>{i + 1}</td>
-                <td className="rdoc-td-desc">
-                  <div className="rdoc-bold">{item.description}</div>
-                  {item.remark && <div className="rdoc-details">: {item.remark}</div>}
-                </td>
-                <td className="rdoc-text-right">{Number(item.quantity).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                <td className="rdoc-text-right">{Number(item.unit_price).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                <td className="rdoc-text-right">{item.discount ? Number(item.discount).toLocaleString(undefined, { minimumFractionDigits: 2 }) : "-"}</td>
-                <td className="rdoc-text-right">{Number((item.quantity * item.unit_price) - (item.discount || 0)).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-              </tr>
-            </React.Fragment>
-          ))}
-          {fillEmpty(10).map((_, i) =>
-            <tr key={`empty-${i}`}>
-              <td className="text-center align-middle">&nbsp;</td>
-              <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+{/* Table */}
+<table className="rdoc-table">
+  <thead>
+    <tr>
+      <th style={{ width: 43 }}>เลขที่<br /><span className="rdoc-th-en">NO</span></th>
+      <th style={{ width: "30%" }}>รายการ<br /><span className="rdoc-th-en">Description</span></th>
+      <th style={{ width: 70 }}>จำนวน<br /><span className="rdoc-th-en">Quantity</span></th>
+      <th style={{ width: 94 }}>ราคา/หน่วย<br /><span className="rdoc-th-en">Unit Price</span></th>
+      <th style={{ width: 60 }}>ส่วนลด<br /><span className="rdoc-th-en">Discount</span></th>
+      <th style={{ width: 60 }}>หัก ณ ที่จ่าย<br /><span className="rdoc-th-en">WHT</span></th>
+      <th style={{ width: 60 }}>VAT<br /><span className="rdoc-th-en">VAT</span></th>
+      <th style={{ width: 110 }}>จำนวนเงิน (THB)<br /><span className="rdoc-th-en">Amount</span></th>
+    </tr>
+  </thead>
+  <tbody>
+    {filteredItems.map((item, i) => {
+      const qty = Number(item.quantity) || 0;
+      const price = Number(item.unit_price) || 0;
+      const discount = Number(item.discount) || 0;
+      const amt = qty * price - discount;
+
+      // WHT Logic
+      let whtText = "-";
+      if (item.item_wht_mode === "percent" && Number(item.item_wht_value) > 0) {
+        const whtVal = amt * Number(item.item_wht_value) / 100;
+        whtText = `${Number(item.item_wht_value)}% `;
+      } else if (item.item_wht_mode === "amount" && Number(item.item_wht_value) > 0) {
+        whtText = Number(item.item_wht_value).toLocaleString(undefined, { minimumFractionDigits: 2 });
+      }
+
+      // VAT Logic
+      let vatText = "-";
+      if (Number(item.item_vat_percent) > 0) {
+        const vatVal = amt * Number(item.item_vat_percent) / 100;
+        vatText = `${Number(item.item_vat_percent)}% `;
+      }
+
+      return (
+        <tr key={i}>
+          <td>{i + 1}</td>
+          <td className="rdoc-td-desc">
+            <div className="rdoc-bold">{item.description}</div>
+            {item.remark && <div className="rdoc-details">: {item.remark}</div>}
+          </td>
+          <td className="rdoc-text-right">{qty.toLocaleString(undefined, { minimumFractionDigits: 0 })}</td>
+          <td className="rdoc-text-right">{price.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+          <td className="rdoc-text-right">{discount ? discount.toLocaleString(undefined, { minimumFractionDigits: 2 }) : "-"}</td>
+          <td className="rdoc-text-right">{whtText}</td>
+          <td className="rdoc-text-right">{vatText}</td>
+          <td className="rdoc-text-right">{amt.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+        </tr>
+      );
+    })}
+    {fillEmpty(10).map((_, i) =>
+      <tr key={`empty-${i}`}>
+        <td className="text-center align-middle">&nbsp;</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+    )}
+  </tbody>
+</table>
+
 
       {/* Summary + Baht Text (Custom as requested) */}
       <div className="rdoc-row rdoc-summary">
         <div className="rdoc-bahttext-block-outside">
           <b>จำนวนเงิน:</b>
           <span className="rdoc-bahttext">
-            {bahtTxt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}
+            {bahtTxt(((+summary.subtotal || 0) - (+summary.discount || 0)) + (+summary.vat || 0) - (+summary.wht || 0))
+            }
           </span>
         </div>
         {/* BahtText ฝั่งซ้าย อยู่นอกกล่อง summary */}
         {/* กล่อง summary ฝั่งขวา */}
         <div className="rdoc-summary-block rdoc-summary-block-right">
-          {/* รวมเป็นเงิน Subtotal */}
           <div className="rdoc-summary-row">
             <span>รวมเป็นเงิน</span>
-            <span>{fmt(quotation.subtotal)}</span>
+            <span>{fmt(summary.subtotal)}</span>
           </div>
-          {/* ส่วนลด Discount */}
-          {(+quotation.discount || 0) > 0 && (
+          {summary.discount > 0 && (
             <div className="rdoc-summary-row">
               <span>ส่วนลด</span>
-              <span>-{fmt(quotation.discount)}</span>
+              <span>-{fmt(summary.discount)}</span>
+            </div>
+          )}
+          {summary.discount > 0 && (
+            <div className="rdoc-summary-row">
+              <span>ยอดรวมหลังหักส่วนลด</span>
+              <span>{fmt(summary.subtotal - summary.discount)}</span>
+            </div>
+          )}
+          {summary.vat > 0 && (
+            <div className="rdoc-summary-row">
+              <span>จำนวนภาษีมูลค่าเพิ่ม</span>
+              <span>{fmt(summary.vat)}</span>
+            </div>
+          )}
+          <div className="rdoc-summary-row">
+            <span>จำนวนเงินรวมทั้งสิ้น</span>
+            <span>{fmt(summary.subtotal - summary.discount + summary.vat)}</span>
+          </div>
+          {/* เพิ่มส่วน หัก ณ ที่จ่าย (wht) ตาม logic ของคุณ */}
+          {summary.wht > 0 && (
+            <div className="rdoc-summary-row">
+              <span>หัก ณ ที่จ่าย</span>
+              <span>{fmt(summary.wht)}</span>
             </div>
           )}
 
-          {/* ยอดรวมหลังหักส่วนลด */}
-          {(+quotation.discount || 0) > 0 && (
-            <div className="rdoc-summary-row">
-              <span>ยอดรวมหลังหักส่วนลด</span>
-              <span>{fmt((+quotation.subtotal || 0) - (+quotation.discount || 0))}</span>
-            </div>
-          )}
-          {/* จำนวนภาษีมูลค่าเพิ่ม */}
-          {(+quotation.vat || 0) > 0 && (
-            <div className="rdoc-summary-row">
-              <span>จำนวนภาษีมูลค่าเพิ่ม</span>
-              <span>+{fmt(quotation.vat)}</span>
-            </div>
-          )}
-          {/* จำนวนเงินรวมทั้งสิ้น */}
-          <div className="rdoc-summary-row">
-            <span>จำนวนเงินรวมทั้งสิ้น</span>
-            <span>{fmt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}</span>
-          </div>
-          {/* หัก ณ ที่จ่าย */}
-          {(+quotation.withholding_amount || 0) > 0 && (
-            <div className="rdoc-summary-row">
-              <span>หัก ณ ที่จ่าย</span>
-              <span>-{fmt(quotation.withholding_amount)}</span>
-            </div>
-          )}
-          {/* ยอดชำระ */}
+          {/* ยอดชำระ (Net Amount) */}
           <div className="rdoc-summary-row rdoc-net">
             <span>ยอดชำระ</span>
-            <span>{fmt(quotation.total)} บาท</span>
+            <span>{fmt(summary.total)} บาท</span>
           </div>
         </div>
+
       </div>
 
       {/* การชำระเงิน (Conditions of Payments) */}
@@ -217,6 +293,8 @@ export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [],
         <div className="rdoc-payment-detail">
           <b>Payment Detail:</b>
           <div>{receipt.receipt_note || "-"}</div>
+          <div>ยอดรับชำระ {receipt.amount || "-"}</div>
+
         </div>
       </div>
       <div className="rdoc-row rdoc-signature">

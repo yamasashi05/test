@@ -12,10 +12,21 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
     const [activeReceiptIndex, setActiveReceiptIndex] = useState(0);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const current = receipts[activeReceiptIndex];
 
     const token = localStorage.getItem('token');
-    const totalPaid = receipts.reduce((sum, r) => sum + parseFloat(r.amount || 0), 0);
-    const remaining = (parseFloat(invoice?.total || 0) - totalPaid).toFixed(2);
+    const paidForCurrentType = receipts
+        .filter(r => r.receipt_type === current.receipt_type)
+        .reduce((sum, r) => sum + parseFloat(r.amount || 0), 0);
+    const remainingForCurrentType = (parseFloat(invoice?.total || 0) - paidForCurrentType).toFixed(2);
+
+    // -- New: สำหรับเลือกประเภทที่จะสร้าง
+    const [receiptTypesToCreate, setReceiptTypesToCreate] = useState(['RE']);
+    const RECEIPT_TYPE_OPTIONS = [
+        { value: 'RE', label: 'RE - ใบเสร็จรับเงิน' },
+        { value: 'TAX', label: 'TAX - ใบกำกับภาษี' },
+        { value: 'RI', label: 'RI - ใบรับเงิน' }
+    ];
 
     useEffect(() => {
         const fetchData = async () => {
@@ -47,10 +58,10 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
             setLoading(false);
         };
         if (invoiceId) fetchData();
-    }, [invoiceId]);
+    }, [invoiceId, token]);
 
     const handleAddReceiptTab = () => {
-        const remainingAmount = Math.max(parseFloat(remaining || 0), 0);
+        const remainingAmount = Math.max(parseFloat(remainingForCurrentType || 0), 0);
         const newReceipt = {
             receipt_date: new Date().toISOString().slice(0, 10),
             payment_method: 'โอน',
@@ -103,6 +114,7 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
         }
     };
 
+    // 👇 main logic: สร้างหลายประเภทในครั้งเดียว
     const handleSubmit = async (e) => {
         e.preventDefault();
         const re = receipts[activeReceiptIndex];
@@ -110,41 +122,45 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
             Swal.fire('กรุณาระบุยอดชำระให้ถูกต้อง', '', 'warning');
             return;
         }
+        if (receiptTypesToCreate.length === 0) {
+            Swal.fire('กรุณาเลือกประเภทใบเสร็จอย่างน้อย 1 ประเภท', '', 'warning');
+            return;
+        }
         setLoading(true);
-        const formData = new FormData();
-        formData.append('invoice_id', invoiceId);
-        formData.append('receipt_date', re.receipt_date);
-        formData.append('payment_method', re.payment_method);
-        formData.append('bank_account', re.bank_account);
-        formData.append('amount', parseFloat(re.amount));
-        formData.append('payment_date', re.payment_date);
-        formData.append('receipt_note', re.receipt_note);
-        formData.append('receipt_type', re.receipt_type || 'RE');
-        if (re.attachment) formData.append('attachment', re.attachment);
-
         try {
-            let res;
-            if (re.id) {
-                res = await axios.put(`${process.env.REACT_APP_API_URL}/api/receipts/${re.id}`, formData, {
+            const createResults = [];
+            for (const type of receiptTypesToCreate) {
+                // ถ้ามีใบนี้ใน db แล้ว (เช่นมี id + ประเภทนั้นอยู่) ข้าม ไม่ต้อง post ซ้ำ
+                if (receipts.some(r => r.receipt_type === type && r.id)) continue;
+
+                const formData = new FormData();
+                formData.append('invoice_id', invoiceId);
+                formData.append('receipt_date', re.receipt_date);
+                formData.append('payment_method', re.payment_method);
+                formData.append('bank_account', re.bank_account);
+                formData.append('amount', parseFloat(re.amount));
+                formData.append('payment_date', re.payment_date);
+                formData.append('receipt_note', re.receipt_note);
+                formData.append('receipt_type', type);
+                if (re.attachment) formData.append('attachment', re.attachment);
+
+                const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/receipts`, formData, {
                     headers: { Authorization: `Bearer ${token}` },
                 });
-            } else {
-                res = await axios.post(`${process.env.REACT_APP_API_URL}/api/receipts`, formData, {
-                    headers: { Authorization: `Bearer ${token}` },
-                });
+                createResults.push(res.data);
             }
+            // โหลดใบเสร็จล่าสุดหลังสร้าง
             const newRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/receipts/invoice/${invoiceId}`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
             setReceipts(newRes.data || []);
             setActiveReceiptIndex(newRes.data.length - 1);
-            if (onSuccess) onSuccess(res.data);
-            // if (onClose) onClose();
+            if (onSuccess) onSuccess(createResults);
             Swal.fire({
                 title: 'สำเร็จ',
-                text: `เลขที่ใบเสร็จ: ${res.data.receipt_ref}`,
+                html: `สร้างใบเสร็จ: <br>${receiptTypesToCreate.join(', ')}`,
                 icon: 'success',
-                timer: 1000,
+                timer: 1200,
                 showConfirmButton: false
             });
         } catch (err) {
@@ -153,7 +169,6 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
         setLoading(false);
     };
 
-    const current = receipts[activeReceiptIndex];
 
     if (loading) {
         return (
@@ -211,13 +226,14 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
                                     <div className="fs-6">{parseFloat(invoice.total || 0).toLocaleString()} บาท</div>
                                 </Col>
                                 <Col md={4} xs={12}>
-                                    <strong><i className="bi bi-check2-circle me-1"></i> ยอดที่ชำระแล้ว:</strong>
-                                    <div className="fs-6">{totalPaid.toLocaleString()} บาท</div>
+                                    <strong><i className="bi bi-check2-circle me-1"></i> ยอดที่ชำระแล้ว ({current.receipt_type || 'RE'}):</strong>
+                                    <div className="fs-6">{paidForCurrentType.toLocaleString()} บาท</div>
                                     <strong><i className="bi bi-wallet2 me-1"></i> ยอดคงเหลือ:</strong>
-                                    <span className={remaining > 0 ? 'text-danger fw-bold ms-1' : 'text-success fw-bold ms-1'}>
-                                        {remaining} บาท
+                                    <span className={remainingForCurrentType > 0 ? 'text-danger fw-bold ms-1' : 'text-success fw-bold ms-1'}>
+                                        {remainingForCurrentType} บาท
                                     </span>
                                 </Col>
+
                             </Row>
                         </Card.Body>
                     </Card>
@@ -276,17 +292,31 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
                             </FloatingLabel>
                         </Col>
                     </Row>
-                    <FloatingLabel label="ประเภทใบเสร็จ" className="mb-3">
-                        <Form.Select
-                            value={current.receipt_type || 'RE'}
-                            onChange={e => updateActiveReceipt('receipt_type', e.target.value)}
-                            className="shadow-sm"
-                        >
-                            <option value="RE">RE - ใบเสร็จรับเงิน</option>
-                            <option value="TAX">TAX - ใบกำกับภาษี</option>
-                            <option value="RI">RI - ใบรับเงิน</option>
-                        </Form.Select>
-                    </FloatingLabel>
+
+                    {/* ✅ ส่วนเลือกประเภทใบเสร็จ */}
+                    <Form.Group className="mb-3">
+                        <Form.Label><b>เลือกประเภทใบเสร็จที่ต้องการสร้าง</b></Form.Label>
+                        <div className="d-flex gap-3 flex-wrap">
+                            {RECEIPT_TYPE_OPTIONS.map(rt => (
+                                <Form.Check
+                                    key={rt.value}
+                                    type="checkbox"
+                                    id={'type-create-' + rt.value}
+                                    label={rt.label}
+                                    checked={receiptTypesToCreate.includes(rt.value)}
+                                    onChange={e => {
+                                        if (e.target.checked) {
+                                            setReceiptTypesToCreate(prev => [...prev, rt.value]);
+                                        } else {
+                                            setReceiptTypesToCreate(prev => prev.filter(v => v !== rt.value));
+                                        }
+                                    }}
+                                    // disable ถ้าสร้างใบเสร็จประเภทนี้ไปแล้ว (มี id แล้ว)
+                                    disabled={receipts.some(r => r.receipt_type === rt.value && r.id)}
+                                />
+                            ))}
+                        </div>
+                    </Form.Group>
 
                     <Row className="mb-3">
                         <Col md={6}>
@@ -313,6 +343,55 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
                             </FloatingLabel>
                         </Col>
                     </Row>
+                    {invoice && Array.isArray(invoice.items) && (
+                        <Card className="mb-3 border-0 shadow-sm rounded-3">
+                            <Card.Body>
+                                <div className="fw-bold mb-2">
+                                    <i className="bi bi-list-ul me-2"></i>
+                                    รายการสินค้า/บริการในใบแจ้งหนี้
+                                </div>
+                                <div className="table-responsive">
+                                    <table className="table table-bordered table-sm align-middle mb-0">
+                                        <thead className="table-light">
+                                            <tr>
+                                                <th>#</th>
+                                                <th>รหัสสินค้า</th>
+                                                <th>รายละเอียด</th>
+                                                <th className="text-end">จำนวน</th>
+                                                <th className="text-end">หน่วย</th>
+                                                <th className="text-end">ราคาต่อหน่วย</th>
+                                                <th className="text-end">ส่วนลด</th>
+                                                <th className="text-end">VAT</th>
+                                                <th className="text-end">รวม (บาท)</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {invoice.items.map((it, idx) => (
+                                                <tr key={idx}>
+                                                    <td>{idx + 1}</td>
+                                                    <td>{it.product_code}</td>
+                                                    <td>{it.description}</td>
+                                                    <td className="text-end">{it.quantity}</td>
+                                                    <td className="text-end">{it.unit_name || '-'}</td>
+                                                    <td className="text-end">{parseFloat(it.unit_price).toLocaleString()}</td>
+                                                    <td className="text-end">{parseFloat(it.item_discount || 0).toLocaleString()}</td>
+                                                    <td className="text-end">
+                                                        {Number(it.item_vat_percent || 0) > 0 ? `${it.item_vat_percent}%` : '-'}
+                                                    </td>
+                                                    <td className="text-end">
+                                                        {(
+                                                            it.quantity * it.unit_price -
+                                                            (it.item_discount || 0)
+                                                        ).toLocaleString()}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </Card.Body>
+                        </Card>
+                    )}
 
                     <FloatingLabel label="💰 ยอดชำระเงิน (บาท)" className="mb-3">
                         <Form.Control

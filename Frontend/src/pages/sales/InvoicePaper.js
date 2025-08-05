@@ -99,23 +99,45 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                 </div>
             </div>
 
-
             <table className="idoc-table">
                 <thead>
                     <tr>
-                        <th style={{ width: 43 }}>เลขที่<span className="idoc-th-en">NO</span></th>
-                        <th style={{ width: "44%" }}>รายการ<span className="idoc-th-en">Description</span></th>
-                        <th style={{ width: 70 }}>จำนวน<span className="idoc-th-en">Quantity</span></th>
-                        <th style={{ width: 94 }}>ราคา/หน่วย<span className="idoc-th-en">Unit Price</span></th>
-                        <th style={{ width: 80 }}>ส่วนลด<span className="idoc-th-en">Discount</span></th>
-                        <th style={{ width: 110 }}>จำนวนเงิน (THB)<span className="idoc-th-en">Amount</span></th>
+                        <th style={{ width: 43 }}>เลขที่<br /><span className="idoc-th-en">NO</span></th>
+                        <th style={{ width: "30%" }}>รายการ<br /><span className="idoc-th-en">Description</span></th>
+                        <th style={{ width: 70 }}>จำนวน<br /><span className="idoc-th-en">Quantity</span></th>
+                        <th style={{ width: 94 }}>ราคา/หน่วย<br /><span className="idoc-th-en">Unit Price</span></th>
+                        <th style={{ width: 60 }}>ส่วนลด<br /><span className="idoc-th-en">Discount</span></th>
+                        <th style={{ width: 60 }}>หัก ณ ที่จ่าย<br /><span className="idoc-th-en">WHT</span></th>
+                        <th style={{ width: 60 }}>VAT<br /><span className="idoc-th-en">VAT</span></th>
+                        <th style={{ width: 110 }}>จำนวนเงิน (THB)<br /><span className="idoc-th-en">Amount</span></th>
                     </tr>
                 </thead>
 
                 <tbody>
-                    {items.map((item, i) => (
-                        <React.Fragment key={i}>
-                            <tr>
+                    {items.map((item, i) => {
+                        const qty = Number(item.quantity) || 0;
+                        const price = Number(item.unit_price) || 0;
+                        const discount = Number(item.item_discount) || 0;
+                        const amt = qty * price - discount;
+
+                        // WHT Logic
+                        let whtText = "-";
+                        if (item.item_wht_mode === "percent" && Number(item.item_wht_value) > 0) {
+                            const whtVal = amt * Number(item.item_wht_value) / 100;
+                            whtText = `${Number(item.item_wht_value)}%`;
+                        } else if (item.item_wht_mode === "amount" && Number(item.item_wht_value) > 0) {
+                            whtText = Number(item.item_wht_value).toLocaleString(undefined, { minimumFractionDigits: 2 });
+                        }
+
+                        // VAT Logic
+                        let vatText = "-";
+                        if (Number(item.item_vat_percent) > 0) {
+                            const vatVal = amt * Number(item.item_vat_percent) / 100;
+                            vatText = `${Number(item.item_vat_percent)}%`;
+                        }
+
+                        return (
+                            <tr key={i}>
                                 <td>{i + 1}</td>
                                 <td className="idoc-td-desc">
                                     <div className="idoc-bold">{item.description}</div>
@@ -124,24 +146,24 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                     )}
                                 </td>
                                 <td className="idoc-text-right">
-                                    {Number(item.quantity).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                    {qty.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                 </td>
                                 <td className="idoc-text-right">
-                                    {Number(item.unit_price).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                    {price.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                 </td>
                                 <td className="idoc-text-right">
-                                    {item.item_discount
-                                        ? Number(item.item_discount).toLocaleString(undefined, { minimumFractionDigits: 2 })
+                                    {discount
+                                        ? discount.toLocaleString(undefined, { minimumFractionDigits: 2 })
                                         : "-"}
                                 </td>
+                                <td className="idoc-text-right">{whtText}</td>
+                                <td className="idoc-text-right">{vatText}</td>
                                 <td className="idoc-text-right">
-                                    {Number(
-                                        (item.quantity * item.unit_price) - (item.item_discount || 0)
-                                    ).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                    {amt.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                 </td>
                             </tr>
-                        </React.Fragment>
-                    ))}
+                        );
+                    })}
                     {fillEmpty(10).map((_, i) =>
                         <tr key={`empty-${i}`}>
                             <td className="text-center align-middle">&nbsp;</td>
@@ -150,9 +172,10 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                             <td></td>
                             <td></td>
                             <td></td>
+                            <td></td>
+                            <td></td>
                         </tr>
                     )}
-
                 </tbody>
             </table>
 

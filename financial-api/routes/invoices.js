@@ -116,7 +116,7 @@ router.post('/', authenticateToken, async (req, res) => {
     const qty = Number(it.quantity || 0);
     const price = Number(it.unit_price || 0);
     const itemDiscount = Number(it.item_discount || 0);
-    const afterDiscount = (price * qty) - itemDiscount;
+    const afterDiscount = (price * qty);
     subtotal += afterDiscount;
     totalDiscount += itemDiscount;
     const itemVatPercent = Number(it.item_vat_percent || 0);
@@ -168,7 +168,7 @@ router.post('/', authenticateToken, async (req, res) => {
       const qty = Number(quantity || 0);
       const price = Number(unit_price || 0);
       const discountItem = Number(item_discount || 0);
-      const afterDiscount = (price * qty) - discountItem;
+      const afterDiscount = (price * qty);
       let item_wht = 0;
       if (item_wht_mode === 'percent') {
         item_wht = afterDiscount * (Number(item_wht_value || 0) / 100);
