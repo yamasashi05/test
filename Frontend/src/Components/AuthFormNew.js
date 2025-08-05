@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+explain how this code do cause when i run i see no different >> import React, { useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import Swal from 'sweetalert2';
 
 export default function AuthFormNew({ onAuthSuccess }) {
   const [form, setForm] = useState({
@@ -35,7 +36,12 @@ export default function AuthFormNew({ onAuthSuccess }) {
       const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/auth/forgot-password`, {
         email: form.email,
       });
-      alert(res.data.message);
+      await Swal.fire({
+        icon: 'info',
+        title: 'Reset Link Sent',
+        text: res.data.message,
+        confirmButtonColor: '#D80210'
+      });
       setForgotMode(false);
     } catch (err) {
       setError(err.response?.data?.error || 'An error occured.');
@@ -65,7 +71,12 @@ export default function AuthFormNew({ onAuthSuccess }) {
       const res = await axios.post(url, payload);
 
       if (form.isRegister) {
-        alert('Successful Registration. Please confirm your email before logging in.');
+        await Swal.fire({
+          icon: 'success',
+          title: 'Registration Successful!',
+          text: 'Please confirm your email before logging in.',
+          confirmButtonColor: '#D80210'
+        });
         setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
       } else {
         localStorage.setItem('token', res.data.token);

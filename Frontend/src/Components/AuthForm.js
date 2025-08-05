@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
+import { motion } from 'framer-motion';
 
 export default function AuthFormNew({ onAuthSuccess }) {
   const [form, setForm] = useState({
@@ -16,15 +17,31 @@ export default function AuthFormNew({ onAuthSuccess }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
+  const [animationKey, setAnimationKey] = useState(0);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    document.body.style.overflow = 'hidden'; // disable scroll
+    return () => {
+      document.body.style.overflow = 'auto'; // reset on unmount
+    };
+  }, []);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
   const toggleMode = () => {
-    setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: !form.isRegister });
+    setForm({
+      username: '',
+      email: '',
+      password: '',
+      confirmPassword: '',
+      isRegister: !form.isRegister,
+    });
     setError('');
+    setForgotMode(false);
+    setAnimationKey(prev => prev + 1); // trigger animation reset
   };
 
   const handleForgot = async () => {
@@ -43,8 +60,9 @@ export default function AuthFormNew({ onAuthSuccess }) {
         confirmButtonColor: '#D80210'
       });
       setForgotMode(false);
+      setAnimationKey(prev => prev + 1); // trigger re-animation
     } catch (err) {
-      setError(err.response?.data?.error || 'An error occured.');
+      setError(err.response?.data?.error || 'An error occurred.');
     }
   };
 
@@ -58,14 +76,19 @@ export default function AuthFormNew({ onAuthSuccess }) {
       return;
     }
     if (form.isRegister && form.password !== form.confirmPassword) {
-      setError('Password do not match');
+      setError('Passwords do not match');
       return;
     }
 
     setLoading(true);
     try {
       const payload = form.isRegister
-        ? { username: form.username, email: form.email, password: form.password, confirmPassword: form.confirmPassword }
+        ? {
+            username: form.username,
+            email: form.email,
+            password: form.password,
+            confirmPassword: form.confirmPassword,
+          }
         : { username: form.username, password: form.password };
 
       const res = await axios.post(url, payload);
@@ -78,6 +101,7 @@ export default function AuthFormNew({ onAuthSuccess }) {
           confirmButtonColor: '#D80210'
         });
         setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
+        setAnimationKey(prev => prev + 1);
       } else {
         localStorage.setItem('token', res.data.token);
         localStorage.setItem('role', res.data.user.role);
@@ -101,19 +125,49 @@ export default function AuthFormNew({ onAuthSuccess }) {
   };
 
   return (
-    <div className="container-fluid d-flex justify-content-center align-items-center min-vh-100 bg-light">
-      <div className="row shadow rounded overflow-hidden" style={{ maxWidth: 900, width: '100%' }}>
+    <div
+      className="container-fluid d-flex justify-content-center align-items-center min-vh-100"
+      style={{ backgroundColor: '#eaeaea'}}
+    >
+      <div className="row shadow rounded overflow-hidden" style={{ maxWidth: 900, width: '100%' }} key={animationKey}>
         {/* Left Panel */}
         <div className="col-md-5 bg-white text-center d-flex flex-column align-items-center justify-content-center p-4">
-          <div className="text-center">
-            <img src="/favicon.ico" alt="logo" className="rounded-circle mb-3" style={{ width: 100, height: 100 }} />
-            <h4 className="fw-bold">WELCOME!</h4>
-            <p className="text-muted">Log in to continue</p>
-          </div>
+          <motion.img
+            src="/favicon.ico"
+            alt="logo"
+            className="rounded-circle mb-3"
+            style={{ width: 100, height: 100 }}
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ type: 'spring', stiffness: 100, damping: 10 }}
+          />
+          <motion.h4
+            className="fw-bold"
+            initial={{ y: -20, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ delay: 0.3 }}
+          >
+            WELCOME!
+          </motion.h4>
+          <motion.p
+            className="text-muted"
+            initial={{ y: 20, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ delay: 0.5 }}
+          >
+            Log in to continue
+          </motion.p>
         </div>
 
         {/* Right Panel */}
-        <div className="col-md-7 bg-dark text-white p-5" style={{backgroundColor: '#D80210'}}>
+        <motion.div
+          className="col-md-7 bg-dark text-white p-5"
+          style={{ backgroundColor: '#D80210' }}
+          initial={{ x: 100, opacity: 0 }}
+          animate={{ x: 0, opacity: 1 }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+          key={animationKey + '-panel'}
+        >
           <h4 className="mb-4 text-center">
             {forgotMode ? 'Reset Password' : form.isRegister ? 'Register' : 'Login'}
           </h4>
@@ -127,7 +181,7 @@ export default function AuthFormNew({ onAuthSuccess }) {
                 value={form.username}
                 onChange={handleChange}
                 className="form-control"
-                style={{ color:'black'}}
+                style={{ color: 'black' }}
                 required={!forgotMode}
               />
             </div>
@@ -149,7 +203,7 @@ export default function AuthFormNew({ onAuthSuccess }) {
             {!forgotMode && (
               <div className="mb-3 position-relative">
                 <input
-                  type={showPassword ? 'text' : "password"}
+                  type={showPassword ? 'text' : 'password'}
                   name="password"
                   placeholder="Password"
                   value={form.password}
@@ -157,7 +211,8 @@ export default function AuthFormNew({ onAuthSuccess }) {
                   className="form-control pe-5"
                   required
                 />
-                <button type="button"
+                <button
+                  type="button"
                   className="btn position-absolute top-50 end-0 translate-middle-y me-2 p-0 border-0 bg-transparent"
                   onClick={() => setShowPassword(!showPassword)}
                   tabIndex={-1}
@@ -181,47 +236,60 @@ export default function AuthFormNew({ onAuthSuccess }) {
                 />
                 <button
                   type="button"
-                  className ="btn position-absolute top-50 end-0 translate-middle-y me-2 p-0 border-0 bg-transparent"
+                  className="btn position-absolute top-50 end-0 translate-middle-y me-2 p-0 border-0 bg-transparent"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                   tabIndex={-1}
-                  STYLE={{ zIndex: 10}}
+                  style={{ zIndex: 10 }}
                 >
                   <i className={`bi ${showConfirmPassword ? 'bi-eye' : 'bi-eye-slash'}`}></i>
                 </button>
               </div>
             )}
 
-            <button type="submit" className="btn w-100" style={{ backgroundColor: '#D80210', color: 'white' }}>
+            {/* Submit Button with Animation */}
+            <motion.button
+              type="submit"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              className="btn w-100"
+              style={{ backgroundColor: '#D80210', color: 'white' }}
+            >
               {loading ? 'Wait a moment...' : forgotMode ? 'Reset' : form.isRegister ? 'Register' : 'Login'}
-            </button>
+            </motion.button>
           </form>
 
           {error && <p className="text-warning mt-3 text-center">{error}</p>}
 
           <div className="text-center mt-3">
             {!forgotMode && (
-              <p style={{ color: 'gray'}}>
+              <p style={{ color: 'gray' }}>
                 {form.isRegister ? 'Have an account? ' : 'Do not have an account? '}
-                <button onClick={toggleMode} className="btn btn-link p-0" style={{ color: 'white', textDecoration: 'underline'}}>
+                <button
+                  onClick={toggleMode}
+                  className="btn btn-link p-0"
+                  style={{ color: 'white', textDecoration: 'underline' }}
+                >
                   {form.isRegister ? 'Login' : 'Create an account'}
                 </button>
               </p>
             )}
-            <p style= {{ color: 'gray'}}>
-              {forgotMode ? '' : 'forgot your '}
+            <p style={{ color: 'gray' }}>
+              {forgotMode ? '' : 'Forgot your '}
               <button
                 onClick={() => {
                   setForgotMode(!forgotMode);
                   setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
                   setError('');
+                  setAnimationKey(prev => prev + 1);
                 }}
                 className="btn btn-link p-0"
-                style={{ color: 'white', textDecoration: 'underline'}}>
+                style={{ color: 'white', textDecoration: 'underline' }}
+              >
                 {forgotMode ? 'Back to Login' : 'Password?'}
               </button>
             </p>
           </div>
-        </div>
+        </motion.div>
       </div>
     </div>
   );
