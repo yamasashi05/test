@@ -1,31 +1,39 @@
 // ✅ QuotationPage.js (Frontend React) with Optimistic Update for socket.io
 
-import React, { useEffect, useState } from 'react';
-import axios from 'axios';
-import { Table, Container, Row, Col, Form, Button, Pagination, Spinner } from 'react-bootstrap';
-import Swal from 'sweetalert2';
-import { useParams } from 'react-router-dom';
-import toast from 'react-hot-toast';
-import * as XLSX from 'xlsx';
-import QuotationSidebar from './QuotationSidebar';
-import NavbarWithSidebar from '../../Sme/NavbarWithSidebar';
-import QuotationChart from './QuotationChart';
-import ExportModal from './ExportModal';
-import socket from '../../socket';
-import { motion } from 'framer-motion';
+import React, { useEffect, useState } from "react";
+import axios from "axios";
+import {
+  Table,
+  Container,
+  Row,
+  Col,
+  Form,
+  Button,
+  Pagination,
+  Spinner,
+} from "react-bootstrap";
+import Swal from "sweetalert2";
+import { useParams } from "react-router-dom";
+import toast from "react-hot-toast";
+import * as XLSX from "xlsx";
+import QuotationSidebar from "./QuotationSidebar";
+import NavbarWithSidebar from "../../Sme/NavbarWithSidebar";
+import QuotationChart from "./QuotationChart";
+import ExportModal from "./ExportModal";
+import socket from "../../socket";
+import { motion } from "framer-motion";
 
 function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   const params = useParams();
   const companyId = propCompanyId || params.companyId;
-  const token = localStorage.getItem('token');
-
+  const token = localStorage.getItem("token");
   const [user, setUser] = useState(null);
   const [quotations, setQuotations] = useState([]);
   const [filtered, setFiltered] = useState([]);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const rowsPerPage = 10;
@@ -33,40 +41,46 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editData, setEditData] = useState(null);
-  const team_id = user?.team_id || '';
+  const team_id = user?.team_id || "";
   const [company, setCompany] = useState({});
+  // State สำหรับนับจำนวน quotation_no
+  const [quotationNoCount, setQuotationNoCount] = useState({
+    with: 0,
+    without: 0,
+  });
 
   useEffect(() => {
     if (!token) {
-      Swal.fire('หมดอายุ', 'กรุณาเข้าสู่ระบบใหม่', 'warning').then(() => {
-        window.location.href = '/login';
+      Swal.fire("หมดอายุ", "กรุณาเข้าสู่ระบบใหม่", "warning").then(() => {
+        window.location.href = "/login";
       });
     }
   }, []);
 
   useEffect(() => {
-    socket.on('connect', () => console.log('📡 Connected'));
-    socket.on('disconnect', () => console.log('⚠️ Disconnected'));
-    socket.io.on('reconnect', () => console.log('📡 Reconnected'));
+    socket.on("connect", () => console.log("📡 Connected"));
+    socket.on("disconnect", () => console.log("⚠️ Disconnected"));
+    socket.io.on("reconnect", () => console.log("📡 Reconnected"));
     return () => {
-      socket.off('connect');
-      socket.off('disconnect');
-      socket.io.off('reconnect');
+      socket.off("connect");
+      socket.off("disconnect");
+      socket.io.off("reconnect");
     };
   }, []);
 
   useEffect(() => {
     if (!companyId) return;
-    axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(res => {
+    axios
+      .get(`${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then((res) => {
         console.log("Fetched company", res.data);
         setCompany(res.data || {});
       })
       .catch(() => setCompany({}));
   }, [companyId, token]);
-  
+
   useEffect(() => {
     const fetchUser = async () => {
       try {
@@ -81,15 +95,53 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     if (token) fetchUser();
   }, [token]);
 
+  // ✅ นับจำนวนใบเสนอราคาว่ามี quotation_no กี่อันและไม่มีกี่อัน
   const fetchQuotations = async () => {
     if (!user?.team_id || !companyId) return;
     setLoading(true);
     try {
-      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations`, {
-        params: { team_id: user.team_id, company_id: companyId, limit: 100 },
-        headers: { Authorization: `Bearer ${token}` },
+      const res = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/quotations`,
+        {
+          params: { team_id: user.team_id, company_id: companyId, limit: 100 },
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      let data = res.data?.data || [];
+      // กรองข้อมูลซ้ำด้วย id (unique by id)
+      const uniqueData = Object.values(
+        data.reduce((acc, cur) => {
+          acc[cur.id] = cur;
+          return acc;
+        }, {})
+      );
+      setQuotations(uniqueData);
+      // นับจำนวน quotation_no, invoice_ref, receipt_ref
+      const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
+      const withoutQuotationNo = uniqueData.filter(
+        (q) => !q.quotation_no
+      ).length;
+      const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
+      const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
+      const withReceiptRef = uniqueData.filter((q) => q.receipt_ref).length;
+      const withoutReceiptRef = uniqueData.filter((q) => !q.receipt_ref).length;
+      setQuotationNoCount({
+        with: withQuotationNo,
+        without: withoutQuotationNo,
+        invoiceWith: withInvoiceRef,
+        invoiceWithout: withoutInvoiceRef,
+        receiptWith: withReceiptRef,
+        receiptWithout: withoutReceiptRef,
       });
-      setQuotations(res.data?.data || []);
+      console.log(
+        `มี quotation_no: ${withQuotationNo} ไม่มี quotation_no: ${withoutQuotationNo}`
+      );
+      console.log(
+        `มี invoice_ref: ${withInvoiceRef} ไม่มี invoice_ref: ${withoutInvoiceRef}`
+      );
+      console.log(
+        `มี receipt_ref: ${withReceiptRef} ไม่มี receipt_ref: ${withoutReceiptRef}`
+      );
     } catch (err) {
       console.error(err);
     } finally {
@@ -103,25 +155,43 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
 
   useEffect(() => {
     let data = [...quotations];
-    if (search) data = data.filter((q) => q.customer_name?.toLowerCase().includes(search.toLowerCase()));
-    if (statusFilter) data = data.filter((q) => q.status === statusFilter);
-    if (startDate) data = data.filter((q) => new Date(q.quotation_date) >= new Date(startDate));
-    if (endDate) data = data.filter((q) => new Date(q.quotation_date) <= new Date(endDate));
+    if (search) {
+      const s = search.toLowerCase();
+      data = data.filter(
+        (q) =>
+          q.customer_name?.toLowerCase().includes(s) ||
+          q.quotation_no?.toLowerCase().includes(s) ||
+          q.invoice_ref?.toLowerCase().includes(s) ||
+          q.receipt_ref?.toLowerCase().includes(s)
+      );
+    }
+    if (statusFilter) data = data.filter((q) => (q.status || '').toLowerCase() === statusFilter.toLowerCase());
+    if (startDate)
+      data = data.filter(
+        (q) => new Date(q.quotation_date) >= new Date(startDate)
+      );
+    if (endDate)
+      data = data.filter(
+        (q) => new Date(q.quotation_date) <= new Date(endDate)
+      );
     setFiltered(data);
     setCurrentPage(1);
   }, [search, statusFilter, startDate, endDate, quotations]);
 
   const handleToggleStatus = async (id, currentStatus) => {
-    const newStatus = currentStatus === 'approved' ? 'draft' : 'approved';
-    const statusText = newStatus === 'approved' ? 'อนุมัติ (Approve)' : 'กลับเป็นฉบับร่าง (Draft)';
+    const newStatus = currentStatus === "approved" ? "draft" : "approved";
+    const statusText =
+      newStatus === "approved"
+        ? "อนุมัติ (Approve)"
+        : "กลับเป็นฉบับร่าง (Draft)";
 
     const result = await Swal.fire({
-      title: 'ยืนยันการเปลี่ยนสถานะ?',
+      title: "ยืนยันการเปลี่ยนสถานะ?",
       text: `คุณต้องการเปลี่ยนสถานะเป็น "${statusText}" หรือไม่`,
-      icon: 'question',
+      icon: "question",
       showCancelButton: true,
-      confirmButtonText: 'ใช่, เปลี่ยนสถานะ',
-      cancelButtonText: 'ยกเลิก',
+      confirmButtonText: "ใช่, เปลี่ยนสถานะ",
+      cancelButtonText: "ยกเลิก",
     });
 
     if (!result.isConfirmed) return;
@@ -140,17 +210,21 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
       // ✅ อัปเดตสถานะ + เลขใบแจ้งหนี้ใน frontend
       setQuotations((prev) =>
         prev.map((q) =>
-          q.id === id ? { ...q, status: newStatus, invoice_ref: invoice_ref || q.invoice_ref } : q
+          q.id === id
+            ? {
+                ...q,
+                status: newStatus,
+                invoice_ref: invoice_ref || q.invoice_ref,
+              }
+            : q
         )
       );
 
-      socket.emit('quotationStatusUpdated', { id, newStatus });
-
+      socket.emit("quotationStatusUpdated", { id, newStatus });
     } catch (err) {
-      toast.error('อัปเดตสถานะล้มเหลว');
+      toast.error("อัปเดตสถานะล้มเหลว");
     }
   };
-
 
   // useEffect(() => {
   //   socket.on('quotationStatusUpdated', ({ id, newStatus }) => {
@@ -162,17 +236,25 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   // }, []);
 
   useEffect(() => {
-    socket.on('quotationCreated', (data) => {
+    socket.on("quotationCreated", (data) => {
       toast.success(`📄 เพิ่มใบเสนอราคาสำเร็จ: ${data.quotation_no}`);
-      setQuotations((prev) => [data, ...prev]);
+      setQuotations((prev) => {
+        // ถ้ามี id นี้อยู่แล้ว ให้แทนที่ (replace) ข้อมูลเดิม
+        if (prev.some((q) => q.id === data.id)) {
+          return prev.map((q) => (q.id === data.id ? data : q));
+        }
+        return [data, ...prev];
+      });
     });
 
-    socket.on('quotationUpdated', ({ id, ...rest }) => {
+    socket.on("quotationUpdated", ({ id, ...rest }) => {
       toast(`✏️ แก้ไขใบเสนอราคาสำเร็จ (ID: ${id})`);
-      setQuotations((prev) => prev.map((q) => (q.id === id ? { ...q, ...rest } : q)));
+      setQuotations((prev) =>
+        prev.map((q) => (q.id === id ? { ...q, ...rest } : q))
+      );
     });
 
-    socket.on('quotationStatusUpdated', ({ id, newStatus, invoice_ref }) => {
+    socket.on("quotationStatusUpdated", ({ id, newStatus, invoice_ref }) => {
       setQuotations((prev) =>
         prev.map((q) =>
           q.id === id ? { ...q, status: newStatus, invoice_ref } : q
@@ -180,126 +262,320 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
       );
     });
 
-    socket.on('quotationDeleted', ({ id }) => {
+    socket.on("quotationDeleted", ({ id }) => {
       toast(`🗑️ ลบใบเสนอราคาสำเร็จ (ID: ${id})`);
       setQuotations((prev) => prev.filter((q) => q.id !== id));
     });
 
     return () => {
-      socket.off('quotationStatusUpdated');
-      socket.off('quotationCreated');
-      socket.off('quotationUpdated');
-      socket.off('quotationDeleted');
+      socket.off("quotationStatusUpdated");
+      socket.off("quotationCreated");
+      socket.off("quotationUpdated");
+      socket.off("quotationDeleted");
     };
-  }, [team_id, companyId]); // ✅ รอ team_id/company_id พร้อมก่อนค่อย bind socket 
+  }, [team_id, companyId]); // ✅ รอ team_id/company_id พร้อมก่อนค่อย bind socket
 
   const pageCount = Math.ceil(filtered.length / rowsPerPage);
-  const displayed = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
+  const displayed = filtered.slice(
+    (currentPage - 1) * rowsPerPage,
+    currentPage * rowsPerPage
+  );
 
   return (
     <>
       {!hideNavbar && <NavbarWithSidebar />}
-    <Container fluid className="mt-4">
-      <Row className="mb-3">
-        {!hideChart && <QuotationChart team_id={team_id} company_id={companyId} />}
-        <Col><Form.Control type="text" placeholder="ค้นหาลูกค้า" value={search} onChange={(e) => setSearch(e.target.value)} /></Col>
-        <Col><Form.Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="">-- ทุกสถานะ --</option>
-          <option value="draft">Draft</option>
-          <option value="sent">Sent</option>
-          <option value="approved">Approved</option>
-          <option value="cancelled">Cancelled</option>
-        </Form.Select></Col>
-        <Col><Form.Control type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></Col>
-        <Col><Form.Control type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></Col>
-        <Col className="text-end">
-          <Button variant="secondary" onClick={() => fetchQuotations()}>🔄 Refresh</Button>
-          <Button className="ms-2" variant="primary" onClick={() => setShowSidebar(true)}>➕ สร้าง</Button>
-          <Button variant="success" disabled={selectedIds.length === 0} onClick={() => setShowModal(true)}>📤 Export ที่เลือก</Button>
-          <ExportModal show={showModal} onClose={() => setShowModal(false)} quotationIds={selectedIds} />
-        </Col>
-      </Row>
+      <Container fluid className="mt-4">
+        <Row className="mb-3">
+          {!hideChart && (
+            <QuotationChart team_id={team_id} company_id={companyId} />
+          )}
+          <Col>
+            <Form.Control
+              type="text"
+              placeholder="ค้นหาลูกค้า"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </Col>
+          <Col>
+            <Form.Select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="">-- ทุกสถานะ --</option>
+              <option value="draft">Draft</option>
+              <option value="sent">Sent</option>
+              <option value="approved">Approved</option>
+              <option value="cancelled">Cancelled</option>
+            </Form.Select>
+          </Col>
+          <Col>
+            <Form.Control
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+            />
+          </Col>
+          <Col>
+            <Form.Control
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+            />
+          </Col>
+          <Col className="text-end">
+            <Button variant="secondary" onClick={() => fetchQuotations()}>
+              🔄 Refresh
+            </Button>
+            <Button
+              className="ms-2"
+              variant="primary"
+              onClick={() => setShowSidebar(true)}
+            >
+              ➕ สร้าง
+            </Button>
+            <Button
+              variant="success"
+              disabled={selectedIds.length === 0}
+              onClick={() => setShowModal(true)}
+            >
+              📤 Export ที่เลือก
+            </Button>
+            <ExportModal
+              show={showModal}
+              onClose={() => setShowModal(false)}
+              quotationIds={selectedIds}
+            />
+          </Col>
+        </Row>
+        <Row className="mb-2">
+          <Col>
+            <div
+              style={{
+                background: "#f8f9fa",
+                border: "1px solid #dee2e6",
+                borderRadius: 8,
+                padding: 12,
+                display: "inline-block",
+                fontSize: 18,
+              }}
+            >
+              <span
+                role="img"
+                aria-label="total"
+                style={{ color: "#0d6efd", fontWeight: "bold" }}
+              >
+                📄 ทั้งหมด:
+              </span>{" "}
+              <span style={{ color: "#0d6efd", fontWeight: "bold" }}>
+                {quotations.length}
+              </span>
+              <span style={{ margin: "0 16px" }}>|</span>
+              {/* <span
+                role="img"
+                aria-label="มี"
+                style={{ color: "#198754", fontWeight: "bold" }}
+              >
+                ✔️ มีใบเสนอราคาแล้ว:
+              </span>{" "}
+              <span style={{ color: "#198754", fontWeight: "bold" }}>
+                {quotationNoCount.with}
+              </span> */}
+              {/* <span style={{ margin: "0 16px" }}>|</span> */}
+              {/* <span
+                role="img"
+                aria-label="ไม่มี"
+                style={{ color: "#6c757d", fontWeight: "bold" }}
+              >
+                ยังไม่มีใบเสนอราคา:
+              </span>{" "}
+              <span style={{ color: "#dc3545", fontWeight: "bold" }}>
+                {quotationNoCount.without}
+              </span> */}
+              {/* <span style={{ margin: "0 16px" }}>|</span>
+              <span
+                role="img"
+                aria-label="invoice"
+                style={{ color: "#0d6efd", fontWeight: "bold" }}
+              >
+                🧾 มีใบแจ้งหนี้:
+              </span>{" "}
+              <span style={{ color: "#0d6efd", fontWeight: "bold" }}>
+                {quotationNoCount.invoiceWith ?? 0}
+              </span> */}
+              {/* <span style={{ margin: "0 16px" }}>|</span> */}
+              <span
+                role="img"
+                aria-label="no-invoice"
+                style={{ color: "#6c757d", fontWeight: "bold" }}
+              >
+                ไม่มีใบแจ้งหนี้:
+              </span>{" "}
+              <span style={{ color: "#dc3545", fontWeight: "bold" }}>
+                {quotationNoCount.invoiceWithout ?? 0}
+              </span>
+              {/* <span style={{ margin: "0 16px" }}>|</span>
+              <span
+                role="img"
+                aria-label="receipt"
+                style={{ color: "#20c997", fontWeight: "bold" }}
+              >
+                📃 มีใบเสร็จ:
+              </span>{" "}
+              <span style={{ color: "#20c997", fontWeight: "bold" }}>
+                {quotationNoCount.receiptWith ?? 0}
+              </span> */}
+              <span style={{ margin: "0 16px" }}>|</span>
+              <span
+                role="img"
+                aria-label="no-receipt"
+                style={{ color: "#6c757d", fontWeight: "bold" }}
+              >
+                ไม่มีใบเสร็จ:
+              </span>{" "}
+              <span style={{ color: "#dc3545", fontWeight: "bold" }}>
+                {quotationNoCount.receiptWithout ?? 0}
+              </span>
+            </div>
+          </Col>
+        </Row>
 
-      {loading ? <Spinner animation="border" /> : (
-        <Table striped bordered hover>
-          <thead>
-            <tr>
-              <th><Form.Check type="checkbox" onChange={(e) => setSelectedIds(e.target.checked ? filtered.map(q => q.id) : [])} /></th>
-              <th>อัปเดตสถานะ</th>
-              <th>ใบเสนอราคา</th>
-              <th>วันที่</th>
-              <th>ใบแจ้งหนี้/ส่งของ</th>
-              <th>ชื่อลูกค้า</th>
-              <th>สินค้า</th>
-              <th>รหัสสินค้า</th>
-              <th>ยอดรวม</th>
-              <th>ยอดสุทธิ</th>
-            </tr>
-          </thead>
-          <tbody>
-            {displayed.map((q) => (
-              <tr key={q.id}>
-                <td><Form.Check checked={selectedIds.includes(q.id)} onChange={(e) => setSelectedIds(prev => e.target.checked ? [...prev, q.id] : prev.filter(id => id !== q.id))} /></td>
-                <td>
-                  <Button size="sm" variant={q.status === 'approved' ? 'warning' : 'success'} onClick={() => handleToggleStatus(q.id, q.status)}>
-                    {q.status === 'approved' ? '↩ Draft' : '✅ Approve'}
-                  </Button>
-                </td>
-                <td>
-                  <span style={{ color: 'blue', textDecoration: 'underline', cursor: 'pointer' }} onClick={async () => {
-                    try {
-                      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`, {
-                        headers: { Authorization: `Bearer ${token}` },
-                      });
-                      setEditData(res.data);
-                      setShowSidebar(true);
-                    } catch (err) {
-                      console.error(err);
-                      Swal.fire('เกิดข้อผิดพลาด', 'ไม่สามารถโหลดใบเสนอราคาได้', 'error');
+        {loading ? (
+          <Spinner animation="border" />
+        ) : (
+          <Table striped bordered hover>
+            <thead>
+              <tr>
+                <th>
+                  <Form.Check
+                    type="checkbox"
+                    onChange={(e) =>
+                      setSelectedIds(
+                        e.target.checked ? filtered.map((q) => q.id) : []
+                      )
                     }
-                  }}>{q.quotation_no}</span>
-                </td>
-                <td>{new Date(q.quotation_date).toLocaleDateString('th-TH')}</td>
-                <td>
-                  {q.invoice_ref ? (
-                    <span className="text-success fw-bold">{q.invoice_ref}</span>
-                  ) : (
-                    <span className="text-secondary"><i className="bi bi-clock"></i> ยังไม่ได้สร้าง</span>
-                  )}
-                </td>
-                <td>{q.customer_name}</td>
-                <td>{q.description}</td>
-                <td>{q.product_code}</td>
-                <td>{parseFloat(q.total).toLocaleString()}</td>
-                <td>{parseFloat(q.subtotal).toLocaleString()}</td>
+                  />
+                </th>
+                <th>อัปเดตสถานะ</th>
+                <th>ใบเสนอราคา</th>
+                <th>วันที่</th>
+                <th>ใบแจ้งหนี้/ส่งของ</th>
+                <th>ชื่อลูกค้า</th>
+                <th>สินค้า</th>
+                <th>รหัสสินค้า</th>
+                <th>ยอดรวม</th>
+                <th>ยอดสุทธิ</th>
               </tr>
-            ))}
-          </tbody>
-        </Table>
-      )}
+            </thead>
+            <tbody>
+              {displayed.map((q) => (
+                <tr key={q.id}>
+                  <td>
+                    <Form.Check
+                      checked={selectedIds.includes(q.id)}
+                      onChange={(e) =>
+                        setSelectedIds((prev) =>
+                          e.target.checked
+                            ? [...prev, q.id]
+                            : prev.filter((id) => id !== q.id)
+                        )
+                      }
+                    />
+                  </td>
+                  <td>
+                    <Button
+                      size="sm"
+                      variant={q.status === "approved" ? "success" : "warning"}
+                      onClick={() => handleToggleStatus(q.id, q.status)}
+                    >
+                      {q.status === "approved" ? "✅ Approved" : "↩ Draft"}
+                    </Button>
+                  </td>
+                  <td>
+                    <span
+                      style={{
+                        color: "blue",
+                        textDecoration: "underline",
+                        cursor: "pointer",
+                      }}
+                      onClick={async () => {
+                        try {
+                          const res = await axios.get(
+                            `${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`,
+                            {
+                              headers: { Authorization: `Bearer ${token}` },
+                            }
+                          );
+                          setEditData(res.data);
+                          setShowSidebar(true);
+                        } catch (err) {
+                          console.error(err);
+                          Swal.fire(
+                            "เกิดข้อผิดพลาด",
+                            "ไม่สามารถโหลดใบเสนอราคาได้",
+                            "error"
+                          );
+                        }
+                      }}
+                    >
+                      {q.quotation_no}
+                    </span>
+                  </td>
+                  <td>
+                    {new Date(q.quotation_date).toLocaleDateString("th-TH")}
+                  </td>
+                  <td>
+                    {q.invoice_ref ? (
+                      <span className="text-success fw-bold">
+                        {q.invoice_ref}
+                      </span>
+                    ) : (
+                      <span className="text-secondary">
+                        <i className="bi bi-clock"></i> ยังไม่ได้สร้าง
+                      </span>
+                    )}
+                  </td>
+                  <td>{q.customer_name}</td>
+                  <td>{q.description}</td>
+                  <td>{q.product_code}</td>
+                  <td>{parseFloat(q.total).toLocaleString()}</td>
+                  <td>{parseFloat(q.subtotal).toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
 
-      <Pagination>{Array.from({ length: pageCount }, (_, i) => (
-        <Pagination.Item key={i + 1} active={i + 1 === currentPage} onClick={() => setCurrentPage(i + 1)}>
-          {i + 1}
-        </Pagination.Item>
-      ))}</Pagination>
-      <motion.div initial={{ opacity: 0, x: 100 }} animate={{ opacity: 1, x: 0 }}>
-        <QuotationSidebar
-          show={showSidebar}
-          onHide={() => {
-            setShowSidebar(false);
-            setEditData(null);
-          }}
-          mode={editData ? 'edit' : 'create'}
-          quotationData={editData}
-          companyId={companyId}
-          teamId={user?.team_id}
-          company={company}
-        />
-
-      </motion.div>
-
-    </Container>
+        <Pagination>
+          {Array.from({ length: pageCount }, (_, i) => (
+            <Pagination.Item
+              key={i + 1}
+              active={i + 1 === currentPage}
+              onClick={() => setCurrentPage(i + 1)}
+            >
+              {i + 1}
+            </Pagination.Item>
+          ))}
+        </Pagination>
+        <motion.div
+          initial={{ opacity: 0, x: 100 }}
+          animate={{ opacity: 1, x: 0 }}
+        >
+          <QuotationSidebar
+            show={showSidebar}
+            onHide={() => {
+              setShowSidebar(false);
+              setEditData(null);
+              fetchQuotations(); // อัพเดทข้อมูลทันทีหลังปิด sidebar
+            }}
+            mode={editData ? "edit" : "create"}
+            quotationData={editData}
+            companyId={companyId}
+            teamId={user?.team_id}
+            company={company}
+          />
+        </motion.div>
+      </Container>
     </>
   );
 }

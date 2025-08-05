@@ -33,7 +33,9 @@ const socket = io(process.env.REACT_APP_API_URL);
 
 function TabNavigation() {
   const { companyId } = useParams();
+  const [quotations, setQuotations] = useState([]);
   const [activeTab, setActiveTab] = useState("quotation");
+  const [user, setUser] = useState(null);
   const [summary, setSummary] = useState({
     sales_today: 0,
     sales_month: 0,
@@ -42,6 +44,11 @@ function TabNavigation() {
     total_expense: 0,
     company_name: "",
   });
+  // State สำหรับนับจำนวน quotation_no
+    const [quotationNoCount, setQuotationNoCount] = useState({
+      with: 0,
+      without: 0,
+    });
 
   const [quotes, setQuotes] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -115,6 +122,63 @@ function TabNavigation() {
     { key: "creditnote", label: "🔁 ใบลดหนี้" },
     { key: "customer", label: "👥 ลูกค้า" },
   ];
+
+  // ✅ นับจำนวนใบเสนอราคาว่ามี quotation_no กี่อันและไม่มีกี่อัน
+    const fetchQuotations = async () => {
+      if (!user?.team_id || !companyId) return;
+      setLoading(true);
+      try {
+        const res = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/quotations`,
+          {
+            params: { team_id: user.team_id, company_id: companyId, limit: 100 },
+            headers: { Authorization: `Bearer ${token}` },
+          }
+        );
+        let data = res.data?.data || [];
+        // กรองข้อมูลซ้ำด้วย id (unique by id)
+        const uniqueData = Object.values(
+          data.reduce((acc, cur) => {
+            acc[cur.id] = cur;
+            return acc;
+          }, {})
+        );
+        setQuotations(uniqueData);
+        // นับจำนวน quotation_no, invoice_ref, receipt_ref
+        const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
+        const withoutQuotationNo = uniqueData.filter(
+          (q) => !q.quotation_no
+        ).length;
+        const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
+        const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
+        const withReceiptRef = uniqueData.filter((q) => q.receipt_ref).length;
+        const withoutReceiptRef = uniqueData.filter((q) => !q.receipt_ref).length;
+        setQuotationNoCount({
+          with: withQuotationNo,
+          without: withoutQuotationNo,
+          invoiceWith: withInvoiceRef,
+          invoiceWithout: withoutInvoiceRef,
+          receiptWith: withReceiptRef,
+          receiptWithout: withoutReceiptRef,
+        });
+        console.log(
+          `มี quotation_no: ${withQuotationNo} ไม่มี quotation_no: ${withoutQuotationNo}`
+        );
+        console.log(
+          `มี invoice_ref: ${withInvoiceRef} ไม่มี invoice_ref: ${withoutInvoiceRef}`
+        );
+        console.log(
+          `มี receipt_ref: ${withReceiptRef} ไม่มี receipt_ref: ${withoutReceiptRef}`
+        );
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+      
+    };
+
+
 
   const renderTabContent = () => {
     switch (activeTab) {
@@ -197,6 +261,7 @@ function TabNavigation() {
                     padding: "0.8rem 2rem",
                     border: "none",
                     borderRadius: "0.75rem",
+
                     background:
                       activeTab === tab.key ? "#ff6b6b" : "transparent",
                     color: activeTab === tab.key ? "#fff" : "#000000c1",
@@ -206,7 +271,7 @@ function TabNavigation() {
                     minWidth: "200px",
                   }}
                 >
-                  {tab.label}
+                  {tab.label }
                 </button>
               ))}
             </div>

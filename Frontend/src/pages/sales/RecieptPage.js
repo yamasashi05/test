@@ -45,6 +45,11 @@ function RecieptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   const [mode, setMode] = useState("iv-create"); // 👈 สร้าง state สำหรับ mode
   const [company, setCompany] = useState({});
 
+  // State สำหรับนับจำนวน quotation_no
+  const [quotationNoCount, setQuotationNoCount] = useState({
+    with: 0,
+    without: 0,
+  });
   useEffect(() => {
     if (!token) {
       Swal.fire("หมดอายุ", "กรุณาเข้าสู่ระบบใหม่", "warning").then(() => {
@@ -91,6 +96,7 @@ function RecieptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     if (token) fetchUser();
   }, [token]);
 
+  // ✅ นับจำนวนใบเสนอราคาว่ามี quotation_no กี่อันและไม่มีกี่อัน
   const fetchQuotations = async () => {
     if (!user?.team_id || !companyId) return;
     setLoading(true);
@@ -102,7 +108,41 @@ function RecieptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
           headers: { Authorization: `Bearer ${token}` },
         }
       );
-      setQuotations(res.data?.data || []);
+      let data = res.data?.data || [];
+      // กรองข้อมูลซ้ำด้วย id (unique by id)
+      const uniqueData = Object.values(
+        data.reduce((acc, cur) => {
+          acc[cur.id] = cur;
+          return acc;
+        }, {})
+      );
+      setQuotations(uniqueData);
+      // นับจำนวน quotation_no, invoice_ref, receipt_ref
+      const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
+      const withoutQuotationNo = uniqueData.filter(
+        (q) => !q.quotation_no
+      ).length;
+      const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
+      const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
+      const withReceiptRef = uniqueData.filter((q) => q.receipt_ref).length;
+      const withoutReceiptRef = uniqueData.filter((q) => !q.receipt_ref).length;
+      setQuotationNoCount({
+        with: withQuotationNo,
+        without: withoutQuotationNo,
+        invoiceWith: withInvoiceRef,
+        invoiceWithout: withoutInvoiceRef,
+        receiptWith: withReceiptRef,
+        receiptWithout: withoutReceiptRef,
+      });
+      console.log(
+        `มี quotation_no: ${withQuotationNo} ไม่มี quotation_no: ${withoutQuotationNo}`
+      );
+      console.log(
+        `มี invoice_ref: ${withInvoiceRef} ไม่มี invoice_ref: ${withoutInvoiceRef}`
+      );
+      console.log(
+        `มี receipt_ref: ${withReceiptRef} ไม่มี receipt_ref: ${withoutReceiptRef}`
+      );
     } catch (err) {
       console.error(err);
     } finally {
@@ -110,17 +150,26 @@ function RecieptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     }
   };
 
+  // Fetch quotations initially (no polling)
   useEffect(() => {
-    if (user && companyId) fetchQuotations();
+    if (user && companyId) {
+      fetchQuotations();
+    }
   }, [user, companyId]);
 
   useEffect(() => {
     let data = [...quotations];
-    if (search)
-      data = data.filter((q) =>
-        q.customer_name?.toLowerCase().includes(search.toLowerCase())
+    if (search) {
+      const s = search.toLowerCase();
+      data = data.filter(
+        (q) =>
+          q.customer_name?.toLowerCase().includes(s) ||
+          q.quotation_no?.toLowerCase().includes(s) ||
+          q.invoice_ref?.toLowerCase().includes(s) ||
+          q.receipt_ref?.toLowerCase().includes(s)
       );
-    if (statusFilter) data = data.filter((q) => q.status === statusFilter);
+    }
+    if (statusFilter) data = data.filter((q) => (q.status || '').toLowerCase() === statusFilter.toLowerCase());
     if (startDate)
       data = data.filter(
         (q) => new Date(q.quotation_date) >= new Date(startDate)
@@ -191,38 +240,19 @@ function RecieptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   // }, []);
 
   useEffect(() => {
-    socket.on("invoiceCreated", (data) => {
-      toast.success(`📄 เพิ่มใบเสนอราคาสำเร็จ: ${data.invoice_ref}`);
-      setQuotations((prev) => [data, ...prev]);
-    });
-
-    socket.on("quotationUpdated", ({ id, ...rest }) => {
-      toast(`✏️ แก้ไขใบเสนอราคาสำเร็จ (ID: ${id})`);
-      setQuotations((prev) =>
-        prev.map((q) => (q.id === id ? { ...q, ...rest } : q))
-      );
-    });
-
-    socket.on("quotationStatusUpdated", ({ id, newStatus, invoice_ref }) => {
-      setQuotations((prev) =>
-        prev.map((q) =>
-          q.id === id ? { ...q, status: newStatus, invoice_ref } : q
-        )
-      );
-    });
-
-    socket.on("quotationDeleted", ({ id }) => {
-      toast(`🗑️ ลบใบเสนอราคาสำเร็จ (ID: ${id})`);
-      setQuotations((prev) => prev.filter((q) => q.id !== id));
-    });
-
+    // On any relevant socket event, re-fetch quotations for real-time update
+    const refresh = () => fetchQuotations();
+    socket.on("invoiceCreated", refresh);
+    socket.on("quotationUpdated", refresh);
+    socket.on("quotationStatusUpdated", refresh);
+    socket.on("quotationDeleted", refresh);
     return () => {
-      socket.off("quotationStatusUpdated");
-      socket.off("invoiceCreated");
-      socket.off("quotationUpdated");
-      socket.off("quotationDeleted");
+      socket.off("invoiceCreated", refresh);
+      socket.off("quotationUpdated", refresh);
+      socket.off("quotationStatusUpdated", refresh);
+      socket.off("quotationDeleted", refresh);
     };
-  }, [team_id, companyId]); // ✅ รอ team_id/company_id พร้อมก่อนค่อย bind socket
+  }, [team_id, companyId]);
 
   const pageCount = Math.ceil(filtered.length / rowsPerPage);
   const displayed = filtered.slice(
@@ -294,6 +324,7 @@ function RecieptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                 setShowSidebar(false);
                 setEditData(null);
                 setMode("iv-create"); // 👈 reset เป็นโหมดสร้างเมื่อปิด
+                fetchQuotations(); // อัพเดทข้อมูลทันทีหลังปิด sidebar
               }}
               mode={mode} // ✅ ใช้ mode ที่มาจาก state
               quotationData={editData || {}} // ✅ ป้องกัน null
@@ -315,7 +346,97 @@ function RecieptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             />
           </Col>
         </Row>
-
+        <Row className="mb-2">
+          <Col>
+            <div
+              style={{
+                background: "#f8f9fa",
+                border: "1px solid #dee2e6",
+                borderRadius: 8,
+                padding: 12,
+                display: "inline-block",
+                fontSize: 18,
+              }}
+            >
+              <span
+                role="img"
+                aria-label="total"
+                style={{ color: "#0d6efd", fontWeight: "bold" }}
+              >
+                📄 ทั้งหมด:
+              </span>{" "}
+              <span style={{ color: "#0d6efd", fontWeight: "bold" }}>
+                {quotations.length}
+              </span>
+              <span style={{ margin: "0 16px" }}>|</span>
+              {/* <span
+                role="img"
+                aria-label="มี"
+                style={{ color: "#198754", fontWeight: "bold" }}
+              >
+                ✔️ มีใบเสนอราคาแล้ว:
+              </span>{" "}
+              <span style={{ color: "#198754", fontWeight: "bold" }}>
+                {quotationNoCount.with}
+              </span> */}
+              {/* <span style={{ margin: "0 16px" }}>|</span> */}
+              {/* <span
+                role="img"
+                aria-label="ไม่มี"
+                style={{ color: "#6c757d", fontWeight: "bold" }}
+              >
+                ยังไม่มีใบเสนอราคา:
+              </span>{" "}
+              <span style={{ color: "#dc3545", fontWeight: "bold" }}>
+                {quotationNoCount.without}
+              </span> */}
+              {/* <span style={{ margin: "0 16px" }}>|</span>
+              <span
+                role="img"
+                aria-label="invoice"
+                style={{ color: "#0d6efd", fontWeight: "bold" }}
+              >
+                🧾 มีใบแจ้งหนี้:
+              </span>{" "}
+              <span style={{ color: "#0d6efd", fontWeight: "bold" }}>
+                {quotationNoCount.invoiceWith ?? 0}
+              </span> */}
+              {/* <span style={{ margin: "0 16px" }}>|</span> */}
+              <span
+                role="img"
+                aria-label="no-invoice"
+                style={{ color: "#6c757d", fontWeight: "bold" }}
+              >
+                ไม่มีใบแจ้งหนี้:
+              </span>{" "}
+              <span style={{ color: "#dc3545", fontWeight: "bold" }}>
+                {quotationNoCount.invoiceWithout ?? 0}
+              </span>
+              {/* <span style={{ margin: "0 16px" }}>|</span>
+              <span
+                role="img"
+                aria-label="receipt"
+                style={{ color: "#20c997", fontWeight: "bold" }}
+              >
+                📃 มีใบเสร็จ:
+              </span>{" "}
+              <span style={{ color: "#20c997", fontWeight: "bold" }}>
+                {quotationNoCount.receiptWith ?? 0}
+              </span> */}
+              <span style={{ margin: "0 16px" }}>|</span>
+              <span
+                role="img"
+                aria-label="no-receipt"
+                style={{ color: "#6c757d", fontWeight: "bold" }}
+              >
+                ไม่มีใบเสร็จ:
+              </span>{" "}
+              <span style={{ color: "#dc3545", fontWeight: "bold" }}>
+                {quotationNoCount.receiptWithout ?? 0}
+              </span>
+            </div>
+          </Col>
+        </Row>
         {loading ? (
           <Spinner animation="border" />
         ) : (
@@ -362,10 +483,10 @@ function RecieptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                   <td>
                     <Button
                       size="sm"
-                      variant={q.status === "approved" ? "warning" : "success"}
+                      variant={q.status === "approved" ? "success" : "warning"}
                       onClick={() => handleToggleStatus(q.id, q.status)}
                     >
-                      {q.status === "approved" ? "↩ Draft" : "✅ Approve"}
+                      {q.status === "approved" ? "✅ Approved" : "↩ Draft"}
                     </Button>
                   </td>
                   <td>
@@ -481,6 +602,7 @@ function RecieptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
               onHide={() => {
                 setShowSidebar(false);
                 setEditData(null);
+                fetchQuotations(); // อัพเดทข้อมูลทันทีหลังปิด sidebar
               }}
               mode={mode} // 👈 เพิ่มตรงนี้
               quotationData={editData || {}} // ✅ ป้องกัน null
