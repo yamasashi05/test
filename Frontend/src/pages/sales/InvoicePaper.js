@@ -9,10 +9,10 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
     const fmtDate = d => d ? new Date(d).toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) : "-";
 
     console.log("company:", company)
-    // Limit items to max 10, but reduce maxRows by 1 for each item with remark
+    // จำกัดรายการสูงสุด 10 รายการ 
     const baseMaxRows = 10;
     const remarkCount = items.filter(item => !!item.remark).length;
-    // Count every 3 items with description longer than 2 lines
+    // ทุกๆ 4 รายการที่มีคำอธิบายยาวเกิน 2 บรรทัด จะลดจำนวนรายการสูงสุดลง 1
     const longDescCount = items.filter(item => {
         if (!item.description) return false;
         const lines = item.description.split('\n').length;
