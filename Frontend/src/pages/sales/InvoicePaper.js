@@ -159,8 +159,8 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                         <div className="idoc-details">: {item.remark}</div>
                                     )}
                                 </td>
-                                <td className="idoc-text-right">
-                                    {qty.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                <td className="idoc-text-right text-center">
+                                    {Math.floor(qty).toLocaleString(undefined, { maximumFractionDigits: 0 })}
                                 </td>
                                 <td className="idoc-text-right">
                                     {price.toLocaleString(undefined, { minimumFractionDigits: 2 })}
