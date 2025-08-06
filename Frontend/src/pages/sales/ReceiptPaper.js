@@ -94,7 +94,7 @@ export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [],
         </div>
         <div className="rdoc-col-right">
           <div className="rdoc-type-row">
-            <span className="rdoc-type-th">{typeTh}</span>
+            <span className="rdoc-type-th" style={{ fontSize: '1.8rem' }}>{typeTh}</span>
             <span className="rdoc-type-en">{typeEn}</span>
             <span className="qdoc-copy">
               | {copyType === 'sao-nao' ? 'สำเนา' : 'ต้นฉบับ'}
@@ -277,7 +277,7 @@ export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [],
       </div>
 
       {/* การชำระเงิน (Conditions of Payments) */}
-      <div className="rdoc-row-remark rdoc-remark">
+      <div className="rdoc-row-remark rdoc-remark" style={{ marginTop: -15 }}>
         <b>การชำระเงิน (Conditions of Payments):</b>
         <div className="rdoc-payment-methods" style={{ marginTop: 6, marginBottom: 6 }}>
           <label style={{ marginRight: 16 }}>
@@ -300,8 +300,8 @@ export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [],
 
         </div>
       </div>
-      <div className="rdoc-row rdoc-signature" >
-        <div className="rdoc-sign">
+      <div className="rdoc-row rdoc-signature"  >
+        <div className="rdoc-sign" >
           <div className="rdoc-signline" />
           <div>ผู้รับเงิน / Bill Receiver Signature</div>
           <div>วันที่ _____________________</div>
