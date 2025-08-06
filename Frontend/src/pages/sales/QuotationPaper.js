@@ -290,7 +290,7 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
       {/* )} */}
 
       {/* Signature */}
-      <div className="qdoc-row qdoc-signature" style={{ marginTop: 110 }}>
+      <div className="qdoc-row qdoc-signature" style={{ marginTop: 70 }}>
         <div className="qdoc-sign">
           <div className="qdoc-signline" />
           <div>ผู้อนุมติสั่งซื้อ / Custumer Signature</div>
