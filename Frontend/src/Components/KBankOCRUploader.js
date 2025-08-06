@@ -4,6 +4,7 @@ import { Button, Collapse, Form, Spinner } from 'react-bootstrap';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 import Swal from 'sweetalert2';
+import { useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 
 const BankPanel = ({ title, bankType }) => {
@@ -11,6 +12,7 @@ const BankPanel = ({ title, bankType }) => {
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const token = localStorage.getItem('token');
+  const navigate = useNavigate();
 
   const handleFileChange = (e) => {
     setFile(e.target.files[0] || null);
@@ -24,15 +26,16 @@ const BankPanel = ({ title, bankType }) => {
 
     setUploading(true);
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append('files', file);
 
     try {
-      await axios.post(`http://192.168.0.126:3000/api/upload/${bankType}`, formData, {
+      await axios.post(`http://192.168.0.126:3000/api/ocrBBLbank/insert/`, formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
           Authorization: `Bearer ${token}`,
         },
       });
+
       Swal.fire('File upload successful!', '', 'success');
       setFile(null);
     } catch (err) {
@@ -65,7 +68,7 @@ const BankPanel = ({ title, bankType }) => {
   };
 
   const handleHistory = () => {
-    window.open(`/history/${bankType}`, '_blank');
+    navigate(`/history/${bankType}`);
   };
 
   return (
@@ -82,15 +85,25 @@ const BankPanel = ({ title, bankType }) => {
 
       <Collapse in={open}>
         <div id={`collapse-${bankType}`} className="p-3 bg-light rounded">
-          <Form.Label>📁 Drop file here</Form.Label>
-          <Form.Control type="file" accept="image/*" onChange={handleFileChange} />
-          <div className="d-flex gap-2 flex-wrap mt-2">
+          <Form.Group controlId={`file-upload-${bankType}`}>
+            <Form.Label>📁 Drop file here</Form.Label>
+            <Form.Control type="file" accept="image/*" onChange={handleFileChange} />
+          </Form.Group>
+
+          <div className="d-flex gap-2 flex-wrap mt-3">
             <Button variant="warning" onClick={handleUpload} disabled={uploading}>
-              {uploading ? <Spinner animation="border" size="sm" /> : 'Upload'}
+              {uploading ? <Spinner animation="border" size="sm" /> : '⬆️ Upload'}
             </Button>
-            <Button variant="outline-success" onClick={handleExportToExcel}>
+
+            <Button
+              variant="outline-success"
+              onClick={handleExportToExcel}
+              disabled={!file}
+              title={!file ? 'Upload a file first' : ''}
+            >
               📤 Export File to Excel
             </Button>
+
             <Button variant="outline-secondary" onClick={handleHistory}>
               📚 Data History
             </Button>
