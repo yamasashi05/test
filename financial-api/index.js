@@ -112,6 +112,7 @@ const pushRoutes = require('./routes/pushMessage');
 const markReadRoute = require('./routes/markRead');
 const linkuser = require('./routes/linkuser');
 const ocrKbankRoute = require('./routes/ocrKbank');
+const ocrBBLBankRoute = require('./routes/ocrBBLbank_statements2');
 const companiesRoutes = require('./routes/companies');       // ✅ ต้องมีไฟล์นี้ด้วย
 const exportCustomRent = require('./routes/exportCustomRent');
 const templateExport = require('./routes/templateExport')
@@ -168,6 +169,7 @@ app.use('/api/template', templateExport);
 app.use('/api/export', exportCustomRent);
 app.use('/api/companies', companiesRoutes);
 app.use('/api/ocrKbank', ocrKbankRoute);
+app.use('/api/ocrBBLbank', ocrBBLBankRoute);
 app.use('/api/linkuser', linkuser)
 app.use('/api/line-messages', markReadRoute);
 app.use('/api/line/push', pushRoutes);
