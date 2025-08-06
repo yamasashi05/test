@@ -98,7 +98,7 @@ function NavbarWithSidebar() {
                 {/* Company Dropdown Selector */}
                 <Dropdown className="ms-3">
                     <Dropdown.Toggle variant="light" id="company-dropdown">
-                        🏢 {currentCompany || 'บริษัท SME'}
+                        🏢 {currentCompany || 'เลือกบริษัท'}
                     </Dropdown.Toggle>
                     <Dropdown.Menu>
                         {loadingCompanies ? (
