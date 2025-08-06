@@ -87,7 +87,10 @@ export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [],
       <div className="rdoc-row rdoc-header">
         <div className="rdoc-row-logo-company">
           <img src={logo} alt="Logo" className="rdoc-logo-big" />
-          <div className="rdoc-company">{company.name_en}</div>
+          <div className="rdoc-company"style={{
+                        maxWidth: 300,
+                        zIndex: 2,
+                    }}>{company.name_en}</div>
         </div>
         <div className="rdoc-col-right">
           <div className="rdoc-type-row">
@@ -106,7 +109,7 @@ export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [],
           </div>
         </div>
       </div>
-      <div className="rdoc-row-company">
+      <div className="rdoc-row-company" style={{ marginTop: -10}}>
         <div>
           <div className="rdoc-company-th">{company.company_name}</div>
           <div className="rdoc-address">{company.address}</div>
@@ -297,7 +300,7 @@ export default function ReceiptPaper({ receipt = {}, quotation = {}, items = [],
 
         </div>
       </div>
-      <div className="rdoc-row rdoc-signature">
+      <div className="rdoc-row rdoc-signature" >
         <div className="rdoc-sign">
           <div className="rdoc-signline" />
           <div>ผู้รับเงิน / Bill Receiver Signature</div>
