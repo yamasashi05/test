@@ -10,8 +10,6 @@ const authenticateToken = require('../middleware/authenticateToken');
 const db = require('../db');
 const path = require('path');
 const fs = require('fs');
-const { fromBuffer } = require('pdf2pic');
-const pdfParse = require('pdf-parse');
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
@@ -19,35 +17,6 @@ const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 const storage = multer.memoryStorage();
 const upload = multer({ storage });
 
-// Convert PDF buffer to image buffers
-async function convertPDFBufferToImageBuffers(pdfBuffer) {
-  const pdf2pic = fromBuffer(pdfBuffer, {
-    density: 150,
-    format: "jpeg",
-    width: 1200,
-    height: 1600,
-    saveFilename: "temp", // ignored because we use base64
-    savePath: "./tmp"      // ignored for in-memory usage
-  });
-
-  const pdfData = await pdfParse(pdfBuffer);
-  const numPages = pdfData.numpages;
-
-  const imageBuffers = [];
-
-  for (let page = 1; page <= numPages; page++) {
-    const result = await pdf2pic(page, { responseType: "buffer" });
-    if( result && result.buffer && result.buffer.length > 0 ){
-      imageBuffers.push(result.buffer);
-    }else {
-      console.warn(`❌ No image buffer returned for page ${page}`);
-    }
-      console.log('Page ${page} result:', result);
-  }
-
-
-  return imageBuffers;
-}
 
 // Preprocess image (ปรับขนาดและแปลงเป็น grayscale)
 async function preprocessImage(buffer) {
@@ -232,7 +201,6 @@ router.post('/', upload.array('files',10), async (req, res) => {
         const local = new Date(now.getTime() - offset);
         return local.toISOString().slice(0, 19).replace('T', ' ');
         };
-    let allPageResults = [];
     
     for (let i = 0; i < req.files.length; i++) {
         const file = req.files[i];
@@ -242,33 +210,19 @@ router.post('/', upload.array('files',10), async (req, res) => {
           console.error(`❌ Skipping file ${file.originalname}: invalid buffer`);
           continue;
         }
-
-      // ตรวจสอบว่าเป็นไฟล์ PDF หรือไม่
-      if (file.mimetype === 'application/pdf') {
-        const imageBuffers = await convertPDFBufferToImageBuffers(buffer);
-        for (const imgBuffer of imageBuffers) {
-          const rawText = await performOCRFromBuffer(imgBuffer);
-          const base64Image = bufferToBase64(imgBuffer);
-          const jsonData = await askOpenAI(rawText, base64Image);
-          allPageResults.push({
-            filename: file.originalname,
-            timestamp: getLocalTimestamp(),
-            jsondata: JSON.stringify(jsonData)
-          });
-        }
-      } else {
         const rawText = await performOCRFromBuffer(buffer);
         const base64Image = bufferToBase64(buffer);
         const jsonData = await askOpenAI(rawText, base64Image);
-        allPageResults.push({
-            filename: file.originalname,
-            timestamp: getLocalTimestamp(),
+          
+        allData.push({
+        filename: file.originalname,
+        timestamp: getLocalTimestamp(),
             jsondata: JSON.stringify(jsonData)
           });
-      }
+      
         
 }
-  res.json(allPageResults);
+  res.json(allData);
     
     
   } catch (err) {
