@@ -17,7 +17,10 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
             <div className="idoc-row idoc-header">
                 <div className="idoc-row-logo-company">
                     <img src={logo} alt="Logo" className="idoc-logo-big" />
-                    <div className="idoc-company">{company.name_en}</div>
+                    <div className="idoc-company"style={{
+                        maxWidth: 360,
+                        zIndex: 2,
+                    }}>{company.name_en}</div>
                 </div>
 
                 <div className="idoc-col-right">
