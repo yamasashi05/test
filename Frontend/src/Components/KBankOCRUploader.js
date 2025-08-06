@@ -1,34 +1,10 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { Button, Collapse, Form, Spinner, Modal } from 'react-bootstrap';
+import { Button, Collapse, Form, Spinner } from 'react-bootstrap';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 import Swal from 'sweetalert2';
-import { FaBars } from 'react-icons/fa';
 import Sidebar from './Sidebar';
-
-const SidebarMenu = ({ show, onClose }) => {
-  return (
-    <Modal show={show} onHide={onClose} centered>
-      <Modal.Header closeButton>
-        <Modal.Title>เมนู</Modal.Title>
-      </Modal.Header>
-      <Modal.Body>
-        <div className="d-flex flex-wrap gap-3 justify-content-center">
-          <Button variant="outline-primary" href="/">หน้าแรก</Button>
-          <Button variant="outline-primary" href="/ocr">OCR</Button>
-          <Button variant="outline-primary" href="/user">ผู้ใช้งาน</Button>
-          <Button variant="outline-primary" href="/alerts">แจ้งเตือน</Button>
-          <Button variant="outline-primary" href="/permissions">Role Permission</Button>
-          <Button variant="outline-primary" href="/reconcile">Reconcile</Button>
-          <Button variant="outline-dark">Dark Mode</Button>
-          <Button variant="outline-primary" href="/finance">Finance</Button>
-          <Button variant="outline-danger" href="/logout">ออกจากระบบ</Button>
-        </div>
-      </Modal.Body>
-    </Modal>
-  );
-};
 
 const BankPanel = ({ title, bankType }) => {
   const [open, setOpen] = useState(false);
@@ -37,12 +13,7 @@ const BankPanel = ({ title, bankType }) => {
   const token = localStorage.getItem('token');
 
   const handleFileChange = (e) => {
-    const selectedFile = e.target.files[0];
-    if (selectedFile) {
-      setFile(selectedFile);
-    } else {
-      setFile(null);
-    }
+    setFile(e.target.files[0] || null);
   };
 
   const handleUpload = async () => {
@@ -56,7 +27,7 @@ const BankPanel = ({ title, bankType }) => {
     formData.append('file', file);
 
     try {
-      await axios.post(`${process.env.REACT_APP_API_URL}/api/upload/${bankType}`, formData, {
+      await axios.post(`http://192.168.0.126:3000/api/upload/${bankType}`, formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
           Authorization: `Bearer ${token}`,
@@ -111,20 +82,18 @@ const BankPanel = ({ title, bankType }) => {
 
       <Collapse in={open}>
         <div id={`collapse-${bankType}`} className="p-3 bg-light rounded">
-          <div className="mb-3">
-            <Form.Label>📁 Drop file here</Form.Label>
-            <Form.Control type="file" accept="image/*" onChange={handleFileChange} />
-            <div className="d-flex gap-2 flex-wrap mt-2">
-              <Button variant="warning" onClick={handleUpload} disabled={uploading}>
-                {uploading ? <Spinner animation="border" size="sm" /> : 'Upload'}
-              </Button>
-              <Button variant="outline-success" onClick={handleExportToExcel}>
-                📤 Export File to Excel
-              </Button>
-              <Button variant="outline-secondary" onClick={handleHistory}>
-                📚 Data History
-              </Button>
-            </div>
+          <Form.Label>📁 Drop file here</Form.Label>
+          <Form.Control type="file" accept="image/*" onChange={handleFileChange} />
+          <div className="d-flex gap-2 flex-wrap mt-2">
+            <Button variant="warning" onClick={handleUpload} disabled={uploading}>
+              {uploading ? <Spinner animation="border" size="sm" /> : 'Upload'}
+            </Button>
+            <Button variant="outline-success" onClick={handleExportToExcel}>
+              📤 Export File to Excel
+            </Button>
+            <Button variant="outline-secondary" onClick={handleHistory}>
+              📚 Data History
+            </Button>
           </div>
         </div>
       </Collapse>
@@ -133,25 +102,12 @@ const BankPanel = ({ title, bankType }) => {
 };
 
 export default function BankStatement() {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-
   return (
-    <div className="container py-4 position-relative">
-      {/* Hamburger Button (top right) */}
-      <Button
-        variant="light"
-        className="position-absolute top-0 end-0 mt-3 me-3"
-        onClick={() => setSidebarOpen(true)}
-      >
-        <FaBars size={20} />
-      </Button>
-
+    <div className="container py-4">
+      <Sidebar />
       <h2 className="mb-4">📄 Bank Statement</h2>
       <BankPanel title="KBank Progress" bankType="kbank" />
       <BankPanel title="BBL Bank Progress" bankType="bbl" />
-
-      {/* Sidebar Modal */}
-      <SidebarMenu show={sidebarOpen} onClose={() => setSidebarOpen(false)} />
     </div>
   );
 }
