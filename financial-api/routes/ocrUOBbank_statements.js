@@ -325,7 +325,7 @@ router.get('/excel/:id/export', async (req, res) => {
       { header: 'Deposit (+)', key: 'deposit', width: 15 },
       { header: 'Balance', key: 'balance', width: 15 },
       {},
-      { header: 'Differences in Balance', key: 'calculated_balance', width: 20 }
+      { header: 'Differences in Balance', key: 'differences', width: 20 }
     ];
 
     allTransactions.forEach((txn, index) => {
@@ -382,7 +382,7 @@ router.get('/excel/export-all', async (req, res) => {
         continue; // Skip this row
       }
 
-      let baseName = `${path.parse(row.filename).name}`.slice(0, 100); // Excel sheet name limit
+      let baseName = `${path.parse(row.filename).name}`.replace(/[\\/?*[\]]/g, '').slice(0, 25); // max 25 safe characters
       let sheetName = baseName;
 
 
@@ -404,9 +404,36 @@ router.get('/excel/export-all', async (req, res) => {
         { header: 'Withdrawal (-)', key: 'withdrawal', width: 15 },
         { header: 'Deposit (+)', key: 'deposit', width: 15 },
         { header: 'Balance', key: 'balance', width: 15 },
+        {},
+        {},
+        {},
+        { header: 'Differences in Balance', key: 'differences', width: 20 }
       ];
 
-      transactions.forEach(txn => worksheet.addRow(txn));
+      transactions.forEach((txn, index) => {
+        const withdrawal = parseFloat((txn.withdrawal || '0').toString().replace(/,/g, '')) || 0;
+        const deposit = parseFloat((txn.deposit || '0').toString().replace(/,/g, '')) || 0;
+        const balance = parseFloat((txn.balance || '0').toString().replace(/,/g, '')) || 0;
+
+        const cleanTxn = {
+          ...txn,
+          withdrawal,
+          deposit,
+          balance
+        };
+        const row = worksheet.addRow(cleanTxn);
+        const currentRow = row.number + 3;
+
+        // Apply formula only if not the first row
+        if (index > 0) {
+          row.getCell(9).value = {
+            formula: `=IF(OR(C${currentRow}="", D${currentRow}="", E${currentRow}="", E${currentRow - 1}=""), "", (E${currentRow - 1} + D${currentRow} - C${currentRow}) - E${currentRow})`,
+            result: null
+          };
+        } else {
+          row.getCell(9).value = '';
+        }
+      });
 
       // Optional: Add metadata on top
       worksheet.insertRow(1, [`Filename: ${row.filename}`]);
