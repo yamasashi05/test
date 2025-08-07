@@ -9,7 +9,18 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
     const fmtDate = d => d ? new Date(d).toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) : "-";
 
     console.log("company:", company)
-    const fillEmpty = (minRows = 10) => Array.from({ length: Math.max(0, minRows - items.length) });
+    // จำกัดรายการสูงสุด 10 รายการ 
+    const baseMaxRows = 10;
+    const remarkCount = items.filter(item => !!item.remark).length;
+    // ทุกๆ 4 รายการที่มีคำอธิบายยาวเกิน 2 บรรทัด จะลดจำนวนรายการสูงสุดลง 1
+    const longDescCount = items.filter(item => {
+        if (!item.description) return false;
+        const lines = item.description.split('\n').length;
+        return lines > 2 || item.description.length > 40;
+    }).length;
+    const longDescPenalty = Math.floor(longDescCount / 4);
+    const maxRows = Math.max(0, baseMaxRows - remarkCount - longDescPenalty);
+    const limitedItems = items.slice(0, maxRows);
 
     return (
         <div className="idoc-a4-paper">
@@ -17,7 +28,10 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
             <div className="idoc-row idoc-header">
                 <div className="idoc-row-logo-company">
                     <img src={logo} alt="Logo" className="idoc-logo-big" />
-                    <div className="idoc-company">{company.name_en}</div>
+                    <div className="idoc-company"style={{
+                        maxWidth: 300,
+                        zIndex: 2,
+                    }}>{company.name_en}</div>
                 </div>
 
                 <div className="idoc-col-right">
@@ -41,7 +55,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                 </div>
 
             </div>
-            <div className="idoc-row-company">
+            <div className="idoc-row-company" style={{ marginTop: -50}}>
                 <div>
                     <div className="idoc-company-th">{company.company_name}</div>
                     <div className="idoc-address">{company.address}</div>
@@ -114,7 +128,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                 </thead>
 
                 <tbody>
-                    {items.map((item, i) => {
+                    {limitedItems.map((item, i) => {
                         const qty = Number(item.quantity) || 0;
                         const price = Number(item.unit_price) || 0;
                         const discount = Number(item.item_discount) || 0;
@@ -145,8 +159,8 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                         <div className="idoc-details">: {item.remark}</div>
                                     )}
                                 </td>
-                                <td className="idoc-text-right">
-                                    {qty.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                <td className="idoc-text-right text-center">
+                                    {Math.floor(qty).toLocaleString(undefined, { maximumFractionDigits: 0 })}
                                 </td>
                                 <td className="idoc-text-right">
                                     {price.toLocaleString(undefined, { minimumFractionDigits: 2 })}
@@ -164,7 +178,8 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                             </tr>
                         );
                     })}
-                    {fillEmpty(10).map((_, i) =>
+                    {/* Fill empty rows if space left */}
+                    {Array.from({ length: maxRows - limitedItems.length - 1 }).map((_, i) => (
                         <tr key={`empty-${i}`}>
                             <td className="text-center align-middle">&nbsp;</td>
                             <td></td>
@@ -175,7 +190,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                             <td></td>
                             <td></td>
                         </tr>
-                    )}
+                    ))}
                 </tbody>
             </table>
 
@@ -252,7 +267,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                         )}
                         {/* Section สำหรับแสดงข้อมูลโอนเงินและ QR code */}
                         {company.bank && (
-                            <div className="idoc-payment">
+                            <div className="idoc-payment" style={{ marginTop: 75 }}>
                                 <div className="idoc-bank-info">
                                     <div><b>ชื่อบัญชี:</b> {company.account_name}</div>
                                     <div><b>ธนาคาร:</b> {company.bank}</div>
@@ -260,7 +275,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                 </div>
 
                                 {company.qr_code && quotation.total > 0 && (
-                                    <div className="idoc-bank-qr">
+                                    <div className="idoc-bank-qr" style={{marginTop: -10}}>
                                         <PromptPayQR
                                             account={company.qr_code}
                                             amount={quotation.total}
