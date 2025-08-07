@@ -267,7 +267,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                         )}
                         {/* Section สำหรับแสดงข้อมูลโอนเงินและ QR code */}
                         {company.bank && (
-                            <div className="idoc-payment">
+                            <div className="idoc-payment" style={{ marginTop: 75 }}>
                                 <div className="idoc-bank-info">
                                     <div><b>ชื่อบัญชี:</b> {company.account_name}</div>
                                     <div><b>ธนาคาร:</b> {company.bank}</div>
