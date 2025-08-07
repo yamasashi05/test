@@ -436,7 +436,7 @@ router.get('/:id', authenticateToken, async (req, res) => {
     );
 
 
-    console.log('📄 GET quotation:', quotation);
+    // console.log('📄 GET quotation:', quotation);
 
     if (!quotation) {
       return res.status(404).json({ error: 'ไม่พบใบเสนอราคา' });

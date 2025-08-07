@@ -190,6 +190,7 @@ app.use('/api/merge', mergeRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/compare', compareRoute);
 app.use('/api/template', ocrexports);
+app.use('/api/sales-tasks', require('./routes/salesTasks'));
 
 // app.use('/downloads', express.static(path.join(__dirname, 'downloads')));
 
@@ -202,7 +203,9 @@ io.on('connection', (socket) => {
     // console.log('❌ Client disconnected:', socket.id);
   });
 });
-
+app.use((req, res, next) => {
+  res.status(404).json({ error: 'Not Found' });
+});
 // ✅ ใช้ server.listen แทน app.listen
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {

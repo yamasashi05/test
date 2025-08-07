@@ -1,11 +1,10 @@
 const express = require('express');
 const router = express.Router();
-const db = require('../db'); // เชื่อม MySQL
+const db = require('../db');
+const authenticateToken = require('../middleware/authenticateToken');
 
 // ===== TEAMS CRUD =====
-
-// ✅ GET /api/teams → ดึงทีมทั้งหมด
-router.get('/', async (req, res) => {
+router.get('/', authenticateToken, async (req, res) => {
   try {
     const [teams] = await db.promise().query('SELECT * FROM teams');
     res.json(teams);
@@ -14,22 +13,24 @@ router.get('/', async (req, res) => {
   }
 });
 
-// ✅ POST /api/teams → สร้างทีมใหม่ (และเพิ่มสมาชิกถ้ามี)
-router.post('/', async (req, res) => {
-  const { team_name, code_prefix, member_ids } = req.body;
+// สร้างทีมใหม่ (+member พร้อม role)
+router.post('/', authenticateToken, async (req, res) => {
+  const { team_name, code_prefix, members } = req.body; // [{user_id, role}]
   try {
     const [result] = await db.promise().query(
-      'INSERT INTO teams (team_name, code_prefix) VALUES (?, ?)',
-      [team_name, code_prefix]
+      'INSERT INTO teams (team_name, code_prefix) VALUES (?, ?)', [team_name, code_prefix]
     );
     const teamId = result.insertId;
 
-    // เพิ่มสมาชิกทีมใน teams_users (many-to-many)
-    if (Array.isArray(member_ids) && member_ids.length > 0) {
-      const values = member_ids.map(userId => [teamId, userId]);
+    if (Array.isArray(members) && members.length > 0) {
+      // Validate: มีหัวหน้าทีมคนเดียว
+      const headCount = members.filter(m => m.role === 'head').length;
+      if (headCount > 1)
+        return res.status(400).json({ error: 'แต่ละทีมมีหัวหน้าได้คนเดียว' });
+
+      const values = members.map(m => [teamId, m.user_id, m.role || 'member']);
       await db.promise().query(
-        'INSERT IGNORE INTO teams_users (team_id, user_id) VALUES ?',
-        [values]
+        'INSERT IGNORE INTO teams_users (team_id, user_id, role) VALUES ?', [values]
       );
     }
 
@@ -39,37 +40,33 @@ router.post('/', async (req, res) => {
   }
 });
 
-// ✅ PUT /api/teams/:id → แก้ไขทีม + อัปเดตสมาชิก
-router.put('/:id', async (req, res) => {
+// แก้ไขทีม + อัปเดตสมาชิก + role
+router.put('/:id', authenticateToken, async (req, res) => {
   const teamId = req.params.id;
-  const { team_name, code_prefix, member_ids } = req.body;
-
+  const { team_name, code_prefix, members } = req.body; // [{user_id, role}]
   try {
     await db.promise().query(
       'UPDATE teams SET team_name = ?, code_prefix = ? WHERE id = ?',
       [team_name, code_prefix, teamId]
     );
-
-    // --- ลบสมาชิกเดิมทั้งหมดของทีมนี้ออกก่อน
     await db.promise().query('DELETE FROM teams_users WHERE team_id = ?', [teamId]);
+    if (Array.isArray(members) && members.length > 0) {
+      const headCount = members.filter(m => m.role === 'head').length;
+      if (headCount > 1)
+        return res.status(400).json({ error: 'แต่ละทีมมีหัวหน้าได้คนเดียว' });
 
-    // --- ใส่สมาชิกใหม่ลง teams_users
-    if (Array.isArray(member_ids) && member_ids.length > 0) {
-      const values = member_ids.map(userId => [teamId, userId]);
+      const values = members.map(m => [teamId, m.user_id, m.role || 'member']);
       await db.promise().query(
-        'INSERT IGNORE INTO teams_users (team_id, user_id) VALUES ?',
-        [values]
+        'INSERT IGNORE INTO teams_users (team_id, user_id, role) VALUES ?', [values]
       );
     }
-
     res.json({ message: 'อัปเดตทีมเรียบร้อย' });
   } catch (err) {
     res.status(500).json({ error: 'อัปเดตทีมล้มเหลว' });
   }
 });
 
-// ✅ DELETE /api/teams/:id → ลบทีม (และลบสมาชิกใน teams_users ด้วย)
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', authenticateToken, async (req, res) => {
   const teamId = req.params.id;
   try {
     await db.promise().query('DELETE FROM teams_users WHERE team_id = ?', [teamId]);
@@ -80,78 +77,65 @@ router.delete('/:id', async (req, res) => {
   }
 });
 
-// ===== TEAMS_USERS (สมาชิกในทีม) =====
+// ===== TEAM MEMBER MANAGEMENT =====
 
-// 🔹 ดึงสมาชิกทุกทีม (join users, teams) — role admin/head
-router.get('/members/all', async (req, res) => {
-  // ต้องมี middleware auth ตรวจสอบ req.user ก่อนใช้งานจริง
-  const user = req.user || { role: 'admin' }; // mock ถ้ายังไม่มี auth
-
+// เพิ่มสมาชิก (ระบุ role, promote/demote)
+router.post('/members', authenticateToken, async (req, res) => {
+  const { team_id, user_id, role } = req.body;
   try {
-    let rows;
-    if (user.role === 'admin') {
-      // admin เห็นทุกทีม
-      [rows] = await db.promise().query(`
-        SELECT tu.*, u.username, u.role, t.team_name
-        FROM teams_users tu
-        JOIN users u ON tu.user_id = u.id
-        JOIN teams t ON tu.team_id = t.id
-      `);
-    } else if (user.role === 'head') {
-      // head เห็นทีมตัวเอง
-      const [headTeam] = await db.promise().query(
-        `SELECT team_id FROM teams_users WHERE user_id = ?`, [user.id]
+    if (role === 'head') {
+      // ตรวจว่ามีหัวหน้าอยู่แล้วหรือไม่
+      const [[existingHead]] = await db.promise().query(
+        'SELECT * FROM teams_users WHERE team_id = ? AND role = "head"', [team_id]
       );
-      const teamIds = headTeam.map(row => row.team_id);
-      if (teamIds.length === 0) return res.json([]);
-      [rows] = await db.promise().query(`
-        SELECT tu.*, u.username, u.role, t.team_name
-        FROM teams_users tu
-        JOIN users u ON tu.user_id = u.id
-        JOIN teams t ON tu.team_id = t.id
-        WHERE tu.team_id IN (?)
-      `, [teamIds]);
-    } else {
-      return res.status(403).json({ error: 'คุณไม่มีสิทธิ์เข้าถึงข้อมูลทีม' });
+      if (existingHead)
+        return res.status(400).json({ error: 'ทีมนี้มีหัวหน้าแล้ว' });
     }
-    res.json(rows);
-  } catch (err) {
-    res.status(500).json({ error: 'โหลดข้อมูลล้มเหลว' });
-  }
-});
-
-// 🔹 เพิ่มสมาชิกในทีม (Add user to team)
-router.post('/members', async (req, res) => {
-  const { team_id, user_id } = req.body;
-  try {
     await db.promise().query(
-      `INSERT IGNORE INTO teams_users (team_id, user_id) VALUES (?, ?)`, [team_id, user_id]
+      `INSERT INTO teams_users (team_id, user_id, role)
+        VALUES (?, ?, ?)
+        ON DUPLICATE KEY UPDATE role = VALUES(role)`,
+      [team_id, user_id, role || 'member']
     );
     res.json({ success: true });
   } catch {
-    res.status(500).json({ error: 'เพิ่มสมาชิกไม่สำเร็จ' });
+    res.status(500).json({ error: 'เพิ่ม/อัปเดตสมาชิกไม่สำเร็จ' });
   }
 });
 
-// 🔹 ลบสมาชิกทีม (Remove user from team)
-router.delete('/members', async (req, res) => {
-  const { team_id, user_id } = req.body;
+// เปลี่ยน role ของสมาชิกในทีม
+router.put('/members', authenticateToken, async (req, res) => {
+  const { team_id, user_id, role } = req.body;
   try {
+    if (role === 'head') {
+      const [[existingHead]] = await db.promise().query(
+        'SELECT * FROM teams_users WHERE team_id = ? AND role = "head"', [team_id]
+      );
+      if (existingHead && existingHead.user_id !== user_id)
+        return res.status(400).json({ error: 'ทีมนี้มีหัวหน้าแล้ว' });
+    }
     await db.promise().query(
-      `DELETE FROM teams_users WHERE team_id = ? AND user_id = ?`, [team_id, user_id]
+      'UPDATE teams_users SET role = ? WHERE team_id = ? AND user_id = ?',
+      [role, team_id, user_id]
     );
     res.json({ success: true });
   } catch {
-    res.status(500).json({ error: 'ลบสมาชิกไม่สำเร็จ' });
+    res.status(500).json({ error: 'อัปเดต role ไม่สำเร็จ' });
   }
 });
 
-// ===== ดึงรายชื่อสมาชิกในทีมเดียว =====
-router.get('/:team_id/members', async (req, res) => {
+router.delete('/members', authenticateToken, async (req, res) => {
+  // ทดสอบ: ตอบกลับข้อความเดียวก่อน
+  return res.status(200).json({ message: "🔥 ROUTE /members CALLED!" });
+});
+
+
+// ===== Query รายชื่อ/ทีม/role =====
+router.get('/:team_id/members', authenticateToken, async (req, res) => {
   const { team_id } = req.params;
   try {
     const [rows] = await db.promise().query(`
-      SELECT u.id, u.username, u.role
+      SELECT u.id, u.username, tu.role
       FROM teams_users tu
       JOIN users u ON tu.user_id = u.id
       WHERE tu.team_id = ?
@@ -162,12 +146,11 @@ router.get('/:team_id/members', async (req, res) => {
   }
 });
 
-// ===== ดึงทีมทั้งหมดที่ user อยู่ =====
-router.get('/user/:user_id', async (req, res) => {
+router.get('/user/:user_id', authenticateToken, async (req, res) => {
   const { user_id } = req.params;
   try {
     const [rows] = await db.promise().query(`
-      SELECT t.id, t.team_name, t.code_prefix
+      SELECT t.id, t.team_name, t.code_prefix, tu.role
       FROM teams_users tu
       JOIN teams t ON tu.team_id = t.id
       WHERE tu.user_id = ?
@@ -175,6 +158,25 @@ router.get('/user/:user_id', async (req, res) => {
     res.json(rows);
   } catch {
     res.status(500).json({ error: 'โหลดทีมของผู้ใช้ล้มเหลว' });
+  }
+});
+
+router.get('/my', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    // join teams_users กับ teams เอาทีมทั้งหมดที่ user อยู่
+    const [rows] = await db.promise().query(`
+      SELECT t.id as team_id, t.team_name
+      FROM teams_users tu
+      JOIN teams t ON tu.team_id = t.id
+      WHERE tu.user_id = ?
+    `, [userId]);
+
+    res.json(rows);
+  } catch (err) {
+    console.error('❌ /api/teams/my error', err);
+    res.status(500).json({ error: 'โหลดทีมของคุณล้มเหลว' });
   }
 });
 

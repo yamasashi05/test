@@ -22,6 +22,7 @@ function NavbarWithSidebar() {
     const location = useLocation();
     const currentPath = location.pathname;
     const [collapsedSales, setCollapsedSales] = useState(true);
+    const [currentTeamId, setCurrentTeamId] = useState(null);
 
     // ดึงข้อมูลผู้ใช้
     useEffect(() => {
@@ -155,6 +156,17 @@ function NavbarWithSidebar() {
                                     <i className="bi bi-house-door" /> หน้าหลัก
                                 </Link>
                             </Nav.Item>
+                            <Nav.Item>
+                                <Link
+                                    to="/teams/dashboardt"
+                                    className={`nav-link ${currentPath === '/teams/dashboardt' ? 'active fw-bold text-primary' : ''}`}
+                                >
+                                    <i className="bi bi-diagram-3" /> หน้าหลักทีม
+                                </Link>
+                            </Nav.Item>
+
+
+
                             <Nav.Item>
                                 <Link
                                     to="/logsviewer"

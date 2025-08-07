@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Container, Card, Row, Col, Button, Modal, Form } from 'react-bootstrap';
+import { Container, Card, Row, Col, Button, Modal, Form, Badge } from 'react-bootstrap';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import CRUDSMECompany from './CRUDSMECompany';
@@ -16,9 +16,11 @@ function DashboardTeamManager() {
   const [editingTeam, setEditingTeam] = useState(null);
   const [teamData, setTeamData] = useState({ team_name: '', code_prefix: '' });
 
+  // เพิ่ม state สำหรับการเลือก role
   const [showAddUserModal, setShowAddUserModal] = useState(false);
   const [selectedTeam, setSelectedTeam] = useState(null);
   const [selectedUserId, setSelectedUserId] = useState('');
+  const [selectedRole, setSelectedRole] = useState('member'); // default เป็น member
 
   const token = localStorage.getItem('token');
   const headers = { Authorization: `Bearer ${token}` };
@@ -29,7 +31,6 @@ function DashboardTeamManager() {
   }, []);
 
   useEffect(() => {
-    // โหลดสมาชิกทีมแต่ละทีม
     teams.forEach(team => {
       fetchTeamMembers(team.id);
     });
@@ -46,7 +47,6 @@ function DashboardTeamManager() {
 
   const fetchAllUsers = async () => {
     try {
-      // ดึง user ทุกคน (ที่ไม่จำเป็นต้องอยู่ในทีม)
       const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/usersdashboard`, { headers });
       setAllUsers(res.data || []);
     } catch {
@@ -58,9 +58,7 @@ function DashboardTeamManager() {
     try {
       const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/teams/${teamId}/members`, { headers });
       setTeamMembers(prev => ({ ...prev, [teamId]: res.data || [] }));
-    } catch {
-      // เงียบไว้เพื่อไม่ให้ alert ซ้อน
-    }
+    } catch {}
   };
 
   const handleSave = async () => {
@@ -105,6 +103,54 @@ function DashboardTeamManager() {
     }
   };
 
+  const handleChangeRole = async (teamId, userId, currentRole) => {
+    // ถ้าจะ promote เป็น head ให้ confirm
+    const newRole = currentRole === 'head' ? 'member' : 'head';
+    let confirm = { isConfirmed: true };
+    if (newRole === 'head') {
+      confirm = await Swal.fire({
+        title: 'ยืนยัน',
+        text: 'ต้องการแต่งตั้งสมาชิกนี้เป็นหัวหน้าทีมหรือไม่? (หัวหน้าทีมมีได้คนเดียว)',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'แต่งตั้ง',
+        cancelButtonText: 'ยกเลิก'
+      });
+    }
+    if (confirm.isConfirmed) {
+      try {
+        await axios.put(`${process.env.REACT_APP_API_URL}/api/teams/members`, {
+          team_id: teamId,
+          user_id: userId,
+          role: newRole
+        }, { headers });
+        Swal.fire('สำเร็จ', 'เปลี่ยนบทบาทสมาชิกเรียบร้อย', 'success');
+        fetchTeamMembers(teamId);
+      } catch (err) {
+        Swal.fire('ผิดพลาด', err.response?.data?.error || 'เปลี่ยนบทบาทไม่สำเร็จ', 'error');
+      }
+    }
+  };
+
+  // เพิ่มผู้ใช้ใหม่ + role (เลือกหัวหน้า/สมาชิก)
+  const handleAddMember = async () => {
+    try {
+      await axios.post(`${process.env.REACT_APP_API_URL}/api/teams/members`, {
+        team_id: selectedTeam.id,
+        user_id: selectedUserId,
+        role: selectedRole
+      }, { headers });
+      Swal.fire('สำเร็จ', 'เพิ่มลูกทีมเรียบร้อย', 'success');
+      setShowAddUserModal(false);
+      setSelectedUserId('');
+      setSelectedRole('member');
+      setSelectedTeam(null);
+      fetchTeamMembers(selectedTeam.id);
+    } catch (err) {
+      Swal.fire('ผิดพลาด', err.response?.data?.error || 'เพิ่มลูกทีมไม่สำเร็จ', 'error');
+    }
+  };
+
   const handleDelete = async (teamId) => {
     const confirm = await Swal.fire({
       title: 'ยืนยันการลบ',
@@ -126,7 +172,6 @@ function DashboardTeamManager() {
     }
   };
 
-  // ค้นหา user ที่ "ยังไม่ได้อยู่ในทีมนี้"
   const usersNotInTeam = (teamId) => {
     const teamUserIds = (teamMembers[teamId] || []).map(u => u.id);
     return allUsers.filter(u => !teamUserIds.includes(u.id));
@@ -156,32 +201,47 @@ function DashboardTeamManager() {
                 <Card.Body>
                   <Card.Title>{team.team_name}</Card.Title>
                   <p className="text-muted">รหัส: {team.code_prefix}</p>
-
                   <Card.Text>
                     👥 สมาชิก: {(teamMembers[team.id] || []).length} คน
                   </Card.Text>
-
                   <ul className="list-group mb-3">
                     {(teamMembers[team.id] || []).map(member => (
                       <li key={member.id} className="list-group-item d-flex justify-content-between align-items-center">
-                        {member.username}
-                        <Button
-                          variant="outline-danger"
-                          size="sm"
-                          onClick={() => handleRemoveMember(team.id, member.id)}
-                        >
-                          ❌
-                        </Button>
+                        <span>
+                          {member.username}
+                          {' '}
+                          <Badge bg={member.role === 'head' ? 'primary' : 'secondary'}>
+                            {member.role === 'head' ? 'หัวหน้า' : 'สมาชิก'}
+                          </Badge>
+                        </span>
+                        <span>
+                          <Button
+                            variant={member.role === 'head' ? "outline-warning" : "outline-primary"}
+                            size="sm"
+                            className="me-1"
+                            onClick={() => handleChangeRole(team.id, member.id, member.role)}
+                          >
+                            {member.role === 'head' ? 'เปลี่ยนเป็นสมาชิก' : 'ตั้งหัวหน้า'}
+                          </Button>
+                          <Button
+                            variant="outline-danger"
+                            size="sm"
+                            onClick={() => handleRemoveMember(team.id, member.id)}
+                          >
+                            ❌
+                          </Button>
+                        </span>
                       </li>
                     ))}
                   </ul>
-
                   <Button
                     variant="outline-success"
                     size="sm"
                     onClick={() => {
                       setSelectedTeam(team);
                       setShowAddUserModal(true);
+                      setSelectedUserId('');
+                      setSelectedRole('member');
                     }}
                   >
                     ➕ เพิ่มลูกทีม
@@ -250,11 +310,18 @@ function DashboardTeamManager() {
           <Modal.Body>
             <Form.Group>
               <Form.Label>เลือกผู้ใช้</Form.Label>
-              <Form.Select value={selectedUserId} onChange={(e) => setSelectedUserId(e.target.value)}>
+              <Form.Select value={selectedUserId} onChange={e => setSelectedUserId(e.target.value)}>
                 <option value="">-- เลือกผู้ใช้ --</option>
                 {selectedTeam && usersNotInTeam(selectedTeam.id).map(user => (
                   <option key={user.id} value={user.id}>{user.username}</option>
                 ))}
+              </Form.Select>
+            </Form.Group>
+            <Form.Group className="mt-3">
+              <Form.Label>บทบาทในทีม</Form.Label>
+              <Form.Select value={selectedRole} onChange={e => setSelectedRole(e.target.value)}>
+                <option value="member">สมาชิก</option>
+                <option value="head">หัวหน้าทีม</option>
               </Form.Select>
             </Form.Group>
           </Modal.Body>
@@ -263,21 +330,7 @@ function DashboardTeamManager() {
             <Button
               variant="primary"
               disabled={!selectedUserId}
-              onClick={async () => {
-                try {
-                  await axios.post(`${process.env.REACT_APP_API_URL}/api/teams/members`, {
-                    team_id: selectedTeam.id,
-                    user_id: selectedUserId
-                  }, { headers });
-                  Swal.fire('สำเร็จ', 'เพิ่มลูกทีมเรียบร้อย', 'success');
-                  setShowAddUserModal(false);
-                  setSelectedUserId('');
-                  setSelectedTeam(null);
-                  fetchTeamMembers(selectedTeam.id);
-                } catch {
-                  Swal.fire('ผิดพลาด', 'เพิ่มลูกทีมไม่สำเร็จ', 'error');
-                }
-              }}
+              onClick={handleAddMember}
             >
               บันทึก
             </Button>
