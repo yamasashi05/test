@@ -114,13 +114,14 @@ async function askOpenAI(rawText, base64Image) {
         - Deposit (+) (amount as string, empty if not present)
         - Balance (amount as string)
         - Via (e.g. "mPhone", "ATM เตอะลัยค เกษตร-นวมิ", or "iBank", etc.)
-        - Remark (leave blank if none)
+        - Remark (as in Details)
 
         ### Rules:
         - Fix common OCR mistakes such as:
         - "mpone", "mpone" → "mPhone"
         - "lBank" → "iBank"
         - Replace “O” mistakenly used for “0” in numbers
+        - Always check for Beginning Balance and ensure it matches the first transaction
         - Check for mistaken numbers exactly like "2" vs "3", "6" vs "8".
         - Check the exact amount of rows and columns in the table and ensure they parse correctly
         - Fix misplaced dots or commas in numbers
@@ -140,13 +141,13 @@ async function askOpenAI(rawText, base64Image) {
             "jsondata": [
             {
                 "transaction_date": "27/12/2018",
-                "Particulars": "TRANSFER",
-                "Chq.No.": "",
-                "Withdrawal (-)": "7,650.00",
-                "Deposit (+)": "1,055.00",
-                "Balance": "230,202.74",
-                "Via": "mPhone" or ATM เตอะวยล์ค เกษตร-นวมิ or ATM กระบี",
-                "Remark": ""
+                "particulars": "TRANSFER",
+                "chq_no": "",
+                "withdrawal": "7,650.00",
+                "deposit": "1,055.00",
+                "balance": "230,202.74",
+                "via": "mPhone" or ATM เตอะวยล์ค เกษตร-นวมิ or ATM กระบี",
+                "remark": ""
             },
             ...
       ]
@@ -215,9 +216,9 @@ router.post('/', upload.array('files',10), async (req, res) => {
         const jsonData = await askOpenAI(rawText, base64Image);
           
         allData.push({
-        filename: file.originalname,
-        timestamp: getLocalTimestamp(),
-            jsondata: JSON.stringify(jsonData)
+          filename: file.originalname,
+          timestamp: getLocalTimestamp(),
+          jsondata: JSON.stringify(jsonData)
           });
       
         
@@ -300,7 +301,6 @@ router.get('/excel/:id/export', async (req, res) => {
     }
 
     const row = rows[0];
-    const jsonData = JSON.parse(row.jsondata);
     let transactions;
 
     try {
@@ -314,8 +314,14 @@ router.get('/excel/:id/export', async (req, res) => {
     const allTransactions = transactions.map(txn => ({
       filename: row.filename,
       timestamp: row.timestamp,
-      ...txn
+      ...txn,
+      // Safe conversion to number for Excel (remove commas, fallback to 0)
+      withdrawal: txn.withdrawal ? Number(txn.withdrawal.toString().replace(/,/g, '')) : 0,
+      deposit: txn.deposit ? Number(txn.deposit.toString().replace(/,/g, '')) : 0,
+      balance: txn.balance ? Number(txn.balance.toString().replace(/,/g, '')) : 0
     }));
+
+
 
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('BBL Bank Statement');
@@ -324,16 +330,32 @@ router.get('/excel/:id/export', async (req, res) => {
       { header: 'Filename', key: 'filename', width: 25 },
       { header: 'Timestamp', key: 'timestamp', width: 20 },
       { header: 'Transaction Date', key: 'transaction_date', width: 15 },
-      { header: 'Particulars', key: 'Particulars', width: 20 },
-      { header: 'Chq.No.', key: 'Chq.No.', width: 10 },
-      { header: 'Withdrawal (-)', key: 'Withdrawal (-)', width: 15 },
-      { header: 'Deposit (+)', key: 'Deposit (+)', width: 15 },
-      { header: 'Balance', key: 'Balance', width: 15 },
-      { header: 'Via', key: 'Via', width: 25 },
-      { header: 'Remark', key: 'Remark', width: 30 }
+      { header: 'Particulars', key: 'particulars', width: 20 },
+      { header: 'Chq.No.', key: 'chq_no', width: 10 },
+      { header: 'Withdrawal (-)', key: 'withdrawal', width: 15 },
+      { header: 'Deposit (+)', key: 'deposit', width: 15 },
+      { header: 'Balance', key: 'balance', width: 15 },
+      { header: 'Via', key: 'via', width: 25 },
+      { header: 'Remark', key: 'remark', width: 30 },
+      {},
+      { header: 'Differences in Balance', key: 'calculated_balance', width: 20 }
     ];
 
-    allTransactions.forEach(txn => worksheet.addRow(txn));
+    
+    allTransactions.forEach((txn, index) => {
+      const row = worksheet.addRow(txn);
+      const currentRow = row.number;
+
+      // Apply formula only if not the first row
+      if (index > 0) {
+        row.getCell(12).value = {
+          formula: `=IF(OR(F${currentRow}="", G${currentRow}="", H${currentRow}="", H${currentRow - 1}=""), "", (H${currentRow - 1} + G${currentRow} - F${currentRow}) - H${currentRow})`,
+          result: null
+        };
+      } else {
+        row.getCell(12).value = '';
+      }
+    });
     const outputFilename = `bblbank_statement_id${id}_${Date.now()}.xlsx`;
     const outputPath = path.join(__dirname, '..', 'exports', outputFilename);
 
@@ -360,43 +382,54 @@ router.get('/excel/export-all', async (req, res) => {
       return res.status(404).json({ error: 'ไม่พบข้อมูลในฐานข้อมูล' });
     }
 
-    const allTransactions = [];
+    const workbook = new ExcelJS.Workbook();
+    const usedSheetNames = new Map(); // Track used names to avoid duplicates
 
     for (const row of rows) {
+      let transactions;
       try {
-        const transactions = typeof row.jsondata === 'string'
+        transactions = typeof row.jsondata === 'string'
           ? JSON.parse(row.jsondata)
           : row.jsondata;
-
-        const merged = transactions.map(txn => ({
-          filename: row.filename,
-          timestamp: row.timestamp,
-          ...txn
-        }));
-
-        allTransactions.push(...merged);
       } catch (err) {
         console.warn(`❌ แปลง JSON ไม่สำเร็จสำหรับไฟล์ ${row.filename}`);
+        continue; // Skip this row
       }
+
+      let baseName = `${path.parse(row.filename).name}`.slice(0, 100); // Excel sheet name limit
+      let sheetName = baseName;
+
+
+      // Handle duplicate names
+      if (usedSheetNames.has(baseName)) {
+        const count = usedSheetNames.get(baseName) + 1;
+        usedSheetNames.set(baseName, count);
+        sheetName = `${baseName}_${count}`;
+      } else {
+        usedSheetNames.set(baseName, 0);
+      }
+
+
+      const worksheet = workbook.addWorksheet(sheetName);
+
+      worksheet.columns = [
+        { header: 'Transaction Date', key: 'transaction_date', width: 15 },
+        { header: 'Particulars', key: 'particulars', width: 20 },
+        { header: 'Chq.No.', key: 'chq_no', width: 10 },
+        { header: 'Withdrawal (-)', key: 'withdrawal', width: 15 },
+        { header: 'Deposit (+)', key: 'deposit', width: 15 },
+        { header: 'Balance', key: 'balance', width: 15 },
+        { header: 'Via', key: 'via', width: 25 },
+        { header: 'Remark', key: 'remark', width: 30 }
+      ];
+
+      transactions.forEach(txn => worksheet.addRow(txn));
+
+      // Optional: Add metadata on top
+      worksheet.insertRow(1, [`Filename: ${row.filename}`]);
+      worksheet.insertRow(2, [`Timestamp: ${row.timestamp}`]);
+      worksheet.insertRow(3, []); // Empty row
     }
-
-    const workbook = new ExcelJS.Workbook();
-    const worksheet = workbook.addWorksheet('All BBL Statements');
-
-    worksheet.columns = [
-      { header: 'Filename', key: 'filename', width: 25 },
-      { header: 'Timestamp', key: 'timestamp', width: 20 },
-      { header: 'Transaction Date', key: 'transaction_date', width: 15 },
-      { header: 'Particulars', key: 'Particulars', width: 20 },
-      { header: 'Chq.No.', key: 'Chq.No.', width: 10 },
-      { header: 'Withdrawal (-)', key: 'Withdrawal (-)', width: 15 },
-      { header: 'Deposit (+)', key: 'Deposit (+)', width: 15 },
-      { header: 'Balance', key: 'Balance', width: 15 },
-      { header: 'Via', key: 'Via', width: 25 },
-      { header: 'Remark', key: 'Remark', width: 30 }
-    ];
-
-    allTransactions.forEach(txn => worksheet.addRow(txn));
 
     const outputFilename = `bblbank_all_statements_${Date.now()}.xlsx`;
     const outputPath = path.join(__dirname, '..', 'exports', outputFilename);
@@ -411,10 +444,9 @@ router.get('/excel/export-all', async (req, res) => {
 
   } catch (err) {
     console.error('❌ Export Excel Error:', err);
-    return res.status(500).json({ error: 'เกิดข้อผิดพลาดในการส่งออก Excel ทั้งหมด' });
+    return res.status(500).json({ error: 'เกิดข้อผิดพลาดในการส่งออก Excel แต่ละแผ่น' });
   }
 });
-
 
 // 📍 Route: GET /api/ocrBBLbank (ดึงข้อมูลทั้งหมดจากฐานข้อมูล)
 router.get('/', async (req, res) => {
