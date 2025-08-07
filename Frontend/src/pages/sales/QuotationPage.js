@@ -409,7 +409,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                 aria-label="no-invoice"
                 style={{ color: "#6c757d", fontWeight: "bold" }}
               >
-                ไม่มีใบแจ้งหนี้:
+                ไม่มี Invoice:
               </span>{" "}
               <span style={{ color: "#dc3545", fontWeight: "bold" }}>
                 {quotationNoCount.invoiceWithout ?? 0}
