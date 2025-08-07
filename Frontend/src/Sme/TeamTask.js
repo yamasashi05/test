@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import {
     Card, Button, Modal, Form, Spinner, Badge, OverlayTrigger, Tooltip, Row, Col, InputGroup
 } from "react-bootstrap";
@@ -7,6 +7,7 @@ import Swal from "sweetalert2";
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
+import { io } from "socket.io-client";
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
@@ -40,6 +41,7 @@ function TaskTeam({ teamId: teamIdProp }) {
     const [filterStatus, setFilterStatus] = useState("");
     const [filterAssignee, setFilterAssignee] = useState("");
     const [filterDue, setFilterDue] = useState("");
+    const socketRef = useRef(null);
 
     const token = localStorage.getItem("token");
     const headers = { Authorization: `Bearer ${token}` };
@@ -59,29 +61,53 @@ function TaskTeam({ teamId: teamIdProp }) {
         return due.diff(today, 'day');
     }
 
+    // === Socket.io Setup ===
+    useEffect(() => {
+        if (!socketRef.current) {
+            socketRef.current = io(process.env.REACT_APP_API_URL, {
+                transports: ['websocket'],
+                auth: { token }
+            });
+        }
+        if (teamId) {
+            socketRef.current.emit("join-team", teamId);
+        }
+        socketRef.current.on("tasks:update", (data) => {
+            if (data.teamId === teamId) reload(true); // <<<< no spinner
+        });
+        return () => {
+            if (teamId && socketRef.current) {
+                socketRef.current.emit("leave-team", teamId);
+            }
+            socketRef.current.off("tasks:update");
+        };
+        // eslint-disable-next-line
+    }, [teamId]);
+
+    // === Load users, tasks ===
     useEffect(() => {
         axios.get(`${process.env.REACT_APP_API_URL}/api/usersdashboard`, { headers })
             .then(res => setUsers(res.data || []))
             .catch(() => setUsers([]));
     }, []);
 
-    useEffect(() => {
-        if (!teamId) return;
-        setLoading(true);
-        axios.get(`${process.env.REACT_APP_API_URL}/api/sales-tasks?team_id=${teamId}`, { headers })
-            .then(res => setTasks(res.data))
-            .catch(() => setTasks([]))
-            .finally(() => setLoading(false));
-    }, [teamId]);
+    useEffect(() => { reload(); }, [teamId]);
 
-    const reload = () => {
+    const reload = async (quiet = false) => {
         if (!teamId) return;
-        setLoading(true);
-        axios.get(`${process.env.REACT_APP_API_URL}/api/sales-tasks?team_id=${teamId}`, { headers })
-            .then(res => setTasks(res.data))
-            .catch(() => setTasks([]))
-            .finally(() => setLoading(false));
+        if (!quiet) setLoading(true);
+        try {
+            const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/sales-tasks?team_id=${teamId}`, { headers });
+            setTasks(res.data);
+        } catch {
+            setTasks([]);
+        } finally {
+            if (!quiet) setLoading(false);
+        }
     };
+
+
+    // ... (code modal/taskForm/CRUD ด้านล่างเหมือนเดิม)
 
     const openModal = (type, task) => {
         setModalType(type);
@@ -117,6 +143,14 @@ function TaskTeam({ teamId: teamIdProp }) {
         } catch { }
     };
 
+    const emitUpdate = () => {
+        // ให้ backend emit 'tasks:update' ทันทีหลัง action (หรือจะ emit ที่นี่ก็ได้ ถ้าทำ socket.io ตรง frontend+backend)
+        if (socketRef.current && teamId) {
+            socketRef.current.emit("tasks:update", { teamId });
+        }
+    };
+
+    // ==== CRUD Task + Checklist (emit update หลัง success) ====
     const handleSaveTask = async () => {
         if (!taskForm.name_task) {
             Swal.fire("กรอกชื่องานก่อน", "", "warning");
@@ -159,11 +193,13 @@ function TaskTeam({ teamId: teamIdProp }) {
                 Swal.fire("สำเร็จ", "อัปเดตงานแล้ว", "success");
             }
             setShowModal(false);
-            reload();
+            // **ไม่ต้อง reload() ตรงนี้**
+            // emitUpdate(); // ไม่จำเป็น ถ้า backend broadcast อยู่แล้ว
         } catch {
             Swal.fire("ผิดพลาด", "บันทึกไม่สำเร็จ", "error");
         }
     };
+
 
     const handleDeleteTask = async (taskId) => {
         const confirm = await Swal.fire({
@@ -176,6 +212,7 @@ function TaskTeam({ teamId: teamIdProp }) {
         if (!confirm.isConfirmed) return;
         try {
             await axios.delete(`${process.env.REACT_APP_API_URL}/api/sales-tasks/${taskId}`, { headers });
+            emitUpdate();
             reload();
         } catch {
             Swal.fire("ผิดพลาด", "ลบงานไม่สำเร็จ", "error");
@@ -194,6 +231,7 @@ function TaskTeam({ teamId: teamIdProp }) {
             setNewChecklist("");
             setShowChecklistModal(false);
             refreshModalChecklist(currentTaskId);
+            emitUpdate();
             reload();
         } catch {
             Swal.fire("ผิดพลาด", "เพิ่ม checklist ไม่สำเร็จ", "error");
@@ -208,6 +246,7 @@ function TaskTeam({ teamId: teamIdProp }) {
                 { headers }
             );
             refreshModalChecklist(taskId);
+            emitUpdate();
             reload();
         } catch {
             Swal.fire("ผิดพลาด", "เปลี่ยนสถานะไม่สำเร็จ", "error");
@@ -221,6 +260,7 @@ function TaskTeam({ teamId: teamIdProp }) {
                 { headers }
             );
             refreshModalChecklist(currentTaskId);
+            emitUpdate();
             reload();
         } catch {
             Swal.fire("ผิดพลาด", "ลบ checklist ไม่สำเร็จ", "error");
@@ -240,6 +280,7 @@ function TaskTeam({ teamId: teamIdProp }) {
                 ))
         );
         refreshModalChecklist(currentTaskId);
+        emitUpdate();
         reload();
     };
 
@@ -257,6 +298,7 @@ function TaskTeam({ teamId: teamIdProp }) {
                 { headers }
             );
             setQuickChecklist(prev => ({ ...prev, [taskId]: "" }));
+            emitUpdate();
             reload();
         } catch {
             Swal.fire("ผิดพลาด", "เพิ่ม checklist ไม่สำเร็จ", "error");
@@ -270,6 +312,7 @@ function TaskTeam({ teamId: teamIdProp }) {
                 `${process.env.REACT_APP_API_URL}/api/sales-tasks/${taskId}/assignees/${userId}`,
                 { headers }
             );
+            emitUpdate();
             reload();
         } catch {
             Swal.fire("ผิดพลาด", "ลบผู้รับงานไม่สำเร็จ", "error");
@@ -304,6 +347,7 @@ function TaskTeam({ teamId: teamIdProp }) {
             { status: newStatus },
             { headers }
         );
+        emitUpdate();
         reload();
     };
 

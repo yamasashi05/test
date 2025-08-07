@@ -12,15 +12,23 @@ dotenv.config();
 
 const app = express();
 const server = http.createServer(app); // ✅ เปลี่ยนจาก app.listen → server.listen
+// ... (code เดิม)
 const io = new Server(server, {
-  cors: {
-    origin: '*', // หรือใส่ origin ของ frontend
-    methods: ['GET', 'POST']
-  }
+  cors: { origin: '*', methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'] }
+});
+app.set('io', io);
+
+// === ให้ Socket.io Join Room ตามทีม ===
+io.on('connection', (socket) => {
+  socket.on('join-team', (teamId) => {
+    if (teamId) socket.join(`team:${teamId}`);
+  });
+  socket.on('leave-team', (teamId) => {
+    if (teamId) socket.leave(`team:${teamId}`);
+  });
+  // ถ้ามี reason เฉพาะ log เพิ่มได้
 });
 
-// 👉 ให้ทุก route สามารถเรียกใช้ io ได้ 
-app.set('io', io);
 
 // Middlewares
 app.use(cors());
