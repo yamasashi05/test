@@ -115,7 +115,7 @@ export default function ReceiptPaper({
   const limitedItems = items.slice(0, maxRows);
 
   return (
-    <div className="rdoc-a4-paper">
+    <div className="rdoc-a4-paper" style={{ position: "relative" }}>
       {/* Header */}
       <div className="rdoc-row rdoc-header">
         <div className="rdoc-row-logo-company">
@@ -388,7 +388,10 @@ export default function ReceiptPaper({
       </div>
 
       {/* การชำระเงิน (Conditions of Payments) */}
-      <div className="rdoc-row-remark rdoc-remark" style={{ marginTop: -15 }}>
+      <div
+        className="rdoc-row-remark rdoc-remark"
+        style={{ position: "absolute", bottom: 130, left: 45, width: "100%", zIndex: 10 }}
+      >
         <b>การชำระเงิน (Conditions of Payments):</b>
         <div
           className="rdoc-payment-methods"
