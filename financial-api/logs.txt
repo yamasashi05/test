@@ -38532,3 +38532,7 @@
 7/8/2568 12:06:03 ::ffff:192.168.0.158 - fighter231456 [admin] "POST /api/sales-tasks/3/assignees" 200 23.761 ms
 7/8/2568 12:06:03 ::ffff:192.168.0.158 - fighter231456 [admin] "POST /api/sales-tasks/3/assignees" 200 20.019 ms
 7/8/2568 12:06:03 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/sales-tasks?team_id=13" 200 70.194 ms
+7/8/2568 13:01:37 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/sme_company" 304 448.069 ms
+7/8/2568 13:01:38 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/me" 304 585.754 ms
+7/8/2568 13:01:38 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/teams/my" 304 578.558 ms
+7/8/2568 13:01:38 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/me" 304 5.164 ms
