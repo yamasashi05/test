@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useNavigate, useParams } from 'react-router-dom';
 import Swal from 'sweetalert2';
-import * as XLSX from 'xlsx';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
 export default function HistoryBank() {
@@ -15,11 +14,28 @@ export default function HistoryBank() {
   const { bankType } = useParams();
   const token = localStorage.getItem('token');
 
+  const getBaseURL = () => {
+    switch (bankType) {
+      case 'kbank':
+        return 'http://192.168.0.126:3000/api/ocrKbank';
+      case 'bbl':
+        return 'http://192.168.0.126:3000/api/ocrBBLbank';
+      case 'uob':
+        return 'http://192.168.0.126:3000/api/ocrUOBbank';
+      case 'krungsri':
+        return 'http://192.168.0.126:3000/api/ocrKrungsri';
+      default:
+        return '';
+    }
+  };
+
   const fetchHistory = async () => {
-    if (!bankType) return;
+    const baseURL = getBaseURL();
+    if (!baseURL) return;
+
     setLoading(true);
     try {
-      const response = await axios.get(`http://192.168.0.126:3000/api/ocrBBLbank/history`, {
+      const response = await axios.get(`${baseURL}/history`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const dataArray = response.data?.data || response.data || [];
@@ -39,33 +55,90 @@ export default function HistoryBank() {
     );
   };
 
-  const handleExport = () => {
-    const selected = results.filter((doc, idx) => {
-      const id = doc._id || doc.id || idx.toString();
-      return selectedDocs.includes(id);
-    });
+  const handleExport = async () => {
+    const baseURL = getBaseURL();
+    if (!baseURL) return;
 
-    if (selected.length === 0) {
+    if (selectedDocs.length === 0) {
       Swal.fire('No files selected for export.', '', 'warning');
       return;
     }
 
-    const exportData = selected.map((doc, idx) => ({
-      No: idx + 1,
-      Filename: doc.filename || doc.originalname || 'Unnamed file',
-      UploadedAt: doc.timestamp
-        ? new Date(doc.timestamp).toLocaleString('th-TH')
-        : 'No date',
-    }));
+    try {
+      if (selectedDocs.length === results.length) {
+        const response = await axios.get(`${baseURL}/excel/export-all`, {
+          responseType: 'blob',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
 
-    const ws = XLSX.utils.json_to_sheet(exportData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'SelectedData');
-    XLSX.writeFile(wb, `${bankType || 'bank'}_selected_export.xlsx`);
+        const url = window.URL.createObjectURL(new Blob([response.data]));
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `${bankType || 'bank'}_all_export.xlsx`);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      } else {
+        for (const docId of selectedDocs) {
+          const response = await axios.get(`${baseURL}/excel/${docId}/export`, {
+            responseType: 'blob',
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          });
+
+          const url = window.URL.createObjectURL(new Blob([response.data]));
+          const link = document.createElement('a');
+          link.href = url;
+          link.setAttribute('download', `${bankType || 'bank'}_${docId}.xlsx`);
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+        }
+      }
+    } catch (error) {
+      console.error('Export error:', error);
+      Swal.fire('Failed to export Excel file(s).', '', 'error');
+    }
+  };
+
+  const handleDeleteSelected = async () => {
+    const baseURL = getBaseURL();
+    if (!baseURL || selectedDocs.length === 0) return;
+
+    const result = await Swal.fire({
+      title: 'Are you sure?',
+      text: `Delete ${selectedDocs.length} selected file(s)?`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, delete them!',
+    });
+
+    if (result.isConfirmed) {
+      try {
+        await axios.delete(`${baseURL}/delete-multiple`, { ids: selectedDocs }, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        Swal.fire('Deleted!', 'Selected files have been deleted.', 'success');
+        setSelectedDocs([]);
+        fetchHistory();
+      } catch (err) {
+        console.error('Failed to delete files:', err);
+        Swal.fire('Error deleting files.', '', 'error');
+      }
+    }
   };
 
   const handleView = async (doc) => {
-    const docId = doc._id;
+    const docId = doc._id || doc.id;
+    const baseURL = getBaseURL();
+    if (!docId || !baseURL) {
+      Swal.fire('Missing document ID or base URL', '', 'error');
+      return;
+    }
+
     if (expandedId === docId) {
       setExpandedId(null);
       setExpandedData([]);
@@ -73,17 +146,13 @@ export default function HistoryBank() {
     }
 
     try {
-      const response = await axios.get(
-        `http://192.168.0.126:3000/api/ocrBBLbank/:id`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
+      const response = await axios.get(`${baseURL}/${docId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
-      // Check the shape of the response and adapt if needed
-      const data = response.data?.data || response.data || [];
+      const rawData = response.data?.data || response.data || [];
       setExpandedId(docId);
-      setExpandedData(data);
+      setExpandedData(Array.isArray(rawData) ? rawData : [rawData]);
     } catch (err) {
       console.error('Failed to fetch full file data:', err);
       Swal.fire('Error loading file data', '', 'error');
@@ -94,28 +163,6 @@ export default function HistoryBank() {
     Swal.fire('Edit File', `You clicked to edit "${doc.filename || doc.originalname}"`, 'info');
   };
 
-  const handleDelete = async (doc) => {
-    const result = await Swal.fire({
-      title: 'Are you sure?',
-      text: `Delete "${doc.filename || doc.originalname}"?`,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Yes, delete it!',
-    });
-
-    if (result.isConfirmed) {
-      try {
-        await axios.delete(`http://192.168.0.126:3000/api/ocrBBLbank/:id`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        Swal.fire('Deleted!', 'File has been deleted.', 'success');
-        fetchHistory();
-      } catch (err) {
-        Swal.fire('Error deleting file.', '', 'error');
-      }
-    }
-  };
-
   useEffect(() => {
     fetchHistory();
   }, [bankType]);
@@ -124,15 +171,24 @@ export default function HistoryBank() {
     <div className="container py-4">
       <div className="d-flex justify-content-between align-items-center mb-3">
         <button className="btn btn-outline-dark" onClick={() => navigate('/bankstatement')}>
-          🏦 กลับหน้า BankStatement
+          🏦 Go back to BankStatement Page
         </button>
-        <button
-          className="btn btn-success"
-          onClick={handleExport}
-          disabled={selectedDocs.length === 0}
-        >
-          📤 Export Selected
-        </button>
+        <div>
+          <button
+            className="btn btn-success me-2"
+            onClick={handleExport}
+            disabled={selectedDocs.length === 0}
+          >
+            📄 Export to Excel
+          </button>
+          <button
+            className="btn btn-danger"
+            onClick={handleDeleteSelected}
+            disabled={selectedDocs.length === 0}
+          >
+            🗑️ Delete 
+          </button>
+        </div>
       </div>
 
       <h2 className="mb-4">📚 {bankType?.toUpperCase() || 'BANK'} Data History</h2>
@@ -164,7 +220,7 @@ export default function HistoryBank() {
             </thead>
             <tbody>
               {results.map((doc, index) => {
-                const uniqueId = doc.id || doc._id || index.toString();
+                const uniqueId = doc._id || doc.id || index.toString();
                 const filename = doc.filename || doc.originalname || 'Unnamed file';
                 const uploadedAt = doc.timestamp
                   ? new Date(doc.timestamp).toLocaleString('th-TH')
@@ -179,7 +235,7 @@ export default function HistoryBank() {
                         onChange={() => toggleSelect(uniqueId)}
                       />
                     </td>
-                    <td>{index + 1}</td>
+                    <td>{uniqueId}</td>
                     <td>{filename}</td>
                     <td>{uploadedAt}</td>
                     <td>
@@ -189,9 +245,6 @@ export default function HistoryBank() {
                         </button>
                         <button className="btn btn-sm btn-warning" onClick={() => handleEdit(doc)}>
                           ✏️ Edit
-                        </button>
-                        <button className="btn btn-sm btn-danger" onClick={() => handleDelete(doc)}>
-                          🗑️ Delete
                         </button>
                       </div>
                     </td>
@@ -213,7 +266,7 @@ export default function HistoryBank() {
           <div className="modal-dialog modal-xl" role="document">
             <div className="modal-content">
               <div className="modal-header">
-                <h5 className="modal-title">รายการสินค้าในใบแจ้งหนี้</h5>
+                <h5 className="modal-title">List of items on the invoice</h5>
                 <button
                   type="button"
                   className="btn-close"
@@ -225,10 +278,7 @@ export default function HistoryBank() {
                   <table className="table table-bordered table-striped table-sm">
                     <thead className="table-secondary">
                       <tr>
-                        <th>ลำดับ</th>
-                        <th>Account No.</th>
-                        <th>Start Date</th>
-                        <th>End Date</th>
+                        <th>#</th>
                         <th>Transaction Date</th>
                         <th>Particulars</th>
                         <th>Chq No.</th>
@@ -244,9 +294,6 @@ export default function HistoryBank() {
                       {expandedData.map((entry, idx) => (
                         <tr key={idx}>
                           <td>{idx + 1}</td>
-                          <td>{entry.account_number}</td>
-                          <td>{entry.statement_start_date}</td>
-                          <td>{entry.statement_end_date}</td>
                           <td>{entry.transaction_date}</td>
                           <td>{entry.particulars}</td>
                           <td>{entry['Chq.No.']}</td>
@@ -266,7 +313,10 @@ export default function HistoryBank() {
                 <button className="btn btn-secondary" onClick={() => setExpandedId(null)}>
                   Close
                 </button>
-                <button className="btn btn-primary" onClick={() => handleEdit({ _id: expandedId })}>
+                <button
+                  className="btn btn-primary"
+                  onClick={() => handleEdit({ _id: expandedId })}
+                >
                   ✏️ Edit
                 </button>
               </div>
