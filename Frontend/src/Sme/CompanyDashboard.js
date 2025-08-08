@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { PieChart, Pie, Cell } from "recharts";
 import PChart from "../Components/PieChart";
 import Graph from "../Components/DashboardGraph";
+import DebtorsTracked from "../Components/DebtorsTracked";
 import {
   Container,
   Row,
@@ -165,6 +166,12 @@ function TabNavigation() {
             return acc;
           }, {})
         );
+        // แสดงรายละเอียด field ทั้งหมดที่ API ส่งกลับมา
+        if (data.length > 0) {
+          console.log("รายละเอียด field ที่ API ส่งกลับมา:", JSON.stringify(data[0], null, 2));
+        } else {
+          console.log("API /api/quotations ไม่พบข้อมูล");
+        }
         setQuotations(uniqueData);
         // นับจำนวน quotation_no, invoice_ref, receipt_ref
         const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
@@ -183,15 +190,7 @@ function TabNavigation() {
           receiptWith: withReceiptRef,
           receiptWithout: withoutReceiptRef,
         });
-        console.log(
-          `มี quotation_no: ${withQuotationNo} ไม่มี quotation_no: ${withoutQuotationNo}`
-        );
-        console.log(
-          `มี invoice_ref: ${withInvoiceRef} ไม่มี invoice_ref: ${withoutInvoiceRef}`
-        );
-        console.log(
-          `มี receipt_ref: ${withReceiptRef} ไม่มี receipt_ref: ${withoutReceiptRef}`
-        );
+
       } catch (err) {
         console.error(err);
       } finally {
@@ -318,39 +317,7 @@ function TabNavigation() {
         </Col>
       </Row>
 
-      <Row>
-        <Col md={6}>
-          <Card>
-            <Card.Header>📊 กราฟยอดขาย</Card.Header>
-            <Card.Body>
-              <ResponsiveContainer width="100%" height={250}>
-                <BarChart data={charts?.sales || []}>
-                  <XAxis dataKey="date" />
-                  <YAxis />
-                  <Tooltip />
-                  <Bar dataKey="amount" fill="#28a745" />
-                </BarChart>
-              </ResponsiveContainer>
-            </Card.Body>
-          </Card>
-        </Col>
-
-        <Col md={6}>
-          <Card>
-            <Card.Header>📈 กราฟค่าใช้จ่าย</Card.Header>
-            <Card.Body>
-              <ResponsiveContainer width="100%" height={250}>
-                <LineChart data={charts?.expenses || []}>
-                  <XAxis dataKey="date" />
-                  <YAxis />
-                  <Tooltip />
-                  <Line type="monotone" dataKey="amount" stroke="#dc3545" />
-                </LineChart>
-              </ResponsiveContainer>
-            </Card.Body>
-          </Card>
-        </Col>
-      </Row>
+      
       <div
         style={{ padding: "32px", background: "#f5f6fa", minHeight: "100vh" }}
       >
@@ -452,6 +419,10 @@ function TabNavigation() {
         <div>
           <h2 style={{ color: "#3a3a3a", marginBottom: 8, marginTop: 50 }}>กราฟแสดงข้อมูล</h2>
           <PChart />
+        </div>
+        <div>
+              <DebtorsTracked/>
+
         </div>
       </div>
     </Container>

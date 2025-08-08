@@ -108,6 +108,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
         }
       );
       let data = res.data?.data || [];
+      console.log(res.data)
       // กรองข้อมูลซ้ำด้วย id (unique by id)
       const uniqueData = Object.values(
         data.reduce((acc, cur) => {
@@ -133,15 +134,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
         receiptWith: withReceiptRef,
         receiptWithout: withoutReceiptRef,
       });
-      console.log(
-        `มี quotation_no: ${withQuotationNo} ไม่มี quotation_no: ${withoutQuotationNo}`
-      );
-      console.log(
-        `มี invoice_ref: ${withInvoiceRef} ไม่มี invoice_ref: ${withoutInvoiceRef}`
-      );
-      console.log(
-        `มี receipt_ref: ${withReceiptRef} ไม่มี receipt_ref: ${withoutReceiptRef}`
-      );
+
     } catch (err) {
       console.error(err);
     } finally {
