@@ -8,6 +8,7 @@ import withReactContent from 'sweetalert2-react-content';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import * as XLSX from 'xlsx';
 
+
 const MySwal = withReactContent(Swal);
 const socket = io(`${process.env.REACT_APP_API_URL}`);
 
@@ -1180,7 +1181,7 @@ export default function TaxMonthlyCards() {
                     </h5>
                     <Row className="g-3">
                       <Col md={6}><Form.Label>ผู้จัดทำ</Form.Label><CreatableSelect options={preparedByOptions}value={data.prepared_by? preparedByOptions.find(option => option.value === data.prepared_by) || { value: data.prepared_by, label: data.prepared_by }: null}onChange={selected =>handleEditInputChange(activeCompany.id,item,'prepared_by',selected ? selected.value : '')}placeholder="เลือกหรือพิมพ์ชื่อ"isClearable/></Col>
-                      <Col md={6}><Form.Label>ผู้ตรวจทาน</Form.Label><CreatableSelect options={preparedByOptions}value={data.reviewed_by? preparedByOptions.find(option => option.value === data.reviewed_by) || { value: data.reviewed_by, label: data.reviewed_by }: null}onChange={selected =>handleEditInputChange(activeCompany.id,item,'reviewed_by',selected ? selected.value : '')}placeholder="เลือกหรือพิมพ์ชื่อ"isClearable/></Col>
+                      <Col md={6}><Form.Label>ผู้ตรวจทาน</Form.Label><CreatableSelect options={preparedByOptions}value={data.prepared_by? preparedByOptions.find(o => o.value === data.reviewed_by) || { value: data.reviewed_by, label: data.prepared_by }: null}onChange={selected => handleEditInputChange(activeCompany.id, item, 'reviewed_by', selected ? selected.value : '')}placeholder="เลือกหรือพิมพ์ชื่อ"isClearablemenuPortalTarget={typeof document !== 'undefined' ? document.body : null}menuPosition="fixed"styles={{menuPortal: base => ({ ...base, zIndex: 9999 }),menu: base => ({ ...base, zIndex: 9999 })}}classNamePrefix="rs"/></Col>
                       <Col md={6}><Form.Label>วันที่จัดทำ</Form.Label><Form.Control type="date" value={data.prepared_date} onChange={e => handleEditInputChange(activeCompany.id, item, 'prepared_date', e.target.value)} /></Col>
                       <Col md={6}><Form.Label>วันที่ตรวจ</Form.Label><Form.Control type="date" value={data.reviewed_date} onChange={e => handleEditInputChange(activeCompany.id, item, 'reviewed_date', e.target.value)} /></Col>
                       <Col md={6}><Form.Label>จำนวนเงิน</Form.Label><Form.Control type="number" step="0.01" min="0" value={data.amount} onChange={e => handleEditInputChange(activeCompany.id, item, 'amount', e.target.value)} /></Col>
