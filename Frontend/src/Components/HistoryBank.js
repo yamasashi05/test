@@ -10,22 +10,19 @@ export default function HistoryBank() {
   const [selectedDocs, setSelectedDocs] = useState([]);
   const [expandedId, setExpandedId] = useState(null);
   const [expandedData, setExpandedData] = useState([]);
+  const [originalData, setOriginalData] = useState([]); // 🔹 NEW STATE
+  const [editMode, setEditMode] = useState(false);
   const navigate = useNavigate();
   const { bankType } = useParams();
   const token = localStorage.getItem('token');
 
   const getBaseURL = () => {
     switch (bankType) {
-      case 'kbank':
-        return 'http://192.168.0.126:3000/api/ocrKbank';
-      case 'bbl':
-        return 'http://192.168.0.126:3000/api/ocrBBLbank';
-      case 'uob':
-        return 'http://192.168.0.126:3000/api/ocrUOBbank';
-      case 'krungsri':
-        return 'http://192.168.0.126:3000/api/ocrKrungsri';
-      default:
-        return '';
+      case 'kbank': return 'http://192.168.0.126:3000/api/ocrKbank';
+      case 'bbl': return 'http://192.168.0.126:3000/api/ocrBBLbank';
+      case 'uob': return 'http://192.168.0.126:3000/api/ocrUOBbank';
+      case 'krungsri': return 'http://192.168.0.126:3000/api/ocrKrungsri';
+      default: return '';
     }
   };
 
@@ -68,11 +65,8 @@ export default function HistoryBank() {
       if (selectedDocs.length === results.length) {
         const response = await axios.get(`${baseURL}/excel/export-all`, {
           responseType: 'blob',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: { Authorization: `Bearer ${token}` },
         });
-
         const url = window.URL.createObjectURL(new Blob([response.data]));
         const link = document.createElement('a');
         link.href = url;
@@ -84,11 +78,8 @@ export default function HistoryBank() {
         for (const docId of selectedDocs) {
           const response = await axios.get(`${baseURL}/excel/${docId}/export`, {
             responseType: 'blob',
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
+            headers: { Authorization: `Bearer ${token}` },
           });
-
           const url = window.URL.createObjectURL(new Blob([response.data]));
           const link = document.createElement('a');
           link.href = url;
@@ -118,9 +109,11 @@ export default function HistoryBank() {
 
     if (result.isConfirmed) {
       try {
-        await axios.delete(`${baseURL}/delete-multiple`, { ids: selectedDocs }, {
+        await axios.delete(`${baseURL}/${selectedDocs}`, {
           headers: { Authorization: `Bearer ${token}` },
+          data: { ids: selectedDocs },
         });
+
         Swal.fire('Deleted!', 'Selected files have been deleted.', 'success');
         setSelectedDocs([]);
         fetchHistory();
@@ -142,6 +135,8 @@ export default function HistoryBank() {
     if (expandedId === docId) {
       setExpandedId(null);
       setExpandedData([]);
+      setOriginalData([]); // 🔹 reset
+      setEditMode(false);
       return;
     }
 
@@ -149,18 +144,54 @@ export default function HistoryBank() {
       const response = await axios.get(`${baseURL}/${docId}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-
       const rawData = response.data?.data || response.data || [];
+      const formattedData = Array.isArray(rawData) ? rawData : [rawData];
+
       setExpandedId(docId);
-      setExpandedData(Array.isArray(rawData) ? rawData : [rawData]);
+      setExpandedData(formattedData);
+      setOriginalData(JSON.parse(JSON.stringify(formattedData))); // 🔹 clone for comparison
+      setEditMode(false);
     } catch (err) {
       console.error('Failed to fetch full file data:', err);
       Swal.fire('Error loading file data', '', 'error');
     }
   };
 
-  const handleEdit = (doc) => {
-    Swal.fire('Edit File', `You clicked to edit "${doc.filename || doc.originalname}"`, 'info');
+  const handleEditToggle = () => setEditMode(!editMode);
+
+  const handleInputChange = (index, field, value) => {
+    const updatedData = [...expandedData];
+    updatedData[index][field] = value;
+    setExpandedData(updatedData);
+  };
+
+  const handleSaveEdit = async () => {
+    const baseURL = getBaseURL();
+    if (!baseURL || !expandedId) return;
+
+    const isEqual = JSON.stringify(expandedData) === JSON.stringify(originalData); // 🔍 compare
+
+    if (isEqual) {
+      Swal.fire('No changes detected', 'Nothing to update.', 'info');
+      setEditMode(false);
+      return;
+    }
+
+    try {
+      await axios.patch(`${baseURL}/${expandedId}/edit`, {
+        jsondata: expandedData,
+      }, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      Swal.fire('Success', 'Data updated successfully.', 'success');
+      setEditMode(false);
+      setOriginalData(JSON.parse(JSON.stringify(expandedData))); // 🔄 sync new data
+      fetchHistory();
+    } catch (err) {
+      console.error('Error saving edits:', err.response?.data || err.message);
+      Swal.fire('Error', 'Failed to save changes.', 'error');
+    }
   };
 
   useEffect(() => {
@@ -174,19 +205,11 @@ export default function HistoryBank() {
           🏦 Go back to BankStatement Page
         </button>
         <div>
-          <button
-            className="btn btn-success me-2"
-            onClick={handleExport}
-            disabled={selectedDocs.length === 0}
-          >
+          <button className="btn btn-success me-2" onClick={handleExport} disabled={selectedDocs.length === 0}>
             📄 Export to Excel
           </button>
-          <button
-            className="btn btn-danger"
-            onClick={handleDeleteSelected}
-            disabled={selectedDocs.length === 0}
-          >
-            🗑️ Delete 
+          <button className="btn btn-danger" onClick={handleDeleteSelected} disabled={selectedDocs.length === 0}>
+            🗑️ Delete
           </button>
         </div>
       </div>
@@ -243,9 +266,6 @@ export default function HistoryBank() {
                         <button className="btn btn-sm btn-info" onClick={() => handleView(doc)}>
                           👁️ View
                         </button>
-                        <button className="btn btn-sm btn-warning" onClick={() => handleEdit(doc)}>
-                          ✏️ Edit
-                        </button>
                       </div>
                     </td>
                   </tr>
@@ -257,21 +277,12 @@ export default function HistoryBank() {
       )}
 
       {expandedId && (
-        <div
-          className="modal show fade d-block"
-          tabIndex="-1"
-          role="dialog"
-          style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
-        >
+        <div className="modal show fade d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
           <div className="modal-dialog modal-xl" role="document">
             <div className="modal-content">
               <div className="modal-header">
                 <h5 className="modal-title">List of items on the invoice</h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setExpandedId(null)}
-                ></button>
+                <button type="button" className="btn-close" onClick={() => setExpandedId(null)}></button>
               </div>
               <div className="modal-body">
                 <div className="table-responsive" style={{ maxHeight: '400px', overflowY: 'auto' }}>
@@ -294,15 +305,29 @@ export default function HistoryBank() {
                       {expandedData.map((entry, idx) => (
                         <tr key={idx}>
                           <td>{idx + 1}</td>
-                          <td>{entry.transaction_date}</td>
-                          <td>{entry.particulars}</td>
-                          <td>{entry['Chq.No.']}</td>
-                          <td>{entry.deposit}</td>
-                          <td>{entry.withdrawal}</td>
-                          <td>{entry.balance}</td>
-                          <td>{entry.via}</td>
-                          <td>{entry.remark}</td>
-                          <td>{entry.timestamp}</td>
+                          {[
+                            'transaction_date',
+                            'particulars',
+                            'Chq.No.',
+                            'deposit',
+                            'withdrawal',
+                            'balance',
+                            'via',
+                            'remark',
+                            'timestamp',
+                          ].map((field, i) => (
+                            <td key={i}>
+                              {editMode ? (
+                                <input
+                                  className="form-control form-control-sm"
+                                  value={entry[field] || ''}
+                                  onChange={(e) => handleInputChange(idx, field, e.target.value)}
+                                />
+                              ) : (
+                                entry[field]
+                              )}
+                            </td>
+                          ))}
                         </tr>
                       ))}
                     </tbody>
@@ -313,12 +338,15 @@ export default function HistoryBank() {
                 <button className="btn btn-secondary" onClick={() => setExpandedId(null)}>
                   Close
                 </button>
-                <button
-                  className="btn btn-primary"
-                  onClick={() => handleEdit({ _id: expandedId })}
-                >
-                  ✏️ Edit
-                </button>
+                {!editMode ? (
+                  <button className="btn btn-primary" onClick={handleEditToggle}>
+                    ✏️ Edit
+                  </button>
+                ) : (
+                  <button className="btn btn-success" onClick={handleSaveEdit}>
+                    💾 Save Changes
+                  </button>
+                )}
               </div>
             </div>
           </div>
