@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import CreatableSelect from 'react-select/creatable';
 import axios from 'axios';
 import { Card, Button, Form, Modal, Row, Col, Container, OverlayTrigger, Tooltip, Alert, ListGroup } from 'react-bootstrap';
 import io from 'socket.io-client';
@@ -7,6 +8,7 @@ import withReactContent from 'sweetalert2-react-content';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import * as XLSX from 'xlsx';
 
+
 const MySwal = withReactContent(Swal);
 const socket = io(`${process.env.REACT_APP_API_URL}`);
 
@@ -14,7 +16,19 @@ const checklistItems = [
   'ภงด.1', 'ภงด.2', 'SSO', 'กยศ.', 'ภงด.53', 'ภงด.3',
   'ภพ.30', 'ภธ.40', 'ภพ.36', 'ภงด.54', 'ภาษีอื่นๆ', 'รายงานภาษีขาย', 'รายงานภาษีซื้อ', 'Invoice By','Invoice Tax'
 ];
-
+const preparedByOptions = [
+  { value: 'Nid', label: 'Nid' },
+  { value: 'Mai', label: 'Mai' },
+  { value: 'Nene', label: 'Nene' },
+  { value: 'Podo', label: 'Pado' },
+  { value: 'Lukpuk', label: 'Lukpuk' },
+  { value: 'Husnee', label: 'Husnee' },
+  { value: 'Saweeyah', label: 'Saweeyah' },
+  { value: 'Uswatee', label: 'Uswatee' },
+  { value: 'Nidnoi', label: 'Nidnoi' },
+  { value: 'Earth', label: 'Earth' },
+  { value: 'Piii Mai', label: 'Piii Mai' },
+];
 export default function TaxMonthlyCards() {
   const [companies, setCompanies] = useState([]);
   const [dataByCompany, setDataByCompany] = useState({});
@@ -1166,8 +1180,8 @@ export default function TaxMonthlyCards() {
                       <i className="bi bi-card-checklist me-1" />{item}
                     </h5>
                     <Row className="g-3">
-                      <Col md={6}><Form.Label>ผู้จัดทำ</Form.Label><Form.Control value={data.prepared_by} onChange={e => handleEditInputChange(activeCompany.id, item, 'prepared_by', e.target.value)} /></Col>
-                      <Col md={6}><Form.Label>ผู้ตรวจทาน</Form.Label><Form.Control value={data.reviewed_by} onChange={e => handleEditInputChange(activeCompany.id, item, 'reviewed_by', e.target.value)} /></Col>
+                      <Col md={6}><Form.Label>ผู้จัดทำ</Form.Label><CreatableSelect options={preparedByOptions}value={data.prepared_by? preparedByOptions.find(option => option.value === data.prepared_by) || { value: data.prepared_by, label: data.prepared_by }: null}onChange={selected =>handleEditInputChange(activeCompany.id,item,'prepared_by',selected ? selected.value : '')}placeholder="เลือกหรือพิมพ์ชื่อ"isClearable/></Col>
+                      <Col md={6}><Form.Label>ผู้ตรวจทาน</Form.Label><CreatableSelect options={preparedByOptions}value={data.reviewed_by? preparedByOptions.find(o => o.value === data.reviewed_by) || { value: data.reviewed_by, label: data.reviewed_by }: null}onChange={selected => handleEditInputChange(activeCompany.id, item, 'reviewed_by', selected ? selected.value : '')}placeholder="เลือกหรือพิมพ์ชื่อ"isClearablemenuPortalTarget={typeof document !== 'undefined' ? document.body : null}menuPosition="fixed"styles={{menuPortal: base => ({ ...base, zIndex: 9999 }),menu: base => ({ ...base, zIndex: 9999 })}}classNamePrefix="rs"/></Col>
                       <Col md={6}><Form.Label>วันที่จัดทำ</Form.Label><Form.Control type="date" value={data.prepared_date} onChange={e => handleEditInputChange(activeCompany.id, item, 'prepared_date', e.target.value)} /></Col>
                       <Col md={6}><Form.Label>วันที่ตรวจ</Form.Label><Form.Control type="date" value={data.reviewed_date} onChange={e => handleEditInputChange(activeCompany.id, item, 'reviewed_date', e.target.value)} /></Col>
                       <Col md={6}><Form.Label>จำนวนเงิน</Form.Label><Form.Control type="number" step="0.01" min="0" value={data.amount} onChange={e => handleEditInputChange(activeCompany.id, item, 'amount', e.target.value)} /></Col>
