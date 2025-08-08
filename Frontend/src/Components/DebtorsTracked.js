@@ -1,5 +1,3 @@
-
-
 // แสดงการ์ด "ลูกหนี้ที่ติดตาม" พร้อมปุ่มเลือกบริษัท (เลือกได้สูงสุด 4 รายการ) ใช้ Bootstrap ของโปรเจกต์
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
@@ -82,7 +80,7 @@ function DebtorsPicker({
             <div className="modal-dialog modal-dialog-scrollable">
                 <div className="modal-content">
                     <div className="modal-header">
-                        <h6 className="modal-title">เลือกลูกหนี้ (เลือกได้สูงสุด {maxSelect} รายการ)</h6>
+                        <h6 className="modal-title">รายชื่อผู้ติดต่อ (เลือกได้สูงสุด {maxSelect} รายการ)</h6>
                         <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
                     </div>
                     <div className="modal-body">
@@ -130,6 +128,7 @@ export default function DebtorsTracked({
     onChange, // callback เมื่อยืนยันการเลือก ส่งกลับเป็น array ของรายการที่เลือก
     onOpenItem, // คลิกการ์ด
 }) {
+    const STORAGE_KEY = 'debtorsTracked.selected';
     // ตัวอย่างข้อมูล เมื่อไม่ได้ส่ง props มา
     const demo = [
         {
@@ -231,9 +230,47 @@ export default function DebtorsTracked({
 
     // จัดการรายการที่แสดง (เริ่มต้นจาก props.items หรือว่าง)
     const [chosen, setChosen] = useState(() => {
+        // ถ้ามี items จากภายนอก ให้ใช้งานก่อน
         if (Array.isArray(items) && items.length) return items.slice(0, maxSelect);
+
+        // พยายามกู้ค่าที่เคยเลือกไว้จาก localStorage
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return [];
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.items)) {
+                return parsed.items
+                    .map((it) => ({
+                        id: it.id,
+                        name: it.name,
+                        pendingCount: Number(it.pendingCount) || 0,
+                        pendingAmount: Number(it.pendingAmount) || 0,
+                        overdueCount: Number(it.overdueCount) || 0,
+                        overdueAmount: Number(it.overdueAmount) || 0,
+                    }))
+                    .slice(0, maxSelect);
+            }
+        } catch (_) {
+            // ignore
+        }
         return [];
     });
+
+    const persistSelection = (arr) => {
+        try {
+            const compact = (Array.isArray(arr) ? arr : []).slice(0, maxSelect).map((it) => ({
+                id: it.id,
+                name: it.name,
+                pendingCount: Number(it.pendingCount) || 0,
+                pendingAmount: Number(it.pendingAmount) || 0,
+                overdueCount: Number(it.overdueCount) || 0,
+                overdueAmount: Number(it.overdueAmount) || 0,
+            }));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: compact }));
+        } catch (_) {
+            // ignore storage errors (quota/disabled)
+        }
+    };
 
     // เปิด/ปิดตัวเลือก
     const [showPicker, setShowPicker] = useState(false);
@@ -279,6 +316,8 @@ export default function DebtorsTracked({
                     setChosen(next);
                     setShowPicker(false);
                     onChange?.(next);
+                    // บันทึกค่าที่เลือกล่าสุดไว้
+                    persistSelection(next);
                 }}
             />
         </div>
