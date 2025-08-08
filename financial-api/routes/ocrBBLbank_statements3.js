@@ -338,7 +338,8 @@ router.get('/excel/:id/export', async (req, res) => {
       { header: 'Via', key: 'via', width: 25 },
       { header: 'Remark', key: 'remark', width: 30 },
       {},
-      { header: 'Differences in Balance', key: 'differences', width: 20 }
+      { header: 'Differences in Balance', key: 'differences', width: 20 },
+      { header: 'Verification', key: 'verification', width: 20 }
     ];
 
     
@@ -352,8 +353,13 @@ router.get('/excel/:id/export', async (req, res) => {
           formula: `=IF(OR(F${currentRow}="", G${currentRow}="", H${currentRow}="", H${currentRow - 1}=""), "", (H${currentRow - 1} + G${currentRow} - F${currentRow}) - H${currentRow})`,
           result: null
         };
+        row.getCell(13).value = {
+          formula: `=IF(ISBLANK(L${currentRow}), "", IF(ABS(L${currentRow}) < 0.01, "Accurate", "Inaccurate"))`,
+          result: null
+    };
       } else {
         row.getCell(12).value = '';
+        row.getCell(13).value = '';
       }
     });
     const outputFilename = `bblbank_statement_id${id}_${Date.now()}.xlsx`;
@@ -422,7 +428,8 @@ router.get('/excel/export-all', async (req, res) => {
         { header: 'Via', key: 'via', width: 25 },
         { header: 'Remark', key: 'remark', width: 30 },
         {},
-        { header: 'Differences in Balance', key: 'differences', width: 20 }
+        { header: 'Differences in Balance', key: 'differences', width: 20 },
+        { header: 'Verification', key: 'verification', width: 20 }
       ];
 
       transactions.forEach((txn, index) => {
@@ -445,8 +452,13 @@ router.get('/excel/export-all', async (req, res) => {
             formula: `=IF(OR(D${currentRow}="", E${currentRow}="", F${currentRow}="", F${currentRow - 1}=""), "", (F${currentRow - 1} + E${currentRow} - D${currentRow}) - F${currentRow})`,
             result: null
           };
+          row.getCell(11).value = {
+            formula: `=IF(ISBLANK(J${currentRow}), "", IF(ABS(J${currentRow}) < 0.01, "Accurate", "Inaccurate"))`,
+            result: null
+          };
         } else {
           row.getCell(10).value = '';
+          row.getCell(11).value = '';
         }
       });
 
@@ -516,6 +528,48 @@ router.get('/:id', async (req, res) => {
   } catch (err) {
     console.error('❌ Failed to fetch jsondata by ID:', err);
     res.status(500).json({ error: 'เกิดข้อผิดพลาดในการดึง jsondata ตาม ID' });
+  }
+});
+
+// 📍 Route: DELETE /api/ocrBBLbank/:id
+router.delete('/:id', async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const [result] = await db.promise().query(
+      'DELETE FROM ocr_bbl_bank_statements WHERE id = ?',
+      [id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'ไม่พบข้อมูลที่ต้องการลบ' });
+    }
+
+    return res.json({ message: 'ลบข้อมูลสำเร็จ' });
+  } catch (err) {
+    console.error('❌ Delete Error:', err);
+    return res.status(500).json({ error: 'เกิดข้อผิดพลาดในการลบข้อมูล' });
+  }
+});
+
+// 📍 Route: DELETE /api/ocrBBLbank/delete-multiple
+router.delete('/delete-multiple', async (req, res) => {
+  const { ids } = req.body;
+  console.log('🔍 Deleting multiple IDs:', ids);
+
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return res.status(400).json({ error: 'กรุณาระบุรายการ ID ที่ต้องการลบ' });
+  }
+
+  try {
+    const placeholders = ids.map(() => '?').join(', ');
+    const query = `DELETE FROM ocr_bbl_bank_statements WHERE id IN (${placeholders})`;
+    const [result] = await db.promise().query(query, ids);
+
+    return res.json({ message: `ลบข้อมูล ${result.affectedRows} รายการสำเร็จ` });
+  } catch (err) {
+    console.error('❌ Delete Multiple Error:', err);
+    return res.status(500).json({ error: 'เกิดข้อผิดพลาดในการลบหลายรายการ' });
   }
 });
 

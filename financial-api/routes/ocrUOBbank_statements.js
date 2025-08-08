@@ -10,6 +10,7 @@ const authenticateToken = require('../middleware/authenticateToken');
 const db = require('../db');
 const path = require('path');
 const fs = require('fs');
+const { GiConsoleController } = require('react-icons/gi');
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
@@ -325,7 +326,8 @@ router.get('/excel/:id/export', async (req, res) => {
       { header: 'Deposit (+)', key: 'deposit', width: 15 },
       { header: 'Balance', key: 'balance', width: 15 },
       {},
-      { header: 'Differences in Balance', key: 'differences', width: 20 }
+      { header: 'Differences in Balance', key: 'differences', width: 20 },
+      { header: 'Verification', key: 'verification', width: 20 }
     ];
 
     allTransactions.forEach((txn, index) => {
@@ -338,11 +340,122 @@ router.get('/excel/:id/export', async (req, res) => {
           formula: `=IF(OR(E${currentRow}="", F${currentRow}="", G${currentRow}="", G${currentRow - 1}=""), "", (G${currentRow - 1} + F${currentRow} - E${currentRow}) - G${currentRow})`,
           result: null
         };
+        row.getCell(10).value = {
+          formula: `=IF(ISBLANK(L${currentRow}), "", IF(ABS(L${currentRow}) < 0.01, "Accurate", "Inaccurate"))`,
+          result: null
+        };
       } else {
         row.getCell(9).value = '';
+        row.getCell(10).value = '';
       }
     });
     const outputFilename = `uobbank_statement_id${id}_${Date.now()}.xlsx`;
+    const outputPath = path.join(__dirname, '..', 'exports', outputFilename);
+
+    if (!fs.existsSync(path.dirname(outputPath))) {
+      fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+    }
+
+    await workbook.xlsx.writeFile(outputPath);
+
+    return res.download(outputPath);
+
+  } catch (err) {
+    console.error('❌ Export Excel Error:', err);
+    return res.status(500).json({ error: 'เกิดข้อผิดพลาดในการส่งออก Excel' });
+  }
+});
+
+router.get('/excel/last/export', async (req, res) => {
+  try {
+    // 1. Get the latest timestamp from the table
+    const [latestRows] = await db.promise().query(`
+      SELECT timestamp FROM ocr_uob_bank_statements ORDER BY id DESC LIMIT 1
+    `);
+
+    if (latestRows.length === 0) {
+      return res.status(404).json({ error: '❌ ไม่พบข้อมูลในฐานข้อมูล' });
+    }
+
+    const latestTimestamp = latestRows[0].timestamp;
+
+    // 2. Select all rows with the same timestamp
+    const [dataRows] = await db.promise().query(`
+      SELECT id, filename, timestamp, jsondata 
+      FROM ocr_uob_bank_statements 
+      WHERE timestamp = ? ORDER BY id ASC
+    `, [latestTimestamp]);
+
+    if (dataRows.length === 0) {
+      return res.status(404).json({ error: '❌ ไม่พบข้อมูลสำหรับ timestamp นี้' });
+    }
+
+    // 3. Parse and flatten all transactions from the rows
+    let allTransactions = [];
+
+    for (const row of dataRows) {
+      let transactions;
+      try {
+        transactions = typeof row.jsondata === 'string'
+          ? JSON.parse(row.jsondata)
+          : row.jsondata;
+      } catch (err) {
+        return res.status(500).json({ error: `❌ JSON format ผิดใน ID: ${row.id}` });
+      }
+
+      const formatted = transactions.map(txn => ({
+        filename: row.filename,
+        timestamp: row.timestamp,
+        ...txn,
+        withdrawal: txn.withdrawal ? Number(txn.withdrawal.toString().replace(/,/g, '')) : 0,
+        deposit: txn.deposit ? Number(txn.deposit.toString().replace(/,/g, '')) : 0,
+        balance: txn.balance ? Number(txn.balance.toString().replace(/,/g, '')) : 0
+      }));
+
+      allTransactions = allTransactions.concat(formatted);
+    }
+
+    // 4. Export to Excel
+    const ExcelJS = require('exceljs');
+    const path = require('path');
+    const fs = require('fs');
+
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('UOB Bank Statement');
+
+    worksheet.columns = [
+      { header: 'Filename', key: 'filename', width: 25 },
+      { header: 'Timestamp', key: 'timestamp', width: 20 },
+      { header: 'Transaction Date', key: 'transaction_date', width: 15 },
+      { header: 'Description', key: 'description', width: 20 },
+      { header: 'Withdrawal (-)', key: 'withdrawal', width: 15 },
+      { header: 'Deposit (+)', key: 'deposit', width: 15 },
+      { header: 'Balance', key: 'balance', width: 15 },
+      {},
+      { header: 'Differences in Balance', key: 'differences', width: 20 },
+      { header: 'Verification', key: 'verification', width: 20 }
+    ];
+
+    allTransactions.forEach((txn, index) => {
+      const row = worksheet.addRow(txn);
+      const currentRow = row.number;
+
+      if (index > 0) {
+        row.getCell(9).value = {
+          formula: `=IF(OR(E${currentRow}="", F${currentRow}="", G${currentRow}="", G${currentRow - 1}=""), "", (G${currentRow - 1} + F${currentRow} - E${currentRow}) - G${currentRow})`,
+          result: null
+        };
+        row.getCell(10).value = {
+          formula: `=IF(ISBLANK(L${currentRow}), "", IF(ABS(L${currentRow}) < 0.01, "Accurate", "Inaccurate"))`,
+          result: null
+        };
+      } else {
+        row.getCell(9).value = '';
+        row.getCell(10).value = '';
+      }
+    });
+
+    const outputFilename = `uobbank_statement_last_${Date.now()}.xlsx`;
     const outputPath = path.join(__dirname, '..', 'exports', outputFilename);
 
     if (!fs.existsSync(path.dirname(outputPath))) {
@@ -407,7 +520,8 @@ router.get('/excel/export-all', async (req, res) => {
         {},
         {},
         {},
-        { header: 'Differences in Balance', key: 'differences', width: 20 }
+        { header: 'Differences in Balance', key: 'differences', width: 20 },
+        { header: 'Verification', key: 'verification', width: 20 }
       ];
 
       transactions.forEach((txn, index) => {
@@ -430,8 +544,13 @@ router.get('/excel/export-all', async (req, res) => {
             formula: `=IF(OR(C${currentRow}="", D${currentRow}="", E${currentRow}="", E${currentRow - 1}=""), "", (E${currentRow - 1} + D${currentRow} - C${currentRow}) - E${currentRow})`,
             result: null
           };
+          row.getCell(10).value = {
+            formula: `=IF(ISBLANK(L${currentRow}), "", IF(ABS(L${currentRow}) < 0.01, "Accurate", "Inaccurate"))`,
+            result: null
+            };
         } else {
           row.getCell(9).value = '';
+          row.getCell(10).value = '';
         }
       });
 
@@ -504,5 +623,46 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+// 📍 Route: DELETE /api/ocrBBLbank/:id
+router.delete('/:id', async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const [result] = await db.promise().query(
+      'DELETE FROM ocr_uob_bank_statements WHERE id = ?',
+      [id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'ไม่พบข้อมูลที่ต้องการลบ' });
+    }
+
+    return res.json({ message: 'ลบข้อมูลสำเร็จ' });
+  } catch (err) {
+    console.error('❌ Delete Error:', err);
+    return res.status(500).json({ error: 'เกิดข้อผิดพลาดในการลบข้อมูล' });
+  }
+});
+
+// 📍 Route: DELETE /api/ocrUOBbank/delete-multiple
+router.delete('/delete-multiple', async (req, res) => {
+  const { ids } = req.body;
+
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return res.status(400).json({ error: 'กรุณาระบุรายการ ID ที่ต้องการลบ' });
+  }
+
+  try {
+    const placeholders = ids.map(() => '?').join(', ');
+    const query = `DELETE FROM ocr_uob_bank_statements WHERE id IN (${placeholders})`;
+    const [result] = await db.promise().query(query, ids);
+    
+
+    return res.json({ message: `ลบข้อมูล ${result.affectedRows} รายการสำเร็จ` });
+  } catch (err) {
+    console.error('❌ Delete Multiple Error:', err);
+    return res.status(500).json({ error: 'เกิดข้อผิดพลาดในการลบหลายรายการ' });
+  }
+});
 
 module.exports = router;
