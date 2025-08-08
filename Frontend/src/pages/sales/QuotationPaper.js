@@ -9,7 +9,19 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
   const fmtDate = d => d ? new Date(d).toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) : "-";
 
   console.log("company:", company)
-  const fillEmpty = (minRows = 10) => Array.from({ length: Math.max(0, minRows - items.length) });
+  // Limit items to max 10, but reduce maxRows by 1 for each item with remark
+    const baseMaxRows = 10;
+    const remarkCount = items.filter(item => !!item.remark).length;
+    // Count every 3 items with description longer than 2 lines
+    const longDescCount = items.filter(item => {
+        if (!item.description) return false;
+        const lines = item.description.split('\n').length;
+        return lines > 2 || item.description.length > 40;
+    }).length;
+    const longDescPenalty = Math.floor(longDescCount / 4);
+    const maxRows = Math.max(0, baseMaxRows - remarkCount - longDescPenalty);
+    const limitedItems = items.slice(0, maxRows);
+
 
   return (
     <div className="qdoc-a4-paper">
@@ -17,7 +29,10 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
       <div className="qdoc-row qdoc-header">
         <div className="qdoc-row-logo-company">
           <img src={logo} alt="Logo" className="qdoc-logo-big" />
-          <div className="qdoc-company">{company.name_en}</div>
+          <div className="qdoc-company"style={{
+                        maxWidth: 300,
+                        zIndex: 2,
+                    }}>{company.name_en}</div>
         </div>
 
         <div className="qdoc-col-right">
@@ -113,7 +128,7 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
         </thead>
 
         <tbody>
-          {items.map((item, i) => {
+          {limitedItems.map((item, i) => {
             const qty = Number(item.quantity) || 0;
             const price = Number(item.unit_price) || 0;
             const discount = Number(item.item_discount) || 0;
@@ -144,8 +159,8 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
                     <div className="qdoc-details">: {item.remark}</div>
                   )}
                 </td>
-                <td className="qdoc-text-right">
-                  {qty.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                <td className="qdoc-text-right text-center">
+                  {Math.floor(qty).toLocaleString(undefined, { maximumFractionDigits: 0 })}
                 </td>
                 <td className="qdoc-text-right">
                   {price.toLocaleString(undefined, { minimumFractionDigits: 2 })}
@@ -163,9 +178,10 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
               </tr>
             );
           })}
-          {fillEmpty(10).map((_, i) =>
+          {/* Fill empty rows if space left */}
+          {Array.from({ length: maxRows - limitedItems.length - 1 }).map((_, i) => (
             <tr key={`empty-${i}`}>
-              <td className="text-center align-middle">&nbsp;</td>
+                            <td className="text-center align-middle">&nbsp;</td>
               <td></td>
               <td></td>
               <td></td>
@@ -174,7 +190,7 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
               <td></td>
               <td></td>
             </tr>
-          )}
+          ))}
         </tbody>
       </table>
 
@@ -274,7 +290,7 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
       {/* )} */}
 
       {/* Signature */}
-      <div className="qdoc-row qdoc-signature">
+      <div className="qdoc-row qdoc-signature" style={{ marginTop: 70 }}>
         <div className="qdoc-sign">
           <div className="qdoc-signline" />
           <div>ผู้อนุมติสั่งซื้อ / Custumer Signature</div>

@@ -1,0 +1,6 @@
+WHAT 
+HOW 
+FOR
+
+=
+เพิ่ม BatchControl

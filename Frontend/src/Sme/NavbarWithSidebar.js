@@ -3,9 +3,10 @@ import { Navbar, Nav, Button, Dropdown, Spinner } from 'react-bootstrap';
 import axios from 'axios';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import 'animate.css';
-import { useParams, Link, useLocation } from 'react-router-dom';
+import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 
 function NavbarWithSidebar() {
+    const navigate = useNavigate();
     const [sidebarShow, setSidebarShow] = useState(false);
     const [user, setUser] = useState(null);
     const [loadingUser, setLoadingUser] = useState(true);
@@ -21,6 +22,7 @@ function NavbarWithSidebar() {
     const location = useLocation();
     const currentPath = location.pathname;
     const [collapsedSales, setCollapsedSales] = useState(true);
+    const [currentTeamId, setCurrentTeamId] = useState(null);
 
     // ดึงข้อมูลผู้ใช้
     useEffect(() => {
@@ -89,11 +91,36 @@ function NavbarWithSidebar() {
                 <Button variant="light" className="me-2" onClick={() => {
                     setSidebarShow(true);
                     setAnimationClass('animate__animated animate__fadeInLeft');
-                    setCollapsedSales(false);  // ⭐ เพิ่มบรรทัดนี้
+                    setCollapsedSales(false);
                 }}>
                     <i className="bi bi-list fs-4" style={{ cursor: 'pointer' }} />
                 </Button>
                 <Navbar.Brand>ระบบจัดการ</Navbar.Brand>
+                {/* Company Dropdown Selector */}
+                <Dropdown className="ms-3">
+                    <Dropdown.Toggle variant="light" id="company-dropdown">
+                        🏢 {currentCompany || 'เลือกบริษัท'}
+                    </Dropdown.Toggle>
+                    <Dropdown.Menu>
+                        {loadingCompanies ? (
+                            <Dropdown.Item disabled><Spinner animation="border" size="sm" /></Dropdown.Item>
+                        ) : companies.length === 0 ? (
+                            <Dropdown.Item disabled>ไม่มีบริษัท</Dropdown.Item>
+                        ) : (
+                            companies.map((company) => (
+                                <Dropdown.Item
+                                    key={company.id}
+                                    active={String(company.id) === String(companyId)}
+                                    onClick={() => {
+                                        navigate(`/${company.id}/sme-dashboard`);
+                                    }}
+                                >
+                                    🏢 {company.company_name}
+                                </Dropdown.Item>
+                            ))
+                        )}
+                    </Dropdown.Menu>
+                </Dropdown>
                 <Nav className="ms-auto align-items-center">
                     <Dropdown className="me-3">
                         <Dropdown.Toggle variant="light">
@@ -118,38 +145,7 @@ function NavbarWithSidebar() {
                         className={`position-fixed top-0 start-0 h-100 bg-white shadow p-3 ${animationClass}`}
                         style={{ width: '260px', zIndex: 1040 }}
                     >
-                        <div>
-                            <div className="d-flex justify-content-between align-items-center">
-                                <h6 className="text-muted mb-2">
-                                    🏢 {currentCompany || 'บริษัท SME'}
-                                </h6>
-                                <i
-                                    className={`bi ${collapsed ? 'bi-chevron-down' : 'bi-chevron-up'} cursor-pointer`}
-                                    onClick={() => setCollapsed(!collapsed)}
-                                    style={{ fontSize: '1.2rem' }}
-                                    title={collapsed ? 'แสดงรายการ' : 'หุบรายการ'}
-                                />
-                            </div>
-                            {!collapsed && (
-                                <div className="animate__animated animate__fadeIn">
-                                    {loadingCompanies ? (
-                                        <Spinner animation="border" size="sm" />
-                                    ) : companies.length === 0 ? (
-                                        <p className="text-muted">ไม่มีบริษัท</p>
-                                    ) : (
-                                        <Nav className="flex-column">
-                                            {companies.map((company) => (
-                                                <Nav.Item key={company.id}>
-                                                    <Link to={`/${company.id}/sme-dashboard`} className="nav-link">
-                                                        🏢 {company.company_name}
-                                                    </Link>
-                                                </Nav.Item>
-                                            ))}
-                                        </Nav>
-                                    )}
-                                </div>
-                            )}
-                        </div>
+                        {/* Company selector moved to navbar */}
                         <h5 className="mb-3">📂 เมนู</h5>
                         <Nav className="flex-column mb-3">
                             <Nav.Item>
@@ -160,6 +156,17 @@ function NavbarWithSidebar() {
                                     <i className="bi bi-house-door" /> หน้าหลัก
                                 </Link>
                             </Nav.Item>
+                            <Nav.Item>
+                                <Link
+                                    to="/teams/dashboardt"
+                                    className={`nav-link ${currentPath === '/teams/dashboardt' ? 'active fw-bold text-primary' : ''}`}
+                                >
+                                    <i className="bi bi-diagram-3" /> หน้าหลักทีม
+                                </Link>
+                            </Nav.Item>
+
+
+
                             <Nav.Item>
                                 <Link
                                     to="/logsviewer"

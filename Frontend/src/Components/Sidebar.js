@@ -65,7 +65,7 @@ export default function Sidebar() {
       label: darkMode ? '☀️ Light Mode' : '🌙 Dark Mode',
       onClick: () => setDarkMode(prev => !prev)
     },
-    { icon: <BsClipboardData size={40} />, label: 'Finance', path: '/dashboardsme' },
+    { icon: <BsClipboardData size={40} />, label: 'Finance', path: '/teams/dashboardt' },
     { icon: <BsBoxArrowRight size={40} />, label: 'ออกจากระบบ', onClick: handleLogout },
   ];
 

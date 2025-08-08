@@ -208,6 +208,7 @@ router.post('/', authenticateToken, async (req, res) => {
 
 
 
+
 // 📥 PUT: อัปเดตใบแจ้งหนี้และรายการสินค้า
 // 📥 PUT: อัปเดตใบแจ้งหนี้และรายการสินค้า
 router.put('/:id', authenticateToken, async (req, res) => {
@@ -325,6 +326,72 @@ router.put('/:id', authenticateToken, async (req, res) => {
   }
 });
 
+
+// 📄 GET: ใบแจ้งหนี้ทั้งหมดของทีม
+// GET /api/invoices?company_id=...&team_id=...
+router.get('/', authenticateToken, async (req, res) => {
+  const { company_id, team_id, page = 1, limit = 25 } = req.query;
+  const userId = req.user.id;
+
+  if (!company_id) return res.status(400).json({ error: 'company_id is required' });
+  if (!team_id) return res.status(400).json({ error: 'team_id is required' });
+
+  try {
+    // check team member
+    const [check] = await db.promise().query(
+      'SELECT 1 FROM teams_users WHERE user_id = ? AND team_id = ?',
+      [userId, team_id]
+    );
+    if (check.length === 0) {
+      return res.status(403).json({ error: 'คุณไม่มีสิทธิ์ดูทีมนี้' });
+    }
+    const offset = (parseInt(page) - 1) * parseInt(limit);
+
+    let sql = `
+SELECT q.*, u.username AS created_by_username,
+       MIN(qi.description) AS description,
+       MIN(qi.product_code) AS product_code,
+       GROUP_CONCAT(r.receipt_ref ORDER BY r.receipt_date ASC SEPARATOR ', ') as receipt_refs
+  FROM quotations q
+  LEFT JOIN users u ON q.created_by = u.id
+  LEFT JOIN (
+    SELECT quotation_id, description, product_code
+    FROM quotation_items
+    WHERE id IN (
+      SELECT MIN(id) FROM quotation_items GROUP BY quotation_id
+    )
+  ) qi ON qi.quotation_id = q.id
+  LEFT JOIN receipts r ON r.invoice_id = q.id
+  WHERE q.company_id = ? AND q.team_id = ? AND q.is_invoice = 1
+    AND q.invoice_ref IS NOT NULL AND q.invoice_ref != ''
+  GROUP BY q.id
+  ORDER BY q.created_at DESC LIMIT ? OFFSET ?
+`;
+
+    const params = [company_id, team_id, parseInt(limit), offset];
+    const [rows] = await db.promise().query(sql, params);
+
+    // COUNT
+    let countSql = `
+      SELECT COUNT(*) as total 
+      FROM quotations 
+      WHERE company_id = ? AND team_id = ? AND is_invoice = 1
+        AND invoice_ref IS NOT NULL AND invoice_ref != ''
+    `;
+    const countParams = [company_id, team_id];
+    const [countRes] = await db.promise().query(countSql, countParams);
+
+    res.json({
+      data: rows,
+      total: countRes[0].total,
+      page: parseInt(page),
+      limit: parseInt(limit),
+    });
+  } catch (err) {
+    console.error('❌ GET invoices error:', err);
+    res.status(500).json({ error: 'Failed to fetch invoices' });
+  }
+});
 
 
 // 📤 GET: ดึงข้อมูลใบแจ้งหนี้
