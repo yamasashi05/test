@@ -149,7 +149,7 @@ export default function ModernLoginComponent({ onAuthSuccess }) {
     }
   };
 
-  // Company logo using oaoffice.jpg with 20% smaller size
+  
   const CompanyLogo = () => (
     <img 
       src="oaoffice.jpg" 
@@ -160,12 +160,12 @@ export default function ModernLoginComponent({ onAuthSuccess }) {
         borderRadius: '100%',
         marginBottom: 'clamp(15.6px, 3.12vw, 20.8px)', // 20% smaller than 19.5px-26px
         border: '2px solid rgba(255, 255, 255, 1)',
-        //objectFit: 'cover'
+        
       }}
     />
   );
 
-  // Full-screen responsive styles with larger container for error messages
+  
   const styles = {
     container: {
       position: 'fixed',
@@ -583,9 +583,9 @@ export default function ModernLoginComponent({ onAuthSuccess }) {
           <div style={styles.toggle}>
             <div style={{...styles.togglePanel, ...styles.toggleLeft}}>
               <CompanyLogo />
-              <h1 style={styles.toggleTitle}>Welcome Back!</h1>
+              <h1 style={styles.toggleTitle}>Hello, Friend!</h1>
               <p style={styles.toggleText}>
-                Enter your personal details to use all of site features
+                Register with your personal details to use all of site features
               </p>
               <button 
                 onClick={toggleMode}
@@ -597,9 +597,9 @@ export default function ModernLoginComponent({ onAuthSuccess }) {
             
             <div style={{...styles.togglePanel, ...styles.toggleRight}}>
               <CompanyLogo />
-              <h1 style={styles.toggleTitle}>Hello, Friend!</h1>
+              <h1 style={styles.toggleTitle}>Welcome Back!</h1>
               <p style={styles.toggleText}>
-                Register with your personal details to use all of site features
+                Enter your personal details to use all of site features
               </p>
               <button 
                 onClick={toggleMode}
