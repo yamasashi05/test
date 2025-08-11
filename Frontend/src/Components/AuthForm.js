@@ -3,7 +3,7 @@ import axios from 'axios';
 import Swal from 'sweetalert2';
 import { motion } from 'framer-motion';
 
-export default function ModernLoginComponent({ onAuthSuccess }) {
+export default function AuthFormNew({ onAuthSuccess }) {
   const [form, setForm] = useState({
     username: '',
     email: '',
