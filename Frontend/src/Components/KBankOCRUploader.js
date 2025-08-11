@@ -1,22 +1,37 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { Button, Collapse, Form, Spinner } from 'react-bootstrap';
-import * as XLSX from 'xlsx';
-import { saveAs } from 'file-saver';
 import Swal from 'sweetalert2';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 
+const API_BASE = 'http://192.168.0.126:3000';
+
 const getUploadURL = (bankType) => {
   switch (bankType) {
     case 'kbank':
-      return 'http://192.168.0.126:3000/api/ocrKbank/insert';
+      return `${API_BASE}/api/ocrKbank/insert`;
     case 'bbl':
-      return 'http://192.168.0.126:3000/api/ocrBBLbank/insert';
+      return `${API_BASE}/api/ocrBBLbank/insert`;
     case 'uob':
-      return 'http://192.168.0.126:3000/api/ocrUOBbank/insert';
+      return `${API_BASE}/api/ocrUOBbank/insert`;
     case 'krungsri':
-      return 'http://192.168.0.126:3000/api/ocrKrungsriBank/insert';
+      return `${API_BASE}/api/ocrKrungsriBank/insert`;
+    default:
+      return '';
+  }
+};
+
+const getExportURL = (bankType) => {
+  switch (bankType) {
+    case 'kbank':
+      return `${API_BASE}/api/ocrKbank/excel/export-by-ids`;
+    case 'bbl':
+      return `${API_BASE}/api/ocrBBLbank/excel/export-by-ids`;
+    case 'uob':
+      return `${API_BASE}/api/ocrUOBbank/excel/export-by-ids`;
+    case 'krungsri':
+      return `${API_BASE}/api/ocrKrungsriBank/excel/export-by-ids`;
     default:
       return '';
   }
@@ -26,6 +41,7 @@ const BankPanel = ({ title, bankType }) => {
   const [open, setOpen] = useState(false);
   const [files, setFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
+  const [uploadedFileIds, setUploadedFileIds] = useState([]);
   const token = localStorage.getItem('token');
   const navigate = useNavigate();
 
@@ -54,12 +70,22 @@ const BankPanel = ({ title, bankType }) => {
     }
 
     try {
-      await axios.post(`${uploadURL}?bankType=${bankType}`, formData, {
+      const res = await axios.post(`${uploadURL}?bankType=${bankType}`, formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
           Authorization: `Bearer ${token}`,
         },
       });
+
+      if (res.data) {
+        if (res.data.insertedIds) {
+          setUploadedFileIds(res.data.insertedIds);
+        } else if (res.data.ids) {
+          setUploadedFileIds(res.data.ids);
+        } else {
+          Swal.fire('Upload succeeded but no file IDs returned', '', 'warning');
+        }
+      }
 
       Swal.fire('File upload successful!', '', 'success');
       setFiles([]);
@@ -71,28 +97,41 @@ const BankPanel = ({ title, bankType }) => {
     }
   };
 
-  const handleExportToExcel = () => {
-    if (files.length === 0) {
-      Swal.fire('Please select at least one file first.', '', 'warning');
+  const handleExportToExcel = async () => {
+    if (uploadedFileIds.length === 0) {
+      Swal.fire('Please upload files before exporting.', '', 'warning');
       return;
     }
 
-    const workbook = XLSX.utils.book_new();
-    const sheetData = [['File Name', 'Size (bytes)', 'Type']];
+    const exportURL = getExportURL(bankType);
+    if (!exportURL) {
+      Swal.fire('Invalid bank type.', '', 'error');
+      return;
+    }
 
-    files.forEach((file) => {
-      sheetData.push([file.name, file.size, file.type]);
-    });
+    const idsQuery = uploadedFileIds.join(',');
 
-    const worksheet = XLSX.utils.aoa_to_sheet(sheetData);
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'File Info');
+    try {
+      const res = await axios.get(`${exportURL}?ids=${idsQuery}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        responseType: 'blob', // download binary file
+      });
 
-    const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
-    const blob = new Blob([excelBuffer], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    });
-
-    saveAs(blob, `${bankType}_uploaded_files_${Date.now()}.xlsx`);
+      const blob = new Blob([res.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const link = document.createElement('a');
+      link.href = window.URL.createObjectURL(blob);
+      link.download = `${bankType}_export_${Date.now()}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (err) {
+      console.error('Export error:', err);
+      Swal.fire('Export failed.', '', 'error');
+    }
   };
 
   const handleHistory = () => {
@@ -151,8 +190,8 @@ const BankPanel = ({ title, bankType }) => {
             <Button
               variant="outline-success"
               onClick={handleExportToExcel}
-              disabled={files.length === 0}
-              title={files.length === 0 ? 'Select files first' : ''}
+              disabled={uploadedFileIds.length === 0}
+              title={uploadedFileIds.length === 0 ? 'Upload files first' : ''}
             >
               📤 Export Files to Excel
             </Button>
