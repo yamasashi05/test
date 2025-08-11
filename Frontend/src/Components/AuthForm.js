@@ -1,9 +1,11 @@
+//new
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import { motion } from 'framer-motion';
 
-export default function AuthFormNew({ onAuthSuccess }) {
+export default function AuthForm({ onAuthSuccess }) {
   const [form, setForm] = useState({
     username: '',
     email: '',
@@ -16,9 +18,9 @@ export default function AuthFormNew({ onAuthSuccess }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
-    // Remove all default margins and padding for full-screen layout
     document.body.style.margin = '0';
     document.body.style.padding = '0';
     document.body.style.overflow = 'hidden';
@@ -131,8 +133,9 @@ export default function AuthFormNew({ onAuthSuccess }) {
         });
 
         onAuthSuccess?.(res.data.user);
+        navigate('/dashboardformonth'); // Navigate to dashboard
         // Navigate to dashboard - you can handle this in the parent component
-        console.log('Login successful, navigate to /dashboardformonth');
+        //console.log('Login successful, navigate to /dashboardformonth');
       }
     } catch (err) {
       // Handle specific error messages in Thai
@@ -155,10 +158,10 @@ export default function AuthFormNew({ onAuthSuccess }) {
       src="oaoffice.jpg" 
       alt="Company Logo" 
       style={{
-        width: 'clamp(100px, 8.32vw, 62.4px)', // 20% smaller than 65px-78px
-        height: 'clamp(100px, 8.32vw, 62.4px)', // 20% smaller than 65px-78px
+        width: 'clamp(100px, 8.32vw, 62.4px)', 
+        height: 'clamp(100px, 8.32vw, 62.4px)', 
         borderRadius: '100%',
-        marginBottom: 'clamp(15.6px, 3.12vw, 20.8px)', // 20% smaller than 19.5px-26px
+        marginBottom: 'clamp(15.6px, 3.12vw, 20.8px)', 
         border: '2px solid rgba(255, 255, 255, 1)',
         
       }}
@@ -191,9 +194,9 @@ export default function AuthFormNew({ onAuthSuccess }) {
       boxShadow: '0 5px 15px rgba(0, 0, 0, 0.35)',
       position: 'relative',
       overflow: 'hidden',
-      width: 'clamp(350px, 92vw, 820px)', // Increased from 320px-768px to 350px-820px
+      width: 'clamp(350px, 92vw, 820px)', 
       maxWidth: '100%',
-      minHeight: 'clamp(480px, 70vh, 580px)', // Increased from 400px-480px to 480px-580px
+      minHeight: 'clamp(480px, 70vh, 580px)',
       height: 'auto',
       display: 'flex',
       flexDirection: window.innerWidth <= 768 ? 'column' : 'row',
@@ -223,16 +226,16 @@ export default function AuthFormNew({ onAuthSuccess }) {
       alignItems: 'center',
       justifyContent: 'center',
       flexDirection: 'column',
-      padding: 'clamp(25px, 5vw, 45px)', // Increased padding from 20px-40px to 25px-45px
+      padding: 'clamp(25px, 5vw, 45px)', 
       height: window.innerWidth <= 768 ? 'auto' : '100%',
-      minHeight: window.innerWidth <= 768 ? '350px' : 'auto' // Increased from 300px to 350px
+      minHeight: window.innerWidth <= 768 ? '350px' : 'auto'
     },
     input: {
       backgroundColor: '#eee',
       border: 'none',
-      margin: 'clamp(6.24px, 1.04vw, 8.32px) 0', // 20% smaller than 7.8px-10.4px
-      padding: 'clamp(8.32px, 2.08vw, 10.4px) clamp(12.48px, 2.08vw, 15.6px)', // 20% smaller than 10.4px-13px and 15.6px-19.5px
-      fontSize: 'clamp(12.48px, 2.08vw, 13.52px)', // 20% smaller than 15.6px-16.9px
+      margin: 'clamp(6.24px, 1.04vw, 8.32px) 0',
+      padding: 'clamp(8.32px, 2.08vw, 10.4px) clamp(12.48px, 2.08vw, 15.6px)', 
+      fontSize: 'clamp(12.48px, 2.08vw, 13.52px)', 
       borderRadius: '8px',
       width: '100%',
       outline: 'none',
@@ -241,8 +244,8 @@ export default function AuthFormNew({ onAuthSuccess }) {
     button: {
       backgroundColor: '#512da8',
       color: '#fff',
-      fontSize: 'clamp(11.44px, 2.08vw, 12.48px)', // 20% smaller than 14.3px-15.6px
-      padding: 'clamp(8.32px, 2.08vw, 10.4px) clamp(36.4px, 6.24vw, 46.8px)', // 20% smaller than 10.4px-13px and 45.5px-58.5px
+      fontSize: 'clamp(11.44px, 2.08vw, 12.48px)', 
+      padding: 'clamp(8.32px, 2.08vw, 10.4px) clamp(36.4px, 6.24vw, 46.8px)', 
       border: '1px solid transparent',
       borderRadius: '8px',
       fontWeight: '600',
