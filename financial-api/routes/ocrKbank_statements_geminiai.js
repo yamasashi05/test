@@ -253,6 +253,7 @@ router.post('/insert', authenticateToken, upload.array('files', 10), async (req,
     }
 
     const insertSQL = 'INSERT INTO ocr_k_bank_statements (filename, timestamp, jsondata) VALUES (?, ?, ?)';
+    const insertedIds = [];
     let totalTransactions = 0;
     const insertPromises = req.files.map(async file => {
       try {
@@ -262,7 +263,10 @@ router.post('/insert', authenticateToken, upload.array('files', 10), async (req,
         totalTransactions += jsonData.length;
 
         const jsonString = JSON.stringify(jsonData);
-        await db.promise().query(insertSQL, [file.originalname, getLocalTimestamp(), jsonString]);
+        const [result] = await db.promise().query(insertSQL, [file.originalname, getLocalTimestamp(), jsonString]);
+
+        // Store the inserted ID for later use
+        insertedIds.push(result.insertId);
       } catch (err) {
         console.error(`❌ Error processing and inserting file ${file.originalname}:`, err);
         // Continue processing other files even if one fails
@@ -273,7 +277,8 @@ router.post('/insert', authenticateToken, upload.array('files', 10), async (req,
     console.log('✅ Data insertion complete.');
     res.json({
       success: true,
-      inserted: totalTransactions
+      inserted: totalTransactions,
+      ids: insertedIds
     });
   } catch (err) {
     console.error('❌ Insert error:', err);
@@ -385,6 +390,126 @@ router.get('/excel/:id/export', async (req, res) => {
       error: 'เกิดข้อผิดพลาดในการส่งออก Excel'
     });
   }
+});
+
+/** * Route: GET /api/ocrKbank/excel/export-by-ids
+ * Exports selected database entries to an Excel file based on provided IDs.
+ * @param {string} ids - Comma-separated list of IDs to export.
+ * */
+router.get('/excel/export-by-ids', async (req, res) => {
+    const { ids } = req.query;
+
+    if (!ids) {
+        return res.status(400).json({
+            error: 'กรุณาระบุ ID ที่ต้องการส่งออก' // Please specify the IDs to export
+        });
+    }
+
+    const idList = ids.split(',').map(id => parseInt(id.trim(), 10));
+
+    try {
+        const query = 'SELECT filename, timestamp, jsondata FROM ocr_k_bank_statements WHERE id IN (?)';
+        const [rows] = await db.promise().query(query, [idList]);
+
+        if (rows.length === 0) {
+            return res.status(404).json({
+                error: 'ไม่พบข้อมูลสำหรับ ID ที่ระบุ' // No data found for the specified IDs
+            });
+        }
+
+        const workbook = new ExcelJS.Workbook();
+        const usedSheetNames = new Map();
+
+        for (const row of rows) {
+            // ... (The same logic as your '/excel/export-all' route to create a worksheet for each row)
+            // It's a good idea to extract this into a separate function to avoid code duplication
+            let transactions;
+            try {
+                transactions = JSON.parse(row.jsondata);
+            } catch (err) {
+                console.warn(`❌ แปลง JSON ไม่สำเร็จสำหรับไฟล์ ${row.filename}. ข้ามการประมวลผล.`);
+                continue;
+            }
+
+            let baseName = path.parse(row.filename).name.replace(/[\\/?*[\]]/g, '').slice(0, 25);
+            let sheetName = baseName;
+            let count = 0;
+            while (workbook.getWorksheet(sheetName)) {
+                count++;
+                sheetName = `${baseName}_${count}`;
+            }
+
+            const worksheet = workbook.addWorksheet(sheetName);
+            worksheet.columns = [{
+                header: 'Transaction Date',
+                key: 'transaction_date',
+                width: 15
+            }, {
+                header: 'Descriptions',
+                key: 'descriptions',
+                width: 20
+            }, {
+                header: 'Withdrawal (-)',
+                key: 'withdrawal',
+                width: 15
+            }, {
+                header: 'Deposit (+)',
+                key: 'deposit',
+                width: 15
+            }, {
+                header: 'Outstanding Balance',
+                key: 'balance',
+                width: 15
+            }, {
+                header: 'Channel',
+                key: 'channel',
+                width: 25
+            }, {
+                header: 'Details',
+                key: 'details',
+                width: 30
+            }, {}, {
+                header: 'Differences in Balance',
+                key: 'differences',
+                width: 20
+            }, {
+                header: 'Verification',
+                key: 'verification',
+                width: 20
+            }];
+
+            transactions.forEach((txn, index) => {
+                const cleanTxn = {
+                    ...txn,
+                    withdrawal: parseFloat((txn.withdrawal || '0').toString().replace(/,/g, '')) || 0,
+                    deposit: parseFloat((txn.deposit || '0').toString().replace(/,/g, '')) || 0,
+                    balance: parseFloat((txn.balance || '0').toString().replace(/,/g, '')) || 0
+                };
+                const row = worksheet.addRow(cleanTxn);
+                // Assuming your addVerificationFormulas function is accessible here
+                addVerificationFormulas(row, row.number, index, 'C', 'D', 'E', 9, 10, 'I');
+            });
+            worksheet.insertRow(1, [`Filename: ${row.filename}`]);
+            worksheet.insertRow(2, [`Timestamp: ${row.timestamp}`]);
+            worksheet.insertRow(3, []);
+        }
+
+        const outputFilename = `kbank_selected_statements_${Date.now()}.xlsx`;
+        const outputPath = path.join(__dirname, '..', 'exports', outputFilename);
+        const exportDir = path.dirname(outputPath);
+
+        if (!fs.existsSync(exportDir)) {
+            fs.mkdirSync(exportDir, { recursive: true });
+        }
+
+        await workbook.xlsx.writeFile(outputPath);
+        res.download(outputPath);
+    } catch (err) {
+        console.error('❌ Export by IDs Error:', err);
+        res.status(500).json({
+            error: 'เกิดข้อผิดพลาดในการส่งออก Excel'
+        });
+    }
 });
 
 /**
