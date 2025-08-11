@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react'; 
 import axios from 'axios';
 import { useNavigate, useParams } from 'react-router-dom';
 import Swal from 'sweetalert2';
@@ -10,7 +10,7 @@ export default function HistoryBank() {
   const [selectedDocs, setSelectedDocs] = useState([]);
   const [expandedId, setExpandedId] = useState(null);
   const [expandedData, setExpandedData] = useState([]);
-  const [originalData, setOriginalData] = useState([]); // 🔹 NEW STATE
+  const [originalData, setOriginalData] = useState([]);
   const [editMode, setEditMode] = useState(false);
   const navigate = useNavigate();
   const { bankType } = useParams();
@@ -21,7 +21,7 @@ export default function HistoryBank() {
       case 'kbank': return 'http://192.168.0.126:3000/api/ocrKbank';
       case 'bbl': return 'http://192.168.0.126:3000/api/ocrBBLbank';
       case 'uob': return 'http://192.168.0.126:3000/api/ocrUOBbank';
-      case 'krungsri': return 'http://192.168.0.126:3000/api/ocrKrungsri';
+      case 'krungsri': return 'http://192.168.0.126:3000/api/ocrKrungsribank';
       default: return '';
     }
   };
@@ -109,10 +109,11 @@ export default function HistoryBank() {
 
     if (result.isConfirmed) {
       try {
-        await axios.delete(`${baseURL}/${selectedDocs}`, {
-          headers: { Authorization: `Bearer ${token}` },
-          data: { ids: selectedDocs },
-        });
+        await axios.post(
+          `${baseURL}/delete-multiple`,
+          { ids: selectedDocs, bankType}, 
+          { headers: { Authorization: `Bearer ${token}` } } 
+        );
 
         Swal.fire('Deleted!', 'Selected files have been deleted.', 'success');
         setSelectedDocs([]);
@@ -135,7 +136,7 @@ export default function HistoryBank() {
     if (expandedId === docId) {
       setExpandedId(null);
       setExpandedData([]);
-      setOriginalData([]); // 🔹 reset
+      setOriginalData([]);
       setEditMode(false);
       return;
     }
@@ -149,7 +150,7 @@ export default function HistoryBank() {
 
       setExpandedId(docId);
       setExpandedData(formattedData);
-      setOriginalData(JSON.parse(JSON.stringify(formattedData))); // 🔹 clone for comparison
+      setOriginalData(JSON.parse(JSON.stringify(formattedData)));
       setEditMode(false);
     } catch (err) {
       console.error('Failed to fetch full file data:', err);
@@ -169,8 +170,7 @@ export default function HistoryBank() {
     const baseURL = getBaseURL();
     if (!baseURL || !expandedId) return;
 
-    const isEqual = JSON.stringify(expandedData) === JSON.stringify(originalData); // 🔍 compare
-
+    const isEqual = JSON.stringify(expandedData) === JSON.stringify(originalData);
     if (isEqual) {
       Swal.fire('No changes detected', 'Nothing to update.', 'info');
       setEditMode(false);
@@ -186,7 +186,7 @@ export default function HistoryBank() {
 
       Swal.fire('Success', 'Data updated successfully.', 'success');
       setEditMode(false);
-      setOriginalData(JSON.parse(JSON.stringify(expandedData))); // 🔄 sync new data
+      setOriginalData(JSON.parse(JSON.stringify(expandedData)));
       fetchHistory();
     } catch (err) {
       console.error('Error saving edits:', err.response?.data || err.message);
