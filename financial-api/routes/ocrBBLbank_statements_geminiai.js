@@ -173,6 +173,18 @@ function extractJSONFromReply(text) {
  * @param {string} verificationCol - The column key for verification.
  */
 function addVerificationFormulas(row, currentRow, index, withdrawalCol, depositCol, balanceCol, diffCol, verificationCol, verificationLetter) {
+    // Ensure debit and credit cells have a numeric value, defaulting to 0
+  const debitCell = row.getCell(withdrawalCol);
+  const creditCell = row.getCell(depositCol);
+
+  // If a cell is empty or null, set its value to 0
+  if (debitCell.value === null || debitCell.value === undefined || debitCell.value === '') {
+    debitCell.value = 0;
+  }
+  if (creditCell.value === null || creditCell.value === undefined || creditCell.value === '') {
+    creditCell.value = 0;
+  }
+    // Ensure balance cell has a numeric value, defaulting to 0
   if (index > 0) {
     row.getCell(diffCol).value = {
       formula: `=IF(OR(${withdrawalCol}${currentRow}="", ${depositCol}${currentRow}="", ${balanceCol}${currentRow}="", ${balanceCol}${currentRow - 1}=""), "", (${balanceCol}${currentRow - 1} + ${depositCol}${currentRow} - ${withdrawalCol}${currentRow}) - ${balanceCol}${currentRow})`,
@@ -242,6 +254,7 @@ router.post('/insert', authenticateToken, upload.array('files', 10), async (req,
     }
 
     const insertSQL = 'INSERT INTO ocr_bbl_bank_statements (filename, timestamp, jsondata) VALUES (?, ?, ?)';
+    const insertedIds = [];
     let totalTransactions = 0;
     const insertPromises = req.files.map(async file => {
       try {
@@ -251,7 +264,10 @@ router.post('/insert', authenticateToken, upload.array('files', 10), async (req,
         totalTransactions += jsonData.length;
 
         const jsonString = JSON.stringify(jsonData);
-        await db.promise().query(insertSQL, [file.originalname, getLocalTimestamp(), jsonString]);
+        const [result] = await db.promise().query(insertSQL, [file.originalname, getLocalTimestamp(), jsonString]);
+        
+        // Store the inserted ID for later use
+        insertedIds.push(result.insertId);
       } catch (err) {
         console.error(`❌ Error processing and inserting file ${file.originalname}:`, err);
         // Continue processing other files even if one fails
@@ -262,7 +278,8 @@ router.post('/insert', authenticateToken, upload.array('files', 10), async (req,
     console.log('✅ Data insertion complete.');
     res.json({
       success: true,
-      inserted: totalTransactions
+      inserted: totalTransactions,
+      ids: insertedIds,
     });
   } catch (err) {
     console.error('❌ Insert error:', err);
@@ -378,6 +395,130 @@ router.get('/excel/:id/export', async (req, res) => {
       error: 'เกิดข้อผิดพลาดในการส่งออก Excel'
     });
   }
+});
+
+/** * Route: GET /api/ocrBBLbank/excel/export-by-ids
+ * Exports selected database entries to an Excel file based on provided IDs.
+ * @param {string} ids - Comma-separated list of IDs to export.
+ * */
+router.get('/excel/export-by-ids', async (req, res) => {
+    const { ids } = req.query;
+
+    if (!ids) {
+        return res.status(400).json({
+            error: 'กรุณาระบุ ID ที่ต้องการส่งออก' // Please specify the IDs to export
+        });
+    }
+
+    const idList = ids.split(',').map(id => parseInt(id.trim(), 10));
+
+    try {
+        const query = 'SELECT filename, timestamp, jsondata FROM ocr_bbl_bank_statements WHERE id IN (?)';
+        const [rows] = await db.promise().query(query, [idList]);
+
+        if (rows.length === 0) {
+            return res.status(404).json({
+                error: 'ไม่พบข้อมูลสำหรับ ID ที่ระบุ' // No data found for the specified IDs
+            });
+        }
+
+        const workbook = new ExcelJS.Workbook();
+        const usedSheetNames = new Map();
+
+        for (const row of rows) {
+            // ... (The same logic as your '/excel/export-all' route to create a worksheet for each row)
+            // It's a good idea to extract this into a separate function to avoid code duplication
+            let transactions;
+            try {
+                transactions = JSON.parse(row.jsondata);
+            } catch (err) {
+                console.warn(`❌ แปลง JSON ไม่สำเร็จสำหรับไฟล์ ${row.filename}. ข้ามการประมวลผล.`);
+                continue;
+            }
+
+            let baseName = path.parse(row.filename).name.replace(/[\\/?*[\]]/g, '').slice(0, 25);
+            let sheetName = baseName;
+            let count = 0;
+            while (workbook.getWorksheet(sheetName)) {
+                count++;
+                sheetName = `${baseName}_${count}`;
+            }
+
+            const worksheet = workbook.addWorksheet(sheetName);
+            worksheet.columns = [{
+              header: 'Transaction Date',
+              key: 'transaction_date',
+              width: 15
+            }, {
+              header: 'Particulars',
+              key: 'particulars',
+              width: 20
+            }, {
+              header: 'Chq.No.',
+              key: 'chq_no',
+              width: 10
+            }, {
+              header: 'Withdrawal (-)',
+              key: 'withdrawal',
+              width: 15
+            }, {
+              header: 'Deposit (+)',
+              key: 'deposit',
+              width: 15
+            }, {
+              header: 'Balance',
+              key: 'balance',
+              width: 15
+            }, {
+              header: 'Via',
+              key: 'via',
+              width: 25
+            }, {
+              header: 'Remark',
+              key: 'remark',
+              width: 30
+            }, {}, {
+              header: 'Differences in Balance',
+              key: 'differences',
+              width: 20
+            }, {
+              header: 'Verification',
+              key: 'verification',
+              width: 20
+            }];
+
+            transactions.forEach((txn, index) => {
+                const cleanTxn = {
+                    ...txn,
+                    withdrawal: parseFloat((txn.withdrawal || '0').toString().replace(/,/g, '')) || 0,
+                    deposit: parseFloat((txn.deposit || '0').toString().replace(/,/g, '')) || 0,
+                    balance: parseFloat((txn.balance || '0').toString().replace(/,/g, '')) || 0
+                };
+                const row = worksheet.addRow(cleanTxn);
+                // Assuming your addVerificationFormulas function is accessible here
+                addVerificationFormulas(row, row.number, index, 'D', 'E', 'F', 10, 11, 'J');
+            });
+            worksheet.insertRow(1, [`Filename: ${row.filename}`]);
+            worksheet.insertRow(2, [`Timestamp: ${row.timestamp}`]);
+            worksheet.insertRow(3, []);
+        }
+
+        const outputFilename = `bblbank_selected_statements_${Date.now()}.xlsx`;
+        const outputPath = path.join(__dirname, '..', 'exports', outputFilename);
+        const exportDir = path.dirname(outputPath);
+
+        if (!fs.existsSync(exportDir)) {
+            fs.mkdirSync(exportDir, { recursive: true });
+        }
+
+        await workbook.xlsx.writeFile(outputPath);
+        res.download(outputPath);
+    } catch (err) {
+        console.error('❌ Export by IDs Error:', err);
+        res.status(500).json({
+            error: 'เกิดข้อผิดพลาดในการส่งออก Excel'
+        });
+    }
 });
 
 /**
@@ -552,6 +693,48 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+/** * Route: PATCH /api/ocrBBLbank/:id/edit
+ * Updates a specific transaction in a statement by its ID.
+ */
+router.patch('/:id/edit', authenticateToken, async (req, res) => {
+    const { id } = req.params;
+    const {jsondata} = req.body;
+    if (!jsondata || !Array.isArray(jsondata)) {
+        return res.status(400).json({
+            error: 'กรุณาส่ง jsondata ที่เป็น array มาด้วย' // Please send valid jsondata array
+        });
+    }
+
+    try {
+        // Fetch the existing row
+        const [rows] = await db.promise().query('SELECT id FROM ocr_bbl_bank_statements WHERE id = ?', [id]);
+
+        if (rows.length === 0) {
+            return res.status(404).json({
+                error: `ไม่พบข้อมูลสำหรับ id = ${id}` // No data found for id
+            });
+        }
+
+        // Update the entire jsondata field
+        const jsonString = JSON.stringify(jsondata);
+
+        await db.promise().query(
+            'UPDATE ocr_bbl_bank_statements SET jsondata = ? WHERE id = ?',
+            [jsonString, id]
+        );
+
+        res.json({
+            message: 'อัปเดต jsondata เรียบร้อยแล้ว',
+            updated_id: id
+        });
+    } catch (err) {
+        console.error('❌ Error updating jsondata:', err);
+        res.status(500).json({
+            error: 'เกิดข้อผิดพลาดในการอัปเดตข้อมูล'
+        });
+    }
+});
+
 /**
  * Route: DELETE /api/ocrBBLbank/:id
  * Deletes a single statement by its ID.
@@ -584,7 +767,7 @@ router.delete('/:id', async (req, res) => {
  * Route: DELETE /api/ocrBBLbank/delete-multiple
  * Deletes multiple statements by a list of IDs.
  */
-router.delete('/delete-multiple', async (req, res) => {
+router.post('/delete-multiple', async (req, res) => {
   const {
     ids
   } = req.body;

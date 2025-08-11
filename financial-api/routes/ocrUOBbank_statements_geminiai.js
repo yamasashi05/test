@@ -170,6 +170,18 @@ function extractJSONFromReply(text) {
  * @param {string} verificationCol - The column key for verification.
  */
 function addVerificationFormulas(row, currentRow, index, withdrawalCol, depositCol, balanceCol, diffCol, verificationCol, verificationLetter) {
+    // Ensure debit and credit cells have a numeric value, defaulting to 0
+  const debitCell = row.getCell(withdrawalCol);
+  const creditCell = row.getCell(depositCol);
+
+  // If a cell is empty or null, set its value to 0
+  if (debitCell.value === null || debitCell.value === undefined || debitCell.value === '') {
+    debitCell.value = 0;
+  }
+  if (creditCell.value === null || creditCell.value === undefined || creditCell.value === '') {
+    creditCell.value = 0;
+  }
+    // Ensure balance cell has a numeric value, defaulting to 0
   if (index > 0) {
     row.getCell(diffCol).value = {
       formula: `=IF(OR(${withdrawalCol}${currentRow}="", ${depositCol}${currentRow}="", ${balanceCol}${currentRow}="", ${balanceCol}${currentRow - 1}=""), "", (${balanceCol}${currentRow - 1} + ${depositCol}${currentRow} - ${withdrawalCol}${currentRow}) - ${balanceCol}${currentRow})`,
@@ -525,6 +537,48 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+/** * Route: PATCH /api/ocrUOBbank/:id/edit
+ * Updates a specific transaction in a statement by its ID.
+ */
+router.patch('/:id/edit', authenticateToken, async (req, res) => {
+    const { id } = req.params;
+    const {jsondata} = req.body;
+    if (!jsondata || !Array.isArray(jsondata)) {
+        return res.status(400).json({
+            error: 'กรุณาส่ง jsondata ที่เป็น array มาด้วย' // Please send valid jsondata array
+        });
+    }
+
+    try {
+        // Fetch the existing row
+        const [rows] = await db.promise().query('SELECT id FROM ocr_uob_bank_statements WHERE id = ?', [id]);
+
+        if (rows.length === 0) {
+            return res.status(404).json({
+                error: `ไม่พบข้อมูลสำหรับ id = ${id}` // No data found for id
+            });
+        }
+
+        // Update the entire jsondata field
+        const jsonString = JSON.stringify(jsondata);
+
+        await db.promise().query(
+            'UPDATE ocr_uob_bank_statements SET jsondata = ? WHERE id = ?',
+            [jsonString, id]
+        );
+
+        res.json({
+            message: 'อัปเดต jsondata เรียบร้อยแล้ว',
+            updated_id: id
+        });
+    } catch (err) {
+        console.error('❌ Error updating jsondata:', err);
+        res.status(500).json({
+            error: 'เกิดข้อผิดพลาดในการอัปเดตข้อมูล'
+        });
+    }
+});
+
 /**
  * Route: DELETE /api/ocrUOBbank/:id
  * Deletes a single statement by its ID.
@@ -557,7 +611,7 @@ router.delete('/:id', async (req, res) => {
  * Route: DELETE /api/ocrUOBbank/delete-multiple
  * Deletes multiple statements by a list of IDs.
  */
-router.delete('/delete-multiple', async (req, res) => {
+router.post('/delete-multiple', async (req, res) => {
   const {
     ids
   } = req.body;
@@ -570,7 +624,7 @@ router.delete('/delete-multiple', async (req, res) => {
 
   try {
     const placeholders = ids.map(() => '?').join(', ');
-    const query = `DELETE FROM ocr_bbl_uob_statements WHERE id IN (${placeholders})`;
+    const query = `DELETE FROM ocr_uob_bank_statements WHERE id IN (${placeholders})`;
     const [result] = await db.promise().query(query, ids);
 
     res.json({
