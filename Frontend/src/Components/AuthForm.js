@@ -1,10 +1,11 @@
+//new
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import { motion } from 'framer-motion';
 
-export default function AuthFormNew({ onAuthSuccess }) {
+export default function AuthForm({ onAuthSuccess }) {
   const [form, setForm] = useState({
     username: '',
     email: '',
@@ -17,15 +18,35 @@ export default function AuthFormNew({ onAuthSuccess }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
-  const [animationKey, setAnimationKey] = useState(0);
   const navigate = useNavigate();
 
   useEffect(() => {
-    document.body.style.overflow = 'hidden'; // disable scroll
+    document.body.style.margin = '0';
+    document.body.style.padding = '0';
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.margin = '0';
+    document.documentElement.style.padding = '0';
+    document.documentElement.style.height = '100%';
+    document.body.style.height = '100%';
+    
     return () => {
-      document.body.style.overflow = 'auto'; // reset on unmount
+      document.body.style.overflow = 'auto';
     };
   }, []);
+
+  // Thai language messages for errors only
+  const thaiMessages = {
+    userNotFound: 'ไม่พบผู้ใช้งาน',
+    wrongPassword: 'รหัสผ่านไม่ถูกต้อง',
+    fillAllFields: 'กรุณากรอกข้อมูลให้ครบถ้วน',
+    passwordMismatch: 'รหัสผ่านไม่ตรงกัน',
+    emailRequired: 'กรุณากรอกอีเมลเพื่อรีเซ็ตรหัสผ่าน',
+    registrationSuccess: 'ลงทะเบียนสำเร็จ!',
+    confirmEmail: 'กรุณายืนยันอีเมลก่อนเข้าสู่ระบบ',
+    resetLinkSent: 'ส่งลิงก์รีเซ็ตแล้ว',
+    loginError: 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ',
+    generalError: 'เกิดข้อผิดพลาด'
+  };
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -41,12 +62,11 @@ export default function AuthFormNew({ onAuthSuccess }) {
     });
     setError('');
     setForgotMode(false);
-    setAnimationKey(prev => prev + 1); // trigger animation reset
   };
 
   const handleForgot = async () => {
     if (!form.email) {
-      setError('Please enter your email to reset password.');
+      setError(thaiMessages.emailRequired);
       return;
     }
     try {
@@ -55,14 +75,13 @@ export default function AuthFormNew({ onAuthSuccess }) {
       });
       await Swal.fire({
         icon: 'info',
-        title: 'Reset Link Sent',
+        title: thaiMessages.resetLinkSent,
         text: res.data.message,
-        confirmButtonColor: '#D80210'
+        confirmButtonColor: '#512da8'
       });
       setForgotMode(false);
-      setAnimationKey(prev => prev + 1); // trigger re-animation
     } catch (err) {
-      setError(err.response?.data?.error || 'An error occurred.');
+      setError(err.response?.data?.error || thaiMessages.generalError);
     }
   };
 
@@ -72,11 +91,11 @@ export default function AuthFormNew({ onAuthSuccess }) {
     const url = `${base}/api/auth/${form.isRegister ? 'register' : 'login'}`;
 
     if (!form.username || !form.password || (form.isRegister && (!form.confirmPassword || !form.email))) {
-      setError('Please fill all information.');
+      setError(thaiMessages.fillAllFields);
       return;
     }
     if (form.isRegister && form.password !== form.confirmPassword) {
-      setError('Passwords do not match');
+      setError(thaiMessages.passwordMismatch);
       return;
     }
 
@@ -96,12 +115,11 @@ export default function AuthFormNew({ onAuthSuccess }) {
       if (form.isRegister) {
         await Swal.fire({
           icon: 'success',
-          title: 'Registration Successful!',
-          text: 'Please confirm your email before logging in.',
-          confirmButtonColor: '#D80210'
+          title: thaiMessages.registrationSuccess,
+          text: thaiMessages.confirmEmail,
+          confirmButtonColor: '#512da8'
         });
         setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
-        setAnimationKey(prev => prev + 1);
       } else {
         localStorage.setItem('token', res.data.token);
         localStorage.setItem('role', res.data.user.role);
@@ -115,181 +133,486 @@ export default function AuthFormNew({ onAuthSuccess }) {
         });
 
         onAuthSuccess?.(res.data.user);
-        navigate('/dashboardformonth');
+        navigate('/dashboardformonth'); // Navigate to dashboard
+        // Navigate to dashboard - you can handle this in the parent component
+        //console.log('Login successful, navigate to /dashboardformonth');
       }
     } catch (err) {
-      setError(err.response?.data?.error || 'Error logging in.');
+      // Handle specific error messages in Thai
+      const errorMessage = err.response?.data?.error || '';
+      if (errorMessage.includes('User not found') || errorMessage.includes('ไม่พบผู้ใช้')) {
+        setError(thaiMessages.userNotFound);
+      } else if (errorMessage.includes('Invalid password') || errorMessage.includes('รหัสผ่านไม่ถูกต้อง')) {
+        setError(thaiMessages.wrongPassword);
+      } else {
+        setError(thaiMessages.loginError);
+      }
     } finally {
       setLoading(false);
     }
   };
 
+  
+  const CompanyLogo = () => (
+    <img 
+      src="oaoffice.jpg" 
+      alt="Company Logo" 
+      style={{
+        width: 'clamp(100px, 8.32vw, 62.4px)', 
+        height: 'clamp(100px, 8.32vw, 62.4px)', 
+        borderRadius: '100%',
+        marginBottom: 'clamp(15.6px, 3.12vw, 20.8px)', 
+        border: '2px solid rgba(255, 255, 255, 1)',
+        
+      }}
+    />
+  );
+
+  
+  const styles = {
+    container: {
+      position: 'fixed',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      width: '100vw',
+      height: '100vh',
+      background: 'linear-gradient(to right, #e2e2e2, #c9d6ff)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      fontFamily: "'Montserrat', sans-serif",
+      padding: 0,
+      margin: 0,
+      boxSizing: 'border-box',
+      overflow: 'hidden'
+    },
+    loginContainer: {
+      backgroundColor: '#fff',
+      borderRadius: 'clamp(20px, 4vw, 30px)',
+      boxShadow: '0 5px 15px rgba(0, 0, 0, 0.35)',
+      position: 'relative',
+      overflow: 'hidden',
+      width: 'clamp(350px, 92vw, 820px)', 
+      maxWidth: '100%',
+      minHeight: 'clamp(480px, 70vh, 580px)',
+      height: 'auto',
+      display: 'flex',
+      flexDirection: window.innerWidth <= 768 ? 'column' : 'row',
+      margin: 'clamp(10px, 2vw, 20px)'
+    },
+    formContainer: {
+      position: window.innerWidth <= 768 ? 'relative' : 'absolute',
+      top: 0,
+      height: window.innerWidth <= 768 ? 'auto' : '100%',
+      width: window.innerWidth <= 768 ? '100%' : '50%',
+      left: 0,
+      zIndex: form.isRegister ? 1 : 2,
+      order: window.innerWidth <= 768 ? 1 : 'unset'
+    },
+    signUpContainer: {
+      position: window.innerWidth <= 768 ? 'relative' : 'absolute',
+      top: 0,
+      height: window.innerWidth <= 768 ? 'auto' : '100%',
+      width: window.innerWidth <= 768 ? '100%' : '50%',
+      left: 0,
+      zIndex: form.isRegister ? 5 : 1,
+      order: window.innerWidth <= 768 ? 1 : 'unset'
+    },
+    formContent: {
+      backgroundColor: '#fff',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexDirection: 'column',
+      padding: 'clamp(25px, 5vw, 45px)', 
+      height: window.innerWidth <= 768 ? 'auto' : '100%',
+      minHeight: window.innerWidth <= 768 ? '350px' : 'auto'
+    },
+    input: {
+      backgroundColor: '#eee',
+      border: 'none',
+      margin: 'clamp(6.24px, 1.04vw, 8.32px) 0',
+      padding: 'clamp(8.32px, 2.08vw, 10.4px) clamp(12.48px, 2.08vw, 15.6px)', 
+      fontSize: 'clamp(12.48px, 2.08vw, 13.52px)', 
+      borderRadius: '8px',
+      width: '100%',
+      outline: 'none',
+      boxSizing: 'border-box'
+    },
+    button: {
+      backgroundColor: '#512da8',
+      color: '#fff',
+      fontSize: 'clamp(11.44px, 2.08vw, 12.48px)', 
+      padding: 'clamp(8.32px, 2.08vw, 10.4px) clamp(36.4px, 6.24vw, 46.8px)', 
+      border: '1px solid transparent',
+      borderRadius: '8px',
+      fontWeight: '600',
+      letterSpacing: '0.5px',
+      textTransform: 'uppercase',
+      marginTop: 'clamp(8.32px, 2.08vw, 10.4px)', // 20% smaller than 10.4px-13px
+      cursor: 'pointer'
+    },
+    toggleContainer: {
+      position: window.innerWidth <= 768 ? 'relative' : 'absolute',
+      top: 0,
+      left: window.innerWidth <= 768 ? 'auto' : '50%',
+      width: window.innerWidth <= 768 ? '100%' : '50%',
+      height: window.innerWidth <= 768 ? 'auto' : '100%',
+      minHeight: window.innerWidth <= 768 ? '220px' : 'auto', // Increased from 200px to 220px
+      overflow: 'hidden',
+      transition: 'all 0.6s ease-in-out',
+      borderRadius: window.innerWidth <= 768 
+        ? '0' 
+        : (form.isRegister ? '0 150px 100px 0' : '150px 0 0 100px'),
+      zIndex: 1000,
+      transform: window.innerWidth <= 768 
+        ? 'none' 
+        : (form.isRegister ? 'translateX(-100%)' : 'translateX(0)'),
+      order: window.innerWidth <= 768 ? 2 : 'unset'
+    },
+    toggle: {
+      background: 'linear-gradient(to right, #5c6bc0, #512da8)',
+      height: '100%',
+      color: '#fff',
+      position: 'relative',
+      left: window.innerWidth <= 768 ? '0' : '-100%',
+      width: window.innerWidth <= 768 ? '100%' : '200%',
+      transform: window.innerWidth <= 768 
+        ? 'none' 
+        : (form.isRegister ? 'translateX(50%)' : 'translateX(0)'),
+      transition: 'all 0.6s ease-in-out'
+    },
+    togglePanel: {
+      position: window.innerWidth <= 768 ? 'relative' : 'absolute',
+      width: window.innerWidth <= 768 ? '100%' : '50%',
+      height: '100%',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexDirection: 'column',
+      padding: 'clamp(25px, 4.5vw, 35px)', // Increased from 20.8px-31.2px to 25px-35px
+      textAlign: 'center',
+      top: 0,
+      transition: 'all 0.6s ease-in-out',
+      minHeight: window.innerWidth <= 768 ? '220px' : 'auto' // Increased from 200px to 220px
+    },
+    toggleLeft: {
+      left: window.innerWidth <= 768 ? 'auto' : 0,
+      transform: window.innerWidth <= 768 
+        ? 'none' 
+        : (form.isRegister ? 'translateX(0)' : 'translateX(-200%)'),
+      display: window.innerWidth <= 768 
+        ? (form.isRegister ? 'flex' : 'none') 
+        : 'flex'
+    },
+    toggleRight: {
+      right: window.innerWidth <= 768 ? 'auto' : 0,
+      transform: window.innerWidth <= 768 
+        ? 'none' 
+        : (form.isRegister ? 'translateX(200%)' : 'translateX(0)'),
+      display: window.innerWidth <= 768 
+        ? (form.isRegister ? 'none' : 'flex') 
+        : 'flex'
+    },
+    hiddenButton: {
+      backgroundColor: 'transparent',
+      borderColor: '#fff',
+      border: '2px solid #fff',
+      color: '#fff'
+    },
+    link: {
+      color: '#333',
+      fontSize: 'clamp(12.48px, 2.08vw, 13.52px)', // 20% smaller than 15.6px-16.9px
+      textDecoration: 'none',
+      margin: 'clamp(12.48px, 2.08vw, 15.6px) 0 clamp(8.32px, 2.08vw, 10.4px)' // 20% smaller than 15.6px-19.5px and 10.4px-13px
+    },
+    span: {
+      fontSize: 'clamp(11.44px, 2.08vw, 12.48px)', // 20% smaller than 14.3px-15.6px
+      color: '#666',
+      marginBottom: 'clamp(15.6px, 3.12vw, 20.8px)' // 20% smaller than 19.5px-26px
+    },
+    title: {
+      fontSize: 'clamp(20.8px, 4.16vw, 24.96px)', // 20% smaller than 26px-31.2px
+      fontWeight: 'bold',
+      color: '#333',
+      marginBottom: 'clamp(10.4px, 2.08vw, 15.6px)', // 20% smaller than 13px-19.5px
+      margin: '0 0 clamp(10.4px, 2.08vw, 15.6px) 0',
+      padding: 0
+    },
+    toggleTitle: {
+      fontSize: 'clamp(22.88px, 4.16vw, 29.12px)', // 20% smaller than 28.6px-36.4px
+      fontWeight: 'bold',
+      color: '#fff',
+      marginBottom: 'clamp(12.48px, 3.12vw, 16.64px)', // 20% smaller than 15.6px-20.8px
+      margin: '0 0 clamp(12.48px, 3.12vw, 16.64px) 0',
+      padding: 0
+    },
+    toggleText: {
+      color: 'rgba(255, 255, 255, 0.9)',
+      marginBottom: 'clamp(18.72px, 4.16vw, 24.96px)', // 20% smaller than 23.4px-31.2px
+      lineHeight: '1.5',
+      fontSize: 'clamp(13.52px, 2.6vw, 14.56px)', // 20% smaller than 16.9px-18.2px
+      margin: '0 0 clamp(18.72px, 4.16vw, 24.96px) 0',
+      padding: 0
+    },
+    errorText: {
+      color: '#ff6b6b',
+      fontSize: 'clamp(11.44px, 2.08vw, 12.48px)', // 20% smaller than 14.3px-15.6px
+      marginTop: 'clamp(8.32px, 2.08vw, 10.4px)', // 20% smaller than 10.4px-13px
+      textAlign: 'center',
+      backgroundColor: 'rgba(255, 107, 107, 0.1)',
+      padding: 'clamp(6.24px, 1.04vw, 8.32px) clamp(10.4px, 2.08vw, 12.48px)', // 20% smaller than 7.8px-10.4px and 13px-15.6px
+      borderRadius: '6px',
+      border: '1px solid rgba(255, 107, 107, 0.3)',
+      maxWidth: '100%',
+      wordWrap: 'break-word'
+    }
+  };
+
   return (
-    <div
-      className="container-fluid d-flex justify-content-center align-items-center min-vh-100"
-      style={{ backgroundColor: '#eaeaea'}}
-    >
-      <div className="row shadow rounded overflow-hidden" style={{ maxWidth: 900, width: '100%' }} key={animationKey}>
-        {/* Left Panel */}
-        <div className="col-md-5 bg-white text-center d-flex flex-column align-items-center justify-content-center p-4">
-          <motion.img
-            src="/favicon.ico"
-            alt="logo"
-            className="rounded-circle mb-3"
-            style={{ width: 100, height: 100 }}
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ type: 'spring', stiffness: 100, damping: 10 }}
-          />
-          <motion.h4
-            className="fw-bold"
-            initial={{ y: -20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.3 }}
-          >
-            WELCOME!
-          </motion.h4>
-          <motion.p
-            className="text-muted"
-            initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.5 }}
-          >
-            Log in to continue
-          </motion.p>
-        </div>
-
-        {/* Right Panel */}
-        <motion.div
-          className="col-md-7 bg-dark text-white p-5"
-          style={{ backgroundColor: '#D80210' }}
-          initial={{ x: 100, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          transition={{ duration: 0.5, ease: 'easeOut' }}
-          key={animationKey + '-panel'}
+    <div style={styles.container}>
+      <div style={styles.loginContainer}>
+        {/* Sign In Form */}
+        <motion.div 
+          style={styles.formContainer}
+          animate={window.innerWidth <= 768 ? {} : {
+            x: form.isRegister ? '100%' : '0%',
+            opacity: form.isRegister ? 0 : 1
+          }}
+          transition={{ duration: 0.6, ease: 'easeInOut' }}
         >
-          <h4 className="mb-4 text-center">
-            {forgotMode ? 'Reset Password' : form.isRegister ? 'Register' : 'Login'}
-          </h4>
-
-          <form onSubmit={forgotMode ? (e) => { e.preventDefault(); handleForgot(); } : handleSubmit}>
-            <div className="mb-3">
-              <input
-                type="text"
-                name="username"
-                placeholder="Username"
-                value={form.username}
-                onChange={handleChange}
-                className="form-control"
-                style={{ color: 'black' }}
-                required={!forgotMode}
-              />
+          {(!form.isRegister || window.innerWidth <= 768) && (
+            <div style={styles.formContent}>
+              <h1 style={styles.title}>Sign In</h1>
+              
+              <span style={styles.span}>Use your username and password</span>
+              
+              <form onSubmit={forgotMode ? (e) => { e.preventDefault(); handleForgot(); } : handleSubmit} style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                <input
+                  type="text"
+                  name="username"
+                  placeholder="Username"
+                  value={form.username}
+                  onChange={handleChange}
+                  style={styles.input}
+                  required={!forgotMode}
+                />
+                
+                {forgotMode && (
+                  <input
+                    type="email"
+                    name="email"
+                    placeholder="Email"
+                    value={form.email}
+                    onChange={handleChange}
+                    style={styles.input}
+                    required
+                  />
+                )}
+                
+                {!forgotMode && (
+                  <div style={{ position: 'relative', width: '100%' }}>
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      name="password"
+                      placeholder="Password"
+                      value={form.password}
+                      onChange={handleChange}
+                      style={styles.input}
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      style={{
+                        position: 'absolute',
+                        right: '10px',
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontSize: 'clamp(12.48px, 2.08vw, 14.56px)' // 20% smaller than 15.6px-18.2px
+                      }}
+                    >
+                      {showPassword ? '👁️' : '👁️‍🗨️'}
+                    </button>
+                  </div>
+                )}
+                
+                {!forgotMode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotMode(true);
+                      setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
+                      setError('');
+                    }}
+                    style={{...styles.link, background: 'none', border: 'none', cursor: 'pointer', marginTop: '10px'}}
+                  >
+                    Forget Your Password?
+                  </button>
+                )}
+                
+                <button type="submit" style={styles.button} disabled={loading}>
+                  {loading ? 'Wait a moment...' : forgotMode ? 'Reset' : 'Sign In'}
+                </button>
+              </form>
+              
+              {forgotMode && (
+                <button
+                  onClick={() => {
+                    setForgotMode(false);
+                    setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
+                    setError('');
+                  }}
+                  style={{...styles.link, background: 'none', border: 'none', cursor: 'pointer', marginTop: '10px'}}
+                >
+                  Back to Login
+                </button>
+              )}
+              
+              {error && <p style={styles.errorText}>{error}</p>}
             </div>
+          )}
+        </motion.div>
 
-            {(form.isRegister || forgotMode) && (
-              <div className="mb-3">
+        {/* Sign Up Form */}
+        <motion.div 
+          style={styles.signUpContainer}
+          animate={window.innerWidth <= 768 ? {} : {
+            x: form.isRegister ? '100%' : '0%',
+            opacity: form.isRegister ? 1 : 0
+          }}
+          transition={{ duration: 0.6, ease: 'easeInOut' }}
+        >
+          {(form.isRegister || window.innerWidth <= 768) && (
+            <div style={styles.formContent}>
+              <h1 style={styles.title}>Create Account</h1>
+              
+              <span style={styles.span}>Use your email for registration</span>
+              
+              <form onSubmit={handleSubmit} style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                <input
+                  type="text"
+                  name="username"
+                  placeholder="Username"
+                  value={form.username}
+                  onChange={handleChange}
+                  style={styles.input}
+                  required
+                />
+                
                 <input
                   type="email"
                   name="email"
                   placeholder="Email"
                   value={form.email}
                   onChange={handleChange}
-                  className="form-control"
+                  style={styles.input}
                   required
                 />
-              </div>
-            )}
-
-            {!forgotMode && (
-              <div className="mb-3 position-relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  name="password"
-                  placeholder="Password"
-                  value={form.password}
-                  onChange={handleChange}
-                  className="form-control pe-5"
-                  required
-                />
-                <button
-                  type="button"
-                  className="btn position-absolute top-50 end-0 translate-middle-y me-2 p-0 border-0 bg-transparent"
-                  onClick={() => setShowPassword(!showPassword)}
-                  tabIndex={-1}
-                  style={{ zIndex: 10 }}
-                >
-                  <i className={`bi ${showPassword ? 'bi-eye' : 'bi-eye-slash'}`}></i>
+                
+                <div style={{ position: 'relative', width: '100%' }}>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    name="password"
+                    placeholder="Password"
+                    value={form.password}
+                    onChange={handleChange}
+                    style={styles.input}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    style={{
+                      position: 'absolute',
+                      right: '10px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontSize: 'clamp(12.48px, 2.08vw, 14.56px)' // 20% smaller than 15.6px-18.2px
+                    }}
+                  >
+                    {showPassword ? '👁️' : '👁️‍🗨️'}
+                  </button>
+                </div>
+                
+                <div style={{ position: 'relative', width: '100%' }}>
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    name="confirmPassword"
+                    placeholder="Confirm Password"
+                    value={form.confirmPassword}
+                    onChange={handleChange}
+                    style={styles.input}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    style={{
+                      position: 'absolute',
+                      right: '10px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontSize: 'clamp(12.48px, 2.08vw, 14.56px)' // 20% smaller than 15.6px-18.2px
+                    }}
+                  >
+                    {showConfirmPassword ? '👁️' : '👁️‍🗨️'}
+                  </button>
+                </div>
+                
+                <button type="submit" style={styles.button} disabled={loading}>
+                  {loading ? 'Wait a moment...' : 'Sign Up'}
                 </button>
-              </div>
-            )}
-
-            {form.isRegister && (
-              <div className="mb-3 position-relative">
-                <input
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  name="confirmPassword"
-                  placeholder="Confirm Password"
-                  value={form.confirmPassword}
-                  onChange={handleChange}
-                  className="form-control pe-5"
-                  required
-                />
-                <button
-                  type="button"
-                  className="btn position-absolute top-50 end-0 translate-middle-y me-2 p-0 border-0 bg-transparent"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  tabIndex={-1}
-                  style={{ zIndex: 10 }}
-                >
-                  <i className={`bi ${showConfirmPassword ? 'bi-eye' : 'bi-eye-slash'}`}></i>
-                </button>
-              </div>
-            )}
-
-            {/* Submit Button with Animation */}
-            <motion.button
-              type="submit"
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className="btn w-100"
-              style={{ backgroundColor: '#D80210', color: 'white' }}
-            >
-              {loading ? 'Wait a moment...' : forgotMode ? 'Reset' : form.isRegister ? 'Register' : 'Login'}
-            </motion.button>
-          </form>
-
-          {error && <p className="text-warning mt-3 text-center">{error}</p>}
-
-          <div className="text-center mt-3">
-            {!forgotMode && (
-              <p style={{ color: 'gray' }}>
-                {form.isRegister ? 'Have an account? ' : 'Do not have an account? '}
-                <button
-                  onClick={toggleMode}
-                  className="btn btn-link p-0"
-                  style={{ color: 'white', textDecoration: 'underline' }}
-                >
-                  {form.isRegister ? 'Login' : 'Create an account'}
-                </button>
-              </p>
-            )}
-            <p style={{ color: 'gray' }}>
-              {forgotMode ? '' : 'Forgot your '}
-              <button
-                onClick={() => {
-                  setForgotMode(!forgotMode);
-                  setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
-                  setError('');
-                  setAnimationKey(prev => prev + 1);
-                }}
-                className="btn btn-link p-0"
-                style={{ color: 'white', textDecoration: 'underline' }}
-              >
-                {forgotMode ? 'Back to Login' : 'Password?'}
-              </button>
-            </p>
-          </div>
+              </form>
+              
+              {error && <p style={styles.errorText}>{error}</p>}
+            </div>
+          )}
         </motion.div>
+
+        {/* Toggle Panel with Company Logo */}
+        <div style={styles.toggleContainer}>
+          <div style={styles.toggle}>
+            <div style={{...styles.togglePanel, ...styles.toggleLeft}}>
+              <CompanyLogo />
+              <h1 style={styles.toggleTitle}>Hello, Friend!</h1>
+              <p style={styles.toggleText}>
+                Register with your personal details to use all of site features
+              </p>
+              <button 
+                onClick={toggleMode}
+                style={{...styles.button, ...styles.hiddenButton}}
+              >
+                Sign In
+              </button>
+            </div>
+            
+            <div style={{...styles.togglePanel, ...styles.toggleRight}}>
+              <CompanyLogo />
+              <h1 style={styles.toggleTitle}>Welcome Back!</h1>
+              <p style={styles.toggleText}>
+                Enter your personal details to use all of site features
+              </p>
+              <button 
+                onClick={toggleMode}
+                style={{...styles.button, ...styles.hiddenButton}}
+              >
+                Sign Up
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
