@@ -4,6 +4,7 @@ import { Table, Button, Form, Modal, Spinner, Row, Col, Dropdown, ButtonGroup } 
 import ItemModal from './ItemModal';
 import MappingModal from './MappingModal';
 import ExportCustomRentButton from './ExportCustomRentButton';
+import ExportNewInvoiceButton from './ExportNewInvoiceButton';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
 import Sidebar from './Sidebar';
@@ -294,7 +295,14 @@ export default function OcrResultPage() {
             <Dropdown.Item as="div">
               <ExportCustomRentButton selectedIds={selectedIds} />
             </Dropdown.Item>
-          </Dropdown.Menu>
+             <Dropdown.Item as="div">
+              <ExportNewInvoiceButton 
+                selectedIds={selectedIds}
+                invoices={invoices}
+                items={Object.fromEntries(invoices.map(inv=> [inv.id, items]))}
+              />
+            </Dropdown.Item>
+      </Dropdown.Menu>
         </Dropdown>
       </div>
 
