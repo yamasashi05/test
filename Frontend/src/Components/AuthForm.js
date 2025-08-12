@@ -1,4 +1,3 @@
-//new
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
@@ -34,7 +33,6 @@ export default function AuthForm({ onAuthSuccess }) {
     };
   }, []);
 
-  // Thai language messages for errors only
   const thaiMessages = {
     userNotFound: 'ไม่พบผู้ใช้งาน',
     wrongPassword: 'รหัสผ่านไม่ถูกต้อง',
@@ -69,19 +67,40 @@ export default function AuthForm({ onAuthSuccess }) {
       setError(thaiMessages.emailRequired);
       return;
     }
+
+    setError('');
+    setLoading(true);
+
+    Swal.fire({
+      title: 'Sending reset link...',
+      allowOutsideClick: false,
+      didOpen: () => Swal.showLoading(),
+      showConfirmButton: false,
+      confirmButtonColor: '#300398ff'
+    });
+
     try {
       const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/auth/forgot-password`, {
         email: form.email,
       });
+
+      Swal.close();
+
       await Swal.fire({
         icon: 'info',
         title: thaiMessages.resetLinkSent,
-        text: res.data.message,
-        confirmButtonColor: '#512da8'
+        text: res.data.message || '',
+        confirmButtonColor: '#300398ff'
       });
       setForgotMode(false);
+      setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
     } catch (err) {
-      setError(err.response?.data?.error || thaiMessages.generalError);
+      Swal.close();
+      const message = err.response?.data?.error || thaiMessages.generalError;
+      setError(message);
+      Swal.fire({ icon: 'error', title: 'Error', text: message, confirmButtonColor: '#300398ff' });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -99,7 +118,17 @@ export default function AuthForm({ onAuthSuccess }) {
       return;
     }
 
+    setError('');
     setLoading(true);
+
+    Swal.fire({
+      title: form.isRegister ? 'Registering...' : 'Signing in...',
+      allowOutsideClick: false,
+      didOpen: () => Swal.showLoading(),
+      showConfirmButton: false,
+      confirmButtonColor: '#300398ff'
+    });
+
     try {
       const payload = form.isRegister
         ? {
@@ -112,47 +141,64 @@ export default function AuthForm({ onAuthSuccess }) {
 
       const res = await axios.post(url, payload);
 
+      Swal.close();
+
       if (form.isRegister) {
         await Swal.fire({
           icon: 'success',
           title: thaiMessages.registrationSuccess,
           text: thaiMessages.confirmEmail,
-          confirmButtonColor: '#512da8'
+          confirmButtonColor: '#300398ff'
         });
         setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
       } else {
         localStorage.setItem('token', res.data.token);
-        localStorage.setItem('role', res.data.user.role);
-        localStorage.setItem('username', res.data.user.username);
+        localStorage.setItem('role', res.data.user.role || '');
+        localStorage.setItem('username', res.data.user.username || '');
 
-        await axios.post(`${base}/api/auth/log`, {
-          username: res.data.user.username,
-          action: 'Login',
-          role: res.data.user.role,
-          timestamp: new Date().toISOString(),
+        try {
+          await axios.post(`${base}/api/auth/log`, {
+            username: res.data.user.username,
+            action: 'Login',
+            role: res.data.user.role,
+            timestamp: new Date().toISOString(),
+          });
+        } catch (logErr) {
+          // ignore logging errors
+        }
+
+        await Swal.fire({
+          icon: 'success',
+          title: 'Logged in',
+          text: `Welcome, ${res.data.user.username || ''}!`,
+          timer: 900,
+          showConfirmButton: false,
+          background: '#fff'
         });
 
         onAuthSuccess?.(res.data.user);
-        navigate('/dashboardformonth'); // Navigate to dashboard
-        // Navigate to dashboard - you can handle this in the parent component
-        //console.log('Login successful, navigate to /dashboardformonth');
+        navigate('/dashboardformonth');
       }
     } catch (err) {
-      // Handle specific error messages in Thai
+      Swal.close();
+
       const errorMessage = err.response?.data?.error || '';
+
       if (errorMessage.includes('User not found') || errorMessage.includes('ไม่พบผู้ใช้')) {
         setError(thaiMessages.userNotFound);
+        Swal.fire({ icon: 'error', title: thaiMessages.userNotFound, text: errorMessage, confirmButtonColor: '#300398ff' });
       } else if (errorMessage.includes('Invalid password') || errorMessage.includes('รหัสผ่านไม่ถูกต้อง')) {
         setError(thaiMessages.wrongPassword);
+        Swal.fire({ icon: 'error', title: thaiMessages.wrongPassword, text: errorMessage, confirmButtonColor: '#300398ff' });
       } else {
         setError(thaiMessages.loginError);
+        Swal.fire({ icon: 'error', title: thaiMessages.loginError, text: errorMessage || thaiMessages.generalError, confirmButtonColor: '#300398ff' });
       }
     } finally {
       setLoading(false);
     }
   };
 
-  
   const CompanyLogo = () => (
     <img 
       src="oaoffice.jpg" 
@@ -163,12 +209,10 @@ export default function AuthForm({ onAuthSuccess }) {
         borderRadius: '100%',
         marginBottom: 'clamp(15.6px, 3.12vw, 20.8px)', 
         border: '2px solid rgba(255, 255, 255, 1)',
-        
       }}
     />
   );
 
-  
   const styles = {
     container: {
       position: 'fixed',
@@ -178,7 +222,7 @@ export default function AuthForm({ onAuthSuccess }) {
       bottom: 0,
       width: '100vw',
       height: '100vh',
-      background: 'linear-gradient(to right, #e2e2e2, #c9d6ff)',
+      background: 'linear-gradient(to right, #f9efefff, #c9d6ff)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
@@ -242,7 +286,7 @@ export default function AuthForm({ onAuthSuccess }) {
       boxSizing: 'border-box'
     },
     button: {
-      backgroundColor: '#512da8',
+      backgroundColor: '#300398ff',
       color: '#fff',
       fontSize: 'clamp(11.44px, 2.08vw, 12.48px)', 
       padding: 'clamp(8.32px, 2.08vw, 10.4px) clamp(36.4px, 6.24vw, 46.8px)', 
@@ -251,7 +295,7 @@ export default function AuthForm({ onAuthSuccess }) {
       fontWeight: '600',
       letterSpacing: '0.5px',
       textTransform: 'uppercase',
-      marginTop: 'clamp(8.32px, 2.08vw, 10.4px)', // 20% smaller than 10.4px-13px
+      marginTop: 'clamp(8.32px, 2.08vw, 10.4px)',
       cursor: 'pointer'
     },
     toggleContainer: {
@@ -260,7 +304,7 @@ export default function AuthForm({ onAuthSuccess }) {
       left: window.innerWidth <= 768 ? 'auto' : '50%',
       width: window.innerWidth <= 768 ? '100%' : '50%',
       height: window.innerWidth <= 768 ? 'auto' : '100%',
-      minHeight: window.innerWidth <= 768 ? '220px' : 'auto', // Increased from 200px to 220px
+      minHeight: window.innerWidth <= 768 ? '220px' : 'auto',
       overflow: 'hidden',
       transition: 'all 0.6s ease-in-out',
       borderRadius: window.innerWidth <= 768 
@@ -273,7 +317,7 @@ export default function AuthForm({ onAuthSuccess }) {
       order: window.innerWidth <= 768 ? 2 : 'unset'
     },
     toggle: {
-      background: 'linear-gradient(to right, #5c6bc0, #512da8)',
+      background: 'linear-gradient(to right, #020c43ff, #300398ff)',
       height: '100%',
       color: '#fff',
       position: 'relative',
@@ -292,11 +336,11 @@ export default function AuthForm({ onAuthSuccess }) {
       alignItems: 'center',
       justifyContent: 'center',
       flexDirection: 'column',
-      padding: 'clamp(25px, 4.5vw, 35px)', // Increased from 20.8px-31.2px to 25px-35px
+      padding: 'clamp(25px, 4.5vw, 35px)', 
       textAlign: 'center',
       top: 0,
       transition: 'all 0.6s ease-in-out',
-      minHeight: window.innerWidth <= 768 ? '220px' : 'auto' // Increased from 200px to 220px
+      minHeight: window.innerWidth <= 768 ? '220px' : 'auto'
     },
     toggleLeft: {
       left: window.innerWidth <= 768 ? 'auto' : 0,
@@ -324,46 +368,46 @@ export default function AuthForm({ onAuthSuccess }) {
     },
     link: {
       color: '#333',
-      fontSize: 'clamp(12.48px, 2.08vw, 13.52px)', // 20% smaller than 15.6px-16.9px
+      fontSize: 'clamp(12.48px, 2.08vw, 13.52px)',
       textDecoration: 'none',
-      margin: 'clamp(12.48px, 2.08vw, 15.6px) 0 clamp(8.32px, 2.08vw, 10.4px)' // 20% smaller than 15.6px-19.5px and 10.4px-13px
+      margin: 'clamp(12.48px, 2.08vw, 15.6px) 0 clamp(8.32px, 2.08vw, 10.4px)'
     },
     span: {
-      fontSize: 'clamp(11.44px, 2.08vw, 12.48px)', // 20% smaller than 14.3px-15.6px
+      fontSize: 'clamp(11.44px, 2.08vw, 12.48px)',
       color: '#666',
-      marginBottom: 'clamp(15.6px, 3.12vw, 20.8px)' // 20% smaller than 19.5px-26px
+      marginBottom: 'clamp(15.6px, 3.12vw, 20.8px)'
     },
     title: {
-      fontSize: 'clamp(20.8px, 4.16vw, 24.96px)', // 20% smaller than 26px-31.2px
+      fontSize: 'clamp(20.8px, 4.16vw, 24.96px)',
       fontWeight: 'bold',
       color: '#333',
-      marginBottom: 'clamp(10.4px, 2.08vw, 15.6px)', // 20% smaller than 13px-19.5px
+      marginBottom: 'clamp(10.4px, 2.08vw, 15.6px)',
       margin: '0 0 clamp(10.4px, 2.08vw, 15.6px) 0',
       padding: 0
     },
     toggleTitle: {
-      fontSize: 'clamp(22.88px, 4.16vw, 29.12px)', // 20% smaller than 28.6px-36.4px
+      fontSize: 'clamp(22.88px, 4.16vw, 29.12px)',
       fontWeight: 'bold',
       color: '#fff',
-      marginBottom: 'clamp(12.48px, 3.12vw, 16.64px)', // 20% smaller than 15.6px-20.8px
+      marginBottom: 'clamp(12.48px, 3.12vw, 16.64px)',
       margin: '0 0 clamp(12.48px, 3.12vw, 16.64px) 0',
       padding: 0
     },
     toggleText: {
       color: 'rgba(255, 255, 255, 0.9)',
-      marginBottom: 'clamp(18.72px, 4.16vw, 24.96px)', // 20% smaller than 23.4px-31.2px
+      marginBottom: 'clamp(18.72px, 4.16vw, 24.96px)',
       lineHeight: '1.5',
-      fontSize: 'clamp(13.52px, 2.6vw, 14.56px)', // 20% smaller than 16.9px-18.2px
+      fontSize: 'clamp(13.52px, 2.6vw, 14.56px)',
       margin: '0 0 clamp(18.72px, 4.16vw, 24.96px) 0',
       padding: 0
     },
     errorText: {
       color: '#ff6b6b',
-      fontSize: 'clamp(11.44px, 2.08vw, 12.48px)', // 20% smaller than 14.3px-15.6px
-      marginTop: 'clamp(8.32px, 2.08vw, 10.4px)', // 20% smaller than 10.4px-13px
+      fontSize: 'clamp(11.44px, 2.08vw, 12.48px)',
+      marginTop: 'clamp(8.32px, 2.08vw, 10.4px)',
       textAlign: 'center',
       backgroundColor: 'rgba(255, 107, 107, 0.1)',
-      padding: 'clamp(6.24px, 1.04vw, 8.32px) clamp(10.4px, 2.08vw, 12.48px)', // 20% smaller than 7.8px-10.4px and 13px-15.6px
+      padding: 'clamp(6.24px, 1.04vw, 8.32px) clamp(10.4px, 2.08vw, 12.48px)',
       borderRadius: '6px',
       border: '1px solid rgba(255, 107, 107, 0.3)',
       maxWidth: '100%',
@@ -374,7 +418,6 @@ export default function AuthForm({ onAuthSuccess }) {
   return (
     <div style={styles.container}>
       <div style={styles.loginContainer}>
-        {/* Sign In Form */}
         <motion.div 
           style={styles.formContainer}
           animate={window.innerWidth <= 768 ? {} : {
@@ -434,7 +477,7 @@ export default function AuthForm({ onAuthSuccess }) {
                         background: 'none',
                         border: 'none',
                         cursor: 'pointer',
-                        fontSize: 'clamp(12.48px, 2.08vw, 14.56px)' // 20% smaller than 15.6px-18.2px
+                        fontSize: 'clamp(12.48px, 2.08vw, 14.56px)'
                       }}
                     >
                       {showPassword ? '👁️' : '👁️‍🗨️'}
@@ -479,7 +522,6 @@ export default function AuthForm({ onAuthSuccess }) {
           )}
         </motion.div>
 
-        {/* Sign Up Form */}
         <motion.div 
           style={styles.signUpContainer}
           animate={window.innerWidth <= 768 ? {} : {
@@ -536,7 +578,7 @@ export default function AuthForm({ onAuthSuccess }) {
                       background: 'none',
                       border: 'none',
                       cursor: 'pointer',
-                      fontSize: 'clamp(12.48px, 2.08vw, 14.56px)' // 20% smaller than 15.6px-18.2px
+                      fontSize: 'clamp(12.48px, 2.08vw, 14.56px)'
                     }}
                   >
                     {showPassword ? '👁️' : '👁️‍🗨️'}
@@ -564,7 +606,7 @@ export default function AuthForm({ onAuthSuccess }) {
                       background: 'none',
                       border: 'none',
                       cursor: 'pointer',
-                      fontSize: 'clamp(12.48px, 2.08vw, 14.56px)' // 20% smaller than 15.6px-18.2px
+                      fontSize: 'clamp(12.48px, 2.08vw, 14.56px)'
                     }}
                   >
                     {showConfirmPassword ? '👁️' : '👁️‍🗨️'}
@@ -581,7 +623,6 @@ export default function AuthForm({ onAuthSuccess }) {
           )}
         </motion.div>
 
-        {/* Toggle Panel with Company Logo */}
         <div style={styles.toggleContainer}>
           <div style={styles.toggle}>
             <div style={{...styles.togglePanel, ...styles.toggleLeft}}>
