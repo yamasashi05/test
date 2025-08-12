@@ -138,12 +138,9 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
         headers: { Authorization: `Bearer ${token}` },
       });
       let data = res.data?.data || [];
-<<<<<<< HEAD
       console.log(res.data)
       // กรองข้อมูลซ้ำด้วย id (unique by id)
-=======
       // Unique by id
->>>>>>> main
       const uniqueData = Object.values(
         data.reduce((acc, cur) => {
           acc[cur.id] = cur;
@@ -167,10 +164,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
         receiptWith: withReceiptRef,
         receiptWithout: withoutReceiptRef,
       });
-<<<<<<< HEAD
 
-=======
->>>>>>> main
     } catch (err) {
       console.error(err);
     } finally {
