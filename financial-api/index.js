@@ -12,15 +12,23 @@ dotenv.config();
 
 const app = express();
 const server = http.createServer(app); // ✅ เปลี่ยนจาก app.listen → server.listen
+// ... (code เดิม)
 const io = new Server(server, {
-  cors: {
-    origin: '*', // หรือใส่ origin ของ frontend
-    methods: ['GET', 'POST']
-  }
+  cors: { origin: '*', methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'] }
+});
+app.set('io', io);
+
+// === ให้ Socket.io Join Room ตามทีม ===
+io.on('connection', (socket) => {
+  socket.on('join-team', (teamId) => {
+    if (teamId) socket.join(`team:${teamId}`);
+  });
+  socket.on('leave-team', (teamId) => {
+    if (teamId) socket.leave(`team:${teamId}`);
+  });
+  // ถ้ามี reason เฉพาะ log เพิ่มได้
 });
 
-// 👉 ให้ทุก route สามารถเรียกใช้ io ได้ 
-app.set('io', io);
 
 // Middlewares
 app.use(cors());
@@ -137,8 +145,10 @@ const invoiceRoutes = require('./routes/invoices');
 const receiptRoutes = require('./routes/receipts');
 const chartOfAccountsSub = require('./routes/chartOfAccountsSub');
 const customersRoutes = require('./routes/customers');
+const dashboardsme = require('./routes/dashboardsme');
 
 
+app.use('/api/dashboardsme', dashboardsme);
 app.use('/api/customers', customersRoutes);
 app.use('/api/chart-of-accounts-sub', chartOfAccountsSub);
 app.use('/api/credit-notes', require('./routes/creditnotes'));
@@ -190,6 +200,7 @@ app.use('/api/merge', mergeRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/compare', compareRoute);
 app.use('/api/template', ocrexports);
+app.use('/api/sales-tasks', require('./routes/salesTasks'));
 
 // app.use('/downloads', express.static(path.join(__dirname, 'downloads')));
 
@@ -202,7 +213,9 @@ io.on('connection', (socket) => {
     // console.log('❌ Client disconnected:', socket.id);
   });
 });
-
+app.use((req, res, next) => {
+  res.status(404).json({ error: 'Not Found' });
+});
 // ✅ ใช้ server.listen แทน app.listen
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {

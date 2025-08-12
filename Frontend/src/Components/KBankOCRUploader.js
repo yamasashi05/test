@@ -1,150 +1,220 @@
 import React, { useState } from 'react';
 import axios from 'axios';
+import { Button, Collapse, Form, Spinner } from 'react-bootstrap';
 import Swal from 'sweetalert2';
-import withReactContent from 'sweetalert2-react-content';
-import * as XLSX from 'xlsx';
-import { saveAs } from 'file-saver';
+import { useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
-const MySwal = withReactContent(Swal);
 
-export default function KBankOCRUploader() {
-  const [file, setFile] = useState(null);
-  const [result, setResult] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const token = localStorage.getItem('token')
-  const handleFileChange = (e) => {
-    setFile(e.target.files[0]);
-  };
+const API_BASE = 'http://192.168.0.126:3000';
 
-const handleAnalyze = async () => {
-  if (!file) return MySwal.fire('กรุณาเลือกไฟล์ก่อน', '', 'warning');
-
-  const formData = new FormData();
-  formData.append('file', file);
-
-  try {
-    // 🔔 แสดง SweetAlert รอการประมวลผล
-    MySwal.fire({
-      title: 'กำลังวิเคราะห์...',
-      text: 'กรุณารอสักครู่ ข้อมูลกำลังถูกแปลงเป็นข้อความและวิเคราะห์',
-      allowOutsideClick: false,
-      didOpen: () => {
-        MySwal.showLoading();
-      },
-    });
-
-    const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/ocrKbank`, formData, {
-      headers: { 
-        'Authorization': `Bearer ${token}` },
-        'Content-Type': 'multipart/form-data',
-    });
-
-    setResult(res.data.data || []);
-    MySwal.fire('วิเคราะห์สำเร็จ', `พบรายการ ${res.data.data?.length || 0} แถว`, 'success');
-  } catch (err) {
-    console.error('❌ OCR Error:', err);
-    MySwal.fire('เกิดข้อผิดพลาด', 'ไม่สามารถวิเคราะห์ไฟล์ได้', 'error');
+const getUploadURL = (bankType) => {
+  switch (bankType) {
+    case 'kbank':
+      return `${API_BASE}/api/ocrKbank/insert`;
+    case 'bbl':
+      return `${API_BASE}/api/ocrBBLbank/insert`;
+    case 'uob':
+      return `${API_BASE}/api/ocrUOBbank/insert`;
+    case 'krungsri':
+      return `${API_BASE}/api/ocrKrungsriBank/insert`;
+    default:
+      return '';
   }
 };
 
-  const handleDownloadExcel = async () => {
-    if (!file) return MySwal.fire('กรุณาเลือกไฟล์ก่อน', '', 'warning');
+const getExportURL = (bankType) => {
+  switch (bankType) {
+    case 'kbank':
+      return `${API_BASE}/api/ocrKbank/excel/export-by-ids`;
+    case 'bbl':
+      return `${API_BASE}/api/ocrBBLbank/excel/export-by-ids`;
+    case 'uob':
+      return `${API_BASE}/api/ocrUOBbank/excel/export-by-ids`;
+    case 'krungsri':
+      return `${API_BASE}/api/ocrKrungsriBank/excel/export-by-ids`;
+    default:
+      return '';
+  }
+};
 
+const BankPanel = ({ title, bankType }) => {
+  const [open, setOpen] = useState(false);
+  const [files, setFiles] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadedFileIds, setUploadedFileIds] = useState([]);
+  const token = localStorage.getItem('token');
+  const navigate = useNavigate();
+
+  const handleFileChange = (e) => {
+    const selectedFiles = Array.from(e.target.files);
+    setFiles(selectedFiles);
+  };
+
+  const handleUpload = async () => {
+    if (files.length === 0) {
+      Swal.fire('Please select at least one file before uploading.', '', 'warning');
+      return;
+    }
+
+    setUploading(true);
     const formData = new FormData();
-    formData.append('file', file);
+    files.forEach((file) => {
+      formData.append('files', file);
+    });
+
+    const uploadURL = getUploadURL(bankType);
+    if (!uploadURL) {
+      Swal.fire('Invalid bank type.', '', 'error');
+      setUploading(false);
+      return;
+    }
 
     try {
-      const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/ocrKbank/excel`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data', 'Authorization': `Bearer ${token}` },
-        responseType: 'blob'
+      const res = await axios.post(`${uploadURL}?bankType=${bankType}`, formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (res.data) {
+        if (res.data.insertedIds) {
+          setUploadedFileIds(res.data.insertedIds);
+        } else if (res.data.ids) {
+          setUploadedFileIds(res.data.ids);
+        } else {
+          Swal.fire('Upload succeeded but no file IDs returned', '', 'warning');
+        }
+      }
+
+      Swal.fire('File upload successful!', '', 'success');
+      setFiles([]);
+    } catch (err) {
+      console.error('Upload error:', err);
+      Swal.fire('Upload failed.', '', 'error');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleExportToExcel = async () => {
+    if (uploadedFileIds.length === 0) {
+      Swal.fire('Please upload files before exporting.', '', 'warning');
+      return;
+    }
+
+    const exportURL = getExportURL(bankType);
+    if (!exportURL) {
+      Swal.fire('Invalid bank type.', '', 'error');
+      return;
+    }
+
+    const idsQuery = uploadedFileIds.join(',');
+
+    try {
+      const res = await axios.get(`${exportURL}?ids=${idsQuery}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        responseType: 'blob', // download binary file
       });
 
       const blob = new Blob([res.data], {
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       });
-
-      const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `kbank_result_${Date.now()}.xlsx`);
+      link.href = window.URL.createObjectURL(blob);
+      link.download = `${bankType}_export_${Date.now()}.xlsx`;
       document.body.appendChild(link);
       link.click();
       link.remove();
     } catch (err) {
-      console.error('❌ Excel Download Error:', err);
-      MySwal.fire('ดาวน์โหลดไม่สำเร็จ', '', 'error');
+      console.error('Export error:', err);
+      Swal.fire('Export failed.', '', 'error');
     }
   };
-  const exportToExcel = () => {
-    if (result.length === 0) {
-      MySwal.fire('ไม่มีข้อมูลให้ส่งออก', '', 'warning');
-      return;
+
+  const handleHistory = () => {
+    navigate(`/history/${bankType}`);
+  };
+
+  const getButtonVariant = () => {
+    switch (bankType) {
+      case 'kbank':
+        return 'success';
+      case 'bbl':
+        return 'primary';
+      case 'uob':
+        return 'dark';
+      case 'krungsri':
+        return 'warning';
+      default:
+        return 'secondary';
     }
-
-    const worksheet = XLSX.utils.json_to_sheet(result);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'KBankOCR');
-
-    const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
-    const blob = new Blob([excelBuffer], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    });
-
-    saveAs(blob, `kbank_ocr_export_${Date.now()}.xlsx`);
   };
 
   return (
-    <div className="container mt-4">
-      <Sidebar/>
-      <h4 className="mb-3">📄 KBank OCR Uploader</h4>
+    <div className="p-3 my-3 shadow rounded bg-white">
+      <Button
+        variant={getButtonVariant()}
+        onClick={() => setOpen(!open)}
+        aria-controls={`collapse-${bankType}`}
+        aria-expanded={open}
+        className="w-100 mb-2"
+      >
+        {title} ⏷
+      </Button>
 
-      <input type="file" accept="image/*" className="form-control mb-3" onChange={handleFileChange} />
+      <Collapse in={open}>
+        <div id={`collapse-${bankType}`} className="p-3 bg-light rounded">
+          <Form.Group controlId={`file-upload-${bankType}`}>
+            <Form.Label>📁 Select one or more files</Form.Label>
+            <Form.Control type="file" accept="image/*" multiple onChange={handleFileChange} />
+          </Form.Group>
 
-      <div className="d-flex gap-2 mb-3 flex-wrap">
-        <button className="btn btn-success" onClick={handleAnalyze} disabled={loading}>
-          🔍 วิเคราะห์ OCR
-        </button>
-        <button className="btn btn-primary" onClick={handleDownloadExcel} disabled={!file}>
-          📥 ดาวน์โหลด Excel (จาก API)
-        </button>
-        <button className="btn btn-outline-secondary" onClick={exportToExcel} disabled={result.length === 0}>
-          🧾 Export ตารางเป็น Excel
-        </button>
-      </div>
-
-
-      {loading && <p>⏳ กำลังประมวลผล...</p>}
-
-      {result.length > 0 && (
-        <div className="table-responsive">
-          <table className="table table-bordered table-sm">
-            <thead>
-              <tr>
-                <th>วันที่</th>
-                <th>เวลา</th>
-                <th>รายการ</th>
-                <th>ถอนเงิน/ฝากเงิน</th>
-                <th>ยอดคงเหลือ</th>
-                <th>ช่องทาง</th>
-                <th>รายละเอียด</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.map((row, i) => (
-                <tr key={i}>
-                  <td>{row['วันที่']}</td>
-                  <td>{row['เวลา']}</td>
-                  <td>{row['รายการ']}</td>
-                  <td>{row['ถอนเงิน/ฝากเงิน']}</td>
-                  <td>{row['ยอดคงเหลือ']}</td>
-                  <td>{row['ช่องทาง']}</td>
-                  <td>{row['รายละเอียด']}</td>
-                </tr>
+          {files.length > 0 && (
+            <ul className="mt-2">
+              {files.map((file, idx) => (
+                <li key={idx}>
+                  {file.name} ({Math.round(file.size / 1024)} KB)
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+          )}
+
+          <div className="d-flex gap-2 flex-wrap mt-3">
+            <Button variant="warning" onClick={handleUpload} disabled={uploading}>
+              {uploading ? <Spinner animation="border" size="sm" /> : '⬆️ Upload'}
+            </Button>
+
+            <Button
+              variant="outline-success"
+              onClick={handleExportToExcel}
+              disabled={uploadedFileIds.length === 0}
+              title={uploadedFileIds.length === 0 ? 'Upload files first' : ''}
+            >
+              📤 Export Files to Excel
+            </Button>
+
+            <Button variant="outline-secondary" onClick={handleHistory}>
+              📚 Data History
+            </Button>
+          </div>
         </div>
-      )}
+      </Collapse>
+    </div>
+  );
+};
+
+export default function BankStatement() {
+  return (
+    <div className="container py-4">
+      <Sidebar />
+      <h2 className="mb-4">📄 Bank Statement</h2>
+      <BankPanel title="KBank Progress" bankType="kbank" />
+      <BankPanel title="BBL Bank Progress" bankType="bbl" />
+      <BankPanel title="UOB Bank Progress" bankType="uob" />
+      <BankPanel title="Krungsri Bank Progress" bankType="krungsri" />
     </div>
   );
 }

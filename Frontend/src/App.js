@@ -32,7 +32,7 @@ import LogViewer from './Sme/LogViewer'; // Assuming you have a LogViewer compon
 import CompanyDashboard from './Sme/CompanyDashboard'; // Assuming you have a CompanyDashboard component
 import TeamUsers from './Sme/TeamUsers'; // Assuming you have a TeamUsers component
 import NavDashboard from './Dev/TabNavigation '; // Assuming you have a NavbarWithSidebar component
-
+import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDashboard component
 // Sales Pages
 import QuotationPage from './pages/sales/QuotationPage';
 import InvoicePage from './pages/sales/InvoicePage';
@@ -83,6 +83,7 @@ function App() {
         <Route path="/logsviewer" element={token ? <LogViewer /> : <Navigate to="/login" />} />
         <Route path="/adminchat" element={token ? <AdminChat /> : <Navigate to="/login" />} />
         <Route path="/:companyId/navdashboard" element={<NavDashboard />} />
+        <Route path="/teams/dashboardt" element={<TeamDashboard />} />
 
         {/* OCR & Compare */}
         <Route path="/ocr" element={token ? <OCRDropzone /> : <Navigate to="/login" />} />
