@@ -28,7 +28,7 @@ export default function VerifyEmailPage() {
     span: { fontSize:'clamp(11.44px,2.08vw,12.48px)', color:'#666', marginBottom:'12px', textAlign:'center' },
     successText: { color: '#2e7d32', backgroundColor: 'rgba(46,125,50,0.08)', border: '1px solid rgba(46,125,50,0.18)', padding:'10px 12px', borderRadius:6, marginTop:12, textAlign:'center', width:'100%' },
     errorText: { color: '#ff6b6b', backgroundColor: 'rgba(255,107,107,0.1)', border:'1px solid rgba(255,107,107,0.3)', padding:'10px 12px', borderRadius:6, marginTop:12, textAlign:'center', width:'100%' },
-    button: { backgroundColor: '#300398ff', color:'#fff', fontSize:'14px', padding:'10px 36px', border:'none', borderRadius:8, fontWeight:600, marginTop:12, cursor:'pointer' }
+    button: { backgroundColor: '#00406A', color:'#fff', fontSize:'14px', padding:'10px 36px', border:'none', borderRadius:8, fontWeight:600, marginTop:12, cursor:'pointer' }
   };
 
   useEffect(() => {

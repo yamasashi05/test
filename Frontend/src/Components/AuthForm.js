@@ -76,7 +76,7 @@ export default function AuthForm({ onAuthSuccess }) {
       allowOutsideClick: false,
       didOpen: () => Swal.showLoading(),
       showConfirmButton: false,
-      confirmButtonColor: '#300398ff'
+      confirmButtonColor: '#00406A'
     });
 
     try {
@@ -90,7 +90,7 @@ export default function AuthForm({ onAuthSuccess }) {
         icon: 'info',
         title: thaiMessages.resetLinkSent,
         text: res.data.message || '',
-        confirmButtonColor: '#300398ff'
+        confirmButtonColor: '#00406A'
       });
       setForgotMode(false);
       setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
@@ -98,7 +98,7 @@ export default function AuthForm({ onAuthSuccess }) {
       Swal.close();
       const message = err.response?.data?.error || thaiMessages.generalError;
       setError(message);
-      Swal.fire({ icon: 'error', title: 'Error', text: message, confirmButtonColor: '#300398ff' });
+      Swal.fire({ icon: 'error', title: 'Error', text: message, confirmButtonColor: '#00406A' });
     } finally {
       setLoading(false);
     }
@@ -148,7 +148,7 @@ export default function AuthForm({ onAuthSuccess }) {
           icon: 'success',
           title: thaiMessages.registrationSuccess,
           text: thaiMessages.confirmEmail,
-          confirmButtonColor: '#300398ff'
+          confirmButtonColor: '#00406A'
         });
         setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
       } else {
@@ -186,10 +186,10 @@ export default function AuthForm({ onAuthSuccess }) {
 
       if (errorMessage.includes('User not found') || errorMessage.includes('ไม่พบผู้ใช้')) {
         setError(thaiMessages.userNotFound);
-        Swal.fire({ icon: 'error', title: thaiMessages.userNotFound, text: errorMessage, confirmButtonColor: '#300398ff' });
+        Swal.fire({ icon: 'error', title: thaiMessages.userNotFound, text: errorMessage, confirmButtonColor: '#00406A' });
       } else if (errorMessage.includes('Invalid password') || errorMessage.includes('รหัสผ่านไม่ถูกต้อง')) {
         setError(thaiMessages.wrongPassword);
-        Swal.fire({ icon: 'error', title: thaiMessages.wrongPassword, text: errorMessage, confirmButtonColor: '#300398ff' });
+        Swal.fire({ icon: 'error', title: thaiMessages.wrongPassword, text: errorMessage, confirmButtonColor: '#00406A' });
       } else {
         setError(thaiMessages.loginError);
         Swal.fire({ icon: 'error', title: thaiMessages.loginError, text: errorMessage || thaiMessages.generalError, confirmButtonColor: '#300398ff' });
@@ -286,7 +286,7 @@ export default function AuthForm({ onAuthSuccess }) {
       boxSizing: 'border-box'
     },
     button: {
-      backgroundColor: '#300398ff',
+      backgroundColor: '#00406A',
       color: '#fff',
       fontSize: 'clamp(11.44px, 2.08vw, 12.48px)', 
       padding: 'clamp(8.32px, 2.08vw, 10.4px) clamp(36.4px, 6.24vw, 46.8px)', 
@@ -317,7 +317,7 @@ export default function AuthForm({ onAuthSuccess }) {
       order: window.innerWidth <= 768 ? 2 : 'unset'
     },
     toggle: {
-      background: 'linear-gradient(to right, #020c43ff, #300398ff)',
+      background: 'linear-gradient(to right, #033c63c4, #00406A)',
       height: '100%',
       color: '#fff',
       position: 'relative',

@@ -114,7 +114,7 @@ export default function ResetPasswordPage() {
       fontSize: 'clamp(12.48px, 2.08vw, 14.56px)'
     },
     button: {
-      backgroundColor: '#300398ff',
+      backgroundColor: '#00406A',
       color: '#fff',
       fontSize: 'clamp(11.44px, 2.08vw, 12.48px)',
       padding: 'clamp(8.32px, 2.08vw, 10.4px) clamp(36.4px, 6.24vw, 46.8px)',
@@ -178,7 +178,7 @@ export default function ResetPasswordPage() {
       allowOutsideClick: false,
       didOpen: () => Swal.showLoading(),
       showConfirmButton: false,
-      confirmButtonColor: '#300398ff'
+      confirmButtonColor: '#00406A'
     });
 
     try {
@@ -196,7 +196,7 @@ export default function ResetPasswordPage() {
         icon: 'success',
         title: thaiMessages.success,
         text: res.data.message || 'You will be redirected to login',
-        confirmButtonColor: '#300398ff',
+        confirmButtonColor: '#00406A',
         timer: 2000,
         showConfirmButton: false
       });
