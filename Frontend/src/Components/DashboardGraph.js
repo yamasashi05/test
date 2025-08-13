@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import PropTypes from "prop-types";
 import {
   BarChart,
   Bar,
@@ -10,92 +11,105 @@ import {
   CartesianGrid,
 } from "recharts";
 
-// Default mock data (monthly, Thai month label + 2-digit year)
-const defaultData = [
-  { month: "ม.ค. 25", paid: 524595, waiting: 0, due: 0 },
-  { month: "ก.พ. 25", paid: 83200, waiting: 0, due: 0 },
-  { month: "มี.ค. 25", paid: 0, waiting: 234165, due: 0 },
-  { month: "เม.ย. 25", paid: 434165, waiting: 234165, due: 207230 },
-  { month: "พ.ค. 25", paid: 234165, waiting: 0, due: 0 },
-  { month: "มิ.ย. 25", paid: 234165, waiting: 0, due: 0 },
-  { month: "ก.ค. 25", paid: 234165, waiting: 0, due: 0 },
-  { month: "ส.ค. 25", paid: 234165, waiting: 0, due: 0 },
-  { month: "ก.ย. 25", paid: 234165, waiting: 0, due: 0 },
-  { month: "ต.ค. 25", paid: 234165, waiting: 0, due: 0 },
-  { month: "พ.ย. 25", paid: 234165, waiting: 0, due: 0 },
-  { month: "ธ.ค. 25", paid: 234165, waiting: 0, due: 0 },
-];
+const TH_MONTHS = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
-// Helpers
-const parseYearFromLabel = (label) => {
-  // Expect last 2 digits represent year (e.g., "25" -> 2025)
-  if (!label) return undefined;
-  const match = String(label).match(/(\d{2})\s*$/);
-  if (!match) return undefined;
-  const twoDigits = parseInt(match[1], 10);
-  return twoDigits >= 70 ? 1900 + twoDigits : 2000 + twoDigits; // support 1970-2069
-};
-
-const formatBaht = (num) => {
-  if (num == null || isNaN(num)) return "-";
-  return `${Number(num).toLocaleString("th-TH", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })} บาท`;
-};
+const toBaht = (num) =>
+  Number(num || 0).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /**
- * DashboardGraph
- * Props (optional):
- * - data: Array<{ month: string, paid: number, waiting: number, due: number }>
- * - initialPeriod: 'monthly' | 'daily'
- * - initialYear: number
- * - onFiltersChange?: ({ period, year }) => void
+ * Props:
+ *  - data: Array<{ month: string|number, quotations_total?, invoices_total?, quotations_count?, invoices_count? }>
+ *  - receiptsData?: Array<{ month: string|number, receipts_total?: number, receipts_count?: number }>
+ *  - initialYear?: number
+ *  - availableYears?: number[]
+ *  - onFiltersChange?: ({ year }) => void
+ *  - loading?: boolean
  */
 function DashboardGraph({
-  data = defaultData,
-  initialPeriod = "monthly",
+  data = [],
+  receiptsData = [],
   initialYear,
+  availableYears,
   onFiltersChange,
+  loading = false,
 }) {
-  // Derive years from labels
-  const availableYears = useMemo(() => {
-    const years = new Set();
-    data.forEach((d) => {
-      const y = parseYearFromLabel(d.month);
-      if (y) years.add(y);
-    });
-    return Array.from(years).sort((a, b) => b - a);
+  const currentYear = new Date().getFullYear();
+  const [year, setYear] = useState(initialYear ?? currentYear);
+
+  // map เดือน -> label ไทย
+  const toLabel = (m) => {
+    if (typeof m === "number" && m >= 1 && m <= 12) return TH_MONTHS[m];
+    return String(m ?? "");
+    };
+
+  // เตรียมข้อมูลหลัก
+  const normalizedBase = useMemo(() => {
+    const rows = (Array.isArray(data) ? data : []).map((d) => ({
+      month: toLabel(d.month),
+      quotations_total: Number(d.quotations_total || 0),
+      invoices_total: Number(d.invoices_total || 0),
+      quotations_count: Number(d.quotations_count || 0),
+      invoices_count: Number(d.invoices_count || 0),
+    }));
+
+    // ถ้าไม่มีข้อมูลเลย ให้โชว์ 12 เดือนเป็นศูนย์
+    if (!rows.length) {
+      return Array.from({ length: 12 }, (_, i) => ({
+        month: TH_MONTHS[i + 1],
+        quotations_total: 0,
+        invoices_total: 0,
+        quotations_count: 0,
+        invoices_count: 0,
+      }));
+    }
+    return rows;
   }, [data]);
 
-  const currentYear = new Date().getFullYear();
-  const [period, setPeriod] = useState(initialPeriod);
-  const [year, setYear] = useState(
-    initialYear ?? (availableYears.length ? availableYears[0] : currentYear)
-  );
+  // ผสานยอดใบเสร็จ (ถ้ามี)
+  const normalized = useMemo(() => {
+    if (!Array.isArray(receiptsData) || receiptsData.length === 0) return normalizedBase;
 
-  // Filter data by year if possible
-  const filteredData = useMemo(() => {
-    const withYear = data.map((d) => ({ ...d, _year: parseYearFromLabel(d.month) }));
-    const rows = withYear.filter((d) => !d._year || d._year === year);
-    // If period === 'daily', this is a placeholder: use same rows.
-    // Hook: replace with per-day data when available.
-    return rows;
-  }, [data, year]);
+    const receiptMap = new Map(
+      receiptsData.map((r) => [toLabel(r.month), { total: Number(r.receipts_total || 0), count: Number(r.receipts_count || 0) }])
+    );
 
-  // Totals
+    return normalizedBase.map((row) => {
+      const hit = receiptMap.get(row.month);
+      if (!hit) return row;
+      return {
+        ...row,
+        receipts_total: hit.total,
+        receipts_count: hit.count,
+      };
+    });
+  }, [normalizedBase, receiptsData]);
+
+  // รวมยอด
   const totals = useMemo(() => {
-    const paid = filteredData.reduce((s, r) => s + (r.paid || 0), 0);
-    const waiting = filteredData.reduce((s, r) => s + (r.waiting || 0), 0);
-    const due = filteredData.reduce((s, r) => s + (r.due || 0), 0);
-    const invoice = paid + waiting + due;
-    return { paid, waiting, due, invoice };
-  }, [filteredData]);
+    const qt = normalized.reduce((s, r) => s + (r.quotations_total || 0), 0);
+    const it = normalized.reduce((s, r) => s + (r.invoices_total || 0), 0);
+    const rt = normalized.reduce((s, r) => s + (r.receipts_total || 0), 0);
+    const qc = normalized.reduce((s, r) => s + (r.quotations_count || 0), 0);
+    const ic = normalized.reduce((s, r) => s + (r.invoices_count || 0), 0);
+    const rc = normalized.reduce((s, r) => s + (r.receipts_count || 0), 0);
+    return { quotations_total: qt, invoices_total: it, receipts_total: rt, quotations_count: qc, invoices_count: ic, receipts_count: rc };
+  }, [normalized]);
 
-  const handleChange = (next) => {
-    const nextState = { period, year, ...next };
-    if (onFiltersChange) onFiltersChange(nextState);
-  };
+  // ไม่มีข้อมูล? (ทุกยอดเป็นศูนย์)
+  const showNoData = useMemo(() => {
+    const allZero =
+      (totals.quotations_total || 0) === 0 &&
+      (totals.invoices_total || 0) === 0 &&
+      (totals.receipts_total || 0) === 0;
+    const provided = Array.isArray(data) && data.length > 0;
+    const providedR = Array.isArray(receiptsData) && receiptsData.length > 0;
+    return (!provided && !providedR) || allZero;
+  }, [data, receiptsData, totals]);
+
+  const yearsForSelect = useMemo(() => {
+    if (Array.isArray(availableYears) && availableYears.length) return availableYears;
+    return [year];
+  }, [availableYears, year]);
 
   return (
     <div
@@ -108,125 +122,142 @@ function DashboardGraph({
         minWidth: 0,
       }}
     >
-      <div style={{ width: "100%", height: 420 }}>
-        <div
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          marginBottom: 16,
+          flexWrap: "wrap",
+        }}
+      >
+        <label style={{ fontSize: 14, color: "#6b7280" }}>ปี</label>
+        <select
+          value={year}
+          onChange={(e) => {
+            const nextYear = Number(e.target.value);
+            setYear(nextYear);
+            onFiltersChange?.({ year: nextYear });
+          }}
           style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            marginBottom: 16,
-            flexWrap: "wrap",
+            padding: "6px 12px",
+            borderRadius: 6,
+            border: "1px solid #d1d5db",
+            fontSize: 14,
+            background: "#fff",
           }}
         >
-          <label style={{ fontSize: 14, color: "#6b7280" }}>ช่วงเวลา</label>
-          <select
-            value={period}
-            onChange={(e) => {
-              setPeriod(e.target.value);
-              handleChange({ period: e.target.value });
-            }}
-            style={{
-              padding: "6px 12px",
-              borderRadius: 6,
-              border: "1px solid #d1d5db",
-              fontSize: 14,
-              background: "#fff",
-            }}
-          >
-            <option value="monthly">รายเดือน</option>
-            <option value="daily">รายวัน</option>
-          </select>
-
-          <label style={{ fontSize: 14, color: "#6b7280", marginLeft: 8 }}>
-            ปี
-          </label>
-          <select
-            value={year}
-            onChange={(e) => {
-              const nextYear = Number(e.target.value);
-              setYear(nextYear);
-              handleChange({ year: nextYear });
-            }}
-            style={{
-              padding: "6px 12px",
-              borderRadius: 6,
-              border: "1px solid #d1d5db",
-              fontSize: 14,
-              background: "#fff",
-            }}
-          >
-            {(availableYears.length ? availableYears : [year]).map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <ResponsiveContainer>
-          <BarChart
-            data={filteredData}
-            margin={{ top: 12, right: 24, left: 8, bottom: 48 }}
-          >
-            <XAxis dataKey="month" tickLine={false} axisLine={false} />
-            
-            <Tooltip
-              formatter={(value) =>
-                Number(value).toLocaleString("th-TH", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })
-              }
-              labelFormatter={(label) => `เดือน ${label}`}
-            />
-            <Legend
-              formatter={(value) => {
-                if (value === "paid") return "รับชำระแล้ว";
-                if (value === "waiting") return "รอรับชำระ";
-                if (value === "due") return "พ้นกำหนดชำระ";
-                return value;
-              }}
-            />
-            <Bar dataKey="paid" fill="#3ddad7a6" name="รับชำระแล้ว" />
-            <Bar dataKey="waiting" fill="#7be2ffa6" name="รอรับชำระ" />
-            <Bar dataKey="due" fill="#bfc2d9" name="พ้นกำหนดชำระ" />
-          </BarChart>
-        </ResponsiveContainer>
-
-        {filteredData.length === 0 && (
-          <div style={{ marginTop: 12, color: "#6b7280", fontSize: 14 }}>
-            ไม่มีข้อมูลสำหรับปี {year}
-          </div>)
-        }
+          {yearsForSelect.map((y) => (
+            <option key={y} value={y}>
+              {y}
+            </option>
+          ))}
+        </select>
       </div>
+
+      <div style={{ width: "100%", height: 420 }}>
+        {loading ? (
+          <div style={{ height: 420, display: "flex", alignItems: "center", justifyContent: "center", color: "#6b7280" }}>
+            กำลังโหลดกราฟ…
+          </div>
+        ) : (
+          <ResponsiveContainer>
+            <BarChart data={normalized} margin={{ top: 12, right: 24, left: 8, bottom: 48 }}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="month" tickLine={false} axisLine={false} />
+              <YAxis tickFormatter={(v) => Number(v).toLocaleString("th-TH")} width={90} />
+              <Tooltip
+                formatter={(value) => toBaht(value)}
+                labelFormatter={(label) => `เดือน ${label} ${year}`}
+              />
+              <Legend
+                formatter={(value) => {
+                  if (value === "quotations_total") return "ยอดใบเสนอราคา";
+                  if (value === "invoices_total") return "ยอดใบแจ้งหนี้";
+                  if (value === "receipts_total") return "ยอดใบเสร็จรับเงิน";
+                  return value;
+                }}
+              />
+              <Bar dataKey="quotations_total" name="ยอดใบเสนอราคา" fill="#7be2ffa6" />
+              <Bar dataKey="invoices_total"   name="ยอดใบแจ้งหนี้"  fill="#3ddad7a6" />
+              {/* แสดงแท่งใบเสร็จก็ต่อเมื่อมีค่า receipts_total อย่างน้อยบรรทัดหนึ่ง */}
+              {totals.receipts_total > 0 && (
+                <Bar dataKey="receipts_total"  name="ยอดใบเสร็จรับเงิน" fill="#8fd17ea6" />
+              )}
+            </BarChart>
+          </ResponsiveContainer>
+        )}
+
+        {!loading && showNoData && (
+          <div style={{ marginTop: 12, color: "#6b7280", fontSize: 14 }}>ไม่มีข้อมูลสำหรับปี {year}</div>
+        )}
+      </div>
+
+      {/* Summary */}
       <div
         style={{
           display: "flex",
           justifyContent: "space-between",
-          marginTop: 2,
+          marginTop: 16,
           gap: 12,
           flexWrap: "wrap",
         }}
       >
         <div>
-          <div>ใบแจ้งหนี้รวมปี {year}</div>
-          <div style={{ fontWeight: "bold", fontSize: 20 }}>{formatBaht(totals.invoice)}</div>
+          <div>ยอดใบเสนอราคารวมปี {year}</div>
+          <div style={{ fontWeight: "bold", fontSize: 20 }}>{toBaht(totals.quotations_total)} บาท</div>
+          {totals.quotations_count > 0 && (
+            <div style={{ color: "#6b7280", fontSize: 13 }}>
+              {totals.quotations_count.toLocaleString("th-TH")} รายการ
+            </div>
+          )}
         </div>
         <div>
-          <div>รับชำระแล้วปี {year}</div>
-          <div style={{ color: "#2ecc40", fontWeight: "bold", fontSize: 20 }}>{formatBaht(totals.paid)}</div>
+          <div>ยอดใบแจ้งหนี้รวมปี {year}</div>
+          <div style={{ fontWeight: "bold", fontSize: 20 }}>{toBaht(totals.invoices_total)} บาท</div>
+          {totals.invoices_count > 0 && (
+            <div style={{ color: "#6b7280", fontSize: 13 }}>
+              {totals.invoices_count.toLocaleString("th-TH")} รายการ
+            </div>
+          )}
         </div>
-        <div>
-          <div>รอรับชำระ: 4 รายการ</div>
-          <div style={{ color: "#0074d9", fontWeight: "bold", fontSize: 20 }}>{formatBaht(totals.waiting)}</div>
-        </div>
-        <div>
-          <div>พ้นกำหนด 2 รายการ</div>
-          <div style={{ color: "#ff4136", fontWeight: "bold", fontSize: 20 }}>{formatBaht(totals.due)}</div>
-        </div>
+        {totals.receipts_total > 0 && (
+          <div>
+            <div>ยอดใบเสร็จรวมปี {year}</div>
+            <div style={{ fontWeight: "bold", fontSize: 20 }}>{toBaht(totals.receipts_total)} บาท</div>
+            {totals.receipts_count > 0 && (
+              <div style={{ color: "#6b7280", fontSize: 13 }}>
+                {totals.receipts_count.toLocaleString("th-TH")} รายการ
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
 }
+
+DashboardGraph.propTypes = {
+  data: PropTypes.arrayOf(
+    PropTypes.shape({
+      month: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+      quotations_total: PropTypes.number,
+      invoices_total: PropTypes.number,
+      quotations_count: PropTypes.number,
+      invoices_count: PropTypes.number,
+    })
+  ),
+  receiptsData: PropTypes.arrayOf(
+    PropTypes.shape({
+      month: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+      receipts_total: PropTypes.number,
+      receipts_count: PropTypes.number,
+    })
+  ),
+  initialYear: PropTypes.number,
+  availableYears: PropTypes.arrayOf(PropTypes.number),
+  onFiltersChange: PropTypes.func,
+  loading: PropTypes.bool,
+};
 
 export default DashboardGraph;

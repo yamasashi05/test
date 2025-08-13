@@ -1,45 +1,50 @@
-import React, { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { PieChart, Pie, Cell } from "recharts";
-import PChart from "../Components/PieChart";
-import Graph from "../Components/DashboardGraph";
-import DebtorsTracked from "../Components/DebtorsTracked";
-import {
-  Container,
-  Row,
-  Col,
-  Card,
-  Spinner,
-  Alert,
-  Badge,
-} from "react-bootstrap";
+import React, { useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
 import axios from "axios";
 import Swal from "sweetalert2";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  LineChart,
-  Line,
-} from "recharts";
 import io from "socket.io-client";
-import NavbarWithSidebar from "../Sme/NavbarWithSidebar";
+import { Container, Row, Col, Card, Spinner } from "react-bootstrap";
 
+import NavbarWithSidebar from "../Sme/NavbarWithSidebar";
 import QuotationPage from "../pages/sales/QuotationPage";
 import InvoicePage from "../pages/sales/InvoicePage";
 import ReceiptPage from "../pages/sales/RecieptPage";
 import CreditNotePage from "../pages/sales/CreditNotePage";
+import Graph from "../Components/DashboardGraph";
+import PChart from "../Components/PieChart";
+import DebtorsTracked from "../Components/DebtorsTracked";
 
 const socket = io(process.env.REACT_APP_API_URL);
 
+const TH_MONTHS = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+
 function TabNavigation() {
   const { companyId } = useParams();
-  const [quotations, setQuotations] = useState([]);
+
   const [activeTab, setActiveTab] = useState("quotation");
-  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  // (ถ้ามีระบบ user/team จริง ให้เซ็ตจาก context/auth)
+  const [user] = useState(null);
+
+  const token = localStorage.getItem("token");
+  const authHeaders = token ? { headers: { Authorization: `Bearer ${token}` } } : {};
+
+  const reportsBase = `${process.env.REACT_APP_API_URL}/api/dashboardsme`;
+  const thisYear = new Date().getFullYear();
+
+  // ปีที่เลือกบนหน้าจอ (ใช้กับกราฟและ API)
+  const [selectedYear, setSelectedYear] = useState(thisYear);
+  // เดือนที่เลือกสำหรับฟิลเตอร์การ์ด (0 = ทั้งปี, 1..12 = เดือน)
+  const [selectedMonth, setSelectedMonth] = useState(0);
+
+  // สถานะโหลดส่วน dashboard
+  const [loadingDashboard, setLoadingDashboard] = useState(true);
+
+  // ใบเสร็จรายเดือน (สำหรับกราฟ)
+  const [receiptsMonthly, setReceiptsMonthly] = useState([]);
+
+  // Summary บริษัท
   const [summary, setSummary] = useState({
     sales_today: 0,
     sales_month: 0,
@@ -48,95 +53,233 @@ function TabNavigation() {
     total_expense: 0,
     company_name: "",
   });
-  // State สำหรับนับจำนวน quotation_no
-    const [quotationNoCount, setQuotationNoCount] = useState({
-      with: 0,
-      without: 0,
+
+  // KPI รวม
+  const [kpis, setKpis] = useState({
+    quotations_count: 0,
+    quotations_total: 0,
+    invoices_count: 0,
+    invoices_total: 0,
+    receipts_count: 0,
+    receipts_total: 0,
+  });
+
+  // เก็บ "รายการดิบ" ของ subset ที่ต้องใช้คำนวน
+  const [qNoInvArr, setQNoInvArr] = useState([]); // ใบเสนอราคา: รอลูกค้าตอบรับ  (ควรมี quotation_date)
+  const [qInvArr, setQInvArr] = useState([]); // ใบเสนอราคา: ลูกค้ายอมรับแล้ว (มีใบแจ้งหนี้, มี invoice_date)
+  const [qExpiredArr, setQExpiredArr] = useState([]); // ใบเสนอราคา: พ้นกำหนด (มี quotation_date / expire_date)
+  const [iPaidArr, setIPaidArr] = useState([]); // ใบแจ้งหนี้: รับชำระครบ   (มี invoice_date)
+  const [iUnpaidArr, setIUnpaidArr] = useState([]); // ใบแจ้งหนี้: ยังไม่ครบ     (มี invoice_date)
+  const [iOverdueArr, setIOverdueArr] = useState([]); // ใบแจ้งหนี้: พ้นกำหนดและยังไม่ครบ (มี invoice_date/due_date)
+
+  // รายเดือน (สำหรับกราฟ – ใบเสนอราคา/ใบแจ้งหนี้)
+  const [monthly, setMonthly] = useState([]);
+
+  // Top สำหรับกราฟวงกลม
+  const [tops, setTops] = useState({ products: [], customers: [], revenue: [] });
+
+  // ------- utils -------
+  const fmtMoney = (n) =>
+    Number(n || 0).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtInt = (n) => Number(n || 0).toLocaleString("th-TH");
+  const thMonth = (m) => TH_MONTHS[m] || m;
+
+  const monthlyChartData = useMemo(
+    () =>
+      monthly.map((m) => ({
+        month: thMonth(m.month),
+        quotations_total: Number(m.quotations_total || 0),
+        invoices_total: Number(m.invoices_total || 0),
+        quotations_count: Number(m.quotations_count || 0),
+        invoices_count: Number(m.invoices_count || 0),
+      })),
+    [monthly]
+  );
+
+  // ====== การ์ดแบบเลือกประเภทเอกสาร ======
+  const [docCategory, setDocCategory] = useState("quotation"); // 'quotation' | 'invoice' | 'receipt'
+
+  // helper รวมเงิน
+  const sumBy = (rows, key) => rows.reduce((s, r) => s + Number(r?.[key] || 0), 0);
+  // helper ยอดคงค้างของใบแจ้งหนี้
+  const sumOutstanding = (rows) =>
+    rows.reduce((s, r) => s + Math.max(0, Number(r.total || 0) - Number(r.paid_amount || 0)), 0);
+
+  // === ฟังก์ชันช่วยฟิลเตอร์ตามเดือน (ถ้าข้อมูลไม่มีวันที่ จะปล่อยผ่าน) ===
+  const getMonthFromDate = (v) => {
+    if (!v) return null;
+    if (v instanceof Date) return v.getMonth() + 1;
+    const m = String(v).match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (!m) return null;
+    const mm = Number(m[2]);
+    return Number.isFinite(mm) ? mm : null;
+  };
+
+  const filterByMonth = (rows, dateKey) => {
+    if (!selectedMonth) return rows; // 0 = ทั้งปี
+    return rows.filter((r) => {
+      const m = getMonthFromDate(r?.[dateKey]);
+      // ถ้าไม่มีฟิลด์วันที่ ให้นับรวมไว้ก่อน เพื่อไม่ให้ตกหล่น
+      if (m == null) return true;
+      return m === selectedMonth;
     });
+  };
 
-    const pieData1 = [
-    { name: "PEAK Product AS-01", value: 252577.57 },
-    { name: "PEAK Product AS-02", value: 116982.24 },
-    { name: "Finspire GX-01", value: 32677.57 },
-    { name: "อื่น ๆ", value: 32346.73 },
-  ];
-  const pieData2 = [
-    { name: "ลูกค้าช่องทางออนไลน์ 1", value: 366228.97 },
-    { name: "บริษัท สังคมสุขภาพ จำกัด", value: 39196.26 },
-    { name: "บริษัท สรรพสินค้าเซ็นทรัล", value: 29158.88 },
-  ];
-  const pieData3 = [
-    { name: "PEAK Product AS-01", value: 434584.11 },
-  ];
+  // === สร้างชุดข้อมูลที่ฟิลเตอร์ตามเดือนแล้ว ===
+  const qNoInvM = useMemo(() => filterByMonth(qNoInvArr, "quotation_date"), [qNoInvArr, selectedMonth]);
+  const qInvM = useMemo(() => filterByMonth(qInvArr, "invoice_date"), [qInvArr, selectedMonth]);
+  const qExpiredM = useMemo(() => filterByMonth(qExpiredArr, "quotation_date"), [qExpiredArr, selectedMonth]);
+  const iPaidM = useMemo(() => filterByMonth(iPaidArr, "invoice_date"), [iPaidArr, selectedMonth]);
+  const iUnpaidM = useMemo(() => filterByMonth(iUnpaidArr, "invoice_date"), [iUnpaidArr, selectedMonth]);
+  const iOverdueM = useMemo(() => filterByMonth(iOverdueArr, "invoice_date"), [iOverdueArr, selectedMonth]);
 
-  const pieColors1 = ["#3dd9e3", "#aaf2fa", "#bdf7fa", "#bdbdbd"];
-  const pieColors2 = ["#3d5be3", "#8f91ffff", "#bdc1faff", "#bdbdbd"];
-  const pieColors3 = ["#fcff46ff", "#f5fc98ff", "#efffc2ff", "#bdbdbd"];
+  const monthRow = useMemo(() => {
+    if (!selectedMonth) return null; // ทั้งปี
+    return (monthly || []).find(m => Number(m.month) === Number(selectedMonth)) || null;
+  }, [monthly, selectedMonth]);
 
-  const [quotes, setQuotes] = useState([]);
-  const [tasks, setTasks] = useState([]);
-  const [charts, setCharts] = useState({ sales: [], expenses: [] });
-  const [loading, setLoading] = useState(true);
-  const token = localStorage.getItem("token");
-  const headers = { Authorization: `Bearer ${token}` };
+  const receiptMonthRow = useMemo(() => {
+    if (!selectedMonth) return null; // ทั้งปี
+    return (receiptsMonthly || []).find(r => Number(r.month) === Number(selectedMonth)) || null;
+  }, [receiptsMonthly, selectedMonth]);
 
-  const fetchData = async () => {
+  const kpiForPanel = useMemo(() => ({
+    quotations_total: selectedMonth ? Number(monthRow?.quotations_total || 0) : kpis.quotations_total,
+    quotations_count: selectedMonth ? Number(monthRow?.quotations_count || 0) : kpis.quotations_count,
+    invoices_total: selectedMonth ? Number(monthRow?.invoices_total || 0) : kpis.invoices_total,
+    invoices_count: selectedMonth ? Number(monthRow?.invoices_count || 0) : kpis.invoices_count,
+    receipts_total: selectedMonth ? Number(receiptMonthRow?.receipts_total || 0) : kpis.receipts_total,
+    receipts_count: selectedMonth ? Number(receiptMonthRow?.receipts_count || 0) : kpis.receipts_count,
+  }), [selectedMonth, monthRow, receiptMonthRow, kpis]);
+
+
+  // === รายการ “บาท/รายการ” หลังฟิลเตอร์เดือนแล้ว ===
+  const panelItems = useMemo(() => {
+    if (docCategory === "quotation") {
+      return [
+        { key: "q_all", label: "ใบเสนอราคาที่ออก", amount: kpiForPanel.quotations_total, count: kpiForPanel.quotations_count },
+        { key: "q_wait", label: "รอลูกค้าตอบรับ", amount: sumBy(qNoInvM, "total"), count: qNoInvM.length },
+        { key: "q_accepted", label: "ลูกค้ายอมรับแล้ว", amount: sumBy(qInvM, "total"), count: qInvM.length },
+        { key: "q_done", label: "ออกเอกสารต่อครบแล้ว", amount: sumBy(iPaidM, "total"), count: iPaidM.length },
+        { key: "q_expired", label: "พ้นกำหนด", amount: sumBy(qExpiredM, "total"), count: qExpiredM.length },
+      ];
+    }
+    if (docCategory === "invoice") {
+      return [
+        { key: "i_all", label: "ใบแจ้งหนี้ที่ออก", amount: kpiForPanel.invoices_total, count: kpiForPanel.invoices_count },
+        { key: "i_paid", label: "ใบแจ้งหนี้ที่รับชำระแล้ว", amount: sumBy(iPaidM, "total"), count: iPaidM.length },
+        { key: "i_wait", label: "ใบแจ้งหนี้ที่รอรับชำระ", amount: sumOutstanding(iUnpaidM), count: iUnpaidM.length },
+        { key: "i_overdue", label: "ใบแจ้งหนี้ที่พ้นกำหนดชำระ", amount: sumOutstanding(iOverdueM), count: iOverdueM.length },
+      ];
+    }
+    // receipt
+    const noReceiptList = iUnpaidM.filter((r) => Number(r.paid_amount || 0) === 0);
+    return [
+      { key: "r_no_receipt", label: "ใบแจ้งหนี้ที่ยังไม่ออกใบเสร็จ", amount: sumBy(noReceiptList, "total"), count: noReceiptList.length },
+      { key: "r_all", label: "ใบเสร็จที่ออก", amount: kpiForPanel.receipts_total, count: kpiForPanel.receipts_count },];
+  }, [docCategory, kpis, qNoInvM, qInvM, qExpiredM, iPaidM, iUnpaidM, iOverdueM]);
+
+  // -------- โหลดข้อมูล summary เดิมของบริษัท --------
+  const fetchCompanyBox = async () => {
     try {
-      const [sumRes, quoteRes, taskRes, chartRes] = await Promise.all([
+      const [sumRes] = await Promise.all([
         axios.get(
           `${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}/summary`,
-          { headers }
-        ),
-        axios.get(
-          `${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}/quotes`,
-          { headers }
-        ),
-        axios.get(
-          `${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}/tasks`,
-          { headers }
-        ),
-        axios.get(
-          `${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}/charts`,
-          { headers }
+          authHeaders
         ),
       ]);
-      console.log("Summary:", sumRes.data); // 👉 ดูว่ามี company_name หรือไม่
-
       setSummary(sumRes.data || {});
-      setQuotes(quoteRes.data || []);
-      setTasks(taskRes.data || []);
-      setCharts({
-        sales: chartRes.data.map((c) => ({
-          date: `${c.month}/${c.year}`,
-          amount: c.total_income || 0,
-        })),
-        expenses: chartRes.data.map((c) => ({
-          date: `${c.month}/${c.year}`,
-          amount: c.total_expense || 0,
-        })),
-      });
-    } catch {
+    } catch (e) {
       Swal.fire("ผิดพลาด", "โหลดข้อมูลบริษัทไม่สำเร็จ", "error");
     } finally {
       setLoading(false);
     }
   };
 
+  // -------- โหลด KPI + รายเดือน + ตัวนับ + Tops (ตามปีที่เลือก) --------
+  const fetchDashboardData = async (yearArg = selectedYear) => {
+    setLoadingDashboard(true);
+    try {
+      const params = { year: yearArg, company_id: companyId };
+      if (user?.team_id) params.team_id = user.team_id;
+
+      const [
+        qSum, iSum, rSum, monthlySum,
+        qNoInv, qInv, qExpired, iUnpaid, iPaid, iOverdue,
+        pTop, cTop, rTop,
+        rMonthly
+      ] = await Promise.all([
+        axios.get(`${reportsBase}/quotations/summary`, { params, ...authHeaders }),
+        axios.get(`${reportsBase}/invoices/summary`, { params, ...authHeaders }),
+        axios.get(`${reportsBase}/receipts/summary`, { params, ...authHeaders }),
+        axios.get(`${reportsBase}/monthly-summary`, { params, ...authHeaders }),
+
+        axios.get(`${reportsBase}/quotations/no-invoice`, { params, ...authHeaders }),
+        axios.get(`${reportsBase}/quotations/invoiced`, { params, ...authHeaders }),
+        axios.get(`${reportsBase}/quotations/expired`, { params, ...authHeaders }),
+        axios.get(`${reportsBase}/invoices/unpaid`, { params, ...authHeaders }),
+        axios.get(`${reportsBase}/invoices/paid`, { params, ...authHeaders }),
+        axios.get(`${reportsBase}/invoices/overdue`, { params, ...authHeaders }),
+
+        axios.get(`${reportsBase}/products/top`, { params, ...authHeaders }),
+        axios.get(`${reportsBase}/customers/top`, { params, ...authHeaders }),
+        axios.get(`${reportsBase}/products/highest-revenue`, { params, ...authHeaders }),
+
+        axios.get(`${reportsBase}/receipts/monthly`, { params, ...authHeaders }),
+      ]);
+
+      setKpis({
+        quotations_count: qSum.data?.count || 0,
+        quotations_total: qSum.data?.total_amount || 0,
+        invoices_count: iSum.data?.count || 0,
+        invoices_total: iSum.data?.total_amount || 0,
+        receipts_count: rSum.data?.count || 0,
+        receipts_total: rSum.data?.total_amount || 0,
+      });
+
+      setMonthly(monthlySum.data || []);
+      setReceiptsMonthly(rMonthly.data || []);
+
+      // เก็บชุดย่อยไว้ใช้คำนวน “บาท/รายการ”
+      setQNoInvArr(qNoInv.data || []);
+      setQInvArr(qInv.data || []);
+      setQExpiredArr(qExpired.data || []);
+      setIUnpaidArr(iUnpaid.data || []);
+      setIPaidArr(iPaid.data || []);
+      setIOverdueArr(iOverdue.data || []);
+
+      setTops({
+        products: pTop.data || [],
+        customers: cTop.data || [],
+        revenue: rTop.data || [],
+      });
+    } catch (e) {
+      console.error("fetchDashboardData error:", e);
+      setReceiptsMonthly([]);
+    } finally {
+      setLoadingDashboard(false);
+    }
+  };
+
   useEffect(() => {
     const loadAll = async () => {
-      await fetchData();
+      await fetchCompanyBox();
+      await fetchDashboardData(selectedYear);
     };
     loadAll();
 
     socket.on("companyDataUpdated", (data) => {
-      if (data.company_id === parseInt(companyId)) fetchData();
+      if (data.company_id === Number(companyId)) {
+        fetchCompanyBox();
+        fetchDashboardData(selectedYear);
+      }
     });
-
     return () => socket.off("companyDataUpdated");
-  }, [companyId]);
+  }, [companyId, user?.team_id]);
 
-  if (loading)
+  if (loading) {
     return <Spinner animation="border" className="mt-4 mx-auto d-block" />;
+  }
 
   const tabs = [
     { key: "quotation", label: "📄 ใบเสนอราคา" },
@@ -146,95 +289,16 @@ function TabNavigation() {
     { key: "customer", label: "👥 ลูกค้า" },
   ];
 
-  // ✅ นับจำนวนใบเสนอราคาว่ามี quotation_no กี่อันและไม่มีกี่อัน
-    const fetchQuotations = async () => {
-      if (!user?.team_id || !companyId) return;
-      setLoading(true);
-      try {
-        const res = await axios.get(
-          `${process.env.REACT_APP_API_URL}/api/quotations`,
-          {
-            params: { team_id: user.team_id, company_id: companyId, limit: 100 },
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-        let data = res.data?.data || [];
-        // กรองข้อมูลซ้ำด้วย id (unique by id)
-        const uniqueData = Object.values(
-          data.reduce((acc, cur) => {
-            acc[cur.id] = cur;
-            return acc;
-          }, {})
-        );
-        // แสดงรายละเอียด field ทั้งหมดที่ API ส่งกลับมา
-        if (data.length > 0) {
-          console.log("รายละเอียด field ที่ API ส่งกลับมา:", JSON.stringify(data[0], null, 2));
-        } else {
-          console.log("API /api/quotations ไม่พบข้อมูล");
-        }
-        setQuotations(uniqueData);
-        // นับจำนวน quotation_no, invoice_ref, receipt_ref
-        const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
-        const withoutQuotationNo = uniqueData.filter(
-          (q) => !q.quotation_no
-        ).length;
-        const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
-        const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
-        const withReceiptRef = uniqueData.filter((q) => q.receipt_ref).length;
-        const withoutReceiptRef = uniqueData.filter((q) => !q.receipt_ref).length;
-        setQuotationNoCount({
-          with: withQuotationNo,
-          without: withoutQuotationNo,
-          invoiceWith: withInvoiceRef,
-          invoiceWithout: withoutInvoiceRef,
-          receiptWith: withReceiptRef,
-          receiptWithout: withoutReceiptRef,
-        });
-
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-      
-    };
-
-
-
   const renderTabContent = () => {
     switch (activeTab) {
       case "quotation":
-        return (
-          <QuotationPage
-            companyId={companyId}
-            hideNavbar={true}
-            hideChart={true}
-          />
-        );
+        return <QuotationPage companyId={companyId} hideNavbar hideChart />;
       case "delivery":
-        return (
-          <InvoicePage
-            companyId={companyId}
-            hideNavbar={true}
-            hideChart={true}
-          />
-        );
+        return <InvoicePage companyId={companyId} hideNavbar hideChart />;
       case "receipt":
-        return (
-          <ReceiptPage
-            companyId={companyId}
-            hideNavbar={true}
-            hideChart={true}
-          />
-        );
+        return <ReceiptPage companyId={companyId} hideNavbar hideChart />;
       case "creditnote":
-        return (
-          <CreditNotePage
-            companyId={companyId}
-            hideNavbar={true}
-            hideChart={true}
-          />
-        );
+        return <CreditNotePage companyId={companyId} hideNavbar hideChart />;
       case "customer":
         return <div>เนื้อหาลูกค้า</div>;
       default:
@@ -243,17 +307,15 @@ function TabNavigation() {
   };
 
   return (
-    <Container
-      fluid
-      className="py-5"
-      style={{ maxWidth: "98vw", width: "100%" }}
-    >
+    <Container fluid className="py-5" style={{ maxWidth: "98vw", width: "100%" }}>
       <h1 className="text-center mb-4 mt-2">
-        🏢  {summary.company_name || "ไม่พบชื่อบริษัท"}
+        🏢 {summary.company_name || "ไม่พบชื่อบริษัท"}
       </h1>
       <NavbarWithSidebar />
+
+      {/* Tabs */}
       <Row className="mb-3" style={{ justifyContent: "center" }}>
-        <Col xs={15} style={{ maxWidth: "1400px" }}>
+        <Col xs={12} style={{ maxWidth: "1400px" }}>
           <h4
             className="p-2"
             style={{
@@ -282,9 +344,7 @@ function TabNavigation() {
                     padding: "0.8rem 2rem",
                     border: "none",
                     borderRadius: "0.75rem",
-
-                    background:
-                      activeTab === tab.key ? "#ff6b6b" : "transparent",
+                    background: activeTab === tab.key ? "#ff6b6b" : "transparent",
                     color: activeTab === tab.key ? "#fff" : "#000000c1",
                     fontSize: "1.1rem",
                     cursor: "pointer",
@@ -292,13 +352,15 @@ function TabNavigation() {
                     minWidth: "200px",
                   }}
                 >
-                  {tab.label }
+                  {tab.label}
                 </button>
               ))}
             </div>
           </h4>
         </Col>
       </Row>
+
+      {/* Tab content */}
       <Row style={{ justifyContent: "center" }}>
         <Col xs={11} style={{ maxWidth: "2000px" }}>
           <div
@@ -317,63 +379,101 @@ function TabNavigation() {
         </Col>
       </Row>
 
-      
-      <div
-        style={{ padding: "32px", background: "#f5f6fa", minHeight: "100vh" }}
-      >
-        <div style={{ display: "flex", gap: 32, alignItems: "flex-start",marginTop: 100 }}>
+      {/* Dashboard section */}
+      <div style={{ padding: "32px", background: "#f5f6fa", minHeight: "100vh" }}>
+        <div style={{ display: "flex", gap: 32, alignItems: "flex-start", marginTop: 100 }}>
+          {/* กราฟรายเดือน + ตัวเลือกปี (force remount ด้วย key เพื่อ sync ปีจากการ์ด) */}
           <div style={{ flex: 1, minWidth: 0 }}>
-            <Graph />
+            <Graph
+              key={selectedYear}
+              data={monthlyChartData}
+              receiptsData={receiptsMonthly}
+              loading={loadingDashboard}
+              initialYear={selectedYear}
+              onFiltersChange={({ year }) => {
+                setSelectedYear(year);
+                setSelectedMonth(0); // เปลี่ยนปีแล้วรีเซ็ตเดือนเป็นทั้งปี
+                fetchDashboardData(year);
+              }}
+            />
           </div>
+
+          {/* การ์ดแบบเลือกประเภทเอกสาร + ปี + เดือน */}
           <div
             style={{
-              flex: "0 0 420px",
+              flex: "0 0 460px",
               background: "#fff",
               borderRadius: 12,
               boxShadow: "0 2px 8px #eee",
               padding: 24,
             }}
           >
-            <h2 style={{ color: "#3a3a3a", marginBottom: 24 }}>เอกสารที่ออก</h2>
-            <div style={{ display: "flex", gap: 16, marginBottom: 24 }}>
-              <select
-                style={{
-                  flex: 1,
-                  padding: "8px 12px",
-                  borderRadius: 6,
-                  border: "1px solid #d1d5db",
-                  fontSize: 16,
-                }}
-              >
-                <option>ใบเสนอราคา</option>
-                <option>ใบแจ้งหนี้</option>
-                <option>ใบเสร็จรับเงิน</option>
-                <option>ใบกำกับภาษี</option>
-              </select>
-              <select
-                style={{
-                  flex: 1,
-                  padding: "8px 12px",
-                  borderRadius: 6,
-                  border: "1px solid #d1d5db",
-                  fontSize: 16,
-                }}
-              >
-                <option>เดือนนี้</option>
-                <option>เดือนที่แล้ว</option>
-                <option>ปีนี้</option>
-              </select>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, gap: 8, flexWrap: "wrap" }}>
+              <h2 style={{ color: "#3a3a3a", margin: 0 }}>เอกสารที่ออก</h2>
+
+              <div style={{ display: "flex", gap: 8 }}>
+                <select
+                  value={docCategory}
+                  onChange={(e) => setDocCategory(e.target.value)}
+                  style={{
+                    padding: "6px 10px",
+                    borderRadius: 8,
+                    border: "1px solid #d1d5db",
+                    fontSize: 14,
+                    background: "#fff",
+                  }}
+                >
+                  <option value="quotation">ใบเสนอราคา</option>
+                  <option value="invoice">ใบแจ้งหนี้</option>
+                  <option value="receipt">ใบเสร็จ</option>
+                </select>
+
+                <select
+                  value={selectedYear}
+                  onChange={(e) => {
+                    const y = Number(e.target.value);
+                    setSelectedYear(y);
+                    setSelectedMonth(0);
+                    fetchDashboardData(y);
+                  }}
+                  style={{
+                    padding: "6px 10px",
+                    borderRadius: 8,
+                    border: "1px solid #d1d5db",
+                    fontSize: 14,
+                    background: "#fff",
+                  }}
+                  title="ปี"
+                >
+                  {/* สามารถเปลี่ยนเป็นลิสต์เฉพาะปีที่ระบบมีข้อมูลก็ได้ */}
+                  {[thisYear, thisYear - 1, thisYear - 2].map((y) => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </select>
+
+                <select
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                  style={{
+                    padding: "6px 10px",
+                    borderRadius: 8,
+                    border: "1px solid #d1d5db",
+                    fontSize: 14,
+                    background: "#fff",
+                  }}
+                  title="เดือน"
+                >
+                  <option value={0}>ทั้งปี</option>
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                    <option key={m} value={m}>{TH_MONTHS[m]}</option>
+                  ))}
+                </select>
+              </div>
             </div>
+
             <div style={{ overflowY: "auto", maxHeight: 340 }}>
-              {[
-                { label: "ใบเสนอราคาที่ออก", help: true },
-                { label: "รอลูกค้าตอบรับ", help: true },
-                { label: "ลูกค้ายอมรับแล้ว", help: true },
-                { label: "ออกเอกสารต่อบางส่วน", help: true },
-                { label: "ออกเอกสารต่อครบแล้ว", help: true },
-                { label: "พ้นกำหนด", help: true },
-              ].map((item, idx) => (
-                <div key={idx} style={{ marginBottom: 24, marginRight: 16 }}>
+              {panelItems.map((item) => (
+                <div key={item.key} style={{ marginBottom: 24, marginRight: 16 }}>
                   <div
                     style={{
                       display: "flex",
@@ -383,22 +483,9 @@ function TabNavigation() {
                       color: "#222",
                     }}
                   >
-                    <span>
-                      {item.label}{" "}
-                      {item.help && (
-                        <span
-                          style={{
-                            color: "#bdbdbd",
-                            marginLeft: 4,
-                            cursor: "pointer",
-                          }}
-                        >
-                          ?
-                        </span>
-                      )}
-                    </span>
+                    <span>{item.label}</span>
                     <span style={{ fontWeight: 600, fontSize: 18 }}>
-                      0.00{" "}
+                      {fmtMoney(item.amount)}{" "}
                       <span style={{ fontSize: 14, color: "#888" }}>บาท</span>
                     </span>
                   </div>
@@ -409,20 +496,35 @@ function TabNavigation() {
                       borderRadius: 3,
                       margin: "8px 0",
                     }}
-                  ></div>
-                  <div style={{ color: "#888", fontSize: 15 }}>0 รายการ</div>
+                  />
+                  <div style={{ color: "#888", fontSize: 15 }}>
+                    {fmtInt(item.count)} รายการ
+                  </div>
                 </div>
               ))}
             </div>
           </div>
         </div>
-        <div>
-          <h2 style={{ color: "#3a3a3a", marginBottom: 8, marginTop: 50 }}>กราฟแสดงข้อมูล</h2>
-          <PChart />
-        </div>
-        <div>
-              <DebtorsTracked/>
 
+        {/* กราฟวงกลม 3 ใบ */}
+        <div>
+          <h2 style={{ color: "#3a3a3a", marginBottom: 8, marginTop: 50 }}>
+            กราฟแสดงข้อมูล
+          </h2>
+          <PChart
+            topProducts={tops.products}
+            topCustomers={tops.customers}
+            topRevenue={tops.revenue}
+            limit={5}
+            loading={loadingDashboard}
+            onSliceClick={(type, item) => {
+              console.log("slice clicked:", type, item);
+            }}
+          />
+        </div>
+
+        <div>
+          <DebtorsTracked companyId={companyId} teamId={user?.team_id} year={selectedYear} />
         </div>
       </div>
     </Container>
