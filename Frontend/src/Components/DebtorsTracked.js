@@ -72,7 +72,7 @@ function DebtorCard({ item, onClick }) {
     <div className="col-12 col-sm-6 col-lg-3 mb-3">
       <div className="card shadow-sm h-100" role="button" onClick={() => onClick?.(item)}>
         <div className="card-body text-center">
-          <div className="fw-semibold mb-2" style={{ color: '#495057' }}>{item.name}</div>
+          <div className="fw-semibold mb-2" style={{ color: '#93c8fdff' }}>{item.name}</div>
 
           <div className="small text-muted">รอรับชำระทั้งสิ้น {item.pendingCount || 0} รายการ</div>
           <div className="display-6 fw-bold" style={{ fontSize: '1.25rem', marginTop: '0.5rem' }}>
