@@ -1,0 +1,604 @@
+// แสดงการ์ด/ตาราง "ลูกหนี้ที่ติดตาม" จากข้อมูลจริงของ backend dashboardsme
+import React, { useEffect, useMemo, useState } from 'react';
+import axios from 'axios';
+
+// ===== Utils =====
+const fmtBaht = (n = 0) =>
+  (Number(n) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' บาท';
+
+const TH_MONTHS = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+
+const getMonthFromDate = (v) => {
+  if (!v) return null;
+  const d = v instanceof Date ? v : new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d.getMonth() + 1;
+};
+
+// แปลง unpaid/overdue (raw invoices) → แผนที่สรุปรายลูกค้า โดยฟิลเตอร์ตามเดือน (ถ้า month = 0 แปลว่า ทั้งปี)
+function buildCustomerMap(unpaidRaw, overdueRaw, month = 0) {
+  const map = new Map(); // key = customer_name
+
+  const ensure = (nameRaw) => {
+    const name = (nameRaw || '').trim() || 'ไม่ระบุ';
+    if (!map.has(name)) {
+      map.set(name, {
+        id: name,           // ถ้ามี customer_id ให้เปลี่ยนเป็น id ปลอดภัยกว่านี้ได้
+        name,
+        pendingCount: 0,
+        pendingAmount: 0,
+        overdueCount: 0,
+        overdueAmount: 0,
+      });
+    }
+    return map.get(name);
+  };
+
+  // ทำ set id ของ overdue เพื่อกันซ้ำ (overdue เป็น subset ของ unpaid)
+  const overdueIds = new Set(
+    overdueRaw
+      .filter((r) => (month ? getMonthFromDate(r.invoice_date) === month : true))
+      .map((r) => r.id)
+  );
+
+  // 1) รวม overdue
+  for (const r of overdueRaw) {
+    if (month && getMonthFromDate(r.invoice_date) !== month) continue;
+    const node = ensure(r.customer_name);
+    const total = Number(r.total || 0);
+    const paid  = Number(r.paid_amount || 0);
+    const remain = Math.max(total - paid, 0);
+    node.overdueCount += 1;
+    node.overdueAmount += remain;
+  }
+
+  // 2) รวม unpaid ที่ไม่ใช่ overdue → pending
+  for (const r of unpaidRaw) {
+    if (month && getMonthFromDate(r.invoice_date) !== month) continue;
+    if (overdueIds.has(r.id)) continue; // กันซ้ำ
+    const node = ensure(r.customer_name);
+    const total = Number(r.total || 0);
+    const paid  = Number(r.paid_amount || 0);
+    const remain = Math.max(total - paid, 0);
+    node.pendingCount += 1;
+    node.pendingAmount += remain;
+  }
+
+  return map;
+}
+
+// ===== Presentation components =====
+function DebtorCard({ item, onClick }) {
+  return (
+    <div className="col-12 col-sm-6 col-lg-3 mb-3">
+      <div className="card shadow-sm h-100" role="button" onClick={() => onClick?.(item)}>
+        <div className="card-body text-center">
+          <div className="fw-semibold mb-2" style={{ color: '#93c8fdff' }}>{item.name}</div>
+
+          <div className="small text-muted">รอรับชำระทั้งสิ้น {item.pendingCount || 0} รายการ</div>
+          <div className="display-6 fw-bold" style={{ fontSize: '1.25rem', marginTop: '0.5rem' }}>
+            {fmtBaht(item.pendingAmount)}
+          </div>
+
+          <hr className="my-3" />
+
+          <div className="small text-muted">พ้นกำหนดทั้งสิ้น {item.overdueCount || 0} รายการ</div>
+          <div className="display-6 fw-bold" style={{ fontSize: '1.25rem' }}>
+            {fmtBaht(item.overdueAmount)}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DebtorsPicker({
+  show,
+  options = [],
+  maxSelect = 4,
+  initialSelectedIds = [],
+  onClose,
+  onConfirm,
+}) {
+  const [selectedIds, setSelectedIds] = useState(initialSelectedIds);
+
+  useEffect(() => {
+    setSelectedIds(initialSelectedIds);
+  }, [initialSelectedIds, show]);
+
+  const toggle = (id) => {
+    setSelectedIds((prev) => {
+      const has = prev.includes(id);
+      if (has) return prev.filter((x) => x !== id);
+      if (prev.length >= maxSelect) return prev;
+      return [...prev, id];
+    });
+  };
+
+  const canAddMore = selectedIds.length < maxSelect;
+
+  if (!show) return null;
+
+  return (
+    <div
+      className="modal fade show"
+      style={{ display: 'block', background: 'rgba(0,0,0,0.4)', position: 'fixed', inset: 0, zIndex: 1055 }}
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <div className="modal-dialog modal-dialog-scrollable" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-content">
+          <div className="modal-header">
+            <h6 className="modal-title">รายชื่อลูกหนี้ (เลือกได้สูงสุด {maxSelect} ราย)</h6>
+            <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+          </div>
+          <div className="modal-body">
+            {options.length === 0 ? (
+              <div className="text-muted small">ไม่มีรายชื่อลูกหนี้ให้เลือกในช่วงนี้</div>
+            ) : (
+              <div className="list-group">
+                {options.map((op) => {
+                  const checked = selectedIds.includes(op.id);
+                  const disabled = !checked && !canAddMore;
+                  return (
+                    <label
+                      key={op.id}
+                      className={`list-group-item d-flex align-items-center gap-2 ${disabled ? 'opacity-50' : ''}`}
+                      style={{ cursor: disabled ? 'not-allowed' : 'pointer' }}
+                    >
+                      <input
+                        type="checkbox"
+                        className="form-check-input m-0"
+                        checked={checked}
+                        disabled={disabled}
+                        onChange={() => toggle(op.id)}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                      <span className="flex-grow-1">{op.displayName || op.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <div className="modal-footer d-flex justify-content-between">
+            <div className="small text-muted">เลือกแล้ว {selectedIds.length}/{maxSelect}</div>
+            <div className="d-flex gap-2">
+              <button type="button" className="btn btn-light" onClick={() => setSelectedIds([])}>ล้างการเลือก</button>
+              <button type="button" className="btn btn-secondary" onClick={onClose}>ยกเลิก</button>
+              <button type="button" className="btn btn-primary" onClick={() => onConfirm?.(selectedIds)} disabled={options.length === 0}>
+                ยืนยัน
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * DebtorsTracked (ครบเครื่อง)
+ * Props:
+ * - companyId (string|number) : ใช้กรอง API
+ * - teamId? (string|number)   : ใช้กรอง API
+ * - year? (number)            : ค่าเริ่มต้นเป็นปีปัจจุบัน
+ * - title? (string)           : ชื่อหัวเรื่อง
+ * - initialMode? ('selected'|'all') : โหมดเริ่มต้น (ค่า default 'selected')
+ * - maxSelect? (number)       : จำนวนสูงสุดในโหมด selected (default 4)
+ * - enableMonthFilter? (boolean) : แสดงตัวเลือกเดือน (default true)
+ * - onOpenItem?(item)         : คลิกการ์ด (selected mode)
+ * - onChange?(items[])        : เมื่อยืนยันตัวเลือกลูกหนี้
+ */
+export default function DebtorsTracked({
+  companyId,
+  teamId,
+  year = new Date().getFullYear(),
+  title = 'ลูกหนี้ที่ติดตาม',
+  initialMode = 'selected',
+  maxSelect = 4,
+  enableMonthFilter = true,
+  onChange,
+  onOpenItem,
+}) {
+  const STORAGE_KEY = 'debtorsTracked.selected';
+  const reportsBase = `${process.env.REACT_APP_API_URL}/api/dashboardsme`;
+
+  // ---------- state ----------
+  const [loading, setLoading] = useState(true);
+  const [showPicker, setShowPicker] = useState(false);
+  const [selectionVersion, setSelectionVersion] = useState(0);
+  const [mode, setMode] = useState(initialMode); // 'selected' | 'all'
+  const [month, setMonth] = useState(0); // 0 = ทั้งปี, 1..12
+  const [query, setQuery] = useState(''); // ค้นหาชื่อลูกค้า (all mode)
+
+  // raw invoices
+  const [unpaidRaw, setUnpaidRaw] = useState([]);
+  const [overdueRaw, setOverdueRaw] = useState([]);
+
+  // aggregated
+  const dataMap = useMemo(() => buildCustomerMap(unpaidRaw, overdueRaw, month), [unpaidRaw, overdueRaw, month]);
+
+  // options for picker
+  const options = useMemo(
+    () =>
+      Array.from(dataMap.values())
+        .map((c) => ({ id: c.id, name: c.name, displayName: c.name }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'th-TH')),
+    [dataMap]
+  );
+
+  // ---------- load from API ----------
+  useEffect(() => {
+    let ignore = false;
+
+    const load = async () => {
+      setLoading(true);
+      try {
+        const token = localStorage.getItem('token');
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
+        const params = { year, company_id: companyId };
+        if (teamId) params.team_id = teamId;
+
+        const [unpaidRes, overdueRes] = await Promise.all([
+          axios.get(`${reportsBase}/invoices/unpaid`, { params, headers }),
+          axios.get(`${reportsBase}/invoices/overdue`, { params, headers }),
+        ]);
+
+        if (!ignore) {
+          setUnpaidRaw(Array.isArray(unpaidRes.data) ? unpaidRes.data : []);
+          setOverdueRaw(Array.isArray(overdueRes.data) ? overdueRes.data : []);
+        }
+
+        // ตั้งค่า default selection (ถ้ายังไม่เคยเลือก)
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw && !ignore) {
+            const top4 = Array.from(buildCustomerMap(
+              Array.isArray(unpaidRes.data) ? unpaidRes.data : [],
+              Array.isArray(overdueRes.data) ? overdueRes.data : [],
+              0
+            ).values())
+              .sort((a, b) => b.overdueAmount - a.overdueAmount)
+              .slice(0, maxSelect);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: top4 }));
+            setSelectionVersion((v) => v + 1);
+          }
+        } catch {}
+      } catch {
+        if (!ignore) {
+          setUnpaidRaw([]);
+          setOverdueRaw([]);
+        }
+      } finally {
+        if (!ignore) setLoading(false);
+      }
+    };
+
+    if (companyId) load();
+    return () => { ignore = true; };
+  }, [companyId, teamId, year, reportsBase, maxSelect]);
+
+  // ---------- selection persistence ----------
+  const chosen = useMemo(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.items)) return [];
+      return parsed.items
+        .map((it) => dataMap.get(it.id || it.name) || {
+          id: it.id,
+          name: it.name,
+          pendingCount: Number(it.pendingCount) || 0,
+          pendingAmount: Number(it.pendingAmount) || 0,
+          overdueCount: Number(it.overdueCount) || 0,
+          overdueAmount: Number(it.overdueAmount) || 0,
+        })
+        .slice(0, maxSelect);
+    } catch {
+      return [];
+    }
+  }, [dataMap, maxSelect, selectionVersion]);
+
+  const persistSelection = (arr) => {
+    try {
+      const compact = (Array.isArray(arr) ? arr : [])
+        .slice(0, maxSelect)
+        .map((it) => ({
+          id: it.id,
+          name: it.name,
+          pendingCount: Number(it.pendingCount) || 0,
+          pendingAmount: Number(it.pendingAmount) || 0,
+          overdueCount: Number(it.overdueCount) || 0,
+          overdueAmount: Number(it.overdueAmount) || 0,
+        }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: compact }));
+    } catch {}
+  };
+
+  // ---------- derived lists ----------
+  const allList = useMemo(() => {
+    const rows = Array.from(dataMap.values());
+    const q = (query || '').trim();
+    return rows
+      .filter((r) => !q || (r.name || '').toLowerCase().includes(q.toLowerCase()))
+      .sort((a, b) => b.overdueAmount - a.overdueAmount);
+  }, [dataMap, query]);
+
+  const selectedList = useMemo(() => {
+    if (chosen.length) return chosen.slice(0, maxSelect);
+    // ไม่มี selection → โชว์ top ตาม overdueAmount
+    return Array.from(dataMap.values())
+      .sort((a, b) => b.overdueAmount - a.overdueAmount)
+      .slice(0, maxSelect);
+  }, [chosen, dataMap, maxSelect]);
+
+  // สรุปรวมตามรายการที่กำลังแสดงผล
+  const summary = useMemo(() => {
+    const list = mode === 'all' ? allList : selectedList;
+    let pendingAmount = 0, overdueAmount = 0, pendingCount = 0, overdueCount = 0;
+    for (const r of list) {
+      pendingAmount += Number(r.pendingAmount || 0);
+      overdueAmount += Number(r.overdueAmount || 0);
+      pendingCount += Number(r.pendingCount || 0);
+      overdueCount += Number(r.overdueCount || 0);
+    }
+    return { pendingAmount, overdueAmount, pendingCount, overdueCount, total: pendingAmount + overdueAmount };
+  }, [mode, allList, selectedList]);
+
+  // ---------- table (all mode) pagination/sort ----------
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
+  const [sortKey, setSortKey] = useState('overdueAmount'); // name|pendingAmount|pendingCount|overdueAmount|overdueCount|total
+  const [sortDir, setSortDir] = useState('desc'); // asc|desc
+
+  useEffect(() => { setPage(1); }, [query, month, mode]); // reset page on filter changes
+
+  const sortedAll = useMemo(() => {
+    const arr = [...allList];
+    const key = sortKey;
+    const dir = sortDir === 'asc' ? 1 : -1;
+    arr.sort((a, b) => {
+      if (key === 'name') return a.name.localeCompare(b.name, 'th-TH') * dir;
+      const av =
+        key === 'total' ? (a.pendingAmount + a.overdueAmount)
+        : Number(a[key] || 0);
+      const bv =
+        key === 'total' ? (b.pendingAmount + b.overdueAmount)
+        : Number(b[key] || 0);
+      return (av === bv ? a.name.localeCompare(b.name, 'th-TH') : (av - bv)) * dir;
+    });
+    return arr;
+  }, [allList, sortKey, sortDir]);
+
+  const pagedAll = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return sortedAll.slice(start, start + pageSize);
+  }, [sortedAll, page, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedAll.length / pageSize));
+
+  const changeSort = (key) => {
+    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    else { setSortKey(key); setSortDir('desc'); }
+  };
+
+  // ---------- export CSV ----------
+  const exportCSV = () => {
+    const rows = mode === 'all' ? sortedAll : selectedList;
+    const header = ['ชื่อลูกค้า', 'ยอดรอรับชำระ', 'จำนวนรอรับ', 'ยอดพ้นกำหนด', 'จำนวนพ้นกำหนด', 'รวมค้าง'];
+    const lines = [header.join(',')];
+    for (const r of rows) {
+      const total = Number(r.pendingAmount || 0) + Number(r.overdueAmount || 0);
+      lines.push([
+        `"${(r.name || '').replace(/"/g, '""')}"`,
+        Number(r.pendingAmount || 0),
+        Number(r.pendingCount || 0),
+        Number(r.overdueAmount || 0),
+        Number(r.overdueCount || 0),
+        total,
+      ].join(','));
+    }
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `debtors_${year}${month ? '_' + String(month).padStart(2, '0') : ''}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="container-fluid p-0">
+      {/* Header + controls */}
+      <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <h6 className="m-0 fw-bold">{title}</h6>
+
+        {/* โหมด */}
+        <select
+          className="form-select form-select-sm"
+          style={{ width: 160 }}
+          value={mode}
+          onChange={(e) => setMode(e.target.value)}
+          title="โหมดแสดงผล"
+        >
+          <option value="selected">เฉพาะที่ติดตาม</option>
+          <option value="all">ทั้งหมด</option>
+        </select>
+
+        {/* ปี (read-only จาก props) */}
+        <span className="badge text-bg-light">ปี {year}</span>
+
+        {/* เดือน */}
+        {enableMonthFilter && (
+          <select
+            className="form-select form-select-sm"
+            style={{ width: 120 }}
+            value={month}
+            onChange={(e) => setMonth(Number(e.target.value))}
+            title="เดือน"
+          >
+            <option value={0}>ทั้งปี</option>
+            {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+              <option key={m} value={m}>{TH_MONTHS[m]}</option>
+            ))}
+          </select>
+        )}
+
+        {/* ค้นหา (เฉพาะโหมดทั้งหมด) */}
+        {mode === 'all' && (
+          <input
+            type="text"
+            className="form-control form-control-sm"
+            style={{ width: 220 }}
+            placeholder="ค้นหาชื่อลูกค้า..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        )}
+
+        <div className="ms-auto d-flex gap-2">
+          {/* เลือกลูกหนี้/เริ่มใหม่ (เฉพาะโหมด selected) */}
+          {mode === 'selected' && (
+            <>
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => setShowPicker(true)} disabled={loading}>
+                เลือกลูกหนี้
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                onClick={() => {
+                  localStorage.removeItem(STORAGE_KEY);
+                  setSelectionVersion((v) => v + 1);
+                }}
+              >
+                เริ่มใหม่
+              </button>
+            </>
+          )}
+          <button type="button" className="btn btn-sm btn-outline-success" onClick={exportCSV} disabled={loading}>
+            Export CSV
+          </button>
+        </div>
+      </div>
+
+      {/* Summary */}
+      <div className="alert alert-light d-flex flex-wrap gap-3 align-items-center">
+        <div><strong>รวมรอรับชำระ:</strong> {fmtBaht(summary.pendingAmount)} <span className="text-muted">({summary.pendingCount} รายการ)</span></div>
+        <div><strong>รวมพ้นกำหนด:</strong> {fmtBaht(summary.overdueAmount)} <span className="text-muted">({summary.overdueCount} รายการ)</span></div>
+        <div className="ms-auto"><strong>รวมค้างทั้งหมด:</strong> {fmtBaht(summary.total)}</div>
+      </div>
+
+      {loading && <div className="text-muted">กำลังโหลดลูกหนี้…</div>}
+      {!loading && dataMap.size === 0 && <div className="text-muted">ไม่มีข้อมูลลูกหนี้สำหรับปี {year}{month ? ` เดือน ${TH_MONTHS[month]}` : ''}</div>}
+
+      {/* Mode: selected (การ์ด) */}
+      {mode === 'selected' && (
+        <div className="row">
+          {selectedList.map((it) => (
+            <DebtorCard key={it.id} item={it} onClick={onOpenItem} />
+          ))}
+        </div>
+      )}
+
+      {/* Mode: all (ตาราง + เพจ) */}
+      {mode === 'all' && (
+        <div className="card">
+          <div className="table-responsive">
+            <table className="table table-sm table-hover align-middle mb-0">
+              <thead className="table-light">
+                <tr>
+                  <th style={{ cursor: 'pointer' }} onClick={() => changeSort('name')}>
+                    ลูกค้า {sortKey === 'name' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                  </th>
+                  <th className="text-end" style={{ cursor: 'pointer' }} onClick={() => changeSort('pendingAmount')}>
+                    รอรับชำระ {sortKey === 'pendingAmount' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                  </th>
+                  <th className="text-end" style={{ cursor: 'pointer' }} onClick={() => changeSort('pendingCount')}>
+                    รายการรอรับ {sortKey === 'pendingCount' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                  </th>
+                  <th className="text-end" style={{ cursor: 'pointer' }} onClick={() => changeSort('overdueAmount')}>
+                    พ้นกำหนด {sortKey === 'overdueAmount' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                  </th>
+                  <th className="text-end" style={{ cursor: 'pointer' }} onClick={() => changeSort('overdueCount')}>
+                    รายการพ้นกำหนด {sortKey === 'overdueCount' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                  </th>
+                  <th className="text-end" style={{ cursor: 'pointer' }} onClick={() => changeSort('total')}>
+                    รวมค้าง {sortKey === 'total' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {pagedAll.map((r) => {
+                  const total = Number(r.pendingAmount || 0) + Number(r.overdueAmount || 0);
+                  return (
+                    <tr key={r.id}>
+                      <td>{r.name}</td>
+                      <td className="text-end">{fmtBaht(r.pendingAmount)}</td>
+                      <td className="text-end">{(Number(r.pendingCount) || 0).toLocaleString('th-TH')}</td>
+                      <td className="text-end">{fmtBaht(r.overdueAmount)}</td>
+                      <td className="text-end">{(Number(r.overdueCount) || 0).toLocaleString('th-TH')}</td>
+                      <td className="text-end">{fmtBaht(total)}</td>
+                    </tr>
+                  );
+                })}
+                {pagedAll.length === 0 && (
+                  <tr><td colSpan={6} className="text-center text-muted py-4">ไม่พบข้อมูล</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Pagination */}
+          <div className="d-flex align-items-center justify-content-between p-2">
+            <div className="small text-muted">รวม {sortedAll.length.toLocaleString('th-TH')} รายการ</div>
+            <div className="d-flex align-items-center gap-2">
+              <select
+                className="form-select form-select-sm"
+                value={pageSize}
+                onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+                style={{ width: 80 }}
+                title="แสดงต่อหน้า"
+              >
+                {[10, 12, 20, 30, 50, 100].map((n) => <option key={n} value={n}>{n}/หน้า</option>)}
+              </select>
+              <div className="btn-group">
+                <button className="btn btn-sm btn-outline-secondary" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>ก่อนหน้า</button>
+                <span className="btn btn-sm btn-light disabled">หน้า {page}/{totalPages}</span>
+                <button className="btn btn-sm btn-outline-secondary" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>ถัดไป</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal เลือกลูกค้า */}
+      <DebtorsPicker
+        show={showPicker}
+        options={options}
+        maxSelect={maxSelect}
+        initialSelectedIds={selectedList.map((x) => x.id)}
+        onClose={() => setShowPicker(false)}
+        onConfirm={(ids) => {
+          const picked = ids.map((id) => dataMap.get(id)).filter(Boolean).slice(0, maxSelect);
+          // persist และแจ้ง parent
+          try {
+            const compact = picked.map((it) => ({
+              id: it.id,
+              name: it.name,
+              pendingCount: Number(it.pendingCount) || 0,
+              pendingAmount: Number(it.pendingAmount) || 0,
+              overdueCount: Number(it.overdueCount) || 0,
+              overdueAmount: Number(it.overdueAmount) || 0,
+            }));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: compact }));
+          } catch {}
+          onChange?.(picked);
+          setSelectionVersion((v) => v + 1);
+          setShowPicker(false);
+        }}
+      />
+    </div>
+  );
+}
