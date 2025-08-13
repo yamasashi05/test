@@ -12,4 +12,14 @@ const pool = mysql.createPool({
 });
 console.log('✅ MySQL connection pool created');
 
-module.exports = pool; // export promise pool ทันที
+// Test the connection
+pool.getConnection((err, connection) => {
+  if (err) {
+    console.error('❌ MySQL connection failed:', err.message);
+  } else {
+    console.log('✅ MySQL connection successful');
+    connection.release();
+  }
+});
+
+module.exports = pool; // export promise pool
