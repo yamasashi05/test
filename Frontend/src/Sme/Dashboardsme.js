@@ -58,7 +58,7 @@ function DashboardTeamManager() {
     try {
       const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/teams/${teamId}/members`, { headers });
       setTeamMembers(prev => ({ ...prev, [teamId]: res.data || [] }));
-    } catch {}
+    } catch { }
   };
 
   const handleSave = async () => {
@@ -79,29 +79,55 @@ function DashboardTeamManager() {
     }
   };
 
-  const handleRemoveMember = async (teamId, userId) => {
-    const confirm = await Swal.fire({
-      title: 'ยืนยัน',
-      text: 'ต้องการลบสมาชิกคนนี้ออกจากทีมใช่ไหม?',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'ลบ',
-      cancelButtonText: 'ยกเลิก'
-    });
+const handleRemoveMember = async (teamId, userId) => {
+  const confirm = await Swal.fire({
+    title: 'ยืนยัน',
+    text: 'ต้องการลบสมาชิกคนนี้ออกจากทีมใช่ไหม?',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'ลบ',
+    cancelButtonText: 'ยกเลิก'
+  });
 
-    if (confirm.isConfirmed) {
-      try {
-        await axios.delete(`${process.env.REACT_APP_API_URL}/api/teams/members`, {
-          headers,
-          data: { team_id: teamId, user_id: userId }
-        });
-        Swal.fire('ลบแล้ว', 'สมาชิกถูกลบออกจากทีม', 'success');
-        fetchTeamMembers(teamId);
-      } catch {
-        Swal.fire('ผิดพลาด', 'ไม่สามารถลบสมาชิกออกจากทีมได้', 'error');
+  if (confirm.isConfirmed) {
+    // --- log ทุกค่าก่อนยิง request ---
+    // console.log('⛔ [handleRemoveMember] teamId:', teamId);
+    // console.log('⛔ [handleRemoveMember] userId:', userId);
+    // console.log('⛔ [handleRemoveMember] API_URL:', process.env.REACT_APP_API_URL);
+    const url = `${process.env.REACT_APP_API_URL}/api/teams/members?team_id=${teamId}&user_id=${userId}`;
+    // console.log('⛔ [handleRemoveMember] DELETE URL:', url);
+    // console.log('⛔ [handleRemoveMember] Headers:', headers);
+
+    try {
+      // ----- log ว่าเริ่มยิง request -----
+      // console.log('[axios.delete] ส่ง DELETE request...');
+      const response = await axios.delete(url, { headers });
+
+      // ----- log response -----
+      // console.log('[axios.delete] Success:', response);
+      Swal.fire('ลบแล้ว', 'สมาชิกถูกลบออกจากทีม', 'success');
+      fetchTeamMembers(teamId);
+    } catch (error) {
+      // ----- log error อย่างละเอียด -----
+      if (error.response) {
+        // Response กลับมาจาก backend แต่เป็น error
+        // console.log('[axios.delete] error.response:', error.response);
+        // console.log('[axios.delete] error.response.data:', error.response.data);
+        Swal.fire('ผิดพลาด', error.response.data?.error || 'ไม่สามารถลบสมาชิกออกจากทีมได้', 'error');
+      } else if (error.request) {
+        // ยิง request ออกไปแต่ไม่ได้รับ response
+        // console.log('[axios.delete] error.request:', error.request);
+        Swal.fire('ผิดพลาด', 'เชื่อมต่อ backend ไม่ได้', 'error');
+      } else {
+        // ผิดพลาดอื่น ๆ
+        console.log('[axios.delete] error:', error.message);
+        Swal.fire('ผิดพลาด', error.message, 'error');
       }
     }
-  };
+  }
+};
+
+
 
   const handleChangeRole = async (teamId, userId, currentRole) => {
     // ถ้าจะ promote เป็น head ให้ confirm

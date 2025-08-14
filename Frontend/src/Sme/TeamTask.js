@@ -336,7 +336,7 @@ function TeamTask({ teamId, tasks, loading, reload, setTasks }) {
               </Row>
             </Col>
             <Col xl={2} lg={12} className="d-flex justify-content-end">
-              <Button size="lg" className="rounded-pill px-3 shadow w-100" style={{ fontWeight: 600 }} onClick={() => openModal("create")}>
+              <Button size="lg" className="rounded-pill px-2 shadow w-80" style={{ fontWeight: 600 }} onClick={() => openModal("create")}>
                 <i className="bi bi-plus-circle me-2"></i> New Task
               </Button>
             </Col>

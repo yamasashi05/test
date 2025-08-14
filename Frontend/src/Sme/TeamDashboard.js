@@ -38,7 +38,7 @@ body { background: #f8fafc !important; margin-top: 20px; color: #333; font-famil
 .project-folder::before {
   content: '';
   position: absolute;
-  top: -4px;
+  top: -5px;
   left: 20px;
   width: 70px;
   height: 20px;
@@ -275,8 +275,8 @@ function TeamDashboard() {
                 </h4>
                 {teams.length > 1 && (
                   <Dropdown onSelect={(key) => setCurrentTeam(teams.find(t => String(t.team_id) === String(key)))} className="ms-3">
-                    <Dropdown.Toggle variant="outline-primary" id="team-switcher-dropdown">
-                      <i className="bi bi-arrow-down-up me-2"></i>เลือกทีม
+                    <Dropdown.Toggle >
+                    เลือกทีม
                     </Dropdown.Toggle>
                     <Dropdown.Menu align="start">
                       {teams.map(team => (

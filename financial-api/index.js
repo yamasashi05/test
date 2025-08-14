@@ -12,15 +12,23 @@ dotenv.config();
 
 const app = express();
 const server = http.createServer(app); // ✅ เปลี่ยนจาก app.listen → server.listen
+// ... (code เดิม)
 const io = new Server(server, {
-  cors: {
-    origin: '*', // หรือใส่ origin ของ frontend
-    methods: ['GET', 'POST']
-  }
+  cors: { origin: '*', methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'] }
+});
+app.set('io', io);
+
+// === ให้ Socket.io Join Room ตามทีม ===
+io.on('connection', (socket) => {
+  socket.on('join-team', (teamId) => {
+    if (teamId) socket.join(`team:${teamId}`);
+  });
+  socket.on('leave-team', (teamId) => {
+    if (teamId) socket.leave(`team:${teamId}`);
+  });
+  // ถ้ามี reason เฉพาะ log เพิ่มได้
 });
 
-// 👉 ให้ทุก route สามารถเรียกใช้ io ได้ 
-app.set('io', io);
 
 // Middlewares
 app.use(cors());
@@ -111,7 +119,10 @@ const messageslineRoutes = require('./routes/mesagesline');
 const pushRoutes = require('./routes/pushMessage');
 const markReadRoute = require('./routes/markRead');
 const linkuser = require('./routes/linkuser');
-const ocrKbankRoute = require('./routes/ocrKbank');
+const ocrKbankRoute = require('./routes/ocrKbank_statements_geminiai'); // ✅ ใช้ไฟล์นี้แทน ocrKbank_statements.js
+const ocrBBLBankRoute = require('./routes/ocrBBLbank_statements_geminiai'); // ✅ ใช้ไฟล์นี้แทน ocrBBLbank_statements.js
+const ocrUOBbankRoute = require('./routes/ocrUOBbank_statements_geminiai');
+const ocrKrungsriBankRoute = require('./routes/ocrKrungsribank_statements_geminiai'); // ✅ ใช้ไฟล์นี้แทน ocrKrungsribank_statements.js
 const companiesRoutes = require('./routes/companies');       // ✅ ต้องมีไฟล์นี้ด้วย
 const exportCustomRent = require('./routes/exportCustomRent');
 const templateExport = require('./routes/templateExport')
@@ -137,8 +148,10 @@ const invoiceRoutes = require('./routes/invoices');
 const receiptRoutes = require('./routes/receipts');
 const chartOfAccountsSub = require('./routes/chartOfAccountsSub');
 const customersRoutes = require('./routes/customers');
+const dashboardsme = require('./routes/dashboardsme');
 
 
+app.use('/api/dashboardsme', dashboardsme);
 app.use('/api/customers', customersRoutes);
 app.use('/api/chart-of-accounts-sub', chartOfAccountsSub);
 app.use('/api/credit-notes', require('./routes/creditnotes'));
@@ -171,6 +184,9 @@ app.use('/api/template', templateExport);
 app.use('/api/export', exportCustomRent);
 app.use('/api/companies', companiesRoutes);
 app.use('/api/ocrKbank', ocrKbankRoute);
+app.use('/api/ocrBBLbank', ocrBBLBankRoute);
+app.use('/api/ocrUOBbank', ocrUOBbankRoute);
+app.use('/api/ocrKrungsribank', ocrKrungsriBankRoute); // ✅ ใช้ไฟล์นี้แทน ocrKrungsribank_statements.js
 app.use('/api/linkuser', linkuser)
 app.use('/api/line-messages', markReadRoute);
 app.use('/api/line/push', pushRoutes);

@@ -71,54 +71,79 @@ async function insertQuotationWithRetry(connection, data, maxRetries = 5) {
   throw new Error('Exceeded retry limit for generating unique quotation_no');
 }
 
+router.get('/my-teams', authenticateToken, async (req, res) => {
+  const [rows] = await db.promise().query(
+    'SELECT t.id, t.name, tu.role FROM teams t JOIN teams_users tu ON t.id = tu.team_id WHERE tu.user_id = ?',
+    [req.user.id]
+  );
+  res.json(rows);
+});
 
 
 // 📄 GET: ใบเสนอราคาทั้งหมดของทีม
 router.get('/', authenticateToken, async (req, res) => {
-  const { team_id, company_id, page = 1, limit = 25, is_invoice } = req.query;
-  if (!team_id || !company_id) {
-    return res.status(400).json({ error: 'team_id and company_id are required' });
+  const { company_id, team_id, page = 1, limit = 25, is_invoice } = req.query;
+  const userId = req.user.id;
+
+  if (!company_id) {
+    return res.status(400).json({ error: 'company_id is required' });
   }
-
-  const offset = (parseInt(page) - 1) * parseInt(limit);
-
-  // ---- ส่วนนี้ปรับ SQL ----
-  let sql = `
-    SELECT 
-      q.*, 
-      u.username AS created_by_username,
-      qi.description, 
-      qi.product_code,
-      r.receipt_ref
-    FROM quotations q
-    LEFT JOIN users u ON q.created_by = u.id
-    LEFT JOIN (
-      SELECT quotation_id, description, product_code
-      FROM quotation_items
-      WHERE id IN (
-        SELECT MIN(id) FROM quotation_items GROUP BY quotation_id
-      )
-    ) qi ON qi.quotation_id = q.id
-    LEFT JOIN receipts r ON r.invoice_id = q.id
-    WHERE q.team_id = ? AND q.company_id = ?
-  `;
-  const params = [team_id, company_id];
-
-  // filter is_invoice ถ้ามี
-  if (typeof is_invoice !== 'undefined') {
-    sql += ' AND q.is_invoice = ?';
-    params.push(Number(is_invoice));
+  if (!team_id) {
+    // ต้องเลือกทีมเท่านั้น (ห้ามรวม)
+    return res.status(400).json({ error: 'team_id is required' });
   }
-
-  sql += ' ORDER BY q.created_at DESC LIMIT ? OFFSET ?';
-
-  params.push(parseInt(limit), offset);
 
   try {
+    // ตรวจสอบว่า user สังกัด team_id นี้จริง
+    const [check] = await db.promise().query(
+      'SELECT 1 FROM teams_users WHERE user_id = ? AND team_id = ?',
+      [userId, team_id]
+    );
+    if (check.length === 0) {
+      return res.status(403).json({ error: 'คุณไม่มีสิทธิ์ดูทีมนี้' });
+    }
+
+    const offset = (parseInt(page) - 1) * parseInt(limit);
+
+    let sql = `
+      SELECT 
+        q.*, 
+        u.username AS created_by_username,
+        qi.description, 
+        qi.product_code,
+        r.receipt_ref
+      FROM quotations q
+      LEFT JOIN users u ON q.created_by = u.id
+      LEFT JOIN (
+        SELECT quotation_id, description, product_code
+        FROM quotation_items
+        WHERE id IN (
+          SELECT MIN(id) FROM quotation_items GROUP BY quotation_id
+        )
+      ) qi ON qi.quotation_id = q.id
+      LEFT JOIN receipts r ON r.invoice_id = q.id
+      WHERE q.company_id = ?
+        AND q.team_id = ?
+    `;
+    const params = [company_id, team_id];
+
+    if (typeof is_invoice !== 'undefined') {
+      sql += ' AND q.is_invoice = ?';
+      params.push(Number(is_invoice));
+    }
+
+    sql += ' ORDER BY q.created_at DESC LIMIT ? OFFSET ?';
+    params.push(parseInt(limit), offset);
+
     const [rows] = await db.promise().query(sql, params);
 
-    let countSql = `SELECT COUNT(*) as total FROM quotations WHERE team_id = ? AND company_id = ?`;
-    const countParams = [team_id, company_id];
+    // ==== COUNT ====
+    let countSql = `
+      SELECT COUNT(*) as total 
+      FROM quotations 
+      WHERE company_id = ? AND team_id = ?
+    `;
+    const countParams = [company_id, team_id];
     if (typeof is_invoice !== 'undefined') {
       countSql += ' AND is_invoice = ?';
       countParams.push(Number(is_invoice));
@@ -136,6 +161,7 @@ router.get('/', authenticateToken, async (req, res) => {
     res.status(500).json({ error: 'Failed to fetch quotations' });
   }
 });
+
 
 
 
@@ -222,7 +248,7 @@ router.post('/', authenticateToken, async (req, res) => {
       const qty = Number(quantity || 0);
       const price = Number(unit_price || 0);
       const discountItem = Number(item_discount || 0);
-      const afterDiscount = (price * qty) ;
+      const afterDiscount = (price * qty);
       let item_wht = 0;
       if (item_wht_mode === 'percent') {
         item_wht = afterDiscount * (Number(item_wht_value || 0) / 100);
@@ -480,7 +506,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
     const qty = Number(it.quantity || 0);
     const price = Number(it.unit_price || 0);
     const itemDiscount = Number(it.item_discount || 0);
-    const afterDiscount = (price * qty) ;
+    const afterDiscount = (price * qty);
     subtotal += afterDiscount;
     totalDiscount += itemDiscount;
 
@@ -587,7 +613,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
 
 
 
-// ✅ PUT /api/quotations/:id/status → เปลี่ยนสถานะและจัดการเลข invoice_ref
+// ✅ PUT /api/quotations/:id/status → เปลี่ยนสถานะและจัดการเลข invoice_ref และ is_invoice
 router.put('/:id/status', authenticateToken, async (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
@@ -599,8 +625,10 @@ router.put('/:id/status', authenticateToken, async (req, res) => {
   try {
     let invoice_ref = null;
     let approveIVBy = null;
+    let is_invoice = 0;
 
     if (status === 'approved') {
+      // --- Generate invoice_ref ---
       const today = new Date();
       const yy = String(today.getFullYear()).slice(-2);
       const mm = String(today.getMonth() + 1).padStart(2, '0');
@@ -619,33 +647,43 @@ router.put('/:id/status', authenticateToken, async (req, res) => {
         invoice_ref = `${prefix}001`;
       }
 
-      approveIVBy = req.user.id; // ✅ เก็บ user_id ของผู้อนุมัติ
+      approveIVBy = req.user.id;
+      is_invoice = 1; // ✅ ถ้าอนุมัติ ให้ตั้ง is_invoice = 1
     }
 
-    // 📝 SQL ที่อัปเดตสถานะ + ref + approveIVBy
+    if (status === 'draft') {
+      invoice_ref = null;   // กลับเป็น draft, ไม่ให้มี invoice_ref
+      approveIVBy = null;   // ล้างคน approve
+      is_invoice = 0;       // ย้อนกลับ ไม่ถือเป็น invoice แล้ว
+    }
+
+    // 📝 SQL ที่อัปเดตสถานะ + ref + approveIVBy + is_invoice
     await db.promise().query(
       `UPDATE quotations 
        SET status = ?, 
            invoice_ref = ?, 
            approveIVBy = ?, 
+           is_invoice = ?, 
            updated_at = NOW() 
        WHERE id = ?`,
       [
         status,
-        status === 'draft' ? null : invoice_ref,
-        status === 'approved' ? approveIVBy : null,
+        invoice_ref,
+        approveIVBy,
+        is_invoice,
         id
       ]
     );
 
-    res.json({ success: true, invoice_ref });
+    res.json({ success: true, invoice_ref, is_invoice });
 
     // ✅ Emit event ไปยัง client
     const io = req.app.get('io');
     io.emit('quotationStatusUpdated', {
       id: parseInt(id),
       newStatus: status,
-      invoice_ref: status === 'draft' ? null : invoice_ref
+      invoice_ref,
+      is_invoice
     });
 
   } catch (err) {
@@ -653,6 +691,7 @@ router.put('/:id/status', authenticateToken, async (req, res) => {
     res.status(500).json({ error: 'เปลี่ยนสถานะไม่สำเร็จ' });
   }
 });
+
 
 
 

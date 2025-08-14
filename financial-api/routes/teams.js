@@ -66,6 +66,27 @@ router.put('/:id', authenticateToken, async (req, res) => {
   }
 });
 
+// routes/teams.js
+router.delete('/members', authenticateToken, async (req, res) => {
+
+  // 👇 แก้ตรงนี้ ให้ใช้ req.query
+  const { team_id, user_id } = req.query;
+  if (!team_id || !user_id) {
+    return res.status(400).json({ error: "team_id และ user_id ต้องมีค่า" });
+  }
+
+  try {
+    await db.promise().query(
+      'DELETE FROM teams_users WHERE team_id = ? AND user_id = ?',
+      [team_id, user_id]
+    );
+    return res.status(200).json({ success: true, message: "สมาชิกถูกลบออกจากทีมแล้ว" });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'เกิดข้อผิดพลาด' });
+  }
+});
+
+
 router.delete('/:id', authenticateToken, async (req, res) => {
   const teamId = req.params.id;
   try {
@@ -124,10 +145,7 @@ router.put('/members', authenticateToken, async (req, res) => {
   }
 });
 
-router.delete('/members', authenticateToken, async (req, res) => {
-  // ทดสอบ: ตอบกลับข้อความเดียวก่อน
-  return res.status(200).json({ message: "🔥 ROUTE /members CALLED!" });
-});
+
 
 
 // ===== Query รายชื่อ/ทีม/role =====

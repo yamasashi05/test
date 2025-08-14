@@ -19,7 +19,7 @@ const transporter = nodemailer.createTransport({
 // ✅ REGISTER พร้อมยืนยันอีเมลผ่านลิงก์
 router.post('/register', async (req, res) => {
   const { username, email, password, confirmPassword } = req.body;
-  const role = 'employee';
+  const role = 'member';
   if (!username || !email || !password || !confirmPassword) {
     return res.status(400).json({ error: 'กรอก username, email, password และ confirmPassword' });
   }
