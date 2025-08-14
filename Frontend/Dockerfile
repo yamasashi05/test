@@ -7,7 +7,7 @@ RUN npm install
 
 # ✅ รวมทุกไฟล์ในโปรเจกต์ รวมถึง .env
 COPY . . 
-ENV NODE_OPTIONS=--max-old-space-size=2048
+ENV NODE_OPTIONS=--max-old-space-size=4096
 
 RUN npm run build
 
