@@ -109738,3 +109738,31 @@
 =======
 >>>>>>> b847d01cdda04e4aa617fc5bff2800f7c0fa6c20
 >>>>>>> dc2ef3447b9af4935736fe38b45db35b7b74b7d5
+14/8/2568 16:13:53 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/companies" 200 8.875 ms
+14/8/2568 16:13:53 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/financials?year=2024" 200 36.179 ms
+14/8/2568 16:13:53 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/companies" 304 38.960 ms
+14/8/2568 16:13:53 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/linkuser/line-users" 200 53.095 ms
+14/8/2568 16:13:53 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/monthly-tax-checklists?month=2025-08" 200 68.067 ms
+14/8/2568 16:13:53 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/payment-receipts/summary?year=2025&month=8" 304 9.122 ms
+14/8/2568 16:14:01 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/teams/my" 304 9.256 ms
+14/8/2568 16:14:01 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/me" 304 16.751 ms
+14/8/2568 16:14:01 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/sme_company" 304 2.851 ms
+14/8/2568 16:14:01 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/me" 304 4.626 ms
+14/8/2568 16:14:12 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/usersdashboard" 200 15.500 ms
+14/8/2568 16:14:12 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/customers" 304 31.623 ms
+14/8/2568 16:14:12 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/teams" 304 18.791 ms
+14/8/2568 16:14:12 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/me" 304 49.852 ms
+14/8/2568 16:14:12 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/sme_company" 304 19.317 ms
+14/8/2568 16:14:12 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/chart-of-accounts/sub" 304 20.511 ms
+14/8/2568 16:14:12 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/chart-of-accounts" 304 25.245 ms
+14/8/2568 16:14:12 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/sme_company" 304 2.304 ms
+14/8/2568 16:14:12 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/teams/2/members" 304 5.540 ms
+14/8/2568 16:14:12 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/teams/1/members" 304 6.682 ms
+14/8/2568 16:14:12 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/teams/5/members" 304 4.858 ms
+14/8/2568 16:14:12 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/teams/3/members" 304 6.560 ms
+14/8/2568 16:14:12 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/teams/6/members" 304 3.259 ms
+14/8/2568 16:14:12 ::ffff:172.18.0.1 - fighter231456 [admin] "GET /api/teams/4/members" 304 1.624 ms
+14/8/2568 16:17:20 ::ffff:172.18.0.1 - M [admin] "GET /api/ocr-results" 304 34.048 ms
+14/8/2568 16:20:52 ::ffff:172.18.0.1 - M [admin] "GET /api/ocr-results" 304 23.014 ms
+14/8/2568 16:26:44 ::ffff:172.18.0.1 - M [admin] "GET /api/ocr-results" 304 56.603 ms
+14/8/2568 16:27:09 ::ffff:172.18.0.1 - M [admin] "GET /api/ocr-results" 304 22.892 ms
