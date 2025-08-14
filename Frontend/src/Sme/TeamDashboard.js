@@ -1,8 +1,6 @@
 // TeamDashboard.js
 import React, { useEffect, useState } from 'react';
-import {
-  Card, Spinner, Dropdown, Button, Modal, Form, Row, Col, Badge
-} from 'react-bootstrap';
+import {Card, Spinner, Dropdown, Button, Modal, Form, Row, Col,} from 'react-bootstrap';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import NavbarWithSidebar from './NavbarWithSidebar';
