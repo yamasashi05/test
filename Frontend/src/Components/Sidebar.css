@@ -1,0 +1,49 @@
+/* ปุ่มวงกลมเล็ก ๆ เปิดเมนู */
+.btn-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 10;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* การ์ดเมนู */
+.menu-card {
+  /* ใช้ตัวแปรของ Bootstrap ตามธีม */
+  border-color: var(--bs-border-color);
+  background: var(--bs-body-bg);
+  transition: transform 160ms ease, box-shadow 200ms ease,
+    background-color 200ms ease, border-color 200ms ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.menu-card:hover,
+.menu-card:focus-visible {
+  transform: translateY(-2px);
+  background: var(--bs-tertiary-bg);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+  outline: none;
+}
+
+.menu-card:active {
+  transform: translateY(0);
+}
+
+.menu-card-active {
+  border-color: var(--bs-primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--bs-primary), white 70%);
+}
+
+/* ไอคอนให้ขนาดเท่ากันทุกตัว และใช้สีตามธีม */
+.menu-icon {
+  font-size: 1.75rem; /* ~28px */
+  color: var(--bs-primary);
+}
+
+/* ลด motion สำหรับผู้ใช้ที่ตั้งค่าลดแอนิเมชัน */
+@media (prefers-reduced-motion: reduce) {
+  .menu-card {
+    transition: none;
+  }
+}

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
+import Sidebar from '../Components/Sidebar';
+
 
 const MySwal = withReactContent(Swal);
 
@@ -49,6 +51,7 @@ export default function AdminUserPage() {
 
   return (
     <div className="container mt-4">
+      <Sidebar />
       <h3>🛠️ จัดการผู้ใช้งาน</h3>
       <input
         type="text"

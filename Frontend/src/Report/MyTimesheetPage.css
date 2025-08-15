@@ -1,0 +1,89 @@
+/* Mobile responsive tweaks for MyTimesheetPage
+   - Convert tables into stacked cards on small screens
+   - Make toolbar inputs/buttons wrap and full-width where needed
+   - Improve spacing for checklist and summary
+*/
+
+/* ensure some breathing room on very small screens */
+
+/* Collapse tables into blocks on small devices */
+@media (max-width: 767.98px) {
+  .table-responsive {
+    overflow: visible !important;
+  }
+
+  /* Make header inputs and buttons wrap */
+  .my-timesheet header .form-control,
+  .my-timesheet header .btn,
+  .my-timesheet .card .form-control,
+  .my-timesheet .card .btn {
+    width: 100% !important;
+  }
+
+  /* Stack the cards in the top summary row */
+  .row.g-3 > .col-md-7,
+  .row.g-3 > .col-md-5 {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* Convert table rows to cards: hide the table header and show data-labels */
+  table.table thead {
+    display: none;
+  }
+  table.table tbody tr {
+    display: block;
+    margin-bottom: 10px;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 8px;
+    padding: 10px;
+    background: var(--bs-body-bg);
+  }
+  table.table tbody tr td {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    border: none;
+  }
+  table.table tbody tr td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: var(--bs-body-color);
+    margin-right: 8px;
+  }
+  table.table tbody tr td .btn {
+    width: auto;
+  }
+
+  /* Footer sticky table -> move out as simple summary */
+  table.table tfoot {
+    display: none;
+  }
+
+  /* Inputs in manual add form should stack */
+  .my-timesheet .card.mb-4 .row.g-3 > div {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* Checklist editor: full width */
+  .my-timesheet .list-group .list-group-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* Sidebar floating button adjustment to not overlap header on small screens */
+  .btn-circle.position-fixed.top-0.start-0 {
+    top: 12px;
+    left: 12px;
+    z-index: 1045;
+  }
+}
+
+/* Small visual polish for larger phones */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .my-timesheet header .form-control[ type="date" ] {
+    width: 160px !important;
+  }
+}
