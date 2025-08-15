@@ -1,6 +1,7 @@
 
 // src/pages/MyTimesheetPage.jsx (revamped + Inline Edit + Continue + Break Intervals)
 import React, { useEffect, useMemo, useState, useCallback } from "react";
+import "./MyTimesheetPage.css";
 import axios from "axios";
 import dayjs from "dayjs";
 import "dayjs/locale/th";
@@ -617,7 +618,7 @@ export default function MyTimesheetPage() {
   const breakTotal = (e) => (e.break_minutes || 0) + pausedDeltaMinutes(e.id);
 
   return (
-    <div className="container py-4" style={{ maxWidth: 1100, marginTop: 80 }}>
+    <div className="container py-4 my-timesheet" style={{ maxWidth: 1100, marginTop: 80 }}>
         <Sidebar />
       {/* ===== Header / Toolbar ===== */}
       <header className="d-flex flex-wrap gap-3 justify-content-between align-items-center mb-3">
@@ -694,8 +695,8 @@ export default function MyTimesheetPage() {
                         const paused = !!getPausedISO(e.id);
                         return (
                           <tr key={e.id}>
-                            <td>{dayjs(e.start_time).format("HH:mm")}</td>
-                            <td>
+                            <td data-label={STR[lang].startTime}>{dayjs(e.start_time).format("HH:mm")}</td>
+                            <td data-label={STR[lang].todo}>
                               {e.description}
                               {paused && (
                                 <div className="small text-muted mt-1">
@@ -704,13 +705,13 @@ export default function MyTimesheetPage() {
                                 </div>
                               )}
                             </td>
-                            <td>
+                            <td data-label={STR[lang].totalLive}>
                               <div>{fmt(liveMinutes(e), lang)}</div>
                               {!paused && breakTotal(e) > 0 && (
                                 <div className="small text-muted">{STR[lang].breakTotal}: {fmt(breakTotal(e), lang)}</div>
                               )}
                             </td>
-                            <td className="text-end">
+                            <td data-label={lang === 'th' ? 'จัดการ' : 'Actions'} className="text-end">
                               <div className="d-flex justify-content-end align-items-center gap-2">
                                 {workDate === today() && (
                                   <div className="btn-group">
@@ -930,21 +931,21 @@ export default function MyTimesheetPage() {
                 return (
                   <React.Fragment key={e.id}>
                     <tr>
-                      <td>{dayjs(e.start_time).format("HH:mm")}</td>
-                      <td>
+                      <td data-label={STR[lang].startTime}>{dayjs(e.start_time).format("HH:mm")}</td>
+                      <td data-label={STR[lang].endTime}>
                         {isRunning ? (
                           <span className="badge bg-warning text-dark">{STR[lang].runningBadge}</span>
                         ) : (
                           dayjs(e.end_time).format("HH:mm")
                         )}
                       </td>
-                      <td>
+                      <td data-label={lang === 'th' ? 'ระยะเวลา' : 'Duration'}>
                         <div>{fmt(minutes, lang)}</div>
                         {isRunning && breakTotal(e) > 0 && (
                           <div className="small text-muted">{STR[lang].breakTotal}: {fmt(breakTotal(e), lang)}</div>
                         )}
                       </td>
-                      <td>
+                      <td data-label={STR[lang].todo}>
                         {isEditing ? (
                           <input
                             className="form-control form-control-sm"
@@ -965,10 +966,10 @@ export default function MyTimesheetPage() {
                           </>
                         )}
                       </td>
-                      <td>
+                      <td data-label={STR[lang].source}>
                         <span className="badge text-bg-light">{e.source || "-"}</span>
                       </td>
-                      <td className="text-end">
+                      <td data-label={lang === 'th' ? 'จัดการ' : 'Actions'} className="text-end">
                         {isEditing ? (
                           <>
                             <button
