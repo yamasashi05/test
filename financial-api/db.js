@@ -21,5 +21,7 @@ pool.getConnection((err, connection) => {
     connection.release();
   }
 });
-
+pool.on('connection', (conn) => {
+  conn.query("SET time_zone = '+07:00'");
+});
 module.exports = pool; // export promise pool
