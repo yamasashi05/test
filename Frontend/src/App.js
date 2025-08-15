@@ -25,6 +25,7 @@ import DashboardForMonth from './Components/DashboardForMonth';
 import UploadPreviewExcel from './Components/UploadPreviewExcel';
 import VerifyEmailPage from './Components/VerifyEmailPage'; // หรือที่คุณเก็บไว้
 import ResetPasswordPage from './Components/ResetPasswordPage';
+import MyTimesheetPage from "./Report/MyTimesheetPage";
 
 // Sme Components
 import Dashboardsme from './Sme/Dashboardsme';
@@ -84,6 +85,7 @@ function App() {
         <Route path="/adminchat" element={token ? <AdminChat /> : <Navigate to="/login" />} />
         <Route path="/:companyId/navdashboard" element={<NavDashboard />} />
         <Route path="/teams/dashboardt" element={<TeamDashboard />} />
+        <Route path="/my-timesheet" element={<MyTimesheetPage />} />
 
         {/* OCR & Compare */}
         <Route path="/ocr" element={token ? <OCRDropzone /> : <Navigate to="/login" />} />

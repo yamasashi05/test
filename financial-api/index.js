@@ -149,8 +149,10 @@ const receiptRoutes = require('./routes/receipts');
 const chartOfAccountsSub = require('./routes/chartOfAccountsSub');
 const customersRoutes = require('./routes/customers');
 const dashboardsme = require('./routes/dashboardsme');
+const timesheetRoutes = require('./routes/timesheet');
 
 
+app.use('/api', timesheetRoutes);
 app.use('/api/dashboardsme', dashboardsme);
 app.use('/api/customers', customersRoutes);
 app.use('/api/chart-of-accounts-sub', chartOfAccountsSub);
