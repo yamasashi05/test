@@ -1,25 +1,13 @@
-<<<<<<< HEAD
 import React, { useEffect, useState, useRef } from "react";
-=======
-// TeamTask.js
-import React, { useEffect, useState } from "react";
->>>>>>> origin/feature/taxmonthselected
 import {
   Card, Button, Modal, Form, Spinner, Badge, OverlayTrigger, Tooltip,
   Row, Col, InputGroup, Table, ProgressBar
 } from "react-bootstrap";
 import axios from "axios";
 import Swal from "sweetalert2";
-<<<<<<< HEAD
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
-import timezone from 'dayjs/plugin/timezone';
-import { io } from "socket.io-client";
-=======
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
->>>>>>> origin/feature/taxmonthselected
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
@@ -189,34 +177,6 @@ function TeamTask({ teamId, tasks, loading, reload, setTasks }) {
       title: "ยืนยันลบงาน?", icon: "warning", showCancelButton: true,
       confirmButtonText: "ลบ", cancelButtonText: "ยกเลิก",
     });
-<<<<<<< HEAD
-    const [currentTaskId, setCurrentTaskId] = useState(null);
-    const [showChecklistModal, setShowChecklistModal] = useState(false);
-    const [newChecklist, setNewChecklist] = useState("");
-    const [quickChecklist, setQuickChecklist] = useState({});
-    const [users, setUsers] = useState([]);
-    const [filterStatus, setFilterStatus] = useState("");
-    const [filterAssignee, setFilterAssignee] = useState("");
-    const [filterDue, setFilterDue] = useState("");
-    const socketRef = useRef(null);
-
-    const token = localStorage.getItem("token");
-    const headers = { Authorization: `Bearer ${token}` };
-
-    function formatThaiDate(dateString) {
-        if (!dateString) return '-';
-        return dayjs.utc(dateString).tz('Asia/Bangkok').format('DD/MM/YYYY');
-    }
-    function formatDateForInput(dateString) {
-        if (!dateString) return '';
-        return dayjs.utc(dateString).tz('Asia/Bangkok').format('YYYY-MM-DD');
-    }
-    function daysLeft(dateString) {
-        if (!dateString) return null;
-        const today = dayjs().tz('Asia/Bangkok').startOf('day');
-        const due = dayjs.utc(dateString).tz('Asia/Bangkok').startOf('day');
-        return due.diff(today, 'day');
-=======
     if (!confirm.isConfirmed) return;
     try {
       await axios.delete(`${process.env.REACT_APP_API_URL}/api/sales-tasks/${taskId}`, { headers });
@@ -225,55 +185,9 @@ function TeamTask({ teamId, tasks, loading, reload, setTasks }) {
     } catch(err) {
       console.error("DEV-LOG: Failed to delete task:", err);
       Swal.fire("ผิดพลาด", "ลบงานไม่สำเร็จ", "error");
->>>>>>> origin/feature/taxmonthselected
     }
   };
 
-<<<<<<< HEAD
-    // === Socket.io Setup ===
-    useEffect(() => {
-        if (!socketRef.current) {
-            socketRef.current = io(process.env.REACT_APP_API_URL, {
-                transports: ['websocket'],
-                auth: { token }
-            });
-        }
-        if (teamId) {
-            socketRef.current.emit("join-team", teamId);
-        }
-        socketRef.current.on("tasks:update", (data) => {
-            if (data.teamId === teamId) reload(true); // <<<< no spinner
-        });
-        return () => {
-            if (teamId && socketRef.current) {
-                socketRef.current.emit("leave-team", teamId);
-            }
-            socketRef.current.off("tasks:update");
-        };
-        // eslint-disable-next-line
-    }, [teamId]);
-
-    // === Load users, tasks ===
-    useEffect(() => {
-        axios.get(`${process.env.REACT_APP_API_URL}/api/usersdashboard`, { headers })
-            .then(res => setUsers(res.data || []))
-            .catch(() => setUsers([]));
-    }, []);
-
-    useEffect(() => { reload(); }, [teamId]);
-
-    const reload = async (quiet = false) => {
-        if (!teamId) return;
-        if (!quiet) setLoading(true);
-        try {
-            const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/sales-tasks?team_id=${teamId}`, { headers });
-            setTasks(res.data);
-        } catch {
-            setTasks([]);
-        } finally {
-            if (!quiet) setLoading(false);
-        }
-=======
   const handleAddChecklist = () => {
     if (!newChecklist.trim()) return;
 
@@ -281,7 +195,6 @@ function TeamTask({ teamId, tasks, loading, reload, setTasks }) {
         id: `temp-${Date.now()}`,
         title: newChecklist,
         is_done: false,
->>>>>>> origin/feature/taxmonthselected
     };
     setTaskForm(f => ({ ...f, checklists: [...f.checklists, tempChecklistItem] }));
     
@@ -289,141 +202,6 @@ function TeamTask({ teamId, tasks, loading, reload, setTasks }) {
     setShowChecklistModal(false);
   };
 
-<<<<<<< HEAD
-
-    // ... (code modal/taskForm/CRUD ด้านล่างเหมือนเดิม)
-
-    const openModal = (type, task) => {
-        setModalType(type);
-        setShowModal(true);
-        if (type === "edit" && task) {
-            setCurrentTaskId(task.id);
-            setTaskForm({
-                ...task,
-                assignees: task.assignees?.map(a => a.user_id) || [],
-                checklists: task.checklists || [],
-                due_date: formatDateForInput(task.due_date)
-            });
-        } else {
-            setCurrentTaskId(null);
-            setTaskForm({
-                name_task: "",
-                status: "todo",
-                due_date: "",
-                timetracking: "",
-                notes: "",
-                assignees: [],
-                checklists: []
-            });
-        }
-    };
-    const refreshModalChecklist = async (taskId) => {
-        try {
-            const { data } = await axios.get(`${process.env.REACT_APP_API_URL}/api/sales-tasks/${taskId}`, { headers });
-            setTaskForm(form => ({
-                ...form,
-                checklists: data.checklists || [],
-            }));
-        } catch { }
-    };
-
-    const emitUpdate = () => {
-        // ให้ backend emit 'tasks:update' ทันทีหลัง action (หรือจะ emit ที่นี่ก็ได้ ถ้าทำ socket.io ตรง frontend+backend)
-        if (socketRef.current && teamId) {
-            socketRef.current.emit("tasks:update", { teamId });
-        }
-    };
-
-    // ==== CRUD Task + Checklist (emit update หลัง success) ====
-    const handleSaveTask = async () => {
-        if (!taskForm.name_task) {
-            Swal.fire("กรอกชื่องานก่อน", "", "warning");
-            return;
-        }
-        try {
-            if (modalType === "create") {
-                await axios.post(
-                    `${process.env.REACT_APP_API_URL}/api/sales-tasks`,
-                    { ...taskForm, team_id: teamId, assignees: taskForm.assignees },
-                    { headers }
-                );
-                Swal.fire("สำเร็จ", "สร้างงานแล้ว", "success");
-            } else if (modalType === "edit" && currentTaskId) {
-                await axios.put(
-                    `${process.env.REACT_APP_API_URL}/api/sales-tasks/${currentTaskId}`,
-                    {
-                        name_task: taskForm.name_task,
-                        status: taskForm.status,
-                        due_date: taskForm.due_date,
-                        timetracking: taskForm.timetracking,
-                        notes: taskForm.notes
-                    },
-                    { headers }
-                );
-                await axios.delete(
-                    `${process.env.REACT_APP_API_URL}/api/sales-tasks/${currentTaskId}/assignees/all`, { headers }
-                );
-                if (taskForm.assignees.length > 0) {
-                    await Promise.all(
-                        taskForm.assignees.map(uid =>
-                            axios.post(
-                                `${process.env.REACT_APP_API_URL}/api/sales-tasks/${currentTaskId}/assignees`,
-                                { user_id: uid },
-                                { headers }
-                            )
-                        )
-                    );
-                }
-                Swal.fire("สำเร็จ", "อัปเดตงานแล้ว", "success");
-            }
-            setShowModal(false);
-            // **ไม่ต้อง reload() ตรงนี้**
-            // emitUpdate(); // ไม่จำเป็น ถ้า backend broadcast อยู่แล้ว
-        } catch {
-            Swal.fire("ผิดพลาด", "บันทึกไม่สำเร็จ", "error");
-        }
-    };
-
-
-    const handleDeleteTask = async (taskId) => {
-        const confirm = await Swal.fire({
-            title: "ยืนยันลบงาน?",
-            icon: "warning",
-            showCancelButton: true,
-            confirmButtonText: "ลบ",
-            cancelButtonText: "ยกเลิก",
-        });
-        if (!confirm.isConfirmed) return;
-        try {
-            await axios.delete(`${process.env.REACT_APP_API_URL}/api/sales-tasks/${taskId}`, { headers });
-            emitUpdate();
-            reload();
-        } catch {
-            Swal.fire("ผิดพลาด", "ลบงานไม่สำเร็จ", "error");
-        }
-    };
-
-    // ======== Checklist ==========
-    const handleAddChecklist = async () => {
-        if (!newChecklist.trim()) return;
-        try {
-            await axios.post(
-                `${process.env.REACT_APP_API_URL}/api/sales-tasks/${currentTaskId}/checklists`,
-                { title: newChecklist },
-                { headers }
-            );
-            setNewChecklist("");
-            setShowChecklistModal(false);
-            refreshModalChecklist(currentTaskId);
-            emitUpdate();
-            reload();
-        } catch {
-            Swal.fire("ผิดพลาด", "เพิ่ม checklist ไม่สำเร็จ", "error");
-        }
-    };
-
-    const handleToggleChecklist = async (taskId, checklist) => {
-=======
   const handleToggleChecklist = async (checklist) => {
     const updatedChecklist = { ...checklist, is_done: !checklist.is_done };
     const updatedChecklists = taskForm.checklists.map(c => c.id === checklist.id ? updatedChecklist : c);
@@ -431,18 +209,12 @@ function TeamTask({ teamId, tasks, loading, reload, setTasks }) {
     setTaskForm(f => ({ ...f, checklists: updatedChecklists }));
 
     if (!String(checklist.id).startsWith('temp-')) {
->>>>>>> origin/feature/taxmonthselected
         try {
             await axios.patch(
                 `${process.env.REACT_APP_API_URL}/api/sales-tasks/checklists/${checklist.id}`,
                 { is_done: updatedChecklist.is_done },
                 { headers }
             );
-<<<<<<< HEAD
-            refreshModalChecklist(taskId);
-            emitUpdate();
-=======
->>>>>>> origin/feature/taxmonthselected
             reload();
         } catch (err) {
             Swal.fire("ผิดพลาด", "เปลี่ยนสถานะไม่สำเร็จ", "error");
@@ -451,87 +223,6 @@ function TeamTask({ teamId, tasks, loading, reload, setTasks }) {
     }
   };
 
-<<<<<<< HEAD
-    const handleDeleteChecklist = async (checklistId) => {
-        try {
-            await axios.delete(
-                `${process.env.REACT_APP_API_URL}/api/sales-tasks/checklists/${checklistId}`,
-                { headers }
-            );
-            refreshModalChecklist(currentTaskId);
-            emitUpdate();
-            reload();
-        } catch {
-            Swal.fire("ผิดพลาด", "ลบ checklist ไม่สำเร็จ", "error");
-        }
-    };
-
-    // ===== Mark all checklist (Modal) =====
-    const handleMarkAllChecklist = async (isDone) => {
-        if (!taskForm.checklists.length) return;
-        await Promise.all(
-            taskForm.checklists
-                .filter(c => !!c.is_done !== isDone)
-                .map(c => axios.patch(
-                    `${process.env.REACT_APP_API_URL}/api/sales-tasks/checklists/${c.id}`,
-                    { is_done: isDone },
-                    { headers }
-                ))
-        );
-        refreshModalChecklist(currentTaskId);
-        emitUpdate();
-        reload();
-    };
-
-    // ===== Quick Add Checklist ใน Card =====
-    const handleQuickChecklistInput = (taskId, value) => {
-        setQuickChecklist((prev) => ({ ...prev, [taskId]: value }));
-    };
-    const handleQuickChecklistAdd = async (taskId) => {
-        const val = quickChecklist[taskId];
-        if (!val || !val.trim()) return;
-        try {
-            await axios.post(
-                `${process.env.REACT_APP_API_URL}/api/sales-tasks/${taskId}/checklists`,
-                { title: val },
-                { headers }
-            );
-            setQuickChecklist(prev => ({ ...prev, [taskId]: "" }));
-            emitUpdate();
-            reload();
-        } catch {
-            Swal.fire("ผิดพลาด", "เพิ่ม checklist ไม่สำเร็จ", "error");
-        }
-    };
-
-    // ===== Remove assignee =====
-    const handleRemoveAssignee = async (taskId, userId) => {
-        try {
-            await axios.delete(
-                `${process.env.REACT_APP_API_URL}/api/sales-tasks/${taskId}/assignees/${userId}`,
-                { headers }
-            );
-            emitUpdate();
-            reload();
-        } catch {
-            Swal.fire("ผิดพลาด", "ลบผู้รับงานไม่สำเร็จ", "error");
-        }
-    };
-
-    // ====== Filtered Tasks ======
-    const filteredTasks = tasks.filter(t => {
-        let match = true;
-        if (filterStatus && t.status !== filterStatus) match = false;
-        if (filterAssignee && !(t.assignees || []).some(a => a.user_id == filterAssignee)) match = false;
-        if (filterDue) {
-            const due = t.due_date ? dayjs.utc(t.due_date).tz('Asia/Bangkok') : null;
-            const today = dayjs().tz('Asia/Bangkok').startOf('day');
-            if (filterDue === "overdue" && (!due || due.isAfter(today))) match = false;
-            if (filterDue === "today" && (!due || !due.isSame(today, 'day'))) match = false;
-            if (filterDue === "future" && (!due || due.isBefore(today))) match = false;
-        }
-        return match;
-=======
   const handleDeleteChecklist = async (checklistId) => {
     if (String(checklistId).startsWith('temp-')) {
         setTaskForm(f => ({...f, checklists: f.checklists.filter(c => c.id !== checklistId)}));
@@ -575,32 +266,9 @@ function TeamTask({ teamId, tasks, loading, reload, setTasks }) {
         ? currentAssignees.filter(id => id !== userId)
         : [...currentAssignees, userId];
       return { ...f, assignees: newAssignees };
->>>>>>> origin/feature/taxmonthselected
     });
   };
 
-<<<<<<< HEAD
-    // ====== Kanban Group by Status ======
-    const tasksByStatus = STATUS_LIST.reduce((acc, s) => {
-        acc[s.key] = filteredTasks.filter(t => t.status === s.key);
-        return acc;
-    }, {});
-
-    // ===== Move Task to another status =====
-    const moveTaskStatus = async (taskId, newStatus) => {
-        await axios.put(
-            `${process.env.REACT_APP_API_URL}/api/sales-tasks/${taskId}`,
-            { status: newStatus },
-            { headers }
-        );
-        emitUpdate();
-        reload();
-    };
-
-    // ===== UI =====
-    if (!teamId) {
-        return <div className="text-danger text-center py-3">กรุณาระบุ teamId</div>;
-=======
   const filteredTasks = tasks.filter(t => {
     const searchMatch = (t.name_task || '').toLowerCase().includes(searchTerm.toLowerCase());
     const statusMatch = filterStatus ? t.status === filterStatus : true;
@@ -613,7 +281,6 @@ function TeamTask({ teamId, tasks, loading, reload, setTasks }) {
       if (filterDue === "overdue" && (!due || due.isAfter(today, 'day'))) dueMatch = false;
       if (filterDue === "today" && (!due || !due.isSame(today, 'day'))) dueMatch = false;
       if (filterDue === "future" && (!due || due.isBefore(today, 'day') || due.isSame(today, 'day'))) dueMatch = false;
->>>>>>> origin/feature/taxmonthselected
     }
     return searchMatch && statusMatch && assigneeMatch && dueMatch;
   });
