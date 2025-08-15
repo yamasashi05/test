@@ -105524,6 +105524,7 @@
 13/8/2568 16:07:37 ::ffff:192.168.0.166 - admin [admin] "GET /api/sales-tasks?team_id=13" 304 17.992 ms
 13/8/2568 16:07:37 ::ffff:192.168.0.166 - admin [admin] "GET /api/usersdashboard" 304 1.801 ms
 <<<<<<< HEAD
+<<<<<<< HEAD
 13/8/2568 16:09:04 ::ffff:192.168.0.120 - admin [admin] "GET /api/invoices?company_id=1&team_id=13&limit=100" 304 40.703 ms
 13/8/2568 16:09:15 ::ffff:192.168.0.166 - admin [admin] "PATCH /api/sales-tasks/checklists/11" 200 26.074 ms
 13/8/2568 16:09:15 ::ffff:192.168.0.166 - admin [admin] "PATCH /api/sales-tasks/checklists/8" 200 40.709 ms
@@ -110840,3 +110841,6 @@
 14/8/2568 16:26:44 ::ffff:172.18.0.1 - M [admin] "GET /api/ocr-results" 304 56.603 ms
 14/8/2568 16:27:09 ::ffff:172.18.0.1 - M [admin] "GET /api/ocr-results" 304 22.892 ms
 >>>>>>> cf6a1d370043b53ba6c96a1afc9c9bdc26bea559
+=======
+>>>>>>> 6605e1614b32ed30c31624f8109ed630eaab791c
+>>>>>>> origin/feature/taxmonthselected

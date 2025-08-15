@@ -94,7 +94,7 @@ function ContactWidget() {
 
           {/* Gmail */}
           <motion.a
-            href="mailto:info@ornanongaccounting.com"
+            href="https://mail.google.com/mail/?view=cm&fs=1&to=info@ornanongaccounting.com"
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.95 }}
             style={{
