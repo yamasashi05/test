@@ -154,7 +154,7 @@ router.get('/headers/:company_id', authenticateToken, async (req, res) => {
 
 // 📌 Start timer
 router.post('/start', authenticateToken, async (req, res) => {
-  const { company_id, item_type, prepared_by, month: monthStr } = req.body;
+  const { company_id, item_type, month: monthStr } = req.body;
   try {
     const [yearStr, monthNumStr] = (monthStr || '').split('-');
     const year = parseInt(yearStr, 10);
@@ -183,8 +183,8 @@ router.post('/start', authenticateToken, async (req, res) => {
     await db.promise().query(`
       UPDATE registration_checklists
       SET start_time = '${local}', end_time = NULL
-      WHERE header_id = ? AND item_type = ? AND prepared_by = ?
-    `, [header.id, item_type, prepared_by || '']);
+      WHERE header_id = ? AND item_type = ?
+    `, [header.id, item_type]);
 
     res.json({ success: true, message: 'Timer started', start_time: local});
   } catch (err) {
@@ -218,16 +218,17 @@ router.post('/finish', authenticateToken, async (req, res) => {
     // Update checklist with end_time
     await db.promise().query(`
       UPDATE registration_checklists
-      SET end_time = NOW()
-      WHERE header_id = ? AND item_type = ? AND start_time = ?
-    `, [header.id, item_type, start_time]);
+      SET end_time = NOW(),
+        item_type = 'Done'
+      WHERE header_id = ? AND start_time = ?
+    `, [header.id, start_time]);
 
     // Get the updated record
     const [[updated]] = await db.promise().query(
-      `SELECT start_time, end_time
+      `SELECT start_time, end_time, item_type
        FROM registration_checklists
-       WHERE header_id = ? AND item_type = ? AND start_time = ?`,
-      [header.id, item_type, start_time]
+       WHERE header_id = ? AND start_time = ?`,
+      [header.id, start_time]
     );
 
     if (!updated) {
@@ -254,7 +255,7 @@ router.post('/finish', authenticateToken, async (req, res) => {
       UPDATE registration_checklists
       SET time_gap = '${duration}'
       WHERE header_id = ? AND item_type = ? AND start_time = ? AND end_time = ?
-    `, [header.id, item_type, start_time, updated.end_time]);
+    `, [header.id, updated.item_type, start_time, updated.end_time]);
 
     res.json({ success: true, message: 'Timer stopped', start_time: local,
         end_time: localEnd, time_gap: duration });
