@@ -83,7 +83,7 @@ const STR = {
     pickDate: "เลือกวันที่",
     lang: "ภาษา",
     runningBadge: "กำลังทำ",
-    checklist: "เช็กลิสต์",
+    checklist: "เช็คลิสต์",
     addItem: "เพิ่มข้อย่อย",
     itemPlaceholder: "พิมพ์รายละเอียด…",
     syncDesc: "Sync → Description",
@@ -336,6 +336,10 @@ export default function MyTimesheetPage() {
     [entries, tick, workDate]
   );
 
+  // small goal/progress indicator (8h default)
+  const workGoalMinutes = 8 * 60;
+  const progressPercent = Math.min(100, Math.round((sumMinutes / workGoalMinutes) * 100));
+
   // ====== Actions ======
   const handleLangToggle = () => setLang((prev) => (prev === "th" ? "en" : "th"));
 
@@ -559,12 +563,6 @@ export default function MyTimesheetPage() {
   const toggleExpand = (id) => setExpanded((ex) => ({ ...ex, [id]: !ex[id] }));
 
   // Checklist operations
-  const addItem = (entryId, text) => {
-    const items = loadCK(entryId);
-    const newItems = [...items, { id: Date.now(), text, done: false }];
-    saveCK(entryId, newItems);
-    setTick((x) => x + 1); // force rerender
-  };
   const toggleItem = (entryId, itemId) => {
     const items = loadCK(entryId).map((i) => (i.id === itemId ? { ...i, done: !i.done } : i));
     saveCK(entryId, items);
@@ -575,16 +573,27 @@ export default function MyTimesheetPage() {
     saveCK(entryId, items);
     setTick((x) => x + 1);
   };
-  const syncToDescription = async (entry) => {
-    const items = loadCK(entry.id);
-    const md = items.map((i) => `- [${i.done ? "x" : " "}] ${i.text}`).join("");
-    const joiner = entry.description ? "" : "";
-    const newDesc = (entry.description || "") + joiner + md;
+  // add item and auto-sync to entry description + auto-expand checklist
+  const addItem = async (entryId, text) => {
+    const items = loadCK(entryId);
+    const newItems = [...items, { id: Date.now(), text, done: false }];
+    saveCK(entryId, newItems);
+    // expand the checklist under the entry so it's visible immediately
+    setExpanded((ex) => ({ ...ex, [entryId]: true }));
+    setTick((x) => x + 1);
+
+    // append the new item to the entry description on the server
     try {
-      await api.patch(`/ts/entries/${entry.id}`, { description: newDesc });
+      const entry = entries.find((e) => e.id === entryId);
+      const line = `- [ ] ${text}`;
+      const newDesc = (entry?.description || "")
+        ? `${entry.description}\n${line}`
+        : line;
+      await api.patch(`/ts/entries/${entryId}`, { description: newDesc });
       await loadAll(workDate);
     } catch (e) {
-      Swal.fire("Oops", STR[lang].addFail, "error");
+      // keep local checklist even if server sync fails
+      Swal.fire("Oops", e?.response?.data?.error || STR[lang].addFail, "error");
     }
   };
 
@@ -758,7 +767,6 @@ export default function MyTimesheetPage() {
                                 onAdd={addItem}
                                 onToggle={toggleItem}
                                 onDelete={deleteItem}
-                                onSync={() => syncToDescription(e)}
                               />
                             </td>
                           </tr>
@@ -776,16 +784,27 @@ export default function MyTimesheetPage() {
         <div className="col-md-5">
           <div className="card h-100">
             <div className="card-body">
-              <div className="row g-3">
-                <div className="col-12">
-                  <div className="d-flex flex-wrap gap-2">
-                    <StatChip label={STR[lang].totalLive} value={fmt(sumMinutes, lang)} />
+              <div className="d-flex flex-column h-100 justify-content-between">
+                <div>
+                  <div className="d-flex align-items-end justify-content-between">
+                    <div>
+                      <div className="text-muted small">{STR[lang].totalTodayLive}</div>
+                      <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{fmt(sumMinutes, lang)}</div>
+                    </div>
+                    <div className="text-end">
+                      <div className="text-muted small">{STR[lang].runningSection}</div>
+                      <div style={{ fontSize: '1.25rem', fontWeight: 600 }}>{runningList.length}</div>
+                    </div>
+                  </div>
+
+                  
+                </div>
+
+                <div className="mt-3">
+                  <div className="d-flex gap-2">
                     <StatChip label={STR[lang].netTime} value={fmt(netMinutes, lang)} />
                     <StatChip label={STR[lang].totalClosed} value={fmt(summary?.total_minutes || 0, lang)} />
                   </div>
-                </div>
-                <div className="col-12">
-                  
                 </div>
               </div>
             </div>
@@ -1030,7 +1049,6 @@ export default function MyTimesheetPage() {
                             onAdd={addItem}
                             onToggle={toggleItem}
                             onDelete={deleteItem}
-                            onSync={() => syncToDescription(e)}
                           />
                         </td>
                       </tr>
@@ -1079,7 +1097,7 @@ function StatChip({ label, value }) {
 }
 
 // ============ Checklist Editor (inline) ============
-function ChecklistEditor({ lang, entry, onAdd, onToggle, onDelete, onSync }) {
+function ChecklistEditor({ lang, entry, onAdd, onToggle, onDelete }) {
   const items = loadCK(entry.id);
   const [text, setText] = useState("");
 
@@ -1087,11 +1105,8 @@ function ChecklistEditor({ lang, entry, onAdd, onToggle, onDelete, onSync }) {
     <div className="p-3 bg-light rounded border">
       <div className="d-flex justify-content-between align-items-center mb-2">
         <div className="fw-semibold">
-          {lang === "th" ? "เช็กลิสต์ของรายการ" : "Entry checklist"}
+          {lang === "th" ? "เช็คลิสต์ของรายการ" : "Entry checklist"}
         </div>
-        <button className="btn btn-sm btn-outline-primary" onClick={onSync}>
-          {STR[lang].syncDesc}
-        </button>
       </div>
       <div className="d-flex gap-2 mb-3">
         <input
