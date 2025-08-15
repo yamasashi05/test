@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Table, Button, Form, Modal, Spinner, Row, Col, Dropdown, DropdownButton, ButtonGroup } from 'react-bootstrap';
+import { Table, Button, Form, Modal, Spinner, Row, Col, Dropdown, ButtonGroup } from 'react-bootstrap';
 import ItemModal from './ItemModal';
 import MappingModal from './MappingModal';
-import ExportCustomRentButton from './ExportCustomRentButton'
+import ExportCustomRentButton from './ExportCustomRentButton';
+import ExportNewInvoiceButton from './ExportNewInvoiceButton';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
 import Sidebar from './Sidebar';
@@ -20,8 +21,11 @@ export default function OcrResultPage() {
   const [sortAsc, setSortAsc] = useState(true);
   const [editingInvoice, setEditingInvoice] = useState(null);
   const [invoiceForm, setInvoiceForm] = useState({});
-  const MySwal = withReactContent(Swal);
   const [lastSelectedIndex, setLastSelectedIndex] = useState(null);
+  const [searchTerm, setSearchTerm] = useState(""); // 🔍 Search term
+
+  const MySwal = withReactContent(Swal);
+  const token = localStorage.getItem('token');
 
   const handleRowClick = (e, index, id) => {
     if (e.shiftKey && lastSelectedIndex !== null) {
@@ -37,8 +41,6 @@ export default function OcrResultPage() {
     }
   };
 
-  const token = localStorage.getItem('token');
-
   const fetchInvoices = async () => {
     setLoading(true);
     try {
@@ -52,6 +54,7 @@ export default function OcrResultPage() {
       setLoading(false);
     }
   };
+
   const handleEditInvoice = (inv) => {
     setEditingInvoice(inv);
     setInvoiceForm(inv);
@@ -73,6 +76,7 @@ export default function OcrResultPage() {
   const handleEditItem = (item) => {
     setEditItem(item);
   };
+
   const handleSortById = () => {
     const sorted = [...invoices].sort((a, b) => sortAsc ? a.id - b.id : b.id - a.id);
     setInvoices(sorted);
@@ -81,12 +85,12 @@ export default function OcrResultPage() {
 
   const handleDeleteItem = async (item) => {
     const result = await MySwal.fire({
-      title: 'คุณแน่ใจหรือไม่?',
+      title: 'Are you sure?',
       text: `ลบรายการ "${item.item_name}" ใช่หรือไม่?`,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonText: 'ใช่, ลบเลย',
-      cancelButtonText: 'ยกเลิก',
+      confirmButtonText: 'Yes, delete now.',
+      cancelButtonText: 'Cancle',
     });
 
     if (result.isConfirmed) {
@@ -103,7 +107,6 @@ export default function OcrResultPage() {
     }
   };
 
-
   const handleSaveEdit = async (updatedItem) => {
     try {
       await axios.put(`${process.env.REACT_APP_API_URL}/api/ocr-results/items/${updatedItem.id}`, updatedItem, {
@@ -116,6 +119,7 @@ export default function OcrResultPage() {
       console.error('Failed to update item:', err);
     }
   };
+
   const handleExportInvoiceOnly = async () => {
     try {
       const formData = new FormData();
@@ -159,13 +163,6 @@ export default function OcrResultPage() {
     }
   };
 
-
-  const handleSelect = (id) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-    );
-  };
-
   const handleSelectAll = () => {
     if (selectedIds.length === invoices.length) {
       setSelectedIds([]);
@@ -177,6 +174,7 @@ export default function OcrResultPage() {
   useEffect(() => {
     fetchInvoices();
   }, []);
+
   const handleUpdateInvoice = async () => {
     try {
       await axios.put(
@@ -187,8 +185,6 @@ export default function OcrResultPage() {
         }
       );
       MySwal.fire('สำเร็จ', 'อัปเดตข้อมูลเรียบร้อยแล้ว', 'success');
-
-      // รีโหลด invoice ทั้งหมด หรืออัปเดตรายการใน list
       setInvoices((prev) =>
         prev.map((inv) => (inv.id === invoiceForm.id ? { ...inv, ...invoiceForm } : inv))
       );
@@ -198,6 +194,7 @@ export default function OcrResultPage() {
       MySwal.fire('ล้มเหลว', 'อัปเดตข้อมูลไม่สำเร็จ', 'error');
     }
   };
+
   const handleDeleteInvoice = async (invoice) => {
     const result = await MySwal.fire({
       title: `🗑 ลบใบแจ้งหนี้ ${invoice.invoice_id}?`,
@@ -214,17 +211,18 @@ export default function OcrResultPage() {
           headers: { Authorization: `Bearer ${token}` }
         });
         setInvoices((prev) => prev.filter((inv) => inv.id !== invoice.id));
-        MySwal.fire('ลบสำเร็จ', 'ใบแจ้งหนี้ถูกลบแล้ว', 'success');
+        MySwal.fire('Successfully', 'Invoice has been deleted', 'success');
       } catch (err) {
         console.error('❌ Failed to delete invoice:', err);
-        MySwal.fire('เกิดข้อผิดพลาด', 'ไม่สามารถลบใบแจ้งหนี้ได้', 'error');
+        MySwal.fire('เกิดข้อผิดพลาด', 'Unable to delete invoice', 'error');
       }
     }
   };
+
   const handleExportTaxInvoice = async () => {
     try {
       if (selectedIds.length === 0) {
-        return alert('กรุณาเลือกรายการใบแจ้งหนี้');
+        return alert('Please select the invoice item');
       }
 
       const response = await axios.post(
@@ -256,42 +254,62 @@ export default function OcrResultPage() {
     }
   };
 
-  return (
+  // 🔍 Filter invoices based on search term
+  const filteredInvoices = invoices.filter(inv =>
+    inv.invoice_id?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    inv.issuer_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    inv.invoice_date?.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
+  return (
     <div className="container py-4">
       <Sidebar />
-      <h3 className="mb-3">📄 รายการใบแจ้งหนี้ OCR</h3>
-      {/* ✅ ปุ่ม Export: responsive */}
-      <div className="col-12 col-md-auto">
+      <h3 className="mb-3">📄 OCR Invoice List</h3>
+
+      {/* 🔍 Search Box */}
+      <div className="mb-3">
+        <Form.Control
+          type="text"
+          placeholder="🔍 Search by invoice number, issuer, or date..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+        />
+      </div>
+
+      <div className="col-12 col-md-auto mb-3">
         <Dropdown as={ButtonGroup}>
           <Dropdown.Toggle variant="primary" className="w-100">
             📤 Export
           </Dropdown.Toggle>
           <Dropdown.Menu>
             <Dropdown.Item onClick={() => setShowMappingModal(true)} disabled={selectedIds.length === 0}>
-              ✏️ Export แบบกำหนดเอง
+              ✏️ Custom Edit
             </Dropdown.Item>
             <Dropdown.Item onClick={handleExportInvoiceOnly} disabled={selectedIds.length === 0}>
-              🧾 Export เฉพาะใบแจ้งหนี้
+              🧾 Export only invoices
             </Dropdown.Item>
             <Dropdown.Item onClick={handleExportTaxInvoice} disabled={selectedIds.length === 0}>
-              📄 Export ใบกำกับภาษี (รุ่งอรุณแมนชั่น)
+              📄 Export tax invoice (รุ่งอรุณแมนชั่น)
             </Dropdown.Item>
             <Dropdown.Divider />
             <Dropdown.Item as="div">
               <ExportCustomRentButton selectedIds={selectedIds} />
             </Dropdown.Item>
-          </Dropdown.Menu>
+             <Dropdown.Item as="div">
+              <ExportNewInvoiceButton 
+                selectedIds={selectedIds}
+                invoices={invoices}
+                items={Object.fromEntries(invoices.map(inv=> [inv.id, items]))}
+              />
+            </Dropdown.Item>
+      </Dropdown.Menu>
         </Dropdown>
       </div>
-      <p></p>
 
-      {/* ✅ ตาราง */}
       {loading ? (
         <Spinner animation="border" variant="primary" />
       ) : (
         <div className="table-responsive">
-
           <Table bordered hover>
             <thead>
               <tr>
@@ -305,15 +323,15 @@ export default function OcrResultPage() {
                 <th onClick={handleSortById} style={{ cursor: 'pointer' }}>
                   ID {sortAsc ? '⬇️' : '⬆️'}
                 </th>
-                <th>เลขใบแจ้งหนี้</th>
-                <th>วันที่</th>
-                <th>ชื่อผู้ออก</th>
-                <th>ดูสินค้า</th>
-                <th>แก้ไข</th>
+                <th>Invoice number</th>
+                <th>Date</th>
+                <th>Issue name</th>
+                <th>View product</th>
+                <th>Edit</th>
               </tr>
             </thead>
             <tbody>
-              {invoices.map((inv, index) => (
+              {filteredInvoices.map((inv, index) => (
                 <tr key={inv.id} onClick={(e) => handleRowClick(e, index, inv.id)}>
                   <td>
                     <Form.Check checked={selectedIds.includes(inv.id)} />
@@ -338,7 +356,7 @@ export default function OcrResultPage() {
         </div>
       )}
 
-      {/* ✅ Modal ต่าง ๆ */}
+      {/* Modals */}
       <ItemModal
         show={showModal}
         onClose={() => setShowModal(false)}
@@ -357,29 +375,29 @@ export default function OcrResultPage() {
 
       <Modal show={!!editingInvoice} onHide={() => setEditingInvoice(null)} size="lg">
         <Modal.Header closeButton>
-          <Modal.Title>✏️ แก้ไขใบแจ้งหนี้</Modal.Title>
+          <Modal.Title>✏️ Edit Invoice</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <Form>
             <Row>
               {[
-                { label: "ประเภทใบแจ้งหนี้", name: "invoice_type" },
-                { label: "เล่มใบแจ้งหนี้", name: "invoice_book" },
-                { label: "เลขใบแจ้งหนี้", name: "invoice_id" },
-                { label: "วันที่", name: "invoice_date", type: "date" },
-                { label: "เลขที่ใบสั่งซื้อ", name: "purchase_order_id" },
-                { label: "ชื่อผู้ออก", name: "issuer_name" },
-                { label: "ที่อยู่ผู้ออก", name: "issuer_address" },
-                { label: "เลขผู้เสียภาษีผู้ออก", name: "issuer_tax_id" },
-                { label: "เบอร์โทรผู้ออก", name: "issuer_phone" },
-                { label: "ชื่อลูกค้า", name: "customer_name" },
-                { label: "ที่อยู่ลูกค้า", name: "customer_address" },
-                { label: "เลขผู้เสียภาษีลูกค้า", name: "customer_tax_id" },
-                { label: "เบอร์โทรลูกค้า", name: "customer_phone" },
-                { label: "ยอดรวม", name: "total_cost", type: "number" },
-                { label: "ส่วนลด", name: "discount", type: "number" },
-                { label: "ยอดหลังหักส่วนลด", name: "total_cost_after_discount", type: "number" },
-                { label: "ภาษีมูลค่าเพิ่ม (VAT)", name: "vat", type: "number" },
+                { label: "Invoice Type", name: "invoice_type" },
+                { label: "Invoice Book", name: "invoice_book" },
+                { label: "Invoice ID", name: "invoice_id" },
+                { label: "Invoice Date", name: "invoice_date", type: "date" },
+                { label: "Purchase Order ID", name: "purchase_order_id" },
+                { label: "Issuer Name", name: "issuer_name" },
+                { label: "Issuer address", name: "issuer_address" },
+                { label: "Issuer tax id", name: "issuer_tax_id" },
+                { label: "Issuer phone", name: "issuer_phone" },
+                { label: "Customer name", name: "customer_name" },
+                { label: "Customer address", name: "customer_address" },
+                { label: "Customer tax id", name: "customer_tax_id" },
+                { label: "Customer phone", name: "customer_phone" },
+                { label: "Total cost", name: "total_cost", type: "number" },
+                { label: "Discount", name: "discount", type: "number" },
+                { label: "Total after discount", name: "total_cost_after_discount", type: "number" },
+                { label: "Value Added Tax (VAT)", name: "vat", type: "number" },
                 { label: "Grand Total", name: "grand_total", type: "number" }
               ].map((field, idx) => (
                 <Col md={6} xs={12} key={idx}>
@@ -400,11 +418,10 @@ export default function OcrResultPage() {
           </Form>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={() => setEditingInvoice(null)}>ยกเลิก</Button>
-          <Button variant="success" onClick={handleUpdateInvoice}>💾 บันทึก</Button>
+          <Button variant="secondary" onClick={() => setEditingInvoice(null)}>Cancel</Button>
+          <Button variant="success" onClick={handleUpdateInvoice}>💾 Save</Button>
         </Modal.Footer>
       </Modal>
     </div>
   );
-
 }
