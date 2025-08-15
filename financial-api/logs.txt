@@ -106100,3 +106100,9 @@
 15/8/2568 09:56:45 ::1 - aungkyawkhantdd [admin] "POST /api/registration-checklists/" 200 17.150 ms
 15/8/2568 09:57:19 ::1 - aungkyawkhantdd [admin] "POST /api/registration-checklists/start" 200 6.662 ms
 15/8/2568 09:57:41 ::1 - aungkyawkhantdd [admin] "POST /api/registration-checklists/finish" 200 8.810 ms
+15/8/2568 15:38:22 ::1 - aungkyawkhantdd [admin] "POST /api/ocrBBLbank/" 200 35675.178 ms
+15/8/2568 15:41:07 ::1 - aungkyawkhantdd [admin] "POST /api/registration-checklists/" 200 20.944 ms
+15/8/2568 15:41:14 ::1 - aungkyawkhantdd [admin] "POST /api/registration-checklists/start" 200 5.212 ms
+15/8/2568 16:08:45 ::1 - aungkyawkhantdd [admin] "POST /api/ocrKrungsribank/" 200 29372.553 ms
+15/8/2568 16:15:36 ::ffff:192.168.0.126 - aungkyawkhantdd [admin] "POST /api/ocrBBLbank/insert?bankType=bbl" 200 37342.427 ms
+15/8/2568 16:15:41 ::ffff:192.168.0.126 - aungkyawkhantdd [admin] "GET /api/ocrBBLbank/excel/export-by-ids?ids=92" 200 91.402 ms

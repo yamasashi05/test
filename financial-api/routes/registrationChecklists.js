@@ -218,17 +218,16 @@ router.post('/finish', authenticateToken, async (req, res) => {
     // Update checklist with end_time
     await db.promise().query(`
       UPDATE registration_checklists
-      SET end_time = NOW(),
-        item_type = 'Done'
-      WHERE header_id = ? AND start_time = ?
-    `, [header.id, start_time]);
+      SET end_time = NOW()
+      WHERE header_id = ? AND item_type = ? AND start_time = ?
+    `, [header.id, item_type, start_time]);
 
     // Get the updated record
     const [[updated]] = await db.promise().query(
-      `SELECT start_time, end_time, item_type
+      `SELECT start_time, end_time
        FROM registration_checklists
-       WHERE header_id = ? AND start_time = ?`,
-      [header.id, start_time]
+       WHERE header_id = ? AND item_type = ? AND start_time = ?`,
+      [header.id, item_type, start_time]
     );
 
     if (!updated) {
@@ -255,7 +254,7 @@ router.post('/finish', authenticateToken, async (req, res) => {
       UPDATE registration_checklists
       SET time_gap = '${duration}'
       WHERE header_id = ? AND item_type = ? AND start_time = ? AND end_time = ?
-    `, [header.id, updated.item_type, start_time, updated.end_time]);
+    `, [header.id, item_type, start_time, updated.end_time]);
 
     res.json({ success: true, message: 'Timer stopped', start_time: local,
         end_time: localEnd, time_gap: duration });
