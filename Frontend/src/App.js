@@ -32,7 +32,8 @@ import LogViewer from './Sme/LogViewer'; // Assuming you have a LogViewer compon
 import CompanyDashboard from './Sme/CompanyDashboard'; // Assuming you have a CompanyDashboard component
 import TeamUsers from './Sme/TeamUsers'; // Assuming you have a TeamUsers component
 import NavDashboard from './Dev/TabNavigation '; // Assuming you have a NavbarWithSidebar component
-import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDashboard component
+import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDashboard 
+import Registration from './registration/Registration'
 // Sales Pages
 import QuotationPage from './pages/sales/QuotationPage';
 import InvoicePage from './pages/sales/InvoicePage';
@@ -42,7 +43,7 @@ import QuotationPaperPage from './pages/sales/QuotationPaperPage';
 import InvoicePaperPage from './pages/sales/InvoicePaperPage';
 import ReceiptPaperPage from './pages/sales/ReceiptPaperPage';
 import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
-
+import HistoryBank from './Components/HistoryBank';
 // import Sidebar from './Components/Sidebar';
 // import InvoicePage from './pages/sales/InvoicePage';
 // import ReceiptPage from './pages/sales/ReceiptPage';
@@ -84,7 +85,7 @@ function App() {
         <Route path="/adminchat" element={token ? <AdminChat /> : <Navigate to="/login" />} />
         <Route path="/:companyId/navdashboard" element={<NavDashboard />} />
         <Route path="/teams/dashboardt" element={<TeamDashboard />} />
-
+        <Route path="/registration" element={<Registration />} />
         {/* OCR & Compare */}
         <Route path="/ocr" element={token ? <OCRDropzone /> : <Navigate to="/login" />} />
         <Route path="/ocr-results" element={token ? <OCRResults /> : <Navigate to="/login" />} />
@@ -94,6 +95,7 @@ function App() {
         <Route path="/credit" element={token ? <OcrCreditTransactionsPage /> : <Navigate to="/login" />} />
         <Route path="/reconcile" element={token ? <UploadPreviewExcel /> : <Navigate to="/login" />} />
         <Route path="/bankstatement" element={token ? <KBankOCRUploader /> : <Navigate to="/login" />} />
+        <Route path="/history/:bankType" element={token ? <HistoryBank /> : <Navigate to="/login" />} />
 
         {/* Sales Pages */}
         <Route path="/:companyId/sales/quotations" element={token ? <QuotationPage /> : <Navigate to="/login" />} />
