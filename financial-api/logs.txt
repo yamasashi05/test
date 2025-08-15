@@ -114599,3 +114599,11 @@
 15/8/2568 16:41:42 ::ffff:192.168.0.125 - Paper [admin] "GET /api/ts/summary/today" 200 5.357 ms
 15/8/2568 16:41:43 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/ts/admin/summary/day?date=2025-08-15&net=1&break=0" 200 13.915 ms
 15/8/2568 16:41:44 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/ts/admin/summary/day?date=2025-08-15&net=1&break=0" 200 9.971 ms
+15/8/2568 16:46:37 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/me" 304 144.045 ms
+15/8/2568 16:46:37 ::ffff:192.168.0.158 - fighter231456 [admin] "POST /api/ts/day/ensure" 200 68.361 ms
+15/8/2568 16:46:37 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/ts/entries?date=2025-08-15" 304 7.946 ms
+15/8/2568 16:46:37 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/ts/summary/today" 304 6.828 ms
+15/8/2568 16:54:43 ::ffff:192.168.0.120 - Paper [admin] "GET /api/me" 304 114.257 ms
+15/8/2568 16:54:44 ::ffff:192.168.0.120 - Paper [admin] "POST /api/ts/day/ensure" 200 57.224 ms
+15/8/2568 16:54:44 ::ffff:192.168.0.120 - Paper [admin] "GET /api/ts/entries?date=2025-08-15" 304 11.212 ms
+15/8/2568 16:54:44 ::ffff:192.168.0.120 - Paper [admin] "GET /api/ts/summary/today" 304 6.029 ms

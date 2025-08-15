@@ -18,6 +18,116 @@ const ms2min = (ms) => Math.max(0, Math.floor(ms / 60000));
 const clampToDay = (dateStr, t) => Math.max(new Date(`${dateStr}T00:00:00`).getTime(), Math.min(new Date(`${dateStr}T23:59:59.999`).getTime(), t));
 
 // merge/subtract helpers (break ไม่ถูกใช้ตัดทิ้งในสเปคใหม่นี้)
+function startEndOfDateLocal(dateStr) {
+  const d0 = new Date(`${dateStr}T00:00:00`);
+  const d1 = new Date(`${dateStr}T23:59:59.999`);
+  return { startMs: d0.getTime(), endMs: d1.getTime() };
+}
+async function buildTrend(df, dt, usernameOpt) {
+  // ดึง entries ทั้งช่วง (ออปชันกรองตาม username)
+  let sql = `
+    SELECT d.work_date, e.username, e.start_time, e.end_time, e.break_minutes, e.duration_minutes
+    FROM ts_entries e
+    JOIN ts_days d ON d.id = e.day_id
+    WHERE d.work_date BETWEEN ? AND ?
+  `;
+  const params = [df, dt];
+  if (usernameOpt) { sql += ` AND e.username = ?`; params.push(usernameOpt); }
+  sql += ` ORDER BY d.work_date ASC, e.username ASC, e.start_time ASC`;
+
+  const [rows] = await db.promise().query(sql, params);
+
+  const nowMs = Date.now();
+  // เก็บเป็นราย (user + day)
+  const perUserDayRanges = new Map(); // key=u|d -> [{startMs,endMs}, ...]
+  const perDayTotal = new Map();      // day -> sum(total) (entry-based: duration - break)
+
+  const keyOf = (u,d)=> `${u}__${d}`;
+
+  for (const r of rows) {
+    const date = r.work_date;
+    const { startMs: d0, endMs: d1 } = startEndOfDateLocal(date);
+    let s = new Date(r.start_time).getTime();
+    let e = r.end_time ? new Date(r.end_time).getTime() : Math.min(nowMs, d1);
+    s = Math.max(s, d0); e = Math.min(e, d1);
+    if (e <= s) continue;
+
+    // total แบบ entry-based (ไม่สน overlap)
+    const durMin = ms2min(e - s) - Math.max(0, Number(r.break_minutes || 0)); // ไม่หักพักเพิ่มเกินนี้
+    perDayTotal.set(date, (perDayTotal.get(date) || 0) + Math.max(0, durMin));
+
+    // net ต่อ user ต่อวัน (merge overlap ภายใน user/day เดียวกัน)
+    const k = keyOf(r.username, date);
+    if (!perUserDayRanges.has(k)) perUserDayRanges.set(k, []);
+    perUserDayRanges.get(k).push({ startMs: s, endMs: e });
+  }
+
+  // คำนวณ net ต่อวัน โดยรวม (sum ของ net(user,day))
+  const perDayNet = new Map(); // day -> minutes
+  for (const [k, ranges] of perUserDayRanges.entries()) {
+    const day = k.split('__')[1];
+    const merged = mergeIntervals(ranges);
+    const net = merged.reduce((acc, it)=> acc + ms2min(it.endMs - it.startMs), 0);
+    perDayNet.set(day, (perDayNet.get(day) || 0) + net);
+  }
+
+  return { perDayTotal, perDayNet };
+}
+
+function bucketize(perDayTotal, perDayNet, mode /* 'week' | 'month' */) {
+  const bucket = new Map(); // key -> { total, net }
+  const keyOf = (d) => mode === 'month' ? d.slice(0,7) : mondayOf(d);
+
+  for (const [day, tot] of perDayTotal.entries()) {
+    const k = keyOf(day);
+    if (!bucket.has(k)) bucket.set(k, { total: 0, net: 0 });
+    bucket.get(k).total += tot;
+  }
+  for (const [day, net] of perDayNet.entries()) {
+    const k = keyOf(day);
+    if (!bucket.has(k)) bucket.set(k, { total: 0, net: 0 });
+    bucket.get(k).net += net;
+  }
+
+  // ทำ label ให้พร้อมโชว์
+  return Array.from(bucket.entries())
+    .sort((a,b)=> a[0].localeCompare(b[0]))
+    .map(([k, v]) => ({
+      bucket_key: k,
+      label: mode === 'month' ? k : `Week of ${k}`,
+      total_minutes: v.total,
+      net_minutes: v.net,
+    }));
+}
+function mergeIntervals(ranges) {
+  if (!ranges || ranges.length === 0) return [];
+  ranges.sort((a,b)=>a.startMs - b.startMs);
+  const out = [];
+  let cur = { ...ranges[0] };
+  for (let i = 1; i < ranges.length; i++) {
+    const r = ranges[i];
+    if (r.startMs <= cur.endMs) {
+      if (r.endMs > cur.endMs) cur.endMs = r.endMs;
+    } else {
+      out.push(cur);
+      cur = { ...r };
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
+function mondayOf(dateStr) {
+  const d = new Date(`${dateStr}T00:00:00`);
+  const day = (d.getDay() + 6) % 7; // Monday=0
+  const m = new Date(d);
+  m.setDate(d.getDate() - day);
+  const y = m.getFullYear();
+  const mm = String(m.getMonth()+1).padStart(2,'0');
+  const dd = String(m.getDate()).padStart(2,'0');
+  return `${y}-${mm}-${dd}`;
+}
+
 function mergeIntervals(ranges) {
     if (!ranges || ranges.length === 0) return [];
     ranges.sort((a, b) => a.startMs - b.startMs);
@@ -170,62 +280,36 @@ async function fetchDailyBuckets(df, dt, username) {
 
 // ====== 3) สรุปรายสัปดาห์ (ไม่หักพัก) ======
 router.get('/summary/weekly', authenticateToken, requireManager, async (req, res) => {
-    const df = pickDate(req.query.date_from);
-    const dt = pickDate(req.query.date_to);
-    const username = req.query.username ? String(req.query.username).trim() : null;
-    if (!df || !dt) return res.status(400).json({ error: 'date_from and date_to are required' });
+  const df = pickDate(req.query.date_from);
+  const dt = pickDate(req.query.date_to);
+  const username = req.query.username ? String(req.query.username).trim() : null;
+  if (!df || !dt) return res.status(400).json({ error: 'date_from and date_to are required' });
 
-    try {
-        const daily = await fetchDailyBuckets(df, dt, username);
-        // week key (จันทร์เป็นวันแรก)
-        const mondayOf = (ds) => {
-            const d = new Date(`${ds}T00:00:00`);
-            const dow = (d.getDay() + 6) % 7; // 0=Mon
-            d.setDate(d.getDate() - dow);
-            const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), dd = String(d.getDate()).padStart(2, '0');
-            return `${y}-${m}-${dd}`;
-        };
-        const wkMap = new Map(); // key -> {total,net}
-        for (const r of daily) {
-            const key = mondayOf(r.work_date);
-            if (!wkMap.has(key)) wkMap.set(key, { total: 0, net: 0 });
-            wkMap.get(key).total += r.total_minutes;
-            wkMap.get(key).net += r.net_minutes;
-        }
-        const rows = Array.from(wkMap.entries())
-            .sort((a, b) => a[0].localeCompare(b[0]))
-            .map(([key, v]) => ({ week_key: key, label: `Week of ${key}`, total_minutes: v.total, net_minutes: v.net }));
-        res.json({ date_from: df, date_to: dt, username: username || null, rows });
-    } catch (err) {
-        console.error('GET /admin/summary/weekly error:', err);
-        res.status(500).json({ error: 'Failed to get weekly summary' });
-    }
+  try {
+    const { perDayTotal, perDayNet } = await buildTrend(df, dt, username);
+    const rows = bucketize(perDayTotal, perDayNet, 'week');
+    res.json({ date_from: df, date_to: dt, rows });
+  } catch (err) {
+    console.error('GET /admin/summary/weekly error:', err);
+    res.status(500).json({ error: 'Failed to get weekly summary' });
+  }
 });
 
 // ====== 4) สรุปรายเดือน (ไม่หักพัก) ======
 router.get('/summary/monthly', authenticateToken, requireManager, async (req, res) => {
-    const df = pickDate(req.query.date_from);
-    const dt = pickDate(req.query.date_to);
-    const username = req.query.username ? String(req.query.username).trim() : null;
-    if (!df || !dt) return res.status(400).json({ error: 'date_from and date_to are required' });
+  const df = pickDate(req.query.date_from);
+  const dt = pickDate(req.query.date_to);
+  const username = req.query.username ? String(req.query.username).trim() : null;
+  if (!df || !dt) return res.status(400).json({ error: 'date_from and date_to are required' });
 
-    try {
-        const daily = await fetchDailyBuckets(df, dt, username);
-        const moMap = new Map(); // 'YYYY-MM' -> {total,net}
-        for (const r of daily) {
-            const key = String(r.work_date).slice(0, 7);
-            if (!moMap.has(key)) moMap.set(key, { total: 0, net: 0 });
-            moMap.get(key).total += r.total_minutes;
-            moMap.get(key).net += r.net_minutes;
-        }
-        const rows = Array.from(moMap.entries())
-            .sort((a, b) => a[0].localeCompare(b[0]))
-            .map(([key, v]) => ({ month_key: key, label: key, total_minutes: v.total, net_minutes: v.net }));
-        res.json({ date_from: df, date_to: dt, username: username || null, rows });
-    } catch (err) {
-        console.error('GET /admin/summary/monthly error:', err);
-        res.status(500).json({ error: 'Failed to get monthly summary' });
-    }
+  try {
+    const { perDayTotal, perDayNet } = await buildTrend(df, dt, username);
+    const rows = bucketize(perDayTotal, perDayNet, 'month');
+    res.json({ date_from: df, date_to: dt, rows });
+  } catch (err) {
+    console.error('GET /admin/summary/monthly error:', err);
+    res.status(500).json({ error: 'Failed to get monthly summary' });
+  }
 });
 
 // ====== 5) สรุปช่วง (ยืดหยุ่น) – คงไว้ให้ใช้ในหน้า report ======
