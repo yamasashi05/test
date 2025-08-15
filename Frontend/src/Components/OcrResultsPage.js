@@ -23,9 +23,11 @@ export default function OcrResultPage() {
   const [invoiceForm, setInvoiceForm] = useState({});
   const [lastSelectedIndex, setLastSelectedIndex] = useState(null);
   const [searchTerm, setSearchTerm] = useState(""); // 🔍 Search term
+  const [itemsByInvoice, setItemsByInvoice] = useState({}); // ✅ เก็บ items แยกตาม invoice id
 
   const MySwal = withReactContent(Swal);
   const token = localStorage.getItem('token');
+  const apiUrl = process.env.REACT_APP_API_URL; // ✅
 
   const handleRowClick = (e, index, id) => {
     if (e.shiftKey && lastSelectedIndex !== null) {
@@ -62,10 +64,11 @@ export default function OcrResultPage() {
 
   const fetchItems = async (invoiceId) => {
     try {
-      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/ocr-results/${invoiceId}/items`, {
+      const res = await axios.get(`${apiUrl}/api/ocr-results/${invoiceId}/items`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setItems(res.data);
+      setItemsByInvoice(prev => ({ ...prev, [invoiceId]: res.data })); // ✅ cache ไว้ตาม id
       setSelectedInvoiceId(invoiceId);
       setShowModal(true);
     } catch (err) {
@@ -299,8 +302,11 @@ export default function OcrResultPage() {
               <ExportNewInvoiceButton 
                 selectedIds={selectedIds}
                 invoices={invoices}
-                items={Object.fromEntries(invoices.map(inv=> [inv.id, items]))}
+                items={itemsByInvoice}             // ✅ ส่ง mapping ที่ถูกต้อง
+                apiUrl={apiUrl}                    // ✅ ส่งไปให้ดึงของที่ยังไม่มี
+                token={token}                      // ✅ ส่ง token ไปด้วย
               />
+
             </Dropdown.Item>
       </Dropdown.Menu>
         </Dropdown>
