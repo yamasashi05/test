@@ -4,6 +4,9 @@ import ExcelJS from 'exceljs';
 export default function ExportNewInvoiceButton({ selectedIds, invoices, items }) {
   const TEMPLATE_URL = 'https://jnbprozkciguaqlmsdgq.supabase.co/storage/v1/object/public/prod.ephemeral.user.uploads/5ebjxugpzjqcz9mgyowzg9.xlsx';
 
+  // Toggle debug logging for date parsing
+  const DATE_DEBUG = true;
+
   const handleExport = async () => {
     if (!selectedIds || selectedIds.length === 0) {
       alert('Please select at least one invoice.');
@@ -34,9 +37,8 @@ export default function ExportNewInvoiceButton({ selectedIds, invoices, items })
         customer_name: ['ชื่อลูกค้า', 'customer name', 'name'],
         customer_address: ['ที่อยู่', 'address', 'customer address', 'c.address'],
         customer_tax_id: ['เลขผู้เสียภาษี', 'tax id', 'tax_id', 'taxid', 'id ภาษี'],
-        item_name: ['ชื่อสินค้า', 'item', 'item name', 'description'],
+        item_name: ['ชื่อสินค้า', '*ชื่อสินค้า', 'item', 'item name', 'description'],
         item_unit: ['จำนวน', 'unit', 'item unit'],
-        // product_type / ประเภทสินค้า column (the "ประเภทสินค้า สินค้าขายนับสต๊อก งานบริการ" header)
         product_type: ['ประเภทสินค้า', 'สินค้าขายนับสต๊อก', 'งานบริการ', 'ประเภท', '*ประเภทสินค้า', 'ประเภทสินค้า_สินค้าขายนับสต๊อก_งานบริการ'],
         total_cost: ['รวม', 'total', 'total cost', 'amount', 'ราคา', 'ราคาต่อหน่วย', 'ราคาต่อ', 'ราคาต่อหน่อย', 'price', 'unit price', 'price per unit'],
         tax_condition: ['เงื่อนไขภาษี', '*เงื่อนไขภาษี', 'tax condition', 'condition'],
@@ -144,38 +146,99 @@ export default function ExportNewInvoiceButton({ selectedIds, invoices, items })
         return Number.isFinite(v) ? v : null;
       }
 
-      // parse date string or number into JS Date (attempt ISO, epoch, dd/mm/yyyy)
+      // Improved date parser:
+      // - supports dd/mm/yyyy (d/m/yyyy)
+      // - english "4-Jul-2025" / "4 July 2025"
+      // - thai "5 มิถุนายน 2568" / "5 มิ.ย. 2568"
+      // - converts Thai BE years (>2400) to AD (subtract 543)
+      // - two-digit years -> 2000+
       function parseDateToJSDate(input) {
         if (input === null || input === undefined || input === '') return null;
-
-        // If already a Date
         if (input instanceof Date && !isNaN(input)) return input;
 
-        // If numeric (epoch ms or seconds)
-        if (typeof input === 'number') {
-          // treat as ms if large, else seconds
-          if (input > 1000000000000) return new Date(input); // ms
-          if (input > 1000000000) return new Date(input * 1000); // seconds
-        }
-
         const s = String(input).trim();
+        if (!s) return null;
 
-        // ISO-like or yyyy-mm-dd
-        const iso = new Date(s);
-        if (!isNaN(iso)) return iso;
+        const normalizeYear = (y) => {
+          if (y === null || y === undefined) return null;
+          let yr = Number(y);
+          if (!Number.isFinite(yr)) return null;
+          if (yr >= 0 && yr <= 99) yr += 2000; // '21' -> 2021
+          if (yr > 2400) yr = yr - 543; // BE -> AD (e.g. 2568 -> 2025)
+          return yr;
+        };
 
-        // dd/mm/yyyy or d/m/yyyy
-        const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+        // english month map
+        const enMonths = {
+          jan:0, january:0, feb:1, february:1, mar:2, march:2, apr:3, april:3,
+          may:4, jun:5, june:5, jul:6, july:6, aug:7, august:7, sep:8, sept:8, september:8,
+          oct:9, october:9, nov:10, november:10, dec:11, december:11
+        };
+        // thai month map (long and abbreviated)
+        const thMonths = {
+          'มกราคม':0,'กุมภาพันธ์':1,'มีนาคม':2,'เมษายน':3,'พฤษภาคม':4,'มิถุนายน':5,
+          'กรกฎาคม':6,'สิงหาคม':7,'กันยายน':8,'ตุลาคม':9,'พฤศจิกายน':10,'ธันวาคม':11,
+          'ม.ค.':0,'ก.พ.':1,'มี.ค.':2,'เม.ย.':3,'พ.ค.':4,'มิ.ย.':5,'ก.ค.':6,'ส.ค.':7,'ก.ย.':8,'ต.ค.':9,'พ.ย.':10,'ธ.ค.':11
+        };
+
+        // 1) dd/mm/yyyy or d-m-yyyy
+        let m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
         if (m) {
-          const day = parseInt(m[1], 10);
-          const month = parseInt(m[2], 10) - 1;
-          let year = parseInt(m[3], 10);
-          if (year < 100) year += 2000;
-          const d = new Date(year, month, day);
-          if (!isNaN(d)) return d;
+          const day = Number(m[1]), month = Number(m[2]) - 1;
+          const year = normalizeYear(Number(m[3]));
+          if (Number.isFinite(day) && Number.isFinite(month) && Number.isFinite(year)) {
+            const d = new Date(year, month, day);
+            if (!isNaN(d) && d.getFullYear() === year && d.getMonth() === month && d.getDate() === day) {
+              if (DATE_DEBUG) console.log('parseDateToJSDate parsed (d/m/y):', s, '->', d);
+              return d;
+            }
+          }
         }
 
-        // fallback: cannot parse
+        // 2) english like "4-Jul-2025" or "4 Jul 2025"
+        m = s.match(/^(\d{1,2})[ \-\/]?([A-Za-z]{3,9})[ \-\/]?(\d{2,4})$/);
+        if (m) {
+          const day = Number(m[1]);
+          const monthName = m[2].toLowerCase();
+          const month = enMonths[monthName];
+          const year = normalizeYear(Number(m[3]));
+          if (month !== undefined && Number.isFinite(day) && Number.isFinite(year)) {
+            const d = new Date(year, month, day);
+            if (!isNaN(d) && d.getFullYear() === year && d.getMonth() === month && d.getDate() === day) {
+              if (DATE_DEBUG) console.log('parseDateToJSDate parsed (en month):', s, '->', d);
+              return d;
+            }
+          }
+        }
+
+        // 3) thai like "5 มิถุนายน 2568" or "5 มิ.ย. 2568"
+        m = s.match(/^(\d{1,2})\s+([^\d]+?)\s+(\d{2,4})$/);
+        if (m) {
+          const day = Number(m[1]);
+          const rawMonth = m[2].trim();
+          let month = thMonths[rawMonth];
+          if (month === undefined) {
+            // try removing trailing dot (e.g., "มิ.ย." -> "มิ.ย")
+            month = thMonths[rawMonth.replace(/\.$/, '')];
+          }
+          const year = normalizeYear(Number(m[3]));
+          if (month !== undefined && Number.isFinite(day) && Number.isFinite(year)) {
+            const d = new Date(year, month, day);
+            if (!isNaN(d) && d.getFullYear() === year && d.getMonth() === month && d.getDate() === day) {
+              if (DATE_DEBUG) console.log('parseDateToJSDate parsed (th month):', s, '->', d);
+              return d;
+            }
+          }
+        }
+
+        // 4) Last resort: try Date constructor (ISO), but prefer explicit formats above
+        const asDate = new Date(s);
+        if (!isNaN(asDate)) {
+          if (DATE_DEBUG) console.log('parseDateToJSDate fallback Date():', s, '->', asDate);
+          return asDate;
+        }
+
+        if (DATE_DEBUG) console.log('parseDateToJSDate could not parse:', s);
         return null;
       }
 
@@ -210,7 +273,7 @@ export default function ExportNewInvoiceButton({ selectedIds, invoices, items })
             cell.value = d;
             copyCellStyle(source, cell);
             try {
-              // Excel date format day/month/year
+              // Ensure the cell displays as day/month/year
               cell.numFmt = 'dd/mm/yyyy';
               cell.alignment = { ...(cell.alignment || {}), horizontal: 'left' };
             } catch (e) {}
@@ -241,18 +304,15 @@ export default function ExportNewInvoiceButton({ selectedIds, invoices, items })
 
           setCell(row, 'invoice_id', inv.invoice_id ?? inv.invoiceNumber ?? inv.number ?? '');
 
-          // invoice_date -> *วันที่ in dd/mm/yyyy
           setCell(row, 'invoice_date', inv.invoice_date ?? inv.date ?? '');
 
           setCell(row, 'customer_name', inv.customer_name ?? inv.name ?? '');
           setCell(row, 'customer_address', inv.customer_address ?? inv.address ?? inv.c?.address ?? '');
-          // tax id as text
           setCell(row, 'customer_tax_id', inv.customer_tax_id ?? inv.tax_id ?? inv.taxId ?? (inv.c?.tax_id ?? ''));
 
           setCell(row, 'item_name', it.item_name ?? it.name ?? it.description ?? '');
           setCell(row, 'item_unit', it.item_unit ?? it.unit ?? it.type ?? 1);
 
-          // product_type / ประเภทสินค้า (insert "บริการ" by default, or use item-provided type)
           const productTypeValue = it.product_type ?? it.type ?? it.category ?? 'บริการ';
           setCell(row, 'product_type', productTypeValue);
 
