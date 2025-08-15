@@ -15,7 +15,7 @@ const db = require('../db');
 
 // --- Initialization ---
 // Initialize Gemini AI client (requires an API key)
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY2); // Using GEMINI_API_KEY2 for better compatibility
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY); // Using GEMINI_API_KEY2 for better compatibility
 const upload = multer({
   storage: multer.memoryStorage()
 });

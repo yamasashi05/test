@@ -8,9 +8,11 @@ const http = require('http');
 const { Server } = require('socket.io');
 const fs = require('fs');
 
+
 dotenv.config();
 
 const app = express();
+
 const server = http.createServer(app); // ✅ เปลี่ยนจาก app.listen → server.listen
 // ... (code เดิม)
 const io = new Server(server, {
@@ -130,6 +132,7 @@ const tasksRouter = require('./routes/tasks')
 const companyTasks = require('./routes/companyTasks');
 const notesRoute = require('./routes/notes');
 const monthlyTaxChecklists = require('./routes/monthlyTaxChecklists');
+const registrationChecklists = require('./routes/registrationChecklists');
 const excelEditorRoutes = require('./routes/excelEditor');
 const ledgerProcessRoute = require('./routes/ledger-process');
 const reconcileRoute = require('./routes/reconcile');
@@ -177,6 +180,7 @@ app.use('/api/reconcile', reconcileRoute);
 app.use('/api', ledgerProcessRoute);
 app.use('/api/excel-editor', excelEditorRoutes);
 app.use('/api/monthly-tax-checklists', monthlyTaxChecklists);
+app.use('/api/registration-checklists', registrationChecklists);
 app.use('/api/notes', notesRoute);
 app.use('/api/company-tasks', companyTasks);
 app.use('/api/tasks', tasksRouter);
@@ -208,6 +212,7 @@ app.use('/api/compare', compareRoute);
 app.use('/api/template', ocrexports);
 app.use('/api/sales-tasks', require('./routes/salesTasks'));
 
+
 // app.use('/downloads', express.static(path.join(__dirname, 'downloads')));
 
 io.on('connection', (socket) => {
@@ -227,3 +232,4 @@ const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
   console.log(`🚀 Server is running on http://localhost:${PORT}`);
 });
+

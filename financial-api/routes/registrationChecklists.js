@@ -73,8 +73,7 @@ router.post('/', authenticateToken, async (req, res) => {
         // 🔄 เพิ่มหรืออัปเดต checklist
         await db.promise().query(`
       INSERT INTO registration_checklists 
-        (header_id, item_type, prepared_by, start_time, end_time, remarks)
-      VALUES (?, ?, ?, NULL, NULL, ?)
+        (header_id, item_type, prepared_by, start_time, end_time, remarks) VALUES (?, ?, ?, NULL, NULL, ?)
       ON DUPLICATE KEY UPDATE 
         prepared_by = VALUES(prepared_by),
         remarks = VALUES(remarks)
