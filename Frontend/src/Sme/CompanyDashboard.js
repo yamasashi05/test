@@ -10,6 +10,7 @@ import QuotationPage from "../pages/sales/QuotationPage";
 import InvoicePage from "../pages/sales/InvoicePage";
 import ReceiptPage from "../pages/sales/RecieptPage";
 import CreditNotePage from "../pages/sales/CreditNotePage";
+import CustomersPage from "../pages/sales/CustomersPage";
 import Graph from "../Components/DashboardGraph";
 import PChart from "../Components/PieChart";
 import DebtorsTracked from "../Components/DebtorsTracked";
@@ -300,7 +301,7 @@ function TabNavigation() {
       case "creditnote":
         return <CreditNotePage companyId={companyId} hideNavbar hideChart />;
       case "customer":
-        return <div>เนื้อหาลูกค้า</div>;
+        return <CustomersPage companyId={companyId} hideNavbar hideChart />;
       default:
         return null;
     }

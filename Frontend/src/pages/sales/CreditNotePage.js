@@ -714,7 +714,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                         </span>
                       </td>
                       {/* Invoice Ref */}
-                      <td>{row.credit_note_no || "-"}</td>
                       <td>{row.invoice_ref || "-"}</td>
                       {/* Credit Note Date */}
                       <td className="text-center">

@@ -44,6 +44,7 @@ import QuotationPaperPage from './pages/sales/QuotationPaperPage';
 import InvoicePaperPage from './pages/sales/InvoicePaperPage';
 import ReceiptPaperPage from './pages/sales/ReceiptPaperPage';
 import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
+import CustomersPage from './pages/sales/CustomersPage';
 
 // import Sidebar from './Components/Sidebar';
 // import InvoicePage from './pages/sales/InvoicePage';
@@ -103,6 +104,7 @@ function App() {
         <Route path="/:companyId/sales/invoices" element={token ? <InvoicePage /> : <Navigate to="/login" />} />
         <Route path="/:companyId/sales/receipts" element={token ? <ReceiptPage /> : <Navigate to="/login" />} />
         <Route path="/:companyId/sales/credit-notes" element={token ? <CreditNotePage /> : <Navigate to="/login" />} />
+        <Route path="/:companyId/sales/customers" element={token ? <CustomersPage /> : <Navigate to="/login" />} />
         <Route path="/quotation/:id/print" element={<QuotationPaperPage />} />
         <Route path="/invoice/:id/print" element={<InvoicePaperPage />} />
         <Route path="/receipt/:id/print" element={<ReceiptPaperPage />} />
