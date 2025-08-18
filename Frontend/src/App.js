@@ -43,6 +43,9 @@ import InvoicePaperPage from './pages/sales/InvoicePaperPage';
 import ReceiptPaperPage from './pages/sales/ReceiptPaperPage';
 import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
 
+// ... imports ที่มีอยู่แล้ว
+import NotFound from './Components/NotFound'; // เพิ่มบรรทัดนี้
+
 // import Sidebar from './Components/Sidebar';
 // import InvoicePage from './pages/sales/InvoicePage';
 // import ReceiptPage from './pages/sales/ReceiptPage';
@@ -72,6 +75,7 @@ function App() {
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/" element={<Navigate to="/dashboardformonth" />} />
+        <Route path="/logout" element={<Logout />} />
 
         {/* Dashboard & SME */}
         <Route path="/dashboard/:year" element={token ? (role === 'admin' ? <Dashboard /> : <Employee />) : <Navigate to="/login" />} />
@@ -104,6 +108,9 @@ function App() {
         <Route path="/invoice/:id/print" element={<InvoicePaperPage />} />
         <Route path="/receipt/:id/print" element={<ReceiptPaperPage />} />
         <Route path="/credit-note/:id/print" element={<CreditNotePaperPage />} />
+
+        {/* Route for 404 Not Found Page */}
+        <Route path="*" element={<NotFound />} />
 
         {/*
         <Route path="/:id/sales/invoices" element={token ? <InvoicePage /> : <Navigate to="/login" />} />
