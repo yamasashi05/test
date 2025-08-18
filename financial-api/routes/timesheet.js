@@ -278,7 +278,7 @@ router.get('/ts/entries', async (req, res) => {
 });
 
 // POST /api/ts/entries  (สร้างรายการ: manual หรือเริ่มจับเวลา)
-router.post('/ts/ts_entries_friendly', async (req, res) => { res.status(410).json({error:'use /api/ts/entries'}); }); // guard for typos
+router.post('/ts/ts_entries_friendly', async (req, res) => { res.status(410).json({ error: 'use /api/ts/entries' }); }); // guard for typos
 router.post('/ts/entries', async (req, res) => {
   const username = req.user.username;
   const {
@@ -286,13 +286,14 @@ router.post('/ts/entries', async (req, res) => {
     description,
     start_time,           // ISO หรือ 'YYYY-MM-DD HH:mm:ss' (ถ้าไม่ส่ง จะใช้ตอนนี้)
     end_time,             // optional (ถ้าไม่ส่ง = งานกำลังวิ่ง)
-    activity_code_id,     // optional
+    activity_code_id,
+    assignment_id,     // optional
     break_minutes = 0,    // optional
     source = 'manual'     // 'manual' | 'timer'
   } = req.body;
 
   const workDate = (date || todayLocal()).slice(0, 10);
-  const start = normalizeDateTime(start_time) || normalizeDateTime(`${workDate} ${new Date().toTimeString().slice(0,8)}`);
+  const start = normalizeDateTime(start_time) || normalizeDateTime(`${workDate} ${new Date().toTimeString().slice(0, 8)}`);
   const end = end_time ? normalizeDateTime(end_time) : null;
 
   const conn = await db.promise().getConnection();
@@ -309,9 +310,9 @@ router.post('/ts/entries', async (req, res) => {
 
     const [r] = await conn.query(
       `INSERT INTO ts_entries
-       (day_id, username, activity_code_id, description, source, start_time, end_time, break_minutes)
-       VALUES (?,?,?,?,?,?,?,?)`,
-      [day.id, username, activity_code_id || null, description || null, source, start, end, Number(break_minutes) || 0]
+   (day_id, username, activity_code_id, assignment_id, description, source, start_time, end_time, break_minutes)
+   VALUES (?,?,?,?,?,?,?,?,?)`,
+      [day.id, username, activity_code_id || null, assignment_id || null, description || null, source, start, end, Number(break_minutes) || 0]
     );
 
     // ดึงแถวที่สร้าง (เพื่อส่งกลับ)
@@ -343,7 +344,8 @@ router.patch('/ts/entries/:id', async (req, res) => {
   const {
     end_time,             // ถ้าไม่ส่ง แปลว่า "Stop timer = ตอนนี้"
     description,          // optional
-    start_time,           // optional (แก้ไข)
+    start_time,
+    assignment_id,           // optional (แก้ไข)
     activity_code_id,     // optional
     break_minutes         // optional
   } = req.body;
@@ -362,8 +364,8 @@ router.patch('/ts/entries/:id', async (req, res) => {
   if (start_time !== undefined) {
     set.push('start_time=?'); params.push(normalizeDateTime(start_time));
   }
-  if (activity_code_id !== undefined) {
-    set.push('activity_code_id=?'); params.push(activity_code_id || null);
+  if (assignment_id !== undefined) {
+    set.push('assignment_id=?'); params.push(assignment_id || null);
   }
   if (break_minutes !== undefined) {
     set.push('break_minutes=?'); params.push(Number(break_minutes) || 0);
@@ -455,7 +457,7 @@ router.get('/ts/summary/today/all', async (req, res) => {
   try {
     // ถ้ามี View v_ts_today_overall และ v_ts_today_summary_by_user ใช้ได้เลย
     const [overall] = await db.promise().query('SELECT * FROM v_ts_today_overall');
-    const [byUser]  = await db.promise().query('SELECT * FROM v_ts_today_summary_by_user ORDER BY total_minutes DESC');
+    const [byUser] = await db.promise().query('SELECT * FROM v_ts_today_summary_by_user ORDER BY total_minutes DESC');
     return res.json({ overall: overall[0] || null, byUser });
   } catch (err) {
     // ถ้า view ยังไม่ถูกสร้าง ใช้คิวรีสำรอง
