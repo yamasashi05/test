@@ -188,6 +188,8 @@ router.delete('/categories/:id/members/:username', requireManager, async (req, r
 /* ========= Assignments ========= */
 
 // GET /api/assign/assignments/:id
+// === REPLACE THIS HANDLER ===
+// GET /api/assign/assignments/:id
 router.get('/assignments/:id', async (req, res) => {
   const id = Number(req.params.id);
   if (!id) return res.status(400).json({ error: 'invalid id' });
@@ -208,7 +210,17 @@ router.get('/assignments/:id', async (req, res) => {
     );
 
     if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
-    res.json(rows[0]);
+
+    const a = rows[0];
+    const role = (req.user?.role || '').toLowerCase();
+    const privileged = role === 'admin' || role === 'manager';
+
+    // ผู้ใช้ทั่วไปห้ามเปิดดูของคนอื่น
+    if (!privileged && a.assignee_username !== req.user?.username) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+
+    res.json(a);
   } catch (err) {
     console.error('GET /assign/assignments/:id error:', err);
     res.status(500).json({ error: 'Failed to fetch assignment' });
@@ -216,19 +228,30 @@ router.get('/assignments/:id', async (req, res) => {
 });
 
 
-// GET /api/assign/assignments?company_id=&category_id=&status=&assignee=&q=&tag=&date_from=&date_to=
-router.get('/assignments', async (req, res) => {
-    const company_id = req.query.company_id ? Number(req.query.company_id) : null;
-    const category_id = req.query.category_id ? Number(req.query.category_id) : null;
-    const status = req.query.status ? String(req.query.status) : null;
-    const assignee = req.query.assignee ? String(req.query.assignee) : null;
-    const q = String(req.query.q || '').trim();
-    const tag = String(req.query.tag || '').trim();           // company tag filter
-    const df = pickDate(req.query.date_from);
-    const dt = pickDate(req.query.date_to);
 
-    try {
-        let sql = `
+// GET /api/assign/assignments?company_id=&category_id=&status=&assignee=&q=&tag=&date_from=&date_to=
+// === REPLACE THIS HANDLER ===
+// GET /api/assign/assignments?company_id=&category_id=&status=&assignee|assignee_username=&q=&tag=&date_from=&date_to=
+router.get('/assignments', async (req, res) => {
+  const company_id = req.query.company_id ? Number(req.query.company_id) : null;
+  const category_id = req.query.category_id ? Number(req.query.category_id) : null;
+  const status = req.query.status ? String(req.query.status) : null;
+  // รองรับได้ทั้งสองชื่อ
+  const requestedAssignee =
+    (req.query.assignee_username ? String(req.query.assignee_username) : null) ||
+    (req.query.assignee ? String(req.query.assignee) : null);
+
+  const q = String(req.query.q || '').trim();
+  const tag = String(req.query.tag || '').trim();
+  const df = pickDate(req.query.date_from);
+  const dt = pickDate(req.query.date_to);
+
+  const role = (req.user?.role || '').toLowerCase();
+  const privileged = role === 'admin' || role === 'manager';
+  const me = req.user?.username;
+
+  try {
+    let sql = `
       SELECT a.*,
              c.company_name, c.tax_id,
              wc.code AS category_code
@@ -236,41 +259,50 @@ router.get('/assignments', async (req, res) => {
       JOIN v_companies c ON c.company_id = a.company_id
       LEFT JOIN ts_work_categories wc ON wc.id = a.category_id
     `;
-        const where = [];
-        const params = [];
+    const where = [];
+    const params = [];
 
-        if (company_id) { where.push(`a.company_id = ?`); params.push(company_id); }
-        if (category_id) { where.push(`a.category_id = ?`); params.push(category_id); }
-        if (status) { where.push(`a.status = ?`); params.push(status); }
-        if (assignee) { where.push(`a.assignee_username = ?`); params.push(assignee); }
-        if (q) { where.push(`(a.title LIKE ? OR a.description LIKE ?)`); params.push(`%${q}%`, `%${q}%`); }
-        if (df) { where.push(`(a.due_date IS NULL OR a.due_date >= ?)`); params.push(df); }
-        if (dt) { where.push(`(a.due_date IS NULL OR a.due_date <= ?)`); params.push(dt); }
-
-        // filter by company tag, if provided
-        if (tag) {
-            sql += ` JOIN ts_company_tags ct ON ct.company_id = a.company_id `;
-            where.push(`ct.tag = ?`);
-            params.push(tag);
-        }
-
-        if (where.length) sql += ` WHERE ` + where.join(' AND ');
-        sql += `
-  ORDER BY
-    FIELD(a.status,'open','in_progress','blocked','done','cancelled'),
-    a.priority DESC,
-    a.due_date IS NULL,   -- ✅ NULLS LAST
-    a.due_date ASC,
-    a.updated_at DESC
-  LIMIT 500
-`;
-        const [rows] = await db.promise().query(sql, params);
-        res.json(rows);
-    } catch (err) {
-        console.error('GET /assign/assignments error:', err);
-        res.status(500).json({ error: 'Failed to fetch assignments' });
+    // จำกัดสิทธิ์การมองเห็น: ผู้ใช้ทั่วไปถูกบังคับให้เห็นเฉพาะของตัวเอง
+    if (!privileged) {
+      where.push(`a.assignee_username = ?`);
+      params.push(me);
+    } else if (requestedAssignee) {
+      where.push(`a.assignee_username = ?`);
+      params.push(requestedAssignee);
     }
+
+    if (company_id) { where.push(`a.company_id = ?`); params.push(company_id); }
+    if (category_id) { where.push(`a.category_id = ?`); params.push(category_id); }
+    if (status) { where.push(`a.status = ?`); params.push(status); }
+    if (q) { where.push(`(a.title LIKE ? OR a.description LIKE ?)`); params.push(`%${q}%`, `%${q}%`); }
+    if (df) { where.push(`(a.due_date IS NULL OR a.due_date >= ?)`); params.push(df); }
+    if (dt) { where.push(`(a.due_date IS NULL OR a.due_date <= ?)`); params.push(dt); }
+
+    // filter by company tag, if provided
+    if (tag) {
+      sql += ` JOIN ts_company_tags ct ON ct.company_id = a.company_id `;
+      where.push(`ct.tag = ?`);
+      params.push(tag);
+    }
+
+    if (where.length) sql += ` WHERE ` + where.join(' AND ');
+    sql += `
+      ORDER BY
+        FIELD(a.status,'open','in_progress','blocked','ready_for_review','done','cancelled'),
+        a.priority DESC,
+        a.due_date IS NULL,   -- NULLS LAST
+        a.due_date ASC,
+        a.updated_at DESC
+      LIMIT 500
+    `;
+    const [rows] = await db.promise().query(sql, params);
+    res.json(rows);
+  } catch (err) {
+    console.error('GET /assign/assignments error:', err);
+    res.status(500).json({ error: 'Failed to fetch assignments' });
+  }
 });
+
 
 // POST /api/assign/assignments
 router.post('/assignments', requireManager, async (req, res) => {
