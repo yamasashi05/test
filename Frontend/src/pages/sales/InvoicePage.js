@@ -541,10 +541,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                 <th style={{ width: 120 }}>อัปเดตสถานะ</th>
                 <th>เลขที่ใบแจ้งหนี้</th>
                 <th>วันที่ออก</th>
-                <th>ใบเสร็จอ้างอิง</th> {/* ปรับตรงนี้ */}
                 <th>ชื่อลูกค้า</th>
-                <th>สินค้า</th>
-                <th>รหัสสินค้า</th>
                 <th>ยอดรวม</th>
                 <th>ยอดสุทธิ</th>
               </tr>
@@ -684,7 +681,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                         </Dropdown>
                       </td>
                       {/* Invoice No. */}
-                      <td className="text-primary text-decoration-underline" style={{ cursor: "pointer" }}
+                      <td className="text-primary text-decoration-underline text-center" style={{ cursor: "pointer" }}
                         onClick={async (e) => {
                           e.stopPropagation();
                           try {
@@ -711,29 +708,9 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                           </div>
                         }
                       </td>
-                      {/* Receipt References */}
-                      <td className="text-center">
-                        {inv.receipt_refs
-                          ? inv.receipt_refs.split(',').map((ref, idx) =>
-                            <span
-                              key={ref + idx}
-                              className="badge bg-info text-dark me-1"
-                              style={{ fontSize: 14, fontWeight: 500, letterSpacing: 1 }}
-                            >
-                              {ref.trim()}
-                            </span>
-                          )
-                          : (
-                            <span className="text-secondary">
-                              <i className="bi bi-clock"></i> ไม่มี
-                            </span>
-                          )
-                        }
-                      </td>
-
+                      
                       <td>{inv.customer_name}</td>
-                      <td>{inv.description}</td>
-                      <td>{inv.product_code}</td>
+                      
                       <td className="text-end">{parseFloat(inv.subtotal).toLocaleString()}</td>
                       <td className="text-end">{parseFloat(inv.total).toLocaleString()}</td>
                     </tr>

@@ -256,7 +256,7 @@ function QuotationSidebar({
             </Nav.Link>
           </Nav.Item>
           <Nav.Item>
-            <Nav.Link eventKey="iv" disabled={!canViewInvoice} className="d-flex align-items-center gap-2">
+            <Nav.Link eventKey="iv"  className="d-flex align-items-center gap-2">
               <i className="bi bi-file-earmark"></i> IV
             </Nav.Link>
           </Nav.Item>

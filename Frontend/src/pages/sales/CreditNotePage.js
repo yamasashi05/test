@@ -557,7 +557,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                 <th style={{ width: 40 }}></th>
                 <th style={{ width: 120 }}>อัปเดตสถานะ</th>
                 <th>เลขที่ใบลดหนี้</th>
-                <th>เลขที่ใบแจ้งหนี้ (IV)</th>
                 <th>วันที่ใบลดหนี้</th>
                 <th>ลูกค้า</th>
                 <th>ยอดลดหนี้</th>
@@ -714,7 +713,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                         </span>
                       </td>
                       {/* Invoice Ref */}
-                      <td>{row.invoice_ref || "-"}</td>
+                      
                       {/* Credit Note Date */}
                       <td className="text-center">
                         {row.credit_note_date ? row.credit_note_date.slice(0, 10) : "-"}

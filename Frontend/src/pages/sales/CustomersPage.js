@@ -442,7 +442,7 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                 <th>สถานะ</th>
                 <th>เลขประจำตัวผู้เสียภาษี</th>
                 <th>ชื่อลูกค้า</th>
-                <th className="text-end">เครดิต</th>
+                <th >เครดิต</th>
                 <th>วันที่รับวางบิล</th>
                 <th>วันที่รับเงิน</th>
               </tr>

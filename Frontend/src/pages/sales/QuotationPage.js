@@ -544,10 +544,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                 <th style={{ width: 100 }}>อัปเดตสถานะ</th>
                 <th>ใบเสนอราคา</th>
                 <th>วันที่</th>
-                <th>ใบแจ้งหนี้/ส่งของ</th>
                 <th>ชื่อลูกค้า</th>
-                <th>สินค้า</th>
-                <th>รหัสสินค้า</th>
                 <th>ยอดรวม</th>
                 <th>ยอดสุทธิ</th>
               </tr>
@@ -690,7 +687,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                         </Dropdown>
                       </td>
 
-                      <td className="text-primary text-decoration-underline" style={{ cursor: "pointer" }}
+                      <td className="text-primary text-decoration-underline text-center" style={{ cursor: "pointer" }}
                         onClick={async (e) => {
                           e.stopPropagation();
                           try {
@@ -718,20 +715,9 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                           </div>
                         }
                       </td>
-                      <td className="text-center">
-                        {q.invoice_ref ? (
-                          <span className="text-success fw-bold">
-                            {q.invoice_ref}
-                          </span>
-                        ) : (
-                          <span className="text-secondary">
-                            <i className="bi bi-clock"></i> ยังไม่ได้สร้าง
-                          </span>
-                        )}
-                      </td>
+                      
                       <td>{q.customer_name}</td>
-                      <td>{q.description}</td>
-                      <td>{q.product_code}</td>
+                      
                       <td className="text-end">{parseFloat(q.subtotal).toLocaleString()}</td>
                       <td className="text-end">{parseFloat(q.total).toLocaleString()}</td>
                     </tr>
