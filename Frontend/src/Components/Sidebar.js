@@ -13,7 +13,8 @@ import {
   BsClipboardData,
   BsMoonStars,
   BsList,
-  BsFileText 
+  BsFileText,
+  BsBarChart
 } from "react-icons/bs";
 import "./Sidebar.css";
 
@@ -76,6 +77,7 @@ export default function Sidebar() {
       { icon: <BsBell />, label: "แจ้งเตือน", path: "/notifications" },
       { icon: <BsShieldLock />, label: "Role Permission", path: "/adminpage" },
       { icon: <BsClipboardData />, label: "Reconcile", path: "/reconcile" },
+      { icon: <BsBarChart />, label: "Report-Dashboard", path: "/timesheet-dashboard" },
       { icon: <BsFileText />, label: "Report", path: "/my-timesheet" },
       { icon: <BsClipboardData />, label: "Finance", path: "/teams/dashboardt" },
       { icon: <BsBoxArrowRight />, label: "ออกจากระบบ", onClick: handleLogout },
