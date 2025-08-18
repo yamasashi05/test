@@ -16,7 +16,7 @@ router.get('/', authenticateToken, async (req, res) => {
 
         const [rows] = await db.promise().query(`
       SELECT c.*, h.id as header_id, h.company_id, h.year, h.month, h.invoice_by,
-             cl.id as checklist_id, cl.item_type, cl.prepared_by, cl.start_time, cl.end_time
+             cl.id as checklist_id, cl.item_type, cl.prepared_by, cl.invoice_free, cl.invoice_service, cl.start_time, cl.end_time, cl.time_gap, cl.remarks
       FROM registration_headers h
       JOIN companies c ON c.id = h.company_id
       LEFT JOIN registration_checklists cl ON cl.header_id = h.id
@@ -32,7 +32,7 @@ router.get('/', authenticateToken, async (req, res) => {
 
 // 📌 POST: เพิ่มหรืออัปเดต header + checklist
 router.post('/', authenticateToken, async (req, res) => {
-    const { company_id, month: monthString, item_type, prepared_by, invoice_by, remarks } = req.body;
+    const { company_id, month: monthString, item_type, prepared_by, invoice_free, invoice_service, invoice_by, remarks } = req.body;
     console.log(req.body)
     try {
         const [yearStr, monthStr] = (monthString || '').split('-');
@@ -57,9 +57,7 @@ router.post('/', authenticateToken, async (req, res) => {
         } else {
             header_id = header.id;
             if (typeof invoice_by !== 'undefined' && invoice_by !== header.invoice_by) {
-                await db.promise().query(`
-    UPDATE registration_headers SET invoice_by = ? WHERE id = ?
-  `, [invoice_by || '', header_id]);
+                await db.promise().query(`UPDATE registration_headers SET invoice_by = ? WHERE id = ?`, [invoice_by || '', header_id]);
                 console.log('🔄 invoice_by updated on existing header_id:', header_id);
             }
 
@@ -73,15 +71,19 @@ router.post('/', authenticateToken, async (req, res) => {
         // 🔄 เพิ่มหรืออัปเดต checklist
         await db.promise().query(`
       INSERT INTO registration_checklists 
-        (header_id, item_type, prepared_by, start_time, end_time, remarks) VALUES (?, ?, ?, NULL, NULL, ?)
+        (header_id, item_type, prepared_by, invoice_free, invoice_service, start_time, end_time, remarks) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?)
       ON DUPLICATE KEY UPDATE 
         prepared_by = VALUES(prepared_by),
+        invoice_free = VALUES(invoice_free),
+        invoice_service = VALUES(invoice_service),
         remarks = VALUES(remarks)
 
     `, [
             header_id,
             item_type,
             prepared_by || '',
+            invoice_free || '',
+            invoice_service || '',
             remarks || ''
         ]);
 
