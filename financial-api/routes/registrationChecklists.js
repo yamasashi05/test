@@ -266,4 +266,62 @@ router.post('/finish', authenticateToken, async (req, res) => {
   }
 });
 
+// 📌 Manual Timer (start + finish in one go)
+router.post('/manual-timer', authenticateToken, async (req, res) => {
+  const { company_id, item_type, month: monthStr, start_time, end_time } = req.body;
+
+  try {
+    const [yearStr, monthNumStr] = (monthStr || '').split('-');
+    const year = parseInt(yearStr, 10);
+    const month = parseInt(monthNumStr, 10);
+
+    if (!company_id || !item_type || !year || !month || !start_time || !end_time) {
+      return res.status(400).json({ error: 'Missing required fields (company_id, item_type, month, start_time, end_time)' });
+    }
+
+    // Find header
+    const [[header]] = await db.promise().query(
+      `SELECT id FROM registration_headers WHERE company_id = ? AND year = ? AND month = ?`,
+      [company_id, year, month]
+    );
+
+    if (!header) {
+      return res.status(404).json({ error: 'Header not found' });
+    }
+
+    // Calculate time gap
+    const startTime = new Date(start_time);
+    const endTime = new Date(end_time);
+    if (endTime < startTime) {
+      return res.status(400).json({ error: 'end_time cannot be before start_time' });
+    }
+
+    const diffMs = endTime - startTime;
+    const diffSec = Math.floor(diffMs / 1000);
+    const hours = Math.floor(diffSec / 3600);
+    const minutes = Math.floor((diffSec % 3600) / 60);
+    const seconds = diffSec % 60;
+    const duration = `${hours}h ${minutes}m ${seconds}s`;
+
+    // Update checklist with manual times
+    await db.promise().query(`
+      UPDATE registration_checklists
+      SET start_time = ?, end_time = ?, time_gap = ?
+      WHERE header_id = ? AND item_type = ?
+    `, [start_time, end_time, duration, header.id, item_type]);
+
+    res.json({
+      success: true,
+      message: 'Manual timer saved',
+      start_time,
+      end_time,
+      time_gap: duration
+    });
+  } catch (err) {
+    console.error('DB error:', err);
+    res.status(500).json({ error: 'Database error' });
+  }
+});
+
+
 module.exports = router;
