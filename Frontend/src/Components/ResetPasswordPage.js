@@ -17,16 +17,15 @@ export default function ResetPasswordPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // mimic the global styles so this page visually matches your auth UI
+    // Apply global styles for consistent page appearance
     document.body.style.margin = '0';
     document.body.style.padding = '0';
     document.documentElement.style.margin = '0';
     document.documentElement.style.padding = '0';
     document.body.style.height = '100%';
     document.documentElement.style.height = '100%';
-    // do not lock overflow to allow scrolling on small screens
     return () => {
-      // minimal cleanup
+      // Cleanup styles if needed when component unmounts
     };
   }, []);
 
@@ -39,14 +38,15 @@ export default function ResetPasswordPage() {
 
   const CompanyLogo = () => (
     <img
-      src="oaoffice.jpg"
+      src="/oaoffice.jpg" // Using absolute path for consistency
       alt="Company Logo"
       style={{
-        width: 'clamp(100px, 8.32vw, 62.4px)',
-        height: 'clamp(100px, 8.32vw, 62.4px)',
-        borderRadius: '100%',
-        marginBottom: 'clamp(15.6px, 3.12vw, 20.8px)',
-        border: '2px solid rgba(255, 255, 255, 1)',
+        width: 'clamp(80px, 20vw, 120px)', // Responsive logo size
+        height: 'clamp(80px, 20vw, 120px)',
+        borderRadius: '50%',
+        marginBottom: 'clamp(16px, 4vw, 24px)',
+        border: '3px solid white',
+        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)'
       }}
     />
   );
@@ -60,101 +60,104 @@ export default function ResetPasswordPage() {
       bottom: 0,
       width: '100vw',
       height: '100vh',
-      background: 'linear-gradient(to right, #f9efefff, #c9d6ff)',
+      background: 'linear-gradient(120deg, #f9f9f9, #e6e9ff)', // Softer gradient
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      fontFamily: "'Montserrat', sans-serif",
-      padding: 0,
-      margin: 0,
+      fontFamily: "'Montserrat', 'Kanit', sans-serif",
+      padding: '16px', // Padding for small screens
       boxSizing: 'border-box'
     },
     card: {
-      backgroundColor: '#fff',
+      backgroundColor: 'rgba(255, 255, 255, 0.95)',
+      backdropFilter: 'blur(10px)',
       borderRadius: 'clamp(20px, 4vw, 30px)',
-      boxShadow: '0 5px 15px rgba(0, 0, 0, 0.35)',
-      width: 'clamp(350px, 92vw, 520px)',
-      padding: 'clamp(20px, 4vw, 36px)',
+      boxShadow: '0 8px 30px rgba(0, 0, 0, 0.12)',
+      width: 'clamp(320px, 95vw, 500px)', // Responsive width
+      padding: 'clamp(24px, 5vw, 40px)',
       display: 'flex',
       flexDirection: 'column',
-      alignItems: 'center'
+      alignItems: 'center',
+      border: '1px solid rgba(255, 255, 255, 0.2)'
     },
     title: {
-      fontSize: 'clamp(20.8px, 4.16vw, 24.96px)',
+      fontSize: 'clamp(22px, 5vw, 28px)',
       fontWeight: 'bold',
       color: '#333',
-      margin: '0 0 clamp(10.4px, 2.08vw, 15.6px) 0'
+      margin: '0 0 clamp(10px, 2vw, 16px) 0'
     },
     span: {
-      fontSize: 'clamp(11.44px, 2.08vw, 12.48px)',
+      fontSize: 'clamp(14px, 3vw, 16px)',
       color: '#666',
-      marginBottom: 'clamp(15.6px, 3.12vw, 20.8px)',
+      marginBottom: 'clamp(20px, 4vw, 30px)',
       textAlign: 'center'
     },
     input: {
-      backgroundColor: '#eee',
-      border: 'none',
-      margin: 'clamp(6.24px, 1.04vw, 8.32px) 0',
-      padding: 'clamp(8.32px, 2.08vw, 10.4px) clamp(12.48px, 2.08vw, 15.6px)',
-      fontSize: 'clamp(12.48px, 2.08vw, 13.52px)',
-      borderRadius: '8px',
+      backgroundColor: '#f0f2f5',
+      border: '1px solid #ddd',
+      margin: 'clamp(8px, 1.5vw, 12px) 0',
+      padding: 'clamp(12px, 2.5vw, 16px)',
+      fontSize: 'clamp(14px, 3vw, 16px)',
+      borderRadius: '10px',
       width: '100%',
       outline: 'none',
-      boxSizing: 'border-box'
+      boxSizing: 'border-box',
+      transition: 'box-shadow 0.2s, border-color 0.2s'
     },
     inputWrapper: { position: 'relative', width: '100%' },
     eyeBtn: {
       position: 'absolute',
-      right: '10px',
+      right: '12px',
       top: '50%',
       transform: 'translateY(-50%)',
       background: 'none',
       border: 'none',
       cursor: 'pointer',
-      fontSize: 'clamp(12.48px, 2.08vw, 14.56px)'
+      fontSize: 'clamp(16px, 4vw, 20px)',
+      color: '#777'
     },
     button: {
       backgroundColor: '#00406A',
       color: '#fff',
-      fontSize: 'clamp(11.44px, 2.08vw, 12.48px)',
-      padding: 'clamp(8.32px, 2.08vw, 10.4px) clamp(36.4px, 6.24vw, 46.8px)',
-      border: '1px solid transparent',
-      borderRadius: '8px',
+      fontSize: 'clamp(14px, 3vw, 16px)',
+      padding: 'clamp(12px, 2.5vw, 16px)',
+      border: 'none',
+      borderRadius: '10px',
       fontWeight: '600',
       letterSpacing: '0.5px',
       textTransform: 'uppercase',
-      marginTop: 'clamp(8.32px, 2.08vw, 10.4px)',
+      marginTop: 'clamp(12px, 2vw, 16px)',
       cursor: 'pointer',
-      width: '100%'
+      width: '100%',
+      transition: 'background-color 0.3s, transform 0.2s'
     },
     link: {
-      color: '#333',
-      fontSize: 'clamp(12.48px, 2.08vw, 13.52px)',
+      color: '#555',
+      fontSize: 'clamp(12px, 2.5vw, 14px)',
       textDecoration: 'none',
-      marginTop: '12px',
+      marginTop: '16px',
       background: 'none',
       border: 'none',
-      cursor: 'pointer'
+      cursor: 'pointer',
+      fontWeight: '500'
+    },
+    statusText: {
+      padding: '12px 16px',
+      borderRadius: 8,
+      marginTop: 16,
+      textAlign: 'center',
+      width: '100%',
+      fontSize: 'clamp(13px, 2.8vw, 15px)'
     },
     successText: {
       color: '#2e7d32',
-      backgroundColor: 'rgba(46,125,50,0.08)',
-      border: '1px solid rgba(46,125,50,0.18)',
-      padding: '10px 12px',
-      borderRadius: 6,
-      marginTop: 12,
-      textAlign: 'center',
-      width: '100%'
+      backgroundColor: 'rgba(46,125,50,0.1)',
+      border: '1px solid rgba(46,125,50,0.2)',
     },
     errorText: {
-      color: '#ff6b6b',
-      backgroundColor: 'rgba(255, 107, 107, 0.1)',
-      border: '1px solid rgba(255, 107, 107, 0.3)',
-      padding: '10px 12px',
-      borderRadius: 6,
-      marginTop: 12,
-      textAlign: 'center',
-      width: '100%'
+      color: '#d32f2f',
+      backgroundColor: 'rgba(211,47,47,0.1)',
+      border: '1px solid rgba(211,47,47,0.2)',
     }
   };
 
@@ -174,11 +177,10 @@ export default function ResetPasswordPage() {
     setStatus('');
 
     Swal.fire({
-      title: 'Updating password...',
+      title: 'กำลังอัปเดตรหัสผ่าน...',
       allowOutsideClick: false,
       didOpen: () => Swal.showLoading(),
-      showConfirmButton: false,
-      confirmButtonColor: '#00406A'
+      showConfirmButton: false
     });
 
     try {
@@ -188,20 +190,18 @@ export default function ResetPasswordPage() {
       });
 
       Swal.close();
-
-      setStatus(res.data.message || thaiMessages.success);
       setSuccess(true);
+      setStatus(res.data.message || thaiMessages.success);
 
       await Swal.fire({
         icon: 'success',
         title: thaiMessages.success,
-        text: res.data.message || 'You will be redirected to login',
-        confirmButtonColor: '#00406A',
-        timer: 2000,
-        showConfirmButton: false
+        text: 'กำลังนำคุณไปยังหน้าเข้าสู่ระบบ',
+        timer: 2500,
+        showConfirmButton: false,
+        timerProgressBar: true
       });
 
-      // small delay to ensure UX
       setTimeout(() => navigate('/login'), 500);
     } catch (err) {
       Swal.close();
@@ -216,14 +216,14 @@ export default function ResetPasswordPage() {
   return (
     <div style={styles.container}>
       <motion.div
-        initial={{ opacity: 0, y: 8, scale: 0.99 }}
+        initial={{ opacity: 0, y: 20, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.42, ease: 'easeOut' }}
+        transition={{ duration: 0.5, ease: 'easeOut' }}
         style={styles.card}
       >
         <CompanyLogo />
         <h1 style={styles.title}>🔑 ตั้งรหัสผ่านใหม่</h1>
-        <div style={styles.span}>ตั้งรหัสผ่านใหม่สำหรับบัญชีของคุณ</div>
+        <span style={styles.span}>โปรดป้อนรหัสผ่านใหม่สำหรับบัญชีของคุณ</span>
 
         <div style={{ width: '100%' }}>
           <div style={styles.inputWrapper}>
@@ -239,7 +239,7 @@ export default function ResetPasswordPage() {
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               style={styles.eyeBtn}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
             >
               {showPassword ? '👁️' : '👁️‍🗨️'}
             </button>
@@ -258,20 +258,22 @@ export default function ResetPasswordPage() {
               type="button"
               onClick={() => setShowConfirm(!showConfirm)}
               style={styles.eyeBtn}
-              aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
+              aria-label={showConfirm ? 'ซ่อนรหัสผ่านยืนยัน' : 'แสดงรหัสผ่านยืนยัน'}
             >
               {showConfirm ? '👁️' : '👁️‍🗨️'}
             </button>
           </div>
 
-          <button
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
             type="button"
             onClick={handleReset}
             disabled={loading}
-            style={{ ...styles.button, opacity: loading ? 0.75 : 1 }}
+            style={{ ...styles.button, opacity: loading ? 0.7 : 1 }}
           >
-            {loading ? 'Wait a moment...' : 'รีเซ็ตรหัสผ่าน'}
-          </button>
+            {loading ? 'กรุณารอสักครู่...' : 'รีเซ็ตรหัสผ่าน'}
+          </motion.button>
 
           <button
             type="button"
@@ -282,8 +284,8 @@ export default function ResetPasswordPage() {
           </button>
 
           {status && (
-            <div style={success ? styles.successText : styles.errorText} role="alert">
-              {status} {success && 'กำลังเปลี่ยนเส้นทาง...'}
+            <div style={{ ...styles.statusText, ...(success ? styles.successText : styles.errorText) }} role="alert">
+              {status}
             </div>
           )}
         </div>
