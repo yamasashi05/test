@@ -29,6 +29,7 @@ import MyTimesheetPage from "./Report/MyTimesheetPage";
 import TimesheetDashboard from './Report/TimesheetDashboard';
 import NotFoundPage from './NotFoundPage';
 
+
 // Sme Components
 import Dashboardsme from './Sme/Dashboardsme';
 import LogViewer from './Sme/LogViewer'; // Assuming you have a LogViewer component  
@@ -46,6 +47,7 @@ import InvoicePaperPage from './pages/sales/InvoicePaperPage';
 import ReceiptPaperPage from './pages/sales/ReceiptPaperPage';
 import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
 import CustomersPage from './pages/sales/CustomersPage';
+import LineGroup from './pages/sales/LineGroup'; // Assuming you have a LineGroup component
 
 // import Sidebar from './Components/Sidebar';
 // import InvoicePage from './pages/sales/InvoicePage';
@@ -111,6 +113,7 @@ function App() {
         <Route path="/invoice/:id/print" element={<InvoicePaperPage />} />
         <Route path="/receipt/:id/print" element={<ReceiptPaperPage />} />
         <Route path="/credit-note/:id/print" element={<CreditNotePaperPage />} />
+        <Route path="/line-group" element={token ? <LineGroup /> : <Navigate to="/login" />} />
 
         {/*
         <Route path="/:id/sales/invoices" element={token ? <InvoicePage /> : <Navigate to="/login" />} />
