@@ -1,89 +1,142 @@
-/* Mobile responsive tweaks for MyTimesheetPage
-   - Convert tables into stacked cards on small screens
-   - Make toolbar inputs/buttons wrap and full-width where needed
-   - Improve spacing for checklist and summary
-*/
+/* =========================================================
+   MyTimesheetPage – Full CSS
+   - Theme tokens + dark mode
+   - Segmented control, form grid, dividers
+   - Modern card polish
+   - Mobile: table-to-card and stacked inputs
+   - Motion-respect
+   ========================================================= */
 
-/* ensure some breathing room on very small screens */
+/* ---------- Theme Tokens ---------- */
+:root {
+  --ts-radius: 16px;
+  --ts-radius-sm: 10px;
+  --ts-shadow: 0 6px 20px rgba(0,0,0,.06);
+  --ts-shadow-lg: 0 10px 30px rgba(0,0,0,.10);
+  --ts-divider: rgba(0,0,0,.06);
 
-/* Collapse tables into blocks on small devices */
-@media (max-width: 767.98px) {
-  .table-responsive {
-    overflow: visible !important;
+  --ts-card-bg: var(--bs-body-bg);
+  --ts-card-fg: var(--bs-body-color);
+
+  --ts-accent: #0d6efd;
+  --ts-green: #20c997;
+  --ts-danger: #dc3545;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ts-card-bg: rgba(255,255,255,.05);
+    --ts-card-fg: #e9ecef;
+    --ts-divider: rgba(255,255,255,.12);
+    --ts-shadow: 0 6px 18px rgba(0,0,0,.45);
+    --ts-shadow-lg: 0 10px 26px rgba(0,0,0,.55);
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
 
-  /* Make header inputs and buttons wrap */
+/* ---------- Modern Card ---------- */
+.ts-card {
+  border-radius: var(--ts-radius);
+  background: var(--ts-card-bg);
+  color: var(--ts-card-fg);
+  box-shadow: var(--ts-shadow);
+  border: 0;
+  overflow: hidden;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.ts-card:hover { transform: translateY(-1px); box-shadow: var(--ts-shadow-lg); }
+.ts-card-header { padding: 12px; background: transparent; }
+.ts-divider { height: 1px; background: var(--ts-divider); margin: 12px 0; }
+
+/* ---------- Segmented Control ---------- */
+.ts-seg {
+  background: rgba(0,0,0,.04);
+  border: 1px solid rgba(0,0,0,.08);
+  border-radius: 999px;
+  padding: 3px;
+  display: inline-flex;
+  gap: 3px;
+}
+@media (prefers-color-scheme: dark) {
+  .ts-seg { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.15); }
+}
+.ts-seg-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-weight: 600;
+  font-size: .9rem;
+  color: var(--bs-body-color);
+  transition: background-color .15s ease, box-shadow .15s ease, transform .05s ease;
+}
+.ts-seg-btn:is(:hover,:focus-visible) { background: rgba(255,255,255,.6); }
+@media (prefers-color-scheme: dark) {
+  .ts-seg-btn:is(:hover,:focus-visible) { background: rgba(255,255,255,.12); }
+}
+.ts-seg-btn.is-active {
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0,0,0,.10);
+}
+@media (prefers-color-scheme: dark) {
+  .ts-seg-btn.is-active { background: rgba(255,255,255,.16); }
+}
+
+/* ---------- Compact Form Grid (desktop 12 cols) ---------- */
+.ts-form-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 10px;
+}
+.ts-form-col { grid-column: span 4 / span 4; }
+.ts-form-col.span-2 { grid-column: span 8 / span 8; }
+.ts-form-col.span-3 { grid-column: span 12 / span 12; }
+.ts-form-col.flex-end { display: flex; align-items: end; }
+
+/* ---------- Mobile tweaks ---------- */
+@media (max-width: 767.98px) {
+  .ts-form-grid { grid-template-columns: 1fr; }
+  .ts-form-col, .ts-form-col.span-2, .ts-form-col.span-3 { grid-column: 1 / -1; }
+}
+
+/* ---------- Table-to-card on small devices ---------- */
+@media (max-width: 767.98px) {
+  .table-responsive { overflow: visible !important; }
+
   .my-timesheet header .form-control,
   .my-timesheet header .btn,
   .my-timesheet .card .form-control,
-  .my-timesheet .card .btn {
-    width: 100% !important;
-  }
+  .my-timesheet .card .btn { width: 100% !important; }
 
-  /* Stack the cards in the top summary row */
   .row.g-3 > .col-md-7,
-  .row.g-3 > .col-md-5 {
-    flex: 0 0 100% !important;
-    max-width: 100% !important;
-  }
+  .row.g-3 > .col-md-5 { flex: 0 0 100% !important; max-width: 100% !important; }
 
-  /* Convert table rows to cards: hide the table header and show data-labels */
-  table.table thead {
-    display: none;
+  /* opt-in: add .table-stack on wrapper if needed (kept generic for base tables) */
+  .table-responsive.table-stack table.table thead { display: none; }
+  .table-responsive.table-stack table.table tbody tr {
+    display: block; margin-bottom: 10px; border: 1px solid var(--bs-border-color);
+    border-radius: 12px; padding: 10px; background: var(--ts-card-bg); box-shadow: var(--ts-shadow);
   }
-  table.table tbody tr {
-    display: block;
-    margin-bottom: 10px;
-    border: 1px solid var(--bs-border-color);
-    border-radius: 8px;
-    padding: 10px;
-    background: var(--bs-body-bg);
+  .table-responsive.table-stack table.table tbody tr td {
+    display: flex; justify-content: space-between; gap: 8px;
+    padding: 6px 0; border: none;
   }
-  table.table tbody tr td {
-    display: flex;
-    justify-content: space-between;
-    padding: 6px 0;
-    border: none;
-  }
-  table.table tbody tr td[data-label]::before {
+  .table-responsive.table-stack table.table tbody tr td[data-label]::before {
     content: attr(data-label) ": ";
-    font-weight: 600;
-    color: var(--bs-body-color);
-    margin-right: 8px;
+    font-weight: 600; color: var(--ts-card-fg); margin-right: 8px;
   }
-  table.table tbody tr td .btn {
-    width: auto;
-  }
+  .table-responsive.table-stack table.table tfoot { display: none; }
 
-  /* Footer sticky table -> move out as simple summary */
-  table.table tfoot {
-    display: none;
-  }
-
-  /* Inputs in manual add form should stack */
-  .my-timesheet .card.mb-4 .row.g-3 > div {
-    flex: 0 0 100% !important;
-    max-width: 100% !important;
-  }
-
-  /* Checklist editor: full width */
   .my-timesheet .list-group .list-group-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
   }
 
-  /* Sidebar floating button adjustment to not overlap header on small screens */
-  .btn-circle.position-fixed.top-0.start-0 {
-    top: 12px;
-    left: 12px;
-    z-index: 1045;
-  }
+  .btn-circle.position-fixed.top-0.start-0 { top: 12px; left: 12px; z-index: 1045; }
 }
 
-/* Small visual polish for larger phones */
+/* ---------- Medium screens ---------- */
 @media (min-width: 768px) and (max-width: 991.98px) {
-  .my-timesheet header .form-control[ type="date" ] {
-    width: 160px !important;
-  }
+  .my-timesheet header .form-control[type="date"] { width: 160px !important; }
 }

@@ -6,7 +6,7 @@ import 'bootstrap-icons/font/bootstrap-icons.css';
 
 
 
-const styles = {
+const styles = { 
   container: {
     position: 'fixed',
     top: 0,
