@@ -73,10 +73,10 @@ function App() {
 
       <Routes>
         {/* Auth & Main */}
-        <Route path="/login" element={<Login onAuthSuccess={() => navigate('/dashboardformonth')} />} />
+        <Route path="/login" element={<Login onAuthSuccess={() => navigate('/my-timesheet')} />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route path="/" element={<Navigate to="/dashboardformonth" />} />
+        <Route path="/" element={<Navigate to="/my-timesheet" />} />
         <Route path="/logout" element={<Logout />} />
 
         {/* Dashboard & SME */}

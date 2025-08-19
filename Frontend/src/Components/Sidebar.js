@@ -4,7 +4,6 @@ import { Modal, Button, Row, Col } from "react-bootstrap";
 import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
 import {
-  BsHouseDoor,
   BsFileEarmarkText,
   BsPersonCircle,
   BsBell,
@@ -14,14 +13,65 @@ import {
   BsMoonStars,
   BsList,
   BsFileText,
-  BsBarChart
+  BsBarChart,
+  BsGlobe
 } from "react-icons/bs";
+import { FaWpforms } from "react-icons/fa";
 import "./Sidebar.css";
 
 const MySwal = withReactContent(Swal);
 
+// Language strings
+const lang = {
+  th: {
+    menu: "เมนู",
+    darkMode: "Dark",
+    lightMode: "Light",
+    logoutConfirm: "คุณแน่ใจหรือไม่?",
+    logoutText: "คุณต้องการออกจากระบบใช่หรือไม่?",
+    logoutSuccess: "ออกจากระบบเรียบร้อย",
+    logoutButton: "ใช่, ออกจากระบบ",
+    cancelButton: "ยกเลิก",
+    menuItems: [
+      { icon: <FaWpforms />, label: "ภาษีรายเดือน", path: "/dashboardformonth" },
+      { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
+      { icon: <BsPersonCircle />, label: "ผู้ใช้งาน", path: "/users" },
+      { icon: <BsBell />, label: "แจ้งเตือน", path: "/notifications" },
+      { icon: <BsShieldLock />, label: "การอนุญาตบทบาท", path: "/adminpage" },
+      { icon: <BsClipboardData />, label: "คืนดีกัน", path: "/reconcile" },
+      { icon: <BsBarChart />, label: "รายงานแดชบอร์ด", path: "/timesheet-dashboard" },
+      { icon: <BsFileText />, label: "รายงาน", path: "/my-timesheet" },
+      { icon: <BsClipboardData />, label: "การเงิน", path: "/teams/dashboardt" },
+      { icon: <BsBoxArrowRight />, label: "ออกจากระบบ" },
+    ]
+  },
+  en: {
+    menu: "Menu",
+    darkMode: "Dark",
+    lightMode: "Light",
+    logoutConfirm: "Are you sure?",
+    logoutText: "Do you want to log out?",
+    logoutSuccess: "Logged out successfully",
+    logoutButton: "Yes, Log out",
+    cancelButton: "Cancel",
+    menuItems: [
+      { icon: <FaWpforms/>, label: "TaxMonthly", path: "/dashboardformonth" },
+      { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
+      { icon: <BsPersonCircle />, label: "Users", path: "/users" },
+      { icon: <BsBell />, label: "Notifications", path: "/notifications" },
+      { icon: <BsShieldLock />, label: "Role Permission", path: "/adminpage" },
+      { icon: <BsClipboardData />, label: "Reconcile", path: "/reconcile" },
+      { icon: <BsBarChart />, label: "Report-Dashboard", path: "/timesheet-dashboard" },
+      { icon: <BsFileText />, label: "Report", path: "/my-timesheet" },
+      { icon: <BsClipboardData />, label: "Finance", path: "/teams/dashboardt" },
+      { icon: <BsBoxArrowRight />, label: "Log out" },
+    ]
+  }
+};
+
 export default function Sidebar() {
   const [show, setShow] = useState(false);
+  const [language, setLanguage] = useState(() => localStorage.getItem("language") || "th");
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem("darkMode");
     return saved ? JSON.parse(saved) : false;
@@ -35,12 +85,12 @@ export default function Sidebar() {
 
   const handleLogout = () => {
     MySwal.fire({
-      title: "คุณแน่ใจหรือไม่?",
-      text: "คุณต้องการออกจากระบบใช่หรือไม่?",
+      title: lang[language].logoutConfirm,
+      text: lang[language].logoutText,
       icon: "warning",
       showCancelButton: true,
-      confirmButtonText: "ใช่, ออกจากระบบ",
-      cancelButtonText: "ยกเลิก",
+      confirmButtonText: lang[language].logoutButton,
+      cancelButtonText: lang[language].cancelButton,
       reverseButtons: true,
       showClass: { popup: "animate__animated animate__fadeInDown" },
       hideClass: { popup: "animate__animated animate__fadeOutUp" },
@@ -50,7 +100,7 @@ export default function Sidebar() {
           toast: true,
           position: "top-end",
           icon: "success",
-          title: "ออกจากระบบเรียบร้อย",
+          title: lang[language].logoutSuccess,
           showConfirmButton: false,
           timer: 2000,
           timerProgressBar: true,
@@ -60,7 +110,12 @@ export default function Sidebar() {
     });
   };
 
-  // ใช้ data-bs-theme ให้ธีมของ Bootstrap เปลี่ยนทั้งชุดอัตโนมัติ
+  const toggleLanguage = () => {
+    const newLang = language === "th" ? "en" : "th";
+    setLanguage(newLang);
+    localStorage.setItem("language", newLang);
+  };
+
   useEffect(() => {
     document.documentElement.setAttribute(
       "data-bs-theme",
@@ -70,19 +125,11 @@ export default function Sidebar() {
   }, [darkMode]);
 
   const menuItems = useMemo(
-    () => [
-      { icon: <BsHouseDoor />, label: "หน้าแรก", path: "/" },
-      { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
-      { icon: <BsPersonCircle />, label: "ผู้ใช้งาน", path: "/users" },
-      { icon: <BsBell />, label: "แจ้งเตือน", path: "/notifications" },
-      { icon: <BsShieldLock />, label: "Role Permission", path: "/adminpage" },
-      { icon: <BsClipboardData />, label: "Reconcile", path: "/reconcile" },
-      { icon: <BsBarChart />, label: "Report-Dashboard", path: "/timesheet-dashboard" },
-      { icon: <BsFileText />, label: "Report", path: "/my-timesheet" },
-      { icon: <BsClipboardData />, label: "Finance", path: "/teams/dashboardt" },
-      { icon: <BsBoxArrowRight />, label: "ออกจากระบบ", onClick: handleLogout },
-    ],
-    [darkMode]
+    () => lang[language].menuItems.map(item => ({
+      ...item,
+      onClick: item.label === lang[language].menuItems[lang[language].menuItems.length - 1].label ? handleLogout : undefined
+    })),
+    [language]
   );
 
   const handleClick = (item) => {
@@ -96,7 +143,6 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* ปุ่มเปิดเมนู (FAB) */}
       <button
         type="button"
         className="btn btn-primary btn-circle shadow position-fixed top-0 start-0 m-3 z-3"
@@ -106,7 +152,6 @@ export default function Sidebar() {
         <BsList size={22} />
       </button>
 
-      {/* Modal เมนู */}
       <Modal
         show={show}
         onHide={handleClose}
@@ -117,16 +162,26 @@ export default function Sidebar() {
       >
         <Modal.Header closeButton className="border-0 pb-0">
           <div className="w-100 d-flex align-items-center justify-content-between">
-            <h5 className="mb-0 fw-semibold">เมนู</h5>
-            <Button
-              variant={darkMode ? "outline-light" : "outline-dark"}
-              size="sm"
-              className="rounded-pill px-3"
-              onClick={() => setDarkMode((v) => !v)}
-            >
-              <BsMoonStars className="me-2" />
-              {darkMode ? "Light" : "Dark"}
-            </Button>
+            <h5 className="mb-0 fw-semibold">{lang[language].menu}</h5>
+            <div className="d-flex align-items-center">
+              <Button
+                variant="link"
+                className="p-0 me-3 text-decoration-none"
+                onClick={toggleLanguage}
+              >
+                <BsGlobe className="me-1" />
+                {language === "th" ? "TH" : "EN"}
+              </Button>
+              <Button
+                variant={darkMode ? "outline-light" : "outline-dark"}
+                size="sm"
+                className="rounded-pill px-3"
+                onClick={() => setDarkMode((v) => !v)}
+              >
+                <BsMoonStars className="me-2" />
+                {darkMode ? lang[language].lightMode : lang[language].darkMode}
+              </Button>
+            </div>
           </div>
         </Modal.Header>
 
@@ -143,7 +198,6 @@ export default function Sidebar() {
                   }
                 >
                   <div className="menu-icon mx-auto mb-2">
-                    {/* ขนาดไอคอนคุมด้วย CSS ให้เท่ากันทุกอัน */}
                     {item.icon}
                   </div>
                   <div className="small text-truncate">{item.label}</div>
