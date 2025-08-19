@@ -385,12 +385,23 @@ export default function Registration() {
     if (activeCompany && selectedItem) {
       const key = `${activeCompany.id}_${selectedItem.type}`;
       setEditingForm(prev => ({
-        ...prev,
-        [key]: { ...formData[key] }
-      }));
-    }
-  };
-
+      ...prev,
+      [key]: {
+        ...prev[key], // Preserve other fields
+        ...formData[key], // Restore from formData
+        prepared_date: formData[key]?.prepared_date || '', // Ensure prepared_date is restored
+        invoice_by: formData[key]?.invoice_by || '',
+        prepared_by: formData[key]?.prepared_by || '',
+        remarks: formData[key]?.remarks || '',
+        invoice_fee: formData[key]?.invoice_fee || '',
+        invoice_service: formData[key]?.invoice_service || '',
+        start_time: formData[key]?.start_time || '',
+        end_time: formData[key]?.end_time || '',
+        time_gap: formData[key]?.time_gap || ''
+      }
+    }));
+  }
+};
   const handleDelete = async () => {
     if (!activeCompany || !selectedItem) return;
     const companyId = activeCompany.id;
