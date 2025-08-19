@@ -55,7 +55,7 @@ export default function Sidebar() {
           timer: 2000,
           timerProgressBar: true,
         });
-        navigate("/login");
+        navigate("/logout");
       }
     });
   };
