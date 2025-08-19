@@ -1,19 +1,31 @@
 // src/pages/TimesheetDashboard.js
 // MyAssignmentsPage + Admin Dashboard (with auto-load users, highlights, drill-down)
-// ✅ UI สมัยใหม่ (Bootstrap 5) + Card view สำหรับ Assignments อ่านง่าย
-// ✅ รายละเอียดรองรับลิงก์ (linkify) + Clamp/Expand สำหรับข้อความยาว
-// ✅ react-select / react-select/async สำหรับ Company & User pickers
-// ✅ Companies: เพิ่มปุ่ม "เพิ่มบริษัท" (Company name บังคับ, Tax ID ไม่บังคับ)
+// ✅ Modern Bootstrap 5 UI, Card view, Linkify, Clamp/Expand, react-select, recharts
+// ✅ Companies + Tags (with add company modal)
+// ✅ Reports: Weekly/Monthly + Graphs, Heatmap, Compliance, Category/Company views
+// ✅ Preset (localStorage) for Reports
+// ✅ NEW: Due Alerts (toast+banner), Quick Filters, Progress bar, D-Day badges, Skeletons
 
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import axios from "axios";
 import dayjs from "dayjs";
 import Swal from "sweetalert2";
 import "dayjs/locale/th";
-import "./MyTimesheetPage.css"; // ใช้ bootstrap แล้ว (คงไว้ได้)
+import "./MyTimesheetPage.css";
 import Sidebar from "../Components/Sidebar";
 import Select from "react-select";
 import AsyncSelect from "react-select/async";
+
+import {
+  ResponsiveContainer,
+  LineChart, Line,
+  AreaChart, Area,
+  BarChart, Bar,
+  CartesianGrid,
+  XAxis, YAxis,
+  Tooltip, Legend,
+} from "recharts";
+import { css } from "@emotion/react";
 
 // ====== API client ======
 const API_BASE = process.env.REACT_APP_API_URL || "http://localhost:3000";
@@ -43,12 +55,24 @@ const today = () => dayjs().format("YYYY-MM-DD");
 const addDays = (d, n) => dayjs(d).add(n, "day").format("YYYY-MM-DD");
 const monthStart = () => dayjs().startOf("month").format("YYYY-MM-DD");
 const monthEnd = () => dayjs().endOf("month").format("YYYY-MM-DD");
+const yearStart = () => dayjs().startOf("year").format("YYYY-MM-DD");
+const yearEnd = () => dayjs().endOf("year").format("YYYY-MM-DD");
 const fmtDate = (d) => (d ? dayjs(d).format("DD MMM YYYY") : "-");
 const fmtDateTime = (d) => (d ? dayjs(d).format("DD MMM YYYY HH:mm") : "-");
 
 // ✅ สถานะงาน (UI เลือกได้อิสระ)
 const STATUS_OPTIONS = ["open", "in_progress", "blocked", "ready_for_review", "done", "cancelled"];
 const statusLabel = (s) => (s === "ready_for_review" ? "ready_for_review (รอตรวจ)" : s);
+
+// Progress bar mapping ตามสถานะ
+const STATUS_PROGRESS = {
+  open: 10,
+  in_progress: 50,
+  blocked: 20,
+  ready_for_review: 80,
+  done: 100,
+  cancelled: 0,
+};
 
 // ====== react-select helpers ======
 const rsStyles = {
@@ -59,12 +83,12 @@ const rsStyles = {
 };
 const companyToOption = (c) => ({
   value: c.company_id,
-  label: `${c.company_name}${c.tax_id ? `` : ""}`,
+  label: `${c.company_name}${c.tax_id ? ` (${c.tax_id})` : ""}`,
   company: c,
 });
 const userToOption = (u) => ({ value: u.username, label: u.username });
 
-// ====== Safe Linkify (ทำข้อความให้มีลิงก์คลิกได้แบบปลอดภัย) ======
+// ====== Safe Linkify ======
 function escapeHtml(str) {
   return String(str)
     .replaceAll("&", "&amp;")
@@ -87,7 +111,6 @@ function linkifyHtml(text) {
     last = i + url.length;
   }
   html += escapeHtml(src.slice(last));
-  // รองรับขึ้นบรรทัดใหม่
   return html.replace(/\n/g, "<br/>");
 }
 
@@ -129,12 +152,12 @@ function Pill({ children, variant = "light" }) {
     variant === "danger"
       ? "text-bg-danger"
       : variant === "success"
-      ? "text-bg-success"
-      : variant === "warning"
-      ? "text-bg-warning"
-      : variant === "primary"
-      ? "text-bg-primary"
-      : "text-bg-light";
+        ? "text-bg-success"
+        : variant === "warning"
+          ? "text-bg-warning"
+          : variant === "primary"
+            ? "text-bg-primary"
+            : "text-bg-light";
   return <span className={`badge ${cls} me-1`}>{children}</span>;
 }
 
@@ -147,6 +170,32 @@ function SpinnerInline() {
     <span className="ms-2">
       <span className="spinner-border spinner-border-sm" role="status" />
     </span>
+  );
+}
+
+// Skeleton Loading สำหรับการ์ด
+function CardSkeleton() {
+  return (
+    <div className="col-12 col-md-6 col-lg-4">
+      <div className="card h-100 shadow border-0" style={{ borderRadius: 16, minHeight: 320 }}>
+        <div className="card-body">
+          <div className="placeholder-glow">
+            <span className="placeholder col-8"></span>
+            <span className="placeholder col-6"></span>
+            <div className="mt-3">
+              <span className="placeholder col-12"></span>
+              <span className="placeholder col-10"></span>
+              <span className="placeholder col-9"></span>
+            </div>
+            <div className="mt-3 d-flex gap-2">
+              <span className="placeholder col-3"></span>
+              <span className="placeholder col-3"></span>
+              <span className="placeholder col-3"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -295,7 +344,7 @@ export default function TimesheetDashboard() {
 }
 
 /* =========================================
-   ASSIGNMENTS
+   ASSIGNMENTS (Enhanced with Due Alerts + Quick Filters)
 ========================================= */
 function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = false }) {
   // filters
@@ -308,9 +357,16 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
   const [tag, setTag] = useState("");
   const [q, setQ] = useState("");
 
-  // ✅ default เป็นทั้งเดือนปัจจุบัน
+  // Quick filter: date presets
   const [df, setDf] = useState(monthStart());
   const [dt, setDt] = useState(monthEnd());
+
+  // NEW: Quick toggle - only my assignments
+  const [onlyMine, setOnlyMine] = useState(false);
+
+  // NEW: Due filter & threshold
+  const [dueFilter, setDueFilter] = useState("all"); // all|soon|today|overdue
+  const [dueThreshold, setDueThreshold] = useState(3); // days
 
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -337,7 +393,21 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
   const [formCompanyOpt, setFormCompanyOpt] = useState(null);
   const [formAssigneeOpt, setFormAssigneeOpt] = useState(null);
 
-  // ===== Helpers เฉพาะ Card View (inline-only, modern Bootstrap 5) =====
+  // ===== Helpers เฉพาะ Card View =====
+  // ===== Modern card helpers =====
+  const initials = (u) => (u ? u.slice(0, 2).toUpperCase() : "?");
+  const colorFor = (u) => {
+    const palette = [205, 280, 160, 20, 340, 120, 255];
+    const idx = (u ? Array.from(u).reduce((s, c) => s + c.charCodeAt(0), 0) : 0) % palette.length;
+    return `hsl(${palette[idx]} 70% 45%)`;
+  };
+  const statusColor = (s) =>
+    s === "done" ? "#198754" :
+      s === "blocked" ? "#fd7e14" :
+        s === "ready_for_review" ? "#0d6efd" :
+          s === "cancelled" ? "#6c757d" :
+            s === "in_progress" ? "#0d6efd" : "#20c997";
+
   function TextEllipsis({ children, lines = 1, title, style }) {
     const base = { overflow: "hidden", wordBreak: "break-word", overflowWrap: "anywhere" };
     const multi =
@@ -366,7 +436,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
     }, [html, lines, expanded]);
     const style = !expanded
       ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines, overflow: "hidden", wordBreak: "break-word", overflowWrap: "anywhere" }
-      : { wordBreak: "break-word", overflowWrap: "anywhere" };
+      : { wordBreak: "word-break", overflowWrap: "anywhere" };
     return (
       <div>
         <div ref={ref} className="small text-muted" style={style} dangerouslySetInnerHTML={{ __html: html }} />
@@ -393,12 +463,32 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
     s === "done"
       ? "rgba(25,135,84,.12)"
       : s === "blocked"
-      ? "rgba(255,193,7,.15)"
-      : s === "ready_for_review"
-      ? "rgba(13,110,253,.12)"
-      : s === "cancelled"
-      ? "rgba(108,117,125,.12)"
-      : "rgba(13,110,253,.06)";
+        ? "rgba(255,193,7,.15)"
+        : s === "ready_for_review"
+          ? "rgba(13,110,253,.12)"
+          : s === "cancelled"
+            ? "rgba(108,117,125,.12)"
+            : "rgba(13,110,253,.06)";
+
+  // NEW: Due helpers
+  const daysUntil = (d) => (d ? dayjs(d).diff(dayjs(), "day") : null);
+  const isOverdue = (r) => r.due_date && dayjs(r.due_date).isBefore(dayjs(), "day") && !["done", "cancelled"].includes(r.status);
+  const isDueToday = (r) => r.due_date && dayjs(r.due_date).isSame(dayjs(), "day") && !["done", "cancelled"].includes(r.status);
+  const isDueSoon = (r) => {
+    if (!r.due_date || ["done", "cancelled"].includes(r.status)) return false;
+    const d = daysUntil(r.due_date);
+    return d !== null && d > 0 && d <= dueThreshold;
+  };
+  const dueBadge = (r) => {
+    if (!r.due_date) return null;
+    const d = daysUntil(r.due_date);
+    if (isOverdue(r)) return <span className="badge text-bg-danger">D+{Math.abs(d)}</span>;
+    if (isDueToday(r)) return <span className="badge text-bg-warning">D-Day</span>;
+    if (isDueSoon(r)) return <span className="badge text-bg-warning">D-{d}</span>;
+    return <span className="badge text-bg-secondary">D-{d}</span>;
+  };
+  const cardBorderColor = (r) =>
+    isOverdue(r) ? "#dc3545" : isDueToday(r) ? "#fd7e14" : isDueSoon(r) ? "#ffc107" : r.status === "done" ? "#198754" : "#20c997";
 
   // close suggestion when clicking outside
   useEffect(() => {
@@ -417,11 +507,11 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
       try {
         const { data } = await api.get(`${ASSIGN_BASE}/categories`);
         setCategories(data || []);
-      } catch {}
+      } catch { }
     })();
   }, []);
 
-  // async company options loader (สำหรับ filter & form)
+  // async company options loader
   const loadCompanyOptions = async (input) => {
     try {
       const { data } = await api.get(`${ASSIGN_BASE}/companies`, { params: { q: input || "" } });
@@ -431,6 +521,9 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
     }
   };
 
+  // Toast-once ref
+  const shownToastRef = useRef(false);
+
   const reload = async () => {
     setLoading(true);
     try {
@@ -439,13 +532,38 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
         company_id: pickCompany?.value || undefined,
         category_id: pickCategory || undefined,
         status: status || undefined,
-        assignee: assigneeOpt?.value || undefined,
+        // onlyMine toggle (ถ้าเปิดจะ override assigneeOpt)
+        assignee: (onlyMine ? me?.username : assigneeOpt?.value) || undefined,
         tag: tag || undefined,
         date_from: df || undefined,
         date_to: dt || undefined,
       };
       const { data } = await api.get(`${ASSIGN_BASE}/assignments`, { params });
       setAssignments(data || []);
+
+      // NEW: Toast แจ้งเตือน near due (ครั้งแรกหลังโหลด)
+      const near = (data || []).filter((r) => isDueToday(r) || isDueSoon(r) || isOverdue(r));
+      if (!shownToastRef.current && near.length > 0) {
+        shownToastRef.current = true;
+        const top3 = near.slice(0, 3)
+          .map(
+            (r) =>
+              `<div class="text-start"><strong>${escapeHtml(r.title || "-")}</strong><br/><span class="text-muted small">${escapeHtml(
+                r.company_name || "-"
+              )}</span> • <span class="badge bg-dark">${fmtDate(r.due_date)}</span></div>`
+          )
+          .join("");
+        Swal.fire({
+          toast: true,
+          position: "top-end",
+          icon: "warning",
+          title: `มีงานใกล้ครบกำหนด ${near.length} รายการ`,
+          html: top3,
+          showConfirmButton: false,
+          timer: 6000,
+          timerProgressBar: true,
+        });
+      }
     } catch (e) {
       Swal.fire("Oops", e?.response?.data?.error || "Failed to load assignments", "error");
     } finally {
@@ -565,7 +683,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
     }
   };
 
-  // ปุ่มลัดเปลี่ยนสถานะ (อิสระทั้งหมด)
+  // ปุ่มลัดเปลี่ยนสถานะ
   const quickStatus = async (row, newStatus) => {
     try {
       await api.patch(`${ASSIGN_BASE}/assignments/${row.id}`, {
@@ -578,22 +696,57 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
     }
   };
 
-  const isOverdue = (r) =>
-    r.due_date && dayjs(r.due_date).isBefore(dayjs(), "day") && !["done", "cancelled"].includes(r.status);
-
-  // helper: map category_id -> name_th
   const catNameById = (id) => categories.find((c) => String(c.id) === String(id))?.name_th || "-";
 
   const statusBadgeClass = (s) =>
     s === "done"
       ? "text-bg-success"
       : s === "blocked"
-      ? "text-bg-warning"
-      : s === "cancelled"
-      ? "text-bg-secondary"
-      : s === "ready_for_review"
-      ? "text-bg-primary"
-      : "text-bg-info";
+        ? "text-bg-warning"
+        : s === "cancelled"
+          ? "text-bg-secondary"
+          : s === "ready_for_review"
+            ? "text-bg-primary"
+            : "text-bg-info";
+
+  // ===== Derived: counters + filtered by dueFilter
+  const nearCounts = useMemo(() => {
+    const list = assignments || [];
+    const c = { soon: 0, today: 0, overdue: 0 };
+    list.forEach((r) => {
+      if (isOverdue(r)) c.overdue++;
+      else if (isDueToday(r)) c.today++;
+      else if (isDueSoon(r)) c.soon++;
+    });
+    return c;
+  }, [assignments, dueThreshold]);
+
+  const filteredAssignments = useMemo(() => {
+    const list = assignments || [];
+    if (dueFilter === "all") return list;
+    if (dueFilter === "overdue") return list.filter((r) => isOverdue(r));
+    if (dueFilter === "today") return list.filter((r) => isDueToday(r));
+    if (dueFilter === "soon") return list.filter((r) => isDueSoon(r));
+    return list;
+  }, [assignments, dueFilter, dueThreshold]);
+
+  // Quick dates
+  const setPreset = (type) => {
+    if (type === "month") { setDf(monthStart()); setDt(monthEnd()); }
+    else if (type === "7") { setDf(addDays(today(), -6)); setDt(today()); }
+    else if (type === "30") { setDf(addDays(today(), -29)); setDt(today()); }
+    else if (type === "year") { setDf(yearStart()); setDt(yearEnd()); }
+  };
+
+  // ถ้า toggle onlyMine -> sync assigneeOpt
+  useEffect(() => {
+    if (onlyMine && me?.username) {
+      setAssigneeOpt({ value: me.username, label: me.username });
+    } else if (!onlyMine) {
+      setAssigneeOpt(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onlyMine, me?.username]);
 
   return (
     <>
@@ -601,11 +754,40 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
         title="ค้นหา/กรอง Assignments"
         accent="#6610f2"
         right={
-          <button className="btn btn-sm btn-outline-secondary" onClick={reload} disabled={loading}>
-            ↻ Refresh {loading && <SpinnerInline />}
-          </button>
+          <div className="d-flex gap-2">
+            <button className="btn btn-sm btn-outline-secondary" onClick={reload} disabled={loading}>
+              ↻ Refresh {loading && <SpinnerInline />}
+            </button>
+          </div>
         }
       >
+        {/* Quick filters row */}
+        <div className="row g-2 align-items-end mb-2">
+          <div className="col-lg-6">
+            <div className="btn-group" role="group" aria-label="Date presets">
+              <input type="radio" className="btn-check" name="preset" id="presetMonth" onChange={() => setPreset("month")} />
+              <label className="btn btn-sm btn-outline-dark" htmlFor="presetMonth">เดือนนี้</label>
+
+              <input type="radio" className="btn-check" name="preset" id="preset7" onChange={() => setPreset("7")} />
+              <label className="btn btn-sm btn-outline-dark" htmlFor="preset7">7 วัน</label>
+
+              <input type="radio" className="btn-check" name="preset" id="preset30" onChange={() => setPreset("30")} />
+              <label className="btn btn-sm btn-outline-dark" htmlFor="preset30">30 วัน</label>
+
+              <input type="radio" className="btn-check" name="preset" id="presetYear" onChange={() => setPreset("year")} />
+              <label className="btn btn-sm btn-outline-dark" htmlFor="presetYear">ปีนี้</label>
+            </div>
+          </div>
+          <div className="col-lg-6 d-flex justify-content-lg-end">
+            <div className="btn-group" role="group" aria-label="My toggle">
+              <input type="checkbox" className="btn-check" id="onlyMine" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
+              <label className={`btn btn-sm ${onlyMine ? "btn-dark" : "btn-outline-dark"}`} htmlFor="onlyMine">
+                เฉพาะงานของฉัน
+              </label>
+            </div>
+          </div>
+        </div>
+
         <div className="row g-2 align-items-end">
           <div className="col-md-4">
             <Field label="บริษัท">
@@ -646,14 +828,15 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
             </Field>
           </div>
           <div className="col-md-2">
-            <Field label="ผู้รับงาน (อัตโนมัติ)">
+            <Field label="ผู้รับงาน">
               <Select
                 options={userOptions}
                 value={assigneeOpt}
                 onChange={setAssigneeOpt}
-                isClearable
+                isClearable={!onlyMine}
+                isDisabled={onlyMine}
                 isLoading={usersBusy}
-                placeholder="เลือกผู้ใช้…"
+                placeholder={onlyMine ? me?.username : "เลือกผู้ใช้…"}
                 styles={rsStyles}
               />
               {usersBusy && <div className="form-text">กำลังโหลดรายชื่อผู้ใช้…</div>}
@@ -696,8 +879,48 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
           </div>
         </div>
 
+        {/* NEW: Due alert banner + filter toggles */}
+        <div className="mt-3">
+          {(nearCounts.soon + nearCounts.today + nearCounts.overdue > 0) ? (
+            <div className="alert alert-warning d-flex flex-wrap justify-content-between align-items-center">
+              <div className="mb-2 mb-md-0">
+                🔔 งานใกล้ครบ/ครบกำหนด:{" "}
+                <span className="badge text-bg-warning me-1">Soon ≤ {dueThreshold} วัน: {nearCounts.soon}</span>
+                <span className="badge text-bg-warning me-1">Today: {nearCounts.today}</span>
+                <span className="badge text-bg-danger">Overdue: {nearCounts.overdue}</span>
+              </div>
+              <div className="d-flex flex-wrap gap-2">
+                <div className="btn-group" role="group" aria-label="Due filters">
+                  <input className="btn-check" type="radio" name="due" id="dueAll" checked={dueFilter === "all"} onChange={() => setDueFilter("all")} />
+                  <label className="btn btn-sm btn-outline-dark" htmlFor="dueAll">ทั้งหมด</label>
+
+                  <input className="btn-check" type="radio" name="due" id="dueSoon" checked={dueFilter === "soon"} onChange={() => setDueFilter("soon")} />
+                  <label className="btn btn-sm btn-outline-dark" htmlFor="dueSoon">Due Soon</label>
+
+                  <input className="btn-check" type="radio" name="due" id="dueToday" checked={dueFilter === "today"} onChange={() => setDueFilter("today")} />
+                  <label className="btn btn-sm btn-outline-dark" htmlFor="dueToday">วันนี้</label>
+
+                  <input className="btn-check" type="radio" name="due" id="dueOver" checked={dueFilter === "overdue"} onChange={() => setDueFilter("overdue")} />
+                  <label className="btn btn-sm btn-outline-dark" htmlFor="dueOver">Overdue</label>
+                </div>
+                <div className="input-group input-group-sm" style={{ width: 190 }}>
+                  <span className="input-group-text">Threshold</span>
+                  <select className="form-select" value={dueThreshold} onChange={(e) => setDueThreshold(Number(e.target.value) || 3)}>
+                    <option value={1}>≤ 1 วัน</option>
+                    <option value={3}>≤ 3 วัน</option>
+                    <option value={7}>≤ 7 วัน</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="alert alert-success">✅ ไม่มีงานที่ใกล้ครบกำหนดในช่วงที่เลือก</div>
+          )}
+        </div>
+
         <hr />
 
+        {/* ----- FORM ----- */}
         <form className="row g-2" onSubmit={doSave}>
           <div className="col-12">
             <strong>{form.id ? "แก้ไข Assignment" : "สร้าง Assignment ใหม่"}</strong>{" "}
@@ -730,7 +953,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
             </Field>
           </div>
 
-          {/* ✅ รายละเอียด: textarea + ลิงก์แสดงผลได้ */}
+          {/* รายละเอียด + ลิงก์ */}
           <div className="col-md-5">
             <Field label="รายละเอียด (วางลิงก์เว็บได้ เช่น https://example.com)">
               <textarea
@@ -781,7 +1004,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
             </Field>
           </div>
 
-          {/* ✅ เลือกสถานะได้อิสระ */}
+          {/* สถานะอิสระ */}
           <div className="col-md-3">
             <Field label="สถานะ (เลือกได้อิสระ)">
               <Select
@@ -794,7 +1017,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
             </Field>
           </div>
 
-          {/* ผู้รับงาน: มีทั้ง "แนะนำ" และ "รายชื่อทั้งหมด" */}
+          {/* ผู้รับงาน + แนะนำ */}
           <div className="col-md-3" ref={suggestRef}>
             <Field label="ผู้รับงาน (เลือกจากรายชื่อ)">
               <div className="input-group">
@@ -845,7 +1068,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
             </Field>
           </div>
 
-          {/* ผู้รีวิว: ใช้บัญชีที่ล็อกอินอยู่ (อ่านอย่างเดียว) */}
+          {/* ผู้รีวิว (ล็อกอิน) */}
           <div className="col-md-3">
             <Field label="ผู้รีวิว (อัตโนมัติ: บัญชีที่ล็อกอิน)">
               <input className="form-control" value={me?.username || ""} disabled />
@@ -873,137 +1096,125 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
         </form>
       </Section>
 
-      {/* ===== Card View แทนตาราง ===== */}
-      <Section title={`รายการ Assignments (${assignments.length})`} accent="#20c997">
-        {assignments.length === 0 && <div className="text-center text-muted py-4">ไม่พบข้อมูล</div>}
+      {/* ===== Card View ===== */}
+      <Section title={`รายการ Assignments (${filteredAssignments.length}/${assignments.length})`} accent="#20c997">
+        {loading && (
+          <div className="row g-4">
+            {Array.from({ length: 6 }).map((_, i) => <CardSkeleton key={i} />)}
+          </div>
+        )}
+        {!loading && filteredAssignments.length === 0 && <div className="text-center text-muted py-4">ไม่พบข้อมูล</div>}
 
-        <div className="row g-4">
-          {assignments.map((r) => {
-            const overdue = isOverdue(r);
-            return (
-              <div key={r.id} className="col-12 col-md-6 col-lg-4">
-                <div
-                  className="card h-100 shadow border-0"
-                  style={{
-                    background: statusBg(r.status),
-                    borderLeft: overdue ? "6px solid #dc3545" : "6px solid #20c997",
-                    borderRadius: 16,
-                    minHeight: 320,
-                    display: "flex",
-                    flexDirection: "column",
-                  }}
-                >
-                  {/* Header */}
+        {!loading && filteredAssignments.length > 0 && (
+          <div className="row g-4">
+            {filteredAssignments.map((r) => {
+              const pct = STATUS_PROGRESS[r.status] ?? 0;
+              const barColor = statusColor(r.status);
+              return (
+                <div key={r.id} className="col-12 col-md-6 col-lg-4">
                   <div
-                    className="card-header bg-white border-0 pb-0"
+                    className="ts-card card h-100 border-0"
                     style={{
-                      background: "transparent",
-                      borderTopLeftRadius: 16,
-                      borderTopRightRadius: 16,
-                      paddingBottom: 8,
+                      background: statusBg(r.status),
+                      borderLeft: `6px solid ${cardBorderColor(r)}`,
+                      minHeight: 340,
+                      display: "flex",
+                      flexDirection: "column",
                     }}
                   >
-                    <div className="d-flex justify-content-between align-items-start">
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <TextEllipsis lines={2} style={{ fontWeight: 700, fontSize: 18, color: "#212529" }}>
-                          {r.title}
-                        </TextEllipsis>
-                        <div className="text-muted small">
-                          <TextEllipsis lines={1} title={r.company_name}>
-                            {r.company_name}
+                    {/* Hover toolbar */}
+                    <div className="ts-toolbar">
+                      <button className="btn btn-sm ts-ghost-btn" onClick={() => quickStatus(r, "in_progress")} title="เริ่ม/ทำต่อ">▶︎</button>
+                      <button className="btn btn-sm ts-ghost-btn" onClick={() => quickStatus(r, "blocked")} title="ติดขัด">⛔</button>
+                      <button className="btn btn-sm ts-ghost-btn" onClick={() => quickStatus(r, "ready_for_review")} title="ส่งตรวจ">📝</button>
+                      <button className="btn btn-sm ts-ghost-btn" onClick={() => quickStatus(r, "done")} title="เสร็จสิ้น">✓</button>
+                    </div>
+
+                    {/* Header */}
+                    <div className="ts-card-header">
+                      <div className="d-flex justify-content-between align-items-start">
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <TextEllipsis lines={2} className="ts-title">
+                            {r.title}
                           </TextEllipsis>
-                          {r.tax_id && <span className="ms-1">({r.tax_id})</span>}
+                          <div className="ts-meta mt-1">
+                            <span className="ts-chip">
+                              <span className="dot" style={{ background: barColor }} />
+                              {r.company_name || "-"}
+                              {r.tax_id && <span className="text-muted"> ({r.tax_id})</span>}
+                            </span>
+                            <span className="ts-chip">
+                              📅 {fmtDate(r.due_date)}
+                            </span>
+                            <span className="ts-chip">
+                              {dueBadge(r)}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="text-end">
+                          <span className={`badge text-bg-${prioBadge(r.priority)} ms-2`} style={{ fontSize: 13 }}>
+                            {r.priority}
+                          </span>
                         </div>
                       </div>
-                      <span className={`badge text-bg-${prioBadge(r.priority)} ms-2`} style={{ fontSize: 13 }}>
-                        {r.priority}
-                      </span>
                     </div>
-                  </div>
 
-                  {/* Body */}
-                  <div className="card-body pt-2" style={{ flex: 1, minHeight: 120 }}>
-                    {r.description && (
-                      <HtmlClamp html={linkifyHtml(r.description)} lines={4} />
-                    )}
+                    {/* Body */}
+                    <div className="card-body pt-2" style={{ flex: 1, minHeight: 120 }}>
+                      {r.description && (
+                        <HtmlClamp html={linkifyHtml(r.description)} lines={4} />
+                      )}
 
-                    <div className="d-flex flex-wrap gap-2 mt-2">
-                      <span className="badge text-bg-light">
-                        หมวด: <strong className="ms-1">{catNameById(r.category_id)}</strong>
-                      </span>
-                      <span className="badge text-bg-light">
-                        ผู้รับ: <strong className="ms-1">{r.assignee_username || "-"}</strong>
-                      </span>
-                      <span className="badge text-bg-light">
-                        รีวิว: <strong className="ms-1">{r.reviewer_username || "-"}</strong>
-                      </span>
-                      <span className={`badge ${statusBadgeClass(r.status)}`}>{statusLabel(r.status)}</span>
-                      <span className={`badge ${overdue ? "text-bg-danger" : "text-bg-secondary"}`} title={r.due_date || ""}>
-                        {overdue ? "เกินกำหนด" : "กำหนด"}: {fmtDate(r.due_date)}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Footer: Actions */}
-                  <div
-                    className="card-footer bg-white border-0 pt-0"
-                    style={{
-                      borderBottomLeftRadius: 16,
-                      borderBottomRightRadius: 16,
-                      paddingTop: 8,
-                    }}
-                  >
-                    <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center">
-                      <div className="btn-group">
-                        <button
-                          className="btn btn-sm btn-outline-secondary"
-                          onClick={() => quickStatus(r, "in_progress")}
-                          title="เริ่มงาน / ทำต่อ"
-                        >
-                          ▶︎
-                        </button>
-                        <button
-                          className="btn btn-sm btn-outline-warning"
-                          onClick={() => quickStatus(r, "blocked")}
-                          title="ติดขัด"
-                        >
-                          ⛔
-                        </button>
-                        <button
-                          className="btn btn-sm btn-outline-primary"
-                          onClick={() => quickStatus(r, "ready_for_review")}
-                          title="ส่งตรวจ"
-                        >
-                          📝
-                        </button>
-                        <button
-                          className="btn btn-sm btn-outline-success"
-                          onClick={() => quickStatus(r, "done")}
-                          title="เสร็จสิ้น"
-                        >
-                          ✓
-                        </button>
+                      <div className="ts-badges">
+                        <span className="ts-chip">
+                          🏷️ <strong className="ms-1">{catNameById(r.category_id)}</strong>
+                        </span>
+                        <span className="ts-chip">
+                          <span className="ts-avatar" style={{ background: colorFor(r.assignee_username) }}>
+                            {initials(r.assignee_username)}
+                          </span>
+                          {r.assignee_username || "-"}
+                        </span>
+                        {/* <span className="ts-chip">
+                          <span className="ts-avatar" style={{ background: colorFor(r.reviewer_username) }}>
+                            {initials(r.reviewer_username)}
+                          </span>
+                          {r.reviewer_username || "-"}
+                        </span> */}
+                        <span className={`badge ${statusBadgeClass(r.status)}`}>{statusLabel(r.status)}</span>
                       </div>
 
-                      <div className="d-flex gap-2">
-                        <button className="btn btn-sm btn-outline-primary" onClick={() => fillForEdit(r)}>
-                          แก้ไข
-                        </button>
-                        <button className="btn btn-sm btn-outline-danger" onClick={() => doDelete(r)}>
-                          ลบ
-                        </button>
+                      {/* Progress */}
+                      <div className="mt-3 ts-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct}>
+                        <span style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${barColor}, ${barColor})` }} />
+                      </div>
+                      <div className="d-flex justify-content-between align-items-center mt-1 small text-muted">
+                        <span>Progress</span>
+                        <span className="fw-semibold">{pct}%</span>
+                      </div>
+
+                      <div className="ts-divider" />
+                      <div className="d-flex justify-content-between align-items-center">
+                        <div className="small text-muted">
+                          สร้างโดยรีวิว: <strong>{r.reviewer_username || "-"}</strong>
+                        </div>
+                        <div className="d-flex gap-2">
+                          <button className="btn btn-sm btn-outline-primary" onClick={() => fillForEdit(r)} title="แก้ไข">แก้ไข</button>
+                          <button className="btn btn-sm btn-outline-danger" onClick={() => doDelete(r)} title="ลบ">ลบ</button>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-        {assignments.length > 10 && (
+              );
+            })}
+
+          </div>
+        )}
+        {filteredAssignments.length > 10 && (
           <div className="text-center mt-3">
             <span className="badge text-bg-light px-3 py-2" style={{ fontSize: 15 }}>
-              แสดง {assignments.length} รายการ — ใช้ตัวกรองเพื่อค้นหา/จำกัดผลลัพธ์
+              แสดง {filteredAssignments.length} รายการ — ใช้ตัวกรองเพื่อค้นหา/จำกัดผลลัพธ์
             </span>
           </div>
         )}
@@ -1083,7 +1294,7 @@ function CompaniesPane() {
     }
   };
 
-  // ✅ เพิ่มบริษัทใหม่ (Company name บังคับ, Tax ID ไม่บังคับ)
+  // ✅ เพิ่มบริษัทใหม่
   const doAddCompany = async (e) => {
     e?.preventDefault?.();
     if (!addForm.company_name.trim()) {
@@ -1098,7 +1309,6 @@ function CompaniesPane() {
       });
       Swal.fire("✓", "เพิ่มบริษัทเรียบร้อย", "success");
       closeAdd();
-      // โหลดใหม่เพื่อเห็นรายการล่าสุด
       await search();
     } catch (e) {
       Swal.fire("Oops", e?.response?.data?.error || "Add company failed", "error");
@@ -1107,7 +1317,7 @@ function CompaniesPane() {
     }
   };
 
-  // 🗑️ ลบบริษัท (เรียก DELETE /assign/companies/:company_id)
+  // 🗑️ ลบบริษัท
   const doDeleteCompany = async (company) => {
     const c = await Swal.fire({
       title: "ลบบริษัทนี้?",
@@ -1126,7 +1336,6 @@ function CompaniesPane() {
     try {
       setDelBusyId(company.company_id);
       await api.delete(`/assign/companies/${company.company_id}`);
-      // เอาออกจาก state
       setCompanies((prev) => prev.filter((x) => x.company_id !== company.company_id));
       if (sel?.company_id === company.company_id) {
         setSel(null);
@@ -1283,7 +1492,7 @@ function CompaniesPane() {
         </Section>
       )}
 
-      {/* ===== Modal: Add Company (Bootstrap 5) ===== */}
+      {/* Modal: Add Company */}
       {showAdd && (
         <div
           className="modal d-block"
@@ -1360,6 +1569,7 @@ function CategoriesPane({ users = [], usersBusy = false }) {
   const [members, setMembers] = useState([]);
   const [selId, setSelId] = useState(null);
   const [newMem, setNewMem] = useState({ username: "", role: "member" });
+
   const [newMemOpt, setNewMemOpt] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -1592,7 +1802,7 @@ function CategoriesPane({ users = [], usersBusy = false }) {
 }
 
 /* =========================================
-   REPORTS (from timesheet_admin.js) + Drill-down entries
+   REPORTS (from timesheet_admin.js) + Graphs + Compliance + Drill-down
 ========================================= */
 function ReportsPane({ users = [], usersBusy = false }) {
   // summary/day
@@ -1621,12 +1831,71 @@ function ReportsPane({ users = [], usersBusy = false }) {
   const [rangeRows, setRangeRows] = useState([]);
   const [busyRange, setBusyRange] = useState(false);
 
+  // category/company views
+  const [byCategory, setByCategory] = useState([]);
+  const [byCompany, setByCompany] = useState([]);
+  const [busyCatCom, setBusyCatCom] = useState(false);
+
+  // compliance
+  const [thrMin, setThrMin] = useState(360); // missing threshold (min)
+  const [startHour, setStartHour] = useState(8);
+  const [endHour, setEndHour] = useState(18);
+  const [maxSession, setMaxSession] = useState(360);
+  const [missingRows, setMissingRows] = useState([]);
+  const [offRows, setOffRows] = useState([]);
+  const [anom, setAnom] = useState({ overlaps: [], longSessions: [] });
+  const [busyCompliance, setBusyCompliance] = useState(false);
+
   // drill-down entries
   const [showEntries, setShowEntries] = useState(false);
   const [entriesUser, setEntriesUser] = useState("");
   const [entriesDate, setEntriesDate] = useState("");
   const [entries, setEntries] = useState([]);
   const [entriesBusy, setEntriesBusy] = useState(false);
+
+  // presets (localStorage)
+  const PRESET_KEY = "ts_reports_preset_v1";
+  const savePreset = () => {
+    const payload = { df, dt, username, group, wantNet, thrMin, startHour, endHour, maxSession };
+    localStorage.setItem(PRESET_KEY, JSON.stringify(payload));
+    Swal.fire("✓", "บันทึก Preset ไว้ในเครื่องแล้ว", "success");
+  };
+  const loadPreset = () => {
+    try {
+      const raw = localStorage.getItem(PRESET_KEY);
+      if (!raw) return Swal.fire("Oops", "ยังไม่มี Preset", "info");
+      const p = JSON.parse(raw);
+      setDf(p.df || df);
+      setDt(p.dt || dt);
+      setUsername(p.username || "");
+      setUsernameOpt(p.username ? { value: p.username, label: p.username } : null);
+      setGroup(p.group || "user");
+      setWantNet(!!p.wantNet);
+      setThrMin(Number.isFinite(p.thrMin) ? p.thrMin : 360);
+      setStartHour(Number.isFinite(p.startHour) ? p.startHour : 8);
+      setEndHour(Number.isFinite(p.endHour) ? p.endHour : 18);
+      setMaxSession(Number.isFinite(p.maxSession) ? p.maxSession : 360);
+      Swal.fire("✓", "โหลด Preset แล้ว", "success");
+    } catch {
+      Swal.fire("Oops", "โหลด Preset ไม่สำเร็จ", "error");
+    }
+  };
+
+  // utilities for charts
+  const mapTrend = (rows = []) =>
+    rows.map((r) => ({
+      bucket: validLabel(r.label, r.bucket_key),
+      total: Number(r.total_minutes || 0),
+      net: Number(r.net_minutes || 0),
+    }));
+  const validLabel = (label, key) => {
+    // กันกรณี label 'Week of NaN-NaN-NaN'
+    if (!label || /NaN/.test(label)) {
+      if (key && key.length >= 7) return key; // 'YYYY-MM' หรือ 'YYYY-MM-DD'
+      return "N/A";
+    }
+    return label;
+  };
 
   const loadDay = async () => {
     try {
@@ -1685,6 +1954,43 @@ function ReportsPane({ users = [], usersBusy = false }) {
     }
   };
 
+  const loadCatCompany = async () => {
+    try {
+      setBusyCatCom(true);
+      const [catRes, comRes] = await Promise.all([
+        api.get(`${ADMIN_BASE}/summary/by-category`, { params: { date_from: df, date_to: dt, username: username || undefined } }),
+        api.get(`${ADMIN_BASE}/summary/by-company`, { params: { date_from: df, date_to: dt, username: username || undefined } }),
+      ]);
+      setByCategory(catRes?.data?.rows || []);
+      setByCompany(comRes?.data?.rows || []);
+    } catch (e) {
+      Swal.fire("Oops", e?.response?.data?.error || "โหลด Category/Company ไม่สำเร็จ", "error");
+    } finally {
+      setBusyCatCom(false);
+    }
+  };
+
+  const loadCompliance = async () => {
+    try {
+      setBusyCompliance(true);
+      const [missing, offh, anomalies] = await Promise.all([
+        api.get(`${ADMIN_BASE}/compliance/missing`, { params: { date_from: df, date_to: dt, threshold: thrMin, username: username || undefined } }),
+        api.get(`${ADMIN_BASE}/compliance/offhours`, { params: { date_from: df, date_to: dt, start: startHour, end: endHour, username: username || undefined } }),
+        api.get(`${ADMIN_BASE}/compliance/anomalies`, { params: { date_from: df, date_to: dt, max_session_min: maxSession } }),
+      ]);
+      setMissingRows(missing?.data?.rows || []);
+      setOffRows(offh?.data?.rows || []);
+      setAnom({
+        overlaps: anomalies?.data?.overlaps || [],
+        longSessions: anomalies?.data?.longSessions || [],
+      });
+    } catch (e) {
+      Swal.fire("Oops", e?.response?.data?.error || "โหลด Compliance ไม่สำเร็จ", "error");
+    } finally {
+      setBusyCompliance(false);
+    }
+  };
+
   const openEntries = async (u, d) => {
     setEntriesUser(u);
     setEntriesDate(d);
@@ -1708,6 +2014,27 @@ function ReportsPane({ users = [], usersBusy = false }) {
   };
 
   const rangeColCount = (group !== "day" ? 1 : 0) + (group !== "user" ? 1 : 0) + 1 + (wantNet ? 1 : 0);
+
+  // heatmap data from range group=day
+  const [heat, setHeat] = useState([]);
+  const buildHeat = async () => {
+    try {
+      const { data } = await api.get(`${ADMIN_BASE}/summary/range`, {
+        params: { date_from: df, date_to: dt, group: "day", net: 0, username: username || undefined },
+      });
+      const rows = data?.rows || [];
+      const max = Math.max(1, ...rows.map((r) => r.total_minutes || 0));
+      setHeat(
+        rows.map((r) => ({
+          date: r.work_date,
+          val: r.total_minutes,
+          level: Math.ceil(((r.total_minutes || 0) / max) * 5),
+        }))
+      );
+    } catch (e) {
+      setHeat([]);
+    }
+  };
 
   return (
     <>
@@ -1820,8 +2147,13 @@ function ReportsPane({ users = [], usersBusy = false }) {
               {usersBusy && <div className="form-text">กำลังโหลดรายชื่อผู้ใช้…</div>}
             </Field>
           </div>
+          <div className="col-md-3 d-flex align-items-end gap-2">
+            <button className="btn btn-outline-secondary" onClick={savePreset}>Save Preset</button>
+            <button className="btn btn-outline-secondary" onClick={loadPreset}>Load Preset</button>
+          </div>
         </div>
 
+        {/* Tables */}
         {weekly.length > 0 && (
           <>
             <h6 className="mt-3">
@@ -1841,13 +2173,30 @@ function ReportsPane({ users = [], usersBusy = false }) {
                   {weekly.map((r, i) => (
                     <tr key={i}>
                       <td className="fw-semibold">{r.bucket_key}</td>
-                      <td>{r.label}</td>
+                      <td>{validLabel(r.label, r.bucket_key)}</td>
                       <td>{r.total_minutes}</td>
                       <td>{r.net_minutes}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Graph: Weekly */}
+            <div className="card border-0 shadow-sm mb-3">
+              <div className="card-body" style={{ height: 280 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={mapTrend(weekly)}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="bucket" />
+                    <YAxis />
+                    <Tooltip />
+                    <Legend />
+                    <Area type="monotone" dataKey="total" name="Total (min)" fillOpacity={0.3} />
+                    <Area type="monotone" dataKey="net" name="Net (min)" fillOpacity={0.3} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </>
         )}
@@ -1870,13 +2219,30 @@ function ReportsPane({ users = [], usersBusy = false }) {
                   {monthly.map((r, i) => (
                     <tr key={i}>
                       <td className="fw-semibold">{r.bucket_key}</td>
-                      <td>{r.label}</td>
+                      <td>{validLabel(r.label, r.bucket_key)}</td>
                       <td>{r.total_minutes}</td>
                       <td>{r.net_minutes}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Graph: Monthly */}
+            <div className="card border-0 shadow-sm mb-3">
+              <div className="card-body" style={{ height: 280 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={mapTrend(monthly)}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="bucket" />
+                    <YAxis />
+                    <Tooltip />
+                    <Legend />
+                    <Line type="monotone" dataKey="total" name="Total (min)" />
+                    <Line type="monotone" dataKey="net" name="Net (min)" />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </>
         )}
@@ -1885,13 +2251,94 @@ function ReportsPane({ users = [], usersBusy = false }) {
         )}
       </Section>
 
+      {/* Category / Company */}
       <Section
-        title="สรุปช่วง (ยืดหยุ่น)"
+        title="มุมมองเชิงหมวดงาน / ลูกค้า"
+        accent="#6f42c1"
+        right={
+          <button className="btn btn-sm btn-outline-primary" onClick={loadCatCompany}>
+            โหลด {busyCatCom && <SpinnerInline />}
+          </button>
+        }
+      >
+        <div className="row g-2 align-items-end">
+          <div className="col-md-3">
+            <Field label="From">
+              <input type="date" className="form-control" value={df} onChange={(e) => setDf(e.target.value)} />
+            </Field>
+          </div>
+          <div className="col-md-3">
+            <Field label="To">
+              <input type="date" className="form-control" value={dt} onChange={(e) => setDt(e.target.value)} />
+            </Field>
+          </div>
+          <div className="col-md-3">
+            <Field label="username (optional)">
+              <Select
+                options={userOptions}
+                value={usernameOpt}
+                onChange={setUsernameOpt}
+                isClearable
+                isLoading={usersBusy}
+                placeholder="-- ทั้งหมด --"
+                styles={rsStyles}
+              />
+            </Field>
+          </div>
+        </div>
+
+        {byCategory.length > 0 && (
+          <div className="card border-0 shadow-sm mt-3">
+            <div className="card-header bg-white border-0"><strong>By Category</strong></div>
+            <div className="card-body" style={{ height: 320 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={byCategory.map(x => ({ name: x.category_name, minutes: x.total_minutes }))}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="name" />
+                  <YAxis />
+                  <Tooltip />
+                  <Bar dataKey="minutes" name="Minutes" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
+
+        {byCompany.length > 0 && (
+          <div className="card border-0 shadow-sm mt-3">
+            <div className="card-header bg-white border-0"><strong>By Company</strong></div>
+            <div className="card-body" style={{ height: 320 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={byCompany.map(x => ({ name: x.company_name, minutes: x.total_minutes }))}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="name" />
+                  <YAxis />
+                  <Tooltip />
+                  <Bar dataKey="minutes" name="Minutes" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
+
+        {byCategory.length === 0 && byCompany.length === 0 && (
+          <div className="text-muted">กด “โหลด” เพื่อดู</div>
+        )}
+      </Section>
+
+      {/* Range + Heatmap */}
+      <Section
+        title="สรุปช่วง (ยืดหยุ่น) + Heatmap"
         accent="#dc3545"
         right={
-          <button className="btn btn-sm btn-danger" onClick={loadRange}>
-            Load {busyRange && <SpinnerInline />}
-          </button>
+          <div className="d-flex gap-2">
+            <button className="btn btn-sm btn-danger" onClick={loadRange}>
+              Load {busyRange && <SpinnerInline />}
+            </button>
+            <button className="btn btn-sm btn-outline-danger" onClick={buildHeat}>
+              Build Heatmap
+            </button>
+          </div>
         }
       >
         <div className="row g-2 align-items-end">
@@ -1953,7 +2400,19 @@ function ReportsPane({ users = [], usersBusy = false }) {
               {rangeRows.map((r, i) => (
                 <tr key={i}>
                   {group !== "day" && <td>{r.username || "-"}</td>}
-                  {group !== "user" && <td>{r.work_date || "-"}</td>}
+                  {group !== "user" && (
+                    <td>
+                      {r.work_date || "-"}{" "}
+                      {r.username && r.work_date && (
+                        <button
+                          className="btn btn-sm btn-link p-0 ms-1"
+                          onClick={() => openEntries(r.username, r.work_date)}
+                        >
+                          ดูรายการ
+                        </button>
+                      )}
+                    </td>
+                  )}
                   <td>{r.total_minutes}</td>
                   {wantNet && <td>{r.net_minutes}</td>}
                 </tr>
@@ -1967,6 +2426,202 @@ function ReportsPane({ users = [], usersBusy = false }) {
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Heatmap */}
+        {heat.length > 0 && (
+          <div className="mt-3">
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              {heat.map((d) => (
+                <div
+                  key={d.date}
+                  className="rounded"
+                  title={`${d.date}: ${d.val} min`}
+                  onClick={() => username && openEntries(username, d.date)}
+                  style={{
+                    width: 16, height: 16, cursor: username ? "pointer" : "default",
+                    backgroundColor: `rgba(13,110,253,${0.15 + d.level * 0.15})`,
+                    border: "1px solid rgba(0,0,0,.05)"
+                  }}
+                />
+              ))}
+            </div>
+            <div className="small text-muted mt-1">* คลิกแต่ละช่องเพื่อดูรายการ (เมื่อเลือก username ไว้)</div>
+          </div>
+        )}
+      </Section>
+
+      {/* Compliance */}
+      <Section
+        title="Compliance & Data Quality"
+        accent="#0dcaf0"
+        right={
+          <button className="btn btn-sm btn-info text-dark" onClick={loadCompliance}>
+            ตรวจสอบ {busyCompliance && <SpinnerInline />}
+          </button>
+        }
+      >
+        <div className="row g-2 align-items-end">
+          <div className="col-md-2">
+            <Field label="From">
+              <input type="date" className="form-control" value={df} onChange={(e) => setDf(e.target.value)} />
+            </Field>
+          </div>
+          <div className="col-md-2">
+            <Field label="To">
+              <input type="date" className="form-control" value={dt} onChange={(e) => setDt(e.target.value)} />
+            </Field>
+          </div>
+          <div className="col-md-2">
+            <Field label="username (optional)">
+              <Select
+                options={userOptions}
+                value={usernameOpt}
+                onChange={setUsernameOpt}
+                isClearable
+                isLoading={usersBusy}
+                placeholder="-- ทั้งหมด --"
+                styles={rsStyles}
+              />
+            </Field>
+          </div>
+          <div className="col-md-2">
+            <Field label="Missing < (min)">
+              <input type="number" className="form-control" value={thrMin} onChange={(e) => setThrMin(Number(e.target.value) || 0)} />
+            </Field>
+          </div>
+          <div className="col-md-2">
+            <Field label="Off-hours (start)">
+              <input type="number" className="form-control" value={startHour} onChange={(e) => setStartHour(Number(e.target.value) || 0)} />
+            </Field>
+          </div>
+          <div className="col-md-2">
+            <Field label="Off-hours (end)">
+              <input type="number" className="form-control" value={endHour} onChange={(e) => setEndHour(Number(e.target.value) || 0)} />
+            </Field>
+          </div>
+          <div className="col-md-2">
+            <Field label="Max session (min)">
+              <input type="number" className="form-control" value={maxSession} onChange={(e) => setMaxSession(Number(e.target.value) || 0)} />
+            </Field>
+          </div>
+        </div>
+
+        {/* Missing */}
+        <h6 className="mt-3">Missing Timesheet <Pill variant="warning">{missingRows.length}</Pill></h6>
+        <div className="table-responsive">
+          <table className="table table-sm">
+            <thead className="table-light">
+              <tr>
+                <th>username</th>
+                <th>date</th>
+                <th>total(min)</th>
+                <th>net(min)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {missingRows.map((r, i) => (
+                <tr key={i}>
+                  <td>{r.username}</td>
+                  <td>{r.work_date}</td>
+                  <td>{r.total_minutes}</td>
+                  <td>{r.net_minutes}</td>
+                </tr>
+              ))}
+              {missingRows.length === 0 && (
+                <tr><td colSpan={4} className="text-center text-muted py-3">ไม่พบ</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Off-hours */}
+        <h6 className="mt-3">Off-hours & Weekend <Pill variant="warning">{offRows.length}</Pill></h6>
+        <div className="table-responsive">
+          <table className="table table-sm">
+            <thead className="table-light">
+              <tr>
+                <th>username</th>
+                <th>date</th>
+                <th>start</th>
+                <th>end</th>
+              </tr>
+            </thead>
+            <tbody>
+              {offRows.map((r, i) => (
+                <tr key={i}>
+                  <td>{r.username}</td>
+                  <td>{r.work_date}</td>
+                  <td>{fmtDateTime(r.start_time)}</td>
+                  <td>{fmtDateTime(r.end_time)}</td>
+                </tr>
+              ))}
+              {offRows.length === 0 && (
+                <tr><td colSpan={4} className="text-center text-muted py-3">ไม่พบ</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Anomalies */}
+        <h6 className="mt-3">
+          Anomalies <Pill variant="danger">{(anom.overlaps?.length || 0) + (anom.longSessions?.length || 0)}</Pill>
+        </h6>
+        <div className="row">
+          <div className="col-md-6">
+            <div className="table-responsive">
+              <table className="table table-sm">
+                <thead className="table-light">
+                  <tr><th colSpan={3}>Overlaps</th></tr>
+                  <tr>
+                    <th>username</th>
+                    <th>date</th>
+                    <th>entry ids</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(anom.overlaps || []).map((r, i) => (
+                    <tr key={i}>
+                      <td>{r.username}</td>
+                      <td>{r.work_date}</td>
+                      <td>{r.prev_entry_id} → {r.entry_id}</td>
+                    </tr>
+                  ))}
+                  {(anom.overlaps || []).length === 0 && (
+                    <tr><td colSpan={3} className="text-center text-muted py-3">ไม่พบ</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div className="col-md-6">
+            <div className="table-responsive">
+              <table className="table table-sm">
+                <thead className="table-light">
+                  <tr><th colSpan={4}>Long Sessions (&gt; {maxSession} min)</th></tr>
+                  <tr>
+                    <th>username</th>
+                    <th>date</th>
+                    <th>entry id</th>
+                    <th>minutes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(anom.longSessions || []).map((r, i) => (
+                    <tr key={i}>
+                      <td>{r.username}</td>
+                      <td>{r.work_date}</td>
+                      <td>{r.entry_id}</td>
+                      <td>{r.minutes}</td>
+                    </tr>
+                  ))}
+                  {(anom.longSessions || []).length === 0 && (
+                    <tr><td colSpan={4} className="text-center text-muted py-3">ไม่พบ</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </Section>
 
@@ -2045,12 +2700,12 @@ function UsersPane({ autoUsers = [], usersBusy = false }) {
   const [rows, setRows] = useState(autoUsers || []);
   const [busy, setBusy] = useState(false);
 
-  // โหลดอัตโนมัติครั้งแรกจาก props (มาจาก /api/users แล้ว)
+  // โหลดอัตโนมัติครั้งแรกจาก props
   useEffect(() => {
     setRows(autoUsers || []);
   }, [autoUsers]);
 
-  // ค้นหา/กรองแบบเรียลไทม์ (เรียก /api/users ใหม่ถ้าต้องการ)
+  // ค้นหา/กรองแบบเรียลไทม์
   useEffect(() => {
     const timer = setTimeout(async () => {
       try {
@@ -2061,7 +2716,6 @@ function UsersPane({ autoUsers = [], usersBusy = false }) {
         const { data } = await api.get(`/users`, { params });
         setRows(Array.isArray(data) ? data : []);
       } catch (e) {
-        // ถ้า backend ยังไม่รองรับ q/role ก็ fallback กรองหน้าเว็บ
         const fallback = (autoUsers || []).filter((u) => {
           const okQ =
             !q ||
@@ -2112,248 +2766,511 @@ function UsersPane({ autoUsers = [], usersBusy = false }) {
               <th>email</th>
               <th>role</th>
               <th>team</th>
-              <th>verified</th>
+              <th>created</th>
+              <th style={{ width: 140 }} className="text-end">
+                Actions
+              </th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={r.username}>
-                <td className="fw-semibold">{r.username}</td>
-                <td>{r.email}</td>
+            {rows.map((u) => (
+              <tr key={u.username}>
+                <td className="fw-semibold">{u.username}</td>
+                <td>{u.email || "-"}</td>
                 <td>
-                  <Pill variant="light">{r.role}</Pill>
+                  <span
+                    className={
+                      "badge " +
+                      (u.role === "admin"
+                        ? "text-bg-danger"
+                        : u.role === "manager"
+                          ? "text-bg-primary"
+                          : u.role === "head"
+                            ? "text-bg-warning"
+                            : "text-bg-secondary")
+                    }
+                  >
+                    {u.role || "-"}
+                  </span>
                 </td>
-                <td>{r.team_id || "-"}</td>
-                <td>{r.email_verified ? "✓" : "-"}</td>
+                <td>{u.team || "-"}</td>
+                <td className="text-end">
+                  <div className="btn-group">
+                    <button
+                      className="btn btn-sm btn-outline-secondary"
+                      title="คัดลอกอีเมล"
+                      onClick={() => {
+                        if (u.email) {
+                          navigator.clipboard?.writeText(u.email);
+                          Swal.fire("✓", "คัดลอกอีเมลแล้ว", "success");
+                        }
+                      }}
+                    >
+                      Copy Email
+                    </button>
+                    <button
+                      className="btn btn-sm btn-outline-dark"
+                      title="คัดลอก username"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(u.username);
+                        Swal.fire("✓", "คัดลอก username แล้ว", "success");
+                      }}
+                    >
+                      Copy User
+                    </button>
+                  </div>
+                </td>
               </tr>
             ))}
             {rows.length === 0 && (
               <tr>
                 <td colSpan={5} className="text-center text-muted py-4">
-                  ยังไม่มีข้อมูล
+                  ไม่พบผู้ใช้
                 </td>
               </tr>
             )}
           </tbody>
         </table>
-        {busy && (
-          <div className="text-center text-muted">
-            <SpinnerInline />
-          </div>
-        )}
       </div>
     </Section>
   );
 }
 
 /* =========================================
-   REMINDERS subscribers (/reminders/*)
+   REMINDERS (Server email via reminderScheduler)
+   - ใช้ endpoints:
+     GET    /ts/admin/reminders/subscribers
+     POST   /ts/admin/reminders/subscribers   { username, emailOverride, active }
+     DELETE /ts/admin/reminders/subscribers/:username
+     POST   /ts/admin/reminders/test-send     { username }
 ========================================= */
 function RemindersPane({ users = [], usersBusy = false }) {
-  const [rows, setRows] = useState([]);
+  const [subs, setSubs] = useState([]);
+  const [listBusy, setListBusy] = useState(false);
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [delBusyUser, setDelBusyUser] = useState(null);
+  const [testBusyUser, setTestBusyUser] = useState(null);
+
+  // form
   const [form, setForm] = useState({ username: "", emailOverride: "", active: true });
-  const [busy, setBusy] = useState(false);
-
   const userOptions = useMemo(() => users.map(userToOption), [users]);
-  const [remUserOpt, setRemUserOpt] = useState(null);
+  const [userOpt, setUserOpt] = useState(null);
 
-  const load = async () => {
+  const loadSubs = async () => {
     try {
-      const { data } = await api.get(`/ts/admin/reminders/subscribers`);
-      setRows(data || []);
+      setListBusy(true);
+      const { data } = await api.get(`${ADMIN_BASE}/reminders/subscribers`);
+      setSubs(Array.isArray(data) ? data : []);
     } catch (e) {
-      Swal.fire("Oops", e?.response?.data?.error || "Load subscribers failed", "error");
+      Swal.fire("Oops", e?.response?.data?.error || "โหลดรายชื่อผู้รับเตือนล้มเหลว", "error");
+    } finally {
+      setListBusy(false);
     }
   };
-  useEffect(() => {
-    load();
-  }, []);
+  useEffect(() => { loadSubs(); }, []);
 
-  const upsert = async () => {
-    if (!form.username) return Swal.fire("Oops", "ต้องกรอก username", "warning");
+  const resetForm = () => {
+    setForm({ username: "", emailOverride: "", active: true });
+    setUserOpt(null);
+  };
+
+  const saveSub = async (e) => {
+    e?.preventDefault?.();
+    if (!form.username) return Swal.fire("Oops", "เลือกหรือกรอก username ก่อน", "warning");
     try {
-      setBusy(true);
-      await api.post(`/ts/admin/reminders/subscribers`, {
+      setSaveBusy(true);
+      await api.post(`${ADMIN_BASE}/reminders/subscribers`, {
         username: form.username,
         emailOverride: form.emailOverride || null,
         active: !!form.active,
       });
-      setForm({ username: "", emailOverride: "", active: true });
-      setRemUserOpt(null);
-      await load();
+      await loadSubs();
+      Swal.fire("✓", "บันทึกผู้รับเตือนเรียบร้อย", "success");
+      resetForm();
     } catch (e) {
-      Swal.fire("Oops", e?.response?.data?.error || "Save failed", "error");
+      Swal.fire("Oops", e?.response?.data?.error || "บันทึกล้มเหลว", "error");
     } finally {
-      setBusy(false);
+      setSaveBusy(false);
     }
   };
-  const remove = async (username) => {
+
+  const delSub = async (username) => {
     const c = await Swal.fire({
-      title: "ลบออกจากผู้รับแจ้งเตือน?",
+      title: "ลบผู้รับอีเมลนี้?",
       text: username,
       icon: "warning",
       showCancelButton: true,
+      confirmButtonText: "ลบ",
+      cancelButtonText: "ยกเลิก",
+      confirmButtonColor: "#dc3545",
     });
     if (!c.isConfirmed) return;
     try {
-      await api.delete(`/ts/admin/reminders/subscribers/${encodeURIComponent(username)}`);
-      await load();
+      setDelBusyUser(username);
+      await api.delete(`${ADMIN_BASE}/reminders/subscribers/${encodeURIComponent(username)}`);
+      setSubs((s) => s.filter((x) => x.username !== username));
+      Swal.fire("✓", "ลบแล้ว", "success");
     } catch (e) {
-      Swal.fire("Oops", e?.response?.data?.error || "Delete failed", "error");
+      Swal.fire("Oops", e?.response?.data?.error || "ลบล้มเหลว", "error");
+    } finally {
+      setDelBusyUser(null);
     }
   };
+
   const testSend = async (username) => {
     try {
-      await api.post(`/ts/admin/reminders/test-send`, { username });
-      Swal.fire("✓", "ส่งทดสอบแล้ว (ดูที่กล่องอีเมล)", "success");
+      setTestBusyUser(username);
+      await api.post(`${ADMIN_BASE}/reminders/test-send`, { username });
+      Swal.fire("✓", `ส่งทดสอบไปยัง ${username} แล้ว`, "success");
     } catch (e) {
-      Swal.fire("Oops", e?.response?.data?.error || "Test send failed", "error");
+      Swal.fire("Oops", e?.response?.data?.error || "ส่งทดสอบล้มเหลว", "error");
+    } finally {
+      setTestBusyUser(null);
     }
   };
 
-  return (
-    <>
-      <Section title="Subscribers" accent="#6c757d">
-        <div className="row g-2">
-          <div className="col-md-3">
-            <Field label="username">
-              <Select
-                options={userOptions}
-                value={remUserOpt}
-                onChange={(opt) => {
-                  setForm((f) => ({ ...f, username: opt?.value || "" }));
-                  setRemUserOpt(opt);
-                }}
-                isClearable
-                isLoading={usersBusy}
-                placeholder="เลือกผู้ใช้…"
-                styles={rsStyles}
-              />
-              {usersBusy && <div className="form-text">กำลังโหลดรายชื่อผู้ใช้…</div>}
-            </Field>
-          </div>
-          <div className="col-md-4">
-            <Field label="email override (optional)">
-              <input
-                className="form-control"
-                value={form.emailOverride}
-                onChange={(e) => setForm((f) => ({ ...f, emailOverride: e.target.value }))}
-              />
-            </Field>
-          </div>
-          <div className="col-md-2">
-            <Field label="Active">
-              <select
-                className="form-select"
-                value={form.active ? 1 : 0}
-                onChange={(e) => setForm((f) => ({ ...f, active: Number(e.target.value) === 1 }))}
-              >
-                <option value={1}>Active</option>
-                <option value={0}>Inactive</option>
-              </select>
-            </Field>
-          </div>
-          <div className="col-md-3 d-flex align-items-end">
-            <button className="btn btn-dark w-100" onClick={upsert} disabled={busy}>
-              เพิ่ม/อัปเดต {busy && <SpinnerInline />}
-            </button>
-          </div>
-        </div>
-
-        <div className="table-responsive mt-3">
-          <table className="table table-sm">
-            <thead className="table-light">
-              <tr>
-                <th>username</th>
-                <th>email override</th>
-                <th>active</th>
-                <th style={{ width: 220 }} className="text-end">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.username}>
-                  <td>{r.username}</td>
-                  <td>{r.email_override || "-"}</td>
-                  <td>{r.active ? "✓" : "-"}</td>
-                  <td className="text-end">
-                    <RowActions>
-                      <button className="btn btn-sm btn-outline-secondary" onClick={() => testSend(r.username)}>
-                        ทดสอบส่ง
-                      </button>
-                      <button className="btn btn-sm btn-outline-danger" onClick={() => remove(r.username)}>
-                        ลบ
-                      </button>
-                    </RowActions>
-                  </td>
-                </tr>
-              ))}
-              {rows.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="text-center text-muted py-4">
-                    ยังไม่มีรายชื่อ
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Section>
-    </>
-  );
-}
-
-/* =========================================
-   EXPORT EXCEL
-========================================= */
-function ExportPane({ users = [], usersBusy = false }) {
-  const [df, setDf] = useState(addDays(today(), -30));
-  const [dt, setDt] = useState(today());
-  const [username, setUsername] = useState("");
-
-  const userOptions = useMemo(() => users.map(userToOption), [users]);
-  const [usernameOpt, setUsernameOpt] = useState(null);
-  useEffect(() => {
-    setUsername(usernameOpt?.value || "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [usernameOpt]);
-
-  const doExport = () => {
-    if (!df || !dt) return Swal.fire("Oops", "กรอกวันที่ให้ครบ", "warning");
-    const qs = new URLSearchParams({
-      date_from: df,
-      date_to: dt,
-      ...(username ? { username } : {}),
-    }).toString();
-    const url = `${API_BASE}/api/ts/admin/export/excel?${qs}`;
-    window.open(url, "_blank");
+  // คลิกแถวเพื่อแก้ไข
+  const fillEdit = (r) => {
+    setForm({
+      username: r.username,
+      emailOverride: r.email_override || "",
+      active: !!r.active,
+    });
+    setUserOpt({ value: r.username, label: r.username });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
     <Section
-      title="Export Excel (Entries + Daily Summary)"
+      title="Reminders (อีเมลจากเซิร์ฟเวอร์)"
       accent="#ffc107"
+      right={<span className="text-muted small">{listBusy ? "กำลังโหลด…" : `${subs.length} รายการ`}</span>}
+    >
+      <form className="row g-2" onSubmit={saveSub}>
+        <div className="col-md-4">
+          <Field label="username">
+            <Select
+              options={userOptions}
+              value={userOpt}
+              onChange={(opt) => {
+                setUserOpt(opt);
+                setForm((f) => ({ ...f, username: opt?.value || "" }));
+              }}
+              isClearable
+              isLoading={usersBusy}
+              placeholder="เลือกผู้ใช้…"
+              styles={rsStyles}
+            />
+            <div className="form-text">* เลือกผู้ใช้ที่จะรับอีเมลเตือน</div>
+          </Field>
+        </div>
+        <div className="col-md-4">
+          <Field label="อีเมลที่ใช้ส่ง (Override — ไม่บังคับ)">
+            <input
+              className="form-control"
+              value={form.emailOverride}
+              onChange={(e) => setForm((f) => ({ ...f, emailOverride: e.target.value }))}
+              placeholder="ปล่อยว่างเพื่อใช้อีเมลใน users"
+            />
+          </Field>
+        </div>
+        <div className="col-md-2">
+          <Field label="Active?">
+            <select
+              className="form-select"
+              value={form.active ? 1 : 0}
+              onChange={(e) => setForm((f) => ({ ...f, active: Number(e.target.value) === 1 }))}
+            >
+              <option value={1}>ใช้งาน</option>
+              <option value={0}>ปิด</option>
+            </select>
+          </Field>
+        </div>
+        <div className="col-md-2 d-flex align-items-end gap-2">
+          <button className="btn btn-dark" disabled={saveBusy}>
+            {saveBusy ? "กำลังบันทึก…" : "เพิ่ม/อัปเดต"}
+          </button>
+          <button type="button" className="btn btn-outline-secondary" onClick={resetForm} disabled={saveBusy}>
+            ล้าง
+          </button>
+        </div>
+      </form>
+
+      <div className="alert alert-info my-3">
+        ระบบจะส่งอีเมลเตือนเวลา <strong>17:30 น. (Asia/Bangkok)</strong> ทุกวัน โดยใช้ Gmail (ตั้งค่า <code>EMAIL_USER</code> / <code>EMAIL_PASS</code> เป็น App Password)
+      </div>
+
+      <div className="table-responsive">
+        <table className="table table-sm align-middle">
+          <thead className="table-light">
+            <tr>
+              <th>username</th>
+              <th>email override</th>
+              <th>active</th>
+              <th style={{ width: 260 }} className="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {subs.map((r) => (
+              <tr key={r.username}>
+                <td className="fw-semibold">{r.username}</td>
+                <td>{r.email_override || <span className="text-muted">— ใช้อีเมลใน users —</span>}</td>
+                <td>
+                  {r.active ? (
+                    <span className="badge text-bg-success">ON</span>
+                  ) : (
+                    <span className="badge text-bg-secondary">OFF</span>
+                  )}
+                </td>
+                <td className="text-end">
+                  <div className="btn-group">
+                    <button
+                      className="btn btn-sm btn-outline-primary"
+                      onClick={() => testSend(r.username)}
+                      disabled={testBusyUser === r.username}
+                      title="ส่งเมลทดสอบทันที"
+                    >
+                      {testBusyUser === r.username ? "กำลังส่ง…" : "ทดสอบส่ง"}
+                    </button>
+                    <button
+                      className="btn btn-sm btn-outline-secondary"
+                      onClick={() => fillEdit(r)}
+                      title="แก้ไข"
+                    >
+                      แก้ไข
+                    </button>
+                    <button
+                      className="btn btn-sm btn-outline-danger"
+                      onClick={() => delSub(r.username)}
+                      disabled={delBusyUser === r.username}
+                      title="ลบผู้รับเตือน"
+                    >
+                      {delBusyUser === r.username ? "กำลังลบ…" : "ลบ"}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {subs.length === 0 && !listBusy && (
+              <tr>
+                <td colSpan={4} className="text-center text-muted py-4">ยังไม่มีผู้รับเตือน</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </Section>
+  );
+}
+
+
+/* =========================================
+   EXPORT
+   - Export Summary (user/day) & Assignments เป็น CSV
+========================================= */
+function ExportPane({ users = [], usersBusy = false }) {
+  const [mode, setMode] = useState("summary"); // summary | assignments
+  const [df, setDf] = useState(monthStart());
+  const [dt, setDt] = useState(monthEnd());
+
+  // common filters
+  const userOptions = useMemo(() => users.map(userToOption), [users]);
+  const [usernameOpt, setUsernameOpt] = useState(null);
+  const username = usernameOpt?.value || "";
+
+  // assignments filters
+  const [categories, setCategories] = useState([]);
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data } = await api.get(`${ASSIGN_BASE}/categories`);
+        setCategories(data || []);
+      } catch {
+        setCategories([]);
+      }
+    })();
+  }, []);
+  const [pickCompany, setPickCompany] = useState(null);
+  const [pickCategory, setPickCategory] = useState("");
+  const [status, setStatus] = useState("");
+  const [q, setQ] = useState("");
+  const [tag, setTag] = useState("");
+
+  const loadCompanyOptions = async (input) => {
+    try {
+      const { data } = await api.get(`${ASSIGN_BASE}/companies`, { params: { q: input || "" } });
+      return (data || []).map(companyToOption);
+    } catch {
+      return [];
+    }
+  };
+
+  // data
+  const [rows, setRows] = useState([]);
+  const [busy, setBusy] = useState(false);
+
+  const fetchData = async () => {
+    try {
+      setBusy(true);
+      if (mode === "summary") {
+        const { data } = await api.get(`${ADMIN_BASE}/summary/range`, {
+          params: {
+            date_from: df,
+            date_to: dt,
+            group: "user_day",
+            username: username || undefined,
+            net: 1,
+          },
+        });
+        setRows(data?.rows || []);
+      } else {
+        const params = {
+          q: q || undefined,
+          company_id: pickCompany?.value || undefined,
+          category_id: pickCategory || undefined,
+          status: status || undefined,
+          assignee: username || undefined,
+          tag: tag || undefined,
+          date_from: df || undefined,
+          date_to: dt || undefined,
+        };
+        const { data } = await api.get(`${ASSIGN_BASE}/assignments`, { params });
+        setRows(data || []);
+      }
+    } catch (e) {
+      Swal.fire("Oops", e?.response?.data?.error || "โหลดข้อมูลไม่สำเร็จ", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toCsv = () => {
+    if (rows.length === 0) return "";
+    if (mode === "summary") {
+      const header = ["username", "date", "total_minutes", "net_minutes"];
+      const body = rows.map((r) => [
+        r.username || "",
+        r.work_date || "",
+        r.total_minutes ?? "",
+        r.net_minutes ?? "",
+      ]);
+      return [header, ...body].map((r) => r.map(csvCell).join(",")).join("\n");
+    } else {
+      const header = [
+        "id",
+        "company_id",
+        "company_name",
+        "tax_id",
+        "title",
+        "description",
+        "category_id",
+        "priority",
+        "status",
+        "assignee_username",
+        "reviewer_username",
+        "due_date",
+        "created_at",
+        "updated_at",
+      ];
+      const body = rows.map((r) => [
+        r.id,
+        r.company_id,
+        r.company_name || "",
+        r.tax_id || "",
+        r.title || "",
+        (r.description || "").replace(/\r?\n/g, " "),
+        r.category_id || "",
+        r.priority || "",
+        r.status || "",
+        r.assignee_username || "",
+        r.reviewer_username || "",
+        r.due_date || "",
+        r.created_at || "",
+        r.updated_at || "",
+      ]);
+      return [header, ...body].map((r) => r.map(csvCell).join(",")).join("\n");
+    }
+  };
+  const csvCell = (v) => {
+    const s = v === null || v === undefined ? "" : String(v);
+    const needsQuote = /[",\n]/.test(s);
+    const t = s.replace(/"/g, '""');
+    return needsQuote ? `"${t}"` : t;
+  };
+  const download = () => {
+    const csv = toCsv();
+    if (!csv) return;
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    const base = mode === "summary" ? "timesheet_summary" : "assignments";
+    a.download = `${base}_${df}_to_${dt}${username ? "_" + username : ""}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  // quick presets
+  const setPreset = (type) => {
+    if (type === "month") {
+      setDf(monthStart());
+      setDt(monthEnd());
+    } else if (type === "7") {
+      setDf(addDays(today(), -6));
+      setDt(today());
+    } else if (type === "30") {
+      setDf(addDays(today(), -29));
+      setDt(today());
+    } else if (type === "year") {
+      setDf(yearStart());
+      setDt(yearEnd());
+    }
+  };
+
+  return (
+    <Section
+      title="Export (CSV)"
+      accent="#198754"
       right={
-        <button className="btn btn-sm btn-warning text-dark" onClick={doExport}>
-          ดาวน์โหลด
-        </button>
+        <div className="d-flex gap-2">
+          <button className="btn btn-sm btn-outline-secondary" onClick={() => setPreset("month")}>
+            เดือนนี้
+          </button>
+          <button className="btn btn-sm btn-outline-secondary" onClick={() => setPreset("7")}>
+            7 วัน
+          </button>
+          <button className="btn btn-sm btn-outline-secondary" onClick={() => setPreset("30")}>
+            30 วัน
+          </button>
+          <button className="btn btn-sm btn-outline-secondary" onClick={() => setPreset("year")}>
+            ปีนี้
+          </button>
+        </div>
       }
     >
-      <div className="row g-2 align-items-end" style={{ maxWidth: 720 }}>
+      <div className="row g-2 align-items-end">
         <div className="col-md-3">
+          <Field label="โหมด">
+            <select className="form-select" value={mode} onChange={(e) => setMode(e.target.value)}>
+              <option value="summary">Timesheet Summary (user/day)</option>
+              <option value="assignments">Assignments</option>
+            </select>
+          </Field>
+        </div>
+        <div className="col-md-2">
           <Field label="From">
             <input type="date" className="form-control" value={df} onChange={(e) => setDf(e.target.value)} />
           </Field>
         </div>
-        <div className="col-md-3">
+        <div className="col-md-2">
           <Field label="To">
             <input type="date" className="form-control" value={dt} onChange={(e) => setDt(e.target.value)} />
           </Field>
         </div>
         <div className="col-md-3">
-          <Field label="username (optional)">
+          <Field label={mode === "assignments" ? "Assignee (optional)" : "username (optional)"}>
             <Select
               options={userOptions}
               value={usernameOpt}
@@ -2363,17 +3280,159 @@ function ExportPane({ users = [], usersBusy = false }) {
               placeholder="-- ทั้งหมด --"
               styles={rsStyles}
             />
-            {usersBusy && <div className="form-text">กำลังโหลดรายชื่อผู้ใช้…</div>}
           </Field>
         </div>
-        <div className="col-md-3">
-          <button className="btn btn-dark w-100" onClick={doExport}>
-            ดาวน์โหลด
+        <div className="col-md-2 d-flex align-items-end gap-2">
+          <button className="btn btn-dark w-100" onClick={fetchData} disabled={busy}>
+            Preview {busy && <SpinnerInline />}
           </button>
         </div>
       </div>
-      <div className="text-muted small mt-2">
-        * ไฟล์จะประกอบด้วยชีต Entries และ Daily Summary ตาม API <code>/export/excel</code>
+
+      {mode === "assignments" && (
+        <div className="row g-2 align-items-end">
+          <div className="col-md-4">
+            <Field label="บริษัท">
+              <AsyncSelect
+                cacheOptions
+                defaultOptions
+                loadOptions={loadCompanyOptions}
+                value={pickCompany}
+                onChange={setPickCompany}
+                isClearable
+                placeholder="พิมพ์ชื่อบริษัท…"
+                styles={rsStyles}
+              />
+            </Field>
+          </div>
+          <div className="col-md-2">
+            <Field label="หมวดงาน">
+              <select className="form-select" value={pickCategory} onChange={(e) => setPickCategory(e.target.value)}>
+                <option value="">-- ทั้งหมด --</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name_th}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div className="col-md-2">
+            <Field label="สถานะ">
+              <select className="form-select" value={status} onChange={(e) => setStatus(e.target.value)}>
+                <option value="">-- ทั้งหมด --</option>
+                {STATUS_OPTIONS.map((s) => (
+                  <option key={s} value={s}>
+                    {statusLabel(s)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div className="col-md-2">
+            <Field label="แท็กบริษัท">
+              <input className="form-control" value={tag} onChange={(e) => setTag(e.target.value)} placeholder="เช่น VIP" />
+            </Field>
+          </div>
+          <div className="col-md-2">
+            <Field label="คำค้น">
+              <input className="form-control" value={q} onChange={(e) => setQ(e.target.value)} />
+            </Field>
+          </div>
+        </div>
+      )}
+
+      {/* Preview */}
+      <div className="d-flex justify-content-between align-items-center mt-3">
+        <div className="small text-muted">
+          แสดงตัวอย่าง {rows.length.toLocaleString()} รายการ
+        </div>
+        <div>
+          <button className="btn btn-success" onClick={download} disabled={rows.length === 0}>
+            Export CSV
+          </button>
+        </div>
+      </div>
+
+      <div className="table-responsive mt-2">
+        {mode === "summary" ? (
+          <table className="table table-sm">
+            <thead className="table-light">
+              <tr>
+                <th>username</th>
+                <th>date</th>
+                <th>total(min)</th>
+                <th>net(min)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}>
+                  <td>{r.username || "-"}</td>
+                  <td>{r.work_date || "-"}</td>
+                  <td>{r.total_minutes}</td>
+                  <td>{r.net_minutes}</td>
+                </tr>
+              ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="text-center text-muted py-4">
+                    ยังไม่มีข้อมูล
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        ) : (
+          <table className="table table-sm align-middle">
+            <thead className="table-light">
+              <tr>
+                <th>ID</th>
+                <th>บริษัท</th>
+                <th>เรื่อง</th>
+                <th>หมวด</th>
+                <th>สถานะ</th>
+                <th>ผู้รับ</th>
+                <th>Due</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td className="fw-semibold">{r.id}</td>
+                  <td>
+                    <div className="small">{r.company_name}</div>
+                    {r.tax_id && <div className="small text-muted">{r.tax_id}</div>}
+                  </td>
+                  <td>
+                    <div className="fw-semibold">{r.title}</div>
+                    {r.description && (
+                      <div
+                        className="small text-muted"
+                        dangerouslySetInnerHTML={{ __html: linkifyHtml(r.description) }}
+                      />
+                    )}
+                  </td>
+                  <td>{r.category_id || "-"}</td>
+                  <td>
+                    <span className={"badge " + (r.status === "done" ? "text-bg-success" : "text-bg-secondary")}>
+                      {statusLabel(r.status)}
+                    </span>
+                  </td>
+                  <td>{r.assignee_username || "-"}</td>
+                  <td>{fmtDate(r.due_date)}</td>
+                </tr>
+              ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="text-center text-muted py-4">
+                    ยังไม่มีข้อมูล
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        )}
       </div>
     </Section>
   );
