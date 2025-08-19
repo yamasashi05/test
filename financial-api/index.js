@@ -149,8 +149,11 @@ const receiptRoutes = require('./routes/receipts');
 const chartOfAccountsSub = require('./routes/chartOfAccountsSub');
 const customersRoutes = require('./routes/customers');
 const dashboardsme = require('./routes/dashboardsme');
+const timesheetRoutes = require('./routes/timesheet');
 
 
+app.use('/api/ts/admin', require('./routes/timesheet_admin'));
+app.use('/api', timesheetRoutes);
 app.use('/api/dashboardsme', dashboardsme);
 app.use('/api/customers', customersRoutes);
 app.use('/api/chart-of-accounts-sub', chartOfAccountsSub);
@@ -209,6 +212,8 @@ app.use('/api/template', ocrexports);
 app.use('/api/sales-tasks', require('./routes/salesTasks'));
 
 // app.use('/downloads', express.static(path.join(__dirname, 'downloads')));
+const { startReminderCron } = require('./routes/reminderScheduler');
+startReminderCron();
 
 io.on('connection', (socket) => {
   socket.on('checklistUpdated', (data) => {

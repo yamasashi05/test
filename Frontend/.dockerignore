@@ -1,3 +1,10 @@
 node_modules
-npm-debug.log
-.DS_Store
+build
+.git
+.gitignore
+*.log
+Dockerfile
+docker-compose.yml
+.env.local
+.env.development
+.env.test
