@@ -815,7 +815,8 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
               setEditData(null);
               fetchQuotations();
             }}
-            mode={editData ? "edit" : "create"}
+            // QuotationSidebar expects modes like 'qt-create' / 'qt-edit' (docType-mode)
+            mode={editData ? "qt-edit" : "qt-create"}
             quotationData={editData}
             companyId={companyId}
             teamId={selectedTeamId}

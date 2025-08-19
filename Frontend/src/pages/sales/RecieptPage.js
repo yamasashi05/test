@@ -46,6 +46,8 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editData, setEditData] = useState(null);
+  const [sidebarMode, setSidebarMode] = useState('qt-create');
+  const [sidebarInitialReceiptRef, setSidebarInitialReceiptRef] = useState(null);
   const [company, setCompany] = useState({});
 
   const [tabFilter, setTabFilter] = useState("all");
@@ -405,7 +407,11 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             <Button
               className="ms-2"
               variant="primary"
-              onClick={() => setShowSidebar(true)}
+              onClick={() => {
+                setSidebarMode('qt-create');
+                setEditData(null);
+                setShowSidebar(true);
+              }}
               disabled={!selectedTeamId}
             >
               ➕ สร้าง
@@ -590,14 +596,15 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                       key={q.id}
                       style={trStyle}
                       className="row-hover"
-                      onDoubleClick={async () => {
+            onDoubleClick={async () => {
                         try {
                           const res = await axios.get(
                             `${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`,
                             { headers: { Authorization: `Bearer ${token}` } }
                           );
-                          setEditData(res.data);
-                          setShowSidebar(true);
+              setEditData(res.data);
+              setSidebarMode('qt-edit');
+              setShowSidebar(true);
                         } catch (err) {
                           Swal.fire(
                             "เกิดข้อผิดพลาด",
@@ -697,6 +704,9 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                               { headers: { Authorization: `Bearer ${token}` } }
                             );
                             setEditData(res.data);
+                            // open sidebar directly on the Receipt -> edit tab
+                            setSidebarMode('re-edit');
+                            setSidebarInitialReceiptRef(q.receipt_ref || null);
                             setShowSidebar(true);
                           } catch (err) {
                             Swal.fire(
@@ -813,10 +823,12 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             onHide={() => {
               setShowSidebar(false);
               setEditData(null);
+              setSidebarMode('qt-create');
               fetchQuotations();
             }}
-            mode={editData ? "edit" : "create"}
+            mode={sidebarMode}
             quotationData={editData}
+            initialReceiptRef={sidebarInitialReceiptRef}
             companyId={companyId}
             teamId={selectedTeamId}
             company={company}

@@ -46,6 +46,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editData, setEditData] = useState(null);
+  const [sidebarMode, setSidebarMode] = useState('iv-create');
   const [company, setCompany] = useState({});
 
   const [tabFilter, setTabFilter] = useState("all");
@@ -402,7 +403,11 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             <Button
               className="ms-2"
               variant="primary"
-              onClick={() => setShowSidebar(true)}
+              onClick={() => {
+                setEditData(null);
+                setSidebarMode('iv-create');
+                setShowSidebar(true);
+              }}
               disabled={!selectedTeamId}
             >
               ➕ สร้าง
@@ -592,6 +597,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                             { headers: { Authorization: `Bearer ${token}` } }
                           );
                           setEditData(res.data);
+                          setSidebarMode('iv-edit');
                           setShowSidebar(true);
                         } catch (err) {
                           Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดใบแจ้งหนี้ได้", "error");
@@ -690,6 +696,8 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                               { headers: { Authorization: `Bearer ${token}` } }
                             );
                             setEditData(res.data);
+                            // Open sidebar in invoice edit mode
+                            setSidebarMode('iv-edit');
                             setShowSidebar(true);
                           } catch (err) {
                             Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดใบแจ้งหนี้ได้", "error");
@@ -805,9 +813,10 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             onHide={() => {
               setShowSidebar(false);
               setEditData(null);
+              setSidebarMode('iv-create');
               fetchQuotations();
             }}
-            mode={editData ? "edit" : "create"}
+            mode={sidebarMode}
             quotationData={editData}
             companyId={companyId}
             teamId={selectedTeamId}

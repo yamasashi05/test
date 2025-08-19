@@ -6,7 +6,7 @@ import {
 import Swal from 'sweetalert2';
 import axios from 'axios';
 
-function ReceiptForm({ invoiceId, onSuccess, onClose }) {
+function ReceiptForm({ invoiceId, onSuccess, onClose, initialReceiptRef = null }) {
     const [invoice, setInvoice] = useState(null);
     const [receipts, setReceipts] = useState([]);
     const [activeReceiptIndex, setActiveReceiptIndex] = useState(0);
@@ -50,7 +50,13 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
                     attachment_url: r.attachment ? `${process.env.REACT_APP_API_URL}/${r.attachment}` : null
                 }));
                 setReceipts(transformed);
-                setActiveReceiptIndex(0);
+                        // If caller requested a specific receipt_ref, find and select it
+                        if (initialReceiptRef) {
+                            const idx = transformed.findIndex(r => r.receipt_ref === initialReceiptRef);
+                            setActiveReceiptIndex(idx >= 0 ? idx : 0);
+                        } else {
+                            setActiveReceiptIndex(0);
+                        }
             } catch (err) {
                 setError('เกิดข้อผิดพลาดในการโหลดข้อมูล');
                 Swal.fire('เกิดข้อผิดพลาดในการโหลดข้อมูล', '', 'error');

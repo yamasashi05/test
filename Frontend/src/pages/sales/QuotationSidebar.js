@@ -22,6 +22,7 @@ function QuotationSidebar({
   companyId,
   teamId,
   company,
+  initialReceiptRef = null,
 }) {
   const [activeTab, setActiveTab] = useState(mode);
   const token = localStorage.getItem('token');
@@ -395,6 +396,7 @@ function QuotationSidebar({
                   invoiceId={quotationData?.id}
                   companyId={companyId}
                   teamId={teamId}
+                  initialReceiptRef={initialReceiptRef}
                   onSuccess={data => {
                     console.log('🎉 Receipt saved:', data);
                   }}

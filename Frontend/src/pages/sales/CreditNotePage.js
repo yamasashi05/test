@@ -134,7 +134,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     setLoading(true);
     try {
       let params = { company_id: companyId, team_id: selectedTeamId, limit: 100 };
-      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/invoices`, {
+      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations`, {
         params,
         headers: { Authorization: `Bearer ${token}` },
       });
