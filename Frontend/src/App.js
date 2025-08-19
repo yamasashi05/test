@@ -27,6 +27,7 @@ import VerifyEmailPage from './Components/VerifyEmailPage'; // หรือท�
 import ResetPasswordPage from './Components/ResetPasswordPage';
 import MyTimesheetPage from "./Report/MyTimesheetPage";
 import TimesheetDashboard from './Report/TimesheetDashboard';
+import NotFoundPage from './NotFoundPage';
 
 // Sme Components
 import Dashboardsme from './Sme/Dashboardsme';
@@ -75,6 +76,7 @@ function App() {
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/" element={<Navigate to="/dashboardformonth" />} />
+        <Route path="/*" element={<NotFoundPage />} />
 
         {/* Dashboard & SME */}
         <Route path="/dashboard/:year" element={token ? (role === 'admin' ? <Dashboard /> : <Employee />) : <Navigate to="/login" />} />
