@@ -1031,7 +1031,7 @@ export default function MyTimesheetPage() {
                     onChange={(e) => setStartDesc(e.target.value)}
                   />
                 </div>
-                <div className="col-md-5">
+                {/* <div className="col-md-5">
                   <label className="form-label small text-muted mb-1">
                     {STR[lang].pickAssignment}
                   </label>
@@ -1074,7 +1074,7 @@ export default function MyTimesheetPage() {
                       Loading assignments…
                     </div>
                   )}
-                </div>
+                </div> */}
               </div>
             </div>
 
@@ -1354,7 +1354,7 @@ export default function MyTimesheetPage() {
                           <div className="fw-semibold">
                             {a.company_name || "-"}
                           </div>
-                          <div className="small text-muted">{a.tax_id || ""}</div>
+                          {/* <div className="small text-muted">{a.tax_id || ""}</div> */}
                         </td>
                         <td>
                           <div className="fw-semibold">{a.title}</div>
