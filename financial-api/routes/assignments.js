@@ -14,7 +14,78 @@ const pickDate = (s) => String(s || '').slice(0, 10);
 router.use(authenticateToken);
 
 /* ========= Companies (from financialsubmission2024 via view) ========= */
+const DEFAULT_PAYMENT_STATUS = 'ยังไม่ชำระ';
 
+// helper เล็ก ๆ
+const sanitizeName = (s) => String(s || '').trim();
+const sanitizeTaxId = (s) => {
+  const t = String(s || '').trim();
+  return t.length ? t : null; // ให้เป็น NULL ถ้าไม่ได้ส่งมา
+};
+
+// POST /api/assign/companies  { company_name, tax_id? }  (manager/admin)
+router.post('/companies', requireManager, async (req, res) => {
+  try {
+    const company_name = sanitizeName(req.body?.company_name);
+    const tax_id = sanitizeTaxId(req.body?.tax_id);
+
+    if (!company_name) {
+      return res.status(400).json({ error: 'company_name is required' });
+    }
+    if (company_name.length > 255) {
+      return res.status(400).json({ error: 'company_name too long (max 255)' });
+    }
+    if (tax_id && tax_id.length > 64) {
+      return res.status(400).json({ error: 'tax_id too long (max 64)' });
+    }
+
+    // ป้องกันซ้ำแบบง่าย ๆ (ชื่อ + เลขผู้เสียภาษีซ้ำ)
+    const [dups] = await db
+      .promise()
+      .query(
+        `SELECT id
+           FROM financialsubmission2024
+          WHERE LOWER(company_name)=LOWER(?)
+            AND COALESCE(tax_id,'') = COALESCE(?, '')
+          LIMIT 1`,
+        [company_name, tax_id]
+      );
+    if (dups.length) {
+      return res
+        .status(409)
+        .json({ error: 'Company already exists', company_id: dups[0].id });
+    }
+
+    // ✅ ใช้รูปแบบ INSERT ที่กระชับเทียบเท่าตัวอย่างที่ให้มา
+    //    (ตั้งค่า payment_status = 'ยังไม่ชำระ', คอลัมน์อื่นปล่อยค่าเริ่มต้น/NULL)
+    const [ins] = await db
+      .promise()
+      .query(
+        `INSERT INTO financialsubmission2024 (company_name, tax_id, payment_status)
+         VALUES (?,?,?)`,
+        [company_name, tax_id, DEFAULT_PAYMENT_STATUS]
+      );
+
+    // ส่งข้อมูลกลับ; map id -> company_id เพื่อให้เข้ากับ frontend เดิม
+    const [rows] = await db
+      .promise()
+      .query(
+        `SELECT id AS company_id, company_name, tax_id
+           FROM financialsubmission2024
+          WHERE id=?`,
+        [ins.insertId]
+      );
+
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    console.error('POST /assign/companies (financialsubmission2024) error:', err);
+    // เผื่อมี unique key ที่ฐานข้อมูลตั้งไว้เอง
+    if (err?.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Company already exists (unique constraint)' });
+    }
+    res.status(500).json({ error: 'Failed to create company' });
+  }
+});
 // GET /api/assign/companies?q=
 router.get('/companies', async (req, res) => {
     const q = String(req.query.q || '').trim();
@@ -81,7 +152,54 @@ router.delete('/companies/:company_id/tags/:tag', requireManager, async (req, re
         res.status(500).json({ error: 'Failed to remove tag' });
     }
 });
+router.delete('/companies/:company_id', requireManager, async (req, res) => {
+  const company_id = Number(req.params.company_id || 0);
+  if (!company_id) return res.status(400).json({ error: 'invalid company_id' });
 
+  let conn;
+  try {
+    conn = await db.promise().getConnection();
+    await conn.beginTransaction();
+
+    // ล็อกเรคคอร์ดบริษัทไว้ก่อน (ถ้าไม่มี → 404)
+    const [existRows] = await conn.query(
+      `SELECT id FROM financialsubmission2024 WHERE id=? FOR UPDATE`,
+      [company_id]
+    );
+    if (existRows.length === 0) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'Company not found' });
+    }
+
+    // ตรวจการอ้างอิงจาก assignments
+    const [[ref]] = await conn.query(
+      `SELECT COUNT(*) AS cnt FROM ts_assignments WHERE company_id=?`,
+      [company_id]
+    );
+    if (ref.cnt > 0) {
+      await conn.rollback();
+      return res.status(409).json({
+        error: 'Cannot delete: company is referenced by assignments',
+        references: ref.cnt,
+      });
+    }
+
+    // ลบแท็กก่อน (ถ้ามี)
+    await conn.query(`DELETE FROM ts_company_tags WHERE company_id=?`, [company_id]);
+
+    // ลบบริษัท
+    await conn.query(`DELETE FROM financialsubmission2024 WHERE id=?`, [company_id]);
+
+    await conn.commit();
+    res.json({ ok: true, company_id });
+  } catch (err) {
+    if (conn) try { await conn.rollback(); } catch {}
+    console.error('DELETE /assign/companies/:company_id error:', err);
+    res.status(500).json({ error: 'Failed to delete company' });
+  } finally {
+    if (conn) conn.release();
+  }
+});
 /* ========= Work Categories & Membership ========= */
 
 // GET /api/assign/categories

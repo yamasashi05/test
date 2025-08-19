@@ -1,15 +1,16 @@
 // src/pages/TimesheetDashboard.js
 // MyAssignmentsPage + Admin Dashboard (with auto-load users, highlights, drill-down)
-// ✅ ปรับปรุง: ทำให้เลือกสถานะได้อิสระ (ไม่มีเงื่อนไขฝั่ง UI)
-// ✅ ปรับปรุง: ช่อง "รายละเอียด" รองรับลิงก์เว็บ — แสดงเป็นลิงก์คลิกได้ + มีตัวอย่าง Preview
-// ✅ ใช้ react-select / react-select/async สำหรับ Company & User pickers
+// ✅ UI สมัยใหม่ (Bootstrap 5) + Card view สำหรับ Assignments อ่านง่าย
+// ✅ รายละเอียดรองรับลิงก์ (linkify) + Clamp/Expand สำหรับข้อความยาว
+// ✅ react-select / react-select/async สำหรับ Company & User pickers
+// ✅ Companies: เพิ่มปุ่ม "เพิ่มบริษัท" (Company name บังคับ, Tax ID ไม่บังคับ)
 
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import axios from "axios";
 import dayjs from "dayjs";
 import Swal from "sweetalert2";
 import "dayjs/locale/th";
-import "./MyTimesheetPage.css"; // ใช้สไตล์ร่วม (bootstrap อยู่แล้ว)
+import "./MyTimesheetPage.css"; // ใช้ bootstrap แล้ว (คงไว้ได้)
 import Sidebar from "../Components/Sidebar";
 import Select from "react-select";
 import AsyncSelect from "react-select/async";
@@ -58,7 +59,7 @@ const rsStyles = {
 };
 const companyToOption = (c) => ({
   value: c.company_id,
-  label: `${c.company_name}${c.tax_id ? ` (${c.tax_id})` : ""}`,
+  label: `${c.company_name}${c.tax_id ? `` : ""}`,
   company: c,
 });
 const userToOption = (u) => ({ value: u.username, label: u.username });
@@ -97,8 +98,7 @@ function Section({ title, children, right, accent = "#0d6efd" }) {
       <div
         className="card-header d-flex justify-content-between align-items-center"
         style={{
-          background:
-            "linear-gradient(90deg, rgba(13,110,253,0.12) 0%, rgba(13,110,253,0.06) 100%)",
+          background: "linear-gradient(90deg, rgba(13,110,253,0.12) 0%, rgba(13,110,253,0.06) 100%)",
           borderLeft: `6px solid ${accent}`,
         }}
       >
@@ -200,7 +200,7 @@ export default function TimesheetDashboard() {
   return (
     <div className="container py-4" style={{ maxWidth: 1240, marginTop: 80 }}>
       <Sidebar />
-      <header className="d-flex align-items-center justify-content-between mb-3">
+      <header className="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-2">
         <div>
           <h4 className="mb-0">
             Timesheet Admin & Assignments{" "}
@@ -337,6 +337,69 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
   const [formCompanyOpt, setFormCompanyOpt] = useState(null);
   const [formAssigneeOpt, setFormAssigneeOpt] = useState(null);
 
+  // ===== Helpers เฉพาะ Card View (inline-only, modern Bootstrap 5) =====
+  function TextEllipsis({ children, lines = 1, title, style }) {
+    const base = { overflow: "hidden", wordBreak: "break-word", overflowWrap: "anywhere" };
+    const multi =
+      lines > 1
+        ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines }
+        : { whiteSpace: "nowrap", textOverflow: "ellipsis" };
+    return (
+      <div title={title ?? (typeof children === "string" ? children : undefined)} style={{ ...base, ...multi, ...style }}>
+        {children}
+      </div>
+    );
+  }
+
+  function HtmlClamp({ html = "", lines = 3 }) {
+    const ref = React.useRef(null);
+    const [expanded, setExpanded] = React.useState(false);
+    const [clamped, setClamped] = React.useState(false);
+    React.useEffect(() => {
+      const el = ref.current;
+      if (!el) return;
+      const id = requestAnimationFrame(() => {
+        if (!expanded) setClamped(el.scrollHeight > el.clientHeight + 2);
+        else setClamped(false);
+      });
+      return () => cancelAnimationFrame(id);
+    }, [html, lines, expanded]);
+    const style = !expanded
+      ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines, overflow: "hidden", wordBreak: "break-word", overflowWrap: "anywhere" }
+      : { wordBreak: "break-word", overflowWrap: "anywhere" };
+    return (
+      <div>
+        <div ref={ref} className="small text-muted" style={style} dangerouslySetInnerHTML={{ __html: html }} />
+        <div className="mt-1 d-flex gap-2">
+          {clamped && !expanded && (
+            <button type="button" className="btn btn-link btn-sm p-0" onClick={() => setExpanded(true)}>
+              แสดงเพิ่มเติม
+            </button>
+          )}
+          {expanded && (
+            <button type="button" className="btn btn-link btn-sm p-0" onClick={() => setExpanded(false)}>
+              ย่อ
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const prioBadge = (p) =>
+    p === "urgent" ? "danger" : p === "high" ? "warning" : p === "low" ? "secondary" : "primary";
+
+  const statusBg = (s) =>
+    s === "done"
+      ? "rgba(25,135,84,.12)"
+      : s === "blocked"
+      ? "rgba(255,193,7,.15)"
+      : s === "ready_for_review"
+      ? "rgba(13,110,253,.12)"
+      : s === "cancelled"
+      ? "rgba(108,117,125,.12)"
+      : "rgba(13,110,253,.06)";
+
   // close suggestion when clicking outside
   useEffect(() => {
     function handleClick(e) {
@@ -358,12 +421,10 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
     })();
   }, []);
 
-  // async company options loader
+  // async company options loader (สำหรับ filter & form)
   const loadCompanyOptions = async (input) => {
     try {
-      const { data } = await api.get(`${ASSIGN_BASE}/companies`, {
-        params: { q: input || "" },
-      });
+      const { data } = await api.get(`${ASSIGN_BASE}/companies`, { params: { q: input || "" } });
       return (data || []).map(companyToOption);
     } catch {
       return [];
@@ -455,15 +516,10 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
     });
     setFormCompanyOpt(
       row.company_id
-        ? {
-            value: row.company_id,
-            label: `${row.company_name}${row.tax_id ? ` (${row.tax_id})` : ""}`,
-          }
+        ? { value: row.company_id, label: `${row.company_name}${row.tax_id ? ` (${row.tax_id})` : ""}` }
         : null
     );
-    setFormAssigneeOpt(
-      row.assignee_username ? { value: row.assignee_username, label: row.assignee_username } : null
-    );
+    setFormAssigneeOpt(row.assignee_username ? { value: row.assignee_username, label: row.assignee_username } : null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -485,7 +541,6 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
       await reload();
       Swal.fire("✓", "บันทึกงานเรียบร้อย", "success");
     } catch (e) {
-      // ถ้า backend มีข้อจำกัดเรื่องการเปลี่ยนสถานะ จะเห็นข้อความ error ตรงนี้
       Swal.fire("Oops", e?.response?.data?.error || "Save failed", "error");
     } finally {
       setFormBusy(false);
@@ -568,11 +623,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
           </div>
           <div className="col-md-2">
             <Field label="หมวดงาน">
-              <select
-                className="form-select"
-                value={pickCategory}
-                onChange={(e) => setPickCategory(e.target.value)}
-              >
+              <select className="form-select" value={pickCategory} onChange={(e) => setPickCategory(e.target.value)}>
                 <option value="">-- ทั้งหมด --</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -692,6 +743,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
               <div className="form-text">Preview:</div>
               <div
                 className="small border rounded p-2 bg-light"
+                style={{ maxHeight: 120, overflowY: "auto", fontSize: 13 }}
                 dangerouslySetInnerHTML={{ __html: linkifyHtml(form.description) }}
               />
             </Field>
@@ -821,73 +873,87 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
         </form>
       </Section>
 
+      {/* ===== Card View แทนตาราง ===== */}
       <Section title={`รายการ Assignments (${assignments.length})`} accent="#20c997">
-        <div className="table-responsive">
-          <table className="table table-sm align-middle">
-            <thead className="table-light">
-              <tr>
-                <th>บริษัท</th>
-                <th>เรื่อง</th>
-                <th>หมวด</th>
-                <th>ผู้รับ</th>
-                <th>รีวิว</th>
-                <th>prio</th>
-                <th>สถานะ</th>
-                <th>due</th>
-                <th style={{ width: 320 }} className="text-end">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {assignments.length === 0 && (
-                <tr>
-                  <td colSpan={9} className="text-center text-muted py-4">
-                    ไม่พบข้อมูล
-                  </td>
-                </tr>
-              )}
-              {assignments.map((r) => (
-                <tr key={r.id} className={isOverdue(r) ? "table-warning" : ""}>
-                  <td>
-                    <div className="fw-semibold">{r.company_name}</div>
-                    <div className="text-muted small">{r.tax_id}</div>
-                  </td>
-                  <td>
-                    <div className="fw-semibold">{r.title}</div>
-                    {/* ✅ แสดงรายละเอียดเป็นลิงก์ได้ */}
-                    <div
-                      className="small text-muted"
-                      dangerouslySetInnerHTML={{ __html: linkifyHtml(r.description || "") }}
-                    />
-                  </td>
-                  <td>
-                    <Pill>{catNameById(r.category_id)}</Pill>
-                  </td>
-                  <td>{r.assignee_username || "-"}</td>
-                  <td>{r.reviewer_username || "-"}</td>
-                  <td>
-                    <Pill
-                      variant={
-                        r.priority === "urgent"
-                          ? "danger"
-                          : r.priority === "high"
-                          ? "warning"
-                          : r.priority === "low"
-                          ? "light"
-                          : "primary"
-                      }
-                    >
-                      {r.priority}
-                    </Pill>
-                  </td>
-                  <td>
-                    <span className={`badge ${statusBadgeClass(r.status)}`}>{statusLabel(r.status)}</span>
-                  </td>
-                  <td className={isOverdue(r) ? "text-danger fw-semibold" : ""}>{fmtDate(r.due_date)}</td>
-                  <td className="text-end">
-                    <RowActions>
-                      {/* ✅ ปุ่มลัดสถานะ — แสดงครบเสมอ (อิสระ) */}
+        {assignments.length === 0 && <div className="text-center text-muted py-4">ไม่พบข้อมูล</div>}
+
+        <div className="row g-4">
+          {assignments.map((r) => {
+            const overdue = isOverdue(r);
+            return (
+              <div key={r.id} className="col-12 col-md-6 col-lg-4">
+                <div
+                  className="card h-100 shadow border-0"
+                  style={{
+                    background: statusBg(r.status),
+                    borderLeft: overdue ? "6px solid #dc3545" : "6px solid #20c997",
+                    borderRadius: 16,
+                    minHeight: 320,
+                    display: "flex",
+                    flexDirection: "column",
+                  }}
+                >
+                  {/* Header */}
+                  <div
+                    className="card-header bg-white border-0 pb-0"
+                    style={{
+                      background: "transparent",
+                      borderTopLeftRadius: 16,
+                      borderTopRightRadius: 16,
+                      paddingBottom: 8,
+                    }}
+                  >
+                    <div className="d-flex justify-content-between align-items-start">
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <TextEllipsis lines={2} style={{ fontWeight: 700, fontSize: 18, color: "#212529" }}>
+                          {r.title}
+                        </TextEllipsis>
+                        <div className="text-muted small">
+                          <TextEllipsis lines={1} title={r.company_name}>
+                            {r.company_name}
+                          </TextEllipsis>
+                          {r.tax_id && <span className="ms-1">({r.tax_id})</span>}
+                        </div>
+                      </div>
+                      <span className={`badge text-bg-${prioBadge(r.priority)} ms-2`} style={{ fontSize: 13 }}>
+                        {r.priority}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Body */}
+                  <div className="card-body pt-2" style={{ flex: 1, minHeight: 120 }}>
+                    {r.description && (
+                      <HtmlClamp html={linkifyHtml(r.description)} lines={4} />
+                    )}
+
+                    <div className="d-flex flex-wrap gap-2 mt-2">
+                      <span className="badge text-bg-light">
+                        หมวด: <strong className="ms-1">{catNameById(r.category_id)}</strong>
+                      </span>
+                      <span className="badge text-bg-light">
+                        ผู้รับ: <strong className="ms-1">{r.assignee_username || "-"}</strong>
+                      </span>
+                      <span className="badge text-bg-light">
+                        รีวิว: <strong className="ms-1">{r.reviewer_username || "-"}</strong>
+                      </span>
+                      <span className={`badge ${statusBadgeClass(r.status)}`}>{statusLabel(r.status)}</span>
+                      <span className={`badge ${overdue ? "text-bg-danger" : "text-bg-secondary"}`} title={r.due_date || ""}>
+                        {overdue ? "เกินกำหนด" : "กำหนด"}: {fmtDate(r.due_date)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Footer: Actions */}
+                  <div
+                    className="card-footer bg-white border-0 pt-0"
+                    style={{
+                      borderBottomLeftRadius: 16,
+                      borderBottomRightRadius: 16,
+                      paddingTop: 8,
+                    }}
+                  >
+                    <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center">
                       <div className="btn-group">
                         <button
                           className="btn btn-sm btn-outline-secondary"
@@ -918,26 +984,36 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                           ✓
                         </button>
                       </div>
-                      <button className="btn btn-sm btn-outline-primary" onClick={() => fillForEdit(r)}>
-                        แก้ไข
-                      </button>
-                      <button className="btn btn-sm btn-outline-danger" onClick={() => doDelete(r)}>
-                        ลบ
-                      </button>
-                    </RowActions>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+
+                      <div className="d-flex gap-2">
+                        <button className="btn btn-sm btn-outline-primary" onClick={() => fillForEdit(r)}>
+                          แก้ไข
+                        </button>
+                        <button className="btn btn-sm btn-outline-danger" onClick={() => doDelete(r)}>
+                          ลบ
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
+        {assignments.length > 10 && (
+          <div className="text-center mt-3">
+            <span className="badge text-bg-light px-3 py-2" style={{ fontSize: 15 }}>
+              แสดง {assignments.length} รายการ — ใช้ตัวกรองเพื่อค้นหา/จำกัดผลลัพธ์
+            </span>
+          </div>
+        )}
       </Section>
     </>
   );
 }
 
 /* =========================================
-   COMPANIES + TAGS
+   COMPANIES + TAGS (+ Add Company Modal)
 ========================================= */
 function CompaniesPane() {
   const [q, setQ] = useState("");
@@ -946,6 +1022,23 @@ function CompaniesPane() {
   const [tags, setTags] = useState([]);
   const [newTag, setNewTag] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Busy state สำหรับการลบรายแถว
+  const [delBusyId, setDelBusyId] = useState(null);
+
+  // Modal: Add Company
+  const [showAdd, setShowAdd] = useState(false);
+  const [addBusy, setAddBusy] = useState(false);
+  const [addForm, setAddForm] = useState({
+    company_name: "",
+    tax_id: "",
+  });
+
+  const openAdd = () => setShowAdd(true);
+  const closeAdd = () => {
+    setShowAdd(false);
+    setAddForm({ company_name: "", tax_id: "" });
+  };
 
   const search = async () => {
     try {
@@ -990,50 +1083,141 @@ function CompaniesPane() {
     }
   };
 
+  // ✅ เพิ่มบริษัทใหม่ (Company name บังคับ, Tax ID ไม่บังคับ)
+  const doAddCompany = async (e) => {
+    e?.preventDefault?.();
+    if (!addForm.company_name.trim()) {
+      Swal.fire("Oops", "กรอกชื่อบริษัท", "warning");
+      return;
+    }
+    try {
+      setAddBusy(true);
+      await api.post(`/assign/companies`, {
+        company_name: addForm.company_name.trim(),
+        ...(addForm.tax_id.trim() ? { tax_id: addForm.tax_id.trim() } : {}),
+      });
+      Swal.fire("✓", "เพิ่มบริษัทเรียบร้อย", "success");
+      closeAdd();
+      // โหลดใหม่เพื่อเห็นรายการล่าสุด
+      await search();
+    } catch (e) {
+      Swal.fire("Oops", e?.response?.data?.error || "Add company failed", "error");
+    } finally {
+      setAddBusy(false);
+    }
+  };
+
+  // 🗑️ ลบบริษัท (เรียก DELETE /assign/companies/:company_id)
+  const doDeleteCompany = async (company) => {
+    const c = await Swal.fire({
+      title: "ลบบริษัทนี้?",
+      html: `<div class="text-start">
+               <div class="fw-semibold">${company.company_name}</div>
+               <div class="text-muted small">Tax ID: ${company.tax_id || "-"}</div>
+             </div>`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "ลบ",
+      cancelButtonText: "ยกเลิก",
+      confirmButtonColor: "#dc3545",
+    });
+    if (!c.isConfirmed) return;
+
+    try {
+      setDelBusyId(company.company_id);
+      await api.delete(`/assign/companies/${company.company_id}`);
+      // เอาออกจาก state
+      setCompanies((prev) => prev.filter((x) => x.company_id !== company.company_id));
+      if (sel?.company_id === company.company_id) {
+        setSel(null);
+        setTags([]);
+      }
+      Swal.fire("✓", "ลบบริษัทเรียบร้อย", "success");
+    } catch (e) {
+      const status = e?.response?.status;
+      const msg =
+        e?.response?.data?.error ||
+        (status === 409
+          ? "ไม่สามารถลบได้: บริษัทถูกอ้างอิงในงาน (assignments)"
+          : "Delete company failed");
+      Swal.fire("Oops", msg, "error");
+    } finally {
+      setDelBusyId(null);
+    }
+  };
+
   return (
     <>
-      <Section title="ค้นหาบริษัท" accent="#fd7e14" right={null}>
+      <Section
+        title="ค้นหาบริษัท"
+        accent="#fd7e14"
+        right={
+          <button className="btn btn-sm btn-dark" onClick={openAdd}>
+            + เพิ่มบริษัท
+          </button>
+        }
+      >
         <div className="row g-2">
-          <div className="col-md-6">
+          <div className="col-md-7">
             <div className="input-group">
               <input
                 className="form-control"
                 placeholder="ชื่อหรือเลขผู้เสียภาษี"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && search()}
               />
-              <button className="btn btn-dark" onClick={search}>
+              <button className="btn btn-outline-dark" onClick={search}>
                 ค้นหา {loading && <SpinnerInline />}
               </button>
             </div>
           </div>
         </div>
+
         <div className="table-responsive mt-3">
           <table className="table table-sm align-middle">
             <thead className="table-light">
               <tr>
                 <th>บริษัท</th>
                 <th>Tax ID</th>
-                <th style={{ width: 140 }} className="text-end">
-                  เลือก
+                <th style={{ width: 260 }} className="text-end">
+                  Actions
                 </th>
               </tr>
             </thead>
             <tbody>
               {companies.map((c) => (
                 <tr key={c.company_id}>
-                  <td>{c.company_name}</td>
-                  <td>{c.tax_id}</td>
+                  <td className="fw-semibold">{c.company_name}</td>
+                  <td>{c.tax_id || "-"}</td>
                   <td className="text-end">
-                    <button
-                      className="btn btn-sm btn-outline-secondary"
-                      onClick={() => {
-                        setSel(c);
-                        loadTags(c.company_id);
-                      }}
-                    >
-                      จัดการแท็ก
-                    </button>
+                    <div className="btn-group">
+                      <button
+                        className="btn btn-sm btn-outline-secondary"
+                        onClick={() => {
+                          setSel(c);
+                          loadTags(c.company_id);
+                        }}
+                        disabled={delBusyId === c.company_id}
+                      >
+                        จัดการแท็ก
+                      </button>
+                      <button
+                        className="btn btn-sm btn-outline-danger"
+                        onClick={() => doDeleteCompany(c)}
+                        disabled={delBusyId === c.company_id}
+                        title="ลบบริษัทนี้"
+                      >
+                        {delBusyId === c.company_id ? (
+                          <>
+                            กำลังลบ…
+                            <SpinnerInline />
+                          </>
+                        ) : (
+                          "ลบ"
+                        )}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -1050,12 +1234,35 @@ function CompaniesPane() {
       </Section>
 
       {sel && (
-        <Section title={`แท็กของบริษัท: ${sel.company_name} (${sel.tax_id})`} accent="#198754">
+        <Section
+          title={`แท็กของบริษัท: ${sel.company_name} (${sel.tax_id || "-"})`}
+          accent="#198754"
+          right={
+            <button
+              className="btn btn-sm btn-outline-danger"
+              onClick={() => doDeleteCompany(sel)}
+              disabled={delBusyId === sel.company_id}
+              title="ลบบริษัทนี้"
+            >
+              {delBusyId === sel.company_id ? (
+                <>
+                  กำลังลบ…
+                  <SpinnerInline />
+                </>
+              ) : (
+                "ลบบริษัทนี้"
+              )}
+            </button>
+          }
+        >
           <div className="mb-2">
             {tags.map((t) => (
               <span key={t} className="badge text-bg-light me-2">
                 {t}{" "}
-                <button className="btn btn-sm btn-link text-danger p-0 ms-1" onClick={() => delTag(t)}>
+                <button
+                  className="btn btn-sm btn-link text-danger p-0 ms-1"
+                  onClick={() => delTag(t)}
+                >
                   ลบ
                 </button>
               </span>
@@ -1075,9 +1282,74 @@ function CompaniesPane() {
           </div>
         </Section>
       )}
+
+      {/* ===== Modal: Add Company (Bootstrap 5) ===== */}
+      {showAdd && (
+        <div
+          className="modal d-block"
+          tabIndex="-1"
+          onClick={closeAdd}
+          style={{ backgroundColor: "rgba(0,0,0,0.35)" }}
+        >
+          <div
+            className="modal-dialog modal-dialog-centered"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-content">
+              <div className="modal-header">
+                <h5 className="modal-title">เพิ่มบริษัทใหม่</h5>
+                <button type="button" className="btn-close" onClick={closeAdd} />
+              </div>
+              <form onSubmit={doAddCompany}>
+                <div className="modal-body">
+                  <div className="mb-3">
+                    <label className="form-label">
+                      ชื่อบริษัท <span className="text-danger">*</span>
+                    </label>
+                    <input
+                      className="form-control"
+                      value={addForm.company_name}
+                      onChange={(e) =>
+                        setAddForm((f) => ({ ...f, company_name: e.target.value }))
+                      }
+                      placeholder="เช่น เนส คอร์ปอเรชั่น (ประเทศไทย) จำกัด"
+                      required
+                    />
+                    <div className="form-text">* จำเป็นต้องกรอก</div>
+                  </div>
+                  <div className="mb-2">
+                    <label className="form-label">Tax ID (ไม่บังคับ)</label>
+                    <input
+                      className="form-control"
+                      value={addForm.tax_id}
+                      onChange={(e) =>
+                        setAddForm((f) => ({ ...f, tax_id: e.target.value }))
+                      }
+                      placeholder="เช่น 0105559999999"
+                    />
+                  </div>
+                </div>
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    onClick={closeAdd}
+                  >
+                    ยกเลิก
+                  </button>
+                  <button type="submit" className="btn btn-dark" disabled={addBusy}>
+                    บันทึก {addBusy && <SpinnerInline />}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
+
 
 /* =========================================
    CATEGORIES + MEMBERS
@@ -1170,38 +1442,22 @@ function CategoriesPane({ users = [], usersBusy = false }) {
         <form className="row g-2" onSubmit={save}>
           <div className="col-md-2">
             <Field label="Code">
-              <input
-                className="form-control"
-                value={form.code}
-                onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
-              />
+              <input className="form-control" value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))} />
             </Field>
           </div>
           <div className="col-md-4">
             <Field label="ชื่อ (TH)">
-              <input
-                className="form-control"
-                value={form.name_th}
-                onChange={(e) => setForm((f) => ({ ...f, name_th: e.target.value }))}
-              />
+              <input className="form-control" value={form.name_th} onChange={(e) => setForm((f) => ({ ...f, name_th: e.target.value }))} />
             </Field>
           </div>
           <div className="col-md-4">
             <Field label="Name (EN)">
-              <input
-                className="form-control"
-                value={form.name_en}
-                onChange={(e) => setForm((f) => ({ ...f, name_en: e.target.value }))}
-              />
+              <input className="form-control" value={form.name_en} onChange={(e) => setForm((f) => ({ ...f, name_en: e.target.value }))} />
             </Field>
           </div>
           <div className="col-md-2">
             <Field label="Active">
-              <select
-                className="form-select"
-                value={form.is_active}
-                onChange={(e) => setForm((f) => ({ ...f, is_active: Number(e.target.value) }))}
-              >
+              <select className="form-select" value={form.is_active} onChange={(e) => setForm((f) => ({ ...f, is_active: Number(e.target.value) }))}>
                 <option value={1}>Active</option>
                 <option value={0}>Inactive</option>
               </select>
@@ -1236,13 +1492,7 @@ function CategoriesPane({ users = [], usersBusy = false }) {
                   <td className="fw-semibold">{r.code}</td>
                   <td>{r.name_th}</td>
                   <td>{r.name_en || "-"}</td>
-                  <td>
-                    {r.is_active ? (
-                      <span className="badge text-bg-success">Yes</span>
-                    ) : (
-                      <span className="badge text-bg-secondary">No</span>
-                    )}
-                  </td>
+                  <td>{r.is_active ? <span className="badge text-bg-success">Yes</span> : <span className="badge text-bg-secondary">No</span>}</td>
                   <td className="text-end">
                     <RowActions>
                       <button className="btn btn-sm btn-outline-primary" onClick={() => edit(r)}>
@@ -1289,11 +1539,7 @@ function CategoriesPane({ users = [], usersBusy = false }) {
             </div>
             <div className="col-md-3">
               <Field label="บทบาท">
-                <select
-                  className="form-select"
-                  value={newMem.role}
-                  onChange={(e) => setNewMem((m) => ({ ...m, role: e.target.value }))}
-                >
+                <select className="form-select" value={newMem.role} onChange={(e) => setNewMem((m) => ({ ...m, role: e.target.value }))}>
                   <option value="member">member</option>
                   <option value="lead">lead</option>
                 </select>
@@ -1412,7 +1658,7 @@ function ReportsPane({ users = [], usersBusy = false }) {
       const { data } = await api.get(`${ADMIN_BASE}/summary/monthly`, {
         params: { date_from: df, date_to: dt, username: username || undefined },
       });
-      setMonthly(data?.rows || []); 
+      setMonthly(data?.rows || []);
     } catch (e) {
       Swal.fire("Oops", e?.response?.data?.error || "Load monthly fail", "error");
     } finally {
@@ -1461,8 +1707,7 @@ function ReportsPane({ users = [], usersBusy = false }) {
     setEntries([]);
   };
 
-  const rangeColCount =
-    (group !== "day" ? 1 : 0) + (group !== "user" ? 1 : 0) + 1 + (wantNet ? 1 : 0);
+  const rangeColCount = (group !== "day" ? 1 : 0) + (group !== "user" ? 1 : 0) + 1 + (wantNet ? 1 : 0);
 
   return (
     <>
@@ -1762,9 +2007,7 @@ function ReportsPane({ users = [], usersBusy = false }) {
                             <td>{e.duration_minutes ?? "-"}</td>
                             <td>{e.activity_code || "-"}</td>
                             <td>
-                              <div
-                                dangerouslySetInnerHTML={{ __html: linkifyHtml(e.description || "-") }}
-                              />
+                              <div dangerouslySetInnerHTML={{ __html: linkifyHtml(e.description || "-") }} />
                             </td>
                           </tr>
                         ))}
@@ -2130,7 +2373,7 @@ function ExportPane({ users = [], usersBusy = false }) {
         </div>
       </div>
       <div className="text-muted small mt-2">
-        * ไฟล์จะประกอบด้วยชีต Entries และ Daily Summary ตาม API<code> /export/excel</code>
+        * ไฟล์จะประกอบด้วยชีต Entries และ Daily Summary ตาม API <code>/export/excel</code>
       </div>
     </Section>
   );
