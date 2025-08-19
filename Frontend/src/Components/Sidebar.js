@@ -5,6 +5,7 @@ import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
 import {
   BsFileEarmarkText,
+  BsFileEarmarkBarGraph,
   BsPersonCircle,
   BsBell,
   BsBoxArrowRight,
@@ -33,6 +34,7 @@ const lang = {
     logoutButton: "ใช่, ออกจากระบบ",
     cancelButton: "ยกเลิก",
     menuItems: [
+      { icon: <BsFileText />, label: "รายงาน", path: "/my-timesheet" },
       { icon: <FaWpforms />, label: "ภาษีรายเดือน", path: "/dashboardformonth" },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
       { icon: <BsPersonCircle />, label: "ผู้ใช้งาน", path: "/users" },
@@ -40,8 +42,7 @@ const lang = {
       { icon: <BsShieldLock />, label: "การอนุญาตบทบาท", path: "/adminpage" },
       { icon: <BsClipboardData />, label: "คืนดีกัน", path: "/reconcile" },
       { icon: <BsBarChart />, label: "รายงานแดชบอร์ด", path: "/timesheet-dashboard" },
-      { icon: <BsFileText />, label: "รายงาน", path: "/my-timesheet" },
-      { icon: <BsClipboardData />, label: "การเงิน", path: "/teams/dashboardt" },
+      { icon: <BsFileEarmarkBarGraph />, label: "การเงิน", path: "/teams/dashboardt" },
       { icon: <BsBoxArrowRight />, label: "ออกจากระบบ" },
     ]
   },
@@ -55,6 +56,7 @@ const lang = {
     logoutButton: "Yes, Log out",
     cancelButton: "Cancel",
     menuItems: [
+      { icon: <BsFileText />, label: "Report", path: "/my-timesheet" },
       { icon: <FaWpforms/>, label: "TaxMonthly", path: "/dashboardformonth" },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
       { icon: <BsPersonCircle />, label: "Users", path: "/users" },
@@ -62,8 +64,7 @@ const lang = {
       { icon: <BsShieldLock />, label: "Role Permission", path: "/adminpage" },
       { icon: <BsClipboardData />, label: "Reconcile", path: "/reconcile" },
       { icon: <BsBarChart />, label: "Report-Dashboard", path: "/timesheet-dashboard" },
-      { icon: <BsFileText />, label: "Report", path: "/my-timesheet" },
-      { icon: <BsClipboardData />, label: "Finance", path: "/teams/dashboardt" },
+      { icon: <BsFileEarmarkBarGraph/>, label: "Finance", path: "/teams/dashboardt" },
       { icon: <BsBoxArrowRight />, label: "Log out" },
     ]
   }
