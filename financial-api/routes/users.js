@@ -52,5 +52,33 @@ router.delete('/:id', verifyToken, async (req, res) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 });
+// ✅ PUT /api/users/:id/username — เปลี่ยน username
+router.put('/:id/username', verifyToken, async (req, res) => {
+  const { username } = req.body;
+  const { id } = req.params;
+
+  if (!username || username.trim() === '') {
+    return res.status(400).json({ error: 'Invalid username' });
+  }
+
+  try {
+    const [existing] = await db.promise().query(
+      'SELECT * FROM users WHERE username = ? AND id != ?',
+      [username, id]
+    );
+    if (existing.length > 0) {
+      return res.status(409).json({ error: 'Username already exists' });
+    }
+
+    await db.promise().query(
+      'UPDATE users SET username = ? WHERE id = ?',
+      [username, id]
+    );
+    res.json({ message: 'Username updated successfully' });
+  } catch (err) {
+    console.error('Error updating username:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
 
 module.exports = router;
