@@ -151,7 +151,7 @@ const customersRoutes = require('./routes/customers');
 const dashboardsme = require('./routes/dashboardsme');
 const timesheetRoutes = require('./routes/timesheet');
 
-
+app.use('/api/assign', require('./routes/assignments'));
 app.use('/api/ts/admin', require('./routes/timesheet_admin'));
 app.use('/api', timesheetRoutes);
 app.use('/api/dashboardsme', dashboardsme);

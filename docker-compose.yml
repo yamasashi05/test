@@ -3,6 +3,7 @@ services:
     image: mysql:5.7
     restart: always
     environment:
+      TZ: Asia/Bangkok                 # ✅ ให้ OS ในคอนเทนเนอร์เป็น +07:00
       MYSQL_ROOT_PASSWORD: 2314
       MYSQL_DATABASE: officedatabase
       MYSQL_USER: admin
@@ -11,6 +12,7 @@ services:
       - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
+      - ./mysql/conf.d/my.cnf:/etc/mysql/conf.d/my.cnf:ro  # ✅ ใส่ default-time-zone ที่นี่
 
   phpmyadmin:
     image: phpmyadmin/phpmyadmin
@@ -18,6 +20,7 @@ services:
     ports:
       - "8080:80"
     environment:
+      TZ: Asia/Bangkok                 # ✅ เวลาในหน้า phpMyAdmin จะตรง
       PMA_HOST: mysql
       MYSQL_ROOT_PASSWORD: 2314
 
@@ -27,10 +30,12 @@ services:
       - "3000:3000"
     env_file:
       - ./financial-api/.env
+    environment:
+      TZ: Asia/Bangkok                 # ✅ new Date() ใน Node อิงเวลาไทย
     volumes:
-      - ./financial-api:/app          # ✅ bind mount code
-      - /app/node_modules             # ✅ ซ่อน node_modules ของ host
-    command: npm run dev              # ✅ ใช้ nodemon แบบ hot reload
+      - ./financial-api:/app
+      - /app/node_modules
+    command: npm run dev
     depends_on:
       - mysql
 
