@@ -161,7 +161,7 @@ export default function AuthForm({ onAuthSuccess }) {
           background: '#fff'
         });
         onAuthSuccess?.(res.data.user);
-        navigate('/dashboardformonth');
+        navigate('/my-timesheet');
       }
     } catch (err) {
       Swal.close();

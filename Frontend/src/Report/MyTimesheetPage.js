@@ -1,8 +1,8 @@
 // src/pages/MyTimesheetPage.jsx
-// Revamped: Inline Edit + Continue + Break Intervals + Assignments Picker + Styling + Assignment Detail Modal
+// Unified Start/Manual Card + Inline Edit + Continue + Break Intervals
+// + Assignments Picker + Styling + Assignment Detail Modal
 // + Start sets assignment to in_progress
-// + In entries list: Submit for review -> stop timer immediately then set assignment to ready_for_review
-// + Linkify: descriptions & modal now render clickable links
+// + Submit for review (entry/assignment) + Linkify
 
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import "./MyTimesheetPage.css";
@@ -71,8 +71,7 @@ const STR = {
     confirmYes: "ใช่, ลบเลย",
     confirmCancel: "ยกเลิก",
     confirmStopAllTitle: (n) => `หยุดงานทั้งหมด ${n} รายการ?`,
-    confirmStopAllText:
-      "ระบบจะปิดเวลาของงานที่กำลังจับเวลาทั้งหมด ณ ตอนนี้",
+    confirmStopAllText: "ระบบจะปิดเวลาของงานที่กำลังจับเวลาทั้งหมด ณ ตอนนี้",
     startPromptTitle: "เริ่มทำอะไร (ToDo)?",
     startPromptPlaceholder: "พิมพ์สิ่งที่ทำ…",
     startPromptConfirm: "เริ่มจับเวลา",
@@ -97,7 +96,6 @@ const STR = {
     search: "ค้นหา…",
     source: "แหล่งที่มา",
     now: "ตอนนี้",
-    // new
     assignments: "งานที่มอบหมายให้ฉัน",
     assignment: "มอบหมาย",
     pickAssignment: "เชื่อมกับงานที่มอบหมาย",
@@ -114,12 +112,14 @@ const STR = {
     assignee: "ผู้รับงาน",
     created: "สร้างเมื่อ",
     updated: "อัปเดตเมื่อ",
-    // review flow
     submitForReview: "ส่งตรวจ",
     submittedForReview: "ส่งงานให้ผู้รีวิวแล้ว",
-    // finish (removed UI, keep string harmless)
     finish: "เสร็จสิ้น",
     finishedOk: "ทำเครื่องหมายเสร็จสิ้นแล้ว",
+    // New: mode switch
+    modeTimer: "จับเวลา",
+    modeManual: "กรอกเวลาเอง",
+    quickStart: "เริ่มทันที",
   },
   en: {
     pageTitle: "Daily Report (My Page)",
@@ -160,8 +160,7 @@ const STR = {
     confirmYes: "Yes, delete it",
     confirmCancel: "Cancel",
     confirmStopAllTitle: (n) => `Stop all ${n} running tasks?`,
-    confirmStopAllText:
-      "All running entries will be closed at the current time.",
+    confirmStopAllText: "All running entries will be closed at the current time.",
     startPromptTitle: "What are you starting?",
     startPromptPlaceholder: "Type a description...",
     startPromptConfirm: "Start",
@@ -186,7 +185,6 @@ const STR = {
     search: "Search…",
     source: "Source",
     now: "Now",
-    // new
     assignments: "My Assignments",
     assignment: "Assignment",
     pickAssignment: "Link to assignment",
@@ -203,25 +201,27 @@ const STR = {
     assignee: "Assignee",
     created: "Created",
     updated: "Updated",
-    // review flow
     submitForReview: "Submit for review",
     submittedForReview: "Submitted for review",
-    // finish (removed UI)
     finish: "Complete",
     finishedOk: "Marked as complete",
+    // New: mode switch
+    modeTimer: "Timer",
+    modeManual: "Manual",
+    quickStart: "Quick start",
   },
 };
 
 const today = () => dayjs().format("YYYY-MM-DD");
-const toISO = (d) => dayjs(d).format("YYYY-MM-DDTHH:mm:ss"); // for local storage
-const toSQL = (d) => dayjs(d).format("YYYY-MM-DD HH:mm:ss"); // for DB payload
+const toISO = (d) => dayjs(d).format("YYYY-MM-DDTHH:mm:ss");
+const toSQL = (d) => dayjs(d).format("YYYY-MM-DD HH:mm:ss");
 const fmt = (mins, lang) => {
   const m = Math.max(0, Math.round(mins || 0));
   const text = lang === "th" ? "ชม." : "hrs";
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} ${text}`;
 };
 
-// ===== Linkify: turn plain URLs into <a> =====
+// ===== Linkify =====
 function linkify(text) {
   if (!text) return null;
   const parts = [];
@@ -244,7 +244,7 @@ function linkify(text) {
   return parts;
 }
 
-// ===== FIXED: merge intervals (net minutes across entries; ignore breaks) =====
+// ===== Net merged intervals =====
 function mergedMinutes(entries, isToday) {
   if (!Array.isArray(entries) || entries.length === 0) return 0;
 
@@ -280,8 +280,8 @@ function mergedMinutes(entries, isToday) {
   return Math.round(totalMs / 60000);
 }
 
-// ===== Break helpers (local ongoing pause + backend break_minutes) =====
-const bkKey = (id) => `ts_break_${id}`; // store ISO start time of current break
+// ===== Break helpers =====
+const bkKey = (id) => `ts_break_${id}`;
 const getPausedISO = (id) => localStorage.getItem(bkKey(id));
 const setPausedISO = (id, iso) => localStorage.setItem(bkKey(id), iso);
 const clearPausedISO = (id) => localStorage.removeItem(bkKey(id));
@@ -293,7 +293,7 @@ const pausedDeltaMinutes = (id) => {
   return Math.max(0, d.diff(s, "minute"));
 };
 
-// local checklist storage
+// local checklist
 const ckKey = (id) => `ts_ck_${id}`;
 const loadCK = (id) => {
   try {
@@ -312,11 +312,19 @@ export default function MyTimesheetPage() {
   const [entries, setEntries] = useState([]);
   const [summary, setSummary] = useState({ total_minutes: 0, total_hours: 0 });
   const [error, setError] = useState("");
+
+  // unified card: mode 'timer' | 'manual'
+  const [mode, setMode] = useState("timer");
+
+  // form states
   const [manual, setManual] = useState({
     description: "",
     startHHmm: "",
     endHHmm: "",
   });
+  const [startDesc, setStartDesc] = useState("");
+  const [startAssignId, setStartAssignId] = useState("");
+
   const [note, setNote] = useState("");
   const [q, setQ] = useState("");
 
@@ -335,13 +343,11 @@ export default function MyTimesheetPage() {
     resumeIds: {},
     pauseIds: {},
     continueIds: {},
-    submitIds: {}, // for submit-for-review per entry
+    submitIds: {},
   });
 
   // assignment picker state
   const [myAssigns, setMyAssigns] = useState([]);
-  const [startDesc, setStartDesc] = useState("");
-  const [startAssignId, setStartAssignId] = useState("");
   const [startLoading, setStartLoading] = useState(false);
 
   // assignment detail modal state
@@ -359,13 +365,12 @@ export default function MyTimesheetPage() {
     try {
       const { data } = await api.get(`/assign/assignments/${assignId}`);
       setModalAssign(data || null);
-    } catch (e) {
+    } catch {
       setModalAssign(null);
     } finally {
       setModalLoading(false);
     }
   };
-
   const closeAssignmentModal = () => {
     setShowAssignModal(false);
     setModalAssignId(null);
@@ -403,7 +408,7 @@ export default function MyTimesheetPage() {
     boot();
   }, []);
 
-  // ===== LOAD: My Assignments (with fallback)
+  // ===== LOAD: My Assignments
   const loadMyAssignments = useCallback(async () => {
     if (!me?.username) return;
     setStartLoading(true);
@@ -428,7 +433,7 @@ export default function MyTimesheetPage() {
         }
       }
 
-      const keep = new Set(["open", "in_progress", "blocked"]); // not include ready_for_review
+      const keep = new Set(["open", "in_progress", "blocked"]);
       const prioRank = { urgent: 4, high: 3, normal: 2, low: 1 };
       const statRank = {
         open: 1,
@@ -446,15 +451,12 @@ export default function MyTimesheetPage() {
         const sa = statRank[a.status] ?? 99;
         const sb = statRank[b.status] ?? 99;
         if (sa !== sb) return sa - sb;
-
         const pa = prioRank[a.priority] ?? 0;
         const pb = prioRank[b.priority] ?? 0;
         if (pa !== pb) return pb - pa;
-
         const ad = a.due_date ? dayjs(a.due_date).valueOf() : Infinity;
         const bd = b.due_date ? dayjs(b.due_date).valueOf() : Infinity;
         if (ad !== bd) return ad - bd;
-
         const au = a.updated_at ? dayjs(a.updated_at).valueOf() : 0;
         const bu = b.updated_at ? dayjs(b.updated_at).valueOf() : 0;
         return bu - au;
@@ -466,7 +468,7 @@ export default function MyTimesheetPage() {
     }
   }, [me]);
 
-  // โหลดข้อมูลของวัน (workDate)
+  // โหลดข้อมูลของวัน
   const loadAll = useCallback(
     async (date) => {
       setLoading(true);
@@ -509,13 +511,13 @@ export default function MyTimesheetPage() {
     return () => clearInterval(id);
   }, [runningList.length]);
 
-  // เวลาสดของแถว (หักช่วงพักที่กำลังวิ่งอยู่ด้วย)
+  // เวลาสดของแถว
   const liveMinutes = useCallback((e) => {
     if (!e) return 0;
     const start = dayjs(e.start_time);
-    const end = e.end_time ? dayjs(e.end_time) : dayjs(); // now
+    const end = e.end_time ? dayjs(e.end_time) : dayjs();
     const recordedBreak = e.break_minutes || 0;
-    const pendingBreak = pausedDeltaMinutes(e.id); // ถ้ากำลังพักอยู่
+    const pendingBreak = pausedDeltaMinutes(e.id);
     return Math.max(0, end.diff(start, "minute") - recordedBreak - pendingBreak);
   }, []);
 
@@ -527,13 +529,13 @@ export default function MyTimesheetPage() {
     return entries.reduce((s, e) => s + (e.duration_minutes || 0), 0);
   }, [entries, tick, workDate, liveMinutes]);
 
-  // เวลาสุทธิ (net merged intervals)
+  // เวลาสุทธิ
   const netMinutes = useMemo(
     () => mergedMinutes(entries, workDate === today()),
     [entries, tick, workDate]
   );
 
-  // small goal/progress indicator (8h default)
+  // progress (8h)
   const workGoalMinutes = 8 * 60;
   const progressPercent = Math.min(
     100,
@@ -542,14 +544,14 @@ export default function MyTimesheetPage() {
 
   // ====== Actions ======
 
-  // Start (race-proof)
+  // Start
   const handleStartFromBar = async (opts = {}) => {
     const chosenAssignId = opts.assignId ?? startAssignId;
     let desc = (opts.desc ?? startDesc).trim();
 
     const payload = {
       date: workDate,
-      start_time: toSQL(new Date()), // format for DB
+      start_time: toSQL(new Date()),
       source: "timer",
     };
 
@@ -571,7 +573,7 @@ export default function MyTimesheetPage() {
       setBusy((b) => ({ ...b, start: true }));
       await api.post("/ts/entries", payload);
 
-      // ถ้ามี assignment ให้เปลี่ยนสถานะเป็น in_progress
+      // set assignment -> in_progress
       if (payload.assignment_id) {
         try {
           await api.patch(`/assign/assignments/${payload.assignment_id}`, {
@@ -748,7 +750,7 @@ export default function MyTimesheetPage() {
     }
   };
 
-  // Continue (สร้าง entry ใหม่เวลาปัจจุบัน)
+  // Continue
   const handleContinue = async (entry) => {
     try {
       setBusy((b) => ({
@@ -777,7 +779,7 @@ export default function MyTimesheetPage() {
 
   // Pause / Resume
   const handlePause = async (entry) => {
-    if (getPausedISO(entry.id)) return; // already paused
+    if (getPausedISO(entry.id)) return;
     setBusy((b) => ({
       ...b,
       pauseIds: { ...b.pauseIds, [entry.id]: true },
@@ -793,10 +795,9 @@ export default function MyTimesheetPage() {
       });
     }
   };
-
   const handleResume = async (entry) => {
     const iso = getPausedISO(entry.id);
-    if (!iso) return; // not paused
+    if (!iso) return;
     const addMin = Math.max(0, dayjs().diff(dayjs(iso), "minute"));
     setBusy((b) => ({
       ...b,
@@ -809,11 +810,7 @@ export default function MyTimesheetPage() {
       clearPausedISO(entry.id);
       await loadAll(workDate);
     } catch (e) {
-      Swal.fire(
-        "Oops",
-        e?.response?.data?.error || STR[lang].breakUpdateFail,
-        "error"
-      );
+      Swal.fire("Oops", e?.response?.data?.error || STR[lang].breakUpdateFail, "error");
     } finally {
       setBusy((b) => {
         const next = { ...b.resumeIds };
@@ -824,8 +821,6 @@ export default function MyTimesheetPage() {
   };
 
   // ===== Review flow =====
-
-  // 1) Submit assignment from "My Assignments" panel or modal (no entry context)
   const handleSubmitAssignmentForReview = async (assignId) => {
     try {
       await api.patch(`/assign/assignments/${assignId}`, {
@@ -838,7 +833,6 @@ export default function MyTimesheetPage() {
     }
   };
 
-  // 2) Submit for review from an ENTRY (stop that entry if still running, then set assignment)
   const handleSubmitEntryForReview = async (entry) => {
     if (!entry?.assignment_id) return;
     try {
@@ -846,7 +840,6 @@ export default function MyTimesheetPage() {
         ...b,
         submitIds: { ...b.submitIds, [entry.id]: true },
       }));
-      // stop if running now
       if (!entry.end_time && workDate === today()) {
         const addBreak = pausedDeltaMinutes(entry.id);
         await api.patch(`/ts/entries/${entry.id}`, {
@@ -855,7 +848,6 @@ export default function MyTimesheetPage() {
         });
         clearPausedISO(entry.id);
       }
-      // update assignment status
       await api.patch(`/assign/assignments/${entry.assignment_id}`, {
         status: "ready_for_review",
       });
@@ -873,10 +865,10 @@ export default function MyTimesheetPage() {
   };
 
   // ====== UI helpers: checklist expand ======
-  const [expanded, setExpanded] = useState({}); // { [id]: true }
+  const [expanded, setExpanded] = useState({});
   const toggleExpand = (id) => setExpanded((ex) => ({ ...ex, [id]: !ex[id] }));
 
-  // Checklist operations
+  // Checklist ops
   const toggleItem = (entryId, itemId) => {
     const items = loadCK(entryId).map((i) =>
       i.id === itemId ? { ...i, done: !i.done } : i
@@ -926,10 +918,7 @@ export default function MyTimesheetPage() {
 
   // ====== UI ======
   return (
-    <div
-      className="container py-4 my-timesheet"
-      style={{ maxWidth: 1100, marginTop: 80 }}
-    >
+    <div className="container py-4 my-timesheet" style={{ maxWidth: 1100, marginTop: 80 }}>
       <Sidebar />
 
       {/* ===== Header / Toolbar ===== */}
@@ -939,12 +928,9 @@ export default function MyTimesheetPage() {
             {STR[lang].pageTitle}{" "}
             <span className="badge text-bg-primary ms-2">MyPage</span>
           </h4>
-        <div className="text-muted small">
-            {STR[lang].user}: <strong>{me?.username}</strong> • {STR[lang].date}
-            :{" "}
-            <strong>
-              {dayjs(workDate).locale(lang).format("DD MMM YYYY")}
-            </strong>
+          <div className="text-muted small">
+            {STR[lang].user}: <strong>{me?.username}</strong> • {STR[lang].date}:{" "}
+            <strong>{dayjs(workDate).locale(lang).format("DD MMM YYYY")}</strong>
           </div>
         </div>
 
@@ -978,36 +964,52 @@ export default function MyTimesheetPage() {
         </div>
       </header>
 
-      {/* ===== Top summary bar ===== */}
+      {/* ===== Top summary row ===== */}
       <div className="row g-3 mb-3">
+        {/* LEFT: Unified Start/Manual Card */}
         <div className="col-md-7">
-          <div className="card h-100 shadow-sm border-0">
+          <div className="card h-100 shadow-sm border-0 ts-card">
             <div
-              className="card-header d-flex justify-content-between align-items-center"
+              className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 ts-card-header"
               style={{
                 background:
                   "linear-gradient(90deg, rgba(25,135,84,0.12) 0%, rgba(25,135,84,0.06) 100%)",
                 borderLeft: "6px solid #198754",
               }}
             >
-              <div
-                className="fw-semibold d-flex align-items-center gap-2"
-                style={{ fontSize: "1.1rem" }}
-              >
-                <span>▶︎ {STR[lang].runningSection}</span>
+              <div className="fw-semibold d-flex align-items-center gap-2" style={{ fontSize: "1.05rem" }}>
+                <span>⚡ {STR[lang].runningSection}</span>
+                {runningList.length > 0 && (
+                  <span className="badge text-bg-success">{runningList.length}</span>
+                )}
               </div>
-              <div className="d-flex gap-2">
-                <button
-                  className="btn btn-sm btn-success"
-                  onClick={() => handleStartFromBar()}
-                  disabled={loading || busy.start}
-                  title={STR[lang].startNew}
-                >
-                  {busy.start ? "…" : STR[lang].startNew}
-                </button>
+
+              <div className="d-flex align-items-center gap-2">
+                {/* segmented control */}
+                <div role="tablist" className="ts-seg">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === "timer"}
+                    className={`ts-seg-btn ${mode === "timer" ? "is-active" : ""}`}
+                    onClick={() => setMode("timer")}
+                  >
+                    {STR[lang].modeTimer}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === "manual"}
+                    className={`ts-seg-btn ${mode === "manual" ? "is-active" : ""}`}
+                    onClick={() => setMode("manual")}
+                  >
+                    {STR[lang].modeManual}
+                  </button>
+                </div>
+
                 {runningList.length > 0 && workDate === today() && (
                   <button
-                    className="btn btn-danger"
+                    className="btn btn-danger ms-2"
                     onClick={handleStopAll}
                     disabled={loading || busy.stopAll}
                   >
@@ -1017,214 +1019,282 @@ export default function MyTimesheetPage() {
               </div>
             </div>
 
-            {/* StartBar */}
-            <div className="card-body border-bottom">
-              <div className="row g-2 align-items-end">
-                <div className="col-md-7">
-                  <label className="form-label small text-muted mb-1">
-                    {STR[lang].todo}
-                  </label>
-                  <input
-                    className="form-control"
-                    placeholder={STR[lang].startPromptPlaceholder}
-                    value={startDesc}
-                    onChange={(e) => setStartDesc(e.target.value)}
-                  />
-                </div>
-                {/* <div className="col-md-5">
-                  <label className="form-label small text-muted mb-1">
-                    {STR[lang].pickAssignment}
-                  </label>
-                  <div className="input-group">
-                    <select
-                      className="form-select"
-                      value={startAssignId}
-                      onChange={(e) => setStartAssignId(e.target.value)}
-                    >
-                      <option value="">
-                        {lang === "th" ? "— ไม่เชื่อม —" : "— None —"}
-                      </option>
-                      {myAssigns.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.company_name ? `[${a.company_name}] ` : ""}
-                          {a.title}
-                          {a.due_date
-                            ? ` • ${dayjs(a.due_date).format("DD/MM")}`
-                            : ""}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      className="btn btn-outline-secondary"
-                      type="button"
-                      onClick={loadMyAssignments}
-                      title="รีเฟรชรายการมอบหมาย"
-                      disabled={startLoading}
-                    >
-                      {startLoading ? "…" : "↻"}
-                    </button>
-                  </div>
-                  {startAssignId && (
-                    <div className="form-text">
-                      {STR[lang].assignment}: #{startAssignId}
-                    </div>
-                  )}
-                  {startLoading && (
-                    <div className="small text-muted mt-1">
-                      Loading assignments…
-                    </div>
-                  )}
-                </div> */}
-              </div>
-            </div>
-
+            {/* Body: two modes */}
             <div className="card-body">
-              {runningList.length === 0 ? (
-                <div className="text-muted">{STR[lang].noRunning}</div>
-              ) : (
-                <div className="table-responsive">
-                  <table className="table align-middle mb-0">
-                    <thead className="table-light">
-                      <tr>
-                        <th style={{ width: 120 }}>{STR[lang].startTime}</th>
-                        <th style={{ width: 300 }}>{STR[lang].todo}</th>
-                        <th style={{ width: 200 }}>{STR[lang].totalLive}</th>
-                        <th style={{ width: 380 }} className="text-end"></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {runningList.map((e) => {
-                        const paused = !!getPausedISO(e.id);
-                        return (
-                          <tr key={e.id}>
-                            <td data-label={STR[lang].startTime}>
-                              {dayjs(e.start_time).format("HH:mm")}
-                            </td>
-                            <td data-label={STR[lang].todo}>
-                              <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-                                {linkify(e.description)}
-                              </div>
-                              {e.assignment_id && (
-                                <span className="ms-2 badge text-bg-info">
-                                  {STR[lang].assignment} #{e.assignment_id}
-                                </span>
-                              )}
-                              {paused && (
-                                <div className="small text-muted mt-1">
-                                  <span className="badge text-bg-warning me-2">
-                                    {STR[lang].onBreak}
-                                  </span>
-                                  {STR[lang].breakTotal}:{" "}
-                                  {fmt(breakTotal(e), lang)}
-                                </div>
-                              )}
-                            </td>
-                            <td data-label={STR[lang].totalLive}>
-                              <div>{fmt(liveMinutes(e), lang)}</div>
-                              {!paused && breakTotal(e) > 0 && (
-                                <div className="small text-muted">
-                                  {STR[lang].breakTotal}:{" "}
-                                  {fmt(breakTotal(e), lang)}
-                                </div>
-                              )}
-                            </td>
-                            <td
-                              data-label={lang === "th" ? "จัดการ" : "Actions"}
-                              className="text-end"
-                            >
-                              <div className="d-flex justify-content-end align-items-center gap-2">
-                                {workDate === today() && (
-                                  <div className="btn-group">
-                                    {!paused ? (
+              {/* TIMER MODE */}
+              {mode === "timer" && (
+                <div>
+                  <div className="ts-form-grid">
+                    <div className="ts-form-col span-2">
+                      <label className="form-label small text-muted mb-1">
+                        {STR[lang].todo}
+                      </label>
+                      <input
+                        className="form-control"
+                        placeholder={STR[lang].startPromptPlaceholder}
+                        value={startDesc}
+                        onChange={(e) => setStartDesc(e.target.value)}
+                      />
+                    </div>
+
+                    <div className="ts-form-col">
+                      <label className="form-label small text-muted mb-1">
+                        {STR[lang].pickAssignment}
+                      </label>
+                      <div className="input-group">
+                        <select
+                          className="form-select"
+                          value={startAssignId}
+                          onChange={(e) => setStartAssignId(e.target.value)}
+                        >
+                          <option value="">
+                            {lang === "th" ? "— ไม่เชื่อม —" : "— None —"}
+                          </option>
+                          {myAssigns.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.company_name ? `[${a.company_name}] ` : ""}
+                              {a.title}
+                              {a.due_date ? ` • ${dayjs(a.due_date).format("DD/MM")}` : ""}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          className="btn btn-outline-secondary"
+                          type="button"
+                          onClick={loadMyAssignments}
+                          title="รีเฟรชรายการมอบหมาย"
+                          disabled={startLoading}
+                        >
+                          {startLoading ? "…" : "↻"}
+                        </button>
+                      </div>
+                      {startAssignId && (
+                        <div className="form-text">
+                          {STR[lang].assignment}: #{startAssignId}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="ts-form-col flex-end">
+                      <button
+                        className="btn btn-success w-100"
+                        onClick={() => handleStartFromBar()}
+                        disabled={loading || busy.start}
+                        title={STR[lang].quickStart}
+                      >
+                        {busy.start ? "…" : `▶︎ ${STR[lang].start}`}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Running list table in same card */}
+                  <div className="mt-3 ts-divider" />
+                  {runningList.length === 0 ? (
+                    <div className="text-muted">{STR[lang].noRunning}</div>
+                  ) : (
+                    <div className="table-responsive">
+                      <table className="table align-middle mb-0">
+                        <thead className="table-light">
+                          <tr>
+                            <th style={{ width: 120 }}>{STR[lang].startTime}</th>
+                            <th style={{ width: 300 }}>{STR[lang].todo}</th>
+                            <th style={{ width: 200 }}>{STR[lang].totalLive}</th>
+                            <th style={{ width: 380 }} className="text-end"></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {runningList.map((e) => {
+                            const paused = !!getPausedISO(e.id);
+                            return (
+                              <tr key={e.id}>
+                                <td data-label={STR[lang].startTime}>
+                                  {dayjs(e.start_time).format("HH:mm")}
+                                </td>
+                                <td data-label={STR[lang].todo}>
+                                  <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                                    {linkify(e.description)}
+                                  </div>
+                                  {e.assignment_id && (
+                                    <span className="ms-2 badge text-bg-info">
+                                      {STR[lang].assignment} #{e.assignment_id}
+                                    </span>
+                                  )}
+                                  {paused && (
+                                    <div className="small text-muted mt-1">
+                                      <span className="badge text-bg-warning me-2">
+                                        {STR[lang].onBreak}
+                                      </span>
+                                      {STR[lang].breakTotal}: {fmt(breakTotal(e), lang)}
+                                    </div>
+                                  )}
+                                </td>
+                                <td data-label={STR[lang].totalLive}>
+                                  <div>{fmt(liveMinutes(e), lang)}</div>
+                                  {!paused && breakTotal(e) > 0 && (
+                                    <div className="small text-muted">
+                                      {STR[lang].breakTotal}: {fmt(breakTotal(e), lang)}
+                                    </div>
+                                  )}
+                                </td>
+                                <td
+                                  data-label={lang === "th" ? "จัดการ" : "Actions"}
+                                  className="text-end"
+                                >
+                                  <div className="d-flex justify-content-end align-items-center gap-2">
+                                    {workDate === today() && (
+                                      <div className="btn-group">
+                                        {!paused ? (
+                                          <button
+                                            className="btn btn-sm btn-outline-warning"
+                                            onClick={() => handlePause(e)}
+                                            disabled={loading || busy.pauseIds[e.id]}
+                                            title={STR[lang].pause}
+                                          >
+                                            {busy.pauseIds[e.id] ? "…" : STR[lang].pause}
+                                          </button>
+                                        ) : (
+                                          <button
+                                            className="btn btn-sm btn-outline-success"
+                                            onClick={() => handleResume(e)}
+                                            disabled={loading || busy.resumeIds[e.id]}
+                                            title={STR[lang].resume}
+                                          >
+                                            {busy.resumeIds[e.id] ? "…" : STR[lang].resume}
+                                          </button>
+                                        )}
+                                        <button
+                                          className="btn btn-sm btn-danger"
+                                          onClick={() => handleStop(e.id)}
+                                          disabled={loading || busy.stopIds[e.id]}
+                                          title={STR[lang].stop}
+                                        >
+                                          {busy.stopIds[e.id] ? "…" : STR[lang].stop}
+                                        </button>
+                                      </div>
+                                    )}
+
+                                    {e.assignment_id && (
                                       <button
-                                        className="btn btn-sm btn-outline-warning"
-                                        onClick={() => handlePause(e)}
-                                        disabled={loading || busy.pauseIds[e.id]}
-                                        title={STR[lang].pause}
+                                        className="btn btn-sm btn-outline-primary"
+                                        onClick={() => handleSubmitEntryForReview(e)}
+                                        disabled={loading || busy.submitIds[e.id]}
+                                        title={STR[lang].submitForReview}
                                       >
-                                        {busy.pauseIds[e.id]
-                                          ? "…"
-                                          : STR[lang].pause}
-                                      </button>
-                                    ) : (
-                                      <button
-                                        className="btn btn-sm btn-outline-success"
-                                        onClick={() => handleResume(e)}
-                                        disabled={
-                                          loading || busy.resumeIds[e.id]
-                                        }
-                                        title={STR[lang].resume}
-                                      >
-                                        {busy.resumeIds[e.id]
-                                          ? "…"
-                                          : STR[lang].resume}
+                                        {busy.submitIds[e.id] ? "…" : STR[lang].submitForReview}
                                       </button>
                                     )}
+
                                     <button
-                                      className="btn btn-sm btn-danger"
-                                      onClick={() => handleStop(e.id)}
-                                      disabled={loading || busy.stopIds[e.id]}
-                                      title={STR[lang].stop}
+                                      className="btn btn-sm btn-outline-secondary"
+                                      onClick={() => toggleExpand(e.id)}
+                                      title={STR[lang].checklist}
                                     >
-                                      {busy.stopIds[e.id]
-                                        ? "…"
-                                        : STR[lang].stop}
+                                      {STR[lang].checklist}{" "}
+                                      <span className="ms-1 badge text-bg-light">
+                                        {ckCount(e.id)}
+                                      </span>
                                     </button>
                                   </div>
-                                )}
-
-                                {/* NEW: Submit for review directly from a running entry */}
-                                {e.assignment_id && (
-                                  <button
-                                    className="btn btn-sm btn-outline-primary"
-                                    onClick={() => handleSubmitEntryForReview(e)}
-                                    disabled={loading || busy.submitIds[e.id]}
-                                    title={STR[lang].submitForReview}
-                                  >
-                                    {busy.submitIds[e.id] ? "…" : STR[lang].submitForReview}
-                                  </button>
-                                )}
-
-                                <button
-                                  className="btn btn-sm btn-outline-secondary"
-                                  onClick={() => toggleExpand(e.id)}
-                                  title={STR[lang].checklist}
-                                >
-                                  {STR[lang].checklist}{" "}
-                                  <span className="ms-1 badge text-bg-light">
-                                    {ckCount(e.id)}
-                                  </span>
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {/* expanded checklist rows */}
-                      {runningList.map((e) =>
-                        expanded[e.id] ? (
-                          <tr key={`${e.id}-ck`}>
-                            <td colSpan={4}>
-                              <ChecklistEditor
-                                lang={lang}
-                                entry={e}
-                                onAdd={addItem}
-                                onToggle={toggleItem}
-                                onDelete={deleteItem}
-                              />
-                            </td>
-                          </tr>
-                        ) : null
-                      )}
-                    </tbody>
-                  </table>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                          {runningList.map((e) =>
+                            expanded[e.id] ? (
+                              <tr key={`${e.id}-ck`}>
+                                <td colSpan={4}>
+                                  <ChecklistEditor
+                                    lang={lang}
+                                    entry={e}
+                                    onAdd={addItem}
+                                    onToggle={toggleItem}
+                                    onDelete={deleteItem}
+                                  />
+                                </td>
+                              </tr>
+                            ) : null
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
+              )}
+
+              {/* MANUAL MODE */}
+              {mode === "manual" && (
+                <form className="ts-form-grid" onSubmit={handleAddManual}>
+                  <div className="ts-form-col span-3">
+                    <label className="form-label small text-muted mb-1">
+                      {STR[lang].todo}
+                    </label>
+                    <input
+                      className="form-control"
+                      value={manual.description}
+                      onChange={(e) =>
+                        setManual((s) => ({ ...s, description: e.target.value }))
+                      }
+                      placeholder={STR[lang].startPromptPlaceholder}
+                      required
+                    />
+                  </div>
+                  <div className="ts-form-col">
+                    <label className="form-label small text-muted mb-1">
+                      {STR[lang].startTime}
+                    </label>
+                    <input
+                      type="time"
+                      className="form-control"
+                      value={manual.startHHmm}
+                      onChange={(e) =>
+                        setManual((s) => ({ ...s, startHHmm: e.target.value }))
+                      }
+                      required
+                    />
+                  </div>
+                  <div className="ts-form-col">
+                    <label className="form-label small text-muted mb-1">
+                      {lang === "th" ? "เวลาจบ" : "End time"}
+                    </label>
+                    <div className="input-group">
+                      <input
+                        type="time"
+                        className="form-control"
+                        value={manual.endHHmm}
+                        onChange={(e) =>
+                          setManual((s) => ({ ...s, endHHmm: e.target.value }))
+                        }
+                        required
+                      />
+                      {workDate === today() && (
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary"
+                          onClick={() =>
+                            setManual((s) => ({
+                              ...s,
+                              endHHmm: dayjs().format("HH:mm"),
+                            }))
+                          }
+                          title={STR[lang].now}
+                        >
+                          {STR[lang].now}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="ts-form-col flex-end">
+                    <button className="btn btn-primary w-100" disabled={loading || busy.add}>
+                      {busy.add ? "…" : STR[lang].add}
+                    </button>
+                  </div>
+                </form>
               )}
             </div>
           </div>
         </div>
 
-        {/* Summary */}
+        {/* RIGHT: Summary */}
         <div className="col-md-5">
           <div className="card h-100 shadow-sm border-0">
             <div
@@ -1242,17 +1312,13 @@ export default function MyTimesheetPage() {
                 <div>
                   <div className="d-flex align-items-end justify-content-between">
                     <div>
-                      <div className="text-muted small">
-                        {STR[lang].totalTodayLive}
-                      </div>
+                      <div className="text-muted small">{STR[lang].totalTodayLive}</div>
                       <div style={{ fontSize: "1.6rem", fontWeight: 700 }}>
                         {fmt(sumMinutes, lang)}
                       </div>
                     </div>
                     <div className="text-end">
-                      <div className="text-muted small">
-                        {STR[lang].runningSection}
-                      </div>
+                      <div className="text-muted small">{STR[lang].runningSection}</div>
                       <div style={{ fontSize: "1.25rem", fontWeight: 600 }}>
                         {runningList.length}
                       </div>
@@ -1273,10 +1339,7 @@ export default function MyTimesheetPage() {
 
                 <div className="mt-3">
                   <div className="d-flex gap-2 flex-wrap">
-                    <StatChip
-                      label={STR[lang].netTime}
-                      value={fmt(netMinutes, lang)}
-                    />
+                    <StatChip label={STR[lang].netTime} value={fmt(netMinutes, lang)} />
                     <StatChip
                       label={STR[lang].totalClosed}
                       value={fmt(summary?.total_minutes || 0, lang)}
@@ -1287,9 +1350,9 @@ export default function MyTimesheetPage() {
             </div>
           </div>
         </div>
-      </div>
+      </div> {/* /top row */}
 
-      {/* ===== My Assignments (quick panel) ===== */}
+      {/* ===== My Assignments ===== */}
       <div className="card mb-4 shadow-sm border-0">
         <div
           className="card-header d-flex align-items-center justify-content-between"
@@ -1317,19 +1380,14 @@ export default function MyTimesheetPage() {
                   <th>{STR[lang].todo}</th>
                   <th>{STR[lang].priority}</th>
                   <th>{STR[lang].due}</th>
-                  <th className="text-end" style={{ width: 360 }}>
-                    Actions
-                  </th>
+                  <th className="text-end" style={{ width: 360 }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {startLoading && (
                   <tr>
                     <td colSpan={5} className="text-center text-muted py-3">
-                      <div
-                        className="spinner-border spinner-border-sm me-2"
-                        role="status"
-                      />
+                      <div className="spinner-border spinner-border-sm me-2" role="status" />
                       Loading…
                     </td>
                   </tr>
@@ -1351,10 +1409,7 @@ export default function MyTimesheetPage() {
                     return (
                       <tr key={a.id} className={overdue ? "table-warning" : ""}>
                         <td>
-                          <div className="fw-semibold">
-                            {a.company_name || "-"}
-                          </div>
-                          {/* <div className="small text-muted">{a.tax_id || ""}</div> */}
+                          <div className="fw-semibold">{a.company_name || "-"}</div>
                         </td>
                         <td>
                           <div className="fw-semibold">{a.title}</div>
@@ -1363,9 +1418,7 @@ export default function MyTimesheetPage() {
                           </div>
                         </td>
                         <td>
-                          <span className={`badge ${prioCls}`}>
-                            {a.priority}
-                          </span>
+                          <span className={`badge ${prioCls}`}>{a.priority}</span>
                         </td>
                         <td className={overdue ? "text-danger fw-semibold" : ""}>
                           {a.due_date ? dayjs(a.due_date).format("DD MMM") : "-"}
@@ -1376,9 +1429,11 @@ export default function MyTimesheetPage() {
                               className="btn btn-sm btn-outline-success"
                               title={STR[lang].start}
                               onClick={() => {
-                                const desc = `${
-                                  a.company_name ? `[${a.company_name}] ` : ""
-                                }${a.title}`.trim();
+                                const desc = `${a.company_name ? `[${a.company_name}] ` : ""}${a.title}`.trim();
+                                setMode("timer");
+                                setStartAssignId(String(a.id));
+                                setStartDesc(desc);
+                                // quick start:
                                 handleStartFromBar({ assignId: a.id, desc });
                               }}
                             >
@@ -1391,7 +1446,6 @@ export default function MyTimesheetPage() {
                             >
                               {STR[lang].open} #{a.id}
                             </button>
-                            {/* ส่งตรวจ (assignment-level) */}
                             <button
                               className="btn btn-sm btn-outline-primary"
                               onClick={() => handleSubmitAssignmentForReview(a.id)}
@@ -1416,92 +1470,7 @@ export default function MyTimesheetPage() {
         </div>
       </div>
 
-      {/* Manual add */}
-      <div className="card mb-4 shadow-sm border-0">
-        <div
-          className="card-header fw-semibold d-flex justify-content-between align-items-center"
-          style={{
-            background:
-              "linear-gradient(90deg, rgba(253,126,20,0.12) 0%, rgba(253,126,20,0.06) 100%)",
-            borderLeft: "6px solid #fd7e14",
-          }}
-        >
-          <span>✍️ {STR[lang].addManual}</span>
-          <div className="text-muted small">
-            {STR[lang].source}: <code>manual</code>
-          </div>
-        </div>
-        <div className="card-body">
-          <form className="row g-3 align-items-end" onSubmit={handleAddManual}>
-            <div className="col-12">
-              <label className="form-label">{STR[lang].todo}</label>
-              <input
-                className="form-control"
-                value={manual.description}
-                onChange={(e) =>
-                  setManual((s) => ({ ...s, description: e.target.value }))
-                }
-                placeholder={STR[lang].startPromptPlaceholder}
-              />
-            </div>
-            <div className="col-6 col-md-3">
-              <label className="form-label">{STR[lang].startTime}</label>
-              <div className="input-group">
-                <input
-                  type="time"
-                  className="form-control"
-                  value={manual.startHHmm}
-                  onChange={(e) =>
-                    setManual((s) => ({ ...s, startHHmm: e.target.value }))
-                  }
-                  required
-                />
-              </div>
-            </div>
-            <div className="col-6 col-md-3">
-              <label className="form-label">
-                {lang === "th" ? "เวลาจบ" : "End time"}
-              </label>
-              <div className="input-group">
-                <input
-                  type="time"
-                  className="form-control"
-                  value={manual.endHHmm}
-                  onChange={(e) =>
-                    setManual((s) => ({ ...s, endHHmm: e.target.value }))
-                  }
-                  required
-                />
-                {workDate === today() && (
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary"
-                    onClick={() =>
-                      setManual((s) => ({
-                        ...s,
-                        endHHmm: dayjs().format("HH:mm"),
-                      }))
-                    }
-                    title={STR[lang].now}
-                  >
-                    {STR[lang].now}
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className="col-12 col-md-3">
-              <button
-                className="btn btn-primary w-100"
-                disabled={loading || busy.add}
-              >
-                {busy.add ? "…" : STR[lang].add}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      {/* Entries (all of selected day) */}
+      {/* ===== Entries (all of selected day) ===== */}
       <div className="card shadow-sm border-0">
         <div
           className="fw-semibold d-flex flex-wrap gap-2 justify-content-between align-items-center"
@@ -1548,18 +1517,11 @@ export default function MyTimesheetPage() {
 
         <div className="table-responsive" style={{ maxHeight: 520 }}>
           <table className="table table-sm align-middle mb-0">
-            <thead
-              className="table-light"
-              style={{ position: "sticky", top: 0, zIndex: 1 }}
-            >
+            <thead className="table-light" style={{ position: "sticky", top: 0, zIndex: 1 }}>
               <tr>
                 <th style={{ width: 120 }}>{STR[lang].startTime}</th>
-                <th style={{ width: 120 }}>
-                  {lang === "th" ? "เวลาจบ" : "End"}
-                </th>
-                <th style={{ width: 110 }}>
-                  {lang === "th" ? "ระยะเวลา" : "Duration"}
-                </th>
+                <th style={{ width: 120 }}>{lang === "th" ? "เวลาจบ" : "End"}</th>
+                <th style={{ width: 110 }}>{lang === "th" ? "ระยะเวลา" : "Duration"}</th>
                 <th>{STR[lang].todo}</th>
                 <th style={{ width: 130 }}>{STR[lang].source}</th>
                 <th style={{ width: 420 }} className="text-end">
@@ -1578,22 +1540,16 @@ export default function MyTimesheetPage() {
               {filteredEntries.map((e) => {
                 const isRunning = !e.end_time;
                 const minutes =
-                  isRunning && workDate === today()
-                    ? liveMinutes(e)
-                    : e.duration_minutes || 0;
+                  isRunning && workDate === today() ? liveMinutes(e) : e.duration_minutes || 0;
                 const isEditing = editing.id === e.id;
                 const paused = !!getPausedISO(e.id);
                 return (
                   <React.Fragment key={e.id}>
                     <tr>
-                      <td data-label={STR[lang].startTime}>
-                        {dayjs(e.start_time).format("HH:mm")}
-                      </td>
+                      <td data-label={STR[lang].startTime}>{dayjs(e.start_time).format("HH:mm")}</td>
                       <td data-label={STR[lang].endTime}>
                         {isRunning ? (
-                          <span className="badge bg-warning text-dark">
-                            {STR[lang].runningBadge}
-                          </span>
+                          <span className="badge bg-warning text-dark">{STR[lang].runningBadge}</span>
                         ) : (
                           dayjs(e.end_time).format("HH:mm")
                         )}
@@ -1612,12 +1568,7 @@ export default function MyTimesheetPage() {
                             className="form-control form-control-sm"
                             value={editing.text}
                             autoFocus
-                            onChange={(ev) =>
-                              setEditing((p) => ({
-                                ...p,
-                                text: ev.target.value,
-                              }))
-                            }
+                            onChange={(ev) => setEditing((p) => ({ ...p, text: ev.target.value }))}
                             onKeyDown={(ev) => {
                               if (ev.key === "Enter") saveEdit();
                               if (ev.key === "Escape") cancelEdit();
@@ -1631,14 +1582,10 @@ export default function MyTimesheetPage() {
                             {e.assignment_id && (
                               <>
                                 {" "}
-                                <span className="ms-2 badge text-bg-info">
-                                  #{e.assignment_id}
-                                </span>
+                                <span className="ms-2 badge text-bg-info">#{e.assignment_id}</span>
                                 <button
                                   className="btn btn-link btn-sm p-0 ms-2"
-                                  onClick={() =>
-                                    openAssignmentModal(e.assignment_id)
-                                  }
+                                  onClick={() => openAssignmentModal(e.assignment_id)}
                                   title={STR[lang].goToAssignment}
                                 >
                                   {STR[lang].open}
@@ -1646,9 +1593,7 @@ export default function MyTimesheetPage() {
                               </>
                             )}
                             {paused && (
-                              <span className="ms-2 badge text-bg-warning">
-                                {STR[lang].onBreak}
-                              </span>
+                              <span className="ms-2 badge text-bg-warning">{STR[lang].onBreak}</span>
                             )}
                           </>
                         )}
@@ -1658,10 +1603,7 @@ export default function MyTimesheetPage() {
                           {e.assignment_id ? "assignment" : e.source || "-"}
                         </span>
                       </td>
-                      <td
-                        data-label={lang === "th" ? "จัดการ" : "Actions"}
-                        className="text-end"
-                      >
+                      <td data-label={lang === "th" ? "จัดการ" : "Actions"} className="text-end">
                         {isEditing ? (
                           <>
                             <button
@@ -1671,10 +1613,7 @@ export default function MyTimesheetPage() {
                             >
                               {busy.editIds[e.id] ? "…" : STR[lang].save}
                             </button>
-                            <button
-                              className="btn btn-sm btn-outline-secondary me-2"
-                              onClick={cancelEdit}
-                            >
+                            <button className="btn btn-sm btn-outline-secondary me-2" onClick={cancelEdit}>
                               {STR[lang].cancel}
                             </button>
                           </>
@@ -1688,9 +1627,7 @@ export default function MyTimesheetPage() {
                                     onClick={() => handlePause(e)}
                                     disabled={loading || busy.pauseIds[e.id]}
                                   >
-                                    {busy.pauseIds[e.id]
-                                      ? "…"
-                                      : STR[lang].pause}
+                                    {busy.pauseIds[e.id] ? "…" : STR[lang].pause}
                                   </button>
                                 ) : (
                                   <button
@@ -1698,9 +1635,7 @@ export default function MyTimesheetPage() {
                                     onClick={() => handleResume(e)}
                                     disabled={loading || busy.resumeIds[e.id]}
                                   >
-                                    {busy.resumeIds[e.id]
-                                      ? "…"
-                                      : STR[lang].resume}
+                                    {busy.resumeIds[e.id] ? "…" : STR[lang].resume}
                                   </button>
                                 )}
                                 <button
@@ -1710,7 +1645,6 @@ export default function MyTimesheetPage() {
                                 >
                                   {busy.stopIds[e.id] ? "…" : STR[lang].stop}
                                 </button>
-                                {/* Running entry - submit for review (will stop first) */}
                                 {e.assignment_id && (
                                   <button
                                     className="btn btn-sm btn-outline-primary me-2"
@@ -1724,10 +1658,6 @@ export default function MyTimesheetPage() {
                               </>
                             ) : (
                               <>
-                                {/* NOT RUNNING:
-                                    - Remove "Complete" system entirely
-                                    - Show "Submit for review" ONLY when entry has assignment
-                                */}
                                 {e.assignment_id && (
                                   <button
                                     className="btn btn-sm btn-success me-2"
@@ -1738,16 +1668,13 @@ export default function MyTimesheetPage() {
                                     {busy.submitIds[e.id] ? "…" : STR[lang].submitForReview}
                                   </button>
                                 )}
-
                                 <button
                                   className="btn btn-sm btn-outline-success me-2"
                                   onClick={() => handleContinue(e)}
                                   disabled={loading || busy.continueIds[e.id]}
                                   title={STR[lang].continue}
                                 >
-                                  {busy.continueIds[e.id]
-                                    ? "…"
-                                    : STR[lang].continue}
+                                  {busy.continueIds[e.id] ? "…" : STR[lang].continue}
                                 </button>
                                 <button
                                   className="btn btn-sm btn-outline-primary me-2"
@@ -1763,9 +1690,7 @@ export default function MyTimesheetPage() {
                               onClick={() => toggleExpand(e.id)}
                             >
                               {STR[lang].checklist}{" "}
-                              <span className="ms-1 badge text-bg-light">
-                                {ckCount(e.id)}
-                              </span>
+                              <span className="ms-1 badge text-bg-light">{ckCount(e.id)}</span>
                             </button>
                             <button
                               className="btn btn-sm btn-outline-danger"
@@ -1824,16 +1749,8 @@ export default function MyTimesheetPage() {
 
       {/* ===== Assignment Detail Modal ===== */}
       {showAssignModal && (
-        <div
-          className="modal d-block"
-          tabIndex="-1"
-          onClick={closeAssignmentModal}
-          style={{ backgroundColor: "rgba(0,0,0,0.35)" }}
-        >
-          <div
-            className="modal-dialog modal-lg modal-dialog-centered"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div className="modal d-block" tabIndex="-1" onClick={closeAssignmentModal} style={{ backgroundColor: "rgba(0,0,0,0.35)" }}>
+          <div className="modal-dialog modal-lg modal-dialog-centered" onClick={(e) => e.stopPropagation()}>
             <div className="modal-content">
               <div
                 className="modal-header"
@@ -1844,14 +1761,9 @@ export default function MyTimesheetPage() {
                 }}
               >
                 <h5 className="modal-title">
-                  {STR[lang].assignment}{" "}
-                  <span className="badge text-bg-dark">#{modalAssignId}</span>
+                  {STR[lang].assignment} <span className="badge text-bg-dark">#{modalAssignId}</span>
                 </h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={closeAssignmentModal}
-                />
+                <button type="button" className="btn-close" onClick={closeAssignmentModal} />
               </div>
 
               <div className="modal-body">
@@ -1860,23 +1772,17 @@ export default function MyTimesheetPage() {
                     <div className="spinner-border" role="status" />
                   </div>
                 ) : !modalAssign ? (
-                  <div className="alert alert-warning mb-0">
-                    ไม่พบข้อมูล Assignment นี้
-                  </div>
+                  <div className="alert alert-warning mb-0">ไม่พบข้อมูล Assignment นี้</div>
                 ) : (
                   <>
-                    {/* Header summary */}
                     <div className="d-flex justify-content-between flex-wrap mb-3">
                       <div>
                         <div className="fw-semibold" style={{ fontSize: "1.1rem" }}>
                           {modalAssign.title}
                         </div>
                         <div className="text-muted small">
-                          {STR[lang].company}:{" "}
-                          <strong>{modalAssign.company_name || "-"}</strong>
-                          {modalAssign.tax_id && (
-                            <span className="ms-2">({modalAssign.tax_id})</span>
-                          )}
+                          {STR[lang].company}: <strong>{modalAssign.company_name || "-"}</strong>
+                          {modalAssign.tax_id && <span className="ms-2">({modalAssign.tax_id})</span>}
                         </div>
                       </div>
                       <div className="text-end">
@@ -1889,25 +1795,18 @@ export default function MyTimesheetPage() {
                       </div>
                     </div>
 
-                    {/* Meta grid */}
                     <div className="row g-2 mb-3">
                       <div className="col-md-4">
                         <div className="small text-muted">{STR[lang].category}</div>
-                        <div className="fw-semibold">
-                          {modalAssign.category_code || "-"}
-                        </div>
+                        <div className="fw-semibold">{modalAssign.category_code || "-"}</div>
                       </div>
                       <div className="col-md-4">
                         <div className="small text-muted">{STR[lang].assignee}</div>
-                        <div className="fw-semibold">
-                          {modalAssign.assignee_username || "-"}
-                        </div>
+                        <div className="fw-semibold">{modalAssign.assignee_username || "-"}</div>
                       </div>
                       <div className="col-md-4">
                         <div className="small text-muted">{STR[lang].reviewer}</div>
-                        <div className="fw-semibold">
-                          {modalAssign.reviewer_username || "-"}
-                        </div>
+                        <div className="fw-semibold">{modalAssign.reviewer_username || "-"}</div>
                       </div>
                       <div className="col-md-4">
                         <div className="small text-muted">{STR[lang].due}</div>
@@ -1915,45 +1814,30 @@ export default function MyTimesheetPage() {
                           className={`fw-semibold ${
                             modalAssign.due_date &&
                             dayjs(modalAssign.due_date).isBefore(dayjs(), "day") &&
-                            !["done", "cancelled"].includes(
-                              (modalAssign.status || "").toLowerCase()
-                            )
+                            !["done", "cancelled"].includes((modalAssign.status || "").toLowerCase())
                               ? "text-danger"
                               : ""
                           }`}
                         >
-                          {modalAssign.due_date
-                            ? dayjs(modalAssign.due_date).format("DD MMM YYYY")
-                            : "-"}
+                          {modalAssign.due_date ? dayjs(modalAssign.due_date).format("DD MMM YYYY") : "-"}
                         </div>
                       </div>
                       <div className="col-md-4">
                         <div className="small text-muted">{STR[lang].created}</div>
                         <div className="fw-semibold">
-                          {modalAssign.created_at
-                            ? dayjs(modalAssign.created_at).format(
-                                "DD MMM YYYY HH:mm"
-                              )
-                            : "-"}
+                          {modalAssign.created_at ? dayjs(modalAssign.created_at).format("DD MMM YYYY HH:mm") : "-"}
                         </div>
                       </div>
                       <div className="col-md-4">
                         <div className="small text-muted">{STR[lang].updated}</div>
                         <div className="fw-semibold">
-                          {modalAssign.updated_at
-                            ? dayjs(modalAssign.updated_at).format(
-                                "DD MMM YYYY HH:mm"
-                              )
-                            : "-"}
+                          {modalAssign.updated_at ? dayjs(modalAssign.updated_at).format("DD MMM YYYY HH:mm") : "-"}
                         </div>
                       </div>
                     </div>
 
-                    {/* Description (linkified) */}
                     <div className="p-3 rounded-3 border bg-light">
-                      <div className="small text-muted mb-1">
-                        {STR[lang].detail}
-                      </div>
+                      <div className="small text-muted mb-1">{STR[lang].detail}</div>
                       <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                         {linkify(modalAssign.description || "-")}
                       </div>
@@ -1965,9 +1849,7 @@ export default function MyTimesheetPage() {
               <div className="modal-footer d-flex justify-content-between">
                 <div className="text-muted small">
                   {modalAssign?.category_code && (
-                    <span className="badge text-bg-light me-2">
-                      {modalAssign.category_code}
-                    </span>
+                    <span className="badge text-bg-light me-2">{modalAssign.category_code}</span>
                   )}
                   {modalAssign?.priority && (
                     <span className="badge text-bg-light">
@@ -1981,38 +1863,26 @@ export default function MyTimesheetPage() {
                       <button
                         className="btn btn-outline-success"
                         onClick={() => {
-                          const desc = `${
-                            modalAssign.company_name
-                              ? `[${modalAssign.company_name}] `
-                              : ""
-                          }${modalAssign.title}`.trim();
-                          handleStartFromBar({
-                            assignId: modalAssign.id,
-                            desc,
-                          });
+                          const desc = `${modalAssign.company_name ? `[${modalAssign.company_name}] ` : ""}${modalAssign.title}`.trim();
+                          setMode("timer");
+                          setStartAssignId(String(modalAssign.id));
+                          setStartDesc(desc);
+                          handleStartFromBar({ assignId: modalAssign.id, desc });
                           closeAssignmentModal();
                         }}
                       >
                         ▶︎ {STR[lang].start}
                       </button>
-                      {/* ส่งตรวจ (assignment-level) */}
                       <button
                         className="btn btn-outline-primary"
                         onClick={async () => {
                           try {
-                            await api.patch(
-                              `/assign/assignments/${modalAssign.id}`,
-                              { status: "ready_for_review" }
-                            );
+                            await api.patch(`/assign/assignments/${modalAssign.id}`, { status: "ready_for_review" });
                             await loadMyAssignments();
                             Swal.fire("✓", STR[lang].submittedForReview, "success");
                             closeAssignmentModal();
                           } catch (e) {
-                            Swal.fire(
-                              "Oops",
-                              e?.response?.data?.error || "Update failed",
-                              "error"
-                            );
+                            Swal.fire("Oops", e?.response?.data?.error || "Update failed", "error");
                           }
                         }}
                       >
@@ -2020,10 +1890,7 @@ export default function MyTimesheetPage() {
                       </button>
                     </>
                   )}
-                  <button
-                    className="btn btn-secondary"
-                    onClick={closeAssignmentModal}
-                  >
+                  <button className="btn btn-secondary" onClick={closeAssignmentModal}>
                     {STR[lang].cancel}
                   </button>
                 </div>
@@ -2103,17 +1970,11 @@ function ChecklistEditor({ lang, entry, onAdd, onToggle, onDelete }) {
                 onChange={() => onToggle(entry.id, it.id)}
                 id={`ck_${entry.id}_${it.id}`}
               />
-              <label
-                htmlFor={`ck_${entry.id}_${it.id}`}
-                className="form-check-label"
-              >
+              <label htmlFor={`ck_${entry.id}_${it.id}`} className="form-check-label">
                 {it.text}
               </label>
             </div>
-            <button
-              className="btn btn-sm btn-outline-danger"
-              onClick={() => onDelete(entry.id, it.id)}
-            >
+            <button className="btn btn-sm btn-outline-danger" onClick={() => onDelete(entry.id, it.id)}>
               ×
             </button>
           </li>
