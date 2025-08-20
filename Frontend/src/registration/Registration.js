@@ -430,7 +430,8 @@ export default function Registration() {
   };
 
   const filteredCompanies = companies.filter(c => 
-    c.company_name.toLowerCase().includes(searchTerm.toLowerCase())
+    c.company_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    c.id.toString().toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -450,7 +451,7 @@ export default function Registration() {
             <Col>
               <Form.Control
                 type="text"
-                placeholder="Search Company by name..."
+                placeholder="Search Company name or ID..."
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
               />
