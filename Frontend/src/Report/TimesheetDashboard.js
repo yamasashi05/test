@@ -61,8 +61,8 @@ const fmtDate = (d) => (d ? dayjs(d).format("DD MMM YYYY") : "-");
 const fmtDateTime = (d) => (d ? dayjs(d).format("DD MMM YYYY HH:mm") : "-");
 
 // ✅ สถานะงาน (UI เลือกได้อิสระ)
-const STATUS_OPTIONS = ["open", "in_progress", "blocked", "ready_for_review", "done", "cancelled"];
-const statusLabel = (s) => (s === "ready_for_review" ? "ready_for_review (รอตรวจ)" : s);
+const STATUS_OPTIONS = ["Open", "In Progress", "Blocked", "Ready for Review", "Done", "Cancelled"];
+const statusLabel = (s) => (s === "Ready for Review" ? "Ready for Review (รอตรวจ)" : s);
 
 // Progress bar mapping ตามสถานะ
 const STATUS_PROGRESS = {
@@ -382,8 +382,8 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
     title: "",
     description: "",
     category_id: "",
-    priority: "normal",
-    status: "open", // ✅ เลือกได้อิสระ
+    priority: "Normal",
+    status: "Open", // ✅ เลือกได้อิสระ
     assignee_username: "",
     reviewer_username: me?.username || "",
     due_date: "",
@@ -402,11 +402,11 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
     return `hsl(${palette[idx]} 70% 45%)`;
   };
   const statusColor = (s) =>
-    s === "done" ? "#198754" :
-      s === "blocked" ? "#fd7e14" :
-        s === "ready_for_review" ? "#0d6efd" :
-          s === "cancelled" ? "#6c757d" :
-            s === "in_progress" ? "#0d6efd" : "#20c997";
+    s === "Done" ? "#198754" :
+      s === "Blocked" ? "#fd7e14" :
+        s === "Ready for Review" ? "#0d6efd" :
+          s === "Cancelled" ? "#6c757d" :
+            s === "In Progress" ? "#0d6efd" : "#20c997";
 
   function TextEllipsis({ children, lines = 1, title, style }) {
     const base = { overflow: "hidden", wordBreak: "break-word", overflowWrap: "anywhere" };
@@ -457,25 +457,25 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
   }
 
   const prioBadge = (p) =>
-    p === "urgent" ? "danger" : p === "high" ? "warning" : p === "low" ? "secondary" : "primary";
+    p === "Urgent" ? "Danger" : p === "High" ? "Warning" : p === "Low" ? "Secondary" : "Primary";
 
   const statusBg = (s) =>
-    s === "done"
+    s === "Done"
       ? "rgba(25,135,84,.12)"
-      : s === "blocked"
+      : s === "Blocked"
         ? "rgba(255,193,7,.15)"
-        : s === "ready_for_review"
+        : s === "Ready for Review"
           ? "rgba(13,110,253,.12)"
-          : s === "cancelled"
+          : s === "Cancelled"
             ? "rgba(108,117,125,.12)"
             : "rgba(13,110,253,.06)";
 
   // NEW: Due helpers
   const daysUntil = (d) => (d ? dayjs(d).diff(dayjs(), "day") : null);
-  const isOverdue = (r) => r.due_date && dayjs(r.due_date).isBefore(dayjs(), "day") && !["done", "cancelled"].includes(r.status);
-  const isDueToday = (r) => r.due_date && dayjs(r.due_date).isSame(dayjs(), "day") && !["done", "cancelled"].includes(r.status);
+  const isOverdue = (r) => r.due_date && dayjs(r.due_date).isBefore(dayjs(), "day") && !["Done", "Cancelled"].includes(r.status);
+  const isDueToday = (r) => r.due_date && dayjs(r.due_date).isSame(dayjs(), "day") && !["Done", "Cancelled"].includes(r.status);
   const isDueSoon = (r) => {
-    if (!r.due_date || ["done", "cancelled"].includes(r.status)) return false;
+    if (!r.due_date || ["Done", "Cancelled"].includes(r.status)) return false;
     const d = daysUntil(r.due_date);
     return d !== null && d > 0 && d <= dueThreshold;
   };
@@ -609,8 +609,8 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
       title: "",
       description: "",
       category_id: "",
-      priority: "normal",
-      status: "open",
+      priority: "Normal",
+      status: "Open",
       assignee_username: "",
       reviewer_username: me?.username || "",
       due_date: "",
@@ -626,8 +626,8 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
       title: row.title || "",
       description: row.description || "",
       category_id: row.category_id || "",
-      priority: row.priority || "normal",
-      status: row.status || "open",
+      priority: row.priority || "Normal",
+      status: row.status || "Open",
       assignee_username: row.assignee_username || "",
       reviewer_username: row.reviewer_username || me?.username || "",
       due_date: row.due_date || "",
@@ -995,7 +995,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                 value={form.priority}
                 onChange={(e) => setForm((f) => ({ ...f, priority: e.target.value }))}
               >
-                {["low", "normal", "high", "urgent"].map((p) => (
+                {["Low", "Normal", "High", "Urgent"].map((p) => (
                   <option key={p} value={p}>
                     {p}
                   </option>
@@ -1010,7 +1010,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
               <Select
                 options={STATUS_OPTIONS.map((s) => ({ value: s, label: statusLabel(s) }))}
                 value={{ value: form.status, label: statusLabel(form.status) }}
-                onChange={(opt) => setForm((f) => ({ ...f, status: opt?.value || "open" }))}
+                onChange={(opt) => setForm((f) => ({ ...f, status: opt?.value || "Open" }))}
                 isClearable={false}
                 styles={rsStyles}
               />

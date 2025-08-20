@@ -27,6 +27,7 @@ import VerifyEmailPage from './Components/VerifyEmailPage'; // หรือท�
 import ResetPasswordPage from './Components/ResetPasswordPage';
 import MyTimesheetPage from "./Report/MyTimesheetPage";
 import TimesheetDashboard from './Report/TimesheetDashboard';
+import NotFound from './Components/NotFound';
 
 // Sme Components
 import Dashboardsme from './Sme/Dashboardsme';
@@ -45,8 +46,6 @@ import InvoicePaperPage from './pages/sales/InvoicePaperPage';
 import ReceiptPaperPage from './pages/sales/ReceiptPaperPage';
 import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
 
-// ... imports ที่มีอยู่แล้ว
-import NotFound from './Components/NotFound'; // เพิ่มบรรทัดนี้
 
 // import Sidebar from './Components/Sidebar';
 // import InvoicePage from './pages/sales/InvoicePage';
@@ -78,6 +77,7 @@ function App() {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/" element={<Navigate to="/my-timesheet" />} />
         <Route path="/logout" element={<Logout />} />
+        <Route path="*" element={<NotFound />} />
 
         {/* Dashboard & SME */}
         <Route path="/dashboard/:year" element={token ? (role === 'admin' ? <Dashboard /> : <Employee />) : <Navigate to="/login" />} />
@@ -90,8 +90,8 @@ function App() {
         <Route path="/adminchat" element={token ? <AdminChat /> : <Navigate to="/login" />} />
         <Route path="/:companyId/navdashboard" element={<NavDashboard />} />
         <Route path="/teams/dashboardt" element={<TeamDashboard />} />
-        <Route path="/my-timesheet" element={<MyTimesheetPage />} />
-        <Route path="/timesheet-dashboard" element={<TimesheetDashboard />} />
+        <Route path="/my-timesheet" element={token ? <MyTimesheetPage /> : <Navigate to="/login" />} />
+        <Route path="/timesheet-dashboard" element={token ? <TimesheetDashboard /> : <Navigate to="/login" />} />
         {/* OCR & Compare */}
         <Route path="/ocr" element={token ? <OCRDropzone /> : <Navigate to="/login" />} />
         <Route path="/ocr-results" element={token ? <OCRResults /> : <Navigate to="/login" />} />
@@ -111,9 +111,7 @@ function App() {
         <Route path="/invoice/:id/print" element={<InvoicePaperPage />} />
         <Route path="/receipt/:id/print" element={<ReceiptPaperPage />} />
         <Route path="/credit-note/:id/print" element={<CreditNotePaperPage />} />
-
-        {/* Route for 404 Not Found Page */}
-        <Route path="*" element={<NotFound />} />
+        
 
         {/*
         <Route path="/:id/sales/invoices" element={token ? <InvoicePage /> : <Navigate to="/login" />} />

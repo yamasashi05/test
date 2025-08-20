@@ -433,8 +433,8 @@ export default function MyTimesheetPage() {
         }
       }
 
-      const keep = new Set(["open", "in_progress", "blocked"]);
-      const prioRank = { urgent: 4, high: 3, normal: 2, low: 1 };
+      const keep = new Set(["Open", "In Progress", "Blocked"]);
+      const prioRank = { Urgent: 4, High: 3, Normal: 2, Low: 1 };
       const statRank = {
         open: 1,
         in_progress: 2,

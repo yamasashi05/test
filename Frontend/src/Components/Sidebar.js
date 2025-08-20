@@ -35,13 +35,13 @@ const lang = {
     cancelButton: "ยกเลิก",
     menuItems: [
       { icon: <BsFileText />, label: "รายงาน", path: "/my-timesheet" },
+      { icon: <BsBarChart />, label: "รายงานแดชบอร์ด", path: "/timesheet-dashboard" },
       { icon: <FaWpforms />, label: "ภาษีรายเดือน", path: "/dashboardformonth" },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
       { icon: <BsPersonCircle />, label: "ผู้ใช้งาน", path: "/users" },
       { icon: <BsBell />, label: "แจ้งเตือน", path: "/notifications" },
       { icon: <BsShieldLock />, label: "การอนุญาตบทบาท", path: "/adminpage" },
       { icon: <BsClipboardData />, label: "กระทบยอด", path: "/reconcile" },
-      { icon: <BsBarChart />, label: "รายงานแดชบอร์ด", path: "/timesheet-dashboard" },
       { icon: <BsFileEarmarkBarGraph />, label: "การเงิน", path: "/teams/dashboardt" },
       { icon: <BsBoxArrowRight />, label: "ออกจากระบบ" },
     ]
@@ -57,13 +57,13 @@ const lang = {
     cancelButton: "Cancel",
     menuItems: [
       { icon: <BsFileText />, label: "Report", path: "/my-timesheet" },
+      { icon: <BsBarChart />, label: "Dashboard Report", path: "/timesheet-dashboard" },
       { icon: <FaWpforms/>, label: "TaxMonthly", path: "/dashboardformonth" },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
       { icon: <BsPersonCircle />, label: "Users", path: "/users" },
       { icon: <BsBell />, label: "Notifications", path: "/notifications" },
       { icon: <BsShieldLock />, label: "Role Permission", path: "/adminpage" },
       { icon: <BsClipboardData />, label: "Reconcile", path: "/reconcile" },
-      { icon: <BsBarChart />, label: "Report-Dashboard", path: "/timesheet-dashboard" },
       { icon: <BsFileEarmarkBarGraph/>, label: "Finance", path: "/teams/dashboardt" },
       { icon: <BsBoxArrowRight />, label: "Log out" },
     ]
