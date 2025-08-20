@@ -60,7 +60,7 @@ export default function Registration() {
     const data = editingForm[key] || {};
     
     try {
-      await axios.post('/api/registration-checklists/', {
+      const response = await axios.post('/api/registration-checklists/', {
         company_id: companyId,
         item_type: itemType,
         month: monthStr,
@@ -76,6 +76,7 @@ export default function Registration() {
       }, {
         headers: { Authorization: `Bearer ${token}` }
       });
+      console.log('Save Response:', response.data);
       return true;
     } catch (err) {
       showToast({ icon: 'error', title: err.response?.data?.error || 'Error saving form data.' });
@@ -97,6 +98,8 @@ export default function Registration() {
       })
     ]);
 
+    console.log('Checklist Response:', checklistRes.data);
+
     setCompanies(companiesRes.data);
 
     const grouped = {};
@@ -115,7 +118,7 @@ export default function Registration() {
 
       if (row.item_type) {
         grouped[row.company_id].checklists[row.item_type] = {
-          date: row.prepared_date || '',
+          prepared_date: row.prepared_date || '',
           prepared_by: row.prepared_by || '',
           remarks: row.remarks || '',
           invoice_fee: row.invoice_fee || '',
@@ -133,14 +136,14 @@ export default function Registration() {
 
     setDataByCompany(grouped);
     setFormData(form);
+    console.log('Updated formData:', form);
 
-    // Merge fetched data with current editingForm to preserve user inputs
     if (activeCompany && selectedItem) {
       const key = `${activeCompany.id}_${selectedItem.type}`;
       setEditingForm(prev => {
         const currentFormData = prev[key] || {};
         const fetchedFormData = form[key] || {
-          date: '',
+          prepared_date: '',
           prepared_by: '',
           remarks: '',
           invoice_fee: '',
@@ -155,12 +158,15 @@ export default function Registration() {
           ...prev,
           [key]: {
             ...fetchedFormData,
-            prepared_by: currentFormData.prepared_by || fetchedFormData.prepared_by,
-            remarks: currentFormData.remarks || fetchedFormData.remarks,
-            invoice_fee: currentFormData.invoice_fee || fetchedFormData.invoice_fee,
-            invoice_service: currentFormData.invoice_service || fetchedFormData.invoice_service,
-            invoice_by: currentFormData.invoice_by || fetchedFormData.invoice_by,
-            prepared_date: currentFormData.prepared_date || fetchedFormData.prepared_date
+            prepared_date: currentFormData.prepared_date || fetchedFormData.prepared_date || '',
+            prepared_by: currentFormData.prepared_by || fetchedFormData.prepared_by || '',
+            remarks: currentFormData.remarks || fetchedFormData.remarks || '',
+            invoice_fee: currentFormData.invoice_fee || fetchedFormData.invoice_fee || '',
+            invoice_service: currentFormData.invoice_service || fetchedFormData.invoice_service || '',
+            invoice_by: currentFormData.invoice_by || fetchedFormData.invoice_by || '',
+            start_time: currentFormData.start_time || fetchedFormData.start_time || '',
+            end_time: currentFormData.end_time || fetchedFormData.end_time || '',
+            time_gap: currentFormData.time_gap || fetchedFormData.time_gap || ''
           }
         };
       });
@@ -186,43 +192,56 @@ export default function Registration() {
   }, [fetchAll]);
 
   useEffect(() => {
-    if (activeCompany) {
+    if (activeCompany && selectedItem && Object.keys(formData).length > 0) {
       const companyData = dataByCompany[activeCompany.id] || {};
       setHeaderData({
         year: companyData.header?.year || globalHeaderData.year,
         month: companyData.header?.month || globalHeaderData.month,
       });
 
-      const formSubset = {};
-      registrationItems.forEach(item => {
-        const key = `${activeCompany.id}_${item.type}`;
-        if (formData[key]) {
-          formSubset[key] = { ...formData[key] };
-        } else {
-          formSubset[key] = {
-            date: '',
-            prepared_by: '',
-            remarks: '',
-            invoice_fee: '',
-            invoice_service: '',
-            start_time: '',
-            end_time: '',
-            time_gap: '',
-            invoice_by: '',
-            paid_amount: 0
-          };
-        }
+      const key = `${activeCompany.id}_${selectedItem.type}`;
+      setEditingForm(prev => {
+        const currentFormData = prev[key] || {};
+        const fetchedFormData = formData[key] || {
+          prepared_date: '',
+          prepared_by: '',
+          remarks: '',
+          invoice_fee: '',
+          invoice_service: '',
+          start_time: '',
+          end_time: '',
+          time_gap: '',
+          invoice_by: '',
+          paid_amount: 0
+        };
+        return {
+          ...prev,
+          [key]: {
+            ...currentFormData,
+            ...fetchedFormData,
+            prepared_date: currentFormData.prepared_date || fetchedFormData.prepared_date || '',
+            prepared_by: currentFormData.prepared_by || fetchedFormData.prepared_by || '',
+            remarks: currentFormData.remarks || fetchedFormData.remarks || '',
+            invoice_fee: currentFormData.invoice_fee || fetchedFormData.invoice_fee || '',
+            invoice_service: currentFormData.invoice_service || fetchedFormData.invoice_service || '',
+            invoice_by: currentFormData.invoice_by || fetchedFormData.invoice_by || '',
+            start_time: currentFormData.start_time || fetchedFormData.start_time || '',
+            end_time: currentFormData.end_time || fetchedFormData.end_time || '',
+            time_gap: currentFormData.time_gap || fetchedFormData.time_gap || ''
+          }
+        };
       });
-      setEditingForm(formSubset);
+      console.log('Updated editingForm for:', key, editingForm[key]);
     }
-  }, [activeCompany, dataByCompany, formData, globalHeaderData]);
+  }, [activeCompany, selectedItem, formData, dataByCompany, globalHeaderData]);
 
   const handleEditInputChange = (itemType, field, value) => {
-    if (selectedItem) {
+    if (activeCompany && itemType) {
       const key = `${activeCompany.id}_${itemType}`;
+      console.log('Updating field:', field, 'with value:', value);
       setEditingForm(prev => ({
         ...prev,
-        [key]: { ...prev[key], [field]: value }
+        [key]: { ...prev[key] || {}, [field]: value }
       }));
     }
   };
@@ -264,7 +283,6 @@ export default function Registration() {
       const key = `${activeCompany.id}_${itemType}`;
       const monthStr = `${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
       
-      // Save current form data before starting timer
       const saved = await saveFormData(activeCompany.id, itemType);
       if (!saved) return;
 
@@ -303,7 +321,6 @@ export default function Registration() {
         return;
       }
 
-      // Save current form data before ending timer
       const saved = await saveFormData(activeCompany.id, itemType);
       if (!saved) return;
 
@@ -325,7 +342,7 @@ export default function Registration() {
           showToast({ icon: 'success', title: 'Timer ended.' });
           await fetchAll();
         } else {
-          showToast({ icon: 'error', title: response.data.error || 'Failed to end timer.' });
+          showToast({ icon: 'error', title: response.data.error || 'Failed to start timer.' });
         }
       } catch (err) {
         showToast({ icon: 'error', title: err.response?.data?.error || 'Error ending timer.' });
@@ -339,7 +356,6 @@ export default function Registration() {
       const { start_time, end_time } = editingForm[key] || {};
       const monthStr = `${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
       if (start_time && end_time) {
-        // Save current form data before calculating
         const saved = await saveFormData(activeCompany.id, itemType);
         if (!saved) return;
 
@@ -374,6 +390,8 @@ export default function Registration() {
 
   const handleSaveAll = async () => {
     if (!activeCompany || !selectedItem) return;
+    const key = `${activeCompany.id}_${selectedItem.type}`;
+    console.log('Saving prepared_date:', editingForm[key]?.prepared_date);
     const saved = await saveFormData(activeCompany.id, selectedItem.type);
     if (saved) {
       showToast({ icon: 'success', title: 'Successfully saved.' });
@@ -381,27 +399,6 @@ export default function Registration() {
     }
   };
 
-  const handleCancel = () => {
-    if (activeCompany && selectedItem) {
-      const key = `${activeCompany.id}_${selectedItem.type}`;
-      setEditingForm(prev => ({
-      ...prev,
-      [key]: {
-        ...prev[key], // Preserve other fields
-        ...formData[key], // Restore from formData
-        prepared_date: formData[key]?.prepared_date || '', // Ensure prepared_date is restored
-        invoice_by: formData[key]?.invoice_by || '',
-        prepared_by: formData[key]?.prepared_by || '',
-        remarks: formData[key]?.remarks || '',
-        invoice_fee: formData[key]?.invoice_fee || '',
-        invoice_service: formData[key]?.invoice_service || '',
-        start_time: formData[key]?.start_time || '',
-        end_time: formData[key]?.end_time || '',
-        time_gap: formData[key]?.time_gap || ''
-      }
-    }));
-  }
-};
   const handleDelete = async () => {
     if (!activeCompany || !selectedItem) return;
     const companyId = activeCompany.id;
@@ -607,7 +604,6 @@ export default function Registration() {
                       </Row>
                       <div className="mt-3 text-end">
                         <Button variant="danger" onClick={handleDelete} className="me-2">Delete</Button>
-                        <Button variant="secondary" onClick={handleCancel} className="me-2">Cancel</Button>
                         <Button variant="primary" onClick={handleSaveAll}>Save</Button>
                       </div>
                     </Card.Body>
