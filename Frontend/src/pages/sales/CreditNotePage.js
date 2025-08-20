@@ -1,5 +1,3 @@
-// ✅ CreditNotePage.js (Frontend React) with Optimistic Update for socket.io
-
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Table, Container, Row, Col, Form, Button, Pagination, Spinner } from 'react-bootstrap';
@@ -18,8 +16,8 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   const { companyId } = useParams();
   const token = localStorage.getItem('token');
   const [creditNotes, setCreditNotes] = useState([]);
-
   const [user, setUser] = useState(null);
+  const [selectedTeamId, setSelectedTeamId] = useState("");
   const [quotations, setQuotations] = useState([]);
   const [filtered, setFiltered] = useState([]);
   const [search, setSearch] = useState('');
@@ -28,40 +26,30 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   const [endDate, setEndDate] = useState('');
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
-  const rowsPerPage = 10;
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [showSidebar, setShowSidebar] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editData, setEditData] = useState(null);
-  const team_id = user?.team_id || '';
   const [company, setCompany] = useState({});
-  const [mode, setMode] = useState('iv-create'); // 👈 สร้าง state สำหรับ mode
-  const [creditNoteIdToEdit, setCreditNoteIdToEdit] = useState(null); // <<-- เพิ่ม
+  const [mode, setMode] = useState('iv-create');
+  const [creditNoteIdToEdit, setCreditNoteIdToEdit] = useState(null);
+  const [tabFilter, setTabFilter] = useState("all");
 
+  const countDraft = creditNotes.filter(cn => cn.status === "draft").length;
+  const countApproved = creditNotes.filter(cn => cn.status === "approved").length;
+  const countCancelled = creditNotes.filter(cn => cn.status === "cancelled").length;
+
+  // Auth check
   useEffect(() => {
     if (!token) {
       Swal.fire('หมดอายุ', 'กรุณาเข้าสู่ระบบใหม่', 'warning').then(() => {
         window.location.href = '/login';
       });
     }
-  }, []);
-  const fetchCreditNotes = async () => {
-    if (!user?.team_id || !companyId) return;
-    setLoading(true);
-    try {
-      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/credit-notes`, {
-        params: { team_id: user.team_id, company_id: companyId, limit: 100 },
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      console.log('[DEBUG] credit-notes res:', res.data);
-      setCreditNotes(res.data)
-    } catch (err) {
-      console.error('[ERROR] fetchCreditNotes:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [token]);
 
+  // Socket setup
   useEffect(() => {
     socket.on('connect', () => console.log('📡 Connected'));
     socket.on('disconnect', () => console.log('⚠️ Disconnected'));
@@ -73,6 +61,7 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     };
   }, []);
 
+  // Fetch company info
   useEffect(() => {
     if (!companyId) return;
     axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}`, {
@@ -85,6 +74,7 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
       .catch(() => setCompany({}));
   }, [companyId, token]);
 
+  // Fetch user + teams info
   useEffect(() => {
     const fetchUser = async () => {
       try {
@@ -92,6 +82,9 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
           headers: { Authorization: `Bearer ${token}` },
         });
         setUser(res.data);
+        if (res.data?.teams?.length > 0) {
+          setSelectedTeamId(res.data.teams[0].team_id + "");
+        }
       } catch (err) {
         console.error(err);
       }
@@ -99,12 +92,31 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     if (token) fetchUser();
   }, [token]);
 
+  // Fetch credit notes
+  const fetchCreditNotes = async () => {
+    if (!selectedTeamId || !companyId) return;
+    setLoading(true);
+    try {
+      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/credit-notes`, {
+        params: { company_id: companyId, team_id: selectedTeamId, limit: 100 },
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      console.log('[DEBUG] credit-notes res:', res.data);
+      setCreditNotes(res.data);
+    } catch (err) {
+      console.error('[ERROR] fetchCreditNotes:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Fetch quotations
   const fetchQuotations = async () => {
-    if (!user?.team_id || !companyId) return;
+    if (!selectedTeamId || !companyId) return;
     setLoading(true);
     try {
       const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations`, {
-        params: { team_id: user.team_id, company_id: companyId, limit: 100 },
+        params: { company_id: companyId, team_id: selectedTeamId, limit: 100 },
         headers: { Authorization: `Bearer ${token}` },
       });
       setQuotations(res.data?.data || []);
@@ -115,20 +127,35 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     }
   };
 
-  useEffect(() => { if (user && companyId) fetchCreditNotes(); }, [user, companyId]);
+  // Fetch credit notes when team or company changes
+  useEffect(() => {
+    if (selectedTeamId && companyId) fetchCreditNotes();
+  }, [selectedTeamId, companyId]);
 
-
+  // Filter display
   useEffect(() => {
     let data = [...creditNotes];
+    
+    // Tab filter
+    if (tabFilter === "draft") {
+        data = data.filter(cn => (cn.status || '').toLowerCase() === "draft");
+    } else if (tabFilter === "approved") {
+        data = data.filter(cn => (cn.status || '').toLowerCase() === "approved");
+    } else if (tabFilter === "cancelled") {
+        data = data.filter(cn => (cn.status || '').toLowerCase() === "cancelled");
+    }
+
+    // Search and other filters
     if (search) data = data.filter((c) => c.customer_name?.toLowerCase().includes(search.toLowerCase()));
     if (statusFilter) data = data.filter((c) => c.status === statusFilter);
     if (startDate) data = data.filter((c) => new Date(c.credit_note_date) >= new Date(startDate));
     if (endDate) data = data.filter((c) => new Date(c.credit_note_date) <= new Date(endDate));
+    
     setFiltered(data);
     setCurrentPage(1);
-  }, [search, statusFilter, startDate, endDate, creditNotes]);
+  }, [search, statusFilter, startDate, endDate, creditNotes, tabFilter]);
 
-
+  // Change status
   const handleToggleStatus = async (id, currentStatus) => {
     const newStatus = currentStatus === 'approved' ? 'draft' : 'approved';
     const statusText = newStatus === 'approved' ? 'อนุมัติ (Approve)' : 'กลับเป็นฉบับร่าง (Draft)';
@@ -155,7 +182,6 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
 
       toast.success(`สถานะใบเสนอราคาถูกเปลี่ยนเป็น ${newStatus}`);
 
-      // ✅ อัปเดตสถานะ + เลขใบแจ้งหนี้ใน frontend
       setQuotations((prev) =>
         prev.map((q) =>
           q.id === id ? { ...q, status: newStatus, invoice_ref: invoice_ref || q.invoice_ref } : q
@@ -163,22 +189,12 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
       );
 
       socket.emit('quotationStatusUpdated', { id, newStatus });
-
     } catch (err) {
       toast.error('อัปเดตสถานะล้มเหลว');
     }
   };
 
-
-  // useEffect(() => {
-  //   socket.on('quotationStatusUpdated', ({ id, newStatus }) => {
-  //     setQuotations((prev) =>
-  //       prev.map((q) => (q.id === id ? { ...q, status: newStatus } : q))
-  //     );
-  //   });
-  //   return () => socket.off('quotationStatusUpdated');
-  // }, []);
-
+  // Socket.io updates
   useEffect(() => {
     socket.on('quotationCreated', (data) => {
       toast.success(`📄 เพิ่มใบเสนอราคาสำเร็จ: ${data.quotation_no}`);
@@ -209,17 +225,24 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
       socket.off('quotationUpdated');
       socket.off('quotationDeleted');
     };
-  }, [team_id, companyId]); // ✅ รอ team_id/company_id พร้อมก่อนค่อย bind socket 
+  }, [selectedTeamId, companyId]);
 
   const pageCount = Math.ceil(filtered.length / rowsPerPage);
   const displayed = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
 
+  const handleExport = () => {
+    const worksheet = XLSX.utils.json_to_sheet(displayed);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Credit Notes");
+    XLSX.writeFile(workbook, "credit_notes.xlsx");
+  };
+
   return (
     <>
       {!hideNavbar && <NavbarWithSidebar />}
-    <Container fluid className="mt-4">
-      <Row className="mb-3">
-        {!hideChart && <QuotationChart team_id={team_id} company_id={companyId} />}
+      <Container fluid className="mt-4">
+        <Row className="mb-3">
+          {!hideChart && <QuotationChart team_id={selectedTeamId} company_id={companyId} />}
           <Col><Form.Control type="text" placeholder="ค้นหาลูกค้า" value={search} onChange={(e) => setSearch(e.target.value)} /></Col>
           <Col><Form.Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">-- ทุกสถานะ --</option>
@@ -236,22 +259,86 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
               className="ms-2"
               variant="primary"
               onClick={() => {
-                setCreditNoteIdToEdit(null); // reset edit
-                setMode('cn-create');        // โหมดสร้างใหม่
+                setCreditNoteIdToEdit(null);
+                setMode('cn-create');
                 setShowSidebar(true);
               }}
             >
               ➕ สร้าง
             </Button>
-            <Button variant="success" disabled={selectedIds.length === 0} onClick={() => setShowModal(true)}>📤 Export ที่เลือก</Button>
+            <Button variant="success" className="ms-2" onClick={() => setShowModal(true)} disabled={selectedIds.length === 0}>
+              📤 Export
+            </Button>
             <ExportModal show={showModal} onClose={() => setShowModal(false)} quotationIds={selectedIds} />
           </Col>
         </Row>
+        <Row className="mb-2">
+            <Col xs={12} className="d-flex flex-column align-items-center">
+                <div
+                    className="d-flex flex-wrap justify-content-center gap-2 py-2 mb-3 shadow-sm rounded-pill"
+                    style={{
+                        background: "#f6faff",
+                        borderRadius: 32,
+                        minWidth: 330,
+                        boxShadow: "0 2px 12px #d3e0f6",
+                    }}
+                >
+                    <Button
+                        size="md"
+                        className="px-4 fw-bold"
+                        variant={tabFilter === "all" ? "primary" : "outline-primary"}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        onClick={() => setTabFilter("all")}
+                    >
+                        ทั้งหมด{" "}
+                        <span className="badge bg-light text-dark ms-1">{creditNotes.length}</span>
+                    </Button>
+                    <Button
+                        size="md"
+                        className="px-4 fw-bold"
+                        variant={tabFilter === "draft" ? "warning" : "outline-warning"}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        onClick={() => setTabFilter("draft")}
+                    >
+                        ฉบับร่าง{" "}
+                        <span className="badge bg-light text-dark ms-1">{countDraft}</span>
+                    </Button>
+                    <Button
+                        size="md"
+                        className="px-4 fw-bold"
+                        variant={tabFilter === "approved" ? "success" : "outline-success"}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        onClick={() => setTabFilter("approved")}
+                    >
+                        อนุมัติแล้ว{" "}
+                        <span className="badge bg-light text-dark ms-1">{countApproved}</span>
+                    </Button>
+                    <Button
+                        size="md"
+                        className="px-4 fw-bold"
+                        variant={tabFilter === "cancelled" ? "secondary" : "outline-secondary"}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        onClick={() => setTabFilter("cancelled")}
+                    >
+                        ยกเลิกแล้ว{" "}
+                        <span className="badge bg-light text-dark ms-1">{countCancelled}</span>
+                    </Button>
+                </div>
+            </Col>
+        </Row>
 
         {loading ? <Spinner animation="border" /> : (
+          <>
           <Table striped bordered hover>
             <thead>
               <tr>
+                <th><Form.Check type="checkbox" onChange={(e) => {
+                  if (e.target.checked) {
+                    setSelectedIds(filtered.map(q => q.id));
+                  } else {
+                    setSelectedIds([]);
+                  }
+                }} /></th>
                 <th>#</th>
                 <th>เลขที่ใบลดหนี้</th>
                 <th>เลขที่ใบแจ้งหนี้ (IV)</th>
@@ -266,12 +353,19 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             <tbody>
               {displayed.map((row, idx) => (
                 <tr key={row.id}>
+                  <td><Form.Check type="checkbox" checked={selectedIds.includes(row.id)} onChange={(e) => {
+                    if (e.target.checked) {
+                      setSelectedIds([...selectedIds, row.id]);
+                    } else {
+                      setSelectedIds(selectedIds.filter(id => id !== row.id));
+                    }
+                  }} /></td>
                   <td>{(currentPage - 1) * rowsPerPage + idx + 1}</td>
                   <td>
                     <span
                       style={{ color: '#0d6efd', textDecoration: 'underline', cursor: 'pointer' }}
                       onClick={() => {
-                        setCreditNoteIdToEdit(row.id); // ✅ set id ที่ต้องการแก้ไข
+                        setCreditNoteIdToEdit(row.id);
                         setMode('cn-edit');
                         setShowSidebar(true);
                       }}
@@ -299,47 +393,110 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                       <i className="bi bi-pencil"></i>
                     </Button>
                   </td>
-
                 </tr>
               ))}
               {displayed.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="text-center text-muted py-4">
+                  <td colSpan={10} className="text-center text-muted py-4">
                     ไม่พบข้อมูลใบลดหนี้
                   </td>
                 </tr>
               )}
             </tbody>
           </Table>
-
-
+          <Row className="justify-content-center align-items-center mb-3 gap-2">
+            <Col xs="auto" className="d-flex align-items-center gap-2">
+              <span className="fw-bold text-secondary" style={{ fontSize: 15 }}>
+                <i className="bi bi-list-ol me-1" /> แสดง
+              </span>
+              <Form.Select
+                value={rowsPerPage}
+                onChange={e => {
+                  setRowsPerPage(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                style={{
+                  width: 105,
+                  borderRadius: 16,
+                  boxShadow: "0 1px 4px #e8f0ff",
+                  fontWeight: 500,
+                  fontSize: 15,
+                  paddingLeft: 16,
+                  paddingRight: 8,
+                }}
+                aria-label="Rows per page"
+                size="sm"
+                className="border-primary"
+              >
+                {[10, 20, 50, 100].map(n => (
+                  <option key={n} value={n}>
+                    {n} /หน้า
+                  </option>
+                ))}
+              </Form.Select>
+              <span className="text-muted ms-2" style={{ fontSize: 13 }}>
+                ({filtered.length} รายการ)
+              </span>
+            </Col>
+            <Col xs="auto">
+              <Pagination className="mb-0 justify-content-center" style={{ borderRadius: 20 }}>
+                <Pagination.First
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage(1)}
+                />
+                <Pagination.Prev
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                />
+                {Array.from({ length: pageCount }, (_, i) => (
+                  <Pagination.Item
+                    key={i + 1}
+                    active={i + 1 === currentPage}
+                    onClick={() => setCurrentPage(i + 1)}
+                    style={{
+                      borderRadius: "50%",
+                      minWidth: 34,
+                      textAlign: "center",
+                      margin: "0 2px",
+                      fontWeight: 600,
+                      background: i + 1 === currentPage ? "#4285f4" : undefined,
+                      color: i + 1 === currentPage ? "#fff" : undefined,
+                      boxShadow: i + 1 === currentPage ? "0 2px 8px #e3edff" : undefined,
+                    }}
+                  >
+                    {i + 1}
+                  </Pagination.Item>
+                ))}
+                <Pagination.Next
+                  disabled={currentPage === pageCount}
+                  onClick={() => setCurrentPage(Math.min(pageCount, currentPage + 1))}
+                />
+                <Pagination.Last
+                  disabled={currentPage === pageCount}
+                  onClick={() => setCurrentPage(pageCount)}
+                />
+              </Pagination>
+            </Col>
+          </Row>
+          </>
         )}
-
-        <Pagination>{Array.from({ length: pageCount }, (_, i) => (
-          <Pagination.Item key={i + 1} active={i + 1 === currentPage} onClick={() => setCurrentPage(i + 1)}>
-            {i + 1}
-          </Pagination.Item>
-        ))}</Pagination>
         <motion.div initial={{ opacity: 0, x: 100 }} animate={{ opacity: 1, x: 0 }}>
           <QuotationSidebar
             show={showSidebar}
             onHide={() => {
               setShowSidebar(false);
-              setCreditNoteIdToEdit(null); // 🧽 reset id ทุกครั้งที่ปิด
-              setEditData(null);           // optional: ถ้ายังใช้กับ QT/IV
-              setMode('iv-create');        // หรือ set default mode
+              setCreditNoteIdToEdit(null);
+              setEditData(null);
+              setMode('iv-create');
             }}
-            
             mode={mode}
-            quotationData={editData}   // ใช้กับ QT/IV สร้าง/แก้ไข
+            quotationData={editData}
             companyId={companyId}
-            teamId={user?.team_id}
+            teamId={selectedTeamId}
             company={company}
-            creditNoteIdToEdit={creditNoteIdToEdit} // 👈 ส่ง id ไป
+            creditNoteIdToEdit={creditNoteIdToEdit}
           />
-
         </motion.div>
-
       </Container>
     </>
   );

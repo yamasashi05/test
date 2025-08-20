@@ -1,3 +1,5 @@
+// src/Sme/CompanyDashboard.js
+
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import axios from "axios";
@@ -8,7 +10,7 @@ import { Container, Row, Col, Card, Spinner } from "react-bootstrap";
 import NavbarWithSidebar from "../Sme/NavbarWithSidebar";
 import QuotationPage from "../pages/sales/QuotationPage";
 import InvoicePage from "../pages/sales/InvoicePage";
-import ReceiptPage from "../pages/sales/RecieptPage";
+import ReceiptPage from "../pages/sales/ReceiptPage";
 import CreditNotePage from "../pages/sales/CreditNotePage";
 import Graph from "../Components/DashboardGraph";
 import PChart from "../Components/PieChart";
@@ -97,7 +99,7 @@ function TabNavigation() {
   );
 
   // ====== การ์ดแบบเลือกประเภทเอกสาร ======
-  const [docCategory, setDocCategory] = useState("quotation"); // 'quotation' | 'invoice' | 'receipt'
+  const [docCategory, setDocCategory] = useState("quotation"); // 'quotation' | 'invoice' | 'receipt' | 'creditnote'
 
   // helper รวมเงิน
   const sumBy = (rows, key) => rows.reduce((s, r) => s + Number(r?.[key] || 0), 0);
@@ -172,11 +174,19 @@ function TabNavigation() {
         { key: "i_overdue", label: "ใบแจ้งหนี้ที่พ้นกำหนดชำระ", amount: sumOutstanding(iOverdueM), count: iOverdueM.length },
       ];
     }
-    // receipt
-    const noReceiptList = iUnpaidM.filter((r) => Number(r.paid_amount || 0) === 0);
-    return [
-      { key: "r_no_receipt", label: "ใบแจ้งหนี้ที่ยังไม่ออกใบเสร็จ", amount: sumBy(noReceiptList, "total"), count: noReceiptList.length },
-      { key: "r_all", label: "ใบเสร็จที่ออก", amount: kpiForPanel.receipts_total, count: kpiForPanel.receipts_count },];
+    if (docCategory === "receipt") {
+        const noReceiptList = iUnpaidM.filter((r) => Number(r.paid_amount || 0) === 0);
+        return [
+            { key: "r_no_receipt", label: "ใบแจ้งหนี้ที่ยังไม่ออกใบเสร็จ", amount: sumBy(noReceiptList, "total"), count: noReceiptList.length },
+            { key: "r_all", label: "ใบเสร็จที่ออก", amount: kpiForPanel.receipts_total, count: kpiForPanel.receipts_count },
+        ];
+    }
+    if (docCategory === "creditnote") {
+        return [
+            { key: "cn_all", label: "ใบลดหนี้ทั้งหมด", amount: 0, count: 0 }, // Placeholder
+        ];
+    }
+    return [];
   }, [docCategory, kpis, qNoInvM, qInvM, qExpiredM, iPaidM, iUnpaidM, iOverdueM]);
 
   // -------- โหลดข้อมูล summary เดิมของบริษัท --------
@@ -426,6 +436,7 @@ function TabNavigation() {
                   <option value="quotation">ใบเสนอราคา</option>
                   <option value="invoice">ใบแจ้งหนี้</option>
                   <option value="receipt">ใบเสร็จ</option>
+                  <option value="creditnote">ใบลดหนี้</option>
                 </select>
 
                 <select

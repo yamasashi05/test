@@ -1,3 +1,5 @@
+// src/pages/sales/QuotationPage.js
+
 // ✅ QuotationPage.js (Team-Only Version, React 18+)
 
 import React, { useEffect, useState } from "react";
@@ -47,6 +49,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   const [showModal, setShowModal] = useState(false);
   const [editData, setEditData] = useState(null);
   const [company, setCompany] = useState({});
+  const [mode, setMode] = useState('qt-create'); // Add mode state
 
   const [tabFilter, setTabFilter] = useState("all");
   const [quotationNoCount, setQuotationNoCount] = useState({
@@ -405,7 +408,11 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             <Button
               className="ms-2"
               variant="primary"
-              onClick={() => setShowSidebar(true)}
+              onClick={() => {
+                setEditData(null);
+                setMode('qt-create');
+                setShowSidebar(true);
+              }}
               disabled={!selectedTeamId}
             >
               ➕ สร้าง
@@ -599,6 +606,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                             { headers: { Authorization: `Bearer ${token}` } }
                           );
                           setEditData(res.data);
+                          setMode('qt-edit');
                           setShowSidebar(true);
                         } catch (err) {
                           Swal.fire(
@@ -699,6 +707,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                               { headers: { Authorization: `Bearer ${token}` } }
                             );
                             setEditData(res.data);
+                            setMode('qt-edit');
                             setShowSidebar(true);
                           } catch (err) {
                             Swal.fire(
@@ -829,7 +838,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
               setEditData(null);
               fetchQuotations();
             }}
-            mode={editData ? "edit" : "create"}
+            mode={mode}
             quotationData={editData}
             companyId={companyId}
             teamId={selectedTeamId}
