@@ -40,7 +40,7 @@ const lang = {
       { icon: <BsPersonCircle />, label: "ผู้ใช้งาน", path: "/users" },
       { icon: <BsBell />, label: "แจ้งเตือน", path: "/notifications" },
       { icon: <BsShieldLock />, label: "การอนุญาตบทบาท", path: "/adminpage" },
-      { icon: <BsClipboardData />, label: "คืนดีกัน", path: "/reconcile" },
+      { icon: <BsClipboardData />, label: "กระทบยอด", path: "/reconcile" },
       { icon: <BsBarChart />, label: "รายงานแดชบอร์ด", path: "/timesheet-dashboard" },
       { icon: <BsFileEarmarkBarGraph />, label: "การเงิน", path: "/teams/dashboardt" },
       { icon: <BsBoxArrowRight />, label: "ออกจากระบบ" },
