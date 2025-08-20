@@ -15,6 +15,7 @@ import "./TimesheetDashboard.css";
 import Sidebar from "../Components/Sidebar";
 import Select from "react-select";
 import AsyncSelect from "react-select/async";
+import useAssignmentsSocket from "./useAssignmentsSocket";
 
 import {
   ResponsiveContainer,
@@ -319,7 +320,13 @@ export default function TimesheetDashboard() {
       {!booting && (
         <>
           {tab === "assign" && (
-            <AssignmentsPane users={users} usersBusy={usersBusy} me={me} isMgr={isMgr} />
+            <AssignmentsPane
+              users={users}
+              usersBusy={usersBusy}
+              me={me}
+              isMgr={isMgr}
+              enableSocket={tab === "assign"}   // ⬅️ เปลี่ยนตรงนี้
+            />
           )}
           {tab === "company" && <CompaniesPane />}
           {isMgr && tab === "categories" && (
@@ -346,7 +353,7 @@ export default function TimesheetDashboard() {
 /* =========================================
    ASSIGNMENTS (Enhanced with Due Alerts + Quick Filters)
 ========================================= */
-function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = false }) {
+function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = false, enableSocket = false }) {
   // filters
   const [pickCompany, setPickCompany] = useState(null);
   const [categories, setCategories] = useState([]);
@@ -570,6 +577,51 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
       setLoading(false);
     }
   };
+  // ===== Real-time (Socket) เฉพาะ Assignments =====
+  useAssignmentsSocket({
+    baseUrl: API_BASE,                             // ใช้ URL เดียวกับ REST
+    token: localStorage.getItem("token"),          // JWT ที่คุณตั้งใน axios interceptor
+    username: me?.username,                        // join room user:{username}
+    enabled: enableSocket && !!me?.username,       // เปิดเมื่ออยู่แท็บ Assignments และรู้ username แล้ว
+    onSoftReload: () => reload(),                  // ให้ refetch ตาม filter ปัจจุบัน (ถูกและชัวร์)
+    onPatch: ({ id, diff } = {}) => {
+      if (!id || !diff) return;
+
+      // ถ้า field ที่มีผลต่อการกรองเปลี่ยนไป → ควร reload
+      const affectFilters = ["status", "assignee_username", "company_id", "category_id", "priority", "due_date", "title", "description"];
+      let needReload = affectFilters.some(k => Object.prototype.hasOwnProperty.call(diff, k));
+
+      setAssignments((prev) => {
+        const idx = prev.findIndex((r) => r.id === id);
+        if (idx === -1) {
+          needReload = true; // แถวอาจหลุดจากหน้าปัจจุบัน ให้รีโหลดครั้งนึง
+          return prev;
+        }
+        const next = prev.slice();
+        next[idx] = { ...prev[idx], ...diff };
+        return next;
+      });
+
+      if (needReload) reload();
+    },
+    onDueAlert: ({ id, kind, title, company_name, due_date } = {}) => {
+      // Toast แจ้งเตือนแบบเรียลไทม์
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: kind === "overdue" ? "error" : "warning",
+        title: kind === "today" ? "D-Day" : kind === "overdue" ? "Overdue" : "Due Soon",
+        html: `<div class="text-start">
+               <strong>${(title || "-").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</strong><br/>
+               <span class="text-muted small">${(company_name || "-").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</span>
+               • <span class="badge bg-dark">${due_date || "-"}</span>
+             </div>`,
+        showConfirmButton: false,
+        timer: 6000,
+        timerProgressBar: true,
+      });
+    },
+  });
 
   useEffect(() => {
     reload(); // initial
