@@ -47,7 +47,7 @@ import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
 
 // ... imports ที่มีอยู่แล้ว
 import NotFound from './Components/NotFound'; // เพิ่มบรรทัดนี้
-
+ 
 // import Sidebar from './Components/Sidebar';
 // import InvoicePage from './pages/sales/InvoicePage';
 // import ReceiptPage from './pages/sales/ReceiptPage';
