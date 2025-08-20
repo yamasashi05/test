@@ -85,93 +85,100 @@ export default function Registration() {
   };
 
   const fetchAll = useCallback(async () => {
-    const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
+  const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
 
-    const [companiesRes, checklistRes] = await Promise.all([
-      axios.get('/api/companies', {
-        params: { search: searchTerm },
-        headers: { Authorization: `Bearer ${token}` }
-      }),
-      axios.get('/api/registration-checklists', {
-        params: { month: monthStr },
-        headers: { Authorization: `Bearer ${token}` }
-      })
-    ]);
+  const [companiesRes, checklistRes] = await Promise.all([
+    axios.get('/api/companies', {
+      params: { search: searchTerm },
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+    axios.get('/api/registration-checklists', {
+      params: { month: monthStr },
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+  ]);
 
-    console.log('Checklist Response:', checklistRes.data);
+  console.log('Checklist Response:', checklistRes.data);
 
-    setCompanies(companiesRes.data);
+  setCompanies(companiesRes.data);
 
-    const grouped = {};
-    const form = {};
+  const grouped = {};
+  const form = {};
 
-    checklistRes.data.forEach(row => {
-      if (!grouped[row.company_id]) {
-        grouped[row.company_id] = {
-          header: {
-            year: row.year,
-            month: row.month,
-          },
-          checklists: {}
-        };
-      }
-
-      if (row.item_type) {
-        grouped[row.company_id].checklists[row.item_type] = {
-          prepared_date: row.prepared_date || '',
-          prepared_by: row.prepared_by || '',
-          remarks: row.remarks || '',
-          invoice_fee: row.invoice_fee || '',
-          invoice_service: row.invoice_service || '',
-          start_time: row.start_time ? new Date(row.start_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '',
-          end_time: row.end_time ? new Date(row.end_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '',
-          time_gap: row.time_gap || '',
-          invoice_by: row.invoice_by || '',
-          paid_amount: row.paid_amount || 0
-        };
-
-        form[`${row.company_id}_${row.item_type}`] = grouped[row.company_id].checklists[row.item_type];
-      }
-    });
-
-    setDataByCompany(grouped);
-    setFormData(form);
-    console.log('Updated formData:', form);
-
-    if (activeCompany && selectedItem) {
-      const key = `${activeCompany.id}_${selectedItem.type}`;
-      setEditingForm(prev => {
-        const currentFormData = prev[key] || {};
-        const fetchedFormData = form[key] || {
-          prepared_date: '',
-          prepared_by: '',
-          remarks: '',
-          invoice_fee: '',
-          invoice_service: '',
-          start_time: '',
-          end_time: '',
-          time_gap: '',
-          invoice_by: '',
-          paid_amount: 0
-        };
-        return {
-          ...prev,
-          [key]: {
-            ...fetchedFormData,
-            prepared_date: currentFormData.prepared_date || fetchedFormData.prepared_date || '',
-            prepared_by: currentFormData.prepared_by || fetchedFormData.prepared_by || '',
-            remarks: currentFormData.remarks || fetchedFormData.remarks || '',
-            invoice_fee: currentFormData.invoice_fee || fetchedFormData.invoice_fee || '',
-            invoice_service: currentFormData.invoice_service || fetchedFormData.invoice_service || '',
-            invoice_by: currentFormData.invoice_by || fetchedFormData.invoice_by || '',
-            start_time: currentFormData.start_time || fetchedFormData.start_time || '',
-            end_time: currentFormData.end_time || fetchedFormData.end_time || '',
-            time_gap: currentFormData.time_gap || fetchedFormData.time_gap || ''
-          }
-        };
-      });
+  checklistRes.data.forEach((row) => {
+    if (!grouped[row.company_id]) {
+      grouped[row.company_id] = {
+        header: {
+          year: row.year,
+          month: row.month,
+        },
+        checklists: {},
+      };
     }
-  }, [globalHeaderData.year, globalHeaderData.month, searchTerm, token, activeCompany, selectedItem]);
+
+    if (row.item_type) {
+      grouped[row.company_id].checklists[row.item_type] = {
+        prepared_date: row.prepared_date || '',
+        prepared_by: row.prepared_by || '',
+        remarks: row.remarks || '',
+        invoice_fee: row.invoice_fee || '',
+        invoice_service: row.invoice_service || '',
+        start_time: row.start_time
+          ? new Date(row.start_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+          : '',
+        end_time: row.end_time
+          ? new Date(row.end_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+          : '',
+        time_gap: row.time_gap || '',
+        invoice_by: row.invoice_by || '',
+        paid_amount: row.paid_amount || 0,
+      };
+
+      form[`${row.company_id}_${row.item_type}`] = grouped[row.company_id].checklists[row.item_type];
+    }
+  });
+
+  setDataByCompany(grouped);
+  setFormData(form);
+  console.log('Updated formData:', form);
+
+  if (activeCompany && selectedItem) {
+    const key = `${activeCompany.id}_${selectedItem.type}`;
+    setEditingForm((prev) => {
+      const currentFormData = prev[key] || {};
+      const fetchedFormData = form[key] || {
+        prepared_date: '',
+        prepared_by: '',
+        remarks: '',
+        invoice_fee: '',
+        invoice_service: '',
+        start_time: '',
+        end_time: '',
+        time_gap: '',
+        invoice_by: '',
+        paid_amount: 0,
+      };
+      const updatedForm = {
+        ...prev,
+        [key]: {
+          ...fetchedFormData,
+          // Preserve existing start_time if it exists in editingForm
+          start_time: currentFormData.start_time || fetchedFormData.start_time || '',
+          end_time: currentFormData.end_time || fetchedFormData.end_time || '',
+          time_gap: currentFormData.time_gap || fetchedFormData.time_gap || '',
+          prepared_date: currentFormData.prepared_date || fetchedFormData.prepared_date || '',
+          prepared_by: currentFormData.prepared_by || fetchedFormData.prepared_by || '',
+          remarks: currentFormData.remarks || fetchedFormData.remarks || '',
+          invoice_fee: currentFormData.invoice_fee || fetchedFormData.invoice_fee || '',
+          invoice_service: currentFormData.invoice_service || fetchedFormData.invoice_service || '',
+          invoice_by: currentFormData.invoice_by || fetchedFormData.invoice_by || '',
+        },
+      };
+      console.log('Updated editingForm in fetchAll:', updatedForm); // Debug log
+      return updatedForm;
+    });
+  }
+}, [globalHeaderData.year, globalHeaderData.month, searchTerm, token, activeCompany, selectedItem]);
 
   useEffect(() => {
     fetchAll();
@@ -252,43 +259,39 @@ export default function Registration() {
     const currentFormData = editingForm[key] || {};
     const savedFormData = formData[key] || {};
 
-    // Check if there are unsaved changes
-    const hasUnsavedChanges = Object.keys(currentFormData).some(
-      (field) => currentFormData[field] !== savedFormData[field]
-    );
+     // Check for unsaved changes by comparing each field
+    const hasUnsavedChanges = Object.keys(currentFormData).some((field) => {
+      const currentValue = currentFormData[field] ?? '';
+      const savedValue = savedFormData[field] ?? '';
+      // Handle cases where values might be different types or undefined
+      return currentValue !== savedValue; // Treat empty string and null as equal
+    });
 
     if (hasUnsavedChanges) {
       const result = await MySwal.fire({
         title: 'Unsaved Changes',
-        text: 'You have unsaved changes. Would you like to save them before switching?',
+        text: 'You have unsaved changes. What would you like to do?',
         icon: 'warning',
         showCancelButton: true,
         showDenyButton: true,
-        confirmButtonText: 'Save and Switch',
-        denyButtonText: 'Discard Changes',
+        confirmButtonText: 'Save',
+        denyButtonText: 'Discard',
         cancelButtonText: 'Cancel',
         confirmButtonColor: '#3085d6',
-        denyButtonColor: '#d33',
+        denyButtonColor: '#dc3545',
         cancelButtonColor: '#6c757d',
       });
 
       if (result.isConfirmed) {
-        // Save changes before switching
         const saved = await saveFormData(activeCompany.id, selectedItem.type);
-        if (!saved) {
-          showToast({ icon: 'error', title: 'Failed to save changes. Please try again.' });
-          return; // Prevent switching if save fails
+        if (saved) {
+          setSelectedItem(item);
+          return;
         }
-      } else if (result.isDismissed) {
-        // User canceled, do not switch
-        return;
       } else if (result.isDenied) {
-        // Discard changes: Reset editingForm for the current item to saved formData
-        setEditingForm((prev) => ({
-          ...prev,
-          [key]: { ...savedFormData },
-        }));
+        setSelectedItem(item);
       }
+      return;
     }
   }
 
@@ -337,10 +340,7 @@ export default function Registration() {
   if (selectedItem && activeCompany) {
     const key = `${activeCompany.id}_${itemType}`;
     const monthStr = `${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
-    const preparedDate = prepared_date || editingForm[key]?.prepared_date || '';
-
-    const saved = await saveFormData(activeCompany.id, itemType);
-    if (!saved) return;
+    const preparedDate = prepared_date || editingForm[key]?.prepared_date || new Date().toISOString().slice(0, 10);
 
     try {
       const response = await axios.post(
@@ -349,26 +349,24 @@ export default function Registration() {
           company_id: activeCompany.id,
           item_type: itemType,
           month: monthStr,
-          prepared_date: preparedDate, 
+          prepared_date: preparedDate,
         },
         {
           headers: { Authorization: `Bearer ${token}` },
         }
       );
       if (response.data.success) {
-        const timeStr = response.data.start_time
-          ? new Date(response.data.start_time).toLocaleTimeString('en-GB', {
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit',
-            })
-          : '';
-        setEditingForm((prev) => ({
-          ...prev,
-          [key]: { ...prev[key], start_time: timeStr, end_time: '', time_gap: '' },
-        }));
+        const timeStr = response.data.start_time || '';
+        setEditingForm((prev) => {
+          const updatedForm = {
+            ...prev,
+            [key]: { ...prev[key], start_time: timeStr, end_time: '', time_gap: '' },
+          };
+          console.log('Updated editingForm:', updatedForm);
+          return updatedForm;
+        });
         showToast({ icon: 'success', title: 'Timer started.' });
-        await fetchAll();
+        setTimeout(() => fetchAll(), 100);
       } else {
         showToast({ icon: 'error', title: response.data.error || 'Failed to start timer.' });
       }
@@ -382,16 +380,7 @@ const handleEndTimeLocal = async (itemType) => {
   if (selectedItem && activeCompany) {
     const key = `${activeCompany.id}_${itemType}`;
     const monthStr = `${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
-    const startTime = editingForm[key]?.start_time;
-    const preparedDate = editingForm[key]?.prepared_date || ''; // Retrieve prepared_date from editingForm
-
-    if (!startTime) {
-      showToast({ icon: 'warning', title: 'Please start the timer first.' });
-      return;
-    }
-
-    const saved = await saveFormData(activeCompany.id, itemType);
-    if (!saved) return;
+    const preparedDate = editingForm[key]?.prepared_date || new Date().toISOString().slice(0, 10);
 
     try {
       const response = await axios.post(
@@ -400,35 +389,31 @@ const handleEndTimeLocal = async (itemType) => {
           company_id: activeCompany.id,
           item_type: itemType,
           month: monthStr,
-          start_time: new Date(`${headerData.year}-${String(headerData.month).padStart(2, '0')}-01 ${startTime}`)
-            .toISOString()
-            .slice(0, 19)
-            .replace('T', ' '),
-          prepared_date: preparedDate, 
+          prepared_date: preparedDate,
         },
         {
           headers: { Authorization: `Bearer ${token}` },
         }
       );
       if (response.data.success) {
-        const endTimeStr = response.data.end_time
-          ? new Date(response.data.end_time).toLocaleTimeString('en-GB', {
-              hour: '2-digit',
-              minute: '2-digit',
-              second: '2-digit',
-            })
-          : '';
-        setEditingForm((prev) => ({
-          ...prev,
-          [key]: { ...prev[key], end_time: endTimeStr, time_gap: response.data.time_gap || '' },
-        }));
+        const endTimeStr = response.data.end_time || '';
+        const timeGap = response.data.time_gap || '';
+        setEditingForm((prev) => {
+          const updatedForm = {
+            ...prev,
+            [key]: { ...prev[key], end_time: endTimeStr, time_gap: timeGap },
+          };
+          console.log('Updated editingForm after end:', updatedForm);
+          return updatedForm;
+        });
         showToast({ icon: 'success', title: 'Timer ended.' });
-        await fetchAll();
+        setTimeout(() => fetchAll(), 100);
       } else {
         showToast({ icon: 'error', title: response.data.error || 'Failed to end timer.' });
       }
     } catch (err) {
       showToast({ icon: 'error', title: err.response?.data?.error || 'Error ending timer.' });
+      console.error('Error in handleEndTimeLocal:', err.response?.data);
     }
   }
 };
@@ -436,13 +421,11 @@ const handleEndTimeLocal = async (itemType) => {
 const handleCalculate = async (itemType) => {
   if (selectedItem && activeCompany) {
     const key = `${activeCompany.id}_${itemType}`;
-    const { start_time, end_time, prepared_date } = editingForm[key] || {};
+    const { start_time, end_time, prepared_date: formPreparedDate } = editingForm[key] || {};
     const monthStr = `${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
+    const preparedDate = formPreparedDate || new Date().toISOString().slice(0, 10);
 
     if (start_time && end_time) {
-      const saved = await saveFormData(activeCompany.id, itemType);
-      if (!saved) return;
-
       try {
         const response = await axios.post(
           '/api/registration-checklists/manual-timer',
@@ -450,15 +433,9 @@ const handleCalculate = async (itemType) => {
             company_id: activeCompany.id,
             item_type: itemType,
             month: monthStr,
-            start_time: new Date(`${headerData.year}-${String(headerData.month).padStart(2, '0')}-01 ${start_time}`)
-              .toISOString()
-              .slice(0, 19)
-              .replace('T', ' '),
-            end_time: new Date(`${headerData.year}-${String(headerData.month).padStart(2, '0')}-01 ${end_time}`)
-              .toISOString()
-              .slice(0, 19)
-              .replace('T', ' '),
-            prepared_date: prepared_date || '', // Include prepared_date in the payload
+            start_time: start_time,
+            end_time: end_time,
+            prepared_date: preparedDate,
           },
           {
             headers: { Authorization: `Bearer ${token}` },
