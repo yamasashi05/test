@@ -38,7 +38,7 @@ const emitUserRoom = (req, username, event, payload) => {
     const io = req.app.get('io');
     if (!io) return;
     io.to(`user:${username}`).emit(event, payload);
-  } catch {}
+  } catch { }
 };
 
 // ดึง Assignment แบบ join พร้อมข้อมูลบริษัท/หมวด
@@ -269,7 +269,7 @@ router.delete('/companies/:company_id', requireManager, async (req, res) => {
     // 🔔 Realtime
     emitSafe(req, 'company:deleted', { company_id });
   } catch (err) {
-    if (conn) try { await conn.rollback(); } catch {}
+    if (conn) try { await conn.rollback(); } catch { }
     console.error('DELETE /assign/companies/:company_id error:', err);
     res.status(500).json({ error: 'Failed to delete company' });
   } finally {
@@ -596,6 +596,7 @@ const ALLOWED = {
 };
 
 // PATCH /api/assign/assignments/:id
+// PATCH /api/assign/assignments/:id
 router.patch('/assignments/:id', requireManager, async (req, res) => {
   const id = Number(req.params.id);
   const allowed = [
@@ -603,53 +604,96 @@ router.patch('/assignments/:id', requireManager, async (req, res) => {
     'assignee_username', 'reviewer_username', 'due_date', 'company_id'
   ];
 
+  // optional: ให้ FE ส่ง updated_at ล่าสุดมาด้วยเพื่อกันชน
+  const ifMatch = req.body.updated_at || req.body.if_match_updated_at || null;
+
+  const conn = await db.promise().getConnection();
   try {
-    // อ่านของเดิมก่อนเพื่อตรวจ transition
-    const [curRows] = await db.promise().query(`SELECT * FROM ts_assignments WHERE id=?`, [id]);
-    if (!curRows.length) return res.status(404).json({ error: 'Not found' });
+    await conn.beginTransaction();
+
+    // อ่านของเดิมก่อนเพื่อตรวจ transition/เปรียบเทียบ
+    const [curRows] = await conn.query(`SELECT * FROM ts_assignments WHERE id=? FOR UPDATE`, [id]);
+    if (!curRows.length) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'Not found' });
+    }
     const cur = curRows[0];
+    const oldStatus = cur.status;
 
     // เตรียมชุดอัปเดต
-    const set = []; const params = [];
-    for (const k of allowed)
-      if (req.body[k] !== undefined) { set.push(`${k}=?`); params.push(req.body[k]); }
+    const set = [];
+    const params = [];
+    for (const k of allowed) {
+      if (req.body[k] !== undefined) {
+        set.push(`${k}=?`);
+        params.push(req.body[k]);
+      }
+    }
 
     // ถ้ามีการเปลี่ยนสถานะ → ตรวจ workflow
-    if (req.body.status) {
+    if (req.body.status !== undefined) {
       const from = cur.status;
       const to = String(req.body.status);
       if (!ALLOWED[from]?.includes(to)) {
+        await conn.rollback();
         return res.status(400).json({ error: `Invalid status transition: ${from} → ${to}` });
       }
 
-      // บังคับว่าถ้าจะ "ส่งตรวจ" ต้องมีผู้ตรวจ
+      // "ready_for_review" ต้องมี reviewer
       if (to === 'ready_for_review' && !cur.reviewer_username && !req.body.reviewer_username) {
+        await conn.rollback();
         return res.status(400).json({ error: 'Reviewer is required before submitting for review' });
       }
 
-      // จะ "done" ได้เฉพาะ reviewer (หรือ admin/manager) เท่านั้น
+      // "done" อนุญาตเฉพาะ reviewer หรือ manager/admin และบันทึก reviewed_by/at
       if (to === 'done') {
         const who = req.user?.username;
-        const role = req.user?.role || 'user';
+        const role = (req.user?.role || 'user').toLowerCase();
         const isReviewer = who && (who === cur.reviewer_username || who === req.body.reviewer_username);
         const isPower = role === 'admin' || role === 'manager';
         if (!isReviewer && !isPower) {
+          await conn.rollback();
           return res.status(403).json({ error: 'Only reviewer or manager/admin can approve (done)' });
         }
-        // บันทึกผู้ตรวจ/เวลา
         set.push(`reviewed_by=?`, `reviewed_at=NOW()`);
         params.push(who || cur.reviewer_username || null);
       }
     }
 
-    if (set.length === 0) return res.status(400).json({ error: 'No fields' });
+    if (set.length === 0) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'No fields' });
+    }
 
-    await db
-      .promise()
-      .query(
-        `UPDATE ts_assignments SET ${set.join(', ')}, updated_at=NOW() WHERE id=?`,
-        [...params, id]
+    // Optimistic locking (ถ้า FE ส่ง updated_at มา)
+    const where = ['id=?'];
+    const whereParams = [id];
+    if (ifMatch) {
+      where.push('updated_at = ?');
+      whereParams.push(new Date(ifMatch));
+    }
+
+    const [r] = await conn.query(
+      `UPDATE ts_assignments SET ${set.join(', ')}, updated_at=NOW() WHERE ${where.join(' AND ')}`,
+      [...params, ...whereParams]
+    );
+
+    if (ifMatch && r.affectedRows === 0) {
+      await conn.rollback();
+      return res.status(409).json({ error: 'conflict: stale data (updated_at mismatch)' });
+    }
+
+    // บันทึกประวัติการเปลี่ยนสถานะ
+    const newStatus = req.body.status !== undefined ? String(req.body.status) : oldStatus;
+    if (newStatus !== oldStatus) {
+      await conn.query(
+        `INSERT INTO ts_assignment_status_log (assignment_id, old_status, new_status, changed_by)
+         VALUES (?,?,?,?)`,
+        [id, oldStatus, newStatus, req.user?.username || 'system']
       );
+    }
+
+    await conn.commit();
 
     // ส่งผลลัพธ์แบบ join
     const joined = await getAssignmentJoined(id);
@@ -657,25 +701,23 @@ router.patch('/assignments/:id', requireManager, async (req, res) => {
       const [rows] = await db.promise().query(`SELECT * FROM ts_assignments WHERE id=?`, [id]);
       const row = rows[0];
       res.json(row);
-
-      // 🔔 Realtime
       emitSafe(req, 'assign:updated', row);
       emitUserRoom(req, row.assignee_username, 'assign:mine', { action: 'updated', row });
       return;
     }
 
     res.json(joined);
-
-    // 🔔 Realtime
     emitSafe(req, 'assign:updated', joined);
     emitUserRoom(req, joined.assignee_username, 'assign:mine', { action: 'updated', row: joined });
   } catch (err) {
+    try { await conn.rollback(); } catch {}
     console.error('PATCH /assign/assignments error:', err);
-    res
-      .status(400)
-      .json({ error: err?.sqlMessage || err?.message || 'Failed to update assignment' });
+    res.status(400).json({ error: err?.sqlMessage || err?.message || 'Failed to update assignment' });
+  } finally {
+    conn.release();
   }
 });
+
 
 // DELETE /api/assign/assignments/:id
 router.delete('/assignments/:id', requireManager, async (req, res) => {
@@ -697,9 +739,106 @@ router.delete('/assignments/:id', requireManager, async (req, res) => {
   }
 });
 
+function requireUser(req, res, next) {
+  if (req.user && req.user.username && (req.user.role || '') !== 'guest') return next();
+  return res.status(401).json({ error: 'Unauthorized' });
+}
+
+// GET /api/assign/dashboard/summary
+router.get('/dashboard/summary', requireUser, async (req, res) => {
+  const df = pickDate(req.query.date_from) || '1900-01-01';
+  const dt = pickDate(req.query.date_to) || '2999-12-31';
+  const graw = (req.query.granularity || 'month').toString();
+  const G = (['day','week','month'].includes(graw) ? graw : 'month');
+
+  const where = [];
+  const params = [];
+
+  // ฟิลเตอร์ช่วงตาม due_date เหมือนลิสต์หน้า assignments
+  where.push('(a.due_date IS NULL OR a.due_date >= ?)');
+  params.push(df);
+  where.push('(a.due_date IS NULL OR a.due_date <= ?)');
+  params.push(dt);
+
+  const W = where.length ? ('WHERE ' + where.join(' AND ')) : '';
+
+  try {
+    // 1) totals (sum final_time_seconds)
+    const [[tot]] = await db.promise().query(
+      `SELECT COALESCE(SUM(a.final_time_seconds),0) AS total_seconds
+         FROM ts_assignments a ${W}`, params);
+
+    // 2) status counts
+    const [[st]] = await db.promise().query(
+      `SELECT
+          SUM(a.status='done')          AS done_count,
+          SUM(a.status<>'done')         AS not_done_count,
+          SUM(a.status='in_progress')   AS in_progress_count,
+          COUNT(*)                      AS total
+        FROM ts_assignments a ${W}`, params);
+
+    // 3) categories (left join กับทุกหมวดเพื่อไม่ให้หมวดที่ไม่มีงานหาย)
+    const [cats] = await db.promise().query(
+      `SELECT
+          wc.id AS category_id,
+          COALESCE(NULLIF(wc.name_th,''), NULLIF(wc.name_en,''), wc.code, CONCAT('Category #', wc.id)) AS category_name,
+          COALESCE(SUM(a.final_time_seconds),0) AS total_seconds,
+          COUNT(a.id) AS total_tasks,
+          SUM(a.status='done') AS done_tasks,
+          SUM(a.status='in_progress') AS in_progress_tasks
+        FROM ts_work_categories wc
+        LEFT JOIN ts_assignments a ON a.category_id = wc.id
+          ${W ? W.replace('WHERE', 'WHERE') : ''}
+        GROUP BY wc.id, category_name
+        ORDER BY total_seconds DESC, done_tasks DESC`
+      ,
+      params
+    );
+
+    // 4) overall expected vs completed (ตีความ expected=งานทั้งหมดในช่วง; completed=done)
+    const overall = {
+      expected_total: st.total,
+      completed_total: st.done_count
+    };
+
+    // 5) timeseries by reviewed_at (เวลาจบงาน)
+    const groupExpr =
+      G === 'day'
+        ? `DATE_FORMAT(a.reviewed_at,'%Y-%m-%d')`
+        : G === 'week'
+        ? `DATE_FORMAT(a.reviewed_at, '%x-W%v')`  // ISO week
+        : `DATE_FORMAT(a.reviewed_at,'%Y-%m')`;
+
+    const [tsRows] = await db.promise().query(
+      `SELECT ${groupExpr} AS bucket,
+              COALESCE(SUM(a.final_time_seconds),0) AS seconds,
+              SUM(a.status='done') AS done_tasks
+         FROM ts_assignments a
+        ${W ? W + ' AND ' : 'WHERE '} a.reviewed_at IS NOT NULL
+        GROUP BY bucket
+        ORDER BY bucket ASC`,
+      params
+    );
+
+    res.json({
+      totals: tot,
+      status: st,
+      categories: cats,
+      overall,
+      timeseries: { granularity: G, points: tsRows }
+    });
+  } catch (err) {
+    console.error('GET /assign/dashboard/summary error:', err);
+    res.status(500).json({ error: 'Failed to build dashboard' });
+  }
+});
+
+
 /* ────────────────────────────────────────────────────────────
  * Suggest helpers
  * ──────────────────────────────────────────────────────────── */
+
+
 
 // แนะนำผู้รับงานจากหมวดหมู่ (ใครอยู่กลุ่มนี้)
 router.get('/suggest/assignees', async (req, res) => {

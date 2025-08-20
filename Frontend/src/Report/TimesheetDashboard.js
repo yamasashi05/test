@@ -16,6 +16,7 @@ import Sidebar from "../Components/Sidebar";
 import Select from "react-select";
 import AsyncSelect from "react-select/async";
 import useAssignmentsSocket from "./useAssignmentsSocket";
+import TimesheetDashboardAssign from "./TimesheetDashboardAssign";
 
 import {
   ResponsiveContainer,
@@ -671,6 +672,25 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
     setFormAssigneeOpt(null);
   };
 
+  // แปลง ISO → DMY (YYYY-MM-DD → DD/MM/YYYY)
+function isoToDMY(iso) {
+  if (!iso) return "";
+  // รองรับทั้ง YYYY-MM-DD และ YYYY-MM-DDTHH:mm:ss
+  const t = String(iso).split("T")[0];
+  const [y, m, d] = t.split("-");
+  if (!y || !m || !d) return "";
+  return `${String(d).padStart(2,"0")}/${String(m).padStart(2,"0")}/${String(y).padStart(4,"0")}`;
+}
+
+// แปลง DMY → ISO (DD/MM/YYYY → YYYY-MM-DD)
+function dmyToISO(dmy) {
+  if (!dmy) return "";
+  const [dd, mm, yyyy] = String(dmy).split("/");
+  if (!dd || !mm || !yyyy) return "";
+  return `${String(yyyy).padStart(4,"0")}-${String(mm).padStart(2,"0")}-${String(dd).padStart(2,"0")}`;
+}
+
+  // --- แทนที่ fillForEdit เดิม ---
   const fillForEdit = (row) => {
     setForm({
       id: row.id,
@@ -683,6 +703,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
       assignee_username: row.assignee_username || "",
       reviewer_username: row.reviewer_username || me?.username || "",
       due_date: row.due_date || "",
+      _orig_status: row.status || "open", // ✅ เก็บสถานะเดิม
     });
     setFormCompanyOpt(
       row.company_id
@@ -693,30 +714,8 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const doSave = async (ev) => {
-    ev.preventDefault();
-    if (!form.company_id || !form.title) {
-      Swal.fire("Oops", "กรอก company และ title ให้ครบ", "warning");
-      return;
-    }
-    try {
-      setFormBusy(true);
-      const payload = { ...form, reviewer_username: me?.username || form.reviewer_username };
-      if (form.id) {
-        await api.patch(`${ASSIGN_BASE}/assignments/${form.id}`, payload);
-      } else {
-        await api.post(`${ASSIGN_BASE}/assignments`, payload);
-      }
-      clearForm();
-      await reload();
-      Swal.fire("✓", "บันทึกงานเรียบร้อย", "success");
-    } catch (e) {
-      Swal.fire("Oops", e?.response?.data?.error || "Save failed", "error");
-    } finally {
-      setFormBusy(false);
-    }
-  };
 
+  
   const doDelete = async (row) => {
     const c = await Swal.fire({
       title: "ลบงานนี้?",
@@ -735,8 +734,54 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
     }
   };
 
-  // ปุ่มลัดเปลี่ยนสถานะ
+  // --- แทนที่ doSave เดิม ---
+const doSave = async (ev) => {
+  ev.preventDefault();
+  if (!form.company_id || !form.title) {
+    Swal.fire("Oops", "กรอก company และ title ให้ครบ", "warning");
+    return;
+  }
+  try {
+    setFormBusy(true);
+    const payload = {
+      // copy เฉพาะฟิลด์ที่ต้องใช้ (กันส่ง _orig_status ไป)
+      id: form.id ?? null,
+      company_id: form.company_id,
+      title: form.title,
+      description: form.description,
+      category_id: form.category_id,
+      priority: form.priority,
+      status: form.status,
+      assignee_username: form.assignee_username,
+      reviewer_username: me?.username || form.reviewer_username || null,
+      due_date: form.due_date || null,
+    };
+
+    if (form.id) {
+      // ✅ ถ้าสถานะไม่เปลี่ยน ให้ลบ status ออกจาก payload
+      if ((form._orig_status || null) === (form.status || null)) {
+        delete payload.status;
+      }
+      await api.patch(`${ASSIGN_BASE}/assignments/${form.id}`, payload);
+    } else {
+      await api.post(`${ASSIGN_BASE}/assignments`, payload);
+    }
+    clearForm();
+    await reload();
+    Swal.fire("✓", "บันทึกงานเรียบร้อย", "success");
+  } catch (e) {
+    Swal.fire("Oops", e?.response?.data?.error || "Save failed", "error");
+  } finally {
+    setFormBusy(false);
+  }
+};
+  // --- แทนที่ quickStatus เดิม ---
   const quickStatus = async (row, newStatus) => {
+    // ✅ กันกรณีส่งสถานะเดิมซ้ำ
+    if ((row?.status || "") === newStatus) {
+      Swal.fire("Info", "งานนี้อยู่ในสถานะนี้อยู่แล้ว", "info");
+      return;
+    }
     try {
       await api.patch(`${ASSIGN_BASE}/assignments/${row.id}`, {
         status: newStatus,
@@ -747,7 +792,6 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
       Swal.fire("Oops", e?.response?.data?.error || "Update failed", "error");
     }
   };
-
   const catNameById = (id) => categories.find((c) => String(c.id) === String(id))?.name_th || "-";
 
   const statusBadgeClass = (s) =>
@@ -2090,6 +2134,7 @@ function ReportsPane({ users = [], usersBusy = false }) {
 
   return (
     <>
+      <TimesheetDashboardAssign api={api} />
       <Section
         title="สรุปรายวัน (ต่อผู้ใช้)"
         accent="#0d6efd"
