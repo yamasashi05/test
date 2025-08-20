@@ -41,7 +41,7 @@ export default function Registration() {
     return 0;
   };
 
-  const showToast = ({ icon = 'info', title = 'แจ้งเตือน', html = '', timer = 5000 }) => {
+  const showToast = ({ icon = 'info', title = 'Notification', html = '', timer = 5000 }) => {
     MySwal.fire({
       toast: true,
       icon,
@@ -188,8 +188,8 @@ export default function Registration() {
     const handler = async (data) => {
       showToast({
         icon: 'info',
-        title: `บริษัท ${data.company_name || 'ไม่ทราบชื่อบริษัท'}`,
-        html: data.items?.length > 0 ? data.items.join('') : 'รายการอัปเดตใหม่'
+        title: `บริษัท ${data.company_name || 'Unknown Company name'}`,
+        html: data.items?.length > 0 ? data.items.join('') : 'New update list'
       });
       await fetchAll();
     };
@@ -254,87 +254,46 @@ export default function Registration() {
   };
 
   const handleSelectItem = async (item) => {
-  if (activeCompany && selectedItem && selectedItem.type !== item.type) {
-    const key = `${activeCompany.id}_${selectedItem.type}`;
-    const currentFormData = editingForm[key] || {};
-    const savedFormData = formData[key] || {};
-
-     // Check for unsaved changes by comparing each field
-    const hasUnsavedChanges = Object.keys(currentFormData).some((field) => {
-      const currentValue = currentFormData[field] ?? '';
-      const savedValue = savedFormData[field] ?? '';
-      // Handle cases where values might be different types or undefined
-      return currentValue !== savedValue; // Treat empty string and null as equal
-    });
-
-    if (hasUnsavedChanges) {
-      const result = await MySwal.fire({
-        title: 'Unsaved Changes',
-        text: 'You have unsaved changes. What would you like to do?',
-        icon: 'warning',
-        showCancelButton: true,
-        showDenyButton: true,
-        confirmButtonText: 'Save',
-        denyButtonText: 'Discard',
-        cancelButtonText: 'Cancel',
-        confirmButtonColor: '#3085d6',
-        denyButtonColor: '#dc3545',
-        cancelButtonColor: '#6c757d',
-      });
-
-      if (result.isConfirmed) {
-        const saved = await saveFormData(activeCompany.id, selectedItem.type);
-        if (saved) {
-          setSelectedItem(item);
-          return;
-        }
-      } else if (result.isDenied) {
+    if (activeCompany) {
+      const monthStr = `${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
+      const key = `${activeCompany.id}_${item.type}`;
+      try {
+        await axios.post('/api/registration-checklists/', {
+          company_id: activeCompany.id,
+          item_type: item.type,
+          month: monthStr,
+          invoice_by: editingForm[key]?.invoice_by || '',
+          prepared_by: editingForm[key]?.prepared_by || '',
+          prepared_date: editingForm[key]?.prepared_date || '',
+          remarks: editingForm[key]?.remarks || '',
+          invoice_fee: editingForm[key]?.invoice_fee || 0,
+          invoice_service: editingForm[key]?.invoice_service || '',
+          start_time: editingForm[key]?.start_time
+            ? new Date(`${headerData.year}-${String(headerData.month).padStart(2, '0')}-01 ${editingForm[key].start_time}`)
+                .toISOString()
+                .slice(0, 19)
+                .replace('T', ' ')
+            : '',
+          end_time: editingForm[key]?.end_time
+            ? new Date(`${headerData.year}-${String(headerData.month).padStart(2, '0')}-01 ${editingForm[key].end_time}`)
+                .toISOString()
+                .slice(0, 19)
+                .replace('T', ' ')
+            : '',
+          time_gap: editingForm[key]?.time_gap || '',
+        }, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
         setSelectedItem(item);
+        showToast({ icon: 'success', title: `Checklist initialized for ${item.name}.` });
+        await fetchAll();
+      } catch (err) {
+        showToast({ icon: 'error', title: err.response?.data?.error || 'Error initializing checklist.' });
       }
-      return;
-    }
-  }
-
-  if (activeCompany) {
-    const monthStr = `${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
-    const key = `${activeCompany.id}_${item.type}`;
-    try {
-      await axios.post('/api/registration-checklists/', {
-        company_id: activeCompany.id,
-        item_type: item.type,
-        month: monthStr,
-        invoice_by: editingForm[key]?.invoice_by || '',
-        prepared_by: editingForm[key]?.prepared_by || '',
-        prepared_date: editingForm[key]?.prepared_date || '',
-        remarks: editingForm[key]?.remarks || '',
-        invoice_fee: editingForm[key]?.invoice_fee || 0,
-        invoice_service: editingForm[key]?.invoice_service || '',
-        start_time: editingForm[key]?.start_time
-          ? new Date(`${headerData.year}-${String(headerData.month).padStart(2, '0')}-01 ${editingForm[key].start_time}`)
-              .toISOString()
-              .slice(0, 19)
-              .replace('T', ' ')
-          : '',
-        end_time: editingForm[key]?.end_time
-          ? new Date(`${headerData.year}-${String(headerData.month).padStart(2, '0')}-01 ${editingForm[key].end_time}`)
-              .toISOString()
-              .slice(0, 19)
-              .replace('T', ' ')
-          : '',
-        time_gap: editingForm[key]?.time_gap || '',
-      }, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+    } else {
       setSelectedItem(item);
-      showToast({ icon: 'success', title: `Checklist initialized for ${item.name}.` });
-      await fetchAll();
-    } catch (err) {
-      showToast({ icon: 'error', title: err.response?.data?.error || 'Error initializing checklist.' });
     }
-  } else {
-    setSelectedItem(item);
-  }
-};
+  };
 
   const handleStartTimeLocal = async (itemType, prepared_date) => {
   if (selectedItem && activeCompany) {
