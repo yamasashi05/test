@@ -31,7 +31,7 @@ export default function VerifyEmailPage() {
       bottom: 0,
       width: '100vw',
       height: '100vh',
-      background: 'linear-gradient(120deg, #f9f9f9, #e6e9ff)',
+      background: 'linear-gradient(120deg, #f9efefff, #c9d6ff)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',

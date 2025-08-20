@@ -60,7 +60,7 @@ export default function ResetPasswordPage() {
       bottom: 0,
       width: '100vw',
       height: '100vh',
-      background: 'linear-gradient(120deg, #f9f9f9, #e6e9ff)', // Softer gradient
+      background: 'linear-gradient(120deg, #f9efefff, #c9d6ff)', // Softer gradient
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',

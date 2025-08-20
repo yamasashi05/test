@@ -13,7 +13,7 @@ const styles = {
     left: 0,
     width: '100vw',
     minHeight: '100vh',
-    background: 'linear-gradient(135deg, #f9f9f9 0%, #e6e9ff 100%)',
+    background: 'linear-gradient(135deg, #f9efefff , #c9d6ff )',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -77,12 +77,12 @@ export default function NotFound() {
         <h1 style={styles.h1}>404</h1>
         <h2 style={styles.h2}>ขออภัย ไม่พบหน้าที่คุณต้องการ</h2>
         <p style={styles.p}>
-          กรุณาตรวจสอบลิงก์ หรือ <Link to="/dashboardformonth" style={styles.link}>กลับไปหน้าแรก</Link>
+          กรุณาตรวจสอบลิงก์ หรือ <Link to="/" style={styles.link}>กลับไปหน้าแรก</Link>
         </p>
         <p className="mt-4" style={styles.p}>
           Sorry, the requested URL was not found on this server.
           <br />
-          Please go back to <Link to="/dashboardformonth" style={styles.link}>Homepage</Link>
+          Please go back to <Link to="/" style={styles.link}>Homepage</Link>
         </p>
       </motion.div>
     </div>
