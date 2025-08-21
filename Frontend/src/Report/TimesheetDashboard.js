@@ -79,7 +79,8 @@ const rsStyles = {
   control: (base) => ({ ...base, minHeight: 38 }),
   valueContainer: (base) => ({ ...base, paddingTop: 0, paddingBottom: 0 }),
   indicatorsContainer: (base) => ({ ...base, height: 38 }),
-  menu: (base) => ({ ...base, zIndex: 5 }),
+  menu: (base) => ({ ...base, zIndex: 9999 }),
+  menuPortal: (base) => ({ ...base, zIndex: 9999 }),
 };
 const companyToOption = (c) => ({
   value: c.company_id,
@@ -1010,9 +1011,10 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
               <Select
                 options={STATUS_OPTIONS.map((s) => ({ value: s, label: statusLabel(s) }))}
                 value={{ value: form.status, label: statusLabel(form.status) }}
-                onChange={(opt) => setForm((f) => ({ ...f, status: opt?.value || "Open" }))}
+                onChange={(opt) => setForm((f) => ({ ...f, status: opt?.value || "open" }))}
                 isClearable={false}
                 styles={rsStyles}
+                menuPortalTarget={document.body} // Add this prop
               />
             </Field>
           </div>
