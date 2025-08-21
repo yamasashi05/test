@@ -25,11 +25,10 @@ export default function AuthForm({ onAuthSuccess }) {
 
   const lang = {
     th: {
-      welcome: "ยินดีต้อนรับ!",
-      loginToContinue: "เข้าสู่ระบบเพื่อดำเนินการต่อ",
-      resetPassword: "รีเซ็ตรหัสผ่าน",
-      register: "ลงทะเบียน",
       login: "เข้าสู่ระบบ",
+      register: "ลงทะเบียน",
+      loginToContinue: "ใช้ชื่อผู้ใช้และรหัสผ่านของคุณ",
+      resetPassword: "รีเซ็ตรหัสผ่าน",
       usernamePlaceholder: "ชื่อผู้ใช้",
       emailPlaceholder: "อีเมล",
       passwordPlaceholder: "รหัสผ่าน",
@@ -38,15 +37,12 @@ export default function AuthForm({ onAuthSuccess }) {
       registerButton: "ลงทะเบียน",
       loginButton: "เข้าสู่ระบบ",
       waitMessage: "กรุณารอสักครู่...",
-      haveAccount: "มีบัญชีอยู่แล้ว? ",
-      noAccount: "ยังไม่มีบัญชี? ",
-      createAccount: "สร้างบัญชี",
       forgotPassword: "ลืมรหัสผ่าน?",
       backToLogin: "กลับไปหน้าเข้าสู่ระบบ",
       helloFriend: "สวัสดีเพื่อน!",
-      registerDetails: "ลงทะเบียนด้วยข้อมูลส่วนตัวของคุณเพื่อใช้ฟีเจอร์ทั้งหมดของเว็บไซต์",
+      registerDetails: "ลงทะเบียนด้วยข้อมูลส่วนตัวของคุณเพื่อใช้ฟีเจอร์ทั้งหมด",
       welcomeBack: "ยินดีต้อนรับกลับมา!",
-      enterDetails: "กรอกข้อมูลส่วนตัวของคุณเพื่อใช้ฟีเจอร์ทั้งหมดของเว็บไซต์",
+      enterDetails: "กรอกข้อมูลส่วนตัวของคุณเพื่อเข้าสู่ระบบ",
       userNotFound: 'ไม่พบผู้ใช้งาน',
       wrongPassword: 'รหัสผ่านไม่ถูกต้อง',
       fillAllFields: 'กรุณากรอกข้อมูลให้ครบถ้วน',
@@ -56,25 +52,27 @@ export default function AuthForm({ onAuthSuccess }) {
       confirmEmail: 'กรุณายืนยันอีเมลก่อนเข้าสู่ระบบ',
       resetLinkSent: 'ส่งลิงก์รีเซ็ตแล้ว',
       loginError: 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ',
-      generalError: 'เกิดข้อผิดพลาด'
+      generalError: 'เกิดข้อผิดพลาด',
+      sendingResetLink: 'กำลังส่งลิงก์รีเซ็ต...',
+      registering: 'กำลังลงทะเบียน...',
+      signingIn: 'กำลังเข้าสู่ระบบ...',
+      loginSuccessTitle: 'เข้าสู่ระบบสำเร็จ',
+      welcomeUserText: 'ยินดีต้อนรับ, ',
+      errorTitle: 'ข้อผิดพลาด'
     },
     en: {
-      welcome: "WELCOME!",
-      loginToContinue: "Log in to continue",
+      login: "Sign In",
+      register: "Create Account",
+      loginToContinue: "Use your username and password",
       resetPassword: "Reset Password",
-      register: "Register",
-      login: "Login",
       usernamePlaceholder: "Username",
       emailPlaceholder: "Email",
       passwordPlaceholder: "Password",
       confirmPasswordPlaceholder: "Confirm Password",
       resetButton: "Reset",
-      registerButton: "Register",
-      loginButton: "Login",
+      registerButton: "Sign Up",
+      loginButton: "Sign In",
       waitMessage: "Wait a moment...",
-      haveAccount: "Have an account? ",
-      noAccount: "Do not have an account? ",
-      createAccount: "Create an account",
       forgotPassword: "Forgot your password?",
       backToLogin: "Back to Login",
       helloFriend: "Hello, Friend!",
@@ -90,13 +88,18 @@ export default function AuthForm({ onAuthSuccess }) {
       confirmEmail: 'Please confirm your email before logging in.',
       resetLinkSent: 'Reset Link Sent',
       loginError: 'Error logging in.',
-      generalError: 'An error occurred.'
+      generalError: 'An error occurred.',
+      sendingResetLink: 'Sending reset link...',
+      registering: 'Registering...',
+      signingIn: 'Signing in...',
+      loginSuccessTitle: 'Logged in',
+      welcomeUserText: 'Welcome, ',
+      errorTitle: 'Error'
     }
   };
 
 
   useEffect(() => {
-    // This effect removes default browser margins to prevent gaps.
     document.body.style.margin = '0';
     document.body.style.padding = '0';
     document.documentElement.style.margin = '0';
@@ -126,30 +129,48 @@ export default function AuthForm({ onAuthSuccess }) {
       isRegister: !form.isRegister,
     });
     setError('');
+    setForgotMode(false);
   };
+  
   const toggleLanguage = () => {
     const newLang = language === "th" ? "en" : "th";
     setLanguage(newLang);
     localStorage.setItem("language", newLang);
   };
+
   const handleForgot = async () => {
     if (!form.email) {
       setError(lang[language].emailRequired);
       return;
     }
+    setError('');
+    setLoading(true);
+    Swal.fire({
+      title: lang[language].sendingResetLink,
+      allowOutsideClick: false,
+      didOpen: () => Swal.showLoading(),
+      showConfirmButton: false,
+    });
     try {
       const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/auth/forgot-password`, {
         email: form.email,
       });
+      Swal.close();
       await Swal.fire({
         icon: 'info',
         title: lang[language].resetLinkSent,
-        text: res.data.message,
-        confirmButtonColor: '#D80210'
+        text: res.data.message || '',
+        confirmButtonColor: '#00406A'
       });
       setForgotMode(false);
+      setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
     } catch (err) {
-      setError(err.response?.data?.error || lang[language].generalError);
+      Swal.close();
+      const message = err.response?.data?.error || lang[language].generalError;
+      setError(message);
+      Swal.fire({ icon: 'error', title: lang[language].errorTitle, text: message, confirmButtonColor: '#00406A' });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -166,44 +187,69 @@ export default function AuthForm({ onAuthSuccess }) {
       setError(lang[language].passwordMismatch);
       return;
     }
-
+    setError('');
     setLoading(true);
+    Swal.fire({
+      title: form.isRegister ? lang[language].registering : lang[language].signingIn,
+      allowOutsideClick: false,
+      didOpen: () => Swal.showLoading(),
+      showConfirmButton: false,
+    });
     try {
       const payload = form.isRegister
         ? { username: form.username, email: form.email, password: form.password, confirmPassword: form.confirmPassword }
         : { username: form.username, password: form.password };
-
       const res = await axios.post(url, payload);
-
+      Swal.close();
       if (form.isRegister) {
         await Swal.fire({
           icon: 'success',
           title: lang[language].registrationSuccess,
           text: lang[language].confirmEmail,
-          confirmButtonColor: '#D80210'
+          confirmButtonColor: '#00406A'
         });
         setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
       } else {
         localStorage.setItem('token', res.data.token);
-        localStorage.setItem('role', res.data.user.role);
-        localStorage.setItem('username', res.data.user.username);
-
-        await axios.post(`${base}/api/auth/log`, {
-          username: res.data.user.username,
-          action: 'Login',
-          role: res.data.user.role,
-          timestamp: new Date().toISOString(),
+        localStorage.setItem('role', res.data.user.role || '');
+        localStorage.setItem('username', res.data.user.username || '');
+        try {
+          await axios.post(`${base}/api/auth/log`, {
+            username: res.data.user.username,
+            action: 'Login',
+            role: res.data.user.role,
+            timestamp: new Date().toISOString(),
+          });
+        } catch (logErr) { /* ignore logging errors */ }
+        await Swal.fire({
+          icon: 'success',
+          title: lang[language].loginSuccessTitle,
+          text: `${lang[language].welcomeUserText}${res.data.user.username || ''}!`,
+          timer: 900,
+          showConfirmButton: false,
+          background: '#fff'
         });
-
         onAuthSuccess?.(res.data.user);
         navigate('/');
       }
     } catch (err) {
-      setError(err.response?.data?.error || lang[language].loginError);
+      Swal.close();
+      const errorMessage = err.response?.data?.error || '';
+      if (errorMessage.includes('User not found') || errorMessage.includes('ไม่พบผู้ใช้')) {
+        setError(lang[language].userNotFound);
+        Swal.fire({ icon: 'error', title: lang[language].userNotFound, text: errorMessage, confirmButtonColor: '#00406A' });
+      } else if (errorMessage.includes('Invalid password') || errorMessage.includes('รหัสผ่านไม่ถูกต้อง')) {
+        setError(lang[language].wrongPassword);
+        Swal.fire({ icon: 'error', title: lang[language].wrongPassword, text: errorMessage, confirmButtonColor: '#00406A' });
+      } else {
+        setError(lang[language].loginError);
+        Swal.fire({ icon: 'error', title: lang[language].loginError, text: errorMessage || lang[language].generalError, confirmButtonColor: '#300398ff' });
+      }
     } finally {
       setLoading(false);
     }
   };
+
   const CompanyLogo = () => (
     <img
       src="oaoffice.jpg"
@@ -222,7 +268,7 @@ export default function AuthForm({ onAuthSuccess }) {
       position: 'absolute',
       top: 0,
       left: 0,
-      width: '100vw', // Use viewport width to guarantee full coverage
+      width: '100vw', 
       minHeight: '100vh',
       background: 'linear-gradient(to right, #f9efefff, #c9d6ff)',
       display: 'flex',
@@ -231,7 +277,7 @@ export default function AuthForm({ onAuthSuccess }) {
       fontFamily: "'Montserrat', sans-serif",
       boxSizing: 'border-box',
       padding: isMobile ? '5vh 0' : '0',
-      overflowX: 'hidden', // Prevents horizontal scrollbar caused by vw unit
+      overflowX: 'hidden', 
     },
     loginContainer: {
       backgroundColor: '#fff',
@@ -391,27 +437,27 @@ export default function AuthForm({ onAuthSuccess }) {
               <div style={styles.toggle}>
                 <div style={{...styles.togglePanel, ...styles.toggleLeft}}>
                   <CompanyLogo />
-                  <h1 style={styles.toggleTitle}>{lang[language].helloFriend}</h1>
-                  <p style={styles.toggleText}>{lang[language].registerDetails}</p>
-                  <button onClick={toggleMode} style={{...styles.button, ...styles.hiddenButton}}>{lang[language].login}</button>
-                </div>
-                <div style={{...styles.togglePanel, ...styles.toggleRight}}>
-                  <CompanyLogo />
                   <h1 style={styles.toggleTitle}>{lang[language].welcomeBack}</h1>
                   <p style={styles.toggleText}>{lang[language].enterDetails}</p>
-                  <button onClick={toggleMode} style={{...styles.button, ...styles.hiddenButton}}>{lang[language].register}</button>
+                  <button onClick={toggleMode} style={{...styles.button, ...styles.hiddenButton}}>{lang[language].registerButton}</button>
+                </div>
+                <div style={{...styles.togglePanel, ...styles.toggleRight}}>
+                   <CompanyLogo />
+                  <h1 style={styles.toggleTitle}>{lang[language].helloFriend}</h1>
+                  <p style={styles.toggleText}>{lang[language].registerDetails}</p>
+                  <button onClick={toggleMode} style={{...styles.button, ...styles.hiddenButton}}>{lang[language].loginButton}</button>
                 </div>
               </div>
             </div>
             <div style={styles.mobileFormWrapper}>
                 <AnimatePresence mode="wait">
-                    {!form.isRegister ? (
-                        <motion.div key="signin" variants={formVariants} initial="initial" animate="animate" exit="exit">
-                           {signInFormContent}
-                        </motion.div>
-                    ) : (
+                    {form.isRegister ? (
                         <motion.div key="signup" variants={formVariants} initial="initial" animate="animate" exit="exit">
                            {signUpFormContent}
+                        </motion.div>
+                    ) : (
+                        <motion.div key="signin" variants={formVariants} initial="initial" animate="animate" exit="exit">
+                           {signInFormContent}
                         </motion.div>
                     )}
                 </AnimatePresence>
@@ -421,18 +467,18 @@ export default function AuthForm({ onAuthSuccess }) {
           // DESKTOP LAYOUT
           <>
             <motion.div
+              style={{...styles.signUpContainerDesktop, opacity: 0 }}
+              animate={{ x: form.isRegister ? '100%' : '0%', opacity: form.isRegister ? 1 : 0, zIndex: 5 }}
+              transition={{ duration: 0.6, ease: 'easeInOut' }}
+            >
+              {signUpFormContent}
+            </motion.div>
+            <motion.div
               style={styles.formContainerDesktop}
               animate={{ x: form.isRegister ? '100%' : '0%', opacity: form.isRegister ? 0 : 1 }}
               transition={{ duration: 0.6, ease: 'easeInOut' }}
             >
               {signInFormContent}
-            </motion.div>
-            <motion.div
-              style={styles.signUpContainerDesktop}
-              animate={{ x: form.isRegister ? '100%' : '0%', opacity: form.isRegister ? 1 : 0 }}
-              transition={{ duration: 0.6, ease: 'easeInOut' }}
-            >
-              {signUpFormContent}
             </motion.div>
             <div style={styles.toggleContainer}>
               <div style={styles.toggle}>
@@ -440,13 +486,13 @@ export default function AuthForm({ onAuthSuccess }) {
                   <CompanyLogo />
                   <h1 style={styles.toggleTitle}>{lang[language].helloFriend}</h1>
                   <p style={styles.toggleText}>{lang[language].registerDetails}</p>
-                  <button onClick={toggleMode} style={{...styles.button, ...styles.hiddenButton}}>{lang[language].login}</button>
+                  <button onClick={toggleMode} style={{...styles.button, ...styles.hiddenButton}}>{lang[language].loginButton}</button>
                 </div>
                 <div style={{...styles.togglePanel, ...styles.toggleRight}}>
                   <CompanyLogo />
                   <h1 style={styles.toggleTitle}>{lang[language].welcomeBack}</h1>
                   <p style={styles.toggleText}>{lang[language].enterDetails}</p>
-                  <button onClick={toggleMode} style={{...styles.button, ...styles.hiddenButton}}>{lang[language].register}</button>
+                  <button onClick={toggleMode} style={{...styles.button, ...styles.hiddenButton}}>{lang[language].registerButton}</button>
                 </div>
               </div>
             </div>
