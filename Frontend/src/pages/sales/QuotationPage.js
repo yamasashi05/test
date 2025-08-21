@@ -807,8 +807,8 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                     margin: "0 2px",
                     fontWeight: 600,
                     background: i + 1 === currentPage ? "#4285f4" : undefined,
-                    color: i + 1 === currentPage ? "#5e3030ff" : undefined,
-                    boxShadow: i + 1 === currentPage ? "0 2px 8px #42577eff" : undefined,
+                    color: i + 1 === currentPage ? "#fff" : undefined,
+                    boxShadow: i + 1 === currentPage ? "0 2px 8px #e3edff" : undefined,
                   }}
                 >
                   {i + 1}
