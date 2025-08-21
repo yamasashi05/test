@@ -267,7 +267,7 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
               ➕ สร้าง
             </Button>
             <Button variant="success" className="ms-2" onClick={() => setShowModal(true)} disabled={selectedIds.length === 0}>
-              📤 Export
+              📤 Export ที่เลือก
             </Button>
             <ExportModal show={showModal} onClose={() => setShowModal(false)} quotationIds={selectedIds} />
           </Col>

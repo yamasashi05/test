@@ -50,8 +50,8 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   const [editData, setEditData] = useState(null);
   const [company, setCompany] = useState({});
   const [mode, setMode] = useState("iv-create"); // Correctly manage mode state
-
   const [tabFilter, setTabFilter] = useState("all");
+
   const [quotationNoCount, setQuotationNoCount] = useState({
     with: 0,
     without: 0,
@@ -67,7 +67,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   const countExpired = quotations.filter(q =>
     q.due_date &&
     dayjs(q.due_date).isBefore(dayjs(), 'day') &&
-    ["approved", "cancelled"].indexOf((q.status || '').toLowerCase()) === -1
+    !['cancelled'].includes((q.status || '').toLowerCase())
   ).length;
 
   // Auth check
@@ -173,7 +173,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
         q =>
           q.due_date &&
           dayjs(q.due_date).isBefore(dayjs(), 'day') &&
-          ["approved", "cancelled"].indexOf((q.status || '').toLowerCase()) === -1
+          !['cancelled'].includes((q.status || '').toLowerCase())
       );
     } else if (tabFilter === "approved") {
       data = data.filter(q => (q.status || '').toLowerCase() === "approved");
@@ -361,93 +361,93 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
           </Row>
         )}
         <Row className="mb-2">
-          <Col xs={12} className="d-flex flex-column align-items-center">
-            <div
-              className="d-flex flex-wrap justify-content-center gap-2 py-2 mb-3 shadow-sm rounded-pill"
-              style={{
-                background: "#f6faff",
-                borderRadius: 32,
-                minWidth: 330,
-                boxShadow: "0 2px 12px #d3e0f6",
-              }}
-            >
-              <Button
-                size="md"
-                className="px-4 fw-bold"
-                variant={tabFilter === "all" ? "primary" : "outline-primary"}
-                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
-                onClick={() => setTabFilter("all")}
-              >
-                ทั้งหมด{" "}
-                <span className="badge bg-light text-dark ms-1">{quotations.length}</span>
-              </Button>
-              <Button
-                size="md"
-                className="px-4 fw-bold"
-                variant={tabFilter === "draft" ? "warning" : "outline-warning"}
-                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
-                onClick={() => setTabFilter("draft")}
-              >
-                รอตอบรับ{" "}
-                <span className="badge bg-light text-dark ms-1">{countDraft}</span>
-              </Button>
-              <Button
-                size="md"
-                className="px-4 fw-bold"
-                variant={tabFilter === "expired" ? "danger" : "outline-danger"}
-                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
-                onClick={() => setTabFilter("expired")}
-              >
-                พ้นกำหนด{" "}
-                <span className="badge bg-light text-dark ms-1">{countExpired}</span>
-              </Button>
-              <Button
-                size="md"
-                className="px-4 fw-bold"
-                variant={tabFilter === "approved" ? "success" : "outline-success"}
-                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
-                onClick={() => setTabFilter("approved")}
-              >
-                ยอมรับแล้ว{" "}
-                <span className="badge bg-light text-dark ms-1">{countApproved}</span>
-              </Button>
-              <Button
-                size="md"
-                className="px-4 fw-bold"
-                variant={tabFilter === "cancelled" ? "secondary" : "outline-secondary"}
-                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
-                onClick={() => setTabFilter("cancelled")}
-              >
-                ปฎิเสธแล้ว{" "}
-                <span className="badge bg-light text-dark ms-1">{countCancelled}</span>
-              </Button>
-            </div>
-            <div
-              className="text-center shadow-sm"
-              style={{
-                background: "#fff",
-                border: "1px solid #e4e9f2",
-                borderRadius: 18,
-                padding: "12px 32px",
-                display: "inline-block",
-                fontSize: 16,
-                marginTop: 0,
-                boxShadow: "0 2px 8px #f3f5fb",
-              }}
-            >
-              <span style={{ color: "#0d6efd", fontWeight: "bold" }}>
-                📄 ทั้งหมด: {quotations.length}
-              </span>
-              <span style={{ margin: "0 16px" }}>|</span>
-              <span style={{ color: "#6c757d", fontWeight: "bold" }}>
-                ไม่มี Invoice: {quotationNoCount.invoiceWithout ?? 0}
-              </span>
-              <span style={{ margin: "0 16px" }}>|</span>
-              <span style={{ color: "#6c757d", fontWeight: "bold" }}>
-                ไม่มีใบเสร็จ: {quotationNoCount.receiptWithout ?? 0}
-              </span>
-            </div>
-          </Col>
+            <Col xs={12} className="d-flex flex-column align-items-center">
+                <div
+                    className="d-flex flex-wrap justify-content-center gap-2 py-2 mb-3 shadow-sm rounded-pill"
+                    style={{
+                        background: "#f6faff",
+                        borderRadius: 32,
+                        minWidth: 330,
+                        boxShadow: "0 2px 12px #ffffff",
+                    }}
+                >
+                    <Button
+                        size="md"
+                        className="px-4 fw-bold"
+                        variant={tabFilter === "all" ? "primary" : "outline-primary"}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        onClick={() => setTabFilter("all")}
+                    >
+                        ทั้งหมด{" "}
+                        <span className="badge bg-light text-dark ms-1">{quotations.length}</span>
+                    </Button>
+                    <Button
+                        size="md"
+                        className="px-4 fw-bold"
+                        variant={tabFilter === "draft" ? "warning" : "outline-warning"}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        onClick={() => setTabFilter("draft")}
+                    >
+                        รอตอบรับ{" "}
+                        <span className="badge bg-light text-dark ms-1">{countDraft}</span>
+                    </Button>
+                    <Button
+                        size="md"
+                        className="px-4 fw-bold"
+                        variant={tabFilter === "expired" ? "danger" : "outline-danger"}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        onClick={() => setTabFilter("expired")}
+                    >
+                        พ้นกำหนด{" "}
+                        <span className="badge bg-light text-dark ms-1">{countExpired}</span>
+                    </Button>
+                    <Button
+                        size="md"
+                        className="px-4 fw-bold"
+                        variant={tabFilter === "approved" ? "success" : "outline-success"}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        onClick={() => setTabFilter("approved")}
+                    >
+                        ยอมรับแล้ว{" "}
+                        <span className="badge bg-light text-dark ms-1">{countApproved}</span>
+                    </Button>
+                    <Button
+                        size="md"
+                        className="px-4 fw-bold"
+                        variant={tabFilter === "cancelled" ? "secondary" : "outline-secondary"}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        onClick={() => setTabFilter("cancelled")}
+                    >
+                        ปฏิเสธแล้ว{" "}
+                        <span className="badge bg-light text-dark ms-1">{countCancelled}</span>
+                    </Button>
+                </div>
+                <div
+                    className="text-center shadow-sm"
+                    style={{
+                        background: "#fff",
+                        border: "1px solid #012974ff",
+                        borderRadius: 18,
+                        padding: "12px 32px",
+                        display: "inline-block",
+                        fontSize: 16,
+                        marginTop: 0,
+                        boxShadow: "0 2px 8px #f3f5fb",
+                    }}
+                >
+                    <span style={{ color: "#0d6efd", fontWeight: "bold" }}>
+                        📄 ทั้งหมด: {quotations.length}
+                    </span>
+                    <span style={{ margin: "0 16px" }}>|</span>
+                    <span style={{ color: "#6c757d", fontWeight: "bold" }}>
+                        ไม่มี Invoice: {quotationNoCount.invoiceWithout ?? 0}
+                    </span>
+                    <span style={{ margin: "0 16px" }}>|</span>
+                    <span style={{ color: "#6c757d", fontWeight: "bold" }}>
+                        ไม่มีใบเสร็จ: {quotationNoCount.receiptWithout ?? 0}
+                    </span>
+                </div>
+            </Col>
         </Row>
 
 
@@ -463,9 +463,9 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             hover
             responsive
             className="shadow-sm"
-            style={{ borderRadius: 16, overflow: "hidden", background: "#fcfcfd" }}
+            style={{ borderRadius: 16, overflow: "hidden", background: "#ffffffff" }}
           >
-            <thead style={{ background: "#e8f0fe" }}>
+            <thead style={{ background: "#f3f3f3ff" }}>
               <tr className="align-middle text-center" style={{ fontSize: 16, fontWeight: 600 }}>
                 <th style={{ width: 40 }}></th>
                 <th style={{ width: 120 }}>อัปเดตสถานะ</th>
@@ -493,7 +493,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                   let trStyle = {};
                   let isExpired = false, isNearlyExpired = false;
 
-                  if (inv.status === "draft" && inv.due_date) {
+                  if (inv.due_date) {
                     const exp = dayjs(inv.due_date);
                     const today = dayjs();
                     if (exp.isBefore(today, "day")) {

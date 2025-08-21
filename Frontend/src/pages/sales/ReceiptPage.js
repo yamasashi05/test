@@ -447,7 +447,7 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                     className="text-center shadow-sm"
                     style={{
                         background: "#fff",
-                        border: "1px solid #e4e9f2",
+                        border: "1px solid #012974ff",
                         borderRadius: 18,
                         padding: "12px 32px",
                         display: "inline-block",
