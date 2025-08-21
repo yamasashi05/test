@@ -70,8 +70,8 @@ export default function Registration() {
         remarks: data.remarks || '',
         invoice_fee: data.invoice_fee || 0,
         invoice_service: data.invoice_service || '',
-        start_time: data.start_time ? new Date(`${headerData.year}-${String(headerData.month).padStart(2, '0')}-01 ${data.start_time}`).toISOString().slice(0, 19).replace('T', ' ') : '',
-        end_time: data.end_time ? new Date(`${headerData.year}-${String(headerData.month).padStart(2, '0')}-01 ${data.end_time}`).toISOString().slice(0, 19).replace('T', ' ') : '',
+        start_time: data.start_time || '',
+        end_time: data.end_time || '',
         time_gap: data.time_gap || ''
       }, {
         headers: { Authorization: `Bearer ${token}` }
@@ -182,7 +182,7 @@ export default function Registration() {
 
   useEffect(() => {
     fetchAll();
-  }, [fetchAll]);
+  }, [fetchAll, globalHeaderData]);
 
   useEffect(() => {
     const handler = async (data) => {
@@ -242,6 +242,44 @@ export default function Registration() {
     }
   }, [activeCompany, selectedItem, formData, dataByCompany, globalHeaderData]);
 
+  // 👇 Add this below your existing useEffect
+useEffect(() => {
+  if (activeCompany && selectedItem) {
+    const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
+    const key = `${activeCompany.id}_${selectedItem.type}`;
+
+    axios.get('/api/registration-checklists/summary', {
+      params: {
+        company_id: activeCompany.id,
+        item_type: selectedItem.type,
+        month: monthStr,
+      },
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    .then(res => {
+      const data = res.data || {};
+      setEditingForm(prev => ({
+        ...prev,
+        [key]: {
+          invoice_by: data.invoice_by || '',
+          prepared_by: data.prepared_by || '',
+          prepared_date: data.prepared_date || '',
+          remarks: data.remarks || '',
+          invoice_fee: data.invoice_fee || 0,
+          invoice_service: data.invoice_service || '',
+          start_time: data.start_time || '',
+          end_time: data.end_time || '',
+          time_gap: data.time_gap || '',
+        }
+      }));
+    })
+    .catch(err => {
+      showToast({ icon: 'error', title: err.response?.data?.error || 'Error retrieving checklist.' });
+    });
+  }
+}, [globalHeaderData, activeCompany, selectedItem]);
+
+
   const handleEditInputChange = (itemType, field, value) => {
     if (activeCompany && itemType) {
       const key = `${activeCompany.id}_${itemType}`;
@@ -258,7 +296,7 @@ export default function Registration() {
       const monthStr = `${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
       const key = `${activeCompany.id}_${item.type}`;
       try {
-        await axios.get('/api/registration-checklists/', {
+        await axios.get('/api/registration-checklists/summary', {
           params: {
             company_id: activeCompany.id,
             item_type: item.type,
@@ -269,18 +307,8 @@ export default function Registration() {
             remarks: editingForm[key]?.remarks || '',
             invoice_fee: editingForm[key]?.invoice_fee || 0,
             invoice_service: editingForm[key]?.invoice_service || '',
-            start_time: editingForm[key]?.start_time
-              ? new Date(`${headerData.year}-${String(headerData.month).padStart(2, '0')}-01 ${editingForm[key].start_time}`)
-                  .toISOString()
-                  .slice(0, 19)
-                  .replace('T', ' ')
-              : '',
-            end_time: editingForm[key]?.end_time
-              ? new Date(`${headerData.year}-${String(headerData.month).padStart(2, '0')}-01 ${editingForm[key].end_time}`)
-                  .toISOString()
-                  .slice(0, 19)
-                  .replace('T', ' ')
-              : '',
+            start_time: editingForm[key]?.start_time || null,
+            end_time: editingForm[key]?.end_time || null,
             time_gap: editingForm[key]?.time_gap || '',
           },
           headers: { Authorization: `Bearer ${token}` },
@@ -338,24 +366,30 @@ export default function Registration() {
 const handleEndTimeLocal = async (itemType) => {
   if (selectedItem && activeCompany) {
     const key = `${activeCompany.id}_${itemType}`;
-    const monthStr = `${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
-    const preparedDate = editingForm[key]?.prepared_date || new Date().toISOString().slice(0, 10);
+    const startTime = editingForm[key]?.start_time || '';
+
+    if (!startTime) {
+      showToast({ icon: 'warning', title: 'Start time is required to end the timer.' });
+      return;
+    }
+
+    // Enhanced logging to show the exact request body
+    console.log('Sending to /finish:', JSON.stringify({
+      start_time: startTime,
+    }, null, 2));
 
     try {
       const response = await axios.post(
         '/api/registration-checklists/finish',
         {
-          company_id: activeCompany.id,
-          item_type: itemType,
-          month: monthStr,
-          prepared_date: preparedDate,
+          start_time: startTime, // Send start_time as is (e.g., "09:00:00")
         },
         {
           headers: { Authorization: `Bearer ${token}` },
         }
       );
       if (response.data.success) {
-        const endTimeStr = response.data.end_time || '';
+        const endTimeStr = response.data.end_time;
         const timeGap = response.data.time_gap || '';
         setEditingForm((prev) => {
           const updatedForm = {
@@ -380,41 +414,43 @@ const handleEndTimeLocal = async (itemType) => {
 const handleCalculate = async (itemType) => {
   if (selectedItem && activeCompany) {
     const key = `${activeCompany.id}_${itemType}`;
-    const { start_time, end_time, prepared_date: formPreparedDate } = editingForm[key] || {};
-    const monthStr = `${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
-    const preparedDate = formPreparedDate || new Date().toISOString().slice(0, 10);
+    const { start_time, end_time } = editingForm[key] || {};
 
-    if (start_time && end_time) {
-      try {
-        const response = await axios.post(
-          '/api/registration-checklists/manual-timer',
-          {
-            company_id: activeCompany.id,
-            item_type: itemType,
-            month: monthStr,
-            start_time: start_time,
-            end_time: end_time,
-            prepared_date: preparedDate,
-          },
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-        if (response.data.success) {
-          setEditingForm((prev) => ({
-            ...prev,
-            [key]: { ...prev[key], time_gap: response.data.time_gap || '' },
-          }));
-          showToast({ icon: 'success', title: 'Time gap calculated.' });
-          await fetchAll();
-        } else {
-          showToast({ icon: 'error', title: response.data.error || 'Failed to calculate time gap.' });
+    if (!start_time || !end_time) {
+      showToast({ icon: 'warning', title: 'Please enter both start and end time.' });
+      return;
+    }
+
+    // Enhanced logging to show the exact request body
+    console.log('Sending to /manual-timer:', JSON.stringify({
+      start_time: start_time,
+      end_time: end_time,
+    }, null, 2));
+
+    try {
+      const response = await axios.post(
+        '/api/registration-checklists/manual-timer',
+        {
+          start_time: start_time, // Send start_time as is (e.g., "09:00:00")
+          end_time: end_time,     // Send end_time as is (e.g., "10:00:00")
+        },
+        {
+          headers: { Authorization: `Bearer ${token}` },
         }
-      } catch (err) {
-        showToast({ icon: 'error', title: err.response?.data?.error || 'Error calculating time gap.' });
+      );
+      if (response.data.success) {
+        setEditingForm((prev) => ({
+          ...prev,
+          [key]: { ...prev[key], time_gap: response.data.time_gap || '' },
+        }));
+        showToast({ icon: 'success', title: 'Time gap calculated.' });
+        await fetchAll();
+      } else {
+        showToast({ icon: 'error', title: response.data.error || 'Failed to calculate time gap.' });
       }
-    } else {
-      showToast({ icon: 'warning', title: 'Please enter start and end time.' });
+    } catch (err) {
+      showToast({ icon: 'error', title: err.response?.data?.error || 'Error calculating time gap.' });
+      console.error('Error in handleCalculate:', err.response?.data);
     }
   }
 };
