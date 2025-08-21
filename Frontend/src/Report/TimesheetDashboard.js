@@ -1035,6 +1035,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                   placeholder="เลือกผู้ใช้…"
                   styles={rsStyles}
                   className="flex-grow-1"
+                  menuPortalTarget={document.body} // <<< ADD THIS LINE
                 />
                 {suggest.length > 0 && (
                   <button
@@ -1069,7 +1070,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
               {usersBusy && <div className="form-text">กำลังโหลดรายชื่อผู้ใช้…</div>}
             </Field>
           </div>
-
+              
           {/* ผู้รีวิว (ล็อกอิน) */}
           <div className="col-md-3">
             <Field label="ผู้รีวิว (อัตโนมัติ: บัญชีที่ล็อกอิน)">
