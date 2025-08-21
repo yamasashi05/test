@@ -29,6 +29,7 @@ export default function AuthForm({ onAuthSuccess }) {
       register: "ลงทะเบียน",
       loginToContinue: "ใช้ชื่อผู้ใช้และรหัสผ่านของคุณ",
       resetPassword: "รีเซ็ตรหัสผ่าน",
+      resetPasswordInstructions: "กรุณากรอกชื่อผู้ใช้และอีเมลเพื่อรีเซ็ตรหัสผ่าน",
       usernamePlaceholder: "ชื่อผู้ใช้",
       emailPlaceholder: "อีเมล",
       passwordPlaceholder: "รหัสผ่าน",
@@ -65,6 +66,7 @@ export default function AuthForm({ onAuthSuccess }) {
       register: "Create Account",
       loginToContinue: "Use your username and password",
       resetPassword: "Reset Password",
+      resetPasswordInstructions: "Please enter username and email to reset password",
       usernamePlaceholder: "Username",
       emailPlaceholder: "Email",
       passwordPlaceholder: "Password",
@@ -388,8 +390,13 @@ export default function AuthForm({ onAuthSuccess }) {
 
   const signInFormContent = (
     <div style={styles.formContent}>
-      <h1 style={styles.title}>{lang[language].login}</h1>
-      <span style={styles.span}>{lang[language].loginToContinue}</span>
+      {/* Change the h1 and span to be conditional */}
+      <h1 style={styles.title}>
+        {forgotMode ? lang[language].resetPassword : lang[language].login}
+      </h1>
+      <span style={styles.span}>
+        {forgotMode ? lang[language].resetPasswordInstructions : lang[language].loginToContinue}
+      </span>
       <form onSubmit={forgotMode ? (e) => { e.preventDefault(); handleForgot(); } : handleSubmit} style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         <input type="text" name="username" placeholder={lang[language].usernamePlaceholder} value={form.username} onChange={handleChange} style={styles.input} required={!forgotMode} />
         {forgotMode && (<input type="email" name="email" placeholder={lang[language].emailPlaceholder} value={form.email} onChange={handleChange} style={styles.input} required />)}
