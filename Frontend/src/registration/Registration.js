@@ -258,43 +258,43 @@ export default function Registration() {
       const monthStr = `${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
       const key = `${activeCompany.id}_${item.type}`;
       try {
-        await axios.post('/api/registration-checklists/', {
-          company_id: activeCompany.id,
-          item_type: item.type,
-          month: monthStr,
-          invoice_by: editingForm[key]?.invoice_by || '',
-          prepared_by: editingForm[key]?.prepared_by || '',
-          prepared_date: editingForm[key]?.prepared_date || '',
-          remarks: editingForm[key]?.remarks || '',
-          invoice_fee: editingForm[key]?.invoice_fee || 0,
-          invoice_service: editingForm[key]?.invoice_service || '',
-          start_time: editingForm[key]?.start_time
-            ? new Date(`${headerData.year}-${String(headerData.month).padStart(2, '0')}-01 ${editingForm[key].start_time}`)
-                .toISOString()
-                .slice(0, 19)
-                .replace('T', ' ')
-            : '',
-          end_time: editingForm[key]?.end_time
-            ? new Date(`${headerData.year}-${String(headerData.month).padStart(2, '0')}-01 ${editingForm[key].end_time}`)
-                .toISOString()
-                .slice(0, 19)
-                .replace('T', ' ')
-            : '',
-          time_gap: editingForm[key]?.time_gap || '',
-        }, {
+        await axios.get('/api/registration-checklists/', {
+          params: {
+            company_id: activeCompany.id,
+            item_type: item.type,
+            month: monthStr,
+            invoice_by: editingForm[key]?.invoice_by || '',
+            prepared_by: editingForm[key]?.prepared_by || '',
+            prepared_date: editingForm[key]?.prepared_date || '',
+            remarks: editingForm[key]?.remarks || '',
+            invoice_fee: editingForm[key]?.invoice_fee || 0,
+            invoice_service: editingForm[key]?.invoice_service || '',
+            start_time: editingForm[key]?.start_time
+              ? new Date(`${headerData.year}-${String(headerData.month).padStart(2, '0')}-01 ${editingForm[key].start_time}`)
+                  .toISOString()
+                  .slice(0, 19)
+                  .replace('T', ' ')
+              : '',
+            end_time: editingForm[key]?.end_time
+              ? new Date(`${headerData.year}-${String(headerData.month).padStart(2, '0')}-01 ${editingForm[key].end_time}`)
+                  .toISOString()
+                  .slice(0, 19)
+                  .replace('T', ' ')
+              : '',
+            time_gap: editingForm[key]?.time_gap || '',
+          },
           headers: { Authorization: `Bearer ${token}` },
         });
         setSelectedItem(item);
-        showToast({ icon: 'success', title: `Checklist initialized for ${item.name}.` });
+        showToast({ icon: 'success', title: `Checklist retrieved for ${item.name}.` });
         await fetchAll();
       } catch (err) {
-        showToast({ icon: 'error', title: err.response?.data?.error || 'Error initializing checklist.' });
+        showToast({ icon: 'error', title: err.response?.data?.error || 'Error retrieving checklist.' });
       }
     } else {
       setSelectedItem(item);
     }
-  };
-
+};
   const handleStartTimeLocal = async (itemType, prepared_date) => {
   if (selectedItem && activeCompany) {
     const key = `${activeCompany.id}_${itemType}`;
