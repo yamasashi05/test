@@ -468,7 +468,7 @@ export default function AuthForm({ onAuthSuccess }) {
           <>
             <motion.div
               style={{...styles.signUpContainerDesktop, opacity: 0 }}
-              animate={{ x: form.isRegister ? '100%' : '0%', opacity: form.isRegister ? 1 : 0, zIndex: 5 }}
+              animate={{ x: form.isRegister ? '100%' : '0%', opacity: form.isRegister ? 1 : 0, zIndex: form.isRegister ? 5 : 1 }}
               transition={{ duration: 0.6, ease: 'easeInOut' }}
             >
               {signUpFormContent}
