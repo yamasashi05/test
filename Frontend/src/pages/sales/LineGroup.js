@@ -8,6 +8,30 @@ import React, {
 import Fuse from "fuse.js";
 import { FixedSizeList as VList } from "react-window";
 
+// === Variable insert helpers ===
+const VAR_TOKENS = [
+  { key: "group_label", label: "group_label", hint: "ชื่อที่แสดงของปลายทาง" },
+  { key: "group_id",    label: "group_id",    hint: "ID ของปลายทาง" },
+  { key: "index",       label: "index",       hint: "ลำดับเริ่ม 1" },
+  { key: "counter",     label: "counter",     hint: "เหมือน index" },
+  { key: "date",        label: "date",        hint: "วันที่ย่อ TH" },
+  { key: "time",        label: "time",        hint: "เวลา HH:MM" },
+  { key: "today",       label: "today",       hint: "วันที่แบบยาว TH" },
+  { key: "now",         label: "now",         hint: "วัน+เวลา locale" },
+  { key: "ts",          label: "ts",          hint: "ISO timestamp" },
+  { key: "newline",     label: "newline",     hint: "ขึ้นบรรทัดใหม่" },
+  { key: "n",           label: "n",           hint: "ขึ้นบรรทัดใหม่ (ย่อ)" },
+];
+
+function tokenToSnippet(key) {
+  return (key === "newline" || key === "n") ? "{{" + key + "}}" : " {{" + key + "}} ";
+}
+
+
+
+
+
+
 // --- Small helpers ---
 function useDebouncedValue(value, delay = 250) {
   const [v, setV] = useState(value);
@@ -146,10 +170,6 @@ function Row({ index, style, data }) {
   );
 }
 
-
-
-
-
 function VirtualizedPicker({ items, selectedIds, toggle, openRename, remove, sending }) {
   const height = Math.min(420, Math.max(rowHeight, items.length * rowHeight));
   const itemData = React.useMemo(
@@ -195,6 +215,11 @@ function VirtualizedPicker({ items, selectedIds, toggle, openRename, remove, sen
 
 
 export default function App() {
+  
+
+
+
+
   // ====== State (เดิม) ======
   const [connected, setConnected] = useState(true);
   const [token, setToken] = useState("");
@@ -206,6 +231,30 @@ export default function App() {
   const [message, setMessage] = useState("");
   const [avoidNotify, setAvoidNotify] = useState(true);
   const [attachTimestamp, setAttachTimestamp] = useState(false);
+
+  // ref ของ textarea เพื่อจัดการตำแหน่งเคอร์เซอร์
+const msgRef = useRef(null);
+
+const insertAtCursor = useCallback((snippet) => {
+  const el = msgRef.current;
+  if (!el) {
+    setMessage((prev) => (prev || "") + snippet);
+    return;
+  }
+  const start = el.selectionStart ?? el.value.length;
+  const end   = el.selectionEnd   ?? el.value.length;
+  const before = message.slice(0, start);
+  const after  = message.slice(end);
+  const next = before + snippet + after;
+  setMessage(next);
+
+  // คืนโฟกัสและวาง caret ต่อท้าย snippet
+  requestAnimationFrame(() => {
+    el.focus();
+    const caret = start + snippet.length;
+    el.setSelectionRange(caret, caret);
+  });
+}, [message]);
 
   // ✅ แยกเป็นสองลิสต์: กลุ่ม (C...) และ ผู้ใช้ (U...)
   const [groups, setGroups] = useState([
@@ -796,6 +845,7 @@ export default function App() {
                 <div className="mb-2">
                   <label className="form-label">ข้อความที่ต้องการส่ง</label>
                   <textarea
+                    ref={msgRef}
                     className="form-control"
                     rows={9}
                     maxLength={limit}
@@ -809,22 +859,30 @@ export default function App() {
                   </div>
                 </div>
 
-                <details className="mb-3">
-                  <summary
-                    className="small text-muted"
-                    style={{ cursor: "pointer" }}
-                  >
-                    ตัวแปรที่รองรับ (คลิกเพื่อดู)
-                  </summary>
-                  <div className="small text-muted mt-2">
-                    <code>{"{{group_label}}"}</code>,{" "}
-                    <code>{"{{group_id}}"}</code>, <code>{"{{index}}"}</code>/
-                    <code>{"{{counter}}"}</code>, <code>{"{{date}}"}</code>,{" "}
-                    <code>{"{{time}}"}</code>, <code>{"{{today}}"}</code>,{" "}
-                    <code>{"{{now}}"}</code>, <code>{"{{ts}}"}</code>,{" "}
-                    <code>{"{{newline}}"}</code>/<code>{"{{n}}"}</code>
-                  </div>
-                </details>
+                <div className="mb-3">
+  <div className="d-flex align-items-center justify-content-between">
+    <label className="form-label mb-1 text-muted">ตัวแปรที่รองรับ</label>
+    <small className="text-muted">คลิกปุ่มเพื่อแทรกลงในข้อความ</small>
+  </div>
+
+  <div className="d-flex flex-wrap gap-2">
+    {VAR_TOKENS.map((t) => (
+      <button
+        key={t.key}
+        type="button"
+        className="btn btn-outline-secondary btn-sm"
+        onClick={() => insertAtCursor(tokenToSnippet(t.key))}
+        title={t.hint}
+        disabled={sending}
+        style={{ borderStyle: "dashed" }}
+      >
+        <i className="bi bi-plus-circle me-1" />
+        {`{{${t.label}}}`}
+      </button>
+    ))}
+  </div>
+</div>
+
 
                 <div className="mb-3">
                   <label className="form-label">
