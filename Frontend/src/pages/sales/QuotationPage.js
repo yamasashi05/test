@@ -1,5 +1,3 @@
-// ✅ QuotationPage.js (Team-Only Version, React 18+)
-
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import {
@@ -539,18 +537,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             <Spinner animation="border" variant="primary" />
           </div>
         ) : (
-          <Table
-            striped
-            bordered
-            hover
-            responsive
-            className="shadow-sm"
-            style={{
-              borderRadius: 16,
-              overflow: "hidden",
-              background: "#fcfcfd",
-            }}
-          >
+          <Table striped bordered hover>
             <thead style={{ background: "#e8f0fe" }}>
               <tr
                 className="align-middle text-center"
@@ -650,70 +637,47 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                         />
                       </td>
                       <td className="text-center">
-                        <Dropdown as={ButtonGroup}>
-                          <Button
-                            size="sm"
-                            variant={
-                              q.status === "approved"
-                                ? "success"
-                                : q.status === "cancelled"
-                                ? "secondary"
-                                : "warning"
-                            }
-                            disabled
-                          >
-                            {q.status === "approved"
-                              ? "✅ Approved"
-                              : q.status === "cancelled"
-                              ? "🚫 Cancelled"
-                              : "↩ Draft"}
-                          </Button>
-                          <Dropdown.Toggle
-                            split
-                            variant={
-                              q.status === "approved"
-                                ? "success"
-                                : q.status === "cancelled"
-                                ? "secondary"
-                                : "warning"
-                            }
-                            id={`dropdown-split-${q.id}`}
-                            size="sm"
-                          />
-                          <Dropdown.Menu>
-                            {q.status !== "approved" && (
-                              <Dropdown.Item
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleToggleStatus(q.id, "approved");
-                                }}
-                              >
-                                ✅ เปลี่ยนเป็น Approved
-                              </Dropdown.Item>
-                            )}
-                            {q.status !== "draft" && (
-                              <Dropdown.Item
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleToggleStatus(q.id, "draft");
-                                }}
-                              >
-                                ↩ เปลี่ยนเป็น Draft
-                              </Dropdown.Item>
-                            )}
-                            {q.status !== "cancelled" && (
-                              <Dropdown.Item
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleToggleStatus(q.id, "cancelled");
-                                }}
-                                className="text-danger"
-                              >
-                                🚫 เปลี่ยนเป็น Cancelled
-                              </Dropdown.Item>
-                            )}
-                          </Dropdown.Menu>
-                        </Dropdown>
+                        <Dropdown>
+  <Dropdown.Toggle
+    size="sm"
+    variant={
+      q.status === "approved"
+        ? "success"
+        : q.status === "cancelled"
+        ? "secondary"
+        : "warning"
+    }
+    id={`dropdown-${q.id}`}
+  >
+    {q.status === "approved"
+      ? "✅ Approved"
+      : q.status === "cancelled"
+      ? "🚫 Cancelled"
+      : "↩ Draft"}
+  </Dropdown.Toggle>
+
+  <Dropdown.Menu>
+    {q.status !== "approved" && (
+      <Dropdown.Item onClick={() => handleToggleStatus(q.id, "approved")}>
+        ✅ เปลี่ยนเป็น Approved
+      </Dropdown.Item>
+    )}
+    {q.status !== "draft" && (
+      <Dropdown.Item onClick={() => handleToggleStatus(q.id, "draft")}>
+        ↩ เปลี่ยนเป็น Draft
+      </Dropdown.Item>
+    )}
+    {q.status !== "cancelled" && (
+      <Dropdown.Item
+        className="text-danger"
+        onClick={() => handleToggleStatus(q.id, "cancelled")}
+      >
+        🚫 เปลี่ยนเป็น Cancelled
+      </Dropdown.Item>
+    )}
+  </Dropdown.Menu>
+</Dropdown>
+
                       </td>
                       <td
                         className="text-primary text-decoration-underline"
@@ -781,6 +745,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
               )}
             </tbody>
           </Table>
+          
         )}
         <Row className="justify-content-center align-items-center mb-3 gap-2">
           <Col xs="auto" className="d-flex align-items-center gap-2">

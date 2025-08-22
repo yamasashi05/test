@@ -1,7 +1,5 @@
 // src/pages/sales/InvoicePage.js
 
-// ✅ InvoicePage.js (Team-Only Version, React 18+)
-
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import {
@@ -457,15 +455,8 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             <Spinner animation="border" variant="primary" />
           </div>
         ) : (
-          <Table
-            striped
-            bordered
-            hover
-            responsive
-            className="shadow-sm"
-            style={{ borderRadius: 16, overflow: "hidden", background: "#ffffffff" }}
-          >
-            <thead style={{ background: "#f3f3f3ff" }}>
+          <Table striped bordered hover>
+            <thead >
               <tr className="align-middle text-center" style={{ fontSize: 16, fontWeight: 600 }}>
                 <th style={{ width: 40 }}></th>
                 <th style={{ width: 120 }}>อัปเดตสถานะ</th>
@@ -546,70 +537,47 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                         />
                       </td>
                       <td className="text-center">
-                        <Dropdown as={ButtonGroup}>
-                          <Button
-                            size="sm"
-                            variant={
-                              inv.status === "approved"
-                                ? "success"
-                                : inv.status === "cancelled"
-                                  ? "secondary"
-                                  : "warning"
-                            }
-                            disabled
-                          >
-                            {inv.status === "approved"
-                              ? "✅ Approved"
-                              : inv.status === "cancelled"
-                                ? "🚫 Cancelled"
-                                : "↩ Draft"}
-                          </Button>
-                          <Dropdown.Toggle
-                            split
-                            variant={
-                              inv.status === "approved"
-                                ? "success"
-                                : inv.status === "cancelled"
-                                  ? "secondary"
-                                  : "warning"
-                            }
-                            id={`dropdown-split-${inv.id}`}
-                            size="sm"
-                          />
-                          <Dropdown.Menu>
-                            {inv.status !== "approved" && (
-                              <Dropdown.Item
-                                onClick={e => {
-                                  e.stopPropagation();
-                                  handleToggleStatus(inv.id, "approved");
-                                }}
-                              >
-                                ✅ เปลี่ยนเป็น Approved
-                              </Dropdown.Item>
-                            )}
-                            {inv.status !== "draft" && (
-                              <Dropdown.Item
-                                onClick={e => {
-                                  e.stopPropagation();
-                                  handleToggleStatus(inv.id, "draft");
-                                }}
-                              >
-                                ↩ เปลี่ยนเป็น Draft
-                              </Dropdown.Item>
-                            )}
-                            {inv.status !== "cancelled" && (
-                              <Dropdown.Item
-                                onClick={e => {
-                                  e.stopPropagation();
-                                  handleToggleStatus(inv.id, "cancelled");
-                                }}
-                                className="text-danger"
-                              >
-                                🚫 เปลี่ยนเป็น Cancelled
-                              </Dropdown.Item>
-                            )}
-                          </Dropdown.Menu>
-                        </Dropdown>
+                        <Dropdown>
+  <Dropdown.Toggle
+    size="sm"
+    variant={
+      inv.status === "approved"
+        ? "success"
+        : inv.status === "cancelled"
+        ? "secondary"
+        : "warning"
+    }
+    id={`dropdown-${inv.id}`}
+  >
+    {inv.status === "approved"
+      ? "✅ Approved"
+      : inv.status === "cancelled"
+      ? "🚫 Cancelled"
+      : "↩ Draft"}
+  </Dropdown.Toggle>
+
+  <Dropdown.Menu>
+    {inv.status !== "approved" && (
+      <Dropdown.Item onClick={() => handleToggleStatus(inv.id, "approved")}>
+        ✅ เปลี่ยนเป็น Approved
+      </Dropdown.Item>
+    )}
+    {inv.status !== "draft" && (
+      <Dropdown.Item onClick={() => handleToggleStatus(inv.id, "draft")}>
+        ↩ เปลี่ยนเป็น Draft
+      </Dropdown.Item>
+    )}
+    {inv.status !== "cancelled" && (
+      <Dropdown.Item
+        className="text-danger"
+        onClick={() => handleToggleStatus(inv.id, "cancelled")}
+      >
+        🚫 เปลี่ยนเป็น Cancelled
+      </Dropdown.Item>
+    )}
+  </Dropdown.Menu>
+</Dropdown>
+
                       </td>
                       <td className="text-primary text-decoration-underline" style={{ cursor: "pointer" }}
                         onClick={async (e) => {
