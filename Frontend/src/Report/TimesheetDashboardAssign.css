@@ -1,155 +1,123 @@
-/* ============ TimesheetDashboardAssign.css ============ */
-
-:root {
-  --tda-accent: #0d6efd;
-  --tda-accent-2: #20c997;
-  --tda-bg-soft: rgba(13, 110, 253, 0.06);
-  --tda-ring: rgba(13, 110, 253, 0.25);
-  --tda-border: rgba(0, 0, 0, 0.06);
-  --tda-muted: #6c757d;
-  --tda-progress: #0d6efd;
-}
+/* src/pages/TimesheetDashboardAssign.css */
 
 .tda {
-  position: relative;
+  --tda-bg: #f6f7fb;
+  --tda-card: #ffffff;
+  --tda-border: rgba(15, 23, 42, .08);
+  --tda-grid: rgba(2, 6, 23, .08);
+
+  --tda-primary: #0d6efd;
+  --tda-accent: #6f42c1;
+
+  --tda-good: #10b981;
+  --tda-warn: #f59e0b;
+  --tda-bad:  #ef4444;
+
+  /* สีที่ขอ: Done = ชมพูอ่อน, InProgress = ฟ้าอ่อน */
+  --tda-done:   #f7c2e7; /* light pink */
+  --tda-inprog: #bfe3ff; /* light blue */
 }
 
-/* ===== Header ===== */
-.tda-header .card-body {
-  background: linear-gradient(180deg, rgba(13, 110, 253, 0.04), rgba(13, 110, 253, 0.00));
+.tda .xxs { font-size: 12px; }
+.tda .tda-number {
+  font-weight: 800;
+  letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
 }
-.tda-header-accent {
+
+.tda .tda-header-accent {
   height: 4px;
-  background: linear-gradient(90deg, var(--tda-accent), var(--tda-accent-2));
+  background: linear-gradient(90deg, var(--tda-accent), var(--tda-primary));
 }
-.tda-dot {
+
+.tda .tda-dot {
   width: 10px;
   height: 10px;
   border-radius: 999px;
   display: inline-block;
-  background: linear-gradient(90deg, var(--tda-accent), var(--tda-accent-2));
-  box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15);
+  background: linear-gradient(90deg, var(--tda-accent), var(--tda-primary));
+  box-shadow: 0 0 0 3px rgba(13,110,253,.15);
 }
 
-/* pills for presets */
-.tda-chip.btn {
-  --bs-btn-padding-y: .15rem;
-  --bs-btn-padding-x: .5rem;
+.tda .tda-card {
+  border: 1px solid var(--tda-border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.tda .tda-scroll-area {
+  max-height: 320px;
+  overflow: auto;
+}
+
+/* KPI tile */
+.tda .tda-kpi {
+  background: linear-gradient(180deg, #f8fafc, #f4f5f8);
+  border-color: var(--tda-border);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.tda .tda-kpi:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(0,0,0,.06);
+}
+
+/* Progress */
+.tda .tda-progress {
+  height: 10px;
+  background: rgba(2, 6, 23, .06);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.tda .tda-progress .progress-bar {
+  background: linear-gradient(90deg, var(--tda-accent), var(--tda-primary));
+  box-shadow: inset 0 -2px 0 rgba(255,255,255,.25);
+}
+
+/* Skeletons */
+.tda .skeleton {
+  background: linear-gradient(90deg, rgba(0,0,0, .06), rgba(0,0,0, .12), rgba(0,0,0, .06));
+  background-size: 200% 100%;
+  animation: tda-shimmer 1.2s infinite;
+  border-radius: 12px;
+}
+.tda .skeleton.h-20 { height: 20px; }
+.tda .skeleton.h-12 { height: 12px; }
+.tda .skeleton.h-8  { height: 8px;  }
+.tda .skeleton.w-60 { width: 60%; }
+.tda .skeleton.w-30 { width: 30%; }
+.tda .skeleton.w-100 { width: 100%; }
+@keyframes tda-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Chips (preset buttons) */
+.tda .tda-chip {
+  --bs-btn-padding-y: .1rem;
+  --bs-btn-padding-x: .45rem;
   --bs-btn-font-size: .75rem;
   border-radius: 999px;
 }
 
-/* ===== Cards ===== */
-.tda-card {
-  border: 1px solid var(--tda-border);
-  border-radius: 1rem;
-  overflow: hidden;
+/* Recharts tweaks: เลข/เส้นตารางดูนุ่มนวลขึ้น */
+.tda .recharts-cartesian-grid-horizontal line,
+.tda .recharts-cartesian-grid-vertical line {
+  stroke: var(--tda-grid);
 }
-.tda-card .card-header {
-  padding: .9rem 1rem .5rem 1rem;
-}
-.tda-card .card-body {
-  padding: 1rem;
-}
-
-/* KPI boxes */
-.tda-kpi {
-  background: #f8f9fa;
-  border-color: var(--tda-border) !important;
-}
-
-/* ===== Progress ===== */
-.tda-progress {
-  height: 8px;
-  background: rgba(0, 0, 0, .06);
-  border-radius: 999px;
-  overflow: hidden;
-}
-.tda-progress .progress-bar {
-  background: linear-gradient(90deg, var(--tda-progress), #7aa9ff);
-}
-
-/* ===== Lists & scroll ===== */
-.tda-scroll-area {
-  max-height: 320px;
-  overflow: auto;
-  padding-right: .25rem;
-  scrollbar-width: thin;
-  scrollbar-color: var(--tda-accent) transparent;
-}
-.tda-scroll-area::-webkit-scrollbar {
-  height: 8px;
-  width: 8px;
-}
-.tda-scroll-area::-webkit-scrollbar-thumb {
-  background: rgba(13, 110, 253, .35);
-  border-radius: 8px;
-}
-.tda-scroll-area::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-/* ===== Skeleton ===== */
-.skeleton {
-  --sk-bg: #eef1f6;
-  --sk-shimmer: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.8), rgba(255,255,255,0));
-  position: relative;
-  display: block;
-  width: 100%;
-  border-radius: .5rem;
-  background: var(--sk-bg);
-  overflow: hidden;
-}
-.skeleton::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  transform: translateX(-100%);
-  background-image: var(--sk-shimmer);
-  animation: shimmer 1.2s infinite;
-}
-@keyframes shimmer {
-  100% { transform: translateX(100%); }
-}
-.h-8 { height: 8px; }
-.h-12 { height: 12px; }
-.h-20 { height: 20px; }
-.w-30 { width: 30%; }
-.w-60 { width: 60%; }
-
-/* ===== Micro text size ===== */
-.xxs { font-size: 12px; }
-
-/* ===== Recharts polish ===== */
-.recharts-default-tooltip {
-  border-radius: .5rem !important;
-  border: 1px solid var(--tda-border) !important;
-  box-shadow: 0 10px 30px rgba(0,0,0,.06) !important;
-}
-.recharts-legend-item-text {
+.tda .recharts-legend-item-text {
   font-size: 12px;
-  fill: #333 !important;
-}
-.recharts-cartesian-grid-horizontal line,
-.recharts-cartesian-grid-vertical line {
-  stroke-opacity: .4;
 }
 
-/* ===== Focus rings ===== */
-.tda input[type="date"]:focus,
-.tda select:focus,
-.tda .btn-check:focus + .btn,
-.tda .btn:focus {
-  box-shadow: 0 0 0 .2rem var(--tda-ring) !important;
-  border-color: var(--tda-accent) !important;
+/* Tooltip global tone */
+.tda .recharts-default-tooltip {
+  border-radius: 12px !important;
+  border: 1px solid var(--tda-border) !important;
+  background: var(--tda-card) !important;
 }
 
-/* Small button size helper (preset chips) */
-.btn-xs {
-  --bs-btn-padding-y: .15rem;
-  --bs-btn-padding-x: .45rem;
-  --bs-btn-font-size: .72rem;
+/* Header spacing on small screens */
+@media (max-width: 575.98px) {
+  .tda .card-header h6 {
+    font-size: 14px;
+  }
 }
-
-/* Utility */
-.w-100 { width: 100%; }
