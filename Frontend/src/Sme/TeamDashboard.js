@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Card, Spinner, Dropdown, Button, Modal, Form, Row, Col, Container } from 'react-bootstrap';
 import axios from 'axios';
 import Swal from 'sweetalert2';
-import NavbarWithSidebar from './NavbarWithSidebar';
+import Sidebar from '../Components/Sidebar';
 import TeamTask from './TeamTask';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
@@ -205,8 +205,8 @@ function TeamDashboard() {
   if (loading || !me) {
     return (
       <>
+        <Sidebar />
         <style>{customStyles}</style>
-        <NavbarWithSidebar />
         <div className="d-flex justify-content-center align-items-center" style={{ height: '80vh' }}>
           <Spinner animation="border" />
         </div>
@@ -217,8 +217,8 @@ function TeamDashboard() {
   if (teams.length === 0) {
     return (
       <>
+        <Sidebar />
         <style>{customStyles}</style>
-        <NavbarWithSidebar />
         <Container className="py-4 text-center">
           <Card><Card.Body><h5>You are not part of any team. Please contact an administrator.</h5></Card.Body></Card>
         </Container>
@@ -229,8 +229,8 @@ function TeamDashboard() {
   if (!currentTeam) {
      return (
       <>
+        <Sidebar />
         <style>{customStyles}</style>
-        <NavbarWithSidebar />
         <Container className="py-4">
           <Card>
             <Card.Body>
@@ -252,8 +252,8 @@ function TeamDashboard() {
 
   return (
     <>
+      <Sidebar />
       <style>{customStyles}</style>
-      <NavbarWithSidebar />
       <Container fluid className="p-md-4">
           {/* Team Header */}
           <Card className="shadow-sm mb-4">
