@@ -35,11 +35,9 @@ export default function Registration() {
   });
   const [searchTerm, setSearchTerm] = useState('');
   const [filterPaymentType, setFilterPaymentType] = useState(null);
+  const [currentDateIndex, setCurrentDateIndex] = useState(0);
+  const [navAvailability, setNavAvailability] = useState({ hasPrev: true, hasNext: true });
   const token = localStorage.getItem('token');
-
-  const getOutstandingByCompany = (companyId) => {
-    return 0;
-  };
 
   const showToast = ({ icon = 'info', title = 'Notification', html = '', timer = 5000 }) => {
     MySwal.fire({
@@ -77,6 +75,22 @@ export default function Registration() {
         headers: { Authorization: `Bearer ${token}` }
       });
       console.log('Save Response:', response.data);
+
+      // Update formData with saved data
+    setFormData((prev) => ({
+      ...prev,
+      [key]: {
+        invoice_by: data.invoice_by || '',
+        prepared_by: data.prepared_by || '',
+        prepared_date: data.prepared_date || '',
+        remarks: data.remarks || '',
+        invoice_fee: data.invoice_fee || 0,
+        invoice_service: data.invoice_service || '',
+        start_time: data.start_time || '',
+        end_time: data.end_time || '',
+        time_gap: data.time_gap || '',
+      },
+    }));
       showToast({ icon: 'success', title: 'Form data saved successfully.' });
       return true;
     } catch (err) {
@@ -117,26 +131,35 @@ export default function Registration() {
       };
     }
 
-    if (row.item_type) {
-      grouped[row.company_id].checklists[row.item_type] = {
-        prepared_date: row.prepared_date || '',
-        prepared_by: row.prepared_by || '',
-        remarks: row.remarks || '',
-        invoice_fee: row.invoice_fee || '',
-        invoice_service: row.invoice_service || '',
-        start_time: row.start_time
-          ? new Date(row.start_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-          : '',
-        end_time: row.end_time
-          ? new Date(row.end_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-          : '',
-        time_gap: row.time_gap || '',
-        invoice_by: row.invoice_by || '',
-        paid_amount: row.paid_amount || 0,
-      };
-
-      form[`${row.company_id}_${row.item_type}`] = grouped[row.company_id].checklists[row.item_type];
+    if (!grouped[row.company_id].checklists[row.item_type]) {
+      grouped[row.company_id].checklists[row.item_type] = [];
     }
+    const checklistData = {
+      prepared_date: row.prepared_date || '',
+      prepared_by: row.prepared_by || '',
+      remarks: row.remarks || '',
+      invoice_fee: row.invoice_fee || 0,
+      invoice_service: row.invoice_service || '',
+      start_time: row.start_time
+        ? new Date(row.start_time).toLocaleTimeString('en-GB', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          })
+        : '',
+      end_time: row.end_time
+        ? new Date(row.end_time).toLocaleTimeString('en-GB', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          })
+        : '',
+      time_gap: row.time_gap || '',
+      invoice_by: row.invoice_by || '',
+      paid_amount: row.paid_amount || 0,
+    };
+    grouped[row.company_id].checklists[row.item_type].push(checklistData);
+    form[`${row.company_id}_${row.item_type}`] = checklistData; // Single record per company/item_type
   });
 
   setDataByCompany(grouped);
@@ -151,7 +174,7 @@ export default function Registration() {
         prepared_date: '',
         prepared_by: '',
         remarks: '',
-        invoice_fee: '',
+        invoice_fee: 0,
         invoice_service: '',
         start_time: '',
         end_time: '',
@@ -163,19 +186,18 @@ export default function Registration() {
         ...prev,
         [key]: {
           ...fetchedFormData,
-          // Preserve existing start_time if it exists in editingForm
           start_time: currentFormData.start_time || fetchedFormData.start_time || '',
           end_time: currentFormData.end_time || fetchedFormData.end_time || '',
           time_gap: currentFormData.time_gap || fetchedFormData.time_gap || '',
           prepared_date: currentFormData.prepared_date || fetchedFormData.prepared_date || '',
           prepared_by: currentFormData.prepared_by || fetchedFormData.prepared_by || '',
           remarks: currentFormData.remarks || fetchedFormData.remarks || '',
-          invoice_fee: currentFormData.invoice_fee || fetchedFormData.invoice_fee || '',
+          invoice_fee: currentFormData.invoice_fee || fetchedFormData.invoice_fee || 0,
           invoice_service: currentFormData.invoice_service || fetchedFormData.invoice_service || '',
           invoice_by: currentFormData.invoice_by || fetchedFormData.invoice_by || '',
         },
       };
-      console.log('Updated editingForm in fetchAll:', updatedForm); // Debug log
+      console.log('Updated editingForm in fetchAll:', updatedForm);
       return updatedForm;
     });
   }
@@ -187,12 +209,13 @@ export default function Registration() {
 
   useEffect(() => {
     const handler = async (data) => {
-      showToast({
-        icon: 'info',
-        title: `บริษัท ${data.company_name || 'Unknown Company name'}`,
-        html: data.items?.length > 0 ? data.items.join('') : 'New update list'
-      });
-      await fetchAll();
+        const company = companies.find((c) => c.id === data.company_id);
+        showToast({
+            icon: 'info',
+            title: `บริษัท ${data.company_name || 'Unknown Company name'}`,
+            html: data.items?.length > 0 ? data.items.join('') : 'New update list'
+        });
+        await fetchAll();
     };
 
     socket.on('checklistUpdated', handler);
@@ -225,7 +248,7 @@ export default function Registration() {
 
         const summaryData = Array.isArray(response.data) ? response.data[0] || {} : response.data || {};
         setEditingForm(prev => ({
-          ...prev,
+            ...prev,
           [key]: {
             ...prev[key],
             invoice_by: summaryData.invoice_by || prev[key]?.invoice_by || '',
@@ -238,7 +261,8 @@ export default function Registration() {
             end_time: summaryData.end_time || prev[key]?.end_time || '',
             time_gap: summaryData.time_gap || prev[key]?.time_gap || '',
           }
-        }));
+
+          }));
         showToast({ icon: 'success', title: `Checklist data retrieved for ${value}.` });
       } catch (err) {
         showToast({ 
@@ -287,69 +311,82 @@ export default function Registration() {
 }, [globalHeaderData, activeCompany, selectedItem]);
 
   const handleSelectItem = async (item) => {
-    if (!activeCompany) {
-      setSelectedItem(item);
-      return;
-    }
+  if (!activeCompany) {
+    setSelectedItem(item);
+    return;
+  }
 
-    const monthStr = `${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
-    const key = `${activeCompany.id}_${item.type}`;
-    const currentKey = selectedItem ? `${activeCompany.id}_${selectedItem.type}` : null;
+  const monthStr = `${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
+  const key = `${activeCompany.id}_${item.type}`;
+  const currentKey = selectedItem ? `${activeCompany.id}_${selectedItem.type}` : null;
 
-    if (currentKey && editingForm[currentKey]) {
-      const currentData = editingForm[currentKey];
-      const savedData = formData[currentKey] || {};
-      const hasUnsavedChanges = Object.keys(currentData).some(field => 
-        currentData[field] !== (savedData[field] || '')
-      );
-    }
-
-    try {
-      const response = await axios.get('/api/registration-checklists/summary', {
-        params: {
-          company_id: activeCompany.id,
-          item_type: item.type,
-          month: monthStr,
-        },
-        headers: { Authorization: `Bearer ${token}` },
+  if (currentKey && editingForm[currentKey]) {
+    const currentData = editingForm[currentKey];
+    const savedData = formData[currentKey] || {};
+    const hasUnsavedChanges = Object.keys(currentData).some(
+      (field) => currentData[field] !== (savedData[field] || '')
+    );
+    if (hasUnsavedChanges) {
+      const result = await MySwal.fire({
+        title: 'Unsaved Changes',
+        text: 'You have unsaved changes. Do you want to save them before switching?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Save and Switch',
+        cancelButtonText: 'Discard Changes',
       });
-      setSelectedItem(item);
-      const data = response.data || {};
-      setEditingForm(prev => ({
-        ...prev,
-        [key]: {
-          invoice_by: data.invoice_by || formData[key]?.invoice_by || '',
-          prepared_by: data.prepared_by || formData[key]?.prepared_by || '',
-          prepared_date: data.prepared_date || formData[key]?.prepared_date || '',
-          remarks: data.remarks || formData[key]?.remarks || '',
-          invoice_fee: data.invoice_fee || formData[key]?.invoice_fee || 0,
-          invoice_service: data.invoice_service || formData[key]?.invoice_service || '',
-          start_time: data.start_time || formData[key]?.start_time || '',
-          end_time: data.end_time || formData[key]?.end_time || '',
-          time_gap: data.time_gap || formData[key]?.time_gap || '',
-        }
-      }));
-      showToast({ icon: 'success', title: `Checklist retrieved for ${item.name}.` });
-    } catch (err) {
-      setSelectedItem(item);
-      setEditingForm(prev => ({
-        ...prev,
-        [key]: {
-          invoice_by: formData[key]?.invoice_by || '',
-          prepared_by: formData[key]?.prepared_by || '',
-          prepared_date: formData[key]?.prepared_date || '',
-          remarks: formData[key]?.remarks || '',
-          invoice_fee: formData[key]?.invoice_fee || 0,
-          invoice_service: formData[key]?.invoice_service || '',
-          start_time: formData[key]?.start_time || '',
-          end_time: formData[key]?.end_time || '',
-          time_gap: formData[key]?.time_gap || '',
-        }
-      }));
-      showToast({ icon: 'info', title: 'No checklist data found for this item.' });
+      if (result.isConfirmed) {
+        await saveFormData(activeCompany.id, selectedItem.type);
+      }
     }
-    await fetchAll();
-  };
+  }
+
+  try {
+    const response = await axios.get('/api/registration-checklists/summary', {
+      params: {
+        company_id: activeCompany.id,
+        item_type: item.type,
+        month: monthStr,
+      },
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    setSelectedItem(item);
+    const data = Array.isArray(response.data) ? response.data[0] || {} : response.data || {};
+    setEditingForm((prev) => ({
+      ...prev,
+      [key]: {
+        invoice_by: data.invoice_by || formData[key]?.invoice_by || '',
+        prepared_by: data.prepared_by || formData[key]?.prepared_by || '',
+        prepared_date: data.prepared_date || formData[key]?.prepared_date || '',
+        remarks: data.remarks || formData[key]?.remarks || '',
+        invoice_fee: data.invoice_fee || formData[key]?.invoice_fee || 0,
+        invoice_service: data.invoice_service || formData[key]?.invoice_service || '',
+        start_time: data.start_time || formData[key]?.start_time || '',
+        end_time: data.end_time || formData[key]?.end_time || '',
+        time_gap: data.time_gap || formData[key]?.time_gap || '',
+      },
+    }));
+    showToast({ icon: 'success', title: `Checklist retrieved for ${item.name}.` });
+  } catch (err) {
+    setSelectedItem(item);
+    setEditingForm((prev) => ({
+      ...prev,
+      [key]: {
+        invoice_by: formData[key]?.invoice_by || '',
+        prepared_by: formData[key]?.prepared_by || '',
+        prepared_date: formData[key]?.prepared_date || '',
+        remarks: formData[key]?.remarks || '',
+        invoice_fee: formData[key]?.invoice_fee || 0,
+        invoice_service: formData[key]?.invoice_service || '',
+        start_time: formData[key]?.start_time || '',
+        end_time: formData[key]?.end_time || '',
+        time_gap: formData[key]?.time_gap || '',
+      },
+    }));
+    showToast({ icon: 'info', title: 'No checklist data found for this item.' });
+  }
+  await fetchAll();
+};
 
   const handleStartTimeLocal = async (itemType, prepared_date) => {
     if (selectedItem && activeCompany) {
@@ -376,6 +413,7 @@ export default function Registration() {
             ...prev,
             [key]: { ...prev[key], start_time: timeStr, end_time: '', time_gap: '' },
           }));
+          await saveFormData(activeCompany.id, itemType);
           showToast({ icon: 'success', title: 'Timer started.' });
           setTimeout(() => fetchAll(), 100);
         } else {
@@ -417,6 +455,7 @@ export default function Registration() {
             ...prev,
             [key]: { ...prev[key], end_time: endTimeStr, time_gap: timeGap },
           }));
+          await saveFormData(activeCompany.id, itemType);
           showToast({ icon: 'success', title: 'Timer ended.' });
           setTimeout(() => fetchAll(), 100);
         } else {
@@ -458,6 +497,7 @@ export default function Registration() {
             ...prev,
             [key]: { ...prev[key], time_gap: response.data.time_gap || '' },
           }));
+          await saveFormData(activeCompany.id, itemType);
           showToast({ icon: 'success', title: 'Time gap calculated.' });
           setTimeout(() => fetchAll(), 100);
         } else {
@@ -481,44 +521,105 @@ export default function Registration() {
   };
 
   const handleDelete = async () => {
-    if (!activeCompany || !selectedItem) return;
-    const companyId = activeCompany.id;
-    const key = `${companyId}_${selectedItem.type}`;
+  if (!activeCompany || !selectedItem) return;
+  const companyId = activeCompany.id;
+  const key = `${companyId}_${selectedItem.type}`;
+  const currentPreparedDate = editingForm[key]?.prepared_date || '';
 
-    const result = await MySwal.fire({
-      title: 'Are you sure?',
-      text: 'The whole data will be deleted...',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#d33',
-      cancelButtonColor: '#3085d6',
-      confirmButtonText: 'Yes, delete it!',
-      cancelButtonText: 'No, keep it'
-    });
+  const result = await MySwal.fire({
+    title: 'Are you sure?',
+    text: 'The whole data will be deleted...',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#d33',
+    cancelButtonColor: '#3085d6',
+    confirmButtonText: 'Yes, delete it!',
+    cancelButtonText: 'No, keep it'
+  });
 
-    if (result.isConfirmed) {
-      try {
-        await axios.delete(`/api/registration-checklists/${companyId}/${selectedItem.type}`, {
+  if (result.isConfirmed) {
+    try {
+      await axios.post(
+        '/api/registration-checklists/delete',
+        {
+          company_id: companyId,
+          item_type: selectedItem.type,
+          month: `${headerData.year}-${String(headerData.month).padStart(2, '0')}`,
+          prepared_date: currentPreparedDate,
+        },
+        {
           headers: { Authorization: `Bearer ${token}` }
-        });
-        showToast({ icon: 'success', title: 'Delete successfully.' });
-        setSelectedItem(null);
-        setEditingForm(prev => {
-          const newForm = { ...prev };
-          delete newForm[key];
-          return newForm;
-        });
-        await fetchAll();
-      } catch (err) {
-        showToast({ icon: 'error', title: err.response?.data?.error || 'An error occurred while deleting.' });
-      }
+        }
+      );
+      showToast({ icon: 'success', title: 'Delete successfully.' });
+      setSelectedItem(null);
+      setEditingForm(prev => {
+        const newForm = { ...prev };
+        delete newForm[key];
+        return newForm;
+      });
+      await fetchAll();
+    } catch (err) {
+      showToast({ icon: 'error', title: err.response?.data?.error || 'An error occurred while deleting.' });
     }
-  };
+  }
+};
 
   const filteredCompanies = companies.filter(c => 
     c.company_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     c.id.toString().toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const handleNavigatePreparedDate = async (direction) => {
+  if (!activeCompany || !selectedItem) return;
+
+  const key = `${activeCompany.id}_${selectedItem.type}`;
+  const currentPreparedDate = editingForm[key]?.prepared_date || '';
+
+  try {
+    const response = await axios.get('/api/registration-checklists/item-types/companies/details', {
+      params: {
+        company_id: activeCompany.id,
+        item_type: selectedItem.type,
+        month: `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`,
+        prepared_date: currentPreparedDate,
+        direction, // "prev" | "next" | "current"
+      },
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    const { record, hasPrev, hasNext } = response.data;
+
+    if (record) {
+      setEditingForm((prev) => ({
+        ...prev,
+        [key]: {
+          ...prev[key], // keep any previous data if exists
+          invoice_by: record.invoice_by ?? prev[key]?.invoice_by ?? '',
+          prepared_by: record.prepared_by ?? prev[key]?.prepared_by ?? '',
+          prepared_date: record.prepared_date ? new Date(record.prepared_date).toISOString().slice(0, 10) : '',
+          remarks: record.remarks ?? prev[key]?.remarks ?? '',
+          invoice_fee: record.invoice_fee ?? prev[key]?.invoice_fee ?? 0,
+          invoice_service: record.invoice_service ?? prev[key]?.invoice_service ?? '',
+          start_time: record.start_time ?? prev[key]?.start_time ?? '',
+          end_time: record.end_time ?? prev[key]?.end_time ?? '',
+          time_gap: record.time_gap ?? prev[key]?.time_gap ?? '',
+        },
+      }));
+
+      setNavAvailability({ hasPrev, hasNext });
+      showToast({ icon: 'success', title: `Loaded ${direction} record.` });
+    } else {
+      showToast({ icon: 'info', title: `No ${direction} record found.` });
+    }
+  } catch (err) {
+    showToast({
+      icon: 'error',
+      title: err.response?.data?.error || `Failed to load ${direction} record.`,
+    });
+    console.error('Error navigating prepared date:', err.response?.data || err);
+  }
+};
 
   return (
     <Container className="mt-4">
@@ -582,127 +683,155 @@ export default function Registration() {
               </div>
 
               {selectedItem && (
-                <div className="border rounded p-3">
-                  <Card>
-                    <Card.Header style={{ backgroundColor: '#a5d8ff' }}>
-                      <Row>
-                        <Col>
-                          <strong>Item Name</strong>
-                          <div>{selectedItem.name}</div>
-                        </Col>
-                        <Col>
-                          <Form.Label>Prepared Date</Form.Label>
+            <div className="border rounded p-3">
+              <Card>
+                <Card.Header style={{ backgroundColor: '#a5d8ff' }}>
+                  <Row>
+                    <Col>
+                      <strong>Item Name</strong>
+                      <div>{selectedItem.name}</div>
+                    </Col>
+                    <Col>
+                      <Form.Label>Prepared Date</Form.Label>
+                      <Form.Control
+                        type="date"
+                        value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.prepared_date || ''}
+                        onChange={e => handleEditInputChange(selectedItem.type, 'prepared_date', e.target.value)}
+                      />
+                    </Col>
+                    <Col>
+                      <Form.Label>Invoice by</Form.Label>
+                      <Form.Control
+                        type="text"
+                        value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.invoice_by || ''}
+                        onChange={e => handleEditInputChange(selectedItem.type, 'invoice_by', e.target.value)}
+                      />
+                    </Col>
+                  </Row>
+                </Card.Header>
+                <Card.Body>
+                  <Form.Group className="mb-3">
+                    <Form.Label>Prepared by</Form.Label>
+                    <Form.Control
+                      type="text"
+                      value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.prepared_by || ''}
+                      onChange={e => handleEditInputChange(selectedItem.type, 'prepared_by', e.target.value)}
+                    />
+                  </Form.Group>
+                  <Form.Group className="mb-3">
+                    <Form.Label>Remarks</Form.Label>
+                    <Form.Control
+                      as="textarea"
+                      rows={3}
+                      value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.remarks || ''}
+                      onChange={e => handleEditInputChange(selectedItem.type, 'remarks', e.target.value)}
+                    />
+                  </Form.Group>
+                  <Row className="mb-3">
+                    <Col md={6}>
+                      <Form.Label>Invoice Fee</Form.Label>
+                      <Form.Control
+                        type="number"
+                        value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.invoice_fee || ''}
+                        onChange={e => handleEditInputChange(selectedItem.type, 'invoice_fee', e.target.value)}
+                      />
+                    </Col>
+                    <Col md={6}>
+                      <Form.Label>Invoice Service</Form.Label>
+                      <Form.Control
+                        type="text"
+                        value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.invoice_service || ''}
+                        onChange={e => handleEditInputChange(selectedItem.type, 'invoice_service', e.target.value)}
+                      />
+                    </Col>
+                  </Row>
+                  <Row className="mb-3 align-items-center">
+                    <Col md={6}>
+                      <Form.Label>Start Time</Form.Label>
+                      <Row className="align-items-center">
+                        <Col xs={8}>
                           <Form.Control
-                            type="date"
-                            value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.prepared_date || ''}
-                            onChange={e => handleEditInputChange(selectedItem.type, 'prepared_date', e.target.value)}
+                            type="time"
+                            value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.start_time?.slice(0, 5) || ''}
+                            onChange={e => handleEditInputChange(selectedItem.type, 'start_time', `${e.target.value}:00`)}
+                            style={{ width: '100%' }}
                           />
+                          <Form.Text className="text-muted">
+                            Current: {editingForm[`${activeCompany.id}_${selectedItem.type}`]?.start_time || 'Not set'}
+                          </Form.Text>
                         </Col>
-                        <Col>
-                          <Form.Label>Invoice by</Form.Label>
-                          <Form.Control
-                            type="text"
-                            value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.invoice_by || ''}
-                            onChange={e => handleEditInputChange(selectedItem.type, 'invoice_by', e.target.value)}
-                          />
+                        <Col xs={4}>
+                          <Button variant="warning" onClick={() => handleStartTimeLocal(selectedItem.type, editingForm[`${activeCompany.id}_${selectedItem.type}`]?.prepared_date)} className="w-100">
+                            Start
+                          </Button>
                         </Col>
                       </Row>
-                    </Card.Header>
-                    <Card.Body>
-                      <Form.Group className="mb-3">
-                        <Form.Label>Prepared by</Form.Label>
-                        <Form.Control
-                          type="text"
-                          value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.prepared_by || ''}
-                          onChange={e => handleEditInputChange(selectedItem.type, 'prepared_by', e.target.value)}
-                        />
-                      </Form.Group>
-                      <Form.Group className="mb-3">
-                        <Form.Label>Remarks</Form.Label>
-                        <Form.Control
-                          as="textarea"
-                          rows={3}
-                          value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.remarks || ''}
-                          onChange={e => handleEditInputChange(selectedItem.type, 'remarks', e.target.value)}
-                        />
-                      </Form.Group>
-                      <Row className="mb-3">
-                        <Col>
-                          <Form.Label>Invoice Fee</Form.Label>
+                    </Col>
+                    <Col md={6}>
+                      <Form.Label>Time Gap</Form.Label>
+                      <Form.Control
+                        plaintext
+                        readOnly
+                        value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.time_gap || '-'}
+                      />
+                      <Button variant="info" onClick={() => handleCalculate(selectedItem.type)} className="mt-2 w-100">
+                        Calculate
+                      </Button>
+                    </Col>
+                  </Row>
+                  <Row className="mb-3 align-items-center">
+                    <Col md={6}>
+                      <Form.Label>End Time</Form.Label>
+                      <Row className="align-items-center">
+                        <Col xs={8}>
                           <Form.Control
-                            type="number"
-                            value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.invoice_fee || ''}
-                            onChange={e => handleEditInputChange(selectedItem.type, 'invoice_fee', e.target.value)}
+                            type="time"
+                            value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.end_time?.slice(0, 5) || ''}
+                            onChange={e => handleEditInputChange(selectedItem.type, 'end_time', `${e.target.value}:00`)}
+                            style={{ width: '100%' }}
                           />
+                          <Form.Text className="text-muted">
+                            Current: {editingForm[`${activeCompany.id}_${selectedItem.type}`]?.end_time || 'Not set'}
+                          </Form.Text>
                         </Col>
-                        <Col>
-                          <Form.Label>Invoice Service</Form.Label>
-                          <Form.Control
-                            type="text"
-                            value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.invoice_service || ''}
-                            onChange={e => handleEditInputChange(selectedItem.type, 'invoice_service', e.target.value)}
-                          />
+                        <Col xs={4}>
+                          <Button variant="warning" onClick={() => handleEndTimeLocal(selectedItem.type)} className="w-100">
+                            End
+                          </Button>
                         </Col>
                       </Row>
-                      <Row className="mb-3 align-items-center">
-                        <Col>
-                          <Form.Label>Start Time</Form.Label>
-                          <Row className="align-items-center">
-                            <Col xs="auto">
-                              <Form.Control
-                                type="time"
-                                value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.start_time?.slice(0, 5) || ''}
-                                onChange={e => handleEditInputChange(selectedItem.type, 'start_time', `${e.target.value}:00`)}
-                                style={{ width: '150px' }}
-                              />
-                              <Form.Text className="text-muted">
-                                Current: {editingForm[`${activeCompany.id}_${selectedItem.type}`]?.start_time || 'Not set'}
-                              </Form.Text>
-                            </Col>
-                            <Col xs="auto">
-                              <Button variant="warning" onClick={() => handleStartTimeLocal(selectedItem.type, editingForm[`${activeCompany.id}_${selectedItem.type}`]?.prepared_date)} className="ms-2">Start</Button>
-                            </Col>
-                          </Row>
-                        </Col>
-                        <Col>
-                          <Form.Label>Time Gap</Form.Label>
-                          <Form.Control
-                            plaintext
-                            readOnly
-                            value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.time_gap || '-'}
-                          />
-                          <Button variant="info" onClick={() => handleCalculate(selectedItem.type)} className="mt-2 w-50">Calculate</Button>
-                        </Col>
-                      </Row>
-                      <Row className="mb-3 align-items-center">
-                        <Col>
-                          <Form.Label>End Time</Form.Label>
-                          <Row className="align-items-center">
-                            <Col xs="auto">
-                              <Form.Control
-                                type="time"
-                                value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.end_time?.slice(0, 5) || ''}
-                                onChange={e => handleEditInputChange(selectedItem.type, 'end_time', `${e.target.value}:00`)}
-                                style={{ width: '150px' }}
-                              />
-                              <Form.Text className="text-muted">
-                                Current: {editingForm[`${activeCompany.id}_${selectedItem.type}`]?.end_time || 'Not set'}
-                              </Form.Text>
-                            </Col>
-                            <Col xs="auto">
-                              <Button variant="warning" onClick={() => handleEndTimeLocal(selectedItem.type)} className="ms-2">End</Button>
-                            </Col>
-                          </Row>
-                        </Col>
-                      </Row>
-                      <div className="mt-3 text-end">
-                        <Button variant="danger" onClick={handleDelete} className="me-2">Delete</Button>
-                        <Button variant="primary" onClick={handleSaveAll}>Save</Button>
-                      </div>
-                    </Card.Body>
-                  </Card>
-                </div>
-              )}
+                    </Col>
+                  </Row>
+                  <div className="mt-3 d-flex justify-content-center border-top pt-2">
+                    <Button 
+                      variant="secondary" 
+                      onClick={() => handleNavigatePreparedDate('prev')} 
+                      className="me-2"
+                      disabled={!navAvailability.hasPrev}
+                    >
+                      ←
+                    </Button>
+                    <Button 
+                      variant="secondary" 
+                      onClick={() => handleNavigatePreparedDate('next')}
+                      disabled={!navAvailability.hasNext}
+                    >
+                      →
+                    </Button>           
+                  </div>
+                  <div className="mt-3 d-flex justify-content-end">
+                    <Button variant="danger" onClick={handleDelete} className="me-2">
+                      Delete
+                    </Button>
+                    <Button variant="primary" onClick={handleSaveAll}>
+                      Save
+                    </Button>             
+                  </div>
+                </Card.Body>
+                
+              </Card>
+            </div>
+          )}
             </>
           ) : (
             <div className="text-center text-muted">
