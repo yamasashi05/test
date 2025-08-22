@@ -12,7 +12,6 @@ import {
   Pagination,
   Spinner,
   Dropdown,
-  ButtonGroup
 } from "react-bootstrap";
 import Swal from "sweetalert2";
 import { useParams } from "react-router-dom";
@@ -320,6 +319,20 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
               <option value="sent">Sent</option>
               <option value="approved">Approved</option>
               <option value="cancelled">Cancelled</option>
+            </Form.Select>
+          </Col>
+          <Col>
+            <Form.Select
+              value={selectedTeamId}
+              onChange={e => {
+                setSelectedTeamId(e.target.value);
+                setCurrentPage(1);
+              }}
+              disabled={!user?.teams?.length}
+            >
+              {user?.teams?.map(t => (
+                <option key={t.team_id} value={t.team_id}>{t.team_name}</option>
+              ))}
             </Form.Select>
           </Col>
           <Col>

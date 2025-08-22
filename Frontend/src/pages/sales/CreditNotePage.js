@@ -1,3 +1,4 @@
+// src/pages/sales/CreditNotePage.js
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Table, Container, Row, Col, Form, Button, Pagination, Spinner } from 'react-bootstrap';
@@ -13,7 +14,8 @@ import socket from '../../socket';
 import { motion } from 'framer-motion';
 
 function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
-  const { companyId } = useParams();
+  const params = useParams();
+  const companyId = propCompanyId || params.companyId;
   const token = localStorage.getItem('token');
   const [creditNotes, setCreditNotes] = useState([]);
   const [user, setUser] = useState(null);
@@ -35,6 +37,14 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   const [mode, setMode] = useState('iv-create');
   const [creditNoteIdToEdit, setCreditNoteIdToEdit] = useState(null);
   const [tabFilter, setTabFilter] = useState("all");
+  const [quotationNoCount, setQuotationNoCount] = useState({
+    with: 0,
+    without: 0,
+    invoiceWith: 0,
+    invoiceWithout: 0,
+    receiptWith: 0,
+    receiptWithout: 0,
+  });
 
   const countDraft = creditNotes.filter(cn => cn.status === "draft").length;
   const countApproved = creditNotes.filter(cn => cn.status === "approved").length;
@@ -103,6 +113,13 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
       });
       console.log('[DEBUG] credit-notes res:', res.data);
       setCreditNotes(res.data);
+      const withoutInvoiceRef = res.data.filter(cn => !cn.invoice_ref).length;
+      const withoutReceiptRef = res.data.filter(cn => !cn.receipt_ref).length;
+      setQuotationNoCount(prev => ({
+        ...prev,
+        invoiceWithout: withoutInvoiceRef,
+        receiptWithout: withoutReceiptRef,
+      }));
     } catch (err) {
       console.error('[ERROR] fetchCreditNotes:', err);
     } finally {
@@ -251,6 +268,20 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             <option value="approved">Approved</option>
             <option value="cancelled">Cancelled</option>
           </Form.Select></Col>
+          <Col>
+            <Form.Select
+              value={selectedTeamId}
+              onChange={e => {
+                setSelectedTeamId(e.target.value);
+                setCurrentPage(1);
+              }}
+              disabled={!user?.teams?.length}
+            >
+              {user?.teams?.map(t => (
+                <option key={t.team_id} value={t.team_id}>{t.team_name}</option>
+              ))}
+            </Form.Select>
+          </Col>
           <Col><Form.Control type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></Col>
           <Col><Form.Control type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></Col>
           <Col className="text-end">
@@ -324,6 +355,31 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                         <span className="badge bg-light text-dark ms-1">{countCancelled}</span>
                     </Button>
                 </div>
+                <div
+                  className="text-center shadow-sm"
+                  style={{
+                      background: "#fff",
+                      border: "1px solid #012974ff",
+                      borderRadius: 18,
+                      padding: "12px 32px",
+                      display: "inline-block",
+                      fontSize: 16,
+                      marginTop: 0,
+                      boxShadow: "0 2px 8px #f3f5fb",
+                  }}
+              >
+                  <span style={{ color: "#0d6efd", fontWeight: "bold" }}>
+                      📄 ทั้งหมด: {creditNotes.length}
+                  </span>
+                  <span style={{ margin: "0 16px" }}>|</span>
+                  <span style={{ color: "#6c757d", fontWeight: "bold" }}>
+                      ไม่มี Invoice: {quotationNoCount.invoiceWithout ?? 0}
+                  </span>
+                  <span style={{ margin: "0 16px" }}>|</span>
+                  <span style={{ color: "#6c757d", fontWeight: "bold" }}>
+                      ไม่มีใบเสร็จ: {quotationNoCount.receiptWithout ?? 0}
+                  </span>
+              </div>
             </Col>
         </Row>
 
