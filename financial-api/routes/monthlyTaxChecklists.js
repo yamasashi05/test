@@ -82,7 +82,7 @@ router.post('/', authenticateToken, async (req, res) => {
       INSERT INTO monthly_tax_checklists 
         (header_id, item_type, amount, prepared_by, prepared_date, reviewed_by, reviewed_date, payment_type)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      ON DUPLICATE KEY UPDATE 
+      ON DUPLICATE KEY UPDATE
         amount = VALUES(amount),
         prepared_by = VALUES(prepared_by),
         prepared_date = VALUES(prepared_date),
