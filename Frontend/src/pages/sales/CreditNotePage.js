@@ -13,10 +13,7 @@ import socket from '../../socket';
 import { motion } from 'framer-motion';
 
 function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
-  // prefer propCompanyId passed from parent; fallback to URL param
-  const params = useParams();
-  const companyId = propCompanyId || params.companyId;
-
+  const { companyId } = useParams();
   const token = localStorage.getItem('token');
   const [creditNotes, setCreditNotes] = useState([]);
   const [user, setUser] = useState(null);
@@ -39,7 +36,6 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   const [creditNoteIdToEdit, setCreditNoteIdToEdit] = useState(null);
   const [tabFilter, setTabFilter] = useState("all");
 
-  // temp counts
   const countDraft = creditNotes.filter(cn => cn.status === "draft").length;
   const countApproved = creditNotes.filter(cn => cn.status === "approved").length;
   const countCancelled = creditNotes.filter(cn => cn.status === "cancelled").length;
@@ -65,15 +61,9 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     };
   }, []);
 
-  // Debugging log - remove after verifying
-  useEffect(() => {
-    console.log('CreditNotePage init:', { propCompanyId, urlCompanyId: params.companyId, companyId });
-  }, [propCompanyId, params.companyId, companyId]);
-
   // Fetch company info
   useEffect(() => {
     if (!companyId) return;
-    console.log('CreditNotePage: fetching company info for', companyId);
     axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
@@ -107,7 +97,6 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     if (!selectedTeamId || !companyId) return;
     setLoading(true);
     try {
-      console.log('[DEBUG] fetchCreditNotes calling API with', { company_id: companyId, team_id: selectedTeamId });
       const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/credit-notes`, {
         params: { company_id: companyId, team_id: selectedTeamId, limit: 100 },
         headers: { Authorization: `Bearer ${token}` },
@@ -121,7 +110,7 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     }
   };
 
-  // Fetch quotations (used by sidebar/create flows)
+  // Fetch quotations
   const fetchQuotations = async () => {
     if (!selectedTeamId || !companyId) return;
     setLoading(true);
@@ -146,7 +135,7 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   // Filter display
   useEffect(() => {
     let data = [...creditNotes];
-
+    
     // Tab filter
     if (tabFilter === "draft") {
         data = data.filter(cn => (cn.status || '').toLowerCase() === "draft");
@@ -161,12 +150,12 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     if (statusFilter) data = data.filter((c) => c.status === statusFilter);
     if (startDate) data = data.filter((c) => new Date(c.credit_note_date) >= new Date(startDate));
     if (endDate) data = data.filter((c) => new Date(c.credit_note_date) <= new Date(endDate));
-
+    
     setFiltered(data);
     setCurrentPage(1);
   }, [search, statusFilter, startDate, endDate, creditNotes, tabFilter]);
 
-  // Change status (example uses quotations endpoint in your original — kept as-is)
+  // Change status
   const handleToggleStatus = async (id, currentStatus) => {
     const newStatus = currentStatus === 'approved' ? 'draft' : 'approved';
     const statusText = newStatus === 'approved' ? 'อนุมัติ (Approve)' : 'กลับเป็นฉบับร่าง (Draft)';
@@ -406,46 +395,13 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                   </td>
                 </tr>
               ))}
-              {displayed.length === 0 ? (
-  <tr>
-    <td colSpan={10} className="text-center py-5">
-      <div style={{ display: "inline-block", textAlign: "center", color: "#9aa3ad" }}>
-        <i className="bi bi-clipboard-x" style={{ fontSize: 32, opacity: 0.22, display: "block", marginBottom: 12 }} />
-        <div style={{ fontSize: 18, fontWeight: 500 }}>ไม่พบข้อมูลใบลดหนี้</div>
-      </div>
-    </td>
-  </tr>
-) : (
-  displayed.map((row, idx) => (
-    <tr key={row.id}>
-      <td><Form.Check type="checkbox" checked={selectedIds.includes(row.id)} onChange={(e) => {
-        if (e.target.checked) {
-          setSelectedIds([...selectedIds, row.id]);
-        } else {
-          setSelectedIds(selectedIds.filter(id => id !== row.id));
-        }
-      }} /></td>
-      <td>{(currentPage - 1) * rowsPerPage + idx + 1}</td>
-      <td>
-        <span style={{ color: '#0d6efd', textDecoration: 'underline', cursor: 'pointer' }}
-              onClick={() => { setCreditNoteIdToEdit(row.id); setMode('cn-edit'); setShowSidebar(true); }}>
-          {row.credit_note_no}
-        </span>
-      </td>
-      <td>{row.invoice_ref || '-'}</td>
-      <td>{row.credit_note_date?.slice(0, 10)}</td>
-      <td>{row.customer_name || '-'}</td>
-      <td className="text-end">{parseFloat(row.amount || 0).toLocaleString()}</td>
-      <td>{row.reason}</td>
-      <td>{row.status || '-'}</td>
-      <td>
-        <Button size="sm" variant="outline-secondary" className="me-1" onClick={() => { setCreditNoteIdToEdit(row.id); setMode('cn-edit'); setShowSidebar(true); }}>
-          <i className="bi bi-pencil"></i>
-        </Button>
-      </td>
-    </tr>
-  ))
-   )}
+              {displayed.length === 0 && (
+                <tr>
+                  <td colSpan={10} className="text-center text-muted py-4">
+                    ไม่พบข้อมูลใบลดหนี้
+                  </td>
+                </tr>
+              )}
             </tbody>
           </Table>
           <Row className="justify-content-center align-items-center mb-3 gap-2">
