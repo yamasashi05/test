@@ -17,6 +17,7 @@ import Select from "react-select";
 import AsyncSelect from "react-select/async";
 import useAssignmentsSocket from "./useAssignmentsSocket";
 import TimesheetDashboardAssign from "./TimesheetDashboardAssign";
+import UserTimerSheetDashboard from './UserTimesheetDashboard';
 
 import {
   ResponsiveContainer,
@@ -2134,6 +2135,8 @@ function ReportsPane({ users = [], usersBusy = false }) {
 
   return (
     <>
+
+      <UserTimerSheetDashboard/>
       <TimesheetDashboardAssign api={api} />
       <Section
         title="สรุปรายวัน (ต่อผู้ใช้)"

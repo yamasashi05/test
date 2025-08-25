@@ -140,3 +140,26 @@
 @media (min-width: 768px) and (max-width: 991.98px) {
   .my-timesheet header .form-control[type="date"] { width: 160px !important; }
 }
+/* --- Minimal action styles --- */
+.action-bar{display:flex;gap:6px;justify-content:flex-end;align-items:center}
+.btn-ghost{border:0;background:transparent;padding:6px 8px;border-radius:10px;line-height:1}
+.btn-ghost:hover{background:rgba(0,0,0,.06)}
+.btn-ghost.success:hover{background:rgba(25,135,84,.12)}
+.btn-ghost.warning:hover{background:rgba(255,193,7,.18)}
+.btn-ghost.primary:hover{background:rgba(13,110,253,.12)}
+.btn-ghost.danger:hover{background:rgba(220,53,69,.12)}
+
+.kebab{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
+.kebab:hover{background:rgba(0,0,0,.06)}
+
+.menu{position:relative}
+.menu-popup{
+  position:absolute;right:0;top:32px;background:#fff;
+  border:1px solid rgba(0,0,0,.08);box-shadow:0 8px 32px rgba(0,0,0,.12);
+  border-radius:12px;min-width:220px;z-index:5;overflow:hidden
+}
+.menu-item{display:flex;gap:10px;align-items:center;padding:10px 12px;cursor:pointer}
+.menu-item:hover{background:rgba(0,0,0,.04)}
+.menu-item .hint{margin-left:auto;color:#6c757d;font-size:.75rem}
+
+.badge-chip{border-radius:999px;padding:.35rem .6rem;font-weight:600}

@@ -226,6 +226,7 @@ app.use((req, res, next) => {
 app.use('/api/assign', assignmentsRoutes);
 app.use('/api/ts/admin', tsAdminRoutes);
 app.use('/api', timesheetRoutes);
+app.use('/api/ts/user-dashboard', require('./routes/ts_user_dashboard'));
 
 // SME dashboards & masters
 app.use('/api/dashboardsme', dashboardsme);
