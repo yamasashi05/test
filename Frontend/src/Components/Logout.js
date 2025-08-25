@@ -108,7 +108,7 @@ export default function LogoutPage() {
         transition={{ duration: 0.5, ease: 'easeOut' }}
         style={styles.card}
       >
-        <img src="oaoffice.jpg" style={styles.logo} alt="OA Office Logo" />
+        <img src="oaoffice.jpg" style={styles.logo} alt="Company Logo" />
         <h1 style={styles.h1}>{t.loggedOut}</h1>
         <p style={styles.p}>{t.thankYou}</p>
         <button 
