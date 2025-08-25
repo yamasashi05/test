@@ -710,7 +710,7 @@ router.patch('/assignments/:id', requireManager, async (req, res) => {
     emitSafe(req, 'assign:updated', joined);
     emitUserRoom(req, joined.assignee_username, 'assign:mine', { action: 'updated', row: joined });
   } catch (err) {
-    try { await conn.rollback(); } catch {}
+    try { await conn.rollback(); } catch { }
     console.error('PATCH /assign/assignments error:', err);
     res.status(400).json({ error: err?.sqlMessage || err?.message || 'Failed to update assignment' });
   } finally {
@@ -746,91 +746,81 @@ function requireUser(req, res, next) {
 
 // GET /api/assign/dashboard/summary
 router.get('/dashboard/summary', requireUser, async (req, res) => {
+  // ใน /api/assign/dashboard/summary
   const df = pickDate(req.query.date_from) || '1900-01-01';
   const dt = pickDate(req.query.date_to) || '2999-12-31';
-  const graw = (req.query.granularity || 'month').toString();
-  const G = (['day','week','month'].includes(graw) ? graw : 'month');
+  const RF = `${df} 00:00:00`;
+  const RT = `${dt} 23:59:59`;
+  const graw = String(req.query.granularity || 'month');
+  const G = ['day', 'week', 'month'].includes(graw) ? graw : 'month';
 
-  const where = [];
-  const params = [];
+  // 1) totals — รวมชั่วโมงเฉพาะงานที่ "done"
+  const [[tot]] = await db.promise().query(
+    `SELECT COALESCE(SUM(a.final_time_seconds),0) AS total_seconds
+     FROM ts_assignments a
+    WHERE a.status='done'
+      AND a.reviewed_at BETWEEN ? AND ?`,
+    [RF, RT]
+  );
 
-  // ฟิลเตอร์ช่วงตาม due_date เหมือนลิสต์หน้า assignments
-  where.push('(a.due_date IS NULL OR a.due_date >= ?)');
-  params.push(df);
-  where.push('(a.due_date IS NULL OR a.due_date <= ?)');
-  params.push(dt);
+  // 2) status — นับจำนวนงานที่ปิดแล้วในช่วง (โหมด A จะไม่นับ open/in_progress)
+  const [[st]] = await db.promise().query(
+    `SELECT
+      COUNT(*) AS done_count,
+      0        AS not_done_count,
+      0        AS in_progress_count,
+      COUNT(*) AS total
+     FROM ts_assignments a
+    WHERE a.status='done'
+      AND a.reviewed_at BETWEEN ? AND ?`,
+    [RF, RT]
+  );
 
-  const W = where.length ? ('WHERE ' + where.join(' AND ')) : '';
+  // 3) categories — เฉพาะงานที่ปิดแล้วในช่วง
+  const [cats] = await db.promise().query(
+    `SELECT
+      wc.id AS category_id,
+      COALESCE(NULLIF(wc.name_th,''), NULLIF(wc.name_en,''), wc.code, CONCAT('Category #', wc.id)) AS category_name,
+      COALESCE(SUM(a.final_time_seconds),0) AS total_seconds,
+      COUNT(a.id) AS total_tasks,
+      COUNT(a.id) AS done_tasks,          -- ทั้งหมดในชุดนี้คือ done อยู่แล้ว
+      0            AS in_progress_tasks
+     FROM ts_work_categories wc
+     LEFT JOIN ts_assignments a
+       ON a.category_id = wc.id
+      AND a.status='done'
+      AND a.reviewed_at BETWEEN ? AND ?
+    GROUP BY wc.id, category_name
+    ORDER BY total_seconds DESC, done_tasks DESC`,
+    [RF, RT]
+  );
 
-  try {
-    // 1) totals (sum final_time_seconds)
-    const [[tot]] = await db.promise().query(
-      `SELECT COALESCE(SUM(a.final_time_seconds),0) AS total_seconds
-         FROM ts_assignments a ${W}`, params);
+  // 4) timeseries — group ตาม reviewed_at ของงานที่ปิดแล้ว
+  const groupExpr =
+    G === 'day' ? `DATE_FORMAT(a.reviewed_at,'%Y-%m-%d')` :
+      G === 'week' ? `DATE_FORMAT(a.reviewed_at,'%x-W%v')` :
+        `DATE_FORMAT(a.reviewed_at,'%Y-%m')`;
 
-    // 2) status counts
-    const [[st]] = await db.promise().query(
-      `SELECT
-          SUM(a.status='done')          AS done_count,
-          SUM(a.status<>'done')         AS not_done_count,
-          SUM(a.status='in_progress')   AS in_progress_count,
-          COUNT(*)                      AS total
-        FROM ts_assignments a ${W}`, params);
+  const [tsRows] = await db.promise().query(
+    `SELECT ${groupExpr} AS bucket,
+          COALESCE(SUM(a.final_time_seconds),0) AS seconds,
+          COUNT(*) AS done_tasks
+     FROM ts_assignments a
+    WHERE a.status='done'
+      AND a.reviewed_at BETWEEN ? AND ?
+    GROUP BY bucket
+    ORDER BY bucket ASC`,
+    [RF, RT]
+  );
 
-    // 3) categories (left join กับทุกหมวดเพื่อไม่ให้หมวดที่ไม่มีงานหาย)
-    const [cats] = await db.promise().query(
-      `SELECT
-          wc.id AS category_id,
-          COALESCE(NULLIF(wc.name_th,''), NULLIF(wc.name_en,''), wc.code, CONCAT('Category #', wc.id)) AS category_name,
-          COALESCE(SUM(a.final_time_seconds),0) AS total_seconds,
-          COUNT(a.id) AS total_tasks,
-          SUM(a.status='done') AS done_tasks,
-          SUM(a.status='in_progress') AS in_progress_tasks
-        FROM ts_work_categories wc
-        LEFT JOIN ts_assignments a ON a.category_id = wc.id
-          ${W ? W.replace('WHERE', 'WHERE') : ''}
-        GROUP BY wc.id, category_name
-        ORDER BY total_seconds DESC, done_tasks DESC`
-      ,
-      params
-    );
+  res.json({
+    totals: tot,
+    status: st,
+    categories: cats,
+    overall: { expected_total: st.total, completed_total: st.done_count }, // ทั้งสองเท่ากันในโหมด A
+    timeseries: { granularity: G, points: tsRows }
+  });
 
-    // 4) overall expected vs completed (ตีความ expected=งานทั้งหมดในช่วง; completed=done)
-    const overall = {
-      expected_total: st.total,
-      completed_total: st.done_count
-    };
-
-    // 5) timeseries by reviewed_at (เวลาจบงาน)
-    const groupExpr =
-      G === 'day'
-        ? `DATE_FORMAT(a.reviewed_at,'%Y-%m-%d')`
-        : G === 'week'
-        ? `DATE_FORMAT(a.reviewed_at, '%x-W%v')`  // ISO week
-        : `DATE_FORMAT(a.reviewed_at,'%Y-%m')`;
-
-    const [tsRows] = await db.promise().query(
-      `SELECT ${groupExpr} AS bucket,
-              COALESCE(SUM(a.final_time_seconds),0) AS seconds,
-              SUM(a.status='done') AS done_tasks
-         FROM ts_assignments a
-        ${W ? W + ' AND ' : 'WHERE '} a.reviewed_at IS NOT NULL
-        GROUP BY bucket
-        ORDER BY bucket ASC`,
-      params
-    );
-
-    res.json({
-      totals: tot,
-      status: st,
-      categories: cats,
-      overall,
-      timeseries: { granularity: G, points: tsRows }
-    });
-  } catch (err) {
-    console.error('GET /assign/dashboard/summary error:', err);
-    res.status(500).json({ error: 'Failed to build dashboard' });
-  }
 });
 
 

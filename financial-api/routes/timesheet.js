@@ -320,18 +320,22 @@ router.get('/ts/entries', async (req, res) => {
 
     const [rows] = await db.promise().query(
       `
-      SELECT
-        e.id, e.day_id, e.username, e.description, e.source,
-        e.start_time, e.end_time, e.break_minutes, e.duration_minutes, e.confirmed_minutes,
-        e.activity_code_id, e.assignment_id,
-        ac.code AS activity_code
-      FROM ts_entries e
-      LEFT JOIN activity_codes ac ON ac.id = e.activity_code_id
-      WHERE e.day_id=?
-      ORDER BY e.start_time ASC
-      `,
+  SELECT
+    e.id, e.day_id, e.username, e.description, e.source,
+    e.start_time, e.end_time, e.break_minutes, e.duration_minutes, e.confirmed_minutes,
+    e.activity_code_id, e.assignment_id,
+    ac.code AS activity_code,
+    COALESCE(v.checklist_total, 0) AS checklist_total,
+    COALESCE(v.checklist_done, 0)  AS checklist_done
+  FROM ts_entries e
+  LEFT JOIN activity_codes ac ON ac.id = e.activity_code_id
+  LEFT JOIN v_ts_entry_ck_counts v ON v.id = e.id
+  WHERE e.day_id = ?
+  ORDER BY e.start_time ASC
+  `,
       [dayId]
     );
+
 
     const out = rows.map((r) => ({
       ...r,
