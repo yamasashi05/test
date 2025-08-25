@@ -136007,3 +136007,10 @@
 20/8/2568 15:22:13 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/assign/companies?q=" 304 17.779 ms
 20/8/2568 15:22:48 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/assign/dashboard/summary?date_from=2025-08-01&date_to=2025-08-31&granularity=month" 200 102.637 ms
 >>>>>>> f5da3da93ef3fd92a522a714e7f5df981ed9c09b
+25/8/2568 17:40:45 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/users" 304 280.929 ms
+25/8/2568 17:40:45 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/me" 304 406.191 ms
+25/8/2568 17:40:45 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/assign/dashboard/summary?date_from=2025-08-01&date_to=2025-08-31&granularity=month" 200 552.131 ms
+25/8/2568 17:40:48 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/users" 304 29.344 ms
+25/8/2568 17:40:48 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/me" 304 48.506 ms
+25/8/2568 17:40:48 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/assign/dashboard/summary?date_from=2025-08-01&date_to=2025-08-31&granularity=month" 304 61.051 ms
+25/8/2568 17:40:48 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/ts/user-dashboard?from=2025-08-01&to=2025-08-25" 304 180.025 ms
