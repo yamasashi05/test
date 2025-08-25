@@ -311,6 +311,154 @@ const pausedDeltaMinutes = (id) => {
   return Math.max(0, dayjs().diff(dayjs(iso), "minute"));
 };
 
+function MoreMenu({ open, onClose, children }) {
+  if (!open) return null;
+  return (
+    <div className="menu-popup" onMouseLeave={onClose}>
+      {children}
+    </div>
+  );
+}
+
+function MenuItem({ icon, label, hint, onClick, danger }) {
+  return (
+    <div className="menu-item" onClick={onClick} style={{ color: danger ? "#dc3545" : "inherit" }}>
+      <span style={{ width: 18, textAlign: "center" }}>{icon}</span>
+      <span>{label}</span>
+      {hint && <span className="hint">{hint}</span>}
+    </div>
+  );
+}
+
+/** Compact, minimal actions for each entry row */
+function ActionCell({
+  e, lang, isRunning, paused, isOpenCk, loading, busy,
+  ckStat,                // <-- รับ prop ใหม่
+  onToggleChecklist, onPause, onResume, onStop,
+  onContinue, onEdit, onOpenAssign, onSubmitReview, onDelete
+}) {
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const t = (th, en) => (lang === "th" ? th : en);
+
+  // สร้าง label และ tooltip
+  const ckLoaded = !!ckStat?.loaded;
+  const ckTotal = ckStat?.total ?? 0;
+  const ckDone = ckStat?.done ?? 0;
+  const ckPending = ckStat?.pending ?? 0;
+
+  // แสดงเป็น (ยังไม่ทำ/ทั้งหมด) เช่น (0/12)
+  const ckBadge = ckLoaded ? `(${ckDone}/${ckTotal})` : "";
+  const ckTitle = ckLoaded
+    ? `${t("เช็กลิสต์", "Checklist")} • ${t("ยังไม่ทำ", "Pending")}: ${ckPending}, ${t("ทำแล้ว", "Done")}: ${ckDone}, ${t("ทั้งหมด", "Total")}: ${ckTotal}`
+    : t("เช็กลิสต์", "Checklist");
+
+  // primary buttons: show only the core actions inline; rest in kebab
+  return (
+    <div className="action-bar">
+      {/* Checklist toggle (pill, ghost) */}
+      <button
+        className={`btn-ghost primary ${isOpenCk ? "active" : ""}`}
+        onClick={onToggleChecklist}
+        title={ckTitle}
+        aria-label={ckTitle}
+      >
+        📝{ckBadge}
+      </button>
+
+      {isRunning ? (
+        <>
+          {!paused ? (
+            <button
+              className="btn-ghost warning"
+              onClick={onPause}
+              disabled={loading || busy?.pause}
+              title={t("พัก", "Pause")}
+              aria-label={t("พัก", "Pause")}
+            >
+              ⏸
+            </button>
+          ) : (
+            <button
+              className="btn-ghost success"
+              onClick={onResume}
+              disabled={loading || busy?.resume}
+              title={t("กลับมาทำงาน", "Resume")}
+              aria-label={t("กลับมาทำงาน", "Resume")}
+            >
+              ▶︎
+            </button>
+          )}
+
+          {/* single strong stop button */}
+          <button
+            className="btn btn-sm btn-danger"
+            onClick={onStop}
+            disabled={loading || busy?.stop}
+            title={t("เสร็จสิ้น", "Finish")}
+          >
+            {busy?.stop ? "…" : t("เสร็จสิ้น", "Finish")}
+          </button>
+        </>
+      ) : (
+        <>
+          <button
+            className="btn btn-sm btn-outline-success"
+            onClick={onContinue}
+            disabled={loading || busy?.continue}
+            title={t("ทำต่อ", "Continue")}
+          >
+            {busy?.continue ? "…" : t("ทำต่อ", "Continue")}
+          </button>
+        </>
+      )}
+
+      {/* Kebab menu */}
+      <div className="menu">
+        <button
+          className="btn-ghost kebab"
+          onClick={() => setMenuOpen((v) => !v)}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          title={t("จัดการ", "Actions")}
+        >
+          ⋯
+        </button>
+        <MoreMenu open={menuOpen} onClose={() => setMenuOpen(false)}>
+          {e.assignment_id && (
+            <MenuItem
+              icon="↗︎"
+              label={t("เปิด Assignment", "Open Assignment")}
+              onClick={() => { setMenuOpen(false); onOpenAssign(); }}
+              hint={`#${e.assignment_id}`}
+            />
+          )}
+          {!isRunning && (
+            <MenuItem
+              icon="✎"
+              label={t("แก้ไขคำอธิบาย", "Edit description")}
+              onClick={() => { setMenuOpen(false); onEdit(); }}
+            />
+          )}
+          {e.assignment_id && (
+            <MenuItem
+              icon="✓"
+              label={t("ส่งตรวจ", "Submit for review")}
+              onClick={() => { setMenuOpen(false); onSubmitReview(); }}
+            />
+          )}
+          <MenuItem
+            icon="🗑"
+            label={t("ลบ", "Delete")}
+            danger
+            onClick={() => { setMenuOpen(false); onDelete(); }}
+          />
+        </MoreMenu>
+      </div>
+    </div>
+  );
+}
+
+
 export default function MyTimesheetPage() {
   const [lang, setLang] = useState(localStorage.getItem("ui_lang") || "th");
   const [me, setMe] = useState(null);
@@ -1772,12 +1920,12 @@ export default function MyTimesheetPage() {
           <table className="table table-sm align-middle mb-0">
             <thead className="table-light" style={{ position: "sticky", top: 0, zIndex: 1 }}>
               <tr>
-                <th style={{ width: 120 }}>{STR[lang].startTime}</th>
-                <th style={{ width: 120 }}>{lang === "th" ? "เวลาจบ" : "End"}</th>
-                <th style={{ width: 110 }}>{lang === "th" ? "ระยะเวลา" : "Duration"}</th>
+                <th style={{ width: 70 }}>{STR[lang].startTime}</th>
+                <th style={{ width: 70 }}>{lang === "th" ? "เวลาจบ" : "End"}</th>
+                <th style={{ width: 95 }}>{lang === "th" ? "ระยะเวลา" : "Duration"}</th>
                 <th>{STR[lang].todo}</th>
                 <th style={{ width: 130 }}>{STR[lang].source}</th>
-                <th style={{ width: 420 }} className="text-end">
+                <th style={{ width: 200 }} className="text-end">
                   {lang === "th" ? "จัดการ" : "Actions"}
                 </th>
               </tr>
@@ -1799,6 +1947,21 @@ export default function MyTimesheetPage() {
                 const isEditing = editing.id === e.id;
                 const paused = !!getPausedISO(e.id);
                 const isOpenCk = openChecklist.has(e.id);
+                const num = (v) => (v == null ? 0 : Number(v));
+
+                const ckPack = ckMap[e.id];
+
+                // ใช้ DB เป็น fallback ถ้ายังไม่มี ckPack
+                const totalCk = ckPack?.items?.length ?? num(e.checklist_total);
+                const doneCk = ckPack
+                  ? ckPack.items.filter((it) => !!it.done).length
+                  : num(e.checklist_done);
+                const pendingCk = Math.max(0, totalCk - doneCk);
+
+                // ให้ badge แสดงทันที ถ้ามีตัวเลขจาก DB หรือมี ckPack แล้ว
+                const ckLoadedForBadge =
+                  !!ckPack || Number.isFinite(num(e.checklist_total)) || Number.isFinite(num(e.checklist_done));
+
 
                 return (
                   <React.Fragment key={e.id}>
@@ -1860,157 +2023,62 @@ export default function MyTimesheetPage() {
                           {e.assignment_id ? "assignment" : e.source || "-"}
                         </span>
                       </td>
+                      {/* เดิม: <td className="text-end"> ...ปุ่มจำนวนมาก... </td> */}
                       <td className="text-end">
-                        {/* Checklist toggle */}
-                        <button
-                          className={`btn btn-sm ${isOpenCk ? "btn-primary" : "btn-outline-primary"} me-2`}
-                          onClick={() => toggleChecklist(e.id)}
-                          title={STR[lang].manageChecklist}
-                        >
-                          📝 {STR[lang].manageChecklist}
-                        </button>
-
-                        {isEditing ? (
-                          <>
-                            <button
-                              className="btn btn-sm btn-primary me-2"
-                              onClick={saveEdit}
-                              disabled={loading || busy.editIds[e.id]}
-                            >
-                              {busy.editIds[e.id] ? "…" : STR[lang].save}
-                            </button>
-                            <button
-                              className="btn btn-sm btn-outline-secondary me-2"
-                              onClick={cancelEdit}
-                            >
-                              {STR[lang].cancel}
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            {isRunning && workDate === today() ? (
-                              <>
-                                {!paused ? (
-                                  <button
-                                    className="btn btn-sm btn-outline-warning me-2"
-                                    onClick={() => {
-                                      if (getPausedISO(e.id)) return;
-                                      setBusy((b) => ({
-                                        ...b,
-                                        pauseIds: { ...b.pauseIds, [e.id]: true },
-                                      }));
-                                      setPausedISO(e.id, toISO(new Date()));
-                                      setTick((x) => x + 1);
-                                      setBusy((b) => {
-                                        const n = { ...b.pauseIds };
-                                        delete n[e.id];
-                                        return { ...b, pauseIds: n };
-                                      });
-                                    }}
-                                    disabled={loading || busy.pauseIds[e.id]}
-                                  >
-                                    {busy.pauseIds[e.id] ? "…" : STR[lang].pause}
-                                  </button>
-                                ) : (
-                                  <button
-                                    className="btn btn-sm btn-outline-success me-2"
-                                    onClick={async () => {
-                                      const iso = getPausedISO(e.id);
-                                      if (!iso) return;
-                                      const addMin = Math.max(
-                                        0,
-                                        dayjs().diff(dayjs(iso), "minute")
-                                      );
-                                      setBusy((b) => ({
-                                        ...b,
-                                        resumeIds: { ...b.resumeIds, [e.id]: true },
-                                      }));
-                                      try {
-                                        await api.patch(`/ts/entries/${e.id}`, {
-                                          break_minutes: (e.break_minutes || 0) + addMin,
-                                        });
-                                        clearPausedISO(e.id);
-                                        await loadAll(workDate);
-                                      } catch (err) {
-                                        Swal.fire(
-                                          "Oops",
-                                          err?.response?.data?.error || STR[lang].breakUpdateFail,
-                                          "error"
-                                        );
-                                      } finally {
-                                        setBusy((b) => {
-                                          const n = { ...b.resumeIds };
-                                          delete n[e.id];
-                                          return { ...b, resumeIds: n };
-                                        });
-                                      }
-                                    }}
-                                    disabled={loading || busy.resumeIds[e.id]}
-                                  >
-                                    {busy.resumeIds[e.id] ? "…" : STR[lang].resume}
-                                  </button>
-                                )}
-                                <button
-                                  className="btn btn-sm btn-danger me-2"
-                                  onClick={() => handleStop(e.id)}
-                                  disabled={loading || busy.stopIds[e.id]}
-                                >
-                                  {busy.stopIds[e.id] ? "…" : STR[lang].stop}
-                                </button>
-                                {e.assignment_id && (
-                                  <button
-                                    className="btn btn-sm btn-outline-primary me-2"
-                                    onClick={() => handleSubmitEntryForReview(e)}
-                                    disabled={loading || busy.submitIds[e.id]}
-                                  >
-                                    {busy.submitIds[e.id] ? "…" : STR[lang].submitForReview}
-                                  </button>
-                                )}
-                              </>
-                            ) : (
-                              <>
-                                {e.assignment_id && (
-                                  <button
-                                    className="btn btn-sm btn-success me-2"
-                                    onClick={() => handleSubmitEntryForReview(e)}
-                                    disabled={loading || busy.submitIds[e.id]}
-                                  >
-                                    {busy.submitIds[e.id] ? "…" : STR[lang].submitForReview}
-                                  </button>
-                                )}
-                                <button
-                                  className="btn btn-sm btn-outline-success me-2"
-                                  onClick={() => handleContinue(e)}
-                                  disabled={loading || busy.continueIds[e.id]}
-                                >
-                                  {busy.continueIds[e.id] ? "…" : STR[lang].continue}
-                                </button>
-                                <button
-                                  className="btn btn-sm btn-outline-primary me-2"
-                                  onClick={() => startEdit(e)}
-                                  disabled={loading}
-                                >
-                                  {STR[lang].edit}
-                                </button>
-                              </>
-                            )}
-                            <button
-                              className="btn btn-sm btn-outline-secondary me-2"
-                              onClick={() => openAssignmentModal(e.assignment_id)}
-                              disabled={!e.assignment_id}
-                            >
-                              {STR[lang].open} {e.assignment_id ? `#${e.assignment_id}` : ""}
-                            </button>
-                            <button
-                              className="btn btn-sm btn-outline-danger"
-                              onClick={() => handleDelete(e.id)}
-                              disabled={loading || busy.deleteIds[e.id]}
-                            >
-                              {busy.deleteIds[e.id] ? "…" : STR[lang].delete}
-                            </button>
-                          </>
-                        )}
+                        <ActionCell
+                          e={e}
+                          lang={lang}
+                          isRunning={isRunning}
+                          paused={paused}
+                          isOpenCk={isOpenCk}
+                          loading={loading}
+                          ckStat={{ total: totalCk, done: doneCk, pending: pendingCk, loaded: ckLoadedForBadge }}
+                          busy={{
+                            pause: busy.pauseIds[e.id],
+                            resume: busy.resumeIds[e.id],
+                            stop: busy.stopIds[e.id],
+                            continue: busy.continueIds[e.id],
+                            submit: busy.submitIds[e.id],
+                            edit: busy.editIds[e.id],
+                            del: busy.deleteIds[e.id],
+                          }}
+                          onToggleChecklist={() => toggleChecklist(e.id)}
+                          onPause={() => {
+                            if (getPausedISO(e.id)) return;
+                            setBusy((b) => ({ ...b, pauseIds: { ...b.pauseIds, [e.id]: true } }));
+                            setPausedISO(e.id, toISO(new Date()));
+                            setTick((x) => x + 1);
+                            setBusy((b) => {
+                              const n = { ...b.pauseIds }; delete n[e.id];
+                              return { ...b, pauseIds: n };
+                            });
+                          }}
+                          onResume={async () => {
+                            const iso = getPausedISO(e.id);
+                            if (!iso) return;
+                            const addMin = Math.max(0, dayjs().diff(dayjs(iso), "minute"));
+                            setBusy((b) => ({ ...b, resumeIds: { ...b.resumeIds, [e.id]: true } }));
+                            try {
+                              await api.patch(`/ts/entries/${e.id}`, {
+                                break_minutes: (e.break_minutes || 0) + addMin
+                              });
+                              clearPausedISO(e.id);
+                              await loadAll(workDate);
+                            } catch (err) {
+                              Swal.fire("Oops", err?.response?.data?.error || STR[lang].breakUpdateFail, "error");
+                            } finally {
+                              setBusy((b) => { const n = { ...b.resumeIds }; delete n[e.id]; return { ...b, resumeIds: n }; });
+                            }
+                          }}
+                          onStop={() => handleStop(e.id)}
+                          onContinue={() => handleContinue(e)}
+                          onEdit={() => startEdit(e)}
+                          onOpenAssign={() => openAssignmentModal(e.assignment_id)}
+                          onSubmitReview={() => handleSubmitEntryForReview(e)}
+                          onDelete={() => handleDelete(e.id)}
+                        />
                       </td>
+
                     </tr>
 
                     {/* Checklist expanded row */}
