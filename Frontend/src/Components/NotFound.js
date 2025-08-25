@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import 'bootstrap/dist/css/bootstrap.min.css';
@@ -65,6 +65,11 @@ const styles = {
 };
 
 export default function NotFound() {
+  const [imgSrc, setImgSrc] = useState('/oaoffice.jpg'); // try public root first
+
+  const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect fill="#00406A" width="100%" height="100%"/><text x="50%" y="55%" fill="#fff" font-size="120" font-family="Arial" text-anchor="middle">OA</text></svg>`;
+  const fallbackLogo = 'data:image/svg+xml;utf8,' + encodeURIComponent(fallbackSvg);
+
   return (
     <div style={styles.container}>
       <motion.div
@@ -73,7 +78,15 @@ export default function NotFound() {
         transition={{ duration: 0.5, ease: 'easeOut' }}
         style={styles.card}
       >
-        <img src="oaoffice.jpg" alt="Company Logo" style={styles.logo} />
+        <img
+          src={imgSrc}
+          alt="Company Logo"
+          style={styles.logo}
+          onError={() => {
+            // if original fails, fall back to embedded SVG (only set once)
+            if (imgSrc !== fallbackLogo) setImgSrc(fallbackLogo);
+          }}
+        />
         <h1 style={styles.h1}>404</h1>
         <h2 style={styles.h2}>ขออภัย ไม่พบหน้าที่คุณต้องการ</h2>
         <p style={styles.p}>
