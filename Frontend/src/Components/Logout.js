@@ -7,14 +7,12 @@ const translations = {
   en: {
     loggedOut: "You've been logged out",
     thankYou: "Thank you for using our service. You can log back in at any time.",
-    logBackIn: "Log back in",
-    altLogo: "Company Logo"
+    logBackIn: "Log back in"
   },
   th: {
     loggedOut: "คุณถูกออกจากระบบแล้ว",
     thankYou: "ขอบคุณที่ใช้บริการ คุณสามารถเข้าสู่ระบบอีกครั้งได้ทุกเมื่อ",
-    logBackIn: "เข้าสู่ระบบอีกครั้ง",
-    altLogo: "โลโก้บริษัท"
+    logBackIn: "เข้าสู่ระบบอีกครั้ง"
   }
 };
 
@@ -110,7 +108,7 @@ export default function LogoutPage() {
         transition={{ duration: 0.5, ease: 'easeOut' }}
         style={styles.card}
       >
-        <img src="oaoffice.jpg" alt={t.altLogo} style={styles.logo} />
+        <img src="oaoffice.jpg" style={styles.logo} alt="OA Office Logo" />
         <h1 style={styles.h1}>{t.loggedOut}</h1>
         <p style={styles.p}>{t.thankYou}</p>
         <button 
