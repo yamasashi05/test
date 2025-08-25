@@ -567,6 +567,7 @@ export default function App() {
   const [selectedTplId, setSelectedTplId] = useState("");
   const [showSaveTpl, setShowSaveTpl] = useState(false);
   const [tplName, setTplName] = useState("");
+  const [tplBody, setTplBody] = useState("");
   const [showManageTpl, setShowManageTpl] = useState(false);
   const [tplToDelete, setTplToDelete] = useState(null);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -609,17 +610,24 @@ export default function App() {
     }
   };
   const saveCurrentAsTemplate = (e) => {
-    e?.preventDefault?.();
-    const name = (tplName || "").trim();
-    if (!name) return;
-    const t = { id: crypto.randomUUID(), name, text: message };
-    const next = [t, ...templates];
-    setTemplates(next);
-    localStorage.setItem(TPL_KEY, JSON.stringify(next));
-    setTplName("");
-    setShowSaveTpl(false);
-    setSelectedTplId(t.id);
-  };
+  e?.preventDefault?.();
+  const name = (tplName || "").trim();
+  const body = (tplBody || "").trim();
+  if (!name) return;
+  if (!body) {
+    window.alert("กรุณากรอกเนื้อหาเทมเพลต");
+    return;
+  }
+  const t = { id: crypto.randomUUID(), name, text: body };
+  const next = [t, ...templates];
+  setTemplates(next);
+  localStorage.setItem(TPL_KEY, JSON.stringify(next));
+  setTplName("");
+  setTplBody("");
+  setShowSaveTpl(false);
+  setSelectedTplId(t.id);
+};
+
   const deleteTemplate = (tpl) => {
     setTplToDelete(tpl);
     setShowConfirm(true);
@@ -1131,7 +1139,7 @@ export default function App() {
                   </select>
                   <button
                     className="btn btn-sm btn-outline-success"
-                    onClick={() => setShowSaveTpl(true)}
+                    onClick={() => { setTplName(""); setTplBody(""); setShowSaveTpl(true); }}
                     disabled={sending}
                     title="บันทึกข้อความปัจจุบันเป็นเทมเพลต"
                   >
@@ -2031,66 +2039,85 @@ export default function App() {
       )}
 
       {showSaveTpl && (
-        <div
-          className="modal fade show"
-          style={{ display: "block", background: "rgba(0,0,0,0.5)" }}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content shadow">
-              <form onSubmit={saveCurrentAsTemplate}>
-                <div className="modal-header">
-                  <h5 className="modal-title">
-                    <i className="bi bi-bookmark-plus me-2" />
-                    บันทึกเป็นเทมเพลต
-                  </h5>
-                  <button
-                    type="button"
-                    className="btn-close"
-                    onClick={() => setShowSaveTpl(false)}
-                  />
-                </div>
-                <div className="modal-body">
-                  <div className="mb-3">
-                    <label className="form-label">ชื่อเทมเพลต</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="เช่น แจ้งงานเช้า"
-                      value={tplName}
-                      onChange={(e) => setTplName(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="mb-1">
-                    <label className="form-label">ตัวอย่างเนื้อหา</label>
-                    <pre
-                      className="form-control"
-                      style={{ whiteSpace: "pre-wrap" }}
-                    >
-                      {message || "—"}
-                    </pre>
-                  </div>
-                </div>
-                <div className="modal-footer">
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary"
-                    onClick={() => setShowSaveTpl(false)}
-                  >
-                    ยกเลิก
-                  </button>
-                  <button type="submit" className="btn btn-primary">
-                    <i className="bi bi-check2 me-1" />
-                    บันทึก
-                  </button>
-                </div>
-              </form>
-            </div>
+  <div
+    className="modal fade show"
+    style={{ display: "block", background: "rgba(0,0,0,0.5)" }}
+    role="dialog"
+    aria-modal="true"
+  >
+    <div className="modal-dialog modal-dialog-centered">
+      <div className="modal-content shadow">
+        <form onSubmit={saveCurrentAsTemplate}>
+          <div className="modal-header">
+            <h5 className="modal-title">
+              <i className="bi bi-bookmark-plus me-2" />
+              บันทึกเป็นเทมเพลต
+            </h5>
+            <button
+              type="button"
+              className="btn-close"
+              onClick={() => setShowSaveTpl(false)}
+            />
           </div>
-        </div>
-      )}
+
+          <div className="modal-body">
+            <div className="mb-3">
+              <label className="form-label">ชื่อเทมเพลต</label>
+              <input
+                type="text"
+                className="form-control"
+                placeholder="เช่น แจ้งงานเช้า"
+                value={tplName}
+                onChange={(e) => setTplName(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="mb-2">
+              <label className="form-label">ตัวอย่างเนื้อหา</label>
+              <textarea
+                className="form-control"
+                rows={8}
+                placeholder="พิมพ์ข้อความของเทมเพลตที่ต้องการบันทึก..."
+                value={tplBody}
+                onChange={(e) => setTplBody(e.target.value)}
+                required
+              />
+              <div className="form-text">
+                เคล็ดลับ: คลิกปุ่มตัวแปรด้านบนช่องส่งข้อความเพื่อคัดลอกรูปแบบ
+                แล้วนำมาแทรกที่นี่ได้ค่ะ
+              </div>
+            </div>
+
+            <details className="mt-2">
+              <summary className="small text-muted" style={{cursor:"pointer"}}>
+                ดูตัวอย่างข้อความ (ขยายตัวแปรแบบคร่าว ๆ)
+              </summary>
+              <pre className="form-control mt-2" style={{ whiteSpace: "pre-wrap" }}>
+                {tplBody || "—"}
+              </pre>
+            </details>
+          </div>
+
+          <div className="modal-footer">
+            <button
+              type="button"
+              className="btn btn-outline-secondary"
+              onClick={() => setShowSaveTpl(false)}
+            >
+              ยกเลิก
+            </button>
+            <button type="submit" className="btn btn-primary">
+              <i className="bi bi-check2 me-1" />
+              บันทึก
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+)}
+
     </div>
   );
 }
