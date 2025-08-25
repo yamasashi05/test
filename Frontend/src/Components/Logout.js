@@ -3,6 +3,20 @@ import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
+const translations = {
+  en: {
+    loggedOut: "You've been logged out",
+    thankYou: "Thank you for using our service. You can log back in at any time.",
+    logBackIn: "Log back in",
+    altLogo: "Company Logo"
+  },
+  th: {
+    loggedOut: "คุณถูกออกจากระบบแล้ว",
+    thankYou: "ขอบคุณที่ใช้บริการ คุณสามารถเข้าสู่ระบบอีกครั้งได้ทุกเมื่อ",
+    logBackIn: "เข้าสู่ระบบอีกครั้ง",
+    altLogo: "โลโก้บริษัท"
+  }
+};
 
 const styles = {
   container: {
@@ -70,6 +84,16 @@ const styles = {
 export default function LogoutPage() {
   const navigate = useNavigate();
 
+  const lang = React.useMemo(() => {
+    try {
+      const stored = localStorage.getItem('language');
+      if (stored === 'th' || stored === 'en') return stored;
+    } catch (e) {}
+    return (navigator.language && navigator.language.startsWith('th')) ? 'th' : 'en';
+  }, []);
+
+  const t = translations[lang] || translations.en;
+
   const handleReturnToLogin = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('role');
@@ -86,14 +110,14 @@ export default function LogoutPage() {
         transition={{ duration: 0.5, ease: 'easeOut' }}
         style={styles.card}
       >
-        <img src="oaoffice.jpg" alt="Company Logo" style={styles.logo} />
-        <h1 style={styles.h1}>You've been logged out</h1>
-        <p style={styles.p}>Thank you for using our service. You can log back in at any time.</p>
+        <img src="oaoffice.jpg" alt={t.altLogo} style={styles.logo} />
+        <h1 style={styles.h1}>{t.loggedOut}</h1>
+        <p style={styles.p}>{t.thankYou}</p>
         <button 
           onClick={handleReturnToLogin}
           style={styles.button}
         >
-          Log back in
+          {t.logBackIn}
         </button>
       </motion.div>
     </div>

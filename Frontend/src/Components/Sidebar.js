@@ -85,6 +85,23 @@ const lang = {
 export default function Sidebar() {
   const [show, setShow] = useState(false);
   const [language, setLanguage] = useState(() => localStorage.getItem("language") || "th");
+  
+  // keep Sidebar in sync when other components change language
+  useEffect(() => {
+    const onLangChange = (e) => {
+      const newLang = (e && e.detail) || localStorage.getItem("language") || "th";
+      setLanguage(newLang);
+    };
+    const onStorage = (e) => {
+      if (e.key === "language") setLanguage(e.newValue || "th");
+    };
+    window.addEventListener("language-changed", onLangChange);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("language-changed", onLangChange);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem("darkMode");
     return saved ? JSON.parse(saved) : false;
@@ -127,6 +144,8 @@ export default function Sidebar() {
     const newLang = language === "th" ? "en" : "th";
     setLanguage(newLang);
     localStorage.setItem("language", newLang);
+    // notify other components in same window to update language immediately
+    try { window.dispatchEvent(new CustomEvent('language-changed', { detail: newLang })); } catch (e) {}
   };
 
   useEffect(() => {

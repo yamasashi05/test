@@ -138,6 +138,8 @@ export default function AuthForm({ onAuthSuccess }) {
     const newLang = language === "th" ? "en" : "th";
     setLanguage(newLang);
     localStorage.setItem("language", newLang);
+    // notify other components in same window to update language immediately
+    try { window.dispatchEvent(new CustomEvent('language-changed', { detail: newLang })); } catch (e) {}
   };
 
   const handleForgot = async () => {

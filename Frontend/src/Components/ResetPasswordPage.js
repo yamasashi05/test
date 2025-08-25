@@ -19,6 +19,22 @@ export default function ResetPasswordPage() {
   const navigate = useNavigate();
   const [language, setLanguage] = useState(() => localStorage.getItem("language") || "th");
 
+  useEffect(() => {
+    const onLangChange = (e) => {
+      const newLang = (e && e.detail) || localStorage.getItem("language") || "th";
+      setLanguage(newLang);
+    };
+    const onStorage = (e) => {
+      if (e.key === "language") setLanguage(e.newValue || "th");
+    };
+    window.addEventListener("language-changed", onLangChange);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("language-changed", onLangChange);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
   const lang = {
     th: {
       passwordMismatch: 'รหัสผ่านไม่ตรงกัน',
@@ -74,6 +90,7 @@ export default function ResetPasswordPage() {
     const newLang = language === "th" ? "en" : "th";
     setLanguage(newLang);
     localStorage.setItem("language", newLang);
+    try { window.dispatchEvent(new CustomEvent('language-changed', { detail: newLang })); } catch (e) {}
   };
 
   const CompanyLogo = () => (

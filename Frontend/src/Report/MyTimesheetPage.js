@@ -306,7 +306,24 @@ const saveCK = (id, items) =>
   localStorage.setItem(ckKey(id), JSON.stringify(items));
 
 export default function MyTimesheetPage() {
-  const [lang, setLang] = useState(localStorage.getItem("ui_lang") || "th");
+  // Use the same language key used by AuthForm and Sidebar
+  const [lang, setLang] = useState(localStorage.getItem("language") || "th");
+  // listen for language changes dispatched from other components (same tab) or storage (other tabs)
+  useEffect(() => {
+    const onLangChange = (e) => {
+      const newLang = (e && e.detail) || localStorage.getItem("language") || "th";
+      setLang(newLang);
+    };
+    const onStorage = (e) => {
+      if (e.key === "language") setLang(e.newValue || "th");
+    };
+    window.addEventListener("language-changed", onLangChange);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("language-changed", onLangChange);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
   const [me, setMe] = useState(null);
   const [loading, setLoading] = useState(true);
   const [entries, setEntries] = useState([]);
@@ -381,7 +398,8 @@ export default function MyTimesheetPage() {
   // dayjs locale
   useEffect(() => {
     dayjs.locale(lang === "th" ? "th" : "en");
-    localStorage.setItem("ui_lang", lang);
+    // Persist user's language selection under the unified key
+    try { localStorage.setItem("language", lang); } catch (e) {}
   }, [lang]);
 
   // เลือกวันที่
@@ -956,7 +974,12 @@ export default function MyTimesheetPage() {
           <label className="form-label m-0">{STR[lang].lang}</label>
           <button
             className="btn btn-outline-secondary"
-            onClick={() => setLang((x) => (x === "th" ? "en" : "th"))}
+            onClick={() => {
+              const newLang = lang === "th" ? "en" : "th";
+              setLang(newLang);
+              try { localStorage.setItem("language", newLang); } catch (e) {}
+              try { window.dispatchEvent(new CustomEvent('language-changed', { detail: newLang })); } catch (e) {}
+            }}
             type="button"
           >
             {lang === "th" ? "TH" : "EN"}
