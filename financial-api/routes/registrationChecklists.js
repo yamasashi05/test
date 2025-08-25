@@ -15,7 +15,7 @@ router.get('/', authenticateToken, async (req, res) => {
         const monthNum = parseInt(monthStr, 10);
 
         const [rows] = await db.promise().query(`
-      SELECT c.*, h.id as header_id, h.company_id, h.year, h.month, h.invoice_by, h.prepared_date,
+      SELECT c.*, h.id as header_id, h.company_id, h.year, h.month, h.invoice_by,
              cl.id as checklist_id, cl.item_type, cl.prepared_by, cl.invoice_fee, cl.invoice_service, cl.start_time, cl.end_time, cl.time_gap, cl.remarks
       FROM registration_headers h
       JOIN companies c ON c.id = h.company_id
@@ -46,9 +46,10 @@ router.get('/summary', authenticateToken, async (req, res) => {
     const [rows] = await db.promise().query(
       `
       SELECT 
-        h.prepared_date,
         h.invoice_by,
+        h.user_id as invoice_by_user_id,
         c.prepared_by,
+        c.user_id as prepared_by_user_id,
         c.invoice_fee,
         c.invoice_service,
         c.remarks,
@@ -68,9 +69,10 @@ router.get('/summary', authenticateToken, async (req, res) => {
 
     if (rows.length === 0) {
       return res.status(200).json({
-        prepared_date: null,
         invoice_by: null,
+        invoice_by_user_id: null,
         prepared_by: null,
+        prepared_by_user_id: null,
         invoice_fee: null,
         invoice_service: null,
         remarks: null,
@@ -82,9 +84,10 @@ router.get('/summary', authenticateToken, async (req, res) => {
 
     // ✅ Ensure all fields exist and default to null if missing
     const summary = rows.map(row => ({
-      prepared_date: row.prepared_date ?? null,
       invoice_by: row.invoice_by ?? null,
+      invoice_by_user_id: row.invoice_by_user_id ?? null,
       prepared_by: row.prepared_by ?? null,
+      prepared_by_user_id: row.prepared_by_user_id ?? null,
       invoice_fee: row.invoice_fee ?? null,
       invoice_service: row.invoice_service ?? null,
       remarks: row.remarks ?? null,
@@ -92,80 +95,6 @@ router.get('/summary', authenticateToken, async (req, res) => {
       end_time: row.end_time ?? null,
       time_gap: row.time_gap ?? null
     }));
-
-    res.json(summary);
-  } catch (err) {
-    console.error('Error fetching checklist summary:', err.sqlMessage || err.message);
-    res.status(500).json({ error: err.sqlMessage || err.message });
-  }
-});
-
-
-
-
-
-router.get('/summary/prepared-date', authenticateToken, async (req, res) => {
-  try {
-    let { company_id, month, item_type, prepared_date } = req.query;
-
-    if (!company_id || !month || !item_type || !prepared_date) {
-      return res.status(400).json({ error: 'Missing required query params (company_id, month, item_type, prepared_date)' });
-    }
-
-    const [yearStr, monthStr] = month.split('-');
-    const year = parseInt(yearStr, 10);
-    const monthNum = parseInt(monthStr, 10);
-    const preparedDate = parseMySQLDate(prepared_date); // Ensure date is in correct format
-
-    const [rows] = await db.promise().query(
-      `
-      SELECT 
-        h.invoice_by,
-        c.prepared_by,
-        c.invoice_fee,
-        c.invoice_service,
-        c.remarks,
-        c.start_time,
-        c.end_time,
-        c.time_gap
-      FROM registration_checklists c
-      JOIN registration_headers h 
-        ON c.header_id = h.id
-      WHERE h.company_id = ? 
-        AND c.item_type = ? 
-        AND h.year = ? 
-        AND h.month = ?
-        AND h.prepared_date = ?
-      `,
-      [company_id, item_type, year, monthNum, preparedDate]
-    );
-
-    if (rows.length === 0) {
-      // ✅ Always return array with one "empty" object
-      summary = [{
-        prepared_date: preparedDate,
-        invoice_by: null,
-        prepared_by: null,
-        invoice_fee: null,
-        invoice_service: null,
-        remarks: null,
-        start_time: null,
-        end_time: null,
-        time_gap: null
-      }];
-    } else {
-      summary = rows.map(row => ({
-        prepared_date: preparedDate,
-        invoice_by: row.invoice_by ?? null,
-        prepared_by: row.prepared_by ?? null,
-        invoice_fee: row.invoice_fee ?? null,
-        invoice_service: row.invoice_service ?? null,
-        remarks: row.remarks ?? null,
-        start_time: row.start_time ?? null,
-        end_time: row.end_time ?? null,
-        time_gap: row.time_gap ?? null
-      }));
-    }
 
     res.json(summary);
   } catch (err) {
@@ -184,58 +113,56 @@ function parseMySQLTime(timeStr){
 }
 
 // Helper function to parse MySQL date format "YYYY-MM-DD" into a Date object
-function parseMySQLDate(dateStr) {
-  if (!dateStr) return null;
+// function parseMySQLDate(dateStr) {
+//   if (!dateStr) return null;
 
-  // 🔹 Convert to string if it's a Date object
-  if (dateStr instanceof Date) {
-    const y = dateStr.getFullYear();
-    const mo = String(dateStr.getMonth() + 1).padStart(2, '0');
-    const d = String(dateStr.getDate()).padStart(2, '0');
-    return `${y}-${mo}-${d}`;
-  }
+//   // 🔹 Convert to string if it's a Date object
+//   if (dateStr instanceof Date) {
+//     const y = dateStr.getFullYear();
+//     const mo = String(dateStr.getMonth() + 1).padStart(2, '0');
+//     const d = String(dateStr.getDate()).padStart(2, '0');
+//     return `${y}-${mo}-${d}`;
+//   }
 
-  // 🔹 Make sure it's a string
-  if (typeof dateStr !== 'string') {
-    dateStr = String(dateStr);
-  }
+//   // 🔹 Make sure it's a string
+//   if (typeof dateStr !== 'string') {
+//     dateStr = String(dateStr);
+//   }
 
-  // Already yyyy-mm-dd
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+//   // Already yyyy-mm-dd
+//   if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
 
-  // dd/mm/yyyy
-  const m = dateStr.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (m) {
-    const d = m[1].padStart(2, '0');
-    const mo = m[2].padStart(2, '0');
-    const y = m[3];
-    return `${y}-${mo}-${d}`;
-  }
+//   // dd/mm/yyyy
+//   const m = dateStr.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+//   if (m) {
+//     const d = m[1].padStart(2, '0');
+//     const mo = m[2].padStart(2, '0');
+//     const y = m[3];
+//     return `${y}-${mo}-${d}`;
+//   }
 
-  // yyyy-mm-ddTHH:mm:ss or with ms/Z
-  if (/^\d{4}-\d{2}-\d{2}T/.test(dateStr)) {
-    return dateStr.slice(0, 10);
-  }
+//   // yyyy-mm-ddTHH:mm:ss or with ms/Z
+//   if (/^\d{4}-\d{2}-\d{2}T/.test(dateStr)) {
+//     return dateStr.slice(0, 10);
+//   }
 
-  // LAST RESORT: try Date parsing but use local, not UTC
-  const dt = new Date(dateStr);
-  if (!isNaN(dt)) {
-    const y = dt.getFullYear();
-    const mo = String(dt.getMonth() + 1).padStart(2, '0');
-    const d = String(dt.getDate()).padStart(2, '0');
-    return `${y}-${mo}-${d}`;
-  }
+//   // LAST RESORT: try Date parsing but use local, not UTC
+//   const dt = new Date(dateStr);
+//   if (!isNaN(dt)) {
+//     const y = dt.getFullYear();
+//     const mo = String(dt.getMonth() + 1).padStart(2, '0');
+//     const d = String(dt.getDate()).padStart(2, '0');
+//     return `${y}-${mo}-${d}`;
+//   }
 
-  // If unknown format, just return as-is
-  return dateStr;
-}
-
+//   // If unknown format, just return as-is
+//   return dateStr;
+// }
 
 
 // 📌 POST: เพิ่มหรืออัปเดต header + checklist
 router.post('/', authenticateToken, async (req, res) => {
-    const { company_id, item_type, month: monthString, invoice_by, prepared_by, prepared_date, remarks, invoice_fee, invoice_service, start_time, end_time, time_gap } = req.body;
-    const preparedDate = parseMySQLDate(prepared_date); // Ensure date is in correct format
+    const { company_id, item_type, month: monthString, invoice_by, prepared_by, remarks, invoice_fee, invoice_service, start_time, end_time, time_gap } = req.body;
     console.log(req.body)
     try {
         const [yearStr, monthStr] = (monthString || '').split('-');
@@ -248,23 +175,22 @@ router.post('/', authenticateToken, async (req, res) => {
 
         // 🔎 ตรวจสอบ header
         const [[header]] = await db.promise().query(`
-      SELECT * FROM registration_headers WHERE company_id = ? AND year = ? AND month = ? AND prepared_date = ?`, 
-      [company_id, year, month, preparedDate]);
+      SELECT * FROM registration_headers WHERE company_id = ? AND year = ? AND month = ?`, 
+      [company_id, year, month]);
 
         let header_id;
         if (!header) {
             const [result] = await db.promise().query(`
-    INSERT INTO registration_headers (company_id, year, month, invoice_by, prepared_date)
-    VALUES (?, ?, ?, ?, ?)`, [company_id, year, month, invoice_by || '', preparedDate]);
+    INSERT INTO registration_headers (company_id, year, month, invoice_by, user_id)
+    VALUES (?, ?, ?, ?, ?)`, [company_id, year, month, invoice_by || null, invoice_by ? req.user.id : null]);
             header_id = result.insertId;
             console.log('✅ Header created for', { company_id, year, month, header_id });
         } else {
             header_id = header.id;
-            if ((typeof invoice_by !== 'undefined' && invoice_by !== header.invoice_by) || 
-            (typeof preparedDate !== 'undefined' && preparedDate !== header.preparedDate)) {
-                await db.promise().query(`UPDATE registration_headers SET invoice_by = ?, prepared_date = ? WHERE id = ?`,
-                   [invoice_by || '', preparedDate || '', header_id]);
-                console.log('🔄 invoice_by and prepared_date updated on existing header_id:', header_id);
+            if (typeof invoice_by !== 'undefined' && invoice_by !== header.invoice_by){
+                await db.promise().query(`UPDATE registration_headers SET invoice_by = ?, user_id = ? WHERE id = ?`,
+                   [invoice_by || '', invoice_by ? req.user.id : null, header_id]);
+                console.log('🔄 invoice_by updated on existing header_id:', header_id);
             }
 
         }
@@ -277,7 +203,7 @@ router.post('/', authenticateToken, async (req, res) => {
         // 🔄 เพิ่มหรืออัปเดต checklist
         await db.promise().query(`
       INSERT INTO registration_checklists 
-        (header_id, item_type, prepared_by, invoice_fee, invoice_service, start_time, end_time, time_gap, remarks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (header_id, item_type, prepared_by, user_id, invoice_fee, invoice_service, start_time, end_time, time_gap, remarks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE
         item_type = VALUES(item_type), 
         prepared_by = VALUES(prepared_by),
@@ -292,6 +218,7 @@ router.post('/', authenticateToken, async (req, res) => {
             header_id,
             item_type,
             prepared_by || '',
+            prepared_by ? req.user.id : null,
             invoice_fee || '',
             invoice_service || '',
             start_time || null,
@@ -309,7 +236,6 @@ router.post('/', authenticateToken, async (req, res) => {
 
         res.json({ success: true,
                     message: 'Saved checklist successfully',
-                    prepared_date: preparedDate,
                   });
     } catch (err) {
         console.error('DB error:', err);
@@ -319,20 +245,19 @@ router.post('/', authenticateToken, async (req, res) => {
 
 // 📌 DELETE: ลบ checklist รายการเดียว
 router.post('/delete', authenticateToken, async (req, res) => {
-    const { company_id, item_type, month: monthStr, prepared_date } = req.body;
+    const { company_id, item_type, month: monthStr} = req.body;
     try {
         const [yearStr, monthNumStr] = (monthStr || '').split('-');
         const year = parseInt(yearStr, 10);
         const month = parseInt(monthNumStr, 10);
-        const preparedDate = parseMySQLDate(prepared_date);
 
         if (!company_id || !item_type || !year || !month) {
             return res.status(400).json({ error: 'Missing or invalid fields' });
         }
 
         const [[header]] = await db.promise().query(`
-      SELECT id FROM registration_headers WHERE company_id = ? AND year = ? AND month = ? AND prepared_date = ?`,
-            [company_id, year, month, preparedDate]);
+      SELECT id FROM registration_headers WHERE company_id = ? AND year = ? AND month = ?`,
+            [company_id, year, month]);
 
         if (!header) {
             return res.status(404).json({ error: 'Header not found' });
@@ -360,7 +285,7 @@ router.get('/headers/:company_id', authenticateToken, async (req, res) => {
     const { company_id } = req.params;
     try {
         const [rows] = await db.promise().query(`
-      SELECT id as header_id, year, month, invoice_by 
+      SELECT id as header_id, year, month, invoice_by, user_id
       FROM registration_headers 
       WHERE company_id = ? 
       ORDER BY year DESC, month DESC`, [company_id]);
@@ -552,9 +477,10 @@ router.get('/item-types/companies', authenticateToken, async (req, res) => {
       `
       SELECT 
         c.id as company_id,
-        h.prepared_date,
         h.invoice_by,
+        h.user_id as invoice_by_user_id,
         cl.prepared_by,
+        cl.user_id as prepared_by_user_id,
         cl.invoice_fee,
         cl.invoice_service,
         cl.remarks,
@@ -567,7 +493,7 @@ router.get('/item-types/companies', authenticateToken, async (req, res) => {
       WHERE cl.item_type = ?
         AND h.year = ?
         AND h.month = ?
-      ORDER BY c.id, h.prepared_date
+      ORDER BY c.id
       `,
       [item_type, year, monthNum]
     );
@@ -582,6 +508,7 @@ router.get('/item-types/companies', authenticateToken, async (req, res) => {
     const grandTotal = companies.reduce((sum, row) => sum + (row.total_invoice_fee || 0), 0);
 
     res.json({
+      item_type,
       grand_total_invoice_fee: grandTotal,
       companies: companiesWithDetails
     });
@@ -590,116 +517,5 @@ router.get('/item-types/companies', authenticateToken, async (req, res) => {
     res.status(500).json({ error: err.sqlMessage || err.message });
   }
 });
-
-// 📌 GET: Company details for an item_type
-// 📌 GET: Fetch checklist summary (current / prev / next prepared_date)
-router.get('/item-types/companies/details', authenticateToken, async (req, res) => {
-  try {
-    const { company_id, month, item_type, prepared_date, direction } = req.query;
-
-    if (!company_id || !month || !item_type || !prepared_date || !direction) {
-      return res.status(400).json({
-        error: 'Missing required query params (company_id, month, item_type, prepared_date, direction)'
-      });
-    }
-
-    const [yearStr, monthStr] = month.split('-');
-    const year = parseInt(yearStr, 10);
-    const monthNum = parseInt(monthStr, 10);
-    const preparedDate = parseMySQLDate(prepared_date);
-
-    let query = `
-      SELECT 
-        h.prepared_date,
-        h.invoice_by,
-        c.prepared_by,
-        c.invoice_fee,
-        c.invoice_service,
-        c.remarks,
-        c.start_time,
-        c.end_time,
-        c.time_gap
-      FROM registration_checklists c
-      JOIN registration_headers h 
-        ON c.header_id = h.id
-      WHERE h.company_id = ? 
-        AND c.item_type = ? 
-        AND h.year = ? 
-        AND h.month = ?
-    `;
-    const params = [company_id, item_type, year, monthNum];
-
-    if (direction === "current") {
-      query += " AND h.prepared_date = ?";
-      params.push(preparedDate);
-    } else if (direction === "prev") {
-      query += " AND h.prepared_date < ? ORDER BY h.prepared_date DESC LIMIT 1";
-      params.push(preparedDate);
-    } else if (direction === "next") {
-      query += " AND h.prepared_date > ? ORDER BY h.prepared_date ASC LIMIT 1";
-      params.push(preparedDate);
-    } else {
-      return res.status(400).json({ error: "Invalid direction (use current|prev|next)" });
-    }
-
-    const [rows] = await db.promise().query(query, params);
-
-    if (rows.length === 0) {
-      return res.status(200).json({
-        record: null,
-        hasPrev: false,
-        hasNext: false,
-        position: direction || "current"
-      });
-    }
-
-    const record = {
-      prepared_date: parseMySQLDate(rows[0].prepared_date),
-      invoice_by: rows[0].invoice_by ?? null,
-      prepared_by: rows[0].prepared_by ?? null,
-      invoice_fee: rows[0].invoice_fee ?? null,
-      invoice_service: rows[0].invoice_service ?? null,
-      remarks: rows[0].remarks ?? null,
-      start_time: rows[0].start_time ?? null,
-      end_time: rows[0].end_time ?? null,
-      time_gap: rows[0].time_gap ?? null
-    };
-
-    // 🔹 Check if prev/next records exist relative to this record
-    const [[prevCheck]] = await db.promise().query(
-      `
-      SELECT 1 FROM registration_headers h
-      JOIN registration_checklists c ON c.header_id = h.id
-      WHERE h.company_id = ? AND c.item_type = ? AND h.year = ? AND h.month = ? AND h.prepared_date < (?)
-      LIMIT 1
-      `,
-      [company_id, item_type, year, monthNum, record.prepared_date]
-    );
-
-    const [[nextCheck]] = await db.promise().query(
-      `
-      SELECT 1 FROM registration_headers h
-      JOIN registration_checklists c ON c.header_id = h.id
-      WHERE h.company_id = ? AND c.item_type = ? AND h.year = ? AND h.month = ? AND h.prepared_date > (?)
-      LIMIT 1
-      `,
-      [company_id, item_type, year, monthNum, record.prepared_date]
-    );
-
-    res.json({
-      record,
-      hasPrev: !!prevCheck,
-      hasNext: !!nextCheck,
-      position: direction || "current"
-    });
-  } catch (err) {
-    console.error('Error fetching checklist prepared-date:', err.sqlMessage || err.message);
-    res.status(500).json({ error: err.sqlMessage || err.message });
-  }
-});
-
-
-
-
 
 module.exports = router;
