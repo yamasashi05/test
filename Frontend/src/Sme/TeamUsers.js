@@ -80,8 +80,9 @@ function TeamUsers() {
   return (
     <>
       <Sidebar />
-      <p></p>
-      <h5>👥 จัดการสมาชิกในทีม (Team Members)</h5>
+      <Container>
+
+      <h4>👥 จัดการสมาชิกในทีม (Team Members)</h4>
 
       <Row className="mb-3">
         <Col md={5}>
@@ -145,8 +146,8 @@ function TeamUsers() {
         <SummaryChart />
         <StatusUpdate />
       </TasksProvider>
+    </Container>
     </>
-
   );
 }
 
