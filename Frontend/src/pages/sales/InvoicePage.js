@@ -46,6 +46,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editData, setEditData] = useState(null);
+  const [sidebarMode, setSidebarMode] = useState('iv-create');
   const [company, setCompany] = useState({});
 
   const [tabFilter, setTabFilter] = useState("all");
@@ -402,7 +403,11 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             <Button
               className="ms-2"
               variant="primary"
-              onClick={() => setShowSidebar(true)}
+              onClick={() => {
+                setEditData(null);
+                setSidebarMode('iv-create');
+                setShowSidebar(true);
+              }}
               disabled={!selectedTeamId}
             >
               ➕ สร้าง
@@ -541,10 +546,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                 <th style={{ width: 120 }}>อัปเดตสถานะ</th>
                 <th>เลขที่ใบแจ้งหนี้</th>
                 <th>วันที่ออก</th>
-                <th>ใบเสร็จอ้างอิง</th> {/* ปรับตรงนี้ */}
                 <th>ชื่อลูกค้า</th>
-                <th>สินค้า</th>
-                <th>รหัสสินค้า</th>
                 <th>ยอดรวม</th>
                 <th>ยอดสุทธิ</th>
               </tr>
@@ -595,6 +597,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                             { headers: { Authorization: `Bearer ${token}` } }
                           );
                           setEditData(res.data);
+                          setSidebarMode('iv-edit');
                           setShowSidebar(true);
                         } catch (err) {
                           Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดใบแจ้งหนี้ได้", "error");
@@ -684,7 +687,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                         </Dropdown>
                       </td>
                       {/* Invoice No. */}
-                      <td className="text-primary text-decoration-underline" style={{ cursor: "pointer" }}
+                      <td className="text-primary text-decoration-underline text-center" style={{ cursor: "pointer" }}
                         onClick={async (e) => {
                           e.stopPropagation();
                           try {
@@ -693,6 +696,8 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                               { headers: { Authorization: `Bearer ${token}` } }
                             );
                             setEditData(res.data);
+                            // Open sidebar in invoice edit mode
+                            setSidebarMode('iv-edit');
                             setShowSidebar(true);
                           } catch (err) {
                             Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดใบแจ้งหนี้ได้", "error");
@@ -711,29 +716,9 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                           </div>
                         }
                       </td>
-                      {/* Receipt References */}
-                      <td className="text-center">
-                        {inv.receipt_refs
-                          ? inv.receipt_refs.split(',').map((ref, idx) =>
-                            <span
-                              key={ref + idx}
-                              className="badge bg-info text-dark me-1"
-                              style={{ fontSize: 14, fontWeight: 500, letterSpacing: 1 }}
-                            >
-                              {ref.trim()}
-                            </span>
-                          )
-                          : (
-                            <span className="text-secondary">
-                              <i className="bi bi-clock"></i> ไม่มี
-                            </span>
-                          )
-                        }
-                      </td>
-
+                      
                       <td>{inv.customer_name}</td>
-                      <td>{inv.description}</td>
-                      <td>{inv.product_code}</td>
+                      
                       <td className="text-end">{parseFloat(inv.subtotal).toLocaleString()}</td>
                       <td className="text-end">{parseFloat(inv.total).toLocaleString()}</td>
                     </tr>
@@ -828,9 +813,10 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             onHide={() => {
               setShowSidebar(false);
               setEditData(null);
+              setSidebarMode('iv-create');
               fetchQuotations();
             }}
-            mode={editData ? "edit" : "create"}
+            mode={sidebarMode}
             quotationData={editData}
             companyId={companyId}
             teamId={selectedTeamId}

@@ -1,0 +1,97 @@
+/* src/pages/NotFoundPage.css */
+:root{
+
+}
+
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#f6f7fb; --fg:#0f1222; --muted:#586070; --card:#ffffff;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root { height: 100%; }
+
+body { margin:0; background: radial-gradient(1200px 800px at 70% -10%, #1b2342 0%, var(--bg) 60%);
+       color: var(--fg); font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial; }
+
+.nf{
+  min-height: 100dvh;
+  display:flex; align-items:center; justify-content:center;
+  padding: clamp(16px, 4vw, 32px);
+  position: relative; overflow:hidden;
+}
+
+.nf-card{
+  width: min(680px, 100%);
+  background: color-mix(in oklab, var(--card) 92%, transparent);
+  border: 1px solid color-mix(in oklab, var(--fg) 10%, transparent);
+  border-radius: 20px;
+  padding: clamp(20px, 4vw, 36px);
+  box-shadow: 0 20px 60px rgba(0,0,0,.35);
+  backdrop-filter: blur(6px);
+}
+
+.nf-code{
+  font-weight: 800;
+  font-size: clamp(56px, 12vw, 120px);
+  letter-spacing: .04em;
+  line-height: 1;
+  opacity: .12;
+}
+
+.nf-title{
+  margin: 6px 0 4px;
+  font-size: clamp(20px, 3.4vw, 32px);
+}
+
+.nf-desc{
+  margin: 8px 0 20px;
+  color: var(--muted);
+}
+
+.nf-code-inline{
+  background: rgba(128,128,160,.12);
+  border: 1px dashed rgba(128,128,160,.35);
+  padding: .1rem .4rem;
+  border-radius: 8px;
+}
+
+.nf-actions{
+  display:flex; gap:12px; flex-wrap:wrap;
+}
+
+.nf-btn{
+  appearance: none;
+  border: 1px solid rgba(128,128,160,.35);
+  background: transparent;
+  color: var(--fg);
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform .06s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.nf-btn:hover{ transform: translateY(-1px); }
+.nf-btn:focus-visible{
+  outline: none;
+  box-shadow: 0 0 0 6px var(--ring);
+}
+
+.nf-primary{
+  background: var(--primary);
+  border-color: transparent;
+  color: #fff;
+}
+.nf-primary:hover{ background: var(--primary-press); }
+
+.nf-blob{
+  position: absolute; inset: auto -120px -140px auto;
+  width: 520px; height: 520px; opacity:.15; filter: blur(2px);
+  animation: float 10s ease-in-out infinite;
+  fill: var(--primary);
+  pointer-events: none;
+}
+@keyframes float{ 0%,100%{ transform: translateY(0) rotate(0deg) }
+  50%{ transform: translateY(-12px) rotate(3deg) } }

@@ -10,6 +10,7 @@ import QuotationPage from "../pages/sales/QuotationPage";
 import InvoicePage from "../pages/sales/InvoicePage";
 import ReceiptPage from "../pages/sales/RecieptPage";
 import CreditNotePage from "../pages/sales/CreditNotePage";
+import CustomersPage from "../pages/sales/CustomersPage";
 import Graph from "../Components/DashboardGraph";
 import PChart from "../Components/PieChart";
 import DebtorsTracked from "../Components/DebtorsTracked";
@@ -157,26 +158,26 @@ function TabNavigation() {
   const panelItems = useMemo(() => {
     if (docCategory === "quotation") {
       return [
-        { key: "q_all", label: "ใบเสนอราคาที่ออก", amount: kpiForPanel.quotations_total, count: kpiForPanel.quotations_count },
-        { key: "q_wait", label: "รอลูกค้าตอบรับ", amount: sumBy(qNoInvM, "total"), count: qNoInvM.length },
-        { key: "q_accepted", label: "ลูกค้ายอมรับแล้ว", amount: sumBy(qInvM, "total"), count: qInvM.length },
-        { key: "q_done", label: "ออกเอกสารต่อครบแล้ว", amount: sumBy(iPaidM, "total"), count: iPaidM.length },
-        { key: "q_expired", label: "พ้นกำหนด", amount: sumBy(qExpiredM, "total"), count: qExpiredM.length },
+        { key: "q_all", label: "ใบเสนอราคาที่ออก", amount: kpiForPanel.quotations_total, count: kpiForPanel.quotations_count, total: kpiForPanel.quotations_count },
+        { key: "q_wait", label: "รอลูกค้าตอบรับ", amount: sumBy(qNoInvM, "total"), count: qNoInvM.length, total: kpiForPanel.quotations_count },
+        { key: "q_accepted", label: "ลูกค้ายอมรับแล้ว", amount: sumBy(qInvM, "total"), count: qInvM.length, total: kpiForPanel.quotations_count },
+        { key: "q_done", label: "ออกเอกสารต่อครบแล้ว", amount: sumBy(iPaidM, "total"), count: iPaidM.length, total: kpiForPanel.quotations_count },
+        { key: "q_expired", label: "พ้นกำหนด", amount: sumBy(qExpiredM, "total"), count: qExpiredM.length, total: kpiForPanel.quotations_count },
       ];
     }
     if (docCategory === "invoice") {
       return [
-        { key: "i_all", label: "ใบแจ้งหนี้ที่ออก", amount: kpiForPanel.invoices_total, count: kpiForPanel.invoices_count },
-        { key: "i_paid", label: "ใบแจ้งหนี้ที่รับชำระแล้ว", amount: sumBy(iPaidM, "total"), count: iPaidM.length },
-        { key: "i_wait", label: "ใบแจ้งหนี้ที่รอรับชำระ", amount: sumOutstanding(iUnpaidM), count: iUnpaidM.length },
-        { key: "i_overdue", label: "ใบแจ้งหนี้ที่พ้นกำหนดชำระ", amount: sumOutstanding(iOverdueM), count: iOverdueM.length },
+        { key: "i_all", label: "ใบแจ้งหนี้ที่ออก", amount: kpiForPanel.invoices_total, count: kpiForPanel.invoices_count, total: kpiForPanel.invoices_count },
+        { key: "i_paid", label: "ใบแจ้งหนี้ที่รับชำระแล้ว", amount: sumBy(iPaidM, "total"), count: iPaidM.length, total: kpiForPanel.invoices_count },
+        { key: "i_wait", label: "ใบแจ้งหนี้ที่รอรับชำระ", amount: sumOutstanding(iUnpaidM), count: iUnpaidM.length, total: kpiForPanel.invoices_count },
+        { key: "i_overdue", label: "ใบแจ้งหนี้ที่พ้นกำหนดชำระ", amount: sumOutstanding(iOverdueM), count: iOverdueM.length, total: kpiForPanel.invoices_count },
       ];
     }
     // receipt
     const noReceiptList = iUnpaidM.filter((r) => Number(r.paid_amount || 0) === 0);
     return [
-      { key: "r_no_receipt", label: "ใบแจ้งหนี้ที่ยังไม่ออกใบเสร็จ", amount: sumBy(noReceiptList, "total"), count: noReceiptList.length },
-      { key: "r_all", label: "ใบเสร็จที่ออก", amount: kpiForPanel.receipts_total, count: kpiForPanel.receipts_count },];
+      { key: "r_no_receipt", label: "ใบแจ้งหนี้ที่ยังไม่ออกใบเสร็จ", amount: sumBy(noReceiptList, "total"), count: noReceiptList.length, total: kpiForPanel.invoices_count },
+      { key: "r_all", label: "ใบเสร็จที่ออก", amount: kpiForPanel.receipts_total, count: kpiForPanel.receipts_count, total: kpiForPanel.invoices_count },];
   }, [docCategory, kpis, qNoInvM, qInvM, qExpiredM, iPaidM, iUnpaidM, iOverdueM]);
 
   // -------- โหลดข้อมูล summary เดิมของบริษัท --------
@@ -300,7 +301,7 @@ function TabNavigation() {
       case "creditnote":
         return <CreditNotePage companyId={companyId} hideNavbar hideChart />;
       case "customer":
-        return <div>เนื้อหาลูกค้า</div>;
+        return <CustomersPage companyId={companyId} hideNavbar hideChart />;
       default:
         return null;
     }
@@ -380,7 +381,7 @@ function TabNavigation() {
       </Row>
 
       {/* Dashboard section */}
-      <div style={{ padding: "32px", background: "#f5f6fa", minHeight: "100vh" }}>
+      <div style={{ padding: "32px", background: "#f5f6fa", minHeight: "100vh", }}>
         <div style={{ display: "flex", gap: 32, alignItems: "flex-start", marginTop: 100 }}>
           {/* กราฟรายเดือน + ตัวเลือกปี (force remount ด้วย key เพื่อ sync ปีจากการ์ด) */}
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -401,17 +402,18 @@ function TabNavigation() {
           {/* การ์ดแบบเลือกประเภทเอกสาร + ปี + เดือน */}
           <div
             style={{
-              flex: "0 0 460px",
+              
               background: "#fff",
               borderRadius: 12,
               boxShadow: "0 2px 8px #eee",
               padding: 24,
+              
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, gap: 8, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, gap: 8, flexWrap: "wrap", }}>
               <h2 style={{ color: "#3a3a3a", margin: 0 }}>เอกสารที่ออก</h2>
 
-              <div style={{ display: "flex", gap: 8 }}>
+              <div style={{ display: "flex", gap: 8, }}>
                 <select
                   value={docCategory}
                   onChange={(e) => setDocCategory(e.target.value)}
@@ -421,6 +423,7 @@ function TabNavigation() {
                     border: "1px solid #d1d5db",
                     fontSize: 14,
                     background: "#fff",
+                    
                   }}
                 >
                   <option value="quotation">ใบเสนอราคา</option>
@@ -442,6 +445,7 @@ function TabNavigation() {
                     border: "1px solid #d1d5db",
                     fontSize: 14,
                     background: "#fff",
+                    
                   }}
                   title="ปี"
                 >
@@ -460,6 +464,7 @@ function TabNavigation() {
                     border: "1px solid #d1d5db",
                     fontSize: 14,
                     background: "#fff",
+                    
                   }}
                   title="เดือน"
                 >
@@ -471,37 +476,58 @@ function TabNavigation() {
               </div>
             </div>
 
-            <div style={{ overflowY: "auto", maxHeight: 340 }}>
-              {panelItems.map((item) => (
-                <div key={item.key} style={{ marginBottom: 24, marginRight: 16 }}>
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      fontSize: 16,
-                      color: "#222",
-                    }}
-                  >
-                    <span>{item.label}</span>
-                    <span style={{ fontWeight: 600, fontSize: 18 }}>
-                      {fmtMoney(item.amount)}{" "}
-                      <span style={{ fontSize: 14, color: "#888" }}>บาท</span>
-                    </span>
+            <div style={{ overflowY: "auto", maxHeight: 600 }}>
+              {(() => {
+                const totalCount = panelItems.reduce((sum, item) => sum + item.count, 0);
+                return panelItems.map((item) => (
+                  <div key={item.key} style={{ marginBottom: 24, marginRight: 16 }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        fontSize: 16,
+                        color: "#222",
+                      }}
+                    >
+                      <span>{item.label}</span>
+                      <span style={{ fontWeight: 600, fontSize: 18 }}>
+                        {fmtMoney(item.amount)}{" "}
+                        <span style={{ fontSize: 14, color: "#888" }}>บาท</span>
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        height: 6,
+                        background: "#e5e7eb",
+                        borderRadius: 3,
+                        margin: "8px 0",
+                        position: "relative",
+                        overflow: "hidden",
+                      }}
+                    >
+                      {/* Progress bar: green width by % of all items in panel */}
+                      {totalCount > 0 && (
+                        <div
+                          style={{
+                            position: "absolute",
+                            left: 0,
+                            top: 0,
+                            height: "100%",
+                            width: `${Math.min(100, Math.round((item.count / totalCount) * 100))}%`,
+                            background: "linear-gradient(90deg, #4ade80 60%, #22c55e 100%)",
+                            borderRadius: 3,
+                            transition: "width 0.3s",
+                          }}
+                        />
+                      )}
+                    </div>
+                    <div style={{ color: "#888", fontSize: 15 }}>
+                      {fmtInt(item.count)} รายการ
+                    </div>
                   </div>
-                  <div
-                    style={{
-                      height: 6,
-                      background: "#e5e7eb",
-                      borderRadius: 3,
-                      margin: "8px 0",
-                    }}
-                  />
-                  <div style={{ color: "#888", fontSize: 15 }}>
-                    {fmtInt(item.count)} รายการ
-                  </div>
-                </div>
-              ))}
+                ));
+              })()}
             </div>
           </div>
         </div>

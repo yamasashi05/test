@@ -14,7 +14,9 @@ import {
   BsList,
   BsFileText,
   BsBarChart,
-  BsGlobe
+  BsSend,
+  BsGlobe,
+  BsHouseDoor
 } from "react-icons/bs";
 import { FaWpforms } from "react-icons/fa";
 import "./Sidebar.css";
@@ -125,11 +127,20 @@ export default function Sidebar() {
   }, [darkMode]);
 
   const menuItems = useMemo(
-    () => lang[language].menuItems.map(item => ({
-      ...item,
-      onClick: item.label === lang[language].menuItems[lang[language].menuItems.length - 1].label ? handleLogout : undefined
-    })),
-    [language]
+    () => [
+      { icon: <BsHouseDoor />, label: "หน้าแรก", path: "/" },
+      { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
+      { icon: <BsPersonCircle />, label: "ผู้ใช้งาน", path: "/users" },
+      { icon: <BsBell />, label: "แจ้งเตือน", path: "/notifications" },
+      { icon: <BsShieldLock />, label: "Role Permission", path: "/adminpage" },
+      { icon: <BsClipboardData />, label: "Reconcile", path: "/reconcile" },
+      { icon: <BsBarChart />, label: "Report-Dashboard", path: "/timesheet-dashboard" },
+      { icon: <BsFileText />, label: "Report", path: "/my-timesheet" },
+      { icon: <BsClipboardData />, label: "Finance", path: "/teams/dashboardt" },
+      { icon: <BsSend />, label: "LINE Group Sender", path: "/line-group" },
+      { icon: <BsBoxArrowRight />, label: "ออกจากระบบ", onClick: handleLogout },
+    ],
+    [darkMode]
   );
 
   const handleClick = (item) => {

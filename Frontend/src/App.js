@@ -27,6 +27,8 @@ import VerifyEmailPage from './Components/VerifyEmailPage'; // หรือท�
 import ResetPasswordPage from './Components/ResetPasswordPage';
 import MyTimesheetPage from "./Report/MyTimesheetPage";
 import TimesheetDashboard from './Report/TimesheetDashboard';
+import NotFoundPage from './NotFoundPage';
+
 
 // Sme Components
 import Dashboardsme from './Sme/Dashboardsme';
@@ -44,6 +46,8 @@ import QuotationPaperPage from './pages/sales/QuotationPaperPage';
 import InvoicePaperPage from './pages/sales/InvoicePaperPage';
 import ReceiptPaperPage from './pages/sales/ReceiptPaperPage';
 import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
+import CustomersPage from './pages/sales/CustomersPage';
+import LineGroup from './pages/sales/LineGroup'; // Assuming you have a LineGroup component
 
 // ... imports ที่มีอยู่แล้ว
 import NotFound from './Components/NotFound'; // เพิ่มบรรทัดนี้
@@ -107,10 +111,12 @@ function App() {
         <Route path="/:companyId/sales/invoices" element={token ? <InvoicePage /> : <Navigate to="/login" />} />
         <Route path="/:companyId/sales/receipts" element={token ? <ReceiptPage /> : <Navigate to="/login" />} />
         <Route path="/:companyId/sales/credit-notes" element={token ? <CreditNotePage /> : <Navigate to="/login" />} />
+        <Route path="/:companyId/sales/customers" element={token ? <CustomersPage /> : <Navigate to="/login" />} />
         <Route path="/quotation/:id/print" element={<QuotationPaperPage />} />
         <Route path="/invoice/:id/print" element={<InvoicePaperPage />} />
         <Route path="/receipt/:id/print" element={<ReceiptPaperPage />} />
         <Route path="/credit-note/:id/print" element={<CreditNotePaperPage />} />
+        <Route path="/line-group" element={token ? <LineGroup /> : <Navigate to="/login" />} />
 
         {/* Route for 404 Not Found Page */}
         <Route path="*" element={<NotFound />} />
