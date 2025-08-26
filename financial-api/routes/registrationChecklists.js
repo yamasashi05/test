@@ -16,7 +16,7 @@ router.get('/', authenticateToken, async (req, res) => {
 
         const [rows] = await db.promise().query(`
       SELECT c.*, h.id as header_id, h.company_id, h.year, h.month, cl.invoice_by,
-             cl.id as checklist_id, cl.item_type, cl.prepared_by, cl.invoice_fee, cl.invoice_service, cl.start_time, cl.end_time, cl.time_gap, cl.remarks
+             cl.id as checklist_id, cl.item_type, cl.prepared_by, cl.reviewed_by, cl.invoice_fee, cl.invoice_service, cl.start_time, cl.end_time, cl.time_gap, cl.remarks
       FROM registration_headers h
       JOIN companies c ON c.id = h.company_id
       LEFT JOIN registration_checklists cl ON cl.header_id = h.id
@@ -46,10 +46,13 @@ router.get('/summary', authenticateToken, async (req, res) => {
     const [rows] = await db.promise().query(
       `
       SELECT 
+        c.header_id,
         c.invoice_by,
         c.invoice_by_user_id,
         c.prepared_by,
         c.prepared_by_user_id,
+        c.reviewed_by,
+        c.reviewed_by_user_id,
         c.invoice_fee,
         c.invoice_service,
         c.remarks,
@@ -69,10 +72,13 @@ router.get('/summary', authenticateToken, async (req, res) => {
 
     if (rows.length === 0) {
       return res.status(200).json({
+        header_id: null,
         invoice_by: null,
         invoice_by_user_id: null,
         prepared_by: null,
         prepared_by_user_id: null,
+        reviewed_by: null,
+        reviewed_by_user_id: null,
         invoice_fee: null,
         invoice_service: null,
         remarks: null,
@@ -146,9 +152,19 @@ function parseMySQLTime(timeStr){
 // }
 
 
+// helper to fetch user_id by username
+async function getUserIdByName(db, username) {
+  if (!username) return null;
+  const [rows] = await db.promise().query(
+    'SELECT id FROM users WHERE username = ? LIMIT 1',
+    [username]
+  );
+  return rows.length ? rows[0].id : null;
+}
+
 // 📌 POST: เพิ่มหรืออัปเดต header + checklist
 router.post('/', authenticateToken, async (req, res) => {
-    const { company_id, item_type, month: monthString, invoice_by, prepared_by, remarks, invoice_fee, invoice_service, start_time, end_time, time_gap } = req.body;
+    const { company_id, item_type, month: monthString, invoice_by, prepared_by, reviewed_by, remarks, invoice_fee, invoice_service, start_time, end_time, time_gap } = req.body;
     console.log(req.body)
     try {
         const [yearStr, monthStr] = (monthString || '').split('-');
@@ -161,34 +177,71 @@ router.post('/', authenticateToken, async (req, res) => {
 
         // 🔎 ตรวจสอบ header
         const [[header]] = await db.promise().query(`
-      SELECT * FROM registration_headers WHERE company_id = ? AND year = ? AND month = ?`, 
-      [company_id, year, month]);
+      SELECT * FROM registration_headers WHERE company_id = ? AND year = ? AND month = ?
+    `, [company_id, year, month]);
 
         let header_id;
         if (!header) {
             const [result] = await db.promise().query(`
-    INSERT INTO registration_headers (company_id, year, month)
-    VALUES (?, ?, ?)`, [company_id, year, month]);
+    INSERT INTO registration_headers (company_id, year, month, invoice_by)
+    VALUES (?, ?, ?, ?)`, [company_id, year, month, invoice_by || '']);
             header_id = result.insertId;
             console.log('✅ Header created for', { company_id, year, month, header_id });
         } else {
             header_id = header.id;
+            if (typeof invoice_by !== 'undefined' && invoice_by !== header.invoice_by) {
+                await db.promise().query(`
+    UPDATE registration_headers SET invoice_by = ? WHERE id = ?
+  `, [invoice_by || '', header_id]);
+                console.log('🔄 invoice_by updated on existing header_id:', header_id);
+            }
+
         }
 
         console.log('🧾 Received:', {
             company_id, year, month, invoice_by
         });
 
+        const [rows] = await db.promise().query(
+          `SELECT invoice_by, invoice_by_user_id, prepared_by, prepared_by_user_id, reviewed_by, reviewed_by_user_id
+          FROM registration_checklists WHERE header_id = ? LIMIT 1`, 
+          [header_id]
+        );
+
+        let current = rows[0] || {};
+
+         // resolve user_ids by comparing with current values
+        const invoice_by_user_id =
+          invoice_by === '' ? null :
+          invoice_by && invoice_by !== current.invoice_by
+            ? await getUserIdByName(db, invoice_by)
+            : current.invoice_by_user_id;
+
+        const prepared_by_user_id =
+          prepared_by === '' ? null :
+          prepared_by && prepared_by !== current.prepared_by
+            ? await getUserIdByName(db, prepared_by)
+            : current.prepared_by_user_id;
+
+        const reviewed_by_user_id =
+          reviewed_by === '' ? null :
+          reviewed_by && reviewed_by !== current.reviewed_by
+            ? await getUserIdByName(db, reviewed_by)
+            : current.reviewed_by_user_id;
+
 
         // 🔄 เพิ่มหรืออัปเดต checklist
         await db.promise().query(`
       INSERT INTO registration_checklists 
-        (header_id, item_type, invoice_by, invoice_by_user_id, prepared_by, prepared_by_user_id, invoice_fee, invoice_service, start_time, end_time, time_gap, remarks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (header_id, item_type, invoice_by, invoice_by_user_id, prepared_by, prepared_by_user_id, reviewed_by, reviewed_by_user_id, invoice_fee, invoice_service, start_time, end_time, time_gap, remarks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE
         item_type = VALUES(item_type),
         invoice_by = VALUES(invoice_by),
-        invoice_by_user_id = VALUES(invoice_by_user_id), 
+        invoice_by_user_id = VALUES(invoice_by_user_id),
         prepared_by = VALUES(prepared_by),
+        prepared_by_user_id = VALUES(prepared_by_user_id),
+        reviewed_by = VALUES(reviewed_by),
+        reviewed_by_user_id = VALUES(reviewed_by_user_id),
         invoice_fee = VALUES(invoice_fee),
         invoice_service = VALUES(invoice_service),
         start_time = VALUES(start_time),
@@ -200,9 +253,11 @@ router.post('/', authenticateToken, async (req, res) => {
             header_id,
             item_type,
             invoice_by,
-            invoice_by ? req.user.id : null,
+            invoice_by_user_id,
             prepared_by || '',
-            prepared_by ? req.user.id : null,
+            prepared_by_user_id,
+            reviewed_by || '',
+            reviewed_by_user_id,
             invoice_fee || '',
             invoice_service || '',
             start_time || null,
@@ -218,18 +273,16 @@ router.post('/', authenticateToken, async (req, res) => {
             action: 'add'
         });
 
-        res.json({ success: true,
-                    message: 'Saved checklist successfully',
-                  });
+        res.json({ success: true });
     } catch (err) {
         console.error('DB error:', err);
-        res.status(500).json({ error: 'Database error', detail: err.message });
+        res.status(500).json({ error: 'Database error', detail: err });
     }
 });
 
 // 📌 DELETE: ลบ checklist รายการเดียว
-router.post('/delete', authenticateToken, async (req, res) => {
-    const { company_id, item_type, month: monthStr} = req.body;
+router.delete('/', authenticateToken, async (req, res) => {
+    const { company_id, item_type, month: monthStr } = req.body;
     try {
         const [yearStr, monthNumStr] = (monthStr || '').split('-');
         const year = parseInt(yearStr, 10);
@@ -269,7 +322,7 @@ router.get('/headers/:company_id', authenticateToken, async (req, res) => {
     const { company_id } = req.params;
     try {
         const [rows] = await db.promise().query(`
-      SELECT id as header_id, year, month, invoice_by, user_id
+      SELECT id as header_id, year, month
       FROM registration_headers 
       WHERE company_id = ? 
       ORDER BY year DESC, month DESC`, [company_id]);
@@ -280,10 +333,12 @@ router.get('/headers/:company_id', authenticateToken, async (req, res) => {
     }
 });
 
-
 // 📌 Start timer
 router.post('/start', authenticateToken, async (req, res) => {
+  const { company_id, item_type, prepared_by, month: monthStr } = req.body;
   try {
+    const { header_id, item_type } = req.body;
+
     // Generate current local time
     const now = new Date();
     const offset = now.getTimezoneOffset() * 60000;
@@ -291,42 +346,75 @@ router.post('/start', authenticateToken, async (req, res) => {
       .toISOString()
       .slice(11, 19); // hh:mm:ss
 
+      await db.promise().query(
+      `
+      INSERT INTO registration_checklists (header_id, item_type, start_time)
+      VALUES (?, ?, ?)
+      ON DUPLICATE KEY UPDATE
+        start_time = VALUES(start_time)
+      `,
+      [header_id, item_type, local]
+    );
+
     res.json({
       success: true,
       message: 'Timer started',
       start_time: local
     });
   } catch (err) {
-    console.error('Timer error:', err);
-    res.status(500).json({ error: 'Timer error' });
+    console.error('DB error:', err);
+    res.status(500).json({ error: 'Database error' });
   }
 });
 
 // 📌 Finish timer
-// 📌 Finish timer (no DB update)
 router.post('/finish', authenticateToken, async (req, res) => {
-  const { start_time } = req.body; // <-- we need start_time from client since we won't fetch it from DB
-
+  const { company_id, item_type, month: monthStr, start_time } = req.body;
   try {
-    if (!start_time) {
-      return res.status(400).json({ error: 'Missing start_time' });
+    const [yearStr, monthNumStr] = (monthStr || '').split('-');
+    const year = parseInt(yearStr, 10);
+    const month = parseInt(monthNumStr, 10);
+
+    if (!company_id || !item_type || !year || !month) {
+      return res.status(400).json({ error: 'Missing required fields' });
     }
 
-    // Parse times
-    const startTime = parseMySQLTime(start_time);
-    const endTime = new Date(); // current time
-    
-    const offsetStart = startTime.getTimezoneOffset() * 60000;
-    const localStart = new Date(startTime.getTime() - offsetStart)
-      .toISOString()
-      .slice(11, 19);
+    // Find header
+    const [[header]] = await db.promise().query(
+      `SELECT id FROM registration_headers WHERE company_id = ? AND year = ? AND month = ?`,
+      [company_id, year, month]
+    );
 
-    const offsetEnd = endTime.getTimezoneOffset() * 60000;
-    const localEnd = new Date(endTime.getTime() - offsetEnd)
-      .toISOString()
-      .slice(11, 19);
+    if (!header) {
+      return res.status(404).json({ error: 'Header not found' });
+    }
 
-    // Calculate duration
+    // Update checklist with end_time
+    await db.promise().query(`
+      UPDATE registration_checklists
+      SET end_time = NOW()
+      WHERE header_id = ? AND item_type = ? AND start_time = ?
+    `, [header.id, item_type, start_time]);
+
+    // Get the updated record
+    const [[updated]] = await db.promise().query(
+      `SELECT start_time, end_time
+       FROM registration_checklists
+       WHERE header_id = ? AND item_type = ? AND start_time = ?`,
+      [header.id, item_type, start_time]
+    );
+
+    if (!updated) {
+      return res.status(404).json({ error: 'Checklist not found' });
+    }
+
+    // Calculate time gap
+    const startTime = new Date(updated.start_time);
+    const offset = startTime.getTimezoneOffset() * 60000;
+    const local = new Date(startTime.getTime() - offset).toISOString().slice(0, 19).replace('T', ' ');
+    const endTime = new Date(updated.end_time);
+    const endOffset = endTime.getTimezoneOffset() * 60000;
+    const localEnd = new Date(endTime.getTime() - endOffset).toISOString().slice(0, 19).replace('T', ' ');
     const diffMs = endTime - startTime;
     const diffSec = Math.floor(diffMs / 1000);
     const hours = Math.floor(diffSec / 3600);
@@ -335,16 +423,18 @@ router.post('/finish', authenticateToken, async (req, res) => {
 
     const duration = `${hours}h ${minutes}m ${seconds}s`;
 
-    res.json({
-      success: true,
-      message: 'Timer stopped',
-      start_time: localStart,
-      end_time: localEnd,
-      time_gap: duration
-    });
+    // Update checklist with time_gap
+    await db.promise().query(`
+      UPDATE registration_checklists
+      SET time_gap = '${duration}'
+      WHERE header_id = ? AND item_type = ? AND start_time = ? AND end_time = ?
+    `, [header.id, item_type, start_time, updated.end_time]);
+
+    res.json({ success: true, message: 'Timer stopped', start_time: local,
+        end_time: localEnd, time_gap: duration });
   } catch (err) {
-    console.error('Timer error:', err);
-    res.status(500).json({ error: 'Timer calculation error' });
+    console.error('DB error:', err);
+    res.status(500).json({ error: 'Database error' });
   }
 });
 
@@ -465,6 +555,8 @@ router.get('/item-types/companies', authenticateToken, async (req, res) => {
         cl.invoice_by_user_id,
         cl.prepared_by,
         cl.prepared_by_user_id,
+        cl.reviewed_by,
+        cl.reviewed_by_user_id,
         cl.invoice_fee,
         cl.invoice_service,
         cl.remarks,
@@ -501,5 +593,35 @@ router.get('/item-types/companies', authenticateToken, async (req, res) => {
     res.status(500).json({ error: err.sqlMessage || err.message });
   }
 });
+
+// 📌 GET: Usernames from users table
+router.get('/usernames', authenticateToken, async (req, res) => {
+  try {
+    const [rows] = await db.promise().query(
+      `SELECT id, username FROM users ORDER BY username ASC`
+    );
+
+    res.json(rows); // returns an array of { id, username }
+  } catch (err) {
+    console.error('Error fetching usernames:', err);
+    res.status(500).json({ error: 'Database error', detail: err.message });
+  }
+});
+
+// 📌 GET: Company names from financialsubmission2024
+router.get('/company-names', authenticateToken, async (req, res) => {
+  try {
+    const [rows] = await db.promise().query(
+      `SELECT company_name FROM financialsubmission2024 ORDER BY company_name ASC`
+    );
+
+    res.json(rows); // returns an array of { id, username }
+  } catch (err) {
+    console.error('Error fetching usernames:', err);
+    res.status(500).json({ error: 'Database error', detail: err.message });
+  }
+});
+
+
 
 module.exports = router;
