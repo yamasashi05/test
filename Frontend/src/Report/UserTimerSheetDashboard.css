@@ -1,0 +1,218 @@
+/* src/components/UserTimerSheetDashboard.css */
+/* ===== Light, soft, pastel theme ===== */
+
+/* ---------- Tokens ---------- */
+:root {
+  --utsd-bg: linear-gradient(135deg, #f9fafb 0%, #f3f4f6 50%, #ffffff 100%);
+  --utsd-card-bg: #ffffff;
+  --utsd-card-border: #e5e7eb;
+  --utsd-card-hover: #fafafa;
+  --utsd-text: #0f172a;          /* slate-900 */
+  --utsd-muted: #64748b;         /* slate-500 */
+
+  /* Pastel brand colors */
+  --utsd-primary: #a78bfa;       /* violet-300 */
+  --utsd-primary-2: #93c5fd;     /* blue-300 */
+  --utsd-accent: #86efac;        /* green-300 */
+  --utsd-danger: #fca5a5;        /* red-300 */
+  --utsd-info: #7dd3fc;          /* sky-300 */
+
+  --utsd-shadow: 0 8px 20px rgba(2, 6, 23, 0.06);
+  --utsd-radius: 16px;
+  --utsd-radius-lg: 20px;
+  --utsd-blur: saturate(120%) blur(6px);
+}
+
+/* ---------- Page wrapper ---------- */
+.utsd {
+  color: var(--utsd-text);
+  background: var(--utsd-bg);
+  min-height: 100vh;
+  background-attachment: fixed;
+}
+
+/* ---------- Filters ---------- */
+.utsd-filters {
+  border-radius: var(--utsd-radius-lg);
+  background: var(--utsd-card-bg);
+  border: 1px solid var(--utsd-card-border);
+  box-shadow: var(--utsd-shadow);
+}
+.utsd-label { color: var(--utsd-muted); font-weight: 600; letter-spacing: .2px; }
+.utsd-input {
+  border-radius: 12px;
+  border: 1px solid var(--utsd-card-border);
+  background: #ffffff;
+  color: var(--utsd-text);
+}
+.utsd-input:focus {
+  border-color: var(--utsd-primary);
+  box-shadow: 0 0 0 3px rgba(167,139,250,0.28);
+}
+
+/* ---------- Cards ---------- */
+.utsd-card {
+  border: 1px solid var(--utsd-card-border);
+  background: var(--utsd-card-bg);
+  border-radius: var(--utsd-radius-lg);
+  box-shadow: var(--utsd-shadow);
+  transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+  position: relative;
+  overflow: hidden;
+}
+.utsd-card:hover {
+  transform: translateY(-1px);
+  background: var(--utsd-card-hover);
+  box-shadow: 0 10px 24px rgba(2, 6, 23, 0.08);
+}
+.utsd-card.utsd-clickable { cursor: pointer; }
+.utsd-card.utsd-clickable:active { transform: translateY(0); }
+
+/* ---------- Metrics ---------- */
+.utsd-metric-label {
+  color: var(--utsd-muted);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .6px;
+  font-size: .86rem;
+}
+.utsd-metric-value {
+  font-size: 2.15rem;
+  font-weight: 800;
+  line-height: 1.1;
+  margin-top: .15rem;
+}
+.utsd-metric-value-sm {
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.15;
+  margin-top: .2rem;
+}
+.utsd-metric-sub {
+  color: var(--utsd-muted);
+  font-size: .88rem;
+}
+.utsd-inline { display: flex; align-items: baseline; gap: .35rem; }
+.utsd-metric-chip {
+  display: inline-block;
+  padding: .35rem .6rem;
+  background: linear-gradient(90deg, rgba(147,197,253,.25), rgba(167,139,250,.25));
+  border: 1px solid rgba(167,139,250,.45);
+  border-radius: 999px;
+  font-weight: 700;
+  color: var(--utsd-text);
+}
+
+/* ---------- Buttons ---------- */
+.utsd-btn-primary {
+  background: linear-gradient(90deg, var(--utsd-primary), var(--utsd-primary-2));
+  border: none;
+  border-radius: 12px;
+  font-weight: 700;
+  letter-spacing: .2px;
+  transition: filter .2s ease, transform .2s ease;
+  color: #0b1020;
+}
+.utsd-btn-primary:hover { filter: brightness(1.05); transform: translateY(-1px); }
+.utsd-btn-outline {
+  border-radius: 12px;
+  border: 1px solid var(--utsd-primary);
+  color: #4338ca; /* violet-700 for readable outline text */
+  background: #ffffff;
+  font-weight: 700;
+}
+.utsd-btn-outline:hover { background: rgba(167,139,250,.12); }
+
+/* ---------- Progress ---------- */
+.utsd-progress {
+  height: 10px;
+  background: #eef2f7;
+  border-radius: 999px;
+  margin-top: .6rem;
+}
+.utsd-progress-bar {
+  background: linear-gradient(90deg, var(--utsd-accent), var(--utsd-primary));
+  border-radius: 999px;
+}
+
+/* ---------- Table ---------- */
+.utsd-table-wrap { border-radius: 12px; overflow: auto; border: 1px solid #eef2f7; }
+.utsd-table thead th {
+  color: var(--utsd-muted);
+  text-transform: uppercase;
+  font-size: .75rem;
+  letter-spacing: .6px;
+  border-bottom-color: #eaeef4;
+  background: #fafafa;
+}
+.utsd-table tbody td { border-top-color: #f1f5f9; }
+.utsd-table tbody tr:hover { background: #f8fafc; }
+
+/* ---------- Badges ---------- */
+.utsd-badge-info {
+  background: rgba(125,211,252,.25);
+  color: #0c4a6e;
+  border: 1px solid rgba(125,211,252,.6);
+}
+
+/* ---------- Alerts ---------- */
+.utsd-alert {
+  border-radius: 12px;
+  border: 1px solid #fecaca;
+  background: #fff1f2;
+  color: #7f1d1d;
+}
+
+/* ---------- Skeleton (soft grey) ---------- */
+.utsd-skeleton .utsd-skel-line {
+  height: 14px;
+  background: linear-gradient(90deg, #f1f5f9, #e5e7eb, #f1f5f9);
+  border-radius: 8px;
+  margin-bottom: 10px;
+  animation: utsd-shimmer 1.6s infinite;
+}
+.utsd-skeleton .utsd-skel-table,
+.utsd-skeleton .utsd-skel-bar {
+  height: 120px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #f3f4f6, #e5e7eb, #f3f4f6);
+  animation: utsd-shimmer 1.6s infinite;
+}
+@keyframes utsd-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* ---------- Modals polish (light) ---------- */
+.modal .modal-content {
+  border-radius: var(--utsd-radius-lg);
+  border: 1px solid var(--utsd-card-border);
+  background: #ffffff;
+  color: var(--utsd-text);
+  box-shadow: var(--utsd-shadow);
+}
+.modal .modal-header {
+  border-bottom: 1px solid #eef2f7;
+  background: linear-gradient(90deg, rgba(167,139,250,.18), rgba(147,197,253,.15));
+}
+.modal .modal-footer { border-top: 1px solid #eef2f7; }
+
+/* ---------- Charts wrapper (subtle) ---------- */
+.card .recharts-wrapper,
+.card canvas {
+  filter: drop-shadow(0 6px 12px rgba(2,6,23,.06));
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 992px) {
+  .utsd-metric-value { font-size: 1.85rem; }
+  .utsd-metric-value-sm { font-size: 1.3rem; }
+  .utsd-filters.sticky-top { position: relative !important; }
+}
+
+/* ---------- Print ---------- */
+@media print {
+  .utsd { background: white !important; color: black !important; }
+  .utsd-card, .modal .modal-content { box-shadow: none !important; }
+  .utsd-filters, .utsd-btn-primary, .utsd-btn-outline { display: none !important; }
+}

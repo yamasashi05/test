@@ -1,3 +1,7 @@
+// index.js
+// -------------------------------
+// Bootstrapped Express + Socket.IO (JWT aware) with clean route ordering
+// -------------------------------
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -11,40 +15,103 @@ const fs = require('fs');
 dotenv.config();
 
 const app = express();
-const server = http.createServer(app); // ✅ เปลี่ยนจาก app.listen → server.listen
-// ... (code เดิม)
+const server = http.createServer(app);
+
+// -------------------------------
+// Socket.IO (JWT-aware)
+// -------------------------------
+const allowOrigins = (process.env.FRONTEND_ORIGIN || '')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
+
 const io = new Server(server, {
-  cors: { origin: '*', methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'] }
+  cors: {
+    origin: allowOrigins.length ? allowOrigins : '*',
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
+    credentials: true,
+  },
 });
 app.set('io', io);
 
-// === ให้ Socket.io Join Room ตามทีม ===
+// Auth for Socket: expect token from `socket.handshake.auth.token` or `Authorization: Bearer`
+io.use((socket, next) => {
+  try {
+    const authHeader = socket.handshake.headers?.authorization || '';
+    const token = socket.handshake.auth?.token || (authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null);
+    if (!token) return next(new Error('unauthorized'));
+    socket.user = jwt.verify(token, process.env.JWT_SECRET);
+    return next();
+  } catch (err) {
+    return next(new Error('unauthorized'));
+  }
+});
+
+// Single connection block for ALL socket events
 io.on('connection', (socket) => {
-  socket.on('join-team', (teamId) => {
-    if (teamId) socket.join(`team:${teamId}`);
+  // auto-join personal room
+  if (socket.user?.username) {
+    socket.join(`user:${socket.user.username}`);
+  }
+
+  // team rooms (ควรตรวจสิทธิ์จาก DB จริงก่อน join)
+  socket.on('join-team', async (teamId) => {
+    if (!teamId) return;
+    // TODO: ตรวจสอบว่าผู้ใช้เป็นสมาชิกทีมนี้จริง
+    const ok = true;
+    if (ok) socket.join(`team:${teamId}`);
   });
+
   socket.on('leave-team', (teamId) => {
     if (teamId) socket.leave(`team:${teamId}`);
   });
-  // ถ้ามี reason เฉพาะ log เพิ่มได้
+
+  // broadcast checklistUpdated (คงของเดิม)
+  socket.on('checklistUpdated', (data) => {
+    socket.broadcast.emit('checklistUpdated', data);
+  });
+
+  socket.on('disconnect', () => {
+    // console.log('Socket disconnected:', socket.id);
+  });
 });
 
-
-// Middlewares
-app.use(cors());
+// -------------------------------
+// Core middlewares (ก่อน routes)
+// -------------------------------
+app.use(cors({
+  origin: allowOrigins.length ? allowOrigins : '*',
+  credentials: true,
+}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
+// -------------------------------
+// Logging (ไว้ต้น ๆ จะได้ log ครบ)
+// -------------------------------
+morgan.token('thaidate', () => new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }));
+morgan.token('user', (req) => req.user?.username || 'anonymous');
+morgan.token('role', (req) => req.user?.role || 'guest');
+const format = ':thaidate :remote-addr - :user [:role] ":method :url" :status :response-time ms';
 
-const internshipApplicants = require('./routes/internshipApplicants');
+const logFile = path.join(__dirname, 'logs.txt');
+const accessLogStream = fs.createWriteStream(logFile, { flags: 'a' });
+app.use(morgan(format, {
+  stream: {
+    write: (message) => {
+      process.stdout.write(message);
+      accessLogStream.write(message);
+    },
+  },
+}));
 
-app.use('/api/internship-applicants', internshipApplicants);
-// JWT middleware
-// JWT Middleware (ก่อน route ทุกอัน)
+// -------------------------------
+// JWT parse (ให้ทุก request มี req.user)
+// -------------------------------
 app.use((req, res, next) => {
-  const authHeader = req.headers['authorization'];
-  if (authHeader?.startsWith('Bearer ')) {
+  const authHeader = req.headers['authorization'] || '';
+  if (authHeader.startsWith('Bearer ')) {
     try {
       const token = authHeader.split(' ')[1];
       req.user = jwt.verify(token, process.env.JWT_SECRET);
@@ -57,50 +124,10 @@ app.use((req, res, next) => {
   next();
 });
 
-// ✅ Route ที่ไม่ต้องล็อกอิน เช่น login/register
-app.use('/api/auth', require('./auth'));
-
-// 🔒 Middleware: Block guest ยกเว้น login/register
-app.use((req, res, next) => {
-  const allowedRoles = ['admin', 'head', 'member'];
-
-  // อนุญาตเฉพาะ login/register ไม่ต้องตรวจ role
-  if (req.path.startsWith('/api/auth/login') || req.path.startsWith('/api/auth/register')) {
-    return next();
-  }
-
-  // ถ้า role ไม่ถูกต้อง → Block
-  if (!req.user || !allowedRoles.includes(req.user.role)) {
-    return res.status(403).json({ error: 'Access denied: unauthorized' });
-  }
-
-  next();
-});
-
-
-
-morgan.token('thaidate', () => {
-  return new Date().toLocaleString('th-TH', {
-    timeZone: 'Asia/Bangkok'
-  });
-});
-const accessLogStream = fs.createWriteStream(path.join(__dirname, 'logs.txt'), { flags: 'a' });
-
-// Logging
-morgan.token('user', (req) => req.user?.username || 'anonymous');
-morgan.token('role', (req) => req.user?.role || 'guest');
-const format = ':thaidate :remote-addr - :user [:role] ":method :url" :status :response-time ms';
-
-// 🔁 เขียน log ทั้งลงไฟล์และ console พร้อมกัน
-app.use(morgan(format, {
-  stream: {
-    write: (message) => {
-      process.stdout.write(message); // เขียนลง console
-      accessLogStream.write(message); // เขียนลงไฟล์ logs.txt
-    }
-  }
-}));
-// Routes
+// -------------------------------
+// Route modules (requires)
+// -------------------------------
+const internshipApplicants = require('./routes/internshipApplicants');
 const ocrRoutes = require('./routes/ocrRoutes');
 const financialRoutes = require('./routes/financialRoutes');
 const mergeRoutes = require('./routes/mergeRoutes');
@@ -119,14 +146,14 @@ const messageslineRoutes = require('./routes/mesagesline');
 const pushRoutes = require('./routes/pushMessage');
 const markReadRoute = require('./routes/markRead');
 const linkuser = require('./routes/linkuser');
-const ocrKbankRoute = require('./routes/ocrKbank_statements_geminiai'); // ✅ ใช้ไฟล์นี้แทน ocrKbank_statements.js
-const ocrBBLBankRoute = require('./routes/ocrBBLbank_statements_geminiai'); // ✅ ใช้ไฟล์นี้แทน ocrBBLbank_statements.js
+const ocrKbankRoute = require('./routes/ocrKbank_statements_geminiai');
+const ocrBBLBankRoute = require('./routes/ocrBBLbank_statements_geminiai');
 const ocrUOBbankRoute = require('./routes/ocrUOBbank_statements_geminiai');
-const ocrKrungsriBankRoute = require('./routes/ocrKrungsribank_statements_geminiai'); // ✅ ใช้ไฟล์นี้แทน ocrKrungsribank_statements.js
-const companiesRoutes = require('./routes/companies');       // ✅ ต้องมีไฟล์นี้ด้วย
+const ocrKrungsriBankRoute = require('./routes/ocrKrungsribank_statements_geminiai');
+const companiesRoutes = require('./routes/companies');
 const exportCustomRent = require('./routes/exportCustomRent');
-const templateExport = require('./routes/templateExport')
-const tasksRouter = require('./routes/tasks')
+const templateExport = require('./routes/templateExport');
+const tasksRouter = require('./routes/tasks');
 const companyTasks = require('./routes/companyTasks');
 const notesRoute = require('./routes/notes');
 const monthlyTaxChecklists = require('./routes/monthlyTaxChecklists');
@@ -150,85 +177,229 @@ const chartOfAccountsSub = require('./routes/chartOfAccountsSub');
 const customersRoutes = require('./routes/customers');
 const dashboardsme = require('./routes/dashboardsme');
 const timesheetRoutes = require('./routes/timesheet');
+const assignmentsRoutes = require('./routes/assignments');
+const tsAdminRoutes = require('./routes/timesheet_admin');
+const usersDashboardRoutes = require('./routes/usersdashboard');
+const teamsRoutes = require('./routes/teams');
+const teamUsersRoutes = require('./routes/team_users');
+const creditNotesRoutes = require('./routes/creditnotes');
+const quotationItemsRoutes = require('./routes/quotation_items');
+const salesTasksRoutes = require('./routes/salesTasks');
+const smeCompanyRoutes = require('./routes/sme_company');
 
-app.use('/api/assign', require('./routes/assignments'));
-app.use('/api/ts/admin', require('./routes/timesheet_admin'));
+// -------------------------------
+// Public routes (ไม่ตรวจ role)
+// -------------------------------
+app.use('/api/auth', authRoutes);
+app.use('/api/internship-applicants', internshipApplicants);
+app.use('/api/webhook', lineWebhook); // LINE webhook มักต้องเป็น public
+
+// -------------------------------
+// Gate: Protected routes (ตรวจ role หลังจากนี้)
+// -------------------------------
+app.use((req, res, next) => {
+  // ให้ตรงกับฝั่ง FE: มี manager/employee ด้วย
+  const allowedRoles = ['admin', 'manager', 'head', 'member', 'employee'];
+
+  // อนุญาต path ที่เป็น public
+  const p = req.path || '';
+  if (
+    p.startsWith('/api/auth/login') ||
+    p.startsWith('/api/auth/register') ||
+    p.startsWith('/api/internship-applicants') ||
+    p.startsWith('/api/webhook')
+  ) {
+    return next();
+  }
+
+  if (!req.user || !allowedRoles.includes(req.user.role)) {
+    return res.status(403).json({ error: 'Access denied: unauthorized' });
+  }
+  next();
+});
+
+// -------------------------------
+// Protected routes (ทั้งหมดวางหลัง Gate)
+// -------------------------------
+
+// Timesheet + Assignments
+app.use('/api/assign', assignmentsRoutes);
+app.use('/api/ts/admin', tsAdminRoutes);
 app.use('/api', timesheetRoutes);
+app.use('/api/ts/user-dashboard', require('./routes/ts_user_dashboard'));
+
+// SME dashboards & masters
 app.use('/api/dashboardsme', dashboardsme);
 app.use('/api/customers', customersRoutes);
 app.use('/api/chart-of-accounts-sub', chartOfAccountsSub);
-app.use('/api/credit-notes', require('./routes/creditnotes'));
+app.use('/api/chart-of-accounts', chartOfAccountsRoute);
+
+// Accounting docs
+app.use('/api/credit-notes', creditNotesRoutes);
 app.use('/api/receipts', receiptRoutes);
 app.use('/api/invoices', invoiceRoutes);
-app.use('/api', require('./routes/quotation_items'));
 app.use('/api/quotations', quotationsRoute);
+app.use('/api', quotationItemsRoutes); // ระวัง path ย่อยซ้อนกับ '/api' อื่น ๆ
+
+// Profiles / Teams / Users
 app.use('/api/profile', profileRoutes);
 app.use('/api/tasksme', taskRoutes);
-app.use('/api/team-users', require('./routes/team_users'));
-app.use('/api/sme_company', smeCompanyDetail);
-app.use('/api/logs', logsRoute);
+app.use('/api/team-users', teamUsersRoutes);
+app.use('/api/teams', teamsRoutes);
+app.use('/api/usersdashboard', usersDashboardRoutes);
+app.use('/api/users', userRoutes);
 app.use('/api/me', meRoute);
-app.use('/api/chart-of-accounts', chartOfAccountsRoute);
-app.use('/api/sme_company', require('./routes/sme_company'));
-app.use('/api/usersdashboard', require('./routes/usersdashboard'));
-app.use('/api/teams', require('./routes/teams'));
-app.use('/api/payment-receipts', paymentReceiptsRoute);
+app.use('/api/logs', logsRoute);
+
+// Company & Tasks
+app.use('/api/company-tasks', companyTasks);
+app.use('/api/tasks', tasksRouter);
+app.use('/api/companies', companiesRoutes);
+app.use('/api/sme_company', smeCompanyDetail);
+app.use('/api/sme_company', smeCompanyRoutes); // NOTE: base ซ้ำกับ sme_company_detail ให้แน่ใจว่า path ย่อยไม่ชนกัน
+
+// Notes / Checklists / Editor
+app.use('/api/notes', notesRoute);
+app.use('/api/excel-editor', excelEditorRoutes);
+app.use('/api/monthly-tax-checklists', monthlyTaxChecklists);
+
+// Reconcile / Payment
 app.use('/api/reconcilepayment', reconcileUobRoute);
 app.use('/api/reconcilepayment', matchInvoiceRoute);
 app.use('/api/reconcilepayment', paymentRoute);
 app.use('/api/reconcile', reconcileRoute);
+app.use('/api/payment-receipts', paymentReceiptsRoute);
+
+// Ledger / Financials / Merge / Compare
 app.use('/api', ledgerProcessRoute);
-app.use('/api/excel-editor', excelEditorRoutes);
-app.use('/api/monthly-tax-checklists', monthlyTaxChecklists);
-app.use('/api/notes', notesRoute);
-app.use('/api/company-tasks', companyTasks);
-app.use('/api/tasks', tasksRouter);
-app.use('/api/template', templateExport);
-app.use('/api/export', exportCustomRent);
-app.use('/api/companies', companiesRoutes);
+app.use('/api/financials', financialRoutes);
+app.use('/api/merge', mergeRoutes);
+app.use('/api/compare', compareRoute);
+
+// OCR & Exports
 app.use('/api/ocrKbank', ocrKbankRoute);
 app.use('/api/ocrBBLbank', ocrBBLBankRoute);
 app.use('/api/ocrUOBbank', ocrUOBbankRoute);
-app.use('/api/ocrKrungsribank', ocrKrungsriBankRoute); // ✅ ใช้ไฟล์นี้แทน ocrKrungsribank_statements.js
-app.use('/api/linkuser', linkuser)
+app.use('/api/ocrKrungsribank', ocrKrungsriBankRoute);
+app.use('/api/ocrcredit', ocrcredit);
+app.use('/api/ocr-documents', ocrDocumentsRouter);
+app.use('/api/ocrtaxcert', ocrtaxcertExportRoute); // export /:id/export
+app.use('/api/ocrtaxcert', ocrtaxcertRoute);
+app.use('/api/ocrexports', ocrexports);
+app.use('/api/ocr-results', ocrRoutes);
+
+// LINE (ต้อง auth หลังจากนี้ ยกเว้น webhook)
 app.use('/api/line-messages', markReadRoute);
 app.use('/api/line/push', pushRoutes);
 app.use('/api/line-users', userlineRoutes);
 app.use('/api/line-messages', messageslineRoutes);
 app.use('/api/line-messages', lineMessages);
-app.use('/api/webhook', lineWebhook);
-app.use('/api/ocrcredit', ocrcredit);
-app.use('/api/users', userRoutes);
-app.use('/api/ocrtaxcert', ocrtaxcertExportRoute); // ✅ export /:id/export
-app.use('/api/ocrtaxcert', ocrtaxcertRoute);
-app.use('/api/ocrexports', ocrexports);
-app.use('/api/ocr-documents', ocrDocumentsRouter);
-app.use('/api/ocr-results', ocrRoutes);
-app.use('/api/financials', financialRoutes);
-app.use('/api/merge', mergeRoutes);
-app.use('/api/auth', authRoutes);
-app.use('/api/compare', compareRoute);
-app.use('/api/template', ocrexports);
-app.use('/api/sales-tasks', require('./routes/salesTasks'));
 
-// app.use('/downloads', express.static(path.join(__dirname, 'downloads')));
+// Template / Export
+app.use('/api/template', templateExport);
+app.use('/api/export', exportCustomRent);
+app.use('/api/sales-tasks', salesTasksRoutes);
+
+// Linkuser
+app.use('/api/linkuser', linkuser);
+
+// -------------------------------
+// Reminder Cron
+// -------------------------------
 const { startReminderCron } = require('./routes/reminderScheduler');
 startReminderCron();
 
-io.on('connection', (socket) => {
-  socket.on('checklistUpdated', (data) => {
-    socket.broadcast.emit('checklistUpdated', data);
-  });
-
-  socket.on('disconnect', () => {
-    // console.log('❌ Client disconnected:', socket.id);
-  });
-});
-app.use((req, res, next) => {
+// -------------------------------
+// 404 handler (หลัง mounts)
+// -------------------------------
+app.use((req, res) => {
   res.status(404).json({ error: 'Not Found' });
 });
-// ✅ ใช้ server.listen แทน app.listen
+
+// -------------------------------
+// Start server
+// -------------------------------
+
 const PORT = process.env.PORT || 3000;
+// === Fancy Startup Banner (no deps) ===
+const os = require('os');
+
+const clr = {
+  reset: '\x1b[0m',
+  bold : '\x1b[1m',
+  dim  : '\x1b[2m',
+  fg: {
+    blue  : '\x1b[34m',
+    cyan  : '\x1b[36m',
+    green : '\x1b[32m',
+    magenta: '\x1b[35m',
+    yellow: '\x1b[33m',
+    red   : '\x1b[31m',
+    gray  : '\x1b[90m',
+    white : '\x1b[37m',
+  },
+  bg: {
+    blue: '\x1b[44m',
+    magenta: '\x1b[45m',
+  }
+};
+
+function getLocalIPv4() {
+  const nets = os.networkInterfaces();
+  const addrs = [];
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal) addrs.push(net.address);
+    }
+  }
+  return addrs;
+}
+
+function thaiNow() {
+  return new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
+}
+
+function pad(str, len) {
+  const s = String(str);
+  const n = Math.max(0, len - s.length);
+  return s + ' '.repeat(n);
+}
+
+function printBanner({ port, allowOrigins, hasSocket = true }) {
+  const cols = Math.max(80, process.stdout.columns || 80);
+  const w = Math.min(cols, 100);
+  const line = '─'.repeat(w - 2);
+  const title = `${clr.bg.magenta}${clr.bold}  API SERVER  ${clr.reset}`;
+  const name = process.env.npm_package_name || 'app';
+  const ver  = process.env.npm_package_version ? `v${process.env.npm_package_version}` : '';
+  const node = process.version;
+  const mode = process.env.NODE_ENV || 'development';
+  const origins = (allowOrigins && allowOrigins.length) ? allowOrigins.join(', ') : '*';
+  const ips = getLocalIPv4();
+
+  const row = (left, right='') => {
+    const text = `${left}${right ? '  ' + right : ''}`;
+    const content = pad(text, w - 4);
+    console.log(`┇ ${content} ┇`);
+  };
+
+  console.log(`${clr.fg.magenta}┏${line}┓${clr.reset}`);
+  row(`${title}  ${clr.bold}${name}${ver ? ' ' + ver : ''}${clr.reset}`);
+  row(`${clr.fg.cyan}Node${clr.reset}: ${node}   ${clr.fg.cyan}Mode${clr.reset}: ${mode}`);
+  row(`${clr.fg.cyan}Time${clr.reset}: ${thaiNow()}`);
+  row(`${clr.fg.cyan}CORS${clr.reset}: ${origins}`);
+  row(`${clr.fg.cyan}Socket.IO${clr.reset}: ${hasSocket ? clr.fg.green+'enabled (JWT-aware)'+clr.reset : 'disabled'}`);
+  console.log(`┣${'━'.repeat(w - 2)}┫`);
+
+  // URLs
+  row(`${clr.fg.green}Local${clr.reset}:   http://localhost:${port}`);
+  ips.forEach((ip, i) => row(`${i === 0 ? clr.fg.green+'Network'+clr.reset+':' : '         '} http://${ip}:${port}`));
+
+  console.log(`┣${'━'.repeat(w - 2)}┫`);
+  row(`${clr.fg.gray}PID${clr.reset}: ${process.pid}   ${clr.fg.gray}Workdir${clr.reset}: ${process.cwd()}`);
+  console.log(`${clr.fg.magenta}┗${line}┛${clr.reset}`);
+}
+
 server.listen(PORT, () => {
-  console.log(`🚀 Server is running on http://localhost:${PORT}`);
+  printBanner({ port: PORT, allowOrigins, hasSocket: true });
 });
