@@ -14,7 +14,8 @@ import {
   BsMoonStars,
   BsList,
   BsFileText,
-  BsBarChart
+  BsBarChart,
+  BsSend
 } from "react-icons/bs";
 import "./Sidebar.css";
 
@@ -80,6 +81,7 @@ export default function Sidebar() {
       { icon: <BsBarChart />, label: "Report-Dashboard", path: "/timesheet-dashboard" },
       { icon: <BsFileText />, label: "Report", path: "/my-timesheet" },
       { icon: <BsClipboardData />, label: "Finance", path: "/teams/dashboardt" },
+      { icon: <BsSend />, label: "LINE Group Sender", path: "/line-group" },
       { icon: <BsBoxArrowRight />, label: "ออกจากระบบ", onClick: handleLogout },
     ],
     [darkMode]
