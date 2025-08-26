@@ -6,6 +6,7 @@ import Swal from 'sweetalert2';
 import Sidebar from '../Components/Sidebar';
 import TeamTask from './TeamTask';
 import 'bootstrap/dist/css/bootstrap.min.css';
+import "./TeamDashboard.css";
 
 function TeamDashboard() {
   const [teams, setTeams] = useState([]);
