@@ -5,22 +5,45 @@ import {
 } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import axios from 'axios';
+import Select from 'react-select';
 
-function ReceiptForm({ invoiceId, onSuccess, onClose }) {
+function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, teamId }) {
+    const [invoiceId, setInvoiceId] = useState(propInvoiceId);
+    const [allInvoices, setAllInvoices] = useState([]);
     const [invoice, setInvoice] = useState(null);
     const [receipts, setReceipts] = useState([]);
     const [activeReceiptIndex, setActiveReceiptIndex] = useState(0);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const current = receipts[activeReceiptIndex];
-
     const token = localStorage.getItem('token');
+
+    useEffect(() => {
+        if (!propInvoiceId && companyId && teamId) {
+            const fetchInvoices = async () => {
+                try {
+                    const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations`, {
+                        params: { company_id: companyId, team_id: teamId, is_invoice: 1 },
+                        headers: { Authorization: `Bearer ${token}` }
+                    });
+                    setAllInvoices(res.data?.data || []);
+                } catch (err) {
+                    console.error("Failed to fetch invoices", err);
+                }
+            };
+            fetchInvoices();
+        }
+    }, [propInvoiceId, companyId, teamId, token]);
+    
+    useEffect(() => {
+        setInvoiceId(propInvoiceId);
+    }, [propInvoiceId]);
+
     const paidForCurrentType = receipts
-        .filter(r => r.receipt_type === current.receipt_type)
+        .filter(r => r.receipt_type === current?.receipt_type)
         .reduce((sum, r) => sum + parseFloat(r.amount || 0), 0);
     const remainingForCurrentType = (parseFloat(invoice?.total || 0) - paidForCurrentType).toFixed(2);
 
-    // -- New: สำหรับเลือกประเภทที่จะสร้าง
     const [receiptTypesToCreate, setReceiptTypesToCreate] = useState(['RE']);
     const RECEIPT_TYPE_OPTIONS = [
         { value: 'RE', label: 'RE - ใบเสร็จรับเงิน' },
@@ -114,7 +137,6 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
         }
     };
 
-    // 👇 main logic: สร้างหลายประเภทในครั้งเดียว
     const handleSubmit = async (e) => {
         e.preventDefault();
         const re = receipts[activeReceiptIndex];
@@ -130,7 +152,6 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
         try {
             const createResults = [];
             for (const type of receiptTypesToCreate) {
-                // ถ้ามีใบนี้ใน db แล้ว (เช่นมี id + ประเภทนั้นอยู่) ข้าม ไม่ต้อง post ซ้ำ
                 if (receipts.some(r => r.receipt_type === type && r.id)) continue;
 
                 const formData = new FormData();
@@ -149,7 +170,6 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
                 });
                 createResults.push(res.data);
             }
-            // โหลดใบเสร็จล่าสุดหลังสร้าง
             const newRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/receipts/invoice/${invoiceId}`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
@@ -169,6 +189,22 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
         setLoading(false);
     };
 
+    if (!invoiceId && !propInvoiceId) {
+        return (
+            <Card className="p-4 shadow-sm border-0 rounded-4">
+                <Card.Body>
+                    <Card.Title>เลือกใบแจ้งหนี้</Card.Title>
+                    <p>กรุณาเลือกใบแจ้งหนี้เพื่อสร้างใบเสร็จ</p>
+                    <Select
+                        options={allInvoices.map(iv => ({ value: iv.id, label: `${iv.invoice_ref} - ${iv.customer_name}` }))}
+                        onChange={option => setInvoiceId(option ? option.value : null)}
+                        placeholder="ค้นหาใบแจ้งหนี้..."
+                        isClearable
+                    />
+                </Card.Body>
+            </Card>
+        );
+    }
 
     if (loading) {
         return (
@@ -293,7 +329,6 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
                         </Col>
                     </Row>
 
-                    {/* ✅ ส่วนเลือกประเภทใบเสร็จ */}
                     <Form.Group className="mb-3">
                         <Form.Label><b>เลือกประเภทใบเสร็จที่ต้องการสร้าง</b></Form.Label>
                         <div className="d-flex gap-3 flex-wrap">
@@ -311,7 +346,6 @@ function ReceiptForm({ invoiceId, onSuccess, onClose }) {
                                             setReceiptTypesToCreate(prev => prev.filter(v => v !== rt.value));
                                         }
                                     }}
-                                    // disable ถ้าสร้างใบเสร็จประเภทนี้ไปแล้ว (มี id แล้ว)
                                     disabled={receipts.some(r => r.receipt_type === rt.value && r.id)}
                                 />
                             ))}

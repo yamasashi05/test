@@ -39,7 +39,7 @@ import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDash
 // Sales Pages
 import QuotationPage from './pages/sales/QuotationPage';
 import InvoicePage from './pages/sales/InvoicePage';
-import ReceiptPage from './pages/sales/RecieptPage';
+import ReceiptPage from './pages/sales/ReceiptPage';
 import CreditNotePage from './pages/sales/CreditNotePage';
 import QuotationPaperPage from './pages/sales/QuotationPaperPage';
 import InvoicePaperPage from './pages/sales/InvoicePaperPage';
