@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { Modal, Button, Row, Col } from "react-bootstrap";
+import { Modal, Button, Row, Col } from "react-bootstrap";  
 import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
 import {
@@ -16,7 +16,8 @@ import {
   BsFileText,
   BsBarChart,
   BsGlobe,
-  BsMicrosoftTeams
+  BsMicrosoftTeams,
+  BsLine
 } from "react-icons/bs";
 import { FaWpforms } from "react-icons/fa";
 import { IoTime } from "react-icons/io5";
@@ -52,6 +53,7 @@ const lang = {
       { icon: <RiTeamFill/>, label: "แดชบอร์ด SME", path: "/dashboardsme" },
       { icon: <BsFileEarmarkBarGraph />, label: "การเงิน", path: "/6/sme-dashboard" },
       { icon: <BsBoxArrowRight />, label: "ออกจากระบบ" },
+      { icon: <BsLine />, label: "ไลน์", path: "/linegroup" }
     ]
   },
   en: {
@@ -77,6 +79,7 @@ const lang = {
       { icon: <MdDashboardCustomize/>, label: "Team Dashboard", path: "/teams/dashboardt" },
       { icon: <RiTeamFill/>, label: "Dashboard SME", path: "/dashboardsme" },
       { icon: <BsFileEarmarkBarGraph/>, label: "Finance", path: "/6/sme-dashboard" },
+      { icon: <BsLine />, label: "Line", path: "/linegroup" },
       { icon: <BsBoxArrowRight />, label: "Log out" },
     ]
   }

@@ -114,8 +114,9 @@ function App() {
         <Route path="/invoice/:id/print" element={<InvoicePaperPage />} />
         <Route path="/receipt/:id/print" element={<ReceiptPaperPage />} />
         <Route path="/credit-note/:id/print" element={<CreditNotePaperPage />} />
-        
 
+        {/* {LineGroup} */}
+        <Route path="/linegroup" element={token ? <LineGroup /> : <Navigate to="/login" />} />
         {/*
         <Route path="/:id/sales/invoices" element={token ? <InvoicePage /> : <Navigate to="/login" />} />
         <Route path="/:id/sales/receipts" element={token ? <ReceiptPage /> : <Navigate to="/login" />} />
