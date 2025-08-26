@@ -191646,3 +191646,4 @@
 26/8/2568 11:51:03 ::ffff:192.168.0.130 - admin2 [admin] "GET /api/registration-checklists?month=2025-08" 304 11.219 ms
 26/8/2568 11:51:03 ::ffff:192.168.0.130 - admin2 [admin] "GET /api/registration-checklists/item-types?month=2025-08" 304 9.562 ms
 26/8/2568 11:51:03 ::ffff:192.168.0.130 - admin2 [admin] "GET /api/registration-checklists/item-types/companies?item_type=DBD&month=2025-08" 304 4.485 ms
+26/8/2568 17:11:08 ::ffff:192.168.0.130 - admin2 [admin] "GET /api/registration-checklists/summary?company_id=22&item_type=RD&month=2025-08" 304 14.692 ms
