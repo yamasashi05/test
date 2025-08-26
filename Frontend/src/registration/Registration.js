@@ -44,6 +44,22 @@ export default function Registration() {
   const [selectedItemType, setSelectedItemType] = useState(null);
   const token = localStorage.getItem('token');
 
+  const [usernames, setUsernames] = useState([]);
+
+  useEffect(() => {
+    const fetchUsernames = async () => {
+      try {
+        const response = await axios.get('/api/registration-checklists/usernames', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setUsernames(response.data || []);
+      } catch (err) {
+        showToast({ icon: 'error', title: 'Error fetching usernames.' });
+      }
+    };
+    fetchUsernames();
+  }, [token]);
+
   const showToast = ({ icon = 'info', title = 'Notification', html = '', timer = 5000 }) => {
     MySwal.fire({
       toast: true,
@@ -618,56 +634,108 @@ const handleSelectItem = async (item) => {
               {activeCompany && selectedItemType ? (
                 registrationItems
                   .filter(item => item.type === selectedItemType)
-                  .map(item => (
+                  .map(item => {
+                    const key = `${activeCompany.id}_${item.type}`;
+                    const formData = editingForm[key] || {};
+                    const isAllFilled = formData.invoice_by && formData.prepared_by && formData.reviewed_by && formData.invoice_fee !== '' && formData.invoice_service;
+                    const isSaved = formData === (formData[key] || {}); // Placeholder; enhance with save status
+
+                    return (
+                      <Button
+                        key={item.type}
+                        variant={
+                          isAllFilled && isSaved ? 'success' : // Green for completed and saved
+                          selectedItem?.type === item.type ? 'warning' : // Yellow for selected item
+                          'outline-secondary' // White/not started
+                        }
+                        onClick={() => handleSelectItem(item)}
+                      >
+                        {item.name}
+                      </Button>
+                    );
+                  })
+              ) : (
+                registrationItems.map(item => {
+                  const key = `${activeCompany.id}_${item.type}`;
+                  const formData = editingForm[key] || {};
+                  const isAllFilled = formData.invoice_by && formData.prepared_by && formData.reviewed_by && formData.invoice_fee !== '' && formData.invoice_service;
+                  const isSaved = formData === (formData[key] || {}); 
+
+                  return (
                     <Button
                       key={item.type}
-                      variant={selectedItem?.type === item.type ? 'primary' : 'outline-secondary'}
+                      variant={
+                        isAllFilled && isSaved ? 'success' : 
+                        selectedItem?.type === item.type ? 'warning' : 
+                        'outline-secondary' 
+                      }
                       onClick={() => handleSelectItem(item)}
                     >
                       {item.name}
                     </Button>
-                  ))
-              ) : (
-                registrationItems.map(item => (
-                  <Button
-                    key={item.type}
-                    variant={selectedItem?.type === item.type ? 'primary' : 'outline-secondary'}
-                    onClick={() => handleSelectItem(item)}
-                  >
-                    {item.name}
-                  </Button>
-                ))
+                  );
+                })
               )}
             </div>
 
             {selectedItem && (
-              <div className="border rounded p-3">
-                <Card>
-                  <Card.Header style={{ backgroundColor: '#a5d8ff' }}>
+            <div className="border rounded p-3">
+              <Card>
+                <Card.Header style={{ backgroundColor: '#a5d8ff' }}>
+                  <Row>
+                    <Col>
+                      <strong>Item Name</strong>
+                      <div>{selectedItem.name}</div>
+                    </Col>
+                    <Col>
+                      <Form.Label>Invoice by</Form.Label>
+                      <Form.Select
+                        value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.invoice_by || ''}
+                        onChange={e => handleEditInputChange(selectedItem.type, 'invoice_by', e.target.value)}
+                      >
+                        <option value="">Select Username</option>
+                        {usernames.map(user => (
+                          <option key={user.id || user.username} value={user.username || user.name || user}>
+                            {user.username || user.name || user.toString()}
+                          </option>
+                        ))}
+                      </Form.Select>
+                    </Col>
+                  </Row>
+                </Card.Header>
+                <Card.Body>
+                  <Form.Group className="mb-3">
                     <Row>
-                      <Col>
-                        <strong>Item Name</strong>
-                        <div>{selectedItem.name}</div>
+                      <Col md={6}>
+                        <Form.Label>Prepared by</Form.Label>
+                        <Form.Select
+                          value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.prepared_by || ''}
+                          onChange={e => handleEditInputChange(selectedItem.type, 'prepared_by', e.target.value)}
+                        >
+                          <option value="">Select Username</option>
+                          {usernames.map(user => (
+                            <option key={user.id || user.username} value={user.username || user.name || user}>
+                              {user.username || user.name || user.toString()}
+                            </option>
+                          ))}
+                        </Form.Select>
                       </Col>
-                      <Col>
-                        <Form.Label>Invoice by</Form.Label>
-                        <Form.Control
-                          type="text"
-                          value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.invoice_by || ''}
-                          onChange={e => handleEditInputChange(selectedItem.type, 'invoice_by', e.target.value)}
-                        />
+                      <Col md={6}>
+                        <Form.Label>Reviewed by</Form.Label>
+                        <Form.Select
+                          value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.reviewed_by || ''}
+                          onChange={e => handleEditInputChange(selectedItem.type, 'reviewed_by', e.target.value)}
+                        >
+                          <option value="">Select Username</option>
+                          {usernames.map(user => (
+                            <option key={user.id || user.username} value={user.username || user.name || user}>
+                              {user.username || user.name || user.toString()}
+                            </option>
+                          ))}
+                        </Form.Select>
                       </Col>
                     </Row>
-                  </Card.Header>
-                  <Card.Body>
-                    <Form.Group className="mb-3">
-                      <Form.Label>Prepared by</Form.Label>
-                      <Form.Control
-                        type="text"
-                        value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.prepared_by || ''}
-                        onChange={e => handleEditInputChange(selectedItem.type, 'prepared_by', e.target.value)}
-                      />
-                    </Form.Group>
+                  </Form.Group>
                     <Form.Group className="mb-3">
                       <Form.Label>Remarks</Form.Label>
                       <Form.Control
