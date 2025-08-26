@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Modal, Button } from 'react-bootstrap';
-import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
+import Sidebar from './Sidebar'; // Import the Sidebar component
 
 const MySwal = withReactContent(Swal);
 
@@ -13,7 +13,6 @@ export default function OcrResultTaxCert() {
     const [search, setSearch] = useState('');
     const [selectedPayments, setSelectedPayments] = useState([]);
     const [showModal, setShowModal] = useState(false);
-    const navigate = useNavigate();
     const [editJsonModal, setEditJsonModal] = useState(false);
     const [editJsonContent, setEditJsonContent] = useState('');
     const [editJsonId, setEditJsonId] = useState(null);
@@ -99,10 +98,8 @@ export default function OcrResultTaxCert() {
 
     return (
         <div className="container mt-4">
-            <h4 className="mb-3">📄 รายการใบหักภาษี ณ ที่จ่าย (OCR)<p>
-                <button className="btn btn-outline-dark" onClick={() => navigate('/')}>🏠 กลับหน้า Dashboard</button>
-            </p>
-            </h4>
+            <Sidebar /> {/* Sidebar component added */}
+            <h4 className="mb-3">📄 รายการใบหักภาษี ณ ที่จ่าย (OCR)</h4>
 
             <input
                 type="text"

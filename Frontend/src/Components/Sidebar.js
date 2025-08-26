@@ -4,6 +4,7 @@ import { Modal, Button, Row, Col } from "react-bootstrap";
 import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
 import {
+  BsFileEarmarkBarGraph,
   BsFileEarmarkText,
   BsPersonCircle,
   BsBell,
@@ -14,11 +15,13 @@ import {
   BsList,
   BsFileText,
   BsBarChart,
-  BsSend,
   BsGlobe,
-  BsHouseDoor
+  BsMicrosoftTeams
 } from "react-icons/bs";
 import { FaWpforms } from "react-icons/fa";
+import { IoTime } from "react-icons/io5";
+import { RiTeamFill } from "react-icons/ri";
+import { MdDashboardCustomize } from "react-icons/md";
 import "./Sidebar.css";
 
 const MySwal = withReactContent(Swal);
@@ -35,15 +38,19 @@ const lang = {
     logoutButton: "ใช่, ออกจากระบบ",
     cancelButton: "ยกเลิก",
     menuItems: [
+      { icon: <BsFileText />, label: "รายงาน", path: "/my-timesheet" },
+      { icon: <BsBarChart />, label: "รายงานแดชบอร์ด", path: "/timesheet-dashboard" },
       { icon: <FaWpforms />, label: "ภาษีรายเดือน", path: "/dashboardformonth" },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
       { icon: <BsPersonCircle />, label: "ผู้ใช้งาน", path: "/users" },
       { icon: <BsBell />, label: "แจ้งเตือน", path: "/notifications" },
       { icon: <BsShieldLock />, label: "การอนุญาตบทบาท", path: "/adminpage" },
       { icon: <BsClipboardData />, label: "กระทบยอด", path: "/reconcile" },
-      { icon: <BsBarChart />, label: "รายงานแดชบอร์ด", path: "/timesheet-dashboard" },
-      { icon: <BsFileText />, label: "รายงาน", path: "/my-timesheet" },
-      { icon: <BsClipboardData />, label: "การเงิน", path: "/teams/dashboardt" },
+      { icon: <IoTime />, label: "บันทึก", path: "/logsviewer" },
+      { icon: <BsMicrosoftTeams />, label: "การจัดการทีม", path: "/team-management" },
+      { icon: <MdDashboardCustomize/>, label: "แดชบอร์ดทีม", path: "/teams/dashboardt" },
+      { icon: <RiTeamFill/>, label: "แดชบอร์ด SME", path: "/dashboardsme" },
+      { icon: <BsFileEarmarkBarGraph />, label: "การเงิน", path: "/6/sme-dashboard" },
       { icon: <BsBoxArrowRight />, label: "ออกจากระบบ" },
     ]
   },
@@ -57,15 +64,19 @@ const lang = {
     logoutButton: "Yes, Log out",
     cancelButton: "Cancel",
     menuItems: [
+      { icon: <BsFileText />, label: "Report", path: "/my-timesheet" },
+      { icon: <BsBarChart />, label: "Dashboard Report", path: "/timesheet-dashboard" },
       { icon: <FaWpforms/>, label: "TaxMonthly", path: "/dashboardformonth" },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
       { icon: <BsPersonCircle />, label: "Users", path: "/users" },
       { icon: <BsBell />, label: "Notifications", path: "/notifications" },
       { icon: <BsShieldLock />, label: "Role Permission", path: "/adminpage" },
       { icon: <BsClipboardData />, label: "Reconcile", path: "/reconcile" },
-      { icon: <BsBarChart />, label: "Report-Dashboard", path: "/timesheet-dashboard" },
-      { icon: <BsFileText />, label: "Report", path: "/my-timesheet" },
-      { icon: <BsClipboardData />, label: "Finance", path: "/teams/dashboardt" },
+      { icon: <IoTime />, label: "Logs", path: "/logsviewer" },
+      { icon: <BsMicrosoftTeams />, label: "Team Management", path: "/team-management" },
+      { icon: <MdDashboardCustomize/>, label: "Team Dashboard", path: "/teams/dashboardt" },
+      { icon: <RiTeamFill/>, label: "Dashboard SME", path: "/dashboardsme" },
+      { icon: <BsFileEarmarkBarGraph/>, label: "Finance", path: "/6/sme-dashboard" },
       { icon: <BsBoxArrowRight />, label: "Log out" },
     ]
   }
@@ -74,6 +85,23 @@ const lang = {
 export default function Sidebar() {
   const [show, setShow] = useState(false);
   const [language, setLanguage] = useState(() => localStorage.getItem("language") || "th");
+  
+  // keep Sidebar in sync when other components change language
+  useEffect(() => {
+    const onLangChange = (e) => {
+      const newLang = (e && e.detail) || localStorage.getItem("language") || "th";
+      setLanguage(newLang);
+    };
+    const onStorage = (e) => {
+      if (e.key === "language") setLanguage(e.newValue || "th");
+    };
+    window.addEventListener("language-changed", onLangChange);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("language-changed", onLangChange);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem("darkMode");
     return saved ? JSON.parse(saved) : false;
@@ -116,6 +144,8 @@ export default function Sidebar() {
     const newLang = language === "th" ? "en" : "th";
     setLanguage(newLang);
     localStorage.setItem("language", newLang);
+    // notify other components in same window to update language immediately
+    try { window.dispatchEvent(new CustomEvent('language-changed', { detail: newLang })); } catch (e) {}
   };
 
   useEffect(() => {
@@ -127,20 +157,11 @@ export default function Sidebar() {
   }, [darkMode]);
 
   const menuItems = useMemo(
-    () => [
-      { icon: <BsHouseDoor />, label: "หน้าแรก", path: "/" },
-      { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
-      { icon: <BsPersonCircle />, label: "ผู้ใช้งาน", path: "/users" },
-      { icon: <BsBell />, label: "แจ้งเตือน", path: "/notifications" },
-      { icon: <BsShieldLock />, label: "Role Permission", path: "/adminpage" },
-      { icon: <BsClipboardData />, label: "Reconcile", path: "/reconcile" },
-      { icon: <BsBarChart />, label: "Report-Dashboard", path: "/timesheet-dashboard" },
-      { icon: <BsFileText />, label: "Report", path: "/my-timesheet" },
-      { icon: <BsClipboardData />, label: "Finance", path: "/teams/dashboardt" },
-      { icon: <BsSend />, label: "LINE Group Sender", path: "/line-group" },
-      { icon: <BsBoxArrowRight />, label: "ออกจากระบบ", onClick: handleLogout },
-    ],
-    [darkMode]
+    () => lang[language].menuItems.map(item => ({
+      ...item,
+      onClick: item.label === lang[language].menuItems[lang[language].menuItems.length - 1].label ? handleLogout : undefined
+    })),
+    [language]
   );
 
   const handleClick = (item) => {

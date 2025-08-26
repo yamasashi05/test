@@ -3,6 +3,8 @@ import axios from 'axios';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Swal from 'sweetalert2';
+import { BsGlobe } from 'react-icons/bs';
+import { Button } from 'react-bootstrap';
 
 export default function ResetPasswordPage() {
   const [params] = useSearchParams();
@@ -15,6 +17,61 @@ export default function ResetPasswordPage() {
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const [language, setLanguage] = useState(() => localStorage.getItem("language") || "th");
+
+  useEffect(() => {
+    const onLangChange = (e) => {
+      const newLang = (e && e.detail) || localStorage.getItem("language") || "th";
+      setLanguage(newLang);
+    };
+    const onStorage = (e) => {
+      if (e.key === "language") setLanguage(e.newValue || "th");
+    };
+    window.addEventListener("language-changed", onLangChange);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("language-changed", onLangChange);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
+  const lang = {
+    th: {
+      passwordMismatch: 'รหัสผ่านไม่ตรงกัน',
+      success: 'ตั้งรหัสผ่านใหม่สำเร็จ',
+      generalError: 'เกิดข้อผิดพลาด',
+      fillAll: 'กรุณากรอกข้อมูลให้ครบถ้วน',
+      title: '🔑 ตั้งรหัสผ่านใหม่',
+      description: 'โปรดป้อนรหัสผ่านใหม่สำหรับบัญชีของคุณ',
+      newPasswordPlaceholder: 'รหัสผ่านใหม่',
+      confirmPasswordPlaceholder: 'ยืนยันรหัสผ่านใหม่',
+      resettingPassword: 'กำลังอัปเดตรหัสผ่าน...',
+      passwordResetSuccess: 'ตั้งรหัสผ่านใหม่สำเร็จ',
+      redirectingToLogin: 'กำลังนำคุณไปยังหน้าเข้าสู่ระบบ',
+      resetPasswordButton: 'รีเซ็ตรหัสผ่าน',
+      backToLogin: 'ย้อนกลับไปหน้าเข้าสู่ระบบ',
+      showPassword: 'แสดงรหัสผ่าน',
+      hidePassword: 'ซ่อนรหัสผ่าน'
+    },
+    en: {
+      passwordMismatch: 'Passwords do not match',
+      success: 'Password reset successfully',
+      generalError: 'An error occurred',
+      fillAll: 'Please fill all fields',
+      title: '🔑 Set a new password',
+      description: 'Please enter a new password for your account.',
+      newPasswordPlaceholder: 'New password',
+      confirmPasswordPlaceholder: 'Confirm new password',
+      resettingPassword: 'Updating password...',
+      passwordResetSuccess: 'Password reset successfully',
+      redirectingToLogin: 'Redirecting you to the login page',
+      resetPasswordButton: 'Reset Password',
+      backToLogin: 'Back to Login',
+      showPassword: 'Show password',
+      hidePassword: 'Hide password'
+    }
+  };
+
 
   useEffect(() => {
     // Apply global styles for consistent page appearance
@@ -29,11 +86,11 @@ export default function ResetPasswordPage() {
     };
   }, []);
 
-  const thaiMessages = {
-    passwordMismatch: 'รหัสผ่านไม่ตรงกัน',
-    success: 'ตั้งรหัสผ่านใหม่สำเร็จ',
-    generalError: 'เกิดข้อผิดพลาด',
-    fillAll: 'กรุณากรอกข้อมูลให้ครบถ้วน'
+  const toggleLanguage = () => {
+    const newLang = language === "th" ? "en" : "th";
+    setLanguage(newLang);
+    localStorage.setItem("language", newLang);
+    try { window.dispatchEvent(new CustomEvent('language-changed', { detail: newLang })); } catch (e) {}
   };
 
   const CompanyLogo = () => (
@@ -60,7 +117,7 @@ export default function ResetPasswordPage() {
       bottom: 0,
       width: '100vw',
       height: '100vh',
-      background: 'linear-gradient(120deg, #f9f9f9, #e6e9ff)', // Softer gradient
+      background: 'linear-gradient(120deg, #f9efefff, #c9d6ff)', // Softer gradient
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
@@ -78,7 +135,8 @@ export default function ResetPasswordPage() {
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
-      border: '1px solid rgba(255, 255, 255, 0.2)'
+      border: '1px solid rgba(255, 255, 255, 0.2)',
+      position: 'relative'
     },
     title: {
       fontSize: 'clamp(22px, 5vw, 28px)',
@@ -163,12 +221,12 @@ export default function ResetPasswordPage() {
 
   const handleReset = async () => {
     if (!password || !confirmPassword) {
-      setStatus(thaiMessages.fillAll);
+      setStatus(lang[language].fillAll);
       setSuccess(false);
       return;
     }
     if (password !== confirmPassword) {
-      setStatus(thaiMessages.passwordMismatch);
+      setStatus(lang[language].passwordMismatch);
       setSuccess(false);
       return;
     }
@@ -177,7 +235,7 @@ export default function ResetPasswordPage() {
     setStatus('');
 
     Swal.fire({
-      title: 'กำลังอัปเดตรหัสผ่าน...',
+      title: lang[language].resettingPassword,
       allowOutsideClick: false,
       didOpen: () => Swal.showLoading(),
       showConfirmButton: false
@@ -191,12 +249,12 @@ export default function ResetPasswordPage() {
 
       Swal.close();
       setSuccess(true);
-      setStatus(res.data.message || thaiMessages.success);
+      setStatus(res.data.message || lang[language].success);
 
       await Swal.fire({
         icon: 'success',
-        title: thaiMessages.success,
-        text: 'กำลังนำคุณไปยังหน้าเข้าสู่ระบบ',
+        title: lang[language].passwordResetSuccess,
+        text: lang[language].redirectingToLogin,
         timer: 2500,
         showConfirmButton: false,
         timerProgressBar: true
@@ -205,7 +263,7 @@ export default function ResetPasswordPage() {
       setTimeout(() => navigate('/login'), 500);
     } catch (err) {
       Swal.close();
-      const message = err.response?.data?.error || thaiMessages.generalError;
+      const message = err.response?.data?.error || lang[language].generalError;
       setStatus(message);
       setSuccess(false);
     } finally {
@@ -221,15 +279,25 @@ export default function ResetPasswordPage() {
         transition={{ duration: 0.5, ease: 'easeOut' }}
         style={styles.card}
       >
+        <div style={{ position: 'absolute', top: '20px', right: '20px' }}>
+          <Button
+            variant="link"
+            className="p-0 me-3 text-decoration-none"
+            onClick={toggleLanguage}
+          >
+            <BsGlobe className="me-1" />
+            {language === "th" ? "TH" : "EN"}
+          </Button>
+        </div>
         <CompanyLogo />
-        <h1 style={styles.title}>🔑 ตั้งรหัสผ่านใหม่</h1>
-        <span style={styles.span}>โปรดป้อนรหัสผ่านใหม่สำหรับบัญชีของคุณ</span>
+        <h1 style={styles.title}>{lang[language].title}</h1>
+        <span style={styles.span}>{lang[language].description}</span>
 
         <div style={{ width: '100%' }}>
           <div style={styles.inputWrapper}>
             <input
               type={showPassword ? 'text' : 'password'}
-              placeholder="รหัสผ่านใหม่"
+              placeholder={lang[language].newPasswordPlaceholder}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               style={styles.input}
@@ -239,7 +307,7 @@ export default function ResetPasswordPage() {
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               style={styles.eyeBtn}
-              aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+              aria-label={showPassword ? lang[language].hidePassword : lang[language].showPassword}
             >
               {showPassword ? '👁️' : '👁️‍🗨️'}
             </button>
@@ -248,7 +316,7 @@ export default function ResetPasswordPage() {
           <div style={styles.inputWrapper}>
             <input
               type={showConfirm ? 'text' : 'password'}
-              placeholder="ยืนยันรหัสผ่านใหม่"
+              placeholder={lang[language].confirmPasswordPlaceholder}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               style={styles.input}
@@ -258,7 +326,7 @@ export default function ResetPasswordPage() {
               type="button"
               onClick={() => setShowConfirm(!showConfirm)}
               style={styles.eyeBtn}
-              aria-label={showConfirm ? 'ซ่อนรหัสผ่านยืนยัน' : 'แสดงรหัสผ่านยืนยัน'}
+              aria-label={showConfirm ? lang[language].hidePassword : lang[language].showPassword}
             >
               {showConfirm ? '👁️' : '👁️‍🗨️'}
             </button>
@@ -272,7 +340,7 @@ export default function ResetPasswordPage() {
             disabled={loading}
             style={{ ...styles.button, opacity: loading ? 0.7 : 1 }}
           >
-            {loading ? 'กรุณารอสักครู่...' : 'รีเซ็ตรหัสผ่าน'}
+            {loading ? lang[language].resettingPassword : lang[language].resetPasswordButton}
           </motion.button>
 
           <button
@@ -280,7 +348,7 @@ export default function ResetPasswordPage() {
             onClick={() => navigate('/login')}
             style={styles.link}
           >
-            ย้อนกลับไปหน้าเข้าสู่ระบบ
+            {lang[language].backToLogin}
           </button>
 
           {status && (

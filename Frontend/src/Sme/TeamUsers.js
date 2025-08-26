@@ -9,7 +9,8 @@ import StatusUpdate from './StatusUpdate'
 import { TasksProvider } from './TasksContext';
 import SummaryChart from './SummaryChart';
 import { useTasks } from './TasksContext';
-import NavbarWithSidebar from './NavbarWithSidebar'
+import Sidebar from '../Components/Sidebar';
+
 function TeamUsers() {
   const [teams, setTeams] = useState([]);
   const [users, setUsers] = useState([]);
@@ -33,7 +34,7 @@ function TeamUsers() {
       setUsers(userRes.data || []);
       setTeamUsers(teamUserRes.data || []);
     } catch (err) {
-      Swal.fire('โหลดข้อมูลไม่สำเร็จ', '', 'error');
+      Swal.fire('โหลดข้อมูลไม่สำเร็จ', 'An error occurred while fetching data. Please try again.', 'error');
     }
     setLoading(false);
   };
@@ -77,10 +78,11 @@ function TeamUsers() {
   }));
 
   return (
-    <Container className="py-4">
-      <NavbarWithSidebar />
-      <p></p>
-      <h5>👥 จัดการสมาชิกในทีม (Team Members)</h5>
+    <>
+      <Sidebar />
+      <Container>
+
+      <h4>👥 จัดการสมาชิกในทีม (Team Members)</h4>
 
       <Row className="mb-3">
         <Col md={5}>
@@ -145,6 +147,7 @@ function TeamUsers() {
         <StatusUpdate />
       </TasksProvider>
     </Container>
+    </>
   );
 }
 
