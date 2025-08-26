@@ -32,7 +32,22 @@ function effectiveMinutes(entry) {
   return c > 0 ? c : d;
 }
 
-export default function DepartmentUsersModal({ show, onClose, from, to, department, username }) {
+/* ===== Debug helper ===== */
+function isDebugOn() {
+  try {
+    if (typeof window !== 'undefined' && window.__DEBUG_TS) return true;
+    return localStorage.getItem('DEBUG_TS') === '1';
+  } catch { return false; }
+}
+function dbg(...args) {
+  if (isDebugOn()) console.log('[DeptUsersModal]', ...args);
+}
+
+/**
+ * เพิ่ม prop ใหม่: categoryId (optional)
+ * ถ้าถูกส่งมาจะส่งต่อให้ BE เพื่อแมตช์ด้วย ID (แม่นกว่าชื่อ)
+ */
+export default function DepartmentUsersModal({ show, onClose, from, to, department, username, categoryId }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
@@ -46,7 +61,10 @@ export default function DepartmentUsersModal({ show, onClose, from, to, departme
 
   // load user summary rows
   useEffect(() => {
-    if (!show || !department) return;
+    if (!show || !department) {
+      dbg('skip load summary: show/department invalid', { show, department });
+      return;
+    }
     (async () => {
       try {
         setErr('');
@@ -55,10 +73,22 @@ export default function DepartmentUsersModal({ show, onClose, from, to, departme
         setUserEntries({});
         const params = { from, to, department };
         if (username && username.trim()) params.username = username.trim();
+
+        dbg('LOAD SUMMARY: params', params);
+        const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         const { data } = await api.get('/ts/user-dashboard/departments/users', { params });
-        setRows(Array.isArray(data?.rows) ? data.rows : []);
+        const t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        const list = Array.isArray(data?.rows) ? data.rows : [];
+        dbg(`LOAD SUMMARY: result count ${list.length} in ${(t1 - t0).toFixed(0)} ms`);
+        if (isDebugOn()) {
+          try { console.table(list.map(r => ({ username: r.username, minutes: r.minutes, entry_count: r.entry_count }))); }
+          catch { /* noop */ }
+        }
+        setRows(list);
       } catch (e) {
-        setErr(e?.response?.data?.error || e?.message || 'Failed to load department users');
+        const msg = e?.response?.data?.error || e?.message || 'Failed to load department users';
+        dbg('LOAD SUMMARY: ERROR', msg, e?.response?.data || e);
+        setErr(msg);
       } finally {
         setLoading(false);
       }
@@ -72,15 +102,42 @@ export default function DepartmentUsersModal({ show, onClose, from, to, departme
       [u]: { ...(prev[u] || {}), loading: true, error: '', page, everLoaded: true }
     }));
     try {
+      const dep = (department || '').toString().trim();
       const params = {
         from, to,
-        department,
+        department: dep,
         username: u,
         limit: PAGE_SIZE,
         offset: page * PAGE_SIZE
       };
+      // ส่ง category_id ถ้ามี (แม่นสุด)
+      if (typeof categoryId !== 'undefined' && categoryId !== null && categoryId !== '') {
+        params.category_id = Number(categoryId);
+      }
+
+      dbg('LOAD ENTRIES: params', params);
+      const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
       const { data } = await api.get('/ts/user-dashboard/departments/user-entries', { params });
+      const t1 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
       const got = Array.isArray(data?.rows) ? data.rows : [];
+      dbg(`LOAD ENTRIES: got ${got.length} rows in ${(t1 - t0).toFixed(0)} ms`, { user: u, page });
+
+      if (isDebugOn()) {
+        try {
+          if (got.length) {
+            const head = got.slice(0, 10).map(e => ({
+              id: e.id, date: String(e.work_date).slice(0, 10),
+              start: e.start_time, end: e.end_time,
+              dur: e.duration_minutes, conf: e.confirmed_minutes,
+              dept: e.department, assign: e.assignment_name || e.assignment_id
+            }));
+            console.table(head);
+          } else {
+            console.warn('[DeptUsersModal] LOAD ENTRIES: EMPTY rows for', { user: u, dep, categoryId, page });
+          }
+        } catch { /* noop */ }
+      }
+
       setUserEntries(prev => {
         const existed = prev[u]?.items || [];
         const merged = page > 0 ? existed.concat(got) : got;
@@ -98,9 +155,11 @@ export default function DepartmentUsersModal({ show, onClose, from, to, departme
         };
       });
     } catch (e) {
+      const msg = e?.response?.data?.error || e?.message || 'Failed to load entries';
+      dbg('LOAD ENTRIES: ERROR', { user: u, page, msg }, e?.response?.data || e);
       setUserEntries(prev => ({
         ...prev,
-        [u]: { ...(prev[u] || {}), loading: false, error: e?.response?.data?.error || e?.message || 'Failed to load entries', everLoaded: true }
+        [u]: { ...(prev[u] || {}), loading: false, error: msg, everLoaded: true }
       }));
     }
   }
@@ -109,9 +168,13 @@ export default function DepartmentUsersModal({ show, onClose, from, to, departme
     setExpanded(prev => {
       const willOpen = !prev[u];
       const next = { ...prev, [u]: willOpen };
+      dbg('TOGGLE USER', { user: u, willOpen });
       if (willOpen) {
         // create an immediate loading bucket to prevent empty state flash
-        setUserEntries(p => ({ ...p, [u]: { ...(p[u] || {}), loading: true, items: [], page: 0, hasMore: false, error: '', everLoaded: false } }));
+        setUserEntries(p => ({
+          ...p,
+          [u]: { ...(p[u] || {}), loading: true, items: [], page: 0, hasMore: false, error: '', everLoaded: false }
+        }));
         ensureLoadEntries(u, 0);
       }
       return next;
@@ -135,9 +198,12 @@ export default function DepartmentUsersModal({ show, onClose, from, to, departme
             <div className="modal-header" style={{ background: '#fbfdff' }}>
               <div className="d-flex flex-column">
                 <h5 className="modal-title">{title}</h5>
-                <div className="small text-muted">{from} → {to}{username ? ` — ${username}` : ''}</div>
+                <div className="small text-muted">
+                  {from} → {to}{username ? ` — ${username}` : ''}
+                  {typeof categoryId !== 'undefined' && categoryId !== null && categoryId !== '' ? ` (cat#${categoryId})` : ''}
+                </div>
               </div>
-              <button className="btn-close" onClick={onClose} />
+              <button className="btn-close" onClick={() => { dbg('CLOSE MODAL'); onClose?.(); }} />
             </div>
 
             <div className="modal-body" style={{ background: '#ffffff' }}>
@@ -165,7 +231,7 @@ export default function DepartmentUsersModal({ show, onClose, from, to, departme
                         // default ent => loading true to avoid "No entries." flicker
                         const ent = userEntries[u] || { items: [], loading: true, page: 0, hasMore: false, error: '', everLoaded: false };
                         return (
-                          <React.Fragment key={idx}>
+                          <React.Fragment key={u || idx}>
                             {/* summary row */}
                             <tr>
                               <td>
@@ -245,7 +311,10 @@ export default function DepartmentUsersModal({ show, onClose, from, to, departme
                                       <button
                                         className="btn btn-outline-secondary btn-sm"
                                         disabled={ent.loading}
-                                        onClick={() => ensureLoadEntries(u, ent.page - 1)}
+                                        onClick={() => {
+                                          dbg('PAGINATION prev', { user: u, fromPage: ent.page, toPage: ent.page - 1 });
+                                          ensureLoadEntries(u, ent.page - 1);
+                                        }}
                                       >
                                         Prev
                                       </button>
@@ -254,7 +323,10 @@ export default function DepartmentUsersModal({ show, onClose, from, to, departme
                                       <button
                                         className="btn btn-outline-secondary btn-sm"
                                         disabled={ent.loading}
-                                        onClick={() => ensureLoadEntries(u, ent.page + 1)}
+                                        onClick={() => {
+                                          dbg('PAGINATION next', { user: u, fromPage: ent.page, toPage: ent.page + 1 });
+                                          ensureLoadEntries(u, ent.page + 1);
+                                        }}
                                       >
                                         Load more
                                       </button>
@@ -273,7 +345,7 @@ export default function DepartmentUsersModal({ show, onClose, from, to, departme
             </div>
 
             <div className="modal-footer" style={{ background: '#fbfdff' }}>
-              <button className="btn btn-primary" onClick={onClose}>Close</button>
+              <button className="btn btn-primary" onClick={() => { dbg('CLOSE BUTTON'); onClose(); }}>Close</button>
             </div>
           </div>
         </div>

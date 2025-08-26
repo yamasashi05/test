@@ -8,19 +8,9 @@ const authenticateToken = require('../middleware/authenticateToken');
 
 router.use(authenticateToken);
 
-/* ========== Helpers ========== */
-
-// ใช้คอลัมน์ชื่อหมวดเดียวกับที่แสดงผลจริง (reuse ฟังก์ชันหลักด้านล่าง)
-async function catNameExpr(pool, catTable) {
-  return await categoryNameExpr(pool, catTable);
-}
-
-// นิยาม “นาทีที่มีผลจริง”: confirmed_minutes (>0) มิฉะนั้นใช้ duration_minutes
-// คืนเป็น snippet SQL พร้อม alias
-function sumEffectiveMinutesExpr(alias = 'minutes') {
-  const expr = `SUM(CASE WHEN e.confirmed_minutes > 0 THEN e.confirmed_minutes ELSE e.duration_minutes END)`;
-  return `${expr} AS ${alias}`;
-}
+/* =========================
+ * Helpers (generic)
+ * ========================= */
 
 const pad2 = (n) => String(n).padStart(2, '0');
 const today = () => {
@@ -31,6 +21,21 @@ const pickDate = (s, dflt) => {
   const v = (s || dflt || '').toString().slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : today();
 };
+
+// sanitize department text and detect “Unassigned”
+function sanitizeDepartment(depRaw) {
+  const dep = (depRaw || '').toString().trim();
+  const low = dep.toLowerCase();
+  const isUnassigned = !dep || low === 'unassigned' || low === 'n/a' || low === 'na';
+  return { dep, isUnassigned };
+}
+
+// นิยาม “นาทีที่มีผลจริง”: confirmed_minutes (>0) มิฉะนั้นใช้ duration_minutes
+// คืนเป็น snippet SQL พร้อม alias
+function sumEffectiveMinutesExpr(alias = 'minutes') {
+  const expr = `SUM(CASE WHEN e.confirmed_minutes > 0 THEN e.confirmed_minutes ELSE e.duration_minutes END)`;
+  return `${expr} AS ${alias}`;
+}
 
 async function tableExists(pool, tableName) {
   const [[row]] = await pool.query(
@@ -54,7 +59,10 @@ async function columnExists(pool, table, col) {
   return Number(row?.cnt || 0) > 0;
 }
 
-/** ตาราง assignments ที่ใช้งานจริง */
+/* =========================
+ * Resolvers (table/columns)
+ * ========================= */
+
 async function resolveAssignmentTable(pool) {
   if (await tableExists(pool, 'ts_assignments')) return 'ts_assignments';
   if (await tableExists(pool, 'ts_assignment')) return 'ts_assignment';
@@ -82,17 +90,19 @@ async function categoryNameExpr(pool, catTable) {
   return `'Unassigned'`;
 }
 
-/* ================= Department helpers (สรุป & รายการ) ================= */
+// alias เพื่อ reuse
+async function catNameExpr(pool, catTable) {
+  return await categoryNameExpr(pool, catTable);
+}
+
+/* =========================
+ * Department helpers (summary lists)
+ * ========================= */
 
 async function fetchDepartmentUsers(pool, { from, to, department, username }) {
   const assignmentTable = await resolveAssignmentTable(pool);
   const catTable = await resolveWorkCategoriesTable(pool);
-  const dep = (department || '').trim();
-  const isUnassigned =
-    dep.toLowerCase() === 'unassigned' ||
-    dep.toLowerCase() === 'n/a' ||
-    dep.toLowerCase() === 'na' ||
-    dep === '';
+  const { dep, isUnassigned } = sanitizeDepartment(department);
 
   // ไม่มี assignments → รวมผู้ใช้โดยไม่สนหมวด
   if (!assignmentTable) {
@@ -156,7 +166,10 @@ async function fetchDepartmentUsers(pool, { from, to, department, username }) {
   return rows;
 }
 
-/* ========== Aggregator ========== */
+/* =========================
+ * Aggregator (Main dashboard)
+ * ========================= */
+
 /**
  * GET /api/ts/user-dashboard?from&to&username
  */
@@ -172,7 +185,6 @@ router.get('/', async (req, res) => {
     const assignmentTable = await resolveAssignmentTable(pool);
 
     /* Card 1 — total duration (minutes) */
-    // NOTE: ยังคงใช้ duration_minutes ตรงไปตรงมา (ตามระบบเดิม)
     const [[c1]] = await pool.query(
       `SELECT COALESCE(SUM(e.duration_minutes),0) AS minutes
          FROM ts_entries e
@@ -197,7 +209,7 @@ router.get('/', async (req, res) => {
          JOIN ts_days d ON d.id = e.day_id
         WHERE d.work_date BETWEEN ? AND ?
           AND (? IS NULL OR e.username = ?)
-        ORDER BY e.start_time DESC
+        ORDER BY d.work_date DESC, e.start_time DESC
         LIMIT 200`,
       [from, to, username, username]
     );
@@ -214,7 +226,7 @@ router.get('/', async (req, res) => {
       [from, to, username, username]
     );
 
-    /* Card 4 + 5 — OT (>= 8h/day) ใช้ duration_minutes ตามเดิม */
+    /* Card 4 + 5 — OT (>= 8h/day) */
     let c4, c5users;
     if (hasVUserDayDuration) {
       const [[r4]] = await pool.query(
@@ -497,7 +509,9 @@ router.get('/', async (req, res) => {
   }
 });
 
-/* ========== Detail Endpoints ========== */
+/* =========================
+ * Detail Endpoints
+ * ========================= */
 
 /** Card2: entries list (paginated) */
 router.get('/card2/entries', async (req, res) => {
@@ -516,7 +530,7 @@ router.get('/card2/entries', async (req, res) => {
            JOIN ts_days d ON d.id = e.day_id
           WHERE d.work_date BETWEEN ? AND ?
             AND (? IS NULL OR e.username = ?)
-          ORDER BY e.start_time DESC
+          ORDER BY d.work_date DESC, e.start_time DESC
           LIMIT ? OFFSET ?`,
         [from, to, username, username, limit, offset]
       );
@@ -764,7 +778,10 @@ router.get('/card7/assignments', async (req, res) => {
   }
 });
 
-/* ---------- Departments summary ---------- */
+/* =========================
+ * Departments summary & drill-down
+ * ========================= */
+
 router.get('/departments/users', async (req, res) => {
   const from = pickDate(req.query.from, today());
   const to = pickDate(req.query.to, today());
@@ -778,6 +795,165 @@ router.get('/departments/users', async (req, res) => {
     return res.json({ rows });
   } catch (err) {
     console.error('GET /departments/users error:', err);
+    return res.status(500).json({ error: 'Failed to load department users' });
+  }
+});
+
+// ===== BEFORE: summary เฉยๆ =====
+router.get('/departments/users', async (req, res) => {
+  const from = pickDate(req.query.from, today());
+  const to = pickDate(req.query.to, today());
+  const department = (req.query.department || '').toString().trim();
+  const username = (req.query.username || '').toString().trim() || null;
+
+  if (!department) return res.status(400).json({ error: 'department is required' });
+
+  try {
+    const rows = await fetchDepartmentUsers(db.promise(), { from, to, department, username });
+    return res.json({ rows });
+  } catch (err) {
+    console.error('GET /departments/users error:', err);
+    return res.status(500).json({ error: 'Failed to load department users' });
+  }
+});
+
+// ===== ต้องวาง user-entries ไว้ก่อน :dep =====
+router.get('/departments/user-entries', authenticateToken, async (req, res) => {
+  const from = pickDate(req.query.from, today());
+  const to = pickDate(req.query.to, today());
+  const department = (req.query.department || '').toString().trim();
+  const username = (req.query.username || '').toString().trim();
+  const limit = Math.min(parseInt(req.query.limit, 10) || 50, 500);
+  const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+
+  console.log('[DEPT-USER-ENTRIES] incoming params:', { from, to, department, username, limit, offset });
+
+  if (!department) return res.status(400).json({ error: 'department is required' });
+  if (!username) return res.status(400).json({ error: 'username is required' });
+
+  const pool = db.promise();
+  try {
+    const assignmentTable = await resolveAssignmentTable(pool);
+    const catTable = await resolveWorkCategoriesTable(pool);
+
+    console.log('[DEPT-USER-ENTRIES] resolved tables:', { assignmentTable, catTable });
+
+    const dep = department;
+    const isUnassigned =
+      dep.toLowerCase() === 'unassigned' ||
+      dep.toLowerCase() === 'n/a' ||
+      dep.toLowerCase() === 'na' ||
+      dep === '';
+
+    console.log('[DEPT-USER-ENTRIES] isUnassigned?', isUnassigned);
+
+    if (!assignmentTable) {
+      const sql = `
+        SELECT e.id, e.username, d.work_date, e.description, e.source,
+               e.duration_minutes, e.confirmed_minutes, e.start_time, e.end_time,
+               e.assignment_id, NULL AS assignment_name,
+               'All' AS department
+          FROM ts_entries e
+          JOIN ts_days d ON d.id = e.day_id
+         WHERE d.work_date BETWEEN ? AND ?
+           AND e.username = ?
+         ORDER BY d.work_date DESC, e.start_time DESC, e.id DESC
+         LIMIT ? OFFSET ?`;
+      const params = [from, to, username, limit, offset];
+
+      console.log('[DEPT-USER-ENTRIES] SQL (no assignmentTable):', sql, params);
+      const [rows] = await pool.query(sql, params);
+      console.log('[DEPT-USER-ENTRIES] result count:', rows.length);
+      return res.json({ rows, canFilterByDepartment: false });
+    }
+
+    if (!catTable) {
+      const whereAssigned = isUnassigned ? 'e.assignment_id IS NULL' : 'e.assignment_id IS NOT NULL';
+      const nameCol = (await columnExists(pool, assignmentTable, 'title'))
+        ? 'a.title AS assignment_name'
+        : (await columnExists(pool, assignmentTable, 'name'))
+          ? 'a.name AS assignment_name'
+          : 'NULL AS assignment_name';
+
+      const sql = `
+        SELECT e.id, e.username, d.work_date, e.description, e.source,
+               e.duration_minutes, e.confirmed_minutes, e.start_time, e.end_time,
+               e.assignment_id, ${nameCol},
+               ${isUnassigned ? `'Unassigned'` : `'Assigned'`} AS department
+          FROM ts_entries e
+          JOIN ts_days d ON d.id = e.day_id
+          LEFT JOIN ${assignmentTable} a ON a.id = e.assignment_id
+         WHERE d.work_date BETWEEN ? AND ?
+           AND e.username = ?
+           AND ${whereAssigned}
+         ORDER BY d.work_date DESC, e.start_time DESC, e.id DESC
+         LIMIT ? OFFSET ?`;
+      const params = [from, to, username, limit, offset];
+
+      console.log('[DEPT-USER-ENTRIES] SQL (no catTable):', sql, params);
+      const [rows] = await pool.query(sql, params);
+      console.log('[DEPT-USER-ENTRIES] result count:', rows.length);
+      return res.json({ rows, canFilterByDepartment: true });
+    }
+
+    const catExpr = await catNameExpr(pool, catTable);
+    const nameCol = (await columnExists(pool, assignmentTable, 'title'))
+      ? 'a.title AS assignment_name'
+      : (await columnExists(pool, assignmentTable, 'name'))
+        ? 'a.name AS assignment_name'
+        : 'NULL AS assignment_name';
+
+    const cond = isUnassigned
+      ? '(e.assignment_id IS NULL OR a.category_id IS NULL)'
+      : `LOWER(TRIM(${catExpr})) = LOWER(TRIM(?))`;
+
+    const params = [from, to, username];
+    if (!isUnassigned) params.push(department.trim());
+    params.push(limit, offset);
+
+    const sql = `
+      SELECT e.id, e.username, d.work_date, e.description, e.source,
+             e.duration_minutes, e.confirmed_minutes, e.start_time, e.end_time,
+             e.assignment_id, ${nameCol},
+             COALESCE(${catExpr}, 'Unassigned') AS department
+        FROM ts_entries e
+        JOIN ts_days d ON d.id = e.day_id
+        LEFT JOIN ${assignmentTable} a ON a.id = e.assignment_id
+        LEFT JOIN ${catTable} c ON c.id = a.category_id
+       WHERE d.work_date BETWEEN ? AND ?
+         AND e.username = ?
+         AND (${cond})
+       ORDER BY d.work_date DESC, e.start_time DESC, e.id DESC
+       LIMIT ? OFFSET ?`;
+
+    console.log('[DEPT-USER-ENTRIES] SQL (with catTable):', sql, params);
+    const [rows] = await pool.query(sql, params);
+    console.log('[DEPT-USER-ENTRIES] result count:', rows.length);
+    return res.json({ rows, canFilterByDepartment: true });
+  } catch (err) {
+    console.error('GET /departments/user-entries error:', err);
+    return res.status(500).json({ error: 'Failed to load user entries for department' });
+  }
+});
+
+// ===== Back-compat: ต้องวางไว้ท้ายสุด และกัน reserved slugs =====
+router.get('/departments/:dep', async (req, res, next) => {
+  const from = pickDate(req.query.from, today());
+  const to = pickDate(req.query.to, today());
+  const department = decodeURIComponent((req.params.dep || '').toString().trim());
+  const username = (req.query.username || '').toString().trim() || null;
+
+  // กันชนไม่ให้กิน /departments/user-entries หรือ /departments/users
+  const reserved = new Set(['user-entries', 'users']);
+  if (reserved.has(department.toLowerCase())) return next();
+
+  if (!department) return res.status(400).json({ error: 'department is required' });
+
+  try {
+    const rows = await fetchDepartmentUsers(db.promise(), { from, to, department, username });
+    return res.json({ rows });
+  } catch (err) {
+    console.error('GET /departments/:dep error:', err);
     return res.status(500).json({ error: 'Failed to load department users' });
   }
 });
@@ -800,114 +976,10 @@ router.get('/departments/:dep', async (req, res) => {
   }
 });
 
-/* ---------- Departments: user entries (drill-down) ---------- */
-// GET /api/ts/user-dashboard/departments/user-entries?from&to&department&username&limit&offset
-router.get('/departments/user-entries', async (req, res) => {
-  const from = pickDate(req.query.from, today());
-  const to = pickDate(req.query.to, today());
-  const department = (req.query.department || '').toString().trim();
-  const username = (req.query.username || '').toString().trim();
-  const limit = Math.min(parseInt(req.query.limit, 10) || 50, 500);
-  const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+/** Departments: user entries (drill-down)
+ *  GET /api/ts/user-dashboard/departments/user-entries?from&to&department&username&limit&offset[&category_id]
+ *    - ถ้ามี category_id จะกรองด้วย c.id = ? (แม่นกว่า)
+ */
 
-  if (!department) return res.status(400).json({ error: 'department is required' });
-  if (!username) return res.status(400).json({ error: 'username is required' });
-
-  const pool = db.promise();
-  try {
-    const assignmentTable = await resolveAssignmentTable(pool);
-    const catTable = await resolveWorkCategoriesTable(pool);
-
-    const dep = department;
-    const isUnassigned =
-      dep.toLowerCase() === 'unassigned' ||
-      dep.toLowerCase() === 'n/a' ||
-      dep.toLowerCase() === 'na' ||
-      dep === '';
-
-    // ไม่มี assignments → คืนรายการ (กรองหมวดไม่ได้)
-    if (!assignmentTable) {
-      const [rows] = await pool.query(
-        `SELECT e.id, e.username, d.work_date, e.description, e.source,
-                e.duration_minutes, e.confirmed_minutes, e.start_time, e.end_time,
-                e.assignment_id, NULL AS assignment_name,
-                'All' AS department
-           FROM ts_entries e
-           JOIN ts_days d ON d.id = e.day_id
-          WHERE d.work_date BETWEEN ? AND ?
-            AND e.username = ?
-          ORDER BY e.start_time DESC, e.id DESC
-          LIMIT ? OFFSET ?`,
-        [from, to, username, limit, offset]
-      );
-      return res.json({ rows, canFilterByDepartment: false });
-    }
-
-    // ไม่มี work_categories → แยก Unassigned / Assigned ด้วย assignment_id
-    if (!catTable) {
-      const whereAssigned = isUnassigned ? 'e.assignment_id IS NULL' : 'e.assignment_id IS NOT NULL';
-      const [rows] = await pool.query(
-        `
-        SELECT e.id, e.username, d.work_date, e.description, e.source,
-               e.duration_minutes, e.confirmed_minutes, e.start_time, e.end_time,
-               e.assignment_id,
-               ${await columnExists(pool, assignmentTable, 'title')
-                ? 'a.title AS assignment_name'
-                : (await columnExists(pool, assignmentTable, 'name')
-                  ? 'a.name AS assignment_name'
-                  : 'NULL AS assignment_name')},
-               ${isUnassigned ? `'Unassigned'` : `'Assigned'`} AS department
-          FROM ts_entries e
-          JOIN ts_days d          ON d.id = e.day_id
-          LEFT JOIN ${assignmentTable} a ON a.id = e.assignment_id
-         WHERE d.work_date BETWEEN ? AND ?
-           AND e.username = ?
-           AND ${whereAssigned}
-         ORDER BY e.start_time DESC, e.id DESC
-         LIMIT ? OFFSET ?`,
-        [from, to, username, limit, offset]
-      );
-      return res.json({ rows, canFilterByDepartment: true });
-    }
-
-    // มี work_categories → ใช้ชื่อหมวดเดียวกับ summary
-    const catExpr = await catNameExpr(pool, catTable);
-    const params = [from, to, username];
-    const cond =
-      isUnassigned
-        ? '(e.assignment_id IS NULL OR a.category_id IS NULL)'
-        : `${catExpr} = ?`;
-    if (!isUnassigned) params.push(dep);
-    params.push(limit, offset);
-
-    const [rows] = await pool.query(
-      `
-      SELECT e.id, e.username, d.work_date, e.description, e.source,
-             e.duration_minutes, e.confirmed_minutes, e.start_time, e.end_time,
-             e.assignment_id,
-             ${await columnExists(pool, assignmentTable, 'title')
-              ? 'a.title AS assignment_name'
-              : (await columnExists(pool, assignmentTable, 'name')
-                ? 'a.name AS assignment_name'
-                : 'NULL AS assignment_name')},
-             COALESCE(${catExpr}, 'Unassigned') AS department
-        FROM ts_entries e
-        JOIN ts_days d              ON d.id  = e.day_id
-        LEFT JOIN ${assignmentTable} a ON a.id  = e.assignment_id
-        LEFT JOIN ${catTable} c        ON c.id  = a.category_id
-       WHERE d.work_date BETWEEN ? AND ?
-         AND e.username = ?
-         AND (${cond})
-       ORDER BY e.start_time DESC, e.id DESC
-       LIMIT ? OFFSET ?`,
-      params
-    );
-
-    return res.json({ rows, canFilterByDepartment: true });
-  } catch (err) {
-    console.error('GET /departments/user-entries error:', err);
-    return res.status(500).json({ error: 'Failed to load user entries for department' });
-  }
-});
 
 module.exports = router;
