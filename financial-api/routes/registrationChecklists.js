@@ -15,7 +15,7 @@ router.get('/', authenticateToken, async (req, res) => {
         const monthNum = parseInt(monthStr, 10);
 
         const [rows] = await db.promise().query(`
-      SELECT c.*, h.id as header_id, h.company_id, h.year, h.month, h.invoice_by,
+      SELECT c.*, h.id as header_id, h.company_id, h.year, h.month, cl.invoice_by,
              cl.id as checklist_id, cl.item_type, cl.prepared_by, cl.invoice_fee, cl.invoice_service, cl.start_time, cl.end_time, cl.time_gap, cl.remarks
       FROM registration_headers h
       JOIN companies c ON c.id = h.company_id
@@ -46,10 +46,10 @@ router.get('/summary', authenticateToken, async (req, res) => {
     const [rows] = await db.promise().query(
       `
       SELECT 
-        h.invoice_by,
-        h.user_id as invoice_by_user_id,
+        c.invoice_by,
+        c.invoice_by_user_id,
         c.prepared_by,
-        c.user_id as prepared_by_user_id,
+        c.prepared_by_user_id,
         c.invoice_fee,
         c.invoice_service,
         c.remarks,
@@ -82,21 +82,7 @@ router.get('/summary', authenticateToken, async (req, res) => {
       });
     }
 
-    // ✅ Ensure all fields exist and default to null if missing
-    const summary = rows.map(row => ({
-      invoice_by: row.invoice_by ?? null,
-      invoice_by_user_id: row.invoice_by_user_id ?? null,
-      prepared_by: row.prepared_by ?? null,
-      prepared_by_user_id: row.prepared_by_user_id ?? null,
-      invoice_fee: row.invoice_fee ?? null,
-      invoice_service: row.invoice_service ?? null,
-      remarks: row.remarks ?? null,
-      start_time: row.start_time ?? null,
-      end_time: row.end_time ?? null,
-      time_gap: row.time_gap ?? null
-    }));
-
-    res.json(summary);
+    res.json(rows[0]);
   } catch (err) {
     console.error('Error fetching checklist summary:', err.sqlMessage || err.message);
     res.status(500).json({ error: err.sqlMessage || err.message });
@@ -181,18 +167,12 @@ router.post('/', authenticateToken, async (req, res) => {
         let header_id;
         if (!header) {
             const [result] = await db.promise().query(`
-    INSERT INTO registration_headers (company_id, year, month, invoice_by, user_id)
-    VALUES (?, ?, ?, ?, ?)`, [company_id, year, month, invoice_by || null, invoice_by ? req.user.id : null]);
+    INSERT INTO registration_headers (company_id, year, month)
+    VALUES (?, ?, ?)`, [company_id, year, month]);
             header_id = result.insertId;
             console.log('✅ Header created for', { company_id, year, month, header_id });
         } else {
             header_id = header.id;
-            if (typeof invoice_by !== 'undefined' && invoice_by !== header.invoice_by){
-                await db.promise().query(`UPDATE registration_headers SET invoice_by = ?, user_id = ? WHERE id = ?`,
-                   [invoice_by || '', invoice_by ? req.user.id : null, header_id]);
-                console.log('🔄 invoice_by updated on existing header_id:', header_id);
-            }
-
         }
 
         console.log('🧾 Received:', {
@@ -203,9 +183,11 @@ router.post('/', authenticateToken, async (req, res) => {
         // 🔄 เพิ่มหรืออัปเดต checklist
         await db.promise().query(`
       INSERT INTO registration_checklists 
-        (header_id, item_type, prepared_by, user_id, invoice_fee, invoice_service, start_time, end_time, time_gap, remarks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (header_id, item_type, invoice_by, invoice_by_user_id, prepared_by, prepared_by_user_id, invoice_fee, invoice_service, start_time, end_time, time_gap, remarks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE
-        item_type = VALUES(item_type), 
+        item_type = VALUES(item_type),
+        invoice_by = VALUES(invoice_by),
+        invoice_by_user_id = VALUES(invoice_by_user_id), 
         prepared_by = VALUES(prepared_by),
         invoice_fee = VALUES(invoice_fee),
         invoice_service = VALUES(invoice_service),
@@ -217,6 +199,8 @@ router.post('/', authenticateToken, async (req, res) => {
     `, [
             header_id,
             item_type,
+            invoice_by,
+            invoice_by ? req.user.id : null,
             prepared_by || '',
             prepared_by ? req.user.id : null,
             invoice_fee || '',
@@ -477,10 +461,10 @@ router.get('/item-types/companies', authenticateToken, async (req, res) => {
       `
       SELECT 
         c.id as company_id,
-        h.invoice_by,
-        h.user_id as invoice_by_user_id,
+        cl.invoice_by,
+        cl.invoice_by_user_id,
         cl.prepared_by,
-        cl.user_id as prepared_by_user_id,
+        cl.prepared_by_user_id,
         cl.invoice_fee,
         cl.invoice_service,
         cl.remarks,
