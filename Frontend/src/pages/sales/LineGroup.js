@@ -23,6 +23,7 @@ const fmtBytes = (n) => {
   return `${x.toFixed(i ? 1 : 0)} ${u[i]}`;
 };
 
+
 // === Variable insert helpers ===
 const VAR_TOKENS = [
   { key: "group_label", label: "group_label", hint: "ชื่อที่แสดงของปลายทาง" },
@@ -337,9 +338,210 @@ function VirtualizedPicker({
 }
 
 export default function App() {
+
+  function InboxPanel({
+  token,
+  backendBase,
+  avatarCache,
+  setAvatarCache,
+  idType,
+  bigList,
+  setGroups,
+  setUsers,
+}) {
+  const [loading, setLoading] = React.useState(false);
+  const [inbox, setInbox] = React.useState([]); // [{peerId, label, type, lastText, lastAt, unread}]
+  const [active, setActive] = React.useState(null); // peerId
+  const [thread, setThread] = React.useState([]);   // [{id, dir:'in'|'out', text, at}]
+  const [reply, setReply] = React.useState('');
+  const [poll, setPoll] = React.useState(true);
+
+  const api = React.useMemo(() => {
+    if (!backendBase) return null;
+    return {
+      inbox: new URL('/api/inbox', backendBase).toString(),
+      thread: (peerId) => {
+        const u = new URL('/api/thread', backendBase);
+        u.searchParams.set('peerId', peerId);
+        return u.toString();
+      },
+      reply: new URL('/api/reply', backendBase).toString(),
+    };
+  }, [backendBase]);
+
+  const fetchInbox = React.useCallback(async () => {
+    if (!api || !token) return;
+    setLoading(true);
+    try {
+      const r = await fetch(api.inbox, { headers: { 'x-access-token': token } });
+      const j = await r.json();
+      const items = Array.isArray(j.items) ? j.items : [];
+      setInbox(items);
+
+      // เติมเข้า bigList ถ้ายังไม่มี (sync ชื่อ/รูป)
+      const ids = new Set(bigList.map(x => x.id));
+      const toAddGroups = [], toAddUsers = [];
+      const newAvatar = {};
+      for (const it of items) {
+        if (!ids.has(it.peerId)) {
+          const t = it.type || idType(it.peerId);
+          const row = { id: it.peerId, label: it.label || 'ไม่ระบุ', selected: false };
+          if (t === 'group') toAddGroups.push(row);
+          else if (t === 'user') toAddUsers.push(row);
+        }
+        if (it.pictureUrl && !avatarCache[it.peerId]?.url) {
+          newAvatar[it.peerId] = { url: it.pictureUrl, name: it.label || '', t: Date.now() };
+        }
+      }
+      if (toAddGroups.length) setGroups(prev => [...toAddGroups, ...prev]);
+      if (toAddUsers.length) setUsers(prev => [...toAddUsers, ...prev]);
+      if (Object.keys(newAvatar).length) setAvatarCache(prev => ({ ...prev, ...newAvatar }));
+
+      // auto-select รายการแรกถ้ายังไม่เลือก
+      if (!active && items[0]?.peerId) setActive(items[0].peerId);
+    } catch (e) {
+      console.error('inbox error', e);
+    } finally {
+      setLoading(false);
+    }
+  }, [api, token, bigList, idType, setGroups, setUsers, setAvatarCache, avatarCache, active]);
+
+  const fetchThread = React.useCallback(async (peerId) => {
+    if (!api || !token || !peerId) return;
+    try {
+      const r = await fetch(api.thread(peerId), { headers: { 'x-access-token': token } });
+      const j = await r.json();
+      const rows = Array.isArray(j.items) ? j.items : [];
+      setThread(rows.sort((a,b) => (a.at||0) - (b.at||0)));
+    } catch (e) {
+      console.error('thread error', e);
+    }
+  }, [api, token]);
+
+  // โหลดครั้งแรก + โพลลิ่ง
+  React.useEffect(() => {
+    fetchInbox();
+  }, [fetchInbox]);
+  React.useEffect(() => {
+    if (!poll) return;
+    const t = setInterval(fetchInbox, 10000);
+    return () => clearInterval(t);
+  }, [poll, fetchInbox]);
+
+  // โหลดเธรดเมื่อ active เปลี่ยน
+  React.useEffect(() => { if (active) fetchThread(active); }, [active, fetchThread]);
+
+  const sendReply = React.useCallback(async () => {
+    const text = (reply || '').trim();
+    if (!text || !active || !api || !token) return;
+    try {
+      const r = await fetch(api.reply, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-access-token': token },
+        body: JSON.stringify({ peerId: active, text }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) {
+        setReply('');
+        // mirror ทันที เพื่อความลื่น
+        setThread(prev => [...prev, { id: `local-${Date.now()}`, dir: 'out', text, at: Date.now() }]);
+        fetchInbox(); // อัปเดต last+unread
+      } else {
+        window.alert('ส่งไม่สำเร็จ: ' + (j?.error || r.status));
+      }
+    } catch (e) {
+      window.alert('ส่งไม่สำเร็จ: ' + e);
+    }
+  }, [reply, active, api, token, fetchInbox]);
+
+  const fmt = (t) => t ? new Intl.DateTimeFormat('th-TH',{ dateStyle:'medium', timeStyle:'short'}).format(new Date(t)) : '—';
+
+  return (
+    <div className="card shadow-sm">
+      <div className="card-header bg-white d-flex align-items-center justify-content-between">
+        <div className="d-flex align-items-center gap-2">
+          <i className="bi bi-inbox" />
+          <span className="fw-semibold">กล่องข้อความ</span>
+        </div>
+        <div className="d-flex align-items-center gap-2">
+          
+          <button className="btn btn-sm btn-outline-secondary" onClick={fetchInbox} disabled={loading}>
+            <i className="bi bi-arrow-repeat me-1" /> รีเฟรช
+          </button>
+        </div>
+      </div>
+
+      <div className="card-body">
+        <div className="row g-3">
+          {/* ซ้าย: รายชื่อบทสนทนา */}
+          <div className="col-12 col-lg-4">
+            <div className="list-group" style={{maxHeight: 480, overflow:'auto'}}>
+              {inbox.length === 0 && <div className="text-muted small p-2">ยังไม่มีข้อความเข้า</div>}
+              {inbox.map(it => {
+                const selected = active === it.peerId;
+                const ava = avatarCache[it.peerId]?.url;
+                return (
+                  <button key={it.peerId}
+                          className={`list-group-item list-group-item-action d-flex align-items-center gap-2 ${selected ? 'active' : ''}`}
+                          onClick={()=>setActive(it.peerId)}>
+                    {ava ? <img src={ava} alt="" width={28} height={28} className="rounded-circle object-fit-cover"/> :
+                      <div className="rounded-circle d-inline-flex align-items-center justify-content-center" style={{width:28,height:28, background:'rgba(0,0,0,.08)'}}>
+                        <i className={`bi ${it.type==='group'?'bi-people':'bi-person'}`}/>
+                      </div>}
+                    <div className="text-start" style={{flex:1, minWidth:0}}>
+                      <div className="fw-semibold text-truncate">{it.label || 'ไม่ระบุ'}</div>
+                      <div className={`small ${selected ? 'text-white-50' : 'text-muted'}`}>{it.lastText || '—'}</div>
+                    </div>
+                    <div className={`small ${selected ? 'text-white-50' : 'text-muted'}`}>{fmt(it.lastAt)}</div>
+                    {it.unread ? <span className="badge rounded-pill bg-danger ms-2">{it.unread}</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* ขวา: ไทม์ไลน์ + กล่องตอบ */}
+          <div className="col-12 col-lg-8">
+            {active ? (
+              <>
+                <div className="border rounded p-2" style={{height: 420, overflow:'auto', background:'#fafafa'}}>
+                  {thread.length === 0 && <div className="text-muted small">ยังไม่มีข้อความในบทสนทนานี้</div>}
+                  {thread.map(m => (
+                    <div key={m.id} className={`d-flex ${m.dir==='out'?'justify-content-end':''} mb-2`}>
+                      <div className={`p-2 rounded ${m.dir==='out'?'bg-success text-white':'bg-white border'}`} style={{maxWidth: '75%'}}>
+                        <div className="small" style={{whiteSpace:'pre-wrap'}}>{m.text || '—'}</div>
+                        <div className={`small mt-1 ${m.dir==='out'?'text-white-50':'text-muted'}`}>{fmt(m.at)}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-2 d-flex gap-2">
+                  <input
+                    className="form-control"
+                    placeholder="พิมพ์ข้อความตอบกลับ…"
+                    value={reply}
+                    onChange={e=>setReply(e.target.value)}
+                    onKeyDown={e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendReply(); } }}
+                  />
+                  <button className="btn btn-primary" onClick={sendReply}>
+                    <i className="bi bi-cursor-fill me-1"/> ส่ง
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="text-muted small">เลือกบทสนทนาทางฝั่งซ้ายเพื่อดูข้อความค่ะ</div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
   // ====== State (เดิม) ======
   const [connected, setConnected] = useState(true);
   const [token, setToken] = useState("");
+  const [tab, setTab] = useState('send'); // 'send' | 'inbox'
   const [showToken, setShowToken] = useState(false);
   const [backendUrl, setBackendUrl] = useState(
     "http://localhost:5174/api/push"
@@ -1164,700 +1366,732 @@ export default function App() {
               <i className="bi bi-gear" />
             </button>
           </div>
+          
         </div>
+        
       </header>
+<div className=" " style={{ marginTop: "30px", marginBottom: "-30px" }}>
+  <div className="container-xxl py-2">
+    <ul className="nav nav-pills gap-2">
+      <li className="nav-item">
+        <button className={`nav-link ${tab === 'send' ? 'active' : ''}`} onClick={() => setTab('send')}>
+          <i className="bi bi-send me-1"/> ส่งข้อความ
+        </button>
+      </li>
+      <li className="nav-item">
+        <button className={`nav-link ${tab === 'inbox' ? 'active' : ''}`} onClick={() => setTab('inbox')}>
+          <i className="bi bi-inbox me-1"/> กล่องข้อความ
+        </button>
+      </li>
+    </ul>
+  </div>
+</div>
 
-      {/* Body */}
+            {/* Body */}
       <main className="container-xxl py-5">
-        {/* === Top row: ส่งข้อความ + ปลายทาง === */}
-        <div className="row g-3">
-          {/* Left: ส่งข้อความ */}
-          <section className="col-12 col-lg-7">
-            <div className="card shadow-sm h-100">
-              <div className="card-header bg-white d-flex align-items-center justify-content-between">
-                <div className="d-flex align-items-center gap-2">
-                  <i className="bi bi-send" />
-                  <span className="fw-semibold">ส่งข้อความ</span>
-                </div>
-                <div className="text-muted small">
-                  ที่เลือก: {selectedIds.size}
-                  <span className="ms-2">
-                    (Group{" "}
-                    {
-                      Array.from(selectedIds).filter((id) => id.startsWith("C"))
-                        .length
-                    }{" "}
-                    • User{" "}
-                    {
-                      Array.from(selectedIds).filter((id) => id.startsWith("U"))
-                        .length
-                    }
-                    )
-                  </span>
-                </div>
-              </div>
-
-              <div className="card-body">
-                {/* Template toolbar */}
-                <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
-                  <label className="form-label m-0 me-2">เทมเพลต</label>
-                  <select
-                    className="form-select form-select-sm"
-                    style={{ maxWidth: 340 }}
-                    value={selectedTplId}
-                    onChange={(e) => handleTplChange(e.target.value)}
-                    disabled={sending}
-                  >
-                    {templates.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    className="btn btn-sm btn-outline-success"
-                    onClick={() => {
-                      setTplName("");
-                      setTplBody("");
-                      setShowSaveTpl(true);
-                    }}
-                    disabled={sending}
-                    title="บันทึกข้อความปัจจุบันเป็นเทมเพลต"
-                  >
-                    บันทึกเป็นเทมเพลต
-                  </button>
-                  <button
-                    className="btn btn-sm btn-outline-secondary"
-                    onClick={() => setShowManageTpl(true)}
-                    disabled={sending}
-                  >
-                    จัดการเทมเพลต
-                  </button>
-                </div>
-
-                <div
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = "copy";
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    if (e.dataTransfer?.files?.length)
-                      addFiles(e.dataTransfer.files);
-                  }}
-                  className="position-relative"
-                >
-                  <textarea
-                    ref={msgRef}
-                    className="form-control"
-                    rows={9}
-                    maxLength={limit}
-                    placeholder="พิมพ์ข้อความที่ต้องการส่งไปยัง Group/User... (ลากรูปมาวางที่นี่ได้)"
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    onPaste={(e) => {
-                      const items = e.clipboardData?.items || [];
-                      const files = [];
-                      for (const it of items) {
-                        if (it.kind === "file") {
-                          const f = it.getAsFile?.();
-                          if (f) files.push(f);
+        {/* ===================== SEND TAB ===================== */}
+        {tab === 'send' && (
+          <>
+            {/* === Top row: ส่งข้อความ + ปลายทาง === */}
+            <div className="row g-3">
+              {/* Left: ส่งข้อความ */}
+              <section className="col-12 col-lg-7">
+                <div className="card shadow-sm h-100">
+                  <div className="card-header bg-white d-flex align-items-center justify-content-between">
+                    <div className="d-flex align-items-center gap-2">
+                      <i className="bi bi-send" />
+                      <span className="fw-semibold">ส่งข้อความ</span>
+                    </div>
+                    <div className="text-muted small">
+                      ที่เลือก: {selectedIds.size}
+                      <span className="ms-2">
+                        (Group{" "}
+                        {
+                          Array.from(selectedIds).filter((id) => id.startsWith("C"))
+                            .length
+                        }{" "}
+                        • User{" "}
+                        {
+                          Array.from(selectedIds).filter((id) => id.startsWith("U"))
+                            .length
                         }
-                      }
-                      if (files.length) addFiles(files);
-                    }}
-                    disabled={sending}
-                  />
-                  <div className="text-end text-muted small">
-                    {message.length}/{limit}
-                  </div>
-                </div>
-
-                {attachments.length > 0 && (
-                  <div className="mt-3">
-                    <div className="d-flex align-items-center justify-content-between mb-2">
-                      <span className="small text-muted">
-                        รูปที่แนบ {attachments.length} ไฟล์ (สูงสุด {MAX_FILES})
+                        )
                       </span>
-                      <button
-                        className="btn btn-sm btn-outline-danger"
-                        onClick={clearAttachments}
+                    </div>
+                  </div>
+
+                  <div className="card-body">
+                    {/* Template toolbar */}
+                    <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
+                      <label className="form-label m-0 me-2">เทมเพลต</label>
+                      <select
+                        className="form-select form-select-sm"
+                        style={{ maxWidth: 340 }}
+                        value={selectedTplId}
+                        onChange={(e) => handleTplChange(e.target.value)}
                         disabled={sending}
                       >
-                        ล้างรูปทั้งหมด
-                      </button>
-                    </div>
-                    <div className="d-flex flex-wrap gap-2">
-                      {attachments.map((a) => (
-                        <div
-                          key={a.id}
-                          className="border rounded p-2 d-flex flex-column align-items-center"
-                          style={{ width: 120 }}
-                          title={`${a.name} — ${fmtBytes(a.size)}`}
-                        >
-                          <img
-                            src={a.dataUrl}
-                            alt={a.name}
-                            className="rounded mb-2"
-                            style={{
-                              width: 100,
-                              height: 80,
-                              objectFit: "cover",
-                            }}
-                          />
-                          <div
-                            className="small text-truncate"
-                            style={{ maxWidth: 100 }}
-                          >
-                            {a.name}
-                          </div>
-                          <div className="small text-muted">
-                            {fmtBytes(a.size)}
-                          </div>
-                          <button
-                            className="btn btn-sm btn-link text-danger mt-1"
-                            onClick={() => removeAttachment(a.id)}
-                            disabled={sending}
-                          >
-                            ลบ
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="mb-3">
-                  <div className="d-flex align-items-center justify-content-between">
-                    <label className="form-label mb-1 text-muted">
-                      ตัวแปรที่รองรับ
-                    </label>
-                    <small className="text-muted">
-                      คลิกปุ่มเพื่อแทรกลงในข้อความ
-                    </small>
-                  </div>
-                  <div className="d-flex flex-wrap gap-2">
-                    {VAR_TOKENS.map((t) => (
+                        {templates.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
                       <button
-                        key={t.key}
-                        type="button"
-                        className="btn btn-outline-secondary btn-sm"
-                        onClick={() => insertAtCursor(tokenToSnippet(t.key))}
-                        title={t.hint}
+                        className="btn btn-sm btn-outline-success"
+                        onClick={() => {
+                          setTplName("");
+                          setTplBody("");
+                          setShowSaveTpl(true);
+                        }}
                         disabled={sending}
-                        style={{ borderStyle: "dashed" }}
+                        title="บันทึกข้อความปัจจุบันเป็นเทมเพลต"
                       >
-                        <i className="bi bi-plus-circle me-1" />
-                        {`${t.hint}`}
+                        บันทึกเป็นเทมเพลต
                       </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mb-3">
-                  <label className="form-label">
-                    ตัวอย่างข้อความ (จากปลายทางแรกที่เลือก)
-                  </label>
-                  <pre
-                    className="form-control"
-                    style={{ whiteSpace: "pre-wrap" }}
-                  >
-                    {previewExample || "—"}
-                  </pre>
-                  {attachments.length > 0 && (
-                    <div className="small text-muted mt-1">
-                      * จะส่งรูปแนบจำนวน {attachments.length} รูป
+                      <button
+                        className="btn btn-sm btn-outline-secondary"
+                        onClick={() => setShowManageTpl(true)}
+                        disabled={sending}
+                      >
+                        จัดการเทมเพลต
+                      </button>
                     </div>
-                  )}
-                </div>
 
-                <div className="d-flex gap-4 mb-3">
-                  <div className="form-check">
-                    <input
-                      className="form-check-input"
-                      type="checkbox"
-                      id="attachTimestamp"
-                      checked={attachTimestamp}
-                      onChange={(e) => setAttachTimestamp(e.target.checked)}
-                      disabled={sending}
-                    />
-                    <label
-                      className="form-check-label"
-                      htmlFor="attachTimestamp"
+                    <div
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = "copy";
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (e.dataTransfer?.files?.length)
+                          addFiles(e.dataTransfer.files);
+                      }}
+                      className="position-relative"
                     >
-                      แนบเวลาส่งข้อความ
-                    </label>
-                  </div>
-                  <div className="form-check">
-                    <input
-                      className="form-check-input"
-                      type="checkbox"
-                      id="avoidNotify"
-                      checked={avoidNotify}
-                      onChange={(e) => setAvoidNotify(e.target.checked)}
-                      disabled={sending}
-                    />
-                    <label className="form-check-label" htmlFor="avoidNotify">
-                      ส่งข้อความแบบเงียบ
-                    </label>
-                  </div>
-                </div>
-
-                <div className="d-flex gap-3">
-                  <button
-                    className="btn btn-success"
-                    onClick={sendToSelected}
-                    disabled={sending}
-                  >
-                    {sending ? (
-                      <span
-                        className="spinner-border spinner-border-sm me-2"
-                        role="status"
-                        aria-hidden="true"
+                      <textarea
+                        ref={msgRef}
+                        className="form-control"
+                        rows={9}
+                        maxLength={limit}
+                        placeholder="พิมพ์ข้อความที่ต้องการส่งไปยัง Group/User... (ลากรูปมาวางที่นี่ได้)"
+                        value={message}
+                        onChange={(e) => setMessage(e.target.value)}
+                        onPaste={(e) => {
+                          const items = e.clipboardData?.items || [];
+                          const files = [];
+                          for (const it of items) {
+                            if (it.kind === "file") {
+                              const f = it.getAsFile?.();
+                              if (f) files.push(f);
+                            }
+                          }
+                          if (files.length) addFiles(files);
+                        }}
+                        disabled={sending}
                       />
-                    ) : (
-                      <i className="bi bi-send me-2" />
-                    )}
-                    ส่งไปปลายทางที่เลือก
-                  </button>
-                  <button
-                    className="btn btn-dark"
-                    onClick={sendToAll}
-                    disabled={sending}
-                  >
-                    <span className="me-2 fw-bold">"ทั้งหมด"</span>{" "}
-                    ส่งไปทุกปลายทาง
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
+                      <div className="text-end text-muted small">
+                        {message.length}/{limit}
+                      </div>
+                    </div>
 
-          {/* Right: ปลายทางรวม + ค้นหา/ฟิลเตอร์/Selected drawer */}
-          <section className="col-12 col-lg-5">
-            <div className="card shadow-sm mb-3">
-              <div className="card-header bg-white d-flex align-items-center justify-content-between">
-                <div className="fw-semibold">ปลายทาง Group/User</div>
-                <div className="d-flex gap-2">
-                  <button
-                    className="btn btn-sm btn-outline-primary"
-                    onClick={() => {
-                      setNewLabel("");
-                      setNewId("");
-                      setShowAddModal(true);
-                    }}
-                    disabled={sending}
-                  >
-                    <i className="bi bi-plus-lg me-1" /> เพิ่ม
-                  </button>
-                  <button
-                    className="btn btn-sm btn-outline-secondary"
-                    onClick={syncDestinations}
-                    title="ดึงรายการจากเซิร์ฟเวอร์ตอนนี้"
-                  >
-                    <i className="bi bi-arrow-repeat me-1" /> ซิงก์ตอนนี้
-                  </button>
-
-                  <button
-                    className="btn btn-sm btn-link text-decoration-none"
-                    onClick={selectAllFiltered}
-                    disabled={sending || filteredAll.length === 0}
-                  >
-                    เลือกทั้งหมด
-                  </button>
-                </div>
-              </div>
-
-              <div className="card-body">
-                <div className="d-flex flex-wrap gap-2 align-items-center mb-2">
-                  <input
-                    className="form-control"
-                    style={{ maxWidth: 300 }}
-                    placeholder="ค้นหา ชื่อหรือ ID…"
-                    value={q}
-                    onChange={(e) => setQ(e.target.value)}
-                  />
-                  <select
-                    className="form-select"
-                    style={{ width: 150 }}
-                    value={kind}
-                    onChange={(e) => setKind(e.target.value)}
-                  >
-                    <option value="all">ทั้งหมด</option>
-                    <option value="group">เฉพาะกลุ่ม</option>
-                    <option value="user">เฉพาะผู้ใช้</option>
-                    <option value="selected">เฉพาะที่เลือกแล้ว</option>
-                  </select>
-                </div>
-
-                <details>
-                  <summary
-                    className="small text-muted"
-                    style={{ cursor: "pointer" }}
-                  >
-                    เลือกแล้ว {selectedIds.size} รายการ —
-                    คลิกเพื่อดู/ลบทีละรายการ
-                  </summary>
-                  <div className="mt-2 d-flex flex-wrap gap-2">
-                    {Array.from(selectedIds).map((id) => {
-                      const item = bigList.find((x) => x.id === id);
-                      if (!item) return null;
-                      return (
-                        <span
-                          key={id}
-                          className="badge rounded-pill text-bg-light d-flex align-items-center gap-1"
-                          style={{ border: "1px solid #ddd" }}
-                        >
-                          <i
-                            className={`bi ${
-                              item.type === "group" ? "bi-people" : "bi-person"
-                            }`}
-                          />
-                          <span
-                            className="text-truncate"
-                            style={{ maxWidth: 140 }}
-                          >
-                            {item.label || "ไม่ระบุ"}
+                    {attachments.length > 0 && (
+                      <div className="mt-3">
+                        <div className="d-flex align-items-center justify-content-between mb-2">
+                          <span className="small text-muted">
+                            รูปที่แนบ {attachments.length} ไฟล์ (สูงสุด {MAX_FILES})
                           </span>
                           <button
-                            className="btn btn-sm btn-link p-0 ms-1"
-                            onClick={() => toggle(item)}
-                            title="เอาออก"
+                            className="btn btn-sm btn-outline-danger"
+                            onClick={clearAttachments}
+                            disabled={sending}
                           >
-                            ✕
+                            ล้างรูปทั้งหมด
                           </button>
-                        </span>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-2">
-                    <button
-                      className="btn btn-sm btn-outline-danger"
-                      onClick={clearAllSelected}
-                      disabled={selectedIds.size === 0}
-                    >
-                      ล้างที่เลือกทั้งหมด
-                    </button>
-                  </div>
-                </details>
-              </div>
-
-              <div className="card-body">
-                {filteredAll.length === 0 ? (
-                  <div className="text-muted small">ไม่พบรายการ</div>
-                ) : (
-                  <VirtualizedPicker
-                    items={filteredAll}
-                    selectedIds={selectedIds}
-                    toggle={toggle}
-                    openRename={openRename}
-                    remove={removeItem}
-                    sending={sending}
-                    avatarCache={avatarCache}
-                  />
-                )}
-                <div className="d-flex gap-3 align-items-center mt-2">
-                  <span className="text-muted small">
-                    รวม {filteredAll.length} รายการ (ตามที่กรอง)
-                  </span>
-                  <div className="ms-auto d-flex gap-2">
-                    <button
-                      className="btn btn-sm btn-outline-secondary"
-                      onClick={clearAllFiltered}
-                      disabled={selectedIds.size === 0}
-                    >
-                      ยกเลิก (ตามที่กรอง)
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
-        {/* === Bottom row: ผลการส่ง === */}
-        <div className="row g-3 mt-1">
-          <section className="col-12">
-            <div className="card shadow-sm">
-              <div className="card-header bg-white d-flex align-items-center justify-content-between">
-                <div className="d-flex align-items-center gap-2">
-                  <i className="bi bi-clipboard-check" />
-                  <span className="fw-semibold">ผลการส่ง</span>
-                </div>
-                <div className="d-flex flex-wrap gap-2 align-items-center">
-                  <div className="d-flex align-items-center gap-2">
-                    <label className="small text-muted">แสดงต่อหน้า</label>
-                    <select
-                      className="form-select form-select-sm"
-                      style={{ width: 90 }}
-                      value={pageSize}
-                      onChange={(e) => setPageSize(Number(e.target.value))}
-                      disabled={sending}
-                    >
-                      <option value={10}>10</option>
-                      <option value={50}>50</option>
-                      <option value={100}>100</option>
-                    </select>
-                  </div>
-                  <button
-                    className="btn btn-sm btn-outline-secondary"
-                    onClick={() => {
-                      setResults([]);
-                      setPage(1);
-                    }}
-                    title="ล้างรายการ"
-                    disabled={sending || results.length === 0}
-                  >
-                    ล้าง
-                  </button>
-                </div>
-              </div>
-
-              <div className="card-body p-0">
-                {results.length === 0 ? (
-                  <div className="p-3 text-muted small">ยังไม่มีผลการส่ง</div>
-                ) : (
-                  <div
-                    className="table-responsive"
-                    style={{
-                      maxHeight: 420,
-                      overflow: "auto",
-                      marginBottom: "2.5rem",
-                    }}
-                  >
-                    <table className="table table-sm align-middle mb-0">
-                      <thead className="sticky-top bg-white">
-                        <tr>
-                          <th style={{ minWidth: 120 }}>ชนิด</th>
-                          <th style={{ minWidth: 160 }}>ชื่อ</th>
-                          <th className="text-nowrap">ID</th>
-                          <th style={{ width: 100 }}>สถานะ</th>
-                          <th style={{ minWidth: 160 }}>เมื่อเวลา</th>
-                          <th style={{ minWidth: 320 }}>รายละเอียด</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {pageRows.map((r, i) => {
-                          const meta = bigList.find((x) => x.id === r.id);
-                          const label = meta?.label || "—";
-                          const kindTxt = idType(r.id);
-                          const kindBadge =
-                            kindTxt === "group" ? (
-                              <span className="badge bg-primary">Group</span>
-                            ) : kindTxt === "user" ? (
-                              <span className="badge bg-secondary">User</span>
-                            ) : (
-                              <span className="badge bg-dark">Unknown</span>
-                            );
-                          const when = r.sentAt
-                            ? formatTHDateTime(r.sentAt)
-                            : "—";
-                          const h = humanizeResult(r, meta);
-                          return (
-                            <tr
-                              key={`${r.id}-${r.sentAt ?? "x"}-${i}`}
-                              className={r.ok ? "" : "table-warning"}
+                        </div>
+                        <div className="d-flex flex-wrap gap-2">
+                          {attachments.map((a) => (
+                            <div
+                              key={a.id}
+                              className="border rounded p-2 d-flex flex-column align-items-center"
+                              style={{ width: 120 }}
+                              title={`${a.name} — ${fmtBytes(a.size)}`}
                             >
-                              <td className="text-nowrap">{kindBadge}</td>
-                              <td
-                                className="fw-semibold text-truncate"
-                                title={label}
+                              <img
+                                src={a.dataUrl}
+                                alt={a.name}
+                                className="rounded mb-2"
+                                style={{
+                                  width: 100,
+                                  height: 80,
+                                  objectFit: "cover",
+                                }}
+                              />
+                              <div
+                                className="small text-truncate"
+                                style={{ maxWidth: 100 }}
                               >
-                                {label}
-                              </td>
-                              <td
-                                className="text-muted small text-truncate"
-                                title={r.id}
+                                {a.name}
+                              </div>
+                              <div className="small text-muted">
+                                {fmtBytes(a.size)}
+                              </div>
+                              <button
+                                className="btn btn-sm btn-link text-danger mt-1"
+                                onClick={() => removeAttachment(a.id)}
+                                disabled={sending}
                               >
-                                {r.id}
-                              </td>
-                              <td>
-                                {r.ok ? (
-                                  <span className="badge bg-success">
-                                    OK {r.status}
-                                  </span>
-                                ) : (
-                                  <span className="badge bg-danger">
-                                    ERR {r.status}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="small text-nowrap" title={when}>
-                                {when}
-                              </td>
-                              <td className="small">
-                                <div className="d-flex align-items-start gap-2">
-                                  <div
-                                    className="text-wrap"
-                                    style={{
-                                      maxWidth: 560,
-                                      whiteSpace: "normal",
-                                    }}
-                                  >
-                                    {h.summary || "—"}
-                                  </div>
-                                  <details className="ms-1">
-                                    <summary
-                                      className="small text-muted"
-                                      style={{ cursor: "pointer" }}
-                                    >
-                                      รายละเอียดเทคนิค
-                                    </summary>
-                                    <pre
-                                      className="border rounded p-2 mt-1 small bg-light"
-                                      style={{
-                                        maxWidth: 560,
-                                        maxHeight: 160,
-                                        overflow: "auto",
-                                        whiteSpace: "pre-wrap",
-                                      }}
-                                    >
-                                      {h.technical}
-                                    </pre>
-                                  </details>
-                                </div>
-                              </td>
-                            </tr>
+                                ลบ
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="mb-3">
+                      <div className="d-flex align-items-center justify-content-between">
+                        <label className="form-label mb-1 text-muted">
+                          ตัวแปรที่รองรับ
+                        </label>
+                        <small className="text-muted">
+                          คลิกปุ่มเพื่อแทรกลงในข้อความ
+                        </small>
+                      </div>
+                      <div className="d-flex flex-wrap gap-2">
+                        {VAR_TOKENS.map((t) => (
+                          <button
+                            key={t.key}
+                            type="button"
+                            className="btn btn-outline-secondary btn-sm"
+                            onClick={() => insertAtCursor(tokenToSnippet(t.key))}
+                            title={t.hint}
+                            disabled={sending}
+                            style={{ borderStyle: "dashed" }}
+                          >
+                            <i className="bi bi-plus-circle me-1" />
+                            {`${t.hint}`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mb-3">
+                      <label className="form-label">
+                        ตัวอย่างข้อความ (จากปลายทางแรกที่เลือก)
+                      </label>
+                      <pre
+                        className="form-control"
+                        style={{ whiteSpace: "pre-wrap" }}
+                      >
+                        {previewExample || "—"}
+                      </pre>
+                      {attachments.length > 0 && (
+                        <div className="small text-muted mt-1">
+                          * จะส่งรูปแนบจำนวน {attachments.length} รูป
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="d-flex gap-4 mb-3">
+                      <div className="form-check">
+                        <input
+                          className="form-check-input"
+                          type="checkbox"
+                          id="attachTimestamp"
+                          checked={attachTimestamp}
+                          onChange={(e) => setAttachTimestamp(e.target.checked)}
+                          disabled={sending}
+                        />
+                        <label
+                          className="form-check-label"
+                          htmlFor="attachTimestamp"
+                        >
+                          แนบเวลาส่งข้อความ
+                        </label>
+                      </div>
+                      <div className="form-check">
+                        <input
+                          className="form-check-input"
+                          type="checkbox"
+                          id="avoidNotify"
+                          checked={avoidNotify}
+                          onChange={(e) => setAvoidNotify(e.target.checked)}
+                          disabled={sending}
+                        />
+                        <label className="form-check-label" htmlFor="avoidNotify">
+                          ส่งข้อความแบบเงียบ
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="d-flex gap-3">
+                      <button
+                        className="btn btn-success"
+                        onClick={sendToSelected}
+                        disabled={sending}
+                      >
+                        {sending ? (
+                          <span
+                            className="spinner-border spinner-border-sm me-2"
+                            role="status"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <i className="bi bi-send me-2" />
+                        )}
+                        ส่งไปปลายทางที่เลือก
+                      </button>
+                      <button
+                        className="btn btn-dark"
+                        onClick={sendToAll}
+                        disabled={sending}
+                      >
+                        <span className="me-2 fw-bold">"ทั้งหมด"</span>{" "}
+                        ส่งไปทุกปลายทาง
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Right: ปลายทางรวม + ค้นหา/ฟิลเตอร์/Selected drawer */}
+              <section className="col-12 col-lg-5">
+                <div className="card shadow-sm mb-3">
+                  <div className="card-header bg-white d-flex align-items-center justify-content-between">
+                    <div className="fw-semibold">ปลายทาง Group/User</div>
+                    <div className="d-flex gap-2">
+                      <button
+                        className="btn btn-sm btn-outline-primary"
+                        onClick={() => {
+                          setNewLabel("");
+                          setNewId("");
+                          setShowAddModal(true);
+                        }}
+                        disabled={sending}
+                      >
+                        <i className="bi bi-plus-lg me-1" /> เพิ่ม
+                      </button>
+                      <button
+                        className="btn btn-sm btn-outline-secondary"
+                        onClick={syncDestinations}
+                        title="ดึงรายการจากเซิร์ฟเวอร์ตอนนี้"
+                      >
+                        <i className="bi bi-arrow-repeat me-1" /> ซิงก์ตอนนี้
+                      </button>
+
+                      <button
+                        className="btn btn-sm btn-link text-decoration-none"
+                        onClick={selectAllFiltered}
+                        disabled={sending || filteredAll.length === 0}
+                      >
+                        เลือกทั้งหมด
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="card-body">
+                    <div className="d-flex flex-wrap gap-2 align-items-center mb-2">
+                      <input
+                        className="form-control"
+                        style={{ maxWidth: 300 }}
+                        placeholder="ค้นหา ชื่อหรือ ID…"
+                        value={q}
+                        onChange={(e) => setQ(e.target.value)}
+                      />
+                      <select
+                        className="form-select"
+                        style={{ width: 150 }}
+                        value={kind}
+                        onChange={(e) => setKind(e.target.value)}
+                      >
+                        <option value="all">ทั้งหมด</option>
+                        <option value="group">เฉพาะกลุ่ม</option>
+                        <option value="user">เฉพาะผู้ใช้</option>
+                        <option value="selected">เฉพาะที่เลือกแล้ว</option>
+                      </select>
+                    </div>
+
+                    <details>
+                      <summary
+                        className="small text-muted"
+                        style={{ cursor: "pointer" }}
+                      >
+                        เลือกแล้ว {selectedIds.size} รายการ — คลิกเพื่อดู/ลบทีละรายการ
+                      </summary>
+                      <div className="mt-2 d-flex flex-wrap gap-2">
+                        {Array.from(selectedIds).map((id) => {
+                          const item = bigList.find((x) => x.id === id);
+                          if (!item) return null;
+                          return (
+                            <span
+                              key={id}
+                              className="badge rounded-pill text-bg-light d-flex align-items-center gap-1"
+                              style={{ border: "1px solid #ddd" }}
+                            >
+                              <i
+                                className={`bi ${
+                                  item.type === "group" ? "bi-people" : "bi-person"
+                                }`}
+                              />
+                              <span
+                                className="text-truncate"
+                                style={{ maxWidth: 140 }}
+                              >
+                                {item.label || "ไม่ระบุ"}
+                              </span>
+                              <button
+                                className="btn btn-sm btn-link p-0 ms-1"
+                                onClick={() => toggle(item)}
+                                title="เอาออก"
+                              >
+                                ✕
+                              </button>
+                            </span>
                           );
                         })}
-                      </tbody>
-                    </table>
+                      </div>
+                      <div className="mt-2">
+                        <button
+                          className="btn btn-sm btn-outline-danger"
+                          onClick={clearAllSelected}
+                          disabled={selectedIds.size === 0}
+                        >
+                          ล้างที่เลือกทั้งหมด
+                        </button>
+                      </div>
+                    </details>
                   </div>
-                )}
-              </div>
 
-              <div className="card-footer bg-white d-flex flex-wrap gap-3 justify-content-between align-items-center">
-                <div className="text-muted small">
-                  {results.length === 0
-                    ? "จำนวน 0 รายการ"
-                    : `กำลังแสดง ${displayFrom}–${displayTo} จาก ${orderedResults.length} รายการ`}
+                  <div className="card-body">
+                   {filteredAll.length === 0 ? (
+                      <div className="text-muted small">ไม่พบรายการ</div>
+                    ) : (
+                      <VirtualizedPicker
+                        items={filteredAll}
+                        selectedIds={selectedIds}
+                        toggle={toggle}
+                        openRename={openRename}
+                        remove={removeItem}
+                        sending={sending}
+                        avatarCache={avatarCache}
+                      />
+                    )} 
+                    <div className="d-flex gap-3 align-items-center mt-2">
+                      <span className="text-muted small">
+                        รวม {filteredAll.length} รายการ (ตามที่กรอง)
+                      </span>
+                      <div className="ms-auto d-flex gap-2">
+                        <button
+                          className="btn btn-sm btn-outline-secondary"
+                          onClick={clearAllFiltered}
+                          disabled={selectedIds.size === 0}
+                        >
+                          ยกเลิก (ตามที่กรอง)
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-
-                <div className="d-flex align-items-center gap-2">
-                  <nav aria-label="ผลการส่ง pagination">
-                    <ul className="pagination pagination-sm mb-0">
-                      <li
-                        className={`page-item ${
-                          currentPage === 1 ? "disabled" : ""
-                        }`}
-                      >
-                        <button
-                          className="page-link"
-                          onClick={() => setPage(1)}
-                          aria-label="First"
-                        >
-                          «
-                        </button>
-                      </li>
-                      <li
-                        className={`page-item ${
-                          currentPage === 1 ? "disabled" : ""
-                        }`}
-                      >
-                        <button
-                          className="page-link"
-                          onClick={() => setPage((p) => Math.max(1, p - 1))}
-                          aria-label="Previous"
-                        >
-                          ‹
-                        </button>
-                      </li>
-                      <li
-                        className={`page-item ${
-                          currentPage === totalPages ? "disabled" : ""
-                        }`}
-                      >
-                        <button
-                          className="page-link"
-                          onClick={() =>
-                            setPage((p) => Math.min(totalPages, p + 1))
-                          }
-                          aria-label="Next"
-                        >
-                          ›
-                        </button>
-                      </li>
-                      <li
-                        className={`page-item ${
-                          currentPage === totalPages ? "disabled" : ""
-                        }`}
-                      >
-                        <button
-                          className="page-link"
-                          onClick={() => setPage(totalPages)}
-                          aria-label="Last"
-                        >
-                          »
-                        </button>
-                      </li>
-                    </ul>
-                  </nav>
-
-                  <div className="vr mx-2" />
-
-                  <button
-                    className="btn btn-sm btn-outline-warning"
-                    onClick={retryFailed}
-                    disabled={sending || results.every((r) => r.ok)}
-                  >
-                    ส่งซ้ำเฉพาะที่ล้มเหลว
-                  </button>
-
-                  <button
-                    className="btn btn-sm btn-outline-primary"
-                    onClick={() => {
-                      try {
-                        const header = [
-                          "sent_at_iso",
-                          "type",
-                          "label",
-                          "id",
-                          "status",
-                          "ok",
-                          "body",
-                        ];
-                        const rows = orderedResults.map((r) => {
-                          const meta = bigList.find((x) => x.id === r.id);
-                          const label = (meta?.label || "").replaceAll(
-                            '"',
-                            '""'
-                          );
-                          const body = String(r.body || "").replaceAll(
-                            '"',
-                            '""'
-                          );
-                          const iso = r.sentAt
-                            ? new Date(r.sentAt).toISOString()
-                            : "";
-                          const type = String(r.id).startsWith("C")
-                            ? "GROUP"
-                            : String(r.id).startsWith("U")
-                            ? "USER"
-                            : "UNKNOWN";
-                          return `"${iso}","${type}","${label}","${r.id}","${r.status}","${r.ok}","${body}"`;
-                        });
-                        const csv = [header.join(","), ...rows].join("\n");
-                        const blob = new Blob([csv], {
-                          type: "text/csv;charset=utf-8;",
-                        });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement("a");
-                        a.href = url;
-                        a.download = `line-results-${Date.now()}.csv`;
-                        a.click();
-                        URL.revokeObjectURL(url);
-                      } catch (e) {
-                        window.alert("ไม่สามารถส่งออก CSV ได้: " + e);
-                      }
-                    }}
-                  >
-                    ส่งออก CSV
-                  </button>
-                </div>
-              </div>
+              </section>
             </div>
-          </section>
-        </div>
+
+            {/* === Bottom row: ผลการส่ง === */}
+            <div className="row g-3 mt-1">
+              <section className="col-12">
+                <div className="card shadow-sm">
+                  <div className="card-header bg-white d-flex align-items-center justify-content-between">
+                    <div className="d-flex align-items-center gap-2">
+                      <i className="bi bi-clipboard-check" />
+                      <span className="fw-semibold">ผลการส่ง</span>
+                    </div>
+                    <div className="d-flex flex-wrap gap-2 align-items-center">
+                      <div className="d-flex align-items-center gap-2">
+                        <label className="small text-muted">แสดงต่อหน้า</label>
+                        <select
+                          className="form-select form-select-sm"
+                          style={{ width: 90 }}
+                          value={pageSize}
+                          onChange={(e) => setPageSize(Number(e.target.value))}
+                          disabled={sending}
+                        >
+                          <option value={10}>10</option>
+                          <option value={50}>50</option>
+                          <option value={100}>100</option>
+                        </select>
+                      </div>
+                      <button
+                        className="btn btn-sm btn-outline-secondary"
+                        onClick={() => {
+                          setResults([]);
+                          setPage(1);
+                        }}
+                        title="ล้างรายการ"
+                        disabled={sending || results.length === 0}
+                      >
+                        ล้าง
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="card-body p-0">
+                    {results.length === 0 ? (
+                      <div className="p-3 text-muted small">ยังไม่มีผลการส่ง</div>
+                    ) : (
+                      <div
+                        className="table-responsive"
+                        style={{
+                          maxHeight: 420,
+                          overflow: "auto",
+                          marginBottom: "2.5rem",
+                        }}
+                      >
+                        <table className="table table-sm align-middle mb-0">
+                          <thead className="sticky-top bg-white">
+                            <tr>
+                              <th style={{ minWidth: 120 }}>ชนิด</th>
+                              <th style={{ minWidth: 160 }}>ชื่อ</th>
+                              <th className="text-nowrap">ID</th>
+                              <th style={{ width: 100 }}>สถานะ</th>
+                              <th style={{ minWidth: 160 }}>เมื่อเวลา</th>
+                              <th style={{ minWidth: 320 }}>รายละเอียด</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {pageRows.map((r, i) => {
+                              const meta = bigList.find((x) => x.id === r.id);
+                              const label = meta?.label || "—";
+                              const kindTxt = idType(r.id);
+                              const kindBadge =
+                                kindTxt === "group" ? (
+                                  <span className="badge bg-primary">Group</span>
+                                ) : kindTxt === "user" ? (
+                                  <span className="badge bg-secondary">User</span>
+                                ) : (
+                                  <span className="badge bg-dark">Unknown</span>
+                                );
+                              const when = r.sentAt
+                                ? formatTHDateTime(r.sentAt)
+                                : "—";
+                              const h = humanizeResult(r, meta);
+                              return (
+                                <tr
+                                  key={`${r.id}-${r.sentAt ?? "x"}-${i}`}
+                                  className={r.ok ? "" : "table-warning"}
+                                >
+                                  <td className="text-nowrap">{kindBadge}</td>
+                                  <td
+                                    className="fw-semibold text-truncate"
+                                    title={label}
+                                  >
+                                    {label}
+                                  </td>
+                                  <td
+                                    className="text-muted small text-truncate"
+                                    title={r.id}
+                                  >
+                                    {r.id}
+                                  </td>
+                                  <td>
+                                    {r.ok ? (
+                                      <span className="badge bg-success">
+                                        OK {r.status}
+                                      </span>
+                                    ) : (
+                                      <span className="badge bg-danger">
+                                        ERR {r.status}
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="small text-nowrap" title={when}>
+                                    {when}
+                                  </td>
+                                  <td className="small">
+                                    <div className="d-flex align-items-start gap-2">
+                                      <div
+                                        className="text-wrap"
+                                        style={{
+                                          maxWidth: 560,
+                                          whiteSpace: "normal",
+                                        }}
+                                      >
+                                        {h.summary || "—"}
+                                      </div>
+                                      <details className="ms-1">
+                                        <summary
+                                          className="small text-muted"
+                                          style={{ cursor: "pointer" }}
+                                        >
+                                          รายละเอียดเทคนิค
+                                        </summary>
+                                        <pre
+                                          className="border rounded p-2 mt-1 small bg-light"
+                                          style={{
+                                            maxWidth: 560,
+                                            maxHeight: 160,
+                                            overflow: "auto",
+                                            whiteSpace: "pre-wrap",
+                                          }}
+                                        >
+                                          {h.technical}
+                                        </pre>
+                                      </details>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="card-footer bg-white d-flex flex-wrap gap-3 justify-content-between align-items-center">
+                    <div className="text-muted small">
+                      {results.length === 0
+                        ? "จำนวน 0 รายการ"
+                        : `กำลังแสดง ${displayFrom}–${displayTo} จาก ${orderedResults.length} รายการ`}
+                    </div>
+
+                    <div className="d-flex align-items-center gap-2">
+                      <nav aria-label="ผลการส่ง pagination">
+                        <ul className="pagination pagination-sm mb-0">
+                          <li
+                            className={`page-item ${
+                              currentPage === 1 ? "disabled" : ""
+                            }`}
+                          >
+                            <button
+                              className="page-link"
+                              onClick={() => setPage(1)}
+                              aria-label="First"
+                            >
+                              «
+                            </button>
+                          </li>
+                          <li
+                            className={`page-item ${
+                              currentPage === 1 ? "disabled" : ""
+                            }`}
+                          >
+                            <button
+                              className="page-link"
+                              onClick={() => setPage((p) => Math.max(1, p - 1))}
+                              aria-label="Previous"
+                            >
+                              ‹
+                            </button>
+                          </li>
+                          <li
+                            className={`page-item ${
+                              currentPage === totalPages ? "disabled" : ""
+                            }`}
+                          >
+                            <button
+                              className="page-link"
+                              onClick={() =>
+                                setPage((p) => Math.min(totalPages, p + 1))
+                              }
+                              aria-label="Next"
+                            >
+                              ›
+                            </button>
+                          </li>
+                          <li
+                            className={`page-item ${
+                              currentPage === totalPages ? "disabled" : ""
+                            }`}
+                          >
+                            <button
+                              className="page-link"
+                              onClick={() => setPage(totalPages)}
+                              aria-label="Last"
+                            >
+                              »
+                            </button>
+                          </li>
+                        </ul>
+                      </nav>
+
+                      <div className="vr mx-2" />
+
+                      <button
+                        className="btn btn-sm btn-outline-warning"
+                        onClick={retryFailed}
+                        disabled={sending || results.every((r) => r.ok)}
+                      >
+                        ส่งซ้ำเฉพาะที่ล้มเหลว
+                      </button>
+
+                      <button
+                        className="btn btn-sm btn-outline-primary"
+                        onClick={() => {
+                          try {
+                            const header = [
+                              "sent_at_iso",
+                              "type",
+                              "label",
+                              "id",
+                              "status",
+                              "ok",
+                              "body",
+                            ];
+                            const rows = orderedResults.map((r) => {
+                              const meta = bigList.find((x) => x.id === r.id);
+                              const label = (meta?.label || "").replaceAll('"','""');
+                              const body = String(r.body || "").replaceAll('"','""');
+                              const iso = r.sentAt ? new Date(r.sentAt).toISOString() : "";
+                              const type = String(r.id).startsWith("C")
+                                ? "GROUP"
+                                : String(r.id).startsWith("U")
+                                ? "USER"
+                                : "UNKNOWN";
+                              return `"${iso}","${type}","${label}","${r.id}","${r.status}","${r.ok}","${body}"`;
+                            });
+                            const csv = [header.join(","), ...rows].join("\n");
+                            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement("a");
+                            a.href = url;
+                            a.download = `line-results-${Date.now()}.csv`;
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          } catch (e) {
+                            window.alert("ไม่สามารถส่งออก CSV ได้: " + e);
+                          }
+                        }}
+                      >
+                        ส่งออก CSV
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </>
+        )}
+
+        {/* ===================== INBOX TAB ===================== */}
+        {tab === 'inbox' && (
+          <div className="row g-3">
+            <section className="col-12">
+              <InboxPanel
+                token={token}
+                backendBase={backendBase}
+                avatarCache={avatarCache}
+                setAvatarCache={setAvatarCache}
+                idType={idType}
+                bigList={bigList}
+                setGroups={setGroups}
+                setUsers={setUsers}
+              />
+            </section>
+          </div>
+        )}
       </main>
+
 
       {/* ===== Modal เพิ่ม (ID เดา type จากตัวแรก) ===== */}
       {showAddModal && (

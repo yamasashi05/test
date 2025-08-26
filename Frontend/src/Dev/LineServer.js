@@ -5,6 +5,7 @@
 import express from "express";
 import cors from "cors";
 
+// ----- Basic app / CORS / Body limits -----
 const app = express();
 app.use(
   cors({
@@ -12,21 +13,32 @@ app.use(
     credentials: false,
   })
 );
-app.use(express.json({ limit: "2mb" }));
+// เพิ่มเพดาน body เพื่อรับ webhook/ข้อความได้สบาย ๆ
+app.use(express.json({ limit: "10mb" }));
 
 // ===== Config =====
 const LINE_TOKEN =
   process.env.LINE_TOKEN ||
-  "LPbqu+fA6mghkJi68nVbhQXk+/dqgPN2cfwPYGP/AN19qCRSVEQ0BrNEj8nY2K6UexC+cCkurzjgyVeu1obpYwZkj01g8SvKc5jX7g4ROj8K+5T0OPYZkTdmv18xHsEQDXYEZ38Y6eFHoqfx76NeNAdB04t89/1O/w1cDnyilFU="; // ใส่ Channel Access Token ของบอท
+  "REPLACE_ME_CHANNEL_ACCESS_TOKEN"; // <<-- ควรใส่จาก ENV เวลาใช้งานจริง
 const PORT = process.env.PORT || 5174;
 
-// ===== In-memory store (ควรเปลี่ยนเป็น DB ถ้าใช้จริง) =====
-/** @type {Map<string, { id:string, type:'group'|'user', label?:string, pictureUrl?:string, updatedAt:number }>} */
+// ===== In-memory stores (เดโม: แนะนำให้เปลี่ยนเป็น DB เมื่อใช้งานจริง) =====
+/** ปลายทางที่เคยพบจาก webhook หรือ sync
+ * Map<string, { id, type:'group'|'user', label?, pictureUrl?, updatedAt }>
+ */
 const DESTS = new Map();
+
+/** กล่องข้อความ (ทั้งขาเข้า+ขาออก)
+ * [{ id, ts, direction:'in'|'out', toId, toType, toLabel, userId, groupId, roomId, text, type, messageId, hasContent, replyToken, replyTokenExp }]
+ * หมายเหตุ: จำกัดจำนวนสูงสุดเพื่อกันหน่วยความจำพอง
+ */
+const MESSAGES = [];
+const MAX_MESSAGES = 5000;
 
 // ===== Helpers =====
 const idType = (id = "") =>
   id.startsWith("C") ? "group" : id.startsWith("U") ? "user" : "unknown";
+
 const upsertDest = (entry) => {
   const old = DESTS.get(entry.id);
   const next = { ...old, ...entry, updatedAt: Date.now() };
@@ -34,7 +46,18 @@ const upsertDest = (entry) => {
   return next;
 };
 
-// ดึงชื่อ/รูป จาก LINE (summary/profile)
+const clampMessages = () => {
+  if (MESSAGES.length > MAX_MESSAGES) {
+    MESSAGES.splice(0, MESSAGES.length - MAX_MESSAGES);
+  }
+};
+
+const addMessage = (m) => {
+  MESSAGES.push(m);
+  clampMessages();
+};
+
+// ดึงชื่อ/รูป จาก LINE (summary/profile/member)
 async function fetchProfileViaLine({ id, type, groupId, roomId }) {
   const headers = { Authorization: `Bearer ${LINE_TOKEN}` };
 
@@ -48,7 +71,7 @@ async function fetchProfileViaLine({ id, type, groupId, roomId }) {
   }
 
   if (type === "user") {
-    // ถ้ามาจากในกลุ่ม/ห้อง ให้ใช้ member profile ก่อน (ไม่ต้องเป็นเพื่อนบอทก็ได้)
+    // member profile ใน group/room จะดึงได้แม้ยังไม่เป็นเพื่อน
     if (groupId) {
       const r = await fetch(
         `https://api.line.me/v2/bot/group/${groupId}/member/${id}`,
@@ -81,27 +104,15 @@ async function fetchProfileViaLine({ id, type, groupId, roomId }) {
   return {};
 }
 
-// ตอบ 200 สำหรับปุ่ม Verify (GET) — สั้น ๆ ว่า OK
-app.get("/line/webhook", (req, res) => {
-  res.status(200).send("OK");
-});
+// ===== Basic verify for webhook =====
+app.get("/line/webhook", (_req, res) => res.status(200).send("OK"));
 
-// หรือถ้าอยากครอบคลุมทุกเมธอด (GET/POST/ฯลฯ)
-
-
-// ===== Proxy เดิม (ตัวอย่าง): /api/profile?type=&id=  =====
-// ... (คงของเดิมไว้ได้) ...
-
-// รับ /line/webhook สำหรับ Verify ให้ครอบคลุมทั้ง GET และ HEAD
+// ครอบคลุม GET/HEAD/POST
 app.use("/line/webhook", (req, res, next) => {
-  // ปุ่ม Verify ส่วนใหญ่ใช้ GET แต่บางเครื่องมือส่งเป็น HEAD ได้
   if (req.method === "GET" || req.method === "HEAD") {
     return res.status(200).send("OK");
   }
-  // อนุญาต POST ให้ผ่านไปที่ handler หลัก
   if (req.method === "POST") return next();
-
-  // นอกนั้นตอบ 405 เพื่อบอกว่าเมธอดไม่ถูก
   res.set("Allow", "GET, HEAD, POST");
   return res.status(405).send("Method Not Allowed");
 });
@@ -112,12 +123,13 @@ app.post("/line/webhook", async (req, res) => {
     const events = Array.isArray(req.body?.events) ? req.body.events : [];
 
     for (const ev of events) {
+      const ts = typeof ev.timestamp === "number" ? ev.timestamp : Date.now();
       const src = ev?.source || {};
       const groupId = src.groupId || null;
       const roomId = src.roomId || null;
       const userId = src.userId || null;
 
-      // เก็บกลุ่มไว้ก่อน
+      // อัปเดตรายชื่อปลายทาง
       if (groupId) {
         upsertDest({ id: groupId, type: "group" });
         try {
@@ -128,8 +140,6 @@ app.post("/line/webhook", async (req, res) => {
           upsertDest({ id: groupId, type: "group", label, pictureUrl });
         } catch {}
       }
-
-      // เก็บผู้ใช้
       if (userId) {
         upsertDest({ id: userId, type: "user" });
         try {
@@ -142,6 +152,50 @@ app.post("/line/webhook", async (req, res) => {
           upsertDest({ id: userId, type: "user", label, pictureUrl });
         } catch {}
       }
+
+      // เก็บข้อความขาเข้า (เฉพาะบางชนิดยอดนิยม)
+      if (ev.type === "message" && ev.message) {
+        const m = ev.message;
+        const destId = groupId || roomId || userId || "";
+        const toType = groupId
+          ? "group"
+          : roomId
+          ? "room"
+          : userId
+          ? "user"
+          : "unknown";
+
+        // หา label ที่รู้จัก
+        const d =
+          (destId && DESTS.get(destId)) ||
+          (userId && DESTS.get(userId)) ||
+          null;
+
+        // เก็บข้อมูลหลัก
+        const entry = {
+          id: `${m.id || "noid"}:${ts}`, // unique-ish
+          ts,
+          direction: "in",
+          toId: destId,
+          toType,
+          toLabel: d?.label || "",
+          userId,
+          groupId,
+          roomId,
+          type: m.type, // 'text' | 'image' | 'sticker' | ...
+          text: m.type === "text" ? m.text || "" : "",
+          messageId: m.id || "",
+          hasContent:
+            m.type === "image" ||
+            m.type === "video" ||
+            m.type === "audio" ||
+            m.type === "file",
+          // เก็บ replyToken ไว้ (หมดอายุเร็ว ~1 นาที)
+          replyToken: ev.replyToken || "",
+          replyTokenExp: Date.now() + 55 * 1000,
+        };
+        addMessage(entry);
+      }
     }
 
     res.json({ ok: true });
@@ -151,11 +205,71 @@ app.post("/line/webhook", async (req, res) => {
   }
 });
 
-// ===== NEW: ดึงรายการปลายทางทั้งหมด =====
+// ===== NEW: กล่องข้อความ (ดึงรายการ) =====
+// GET /api/inbox?since=<ms>&limit=<n>&direction=in|out|all&toId=<id>
+app.get("/api/inbox", (req, res) => {
+  try {
+    const since = Number(req.query.since || 0) || 0;
+    const limit = Math.min(Math.max(Number(req.query.limit || 100), 1), 500);
+    const direction = String(req.query.direction || "all"); // in|out|all
+    const toId = String(req.query.toId || "");
 
+    let items = MESSAGES.slice(); // copy
+    if (since) {
+      items = items.filter((x) => x.ts > since);
+    }
+    if (direction === "in" || direction === "out") {
+      items = items.filter((x) => x.direction === direction);
+    }
+    if (toId) {
+      items = items.filter((x) => x.toId === toId || x.userId === toId);
+    }
+
+    // ใหม่สุดก่อน
+    items.sort((a, b) => b.ts - a.ts);
+    items = items.slice(0, limit);
+
+    res.json({ ok: true, items, count: items.length });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: String(e) });
+  }
+});
+
+// ===== NEW: Proxy content ของข้อความขาเข้า =====
+// ใช้กับข้อความประเภท image/video/audio/file
+// GET /api/content/:messageId  (ต้องใส่ Authorization token จาก LINE_TOKEN ฝั่งเซิร์ฟเวอร์)
+app.get("/api/content/:messageId", async (req, res) => {
+  try {
+    const { messageId } = req.params;
+    if (!messageId) return res.status(400).send("messageId required");
+
+    const r = await fetch(
+      `https://api-data.line.me/v2/bot/message/${encodeURIComponent(
+        messageId
+      )}/content`,
+      {
+        headers: { Authorization: `Bearer ${LINE_TOKEN}` },
+      }
+    );
+
+    // ส่งต่อ content-type/สถานะ/บอดี้ ตรง ๆ
+    res.status(r.status);
+    const ct = r.headers.get("content-type") || "application/octet-stream";
+    res.set("content-type", ct);
+    // หมายเหตุ: เนื่องจากใช้ fetch streams ได้ใน Node 18+
+    if (r.body) {
+      r.body.pipe(res);
+    } else {
+      const buf = await r.arrayBuffer();
+      res.send(Buffer.from(buf));
+    }
+  } catch (e) {
+    res.status(500).json({ ok: false, error: String(e) });
+  }
+});
+
+// ===== ดึงรายการปลายทาง (ให้หน้าเว็บ sync) =====
 // GET /api/destinations?since=<ms>&limit=<n>
-// - since: msec timestamp เพื่อดึงเฉพาะที่อัปเดตหลังเวลานั้น (optional)
-// - limit: จำกัดจำนวน (optional, default 1000)
 app.get("/api/destinations", (req, res) => {
   try {
     const since = Number(req.query.since || 0) || 0;
@@ -166,23 +280,22 @@ app.get("/api/destinations", (req, res) => {
       if (since && v.updatedAt <= since) continue;
       items.push({
         id: v.id,
-        type: v.type,                 // 'group' | 'user'
-        label: v.label || "",         // display name ถ้ามี
+        type: v.type, // 'group' | 'user'
+        label: v.label || "",
         pictureUrl: v.pictureUrl || "",
         updatedAt: v.updatedAt || 0,
       });
       if (items.length >= limit) break;
     }
-
-    // เรียงใหม่ให้ล่าสุดอยู่ข้างบน
     items.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-
     res.json({ ok: true, items, count: items.length });
   } catch (e) {
     res.status(500).json({ ok: false, error: String(e) });
   }
 });
-// ===== (เดิม) ส่งข้อความ push ไปยังปลายทาง =====
+
+// ===== ส่งข้อความแบบ push (เดิม) =====
+// หมายเหตุ: ตอนนี้ยัง "ไม่รองรับการแนบรูปจาก dataUrl" เพราะ LINE ต้องการ URL สาธารณะ
 app.post("/api/push", async (req, res) => {
   let { accessToken, groupIds, messageText, notificationDisabled } =
     req.body || {};
@@ -192,7 +305,7 @@ app.post("/api/push", async (req, res) => {
     return res.status(400).json({ error: "groupIds required" });
   if (!messageText) messageText = "";
 
-  const URL = "https://api.line.me/v2/bot/message/push";
+  const URL_PUSH = "https://api.line.me/v2/bot/message/push";
   const results = [];
   for (const gid of groupIds) {
     try {
@@ -201,7 +314,7 @@ app.post("/api/push", async (req, res) => {
         messages: [{ type: "text", text: messageText }],
         notificationDisabled: !!notificationDisabled,
       };
-      const r = await fetch(URL, {
+      const r = await fetch(URL_PUSH, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -213,12 +326,30 @@ app.post("/api/push", async (req, res) => {
       const status = r.status;
       const data = await r.text();
       results.push({ id: gid, ok, status, body: data });
+
+      // Log ขาออกลงกล่องข้อความ
+      addMessage({
+        id: `out:${gid}:${Date.now()}`,
+        ts: Date.now(),
+        direction: "out",
+        toId: gid,
+        toType: idType(gid),
+        toLabel: DESTS.get(gid)?.label || "",
+        text: messageText,
+        type: "text",
+        hasContent: false,
+      });
+
+      // อัปเดตปลายทางด้วย (กัน label ว่าง)
+      upsertDest({ id: gid, type: idType(gid) });
     } catch (e) {
       results.push({ id: gid, ok: false, status: "NET", body: String(e) });
     }
   }
   res.json({ ok: true, results });
 });
+
+// ===== Proxy ดึงโปรไฟล์ (เดิม) =====
 app.get("/api/profile", async (req, res) => {
   try {
     const type = String(req.query.type || "");
@@ -248,10 +379,87 @@ app.get("/api/profile", async (req, res) => {
   }
 });
 
-// ===== NEW: Bot info & token verify =====
+// ===== NEW: ตอบกลับข้อความ =====
+// POST /api/reply
+// body: { accessToken, replyToken?, to?, text, notificationDisabled? }
+// - ถ้ามี replyToken และยังไม่หมดอายุ → ใช้ /message/reply
+// - ถ้าไม่มี replyToken → ใช้ push ไปยัง "to"
+app.post("/api/reply", async (req, res) => {
+  try {
+    const {
+      accessToken,
+      replyToken,
+      to, // ใช้ตอน push
+      text,
+      notificationDisabled,
+    } = req.body || {};
+    if (!accessToken)
+      return res.status(400).json({ ok: false, error: "accessToken required" });
+    if (!text || typeof text !== "string")
+      return res.status(400).json({ ok: false, error: "text required" });
+
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    };
+
+    let apiUrl = "";
+    let payload = null;
+
+    if (replyToken && replyToken.length > 0) {
+      apiUrl = "https://api.line.me/v2/bot/message/reply";
+      payload = {
+        replyToken,
+        messages: [{ type: "text", text }],
+        notificationDisabled: !!notificationDisabled,
+      };
+    } else {
+      if (!to) {
+        return res
+          .status(400)
+          .json({ ok: false, error: "to required when no replyToken" });
+      }
+      apiUrl = "https://api.line.me/v2/bot/message/push";
+      payload = {
+        to,
+        messages: [{ type: "text", text }],
+        notificationDisabled: !!notificationDisabled,
+      };
+    }
+
+    const r = await fetch(apiUrl, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+    });
+
+    const ok = r.ok;
+    const status = r.status;
+    const body = await r.text();
+
+    // บันทึกขาออกลงกล่องข้อความ (ถ้าใช้ push ก็ใช้ to เป็นปลายทาง, ถ้า reply ให้เดาว่า reply ในบริบทล่าสุด)
+    const toId = to || ""; // ถ้า reply จะว่าง—ฝั่งหน้าเว็บควรส่ง toId มาด้วยถ้าต้องการบันทึกที่ตรงกว่า
+    addMessage({
+      id: `reply:${Date.now()}`,
+      ts: Date.now(),
+      direction: "out",
+      toId,
+      toType: toId ? idType(toId) : "unknown",
+      toLabel: toId ? DESTS.get(toId)?.label || "" : "",
+      text,
+      type: "text",
+      hasContent: false,
+    });
+
+    res.status(status).json({ ok, status, body });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: String(e) });
+  }
+});
+
+// ===== Bot info & token verify (เดิม + ปรับคืนค่า) =====
 app.get("/api/botinfo", async (req, res) => {
   try {
-    // รับ token จาก header (แนะนำ) หรือ query (สำรอง)
     const token =
       req.header("x-access-token") ||
       (req.query.token ? String(req.query.token) : "");
@@ -262,16 +470,14 @@ app.get("/api/botinfo", async (req, res) => {
         .json({ ok: false, error: "x-access-token required" });
     }
 
-    // 1) เรียกดูข้อมูล OA จาก /v2/bot/info
+    // /v2/bot/info
     const infoResp = await fetch("https://api.line.me/v2/bot/info", {
       headers: { Authorization: `Bearer ${token}` },
     });
     const infoJson = await infoResp.json().catch(() => ({}));
 
-    // 2) ตรวจสอบโทเค็น → พยายาม v2.1 ก่อน แล้วค่อย fallback v2
+    // verify v2.1 → fallback v2
     let verifyJson = null;
-
-    // v2.1 (GET) — ได้ client_id (= channelId), scope, expires_in
     try {
       const v21 = await fetch(
         "https://api.line.me/oauth2/v2.1/verify?access_token=" +
@@ -279,8 +485,6 @@ app.get("/api/botinfo", async (req, res) => {
       );
       if (v21.ok) verifyJson = await v21.json();
     } catch {}
-
-    // v2 (POST) — สำรองกรณี v2.1 ใช้ไม่ได้
     if (!verifyJson) {
       try {
         const v20 = await fetch("https://api.line.me/v2/oauth/verify", {
@@ -293,25 +497,21 @@ app.get("/api/botinfo", async (req, res) => {
     }
 
     if (!infoResp.ok) {
-      // ส่งต่อข้อความผิดพลาดจาก LINE
       const msg = infoJson?.message || "Unable to fetch bot info";
       return res
         .status(infoResp.status)
         .json({ ok: false, error: msg, raw: infoJson });
     }
 
-    // รวมผลลัพธ์ให้ฝั่งเว็บเอาไปโชว์ได้ง่าย ๆ
     return res.json({
       ok: true,
       data: {
-        // จาก /v2/bot/info
         displayName: infoJson.displayName || "",
         basicId: infoJson.basicId || "",
         pictureUrl: infoJson.pictureUrl || "",
         userId: infoJson.userId || "",
         chatMode: infoJson.chatMode || "",
         markAsReadMode: infoJson.markAsReadMode || "",
-        // จาก verify
         channelId: verifyJson?.client_id || "",
         scope: verifyJson?.scope || "",
         expiresIn:
@@ -325,6 +525,8 @@ app.get("/api/botinfo", async (req, res) => {
   }
 });
 
+// ===== Start server =====
 app.listen(PORT, () => {
   console.log(`Server listening on http://localhost:${PORT}`);
+  console.log(`Webhook: POST http://localhost:${PORT}/line/webhook`);
 });
