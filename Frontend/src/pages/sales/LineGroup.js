@@ -1196,7 +1196,7 @@ export default function App() {
                         style={{ borderStyle: "dashed" }}
                       >
                         <i className="bi bi-plus-circle me-1" />
-                        {`{{${t.hint}}}`}
+                        {`${t.hint}`}
                       </button>
                     ))}
                   </div>
