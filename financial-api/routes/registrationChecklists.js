@@ -153,6 +153,8 @@ function parseMySQLTime(timeStr){
 
 
 // helper to fetch user_id by username
+
+
 async function getUserIdByName(db, username) {
   if (!username) return null;
   const [rows] = await db.promise().query(
@@ -183,23 +185,16 @@ router.post('/', authenticateToken, async (req, res) => {
         let header_id;
         if (!header) {
             const [result] = await db.promise().query(`
-    INSERT INTO registration_headers (company_id, year, month, invoice_by)
-    VALUES (?, ?, ?, ?)`, [company_id, year, month, invoice_by || '']);
+    INSERT INTO registration_headers (company_id, year, month)
+    VALUES (?, ?, ?, ?)`, [company_id, year, month]);
             header_id = result.insertId;
             console.log('✅ Header created for', { company_id, year, month, header_id });
         } else {
             header_id = header.id;
-            if (typeof invoice_by !== 'undefined' && invoice_by !== header.invoice_by) {
-                await db.promise().query(`
-    UPDATE registration_headers SET invoice_by = ? WHERE id = ?
-  `, [invoice_by || '', header_id]);
-                console.log('🔄 invoice_by updated on existing header_id:', header_id);
-            }
-
         }
 
         console.log('🧾 Received:', {
-            company_id, year, month, invoice_by
+            company_id, year, month
         });
 
         const [rows] = await db.promise().query(
@@ -335,7 +330,6 @@ router.get('/headers/:company_id', authenticateToken, async (req, res) => {
 
 // 📌 Start timer
 router.post('/start', authenticateToken, async (req, res) => {
-  const { company_id, item_type, prepared_by, month: monthStr } = req.body;
   try {
     const { header_id, item_type } = req.body;
 
@@ -367,54 +361,30 @@ router.post('/start', authenticateToken, async (req, res) => {
   }
 });
 
-// 📌 Finish timer
+// 📌 Finish timer (no DB update)
 router.post('/finish', authenticateToken, async (req, res) => {
-  const { company_id, item_type, month: monthStr, start_time } = req.body;
+  const { start_time } = req.body; // <-- we need start_time from client since we won't fetch it from DB
+
   try {
-    const [yearStr, monthNumStr] = (monthStr || '').split('-');
-    const year = parseInt(yearStr, 10);
-    const month = parseInt(monthNumStr, 10);
-
-    if (!company_id || !item_type || !year || !month) {
-      return res.status(400).json({ error: 'Missing required fields' });
+    if (!start_time) {
+      return res.status(400).json({ error: 'Missing start_time' });
     }
 
-    // Find header
-    const [[header]] = await db.promise().query(
-      `SELECT id FROM registration_headers WHERE company_id = ? AND year = ? AND month = ?`,
-      [company_id, year, month]
-    );
+    // Parse times
+    const startTime = parseMySQLTime(start_time);
+    const endTime = new Date(); // current time
+    
+    const offsetStart = startTime.getTimezoneOffset() * 60000;
+    const localStart = new Date(startTime.getTime() - offsetStart)
+      .toISOString()
+      .slice(11, 19);
 
-    if (!header) {
-      return res.status(404).json({ error: 'Header not found' });
-    }
+    const offsetEnd = endTime.getTimezoneOffset() * 60000;
+    const localEnd = new Date(endTime.getTime() - offsetEnd)
+      .toISOString()
+      .slice(11, 19);
 
-    // Update checklist with end_time
-    await db.promise().query(`
-      UPDATE registration_checklists
-      SET end_time = NOW()
-      WHERE header_id = ? AND item_type = ? AND start_time = ?
-    `, [header.id, item_type, start_time]);
-
-    // Get the updated record
-    const [[updated]] = await db.promise().query(
-      `SELECT start_time, end_time
-       FROM registration_checklists
-       WHERE header_id = ? AND item_type = ? AND start_time = ?`,
-      [header.id, item_type, start_time]
-    );
-
-    if (!updated) {
-      return res.status(404).json({ error: 'Checklist not found' });
-    }
-
-    // Calculate time gap
-    const startTime = new Date(updated.start_time);
-    const offset = startTime.getTimezoneOffset() * 60000;
-    const local = new Date(startTime.getTime() - offset).toISOString().slice(0, 19).replace('T', ' ');
-    const endTime = new Date(updated.end_time);
-    const endOffset = endTime.getTimezoneOffset() * 60000;
-    const localEnd = new Date(endTime.getTime() - endOffset).toISOString().slice(0, 19).replace('T', ' ');
+    // Calculate duration
     const diffMs = endTime - startTime;
     const diffSec = Math.floor(diffMs / 1000);
     const hours = Math.floor(diffSec / 3600);
@@ -423,20 +393,19 @@ router.post('/finish', authenticateToken, async (req, res) => {
 
     const duration = `${hours}h ${minutes}m ${seconds}s`;
 
-    // Update checklist with time_gap
-    await db.promise().query(`
-      UPDATE registration_checklists
-      SET time_gap = '${duration}'
-      WHERE header_id = ? AND item_type = ? AND start_time = ? AND end_time = ?
-    `, [header.id, item_type, start_time, updated.end_time]);
-
-    res.json({ success: true, message: 'Timer stopped', start_time: local,
-        end_time: localEnd, time_gap: duration });
+    res.json({
+      success: true,
+      message: 'Timer stopped',
+      start_time: localStart,
+      end_time: localEnd,
+      time_gap: duration
+    });
   } catch (err) {
-    console.error('DB error:', err);
-    res.status(500).json({ error: 'Database error' });
+    console.error('Timer error:', err);
+    res.status(500).json({ error: 'Timer calculation error' });
   }
 });
+
 
 
 // 📌 Manual Timer (start + finish in one go, no DB update)
@@ -486,6 +455,7 @@ router.post('/manual-timer', authenticateToken, async (req, res) => {
     res.status(500).json({ error: 'Timer calculation error' });
   }
 });
+
 
 // 📌 GET: Item types + grand totals for a month
 router.get('/item-types', authenticateToken, async (req, res) => {
