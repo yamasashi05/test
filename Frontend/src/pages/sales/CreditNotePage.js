@@ -13,13 +13,12 @@ import ExportModal from './ExportModal';
 import socket from '../../socket';
 import { motion } from 'framer-motion';
 
-function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
+function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,onTeamChange }) {
   const params = useParams();
   const companyId = propCompanyId || params.companyId;
   const token = localStorage.getItem('token');
   const [creditNotes, setCreditNotes] = useState([]);
   const [user, setUser] = useState(null);
-  const [selectedTeamId, setSelectedTeamId] = useState("");
   const [quotations, setQuotations] = useState([]);
   const [filtered, setFiltered] = useState([]);
   const [search, setSearch] = useState('');
@@ -92,8 +91,9 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
           headers: { Authorization: `Bearer ${token}` },
         });
         setUser(res.data);
-        if (res.data?.teams?.length > 0) {
-          setSelectedTeamId(res.data.teams[0].team_id + "");
+        if (res.data?.teams?.length > 0 && !teamId) {
+          const firstTeam = res.data.teams[0];
+          if (onTeamChange) onTeamChange(firstTeam.team_id);
         }
       } catch (err) {
         console.error(err);
@@ -104,11 +104,11 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
 
   // Fetch credit notes
   const fetchCreditNotes = async () => {
-    if (!selectedTeamId || !companyId) return;
+    if (!teamId || !companyId) return;
     setLoading(true);
     try {
       const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/credit-notes`, {
-        params: { company_id: companyId, team_id: selectedTeamId, limit: 100 },
+        params: { company_id: companyId, team_id: teamId, limit: 100 },
         headers: { Authorization: `Bearer ${token}` },
       });
       console.log('[DEBUG] credit-notes res:', res.data);
@@ -129,11 +129,11 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
 
   // Fetch quotations
   const fetchQuotations = async () => {
-    if (!selectedTeamId || !companyId) return;
+    if (!teamId || !companyId) return;
     setLoading(true);
     try {
       const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations`, {
-        params: { company_id: companyId, team_id: selectedTeamId, limit: 100 },
+        params: { company_id: companyId, team_id: teamId, limit: 100 },
         headers: { Authorization: `Bearer ${token}` },
       });
       setQuotations(res.data?.data || []);
@@ -146,8 +146,14 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
 
   // Fetch credit notes when team or company changes
   useEffect(() => {
-    if (selectedTeamId && companyId) fetchCreditNotes();
-  }, [selectedTeamId, companyId]);
+    // Clear previous data when filters change to prevent showing stale info
+    setCreditNotes([]);
+    setFiltered([]);
+
+    if (teamId && companyId) {
+      fetchCreditNotes();
+    }
+  }, [teamId, companyId]);
 
   // Filter display
   useEffect(() => {
@@ -242,7 +248,7 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
       socket.off('quotationUpdated');
       socket.off('quotationDeleted');
     };
-  }, [selectedTeamId, companyId]);
+  }, [teamId, companyId]);
 
   const pageCount = Math.ceil(filtered.length / rowsPerPage);
   const displayed = filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
@@ -259,7 +265,7 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
       {!hideNavbar && <NavbarWithSidebar />}
       <Container fluid className="mt-4">
         <Row className="mb-3">
-          {!hideChart && <QuotationChart team_id={selectedTeamId} company_id={companyId} />}
+          {!hideChart && <QuotationChart team_id={teamId} company_id={companyId} />}
           <Col><Form.Control type="text" placeholder="ค้นหาลูกค้า" value={search} onChange={(e) => setSearch(e.target.value)} /></Col>
           <Col><Form.Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">-- ทุกสถานะ --</option>
@@ -270,9 +276,9 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
           </Form.Select></Col>
           <Col>
             <Form.Select
-              value={selectedTeamId}
-              onChange={e => {
-                setSelectedTeamId(e.target.value);
+              value={teamId || ""}
+  onChange={(e) => {
+    if (onTeamChange) onTeamChange(e.target.value);
                 setCurrentPage(1);
               }}
               disabled={!user?.teams?.length}
@@ -548,7 +554,7 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             mode={mode}
             quotationData={editData}
             companyId={companyId}
-            teamId={selectedTeamId}
+            teamId={teamId}
             company={company}
             creditNoteIdToEdit={creditNoteIdToEdit}
           />
