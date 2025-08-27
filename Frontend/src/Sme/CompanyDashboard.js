@@ -5,7 +5,7 @@ import { useParams } from "react-router-dom";
 import axios from "axios";
 import Swal from "sweetalert2";
 import io from "socket.io-client";
-import { Container, Row, Col, Card, Spinner, Form } from "react-bootstrap";
+import { Container, Row, Col, Card, Spinner } from "react-bootstrap";
 
 import NavbarWithSidebar from "../Sme/NavbarWithSidebar";
 import QuotationPage from "../pages/sales/QuotationPage";
@@ -449,21 +449,6 @@ function CompanyDashboard() {
   const renderDashboardSection = (isTeam, kpis, monthlyChartData, receiptsMonthlyData, tops, docCategory, setDocCategory, qNoInvM, qInvM, qExpiredM, iPaidM, iUnpaidM, iOverdueM, kpiForPanel, panelItems) => (
     <div style={{ padding: "32px", background: "#f5f6fa", minHeight: "100vh" }}>
       <h2 style={{ color: "#3a3a3a", marginBottom: 8 }}>{isTeam ? "กราฟทีม" : "กราฟทั้งหมด"}</h2>
-      {isTeam && (
-        <div style={{ maxWidth: '300px', marginBottom: '20px' }}>
-          <Form.Select
-            value={selectedTeamId}
-            onChange={(e) => setSelectedTeamId(e.target.value)}
-            disabled={!user?.teams?.length}
-          >
-            {user?.teams?.map((t) => (
-              <option key={t.team_id} value={t.team_id}>
-                {t.team_name}
-              </option>
-            ))}
-          </Form.Select>
-        </div>
-      )}
       {loadingDashboard || (isTeam && !selectedTeamId) ? (
         <div className="text-center p-5">
           <Spinner animation="border" />
@@ -575,7 +560,7 @@ function CompanyDashboard() {
     <Container fluid className="py-5" style={{ maxWidth: "98vw", width: "100%" }}>
       <NavbarWithSidebar />
       <h1 className="text-center mb-4 mt-2">
-        🏢 {summary.company_name || "ไม่พบชื่อบริษัท"}
+        🏢 {summary.company_name || "กรุณาเลือกบริษัท"}
       </h1>
 
       {/* Team Dashboard */}
