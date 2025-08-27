@@ -172,7 +172,7 @@ const Footer = () => (
                 <FaLine />
               </a>
               <a
-                href="mailto:info@ornanongaccounting.com"
+                href="https://mail.google.com/mail/?view=cm&fs=1&to=info@ornanongaccounting.com"
                 style={{ margin: "0 15px 0 0", color: "#D44638" }}
               >
                 <FaEnvelope />

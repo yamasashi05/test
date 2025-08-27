@@ -21,14 +21,54 @@ function TeamTasks() {
   const headers = { Authorization: `Bearer ${token}` };
 
   const fetchAll = async () => {
-    const [teamRes, userRes, taskRes] = await Promise.all([
-      axios.get(`${process.env.REACT_APP_API_URL}/api/teams`, { headers }),
-      axios.get(`${process.env.REACT_APP_API_URL}/api/users`, { headers }),
-      axios.get(`${process.env.REACT_APP_API_URL}/api/tasksme/all`, { headers })
-    ]);
-    setTeams(teamRes.data);
-    setUsers(userRes.data);
-    setTasks(taskRes.data);
+    try {
+      const results = await Promise.allSettled([
+        axios.get(`${process.env.REACT_APP_API_URL}/api/teams`, { headers }),
+        axios.get(`${process.env.REACT_APP_API_URL}/api/users`, { headers }),
+        axios.get(`${process.env.REACT_APP_API_URL}/api/tasksme/all`, { headers })
+      ]);
+
+      let hadError = false;
+
+      if (results[0].status === 'fulfilled') {
+        setTeams(Array.isArray(results[0].value.data) ? results[0].value.data : []);
+      } else {
+        console.error('Failed to fetch teams:', results[0].reason);
+        setTeams([]);
+        hadError = true;
+      }
+
+      if (results[1].status === 'fulfilled') {
+        setUsers(Array.isArray(results[1].value.data) ? results[1].value.data : []);
+      } else {
+        console.error('Failed to fetch users:', results[1].reason);
+        setUsers([]);
+        hadError = true;
+      }
+
+      if (results[2].status === 'fulfilled') {
+        setTasks(Array.isArray(results[2].value.data) ? results[2].value.data : []);
+      } else {
+        console.error('Failed to fetch tasks:', results[2].reason);
+        // fallback to context fetchTasks which has its own error handling
+        try {
+          await fetchTasks();
+        } catch (e) {
+          setTasks([]);
+        }
+        hadError = true;
+      }
+
+      if (hadError) {
+        Swal.fire('โหลดข้อมูลบางส่วนไม่สำเร็จ', 'มีบางรายการไม่สามารถโหลดได้ กรุณาลองรีเฟรชหน้าหรือดูคอนโซลสำหรับรายละเอียด', 'warning');
+      }
+    } catch (err) {
+      console.error('Unexpected error fetching data:', err);
+      Swal.fire('เกิดข้อผิดพลาด', 'ไม่สามารถโหลดข้อมูลได้ กรุณาลองใหม่', 'error');
+      setTeams([]);
+      setUsers([]);
+      setTasks([]);
+    }
   };
 
   useEffect(() => {

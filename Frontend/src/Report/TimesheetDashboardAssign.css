@@ -1,0 +1,123 @@
+/* src/pages/TimesheetDashboardAssign.css */
+
+.tda {
+  --tda-bg: #f6f7fb;
+  --tda-card: #ffffff;
+  --tda-border: rgba(15, 23, 42, .08);
+  --tda-grid: rgba(2, 6, 23, .08);
+
+  --tda-primary: #0d6efd;
+  --tda-accent: #6f42c1;
+
+  --tda-good: #10b981;
+  --tda-warn: #f59e0b;
+  --tda-bad:  #ef4444;
+
+  /* สีที่ขอ: Done = ชมพูอ่อน, InProgress = ฟ้าอ่อน */
+  --tda-done:   #f7c2e7; /* light pink */
+  --tda-inprog: #bfe3ff; /* light blue */
+}
+
+.tda .xxs { font-size: 12px; }
+.tda .tda-number {
+  font-weight: 800;
+  letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tda .tda-header-accent {
+  height: 4px;
+  background: linear-gradient(90deg, var(--tda-accent), var(--tda-primary));
+}
+
+.tda .tda-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  display: inline-block;
+  background: linear-gradient(90deg, var(--tda-accent), var(--tda-primary));
+  box-shadow: 0 0 0 3px rgba(13,110,253,.15);
+}
+
+.tda .tda-card {
+  border: 1px solid var(--tda-border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.tda .tda-scroll-area {
+  max-height: 320px;
+  overflow: auto;
+}
+
+/* KPI tile */
+.tda .tda-kpi {
+  background: linear-gradient(180deg, #f8fafc, #f4f5f8);
+  border-color: var(--tda-border);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.tda .tda-kpi:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(0,0,0,.06);
+}
+
+/* Progress */
+.tda .tda-progress {
+  height: 10px;
+  background: rgba(2, 6, 23, .06);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.tda .tda-progress .progress-bar {
+  background: linear-gradient(90deg, var(--tda-accent), var(--tda-primary));
+  box-shadow: inset 0 -2px 0 rgba(255,255,255,.25);
+}
+
+/* Skeletons */
+.tda .skeleton {
+  background: linear-gradient(90deg, rgba(0,0,0, .06), rgba(0,0,0, .12), rgba(0,0,0, .06));
+  background-size: 200% 100%;
+  animation: tda-shimmer 1.2s infinite;
+  border-radius: 12px;
+}
+.tda .skeleton.h-20 { height: 20px; }
+.tda .skeleton.h-12 { height: 12px; }
+.tda .skeleton.h-8  { height: 8px;  }
+.tda .skeleton.w-60 { width: 60%; }
+.tda .skeleton.w-30 { width: 30%; }
+.tda .skeleton.w-100 { width: 100%; }
+@keyframes tda-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Chips (preset buttons) */
+.tda .tda-chip {
+  --bs-btn-padding-y: .1rem;
+  --bs-btn-padding-x: .45rem;
+  --bs-btn-font-size: .75rem;
+  border-radius: 999px;
+}
+
+/* Recharts tweaks: เลข/เส้นตารางดูนุ่มนวลขึ้น */
+.tda .recharts-cartesian-grid-horizontal line,
+.tda .recharts-cartesian-grid-vertical line {
+  stroke: var(--tda-grid);
+}
+.tda .recharts-legend-item-text {
+  font-size: 12px;
+}
+
+/* Tooltip global tone */
+.tda .recharts-default-tooltip {
+  border-radius: 12px !important;
+  border: 1px solid var(--tda-border) !important;
+  background: var(--tda-card) !important;
+}
+
+/* Header spacing on small screens */
+@media (max-width: 575.98px) {
+  .tda .card-header h6 {
+    font-size: 14px;
+  }
+}

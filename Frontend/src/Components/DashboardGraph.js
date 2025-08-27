@@ -177,9 +177,11 @@ function DashboardGraph({
                   if (value === "receipts_total") return "ยอดใบเสร็จรับเงิน";
                   return value;
                 }}
+                verticalAlign="bottom"
+                wrapperStyle={{ marginBottom  : -20 }}
               />
-              <Bar dataKey="quotations_total" name="ยอดใบเสนอราคา" fill="#7be2ffa6" />
-              <Bar dataKey="invoices_total"   name="ยอดใบแจ้งหนี้"  fill="#3ddad7a6" />
+              <Bar dataKey="quotations_total" name="ยอดใบเสนอราคา " fill="#7be2ffa6" />
+              <Bar dataKey="invoices_total"   name="ยอดใบแจ้งหนี้ "  fill="#3ddad7a6" />
               {/* แสดงแท่งใบเสร็จก็ต่อเมื่อมีค่า receipts_total อย่างน้อยบรรทัดหนึ่ง */}
               {totals.receipts_total > 0 && (
                 <Bar dataKey="receipts_total"  name="ยอดใบเสร็จรับเงิน" fill="#8fd17ea6" />

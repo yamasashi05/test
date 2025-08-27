@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
+import Sidebar from './Sidebar'; // Import Sidebar
 
 const MySwal = withReactContent(Swal);
 
@@ -14,7 +14,6 @@ export default function OcrResultDocs() {
   const [openIndex, setOpenIndex] = useState(null);
   const [page, setPage] = useState(1);
   const pageSize = 5;
-  const navigate = useNavigate();
   const multidocumentType = ['thai_doc', 'iapp_doc'];
   const token = localStorage.getItem('token');
 
@@ -125,8 +124,8 @@ export default function OcrResultDocs() {
 
   return (
     <div className="table-responsive px-4 py-4 mx-auto" style={{ maxWidth: '1280px', marginTop: '32px' }}>
-      <button className="btn btn-outline-dark mb-3" onClick={() => navigate('/')}>🏠 กลับหน้า Dashboard</button>
-      <h2 className="mb-4">📝 เอกสารทั่วไป (OCR)</h2>
+      <Sidebar />
+      <h2 className="mb-4 mt-3">📝 เอกสารทั่วไป (OCR)</h2>
 
       <div className="d-flex flex-wrap gap-2 mb-4">
         <input

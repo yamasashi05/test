@@ -1,0 +1,78 @@
+/* Base project folder */
+.project-folder {
+  padding: 1rem;
+  border-radius: 8px;
+  min-height: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #fff;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  overflow: hidden;
+}
+
+/* Inner content adjustments */
+.project-folder .project-folder-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.project-folder .project-folder-details {
+  margin: 0;
+  font-size: 0.875rem;
+  opacity: 0.92;
+}
+
+/* Icon styling */
+.project-folder-icon {
+  font-size: 2.1rem;
+  opacity: 0.95;
+  margin-left: 0.75rem;
+}
+
+/* Hover/active effects */
+.project-folder:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 20px rgba(0,0,0,0.08);
+  cursor: default;
+}
+
+/* Color variants */
+.folder-teal {
+  background: linear-gradient(135deg, #0f9b8e 0%, #0bb5a5 100%);
+  color: #ffffff;
+}
+
+.folder-purple {
+  background: linear-gradient(135deg, #6a4fb0 0%, #8b6be6 100%);
+  color: #fff;
+}
+
+.folder-orange {
+  background: linear-gradient(135deg, #f29a2e 0%, #ffb86b 100%);
+  color: #2b2b2b;
+}
+
+.folder-red {
+  background: linear-gradient(135deg, #e14a4a 0%, #f26b6b 100%);
+  color: #fff;
+}
+
+/* Responsive tweaks */
+@media (max-width: 576px) {
+  .project-folder {
+    padding: 0.75rem;
+    min-height: 84px;
+  }
+  .project-folder-icon {
+    font-size: 1.6rem;
+  }
+}
+
+/* Small utility for better contrast on orange */
+.folder-orange .project-folder-title,
+.folder-orange .project-folder-details {
+  color: rgba(0,0,0,0.9);
+}
