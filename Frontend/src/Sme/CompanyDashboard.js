@@ -21,7 +21,7 @@ const socket = io(process.env.REACT_APP_API_URL);
 
 const TH_MONTHS = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
-function CompanyDashboard(initialTeamId) {
+function CompanyDashboard() {
   const { companyId } = useParams();
 
   const [activeTab, setActiveTab] = useState("quotation");
@@ -29,7 +29,7 @@ function CompanyDashboard(initialTeamId) {
 
   // Team states
   const [user, setUser] = useState(null);
-  const [selectedTeamId, setSelectedTeamId] = useState(initialTeamId ||"");
+  const [selectedTeamId, setSelectedTeamId] = useState("");
 
   const token = localStorage.getItem("token");
   const authHeaders = token ? { headers: { Authorization: `Bearer ${token}` } } : {};
@@ -37,12 +37,7 @@ function CompanyDashboard(initialTeamId) {
   const reportsBase = `${process.env.REACT_APP_API_URL}/api/dashboardsme`;
   const thisYear = new Date().getFullYear();
 
-   // Sync with initialTeamId
-      useEffect(() => {
-        if (initialTeamId && selectedTeamId !== initialTeamId) {
-          setSelectedTeamId(initialTeamId);
-        }
-      }, [initialTeamId]);
+  
 
   // Shared states for both dashboards
   const [selectedYear, setSelectedYear] = useState(thisYear);
