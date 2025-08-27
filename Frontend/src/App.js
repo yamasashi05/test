@@ -27,6 +27,7 @@ import VerifyEmailPage from './Components/VerifyEmailPage'; // หรือท�
 import ResetPasswordPage from './Components/ResetPasswordPage';
 import MyTimesheetPage from "./Report/MyTimesheetPage";
 import TimesheetDashboard from './Report/TimesheetDashboard';
+import NotFound from './Components/NotFound';
 
 // Sme Components
 import Dashboardsme from './Sme/Dashboardsme';
@@ -38,16 +39,16 @@ import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDash
 // Sales Pages
 import QuotationPage from './pages/sales/QuotationPage';
 import InvoicePage from './pages/sales/InvoicePage';
-import ReceiptPage from './pages/sales/RecieptPage';
+import ReceiptPage from './pages/sales/ReceiptPage';
 import CreditNotePage from './pages/sales/CreditNotePage';
 import QuotationPaperPage from './pages/sales/QuotationPaperPage';
 import InvoicePaperPage from './pages/sales/InvoicePaperPage';
 import ReceiptPaperPage from './pages/sales/ReceiptPaperPage';
 import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
+import CustomersPage from './pages/sales/CustomersPage';
+import LineGroup from './pages/sales/LineGroup'; // Assuming you have a LineGroup component
 
-// ... imports ที่มีอยู่แล้ว
-import NotFound from './Components/NotFound'; // เพิ่มบรรทัดนี้
- 
+
 // import Sidebar from './Components/Sidebar';
 // import InvoicePage from './pages/sales/InvoicePage';
 // import ReceiptPage from './pages/sales/ReceiptPage';
@@ -78,6 +79,7 @@ function App() {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/" element={<Navigate to="/my-timesheet" />} />
         <Route path="/logout" element={<Logout />} />
+        <Route path="*" element={<NotFound />} />
 
         {/* Dashboard & SME */}
         <Route path="/dashboard/:year" element={token ? (role === 'admin' ? <Dashboard /> : <Employee />) : <Navigate to="/login" />} />
@@ -90,8 +92,8 @@ function App() {
         <Route path="/adminchat" element={token ? <AdminChat /> : <Navigate to="/login" />} />
         <Route path="/:companyId/navdashboard" element={<NavDashboard />} />
         <Route path="/teams/dashboardt" element={<TeamDashboard />} />
-        <Route path="/my-timesheet" element={<MyTimesheetPage />} />
-        <Route path="/timesheet-dashboard" element={<TimesheetDashboard />} />
+        <Route path="/my-timesheet" element={token ? <MyTimesheetPage /> : <Navigate to="/login" />} />
+        <Route path="/timesheet-dashboard" element={token ? <TimesheetDashboard /> : <Navigate to="/login" />} />
         {/* OCR & Compare */}
         <Route path="/ocr" element={token ? <OCRDropzone /> : <Navigate to="/login" />} />
         <Route path="/ocr-results" element={token ? <OCRResults /> : <Navigate to="/login" />} />
@@ -107,14 +109,14 @@ function App() {
         <Route path="/:companyId/sales/invoices" element={token ? <InvoicePage /> : <Navigate to="/login" />} />
         <Route path="/:companyId/sales/receipts" element={token ? <ReceiptPage /> : <Navigate to="/login" />} />
         <Route path="/:companyId/sales/credit-notes" element={token ? <CreditNotePage /> : <Navigate to="/login" />} />
+        <Route path="/:companyId/sales/customers" element={token ? <CustomersPage /> : <Navigate to="/login" />} />
         <Route path="/quotation/:id/print" element={<QuotationPaperPage />} />
         <Route path="/invoice/:id/print" element={<InvoicePaperPage />} />
         <Route path="/receipt/:id/print" element={<ReceiptPaperPage />} />
         <Route path="/credit-note/:id/print" element={<CreditNotePaperPage />} />
 
-        {/* Route for 404 Not Found Page */}
-        <Route path="*" element={<NotFound />} />
-
+        {/* {LineGroup} */}
+        <Route path="/linegroup" element={token ? <LineGroup /> : <Navigate to="/login" />} />
         {/*
         <Route path="/:id/sales/invoices" element={token ? <InvoicePage /> : <Navigate to="/login" />} />
         <Route path="/:id/sales/receipts" element={token ? <ReceiptPage /> : <Navigate to="/login" />} />

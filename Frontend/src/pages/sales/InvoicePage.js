@@ -1,4 +1,4 @@
-// ✅ InvoicePage.js (Team-Only Version, React 18+)
+// src/pages/sales/InvoicePage.js
 
 import React, { useEffect, useState } from "react";
 import axios from "axios";
@@ -41,14 +41,16 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   const [endDate, setEndDate] = useState("");
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(10); // เดิม fix 10
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [showSidebar, setShowSidebar] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editData, setEditData] = useState(null);
+  const [sidebarMode, setSidebarMode] = useState('iv-create');
   const [company, setCompany] = useState({});
-
+  const [mode, setMode] = useState("iv-create"); // Correctly manage mode state
   const [tabFilter, setTabFilter] = useState("all");
+
   const [quotationNoCount, setQuotationNoCount] = useState({
     with: 0,
     without: 0,
@@ -57,23 +59,15 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     receiptWith: 0,
     receiptWithout: 0,
   });
-  // ==== ด้านบนสุดฟังก์ชันใน component (ก่อน return) ====
 
-  // ฟังก์ชันนับจำนวนแต่ละสถานะ
   const countDraft = quotations.filter(q => q.status === "draft").length;
   const countApproved = quotations.filter(q => q.status === "approved").length;
   const countCancelled = quotations.filter(q => q.status === "cancelled").length;
-
-  // พ้นกำหนด: ถ้า status เป็น draft และ due_date < วันนี้
-  const today = new Date();
-  // ปรับ countExpired
   const countExpired = quotations.filter(q =>
     q.due_date &&
     dayjs(q.due_date).isBefore(dayjs(), 'day') &&
-    ["approved", "cancelled"].indexOf((q.status || '').toLowerCase()) === -1
+    !['cancelled'].includes((q.status || '').toLowerCase())
   ).length;
-
-
 
   // Auth check
   useEffect(() => {
@@ -104,8 +98,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
           headers: { Authorization: `Bearer ${token}` },
         });
         setUser(res.data);
-
-        // default ให้เลือกทีมแรกถ้ามี
         if (res.data?.teams?.length > 0) {
           setSelectedTeamId(res.data.teams[0].team_id + "");
         }
@@ -138,7 +130,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
         headers: { Authorization: `Bearer ${token}` },
       });
       let data = res.data?.data || [];
-      // Unique by id
       const uniqueData = Object.values(
         data.reduce((acc, cur) => {
           acc[cur.id] = cur;
@@ -146,8 +137,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
         }, {})
       );
       setQuotations(uniqueData);
-
-      // Stats
       const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
       const withoutQuotationNo = uniqueData.filter((q) => !q.quotation_no).length;
       const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
@@ -169,15 +158,28 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     }
   };
 
-  // refetch เมื่อเปลี่ยนทีม หรือบริษัท
   useEffect(() => {
     if (selectedTeamId && companyId) fetchQuotations();
-    // eslint-disable-next-line
   }, [selectedTeamId, companyId]);
 
   // Filter display
   useEffect(() => {
     let data = [...quotations];
+    if (tabFilter === "draft") {
+      data = data.filter(q => (q.status || '').toLowerCase() === "draft");
+    } else if (tabFilter === "expired") {
+      data = data.filter(
+        q =>
+          q.due_date &&
+          dayjs(q.due_date).isBefore(dayjs(), 'day') &&
+          !['cancelled'].includes((q.status || '').toLowerCase())
+      );
+    } else if (tabFilter === "approved") {
+      data = data.filter(q => (q.status || '').toLowerCase() === "approved");
+    } else if (tabFilter === "cancelled") {
+      data = data.filter(q => (q.status || '').toLowerCase() === "cancelled");
+    }
+
     if (search) {
       const s = search.toLowerCase();
       data = data.filter(
@@ -200,51 +202,8 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
       );
     setFiltered(data);
     setCurrentPage(1);
-  }, [search, statusFilter, startDate, endDate, quotations]);
+  }, [search, statusFilter, startDate, endDate, quotations, tabFilter]);
 
-  useEffect(() => {
-    let data = [...quotations];
-
-    if (tabFilter === "draft") {
-      data = data.filter(q => (q.status || '').toLowerCase() === "draft");
-    } else if (tabFilter === "expired") {
-      data = data.filter(
-        q =>
-          q.due_date &&
-          dayjs(q.due_date).isBefore(dayjs(), 'day') &&
-          ["approved", "cancelled"].indexOf((q.status || '').toLowerCase()) === -1
-      );
-    } else if (tabFilter === "approved") {
-      data = data.filter(q => (q.status || '').toLowerCase() === "approved");
-    } else if (tabFilter === "cancelled") {
-      data = data.filter(q => (q.status || '').toLowerCase() === "cancelled");
-    }
-    // **อย่าลืม combine กับ search, statusFilter, startDate, endDate เดิม
-    if (search) {
-      const s = search.toLowerCase();
-      data = data.filter(
-        (q) =>
-          q.customer_name?.toLowerCase().includes(s) ||
-          q.quotation_no?.toLowerCase().includes(s) ||
-          q.invoice_ref?.toLowerCase().includes(s) ||
-          q.receipt_ref?.toLowerCase().includes(s)
-      );
-    }
-    if (statusFilter) {
-      data = data.filter(
-        (q) => (q.status || '').toLowerCase() === statusFilter.toLowerCase()
-      );
-    }
-    if (startDate)
-      data = data.filter((q) => new Date(q.quotation_date) >= new Date(startDate));
-    if (endDate)
-      data = data.filter((q) => new Date(q.quotation_date) <= new Date(endDate));
-
-    setFiltered(data);
-    setCurrentPage(1);
-  }, [tabFilter, quotations, search, statusFilter, startDate, endDate]);
-
-  // Change status
   const handleToggleStatus = async (id, targetStatus) => {
     const statusText =
       targetStatus === "approved"
@@ -270,66 +229,32 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
         { status: targetStatus },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-
       const { invoice_ref } = res.data;
-
       toast.success(`สถานะใบเสนอราคาถูกเปลี่ยนเป็น ${statusText}`);
-
       setQuotations((prev) =>
         prev.map((q) =>
           q.id === id
-            ? {
-              ...q,
-              status: targetStatus,
-              invoice_ref: invoice_ref || q.invoice_ref,
-            }
+            ? { ...q, status: targetStatus, invoice_ref: invoice_ref || q.invoice_ref }
             : q
         )
       );
-
       socket.emit("quotationStatusUpdated", { id, newStatus: targetStatus });
     } catch (err) {
       toast.error("อัปเดตสถานะล้มเหลว");
     }
   };
 
-  // socket.io update
   useEffect(() => {
-    socket.on("quotationCreated", (data) => {
-      toast.success(`📄 เพิ่มใบเสนอราคาสำเร็จ: ${data.quotation_no}`);
-      setQuotations((prev) => {
-        if (prev.some((q) => q.id === data.id)) {
-          return prev.map((q) => (q.id === data.id ? data : q));
-        }
-        return [data, ...prev];
-      });
-    });
-
-    socket.on("quotationUpdated", ({ id, ...rest }) => {
-      toast(`✏️ แก้ไขใบเสนอราคาสำเร็จ (ID: ${id})`);
-      setQuotations((prev) =>
-        prev.map((q) => (q.id === id ? { ...q, ...rest } : q))
-      );
-    });
-
-    socket.on("quotationStatusUpdated", ({ id, newStatus, invoice_ref }) => {
-      setQuotations((prev) =>
-        prev.map((q) =>
-          q.id === id ? { ...q, status: newStatus, invoice_ref } : q
-        )
-      );
-    });
-
-    socket.on("quotationDeleted", ({ id }) => {
-      toast(`🗑️ ลบใบเสนอราคาสำเร็จ (ID: ${id})`);
-      setQuotations((prev) => prev.filter((q) => q.id !== id));
-    });
-
+    const refresh = () => fetchQuotations();
+    socket.on("invoiceCreated", refresh);
+    socket.on("quotationUpdated", refresh);
+    socket.on("quotationStatusUpdated", refresh);
+    socket.on("quotationDeleted", refresh);
     return () => {
-      socket.off("quotationStatusUpdated");
-      socket.off("quotationCreated");
-      socket.off("quotationUpdated");
-      socket.off("quotationDeleted");
+      socket.off("invoiceCreated", refresh);
+      socket.off("quotationUpdated", refresh);
+      socket.off("quotationStatusUpdated", refresh);
+      socket.off("quotationDeleted", refresh);
     };
   }, [selectedTeamId, companyId]);
 
@@ -402,7 +327,11 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             <Button
               className="ms-2"
               variant="primary"
-              onClick={() => setShowSidebar(true)}
+              onClick={() => {
+                setEditData(null);
+                setMode("iv-create");
+                setShowSidebar(true);
+              }}
               disabled={!selectedTeamId}
             >
               ➕ สร้าง
@@ -431,93 +360,93 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
           </Row>
         )}
         <Row className="mb-2">
-          <Col xs={12} className="d-flex flex-column align-items-center">
-            <div
-              className="d-flex flex-wrap justify-content-center gap-2 py-2 mb-3 shadow-sm rounded-pill"
-              style={{
-                background: "#f6faff",
-                borderRadius: 32,
-                minWidth: 330,
-                boxShadow: "0 2px 12px #d3e0f6",
-              }}
-            >
-              <Button
-                size="md"
-                className="px-4 fw-bold"
-                variant={tabFilter === "all" ? "primary" : "outline-primary"}
-                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
-                onClick={() => setTabFilter("all")}
-              >
-                ทั้งหมด{" "}
-                <span className="badge bg-light text-dark ms-1">{quotations.length}</span>
-              </Button>
-              <Button
-                size="md"
-                className="px-4 fw-bold"
-                variant={tabFilter === "draft" ? "warning" : "outline-warning"}
-                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
-                onClick={() => setTabFilter("draft")}
-              >
-                รอตอบรับ{" "}
-                <span className="badge bg-light text-dark ms-1">{countDraft}</span>
-              </Button>
-              <Button
-                size="md"
-                className="px-4 fw-bold"
-                variant={tabFilter === "expired" ? "danger" : "outline-danger"}
-                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
-                onClick={() => setTabFilter("expired")}
-              >
-                พ้นกำหนด{" "}
-                <span className="badge bg-light text-dark ms-1">{countExpired}</span>
-              </Button>
-              <Button
-                size="md"
-                className="px-4 fw-bold"
-                variant={tabFilter === "approved" ? "success" : "outline-success"}
-                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
-                onClick={() => setTabFilter("approved")}
-              >
-                ยอมรับแล้ว{" "}
-                <span className="badge bg-light text-dark ms-1">{countApproved}</span>
-              </Button>
-              <Button
-                size="md"
-                className="px-4 fw-bold"
-                variant={tabFilter === "cancelled" ? "secondary" : "outline-secondary"}
-                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
-                onClick={() => setTabFilter("cancelled")}
-              >
-                ปฎิเสธแล้ว{" "}
-                <span className="badge bg-light text-dark ms-1">{countCancelled}</span>
-              </Button>
-            </div>
-            <div
-              className="text-center shadow-sm"
-              style={{
-                background: "#fff",
-                border: "1px solid #e4e9f2",
-                borderRadius: 18,
-                padding: "12px 32px",
-                display: "inline-block",
-                fontSize: 16,
-                marginTop: 0,
-                boxShadow: "0 2px 8px #f3f5fb",
-              }}
-            >
-              <span style={{ color: "#0d6efd", fontWeight: "bold" }}>
-                📄 ทั้งหมด: {quotations.length}
-              </span>
-              <span style={{ margin: "0 16px" }}>|</span>
-              <span style={{ color: "#6c757d", fontWeight: "bold" }}>
-                ไม่มี Invoice: {quotationNoCount.invoiceWithout ?? 0}
-              </span>
-              <span style={{ margin: "0 16px" }}>|</span>
-              <span style={{ color: "#6c757d", fontWeight: "bold" }}>
-                ไม่มีใบเสร็จ: {quotationNoCount.receiptWithout ?? 0}
-              </span>
-            </div>
-          </Col>
+            <Col xs={12} className="d-flex flex-column align-items-center">
+                <div
+                    className="d-flex flex-wrap justify-content-center gap-2 py-2 mb-3 shadow-sm rounded-pill"
+                    style={{
+                        background: "#f6faff",
+                        borderRadius: 32,
+                        minWidth: 330,
+                        boxShadow: "0 2px 12px #ffffff",
+                    }}
+                >
+                    <Button
+                        size="md"
+                        className="px-4 fw-bold"
+                        variant={tabFilter === "all" ? "primary" : "outline-primary"}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        onClick={() => setTabFilter("all")}
+                    >
+                        ทั้งหมด{" "}
+                        <span className="badge bg-light text-dark ms-1">{quotations.length}</span>
+                    </Button>
+                    <Button
+                        size="md"
+                        className="px-4 fw-bold"
+                        variant={tabFilter === "draft" ? "warning" : "outline-warning"}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        onClick={() => setTabFilter("draft")}
+                    >
+                        รอตอบรับ{" "}
+                        <span className="badge bg-light text-dark ms-1">{countDraft}</span>
+                    </Button>
+                    <Button
+                        size="md"
+                        className="px-4 fw-bold"
+                        variant={tabFilter === "expired" ? "danger" : "outline-danger"}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        onClick={() => setTabFilter("expired")}
+                    >
+                        พ้นกำหนด{" "}
+                        <span className="badge bg-light text-dark ms-1">{countExpired}</span>
+                    </Button>
+                    <Button
+                        size="md"
+                        className="px-4 fw-bold"
+                        variant={tabFilter === "approved" ? "success" : "outline-success"}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        onClick={() => setTabFilter("approved")}
+                    >
+                        ยอมรับแล้ว{" "}
+                        <span className="badge bg-light text-dark ms-1">{countApproved}</span>
+                    </Button>
+                    <Button
+                        size="md"
+                        className="px-4 fw-bold"
+                        variant={tabFilter === "cancelled" ? "secondary" : "outline-secondary"}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        onClick={() => setTabFilter("cancelled")}
+                    >
+                        ปฏิเสธแล้ว{" "}
+                        <span className="badge bg-light text-dark ms-1">{countCancelled}</span>
+                    </Button>
+                </div>
+                <div
+                    className="text-center shadow-sm"
+                    style={{
+                        background: "#fff",
+                        border: "1px solid #012974ff",
+                        borderRadius: 18,
+                        padding: "12px 32px",
+                        display: "inline-block",
+                        fontSize: 16,
+                        marginTop: 0,
+                        boxShadow: "0 2px 8px #f3f5fb",
+                    }}
+                >
+                    <span style={{ color: "#0d6efd", fontWeight: "bold" }}>
+                        📄 ทั้งหมด: {quotations.length}
+                    </span>
+                    <span style={{ margin: "0 16px" }}>|</span>
+                    <span style={{ color: "#6c757d", fontWeight: "bold" }}>
+                        ไม่มี Invoice: {quotationNoCount.invoiceWithout ?? 0}
+                    </span>
+                    <span style={{ margin: "0 16px" }}>|</span>
+                    <span style={{ color: "#6c757d", fontWeight: "bold" }}>
+                        ไม่มีใบเสร็จ: {quotationNoCount.receiptWithout ?? 0}
+                    </span>
+                </div>
+            </Col>
         </Row>
 
 
@@ -527,24 +456,15 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             <Spinner animation="border" variant="primary" />
           </div>
         ) : (
-          <Table
-            striped
-            bordered
-            hover
-            responsive
-            className="shadow-sm"
-            style={{ borderRadius: 16, overflow: "hidden", background: "#fcfcfd" }}
-          >
-            <thead style={{ background: "#e8f0fe" }}>
+          <Table striped bordered hover>
+            <thead >
               <tr className="align-middle text-center" style={{ fontSize: 16, fontWeight: 600 }}>
                 <th style={{ width: 40 }}></th>
                 <th style={{ width: 120 }}>อัปเดตสถานะ</th>
                 <th>เลขที่ใบแจ้งหนี้</th>
                 <th>วันที่ออก</th>
-                <th>ใบเสร็จอ้างอิง</th> {/* ปรับตรงนี้ */}
+                <th>ใบเสร็จอ้างอิง</th>
                 <th>ชื่อลูกค้า</th>
-                <th>สินค้า</th>
-                <th>รหัสสินค้า</th>
                 <th>ยอดรวม</th>
                 <th>ยอดสุทธิ</th>
               </tr>
@@ -560,11 +480,10 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                 </tr>
               ) : (
                 displayed.map((inv) => {
-                  // Highlight logic
                   let trStyle = {};
                   let isExpired = false, isNearlyExpired = false;
 
-                  if (inv.status === "draft" && inv.due_date) {
+                  if (inv.due_date) {
                     const exp = dayjs(inv.due_date);
                     const today = dayjs();
                     if (exp.isBefore(today, "day")) {
@@ -595,6 +514,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                             { headers: { Authorization: `Bearer ${token}` } }
                           );
                           setEditData(res.data);
+                          setMode("iv-edit");
                           setShowSidebar(true);
                         } catch (err) {
                           Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดใบแจ้งหนี้ได้", "error");
@@ -602,7 +522,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                       }}
                       title="ดับเบิ้ลคลิกเพื่อดูรายละเอียด/แก้ไข"
                     >
-                      {/* Checkbox */}
                       <td className="text-center">
                         <Form.Check
                           checked={selectedIds.includes(inv.id)}
@@ -616,74 +535,49 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                           aria-label="เลือก"
                         />
                       </td>
-                      {/* Status Dropdown */}
                       <td className="text-center">
-                        <Dropdown as={ButtonGroup}>
-                          <Button
-                            size="sm"
-                            variant={
-                              inv.status === "approved"
-                                ? "success"
-                                : inv.status === "cancelled"
-                                  ? "secondary"
-                                  : "warning"
-                            }
-                            disabled
-                          >
-                            {inv.status === "approved"
-                              ? "✅ Approved"
-                              : inv.status === "cancelled"
-                                ? "🚫 Cancelled"
-                                : "↩ Draft"}
-                          </Button>
-                          <Dropdown.Toggle
-                            split
-                            variant={
-                              inv.status === "approved"
-                                ? "success"
-                                : inv.status === "cancelled"
-                                  ? "secondary"
-                                  : "warning"
-                            }
-                            id={`dropdown-split-${inv.id}`}
-                            size="sm"
-                          />
-                          <Dropdown.Menu>
-                            {inv.status !== "approved" && (
-                              <Dropdown.Item
-                                onClick={e => {
-                                  e.stopPropagation();
-                                  handleToggleStatus(inv.id, "approved");
-                                }}
-                              >
-                                ✅ เปลี่ยนเป็น Approved
-                              </Dropdown.Item>
-                            )}
-                            {inv.status !== "draft" && (
-                              <Dropdown.Item
-                                onClick={e => {
-                                  e.stopPropagation();
-                                  handleToggleStatus(inv.id, "draft");
-                                }}
-                              >
-                                ↩ เปลี่ยนเป็น Draft
-                              </Dropdown.Item>
-                            )}
-                            {inv.status !== "cancelled" && (
-                              <Dropdown.Item
-                                onClick={e => {
-                                  e.stopPropagation();
-                                  handleToggleStatus(inv.id, "cancelled");
-                                }}
-                                className="text-danger"
-                              >
-                                🚫 เปลี่ยนเป็น Cancelled
-                              </Dropdown.Item>
-                            )}
-                          </Dropdown.Menu>
-                        </Dropdown>
+                        <Dropdown>
+  <Dropdown.Toggle
+    size="sm"
+    variant={
+      inv.status === "approved"
+        ? "success"
+        : inv.status === "cancelled"
+        ? "secondary"
+        : "warning"
+    }
+    id={`dropdown-${inv.id}`}
+  >
+    {inv.status === "approved"
+      ? "✅ Approved"
+      : inv.status === "cancelled"
+      ? "🚫 Cancelled"
+      : "↩ Draft"}
+  </Dropdown.Toggle>
+
+  <Dropdown.Menu>
+    {inv.status !== "approved" && (
+      <Dropdown.Item onClick={() => handleToggleStatus(inv.id, "approved")}>
+        ✅ เปลี่ยนเป็น Approved
+      </Dropdown.Item>
+    )}
+    {inv.status !== "draft" && (
+      <Dropdown.Item onClick={() => handleToggleStatus(inv.id, "draft")}>
+        ↩ เปลี่ยนเป็น Draft
+      </Dropdown.Item>
+    )}
+    {inv.status !== "cancelled" && (
+      <Dropdown.Item
+        className="text-danger"
+        onClick={() => handleToggleStatus(inv.id, "cancelled")}
+      >
+        🚫 เปลี่ยนเป็น Cancelled
+      </Dropdown.Item>
+    )}
+  </Dropdown.Menu>
+</Dropdown>
+
                       </td>
-                      {/* Invoice No. */}
                       <td className="text-primary text-decoration-underline" style={{ cursor: "pointer" }}
                         onClick={async (e) => {
                           e.stopPropagation();
@@ -693,6 +587,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                               { headers: { Authorization: `Bearer ${token}` } }
                             );
                             setEditData(res.data);
+                            setMode("iv-edit");
                             setShowSidebar(true);
                           } catch (err) {
                             Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดใบแจ้งหนี้ได้", "error");
@@ -700,7 +595,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                         }}>
                         {inv.invoice_ref}
                       </td>
-                      {/* Invoice Date & Expiry */}
                       <td className="text-center">
                         {inv.invoice_date
                           ? new Date(inv.invoice_date).toLocaleDateString("th-TH")
@@ -711,7 +605,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                           </div>
                         }
                       </td>
-                      {/* Receipt References */}
                       <td className="text-center">
                         {inv.receipt_refs
                           ? inv.receipt_refs.split(',').map((ref, idx) =>
@@ -732,8 +625,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                       </td>
 
                       <td>{inv.customer_name}</td>
-                      <td>{inv.description}</td>
-                      <td>{inv.product_code}</td>
+                      
                       <td className="text-end">{parseFloat(inv.subtotal).toLocaleString()}</td>
                       <td className="text-end">{parseFloat(inv.total).toLocaleString()}</td>
                     </tr>
@@ -828,9 +720,10 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             onHide={() => {
               setShowSidebar(false);
               setEditData(null);
+              setSidebarMode('iv-create');
               fetchQuotations();
             }}
-            mode={editData ? "edit" : "create"}
+            mode={mode}
             quotationData={editData}
             companyId={companyId}
             teamId={selectedTeamId}

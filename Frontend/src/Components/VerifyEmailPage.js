@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { BsGlobe } from "react-icons/bs";
+import { Button } from 'react-bootstrap';
+
 
 export default function VerifyEmailPage() {
   const [params] = useSearchParams();
@@ -9,7 +12,90 @@ export default function VerifyEmailPage() {
   const navigate = useNavigate();
 
   const [status, setStatus] = useState('verifying'); // 'verifying' | 'success' | 'error'
-  const [message, setMessage] = useState('กำลังตรวจสอบข้อมูลการยืนยัน...');
+  const [message, setMessage] = useState('Verifying your email...');
+  const [email, setEmail] = useState(''); // State for resend email input
+  const [language, setLanguage] = useState(() => localStorage.getItem("language") || "th");
+
+  useEffect(() => {
+    const onLangChange = (e) => {
+      const newLang = (e && e.detail) || localStorage.getItem("language") || "th";
+      setLanguage(newLang);
+    };
+    const onStorage = (e) => {
+      if (e.key === "language") setLanguage(e.newValue || "th");
+    };
+    window.addEventListener("language-changed", onLangChange);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("language-changed", onLangChange);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
+  const lang = {
+    th: {
+      verifying: "กำลังยืนยันอีเมลของคุณ...",
+      noToken: "ไม่พบโทเค็นการยืนยัน คุณสามารถขอใหม่ได้ด้านล่าง",
+      successMessage: "ยืนยันอีเมลสำเร็จ! กำลังเปลี่ยนเส้นทางไปยังหน้าเข้าสู่ระบบ...",
+      errorMessage: "ลิงก์ยืนยันไม่ถูกต้องหรือหมดอายุ",
+      resendMessage: "ส่งอีเมลยืนยันใหม่แล้ว",
+      resendErrorMessage: "ไม่สามารถส่งอีเมลยืนยันใหม่ได้",
+      enterEmail: "กรุณากรอกที่อยู่อีเมลของคุณ",
+      pageTitle: "🔐 การยืนยันอีเมล",
+      resendPlaceholder: "กรอกอีเมลของคุณเพื่อส่งอีกครั้ง",
+      resendButton: "ส่งอีเมลยืนยันอีกครั้ง",
+      backToLogin: "กลับไปหน้าเข้าสู่ระบบ"
+    },
+    en: {
+      verifying: "Verifying your email...",
+      noToken: "No verification token found. You can request a new one below.",
+      successMessage: "Email verified successfully! Redirecting to login...",
+      errorMessage: "Invalid or expired verification link.",
+      resendMessage: "A new verification email has been sent.",
+      resendErrorMessage: "Failed to resend verification email.",
+      enterEmail: "Please enter your email address.",
+      pageTitle: "🔐 Email Verification",
+      resendPlaceholder: "Enter your email to resend",
+      resendButton: "Resend Verification Email",
+      backToLogin: "Back to Login"
+    }
+  };
+
+
+  useEffect(() => {
+    setMessage(lang[language].verifying);
+    document.body.style.margin = '0';
+    document.documentElement.style.margin = '0';
+
+    if (!token) {
+      setMessage(lang[language].noToken);
+      setStatus('error');
+      return;
+    }
+
+    const verifyEmail = async () => {
+      try {
+        const base = process.env.REACT_APP_API_URL;
+        const res = await axios.get(`${base}/api/auth/verify-email`, { params: { token } });
+        setMessage(res.data.message || lang[language].successMessage);
+        setStatus('success');
+        setTimeout(() => navigate('/login'), 3500);
+      } catch (err) {
+        setMessage(err.response?.data?.error || lang[language].errorMessage);
+        setStatus('error');
+      }
+    };
+
+    verifyEmail();
+  }, [token, navigate, language]);
+
+  const toggleLanguage = () => {
+    const newLang = language === "th" ? "en" : "th";
+    setLanguage(newLang);
+    localStorage.setItem("language", newLang);
+    try { window.dispatchEvent(new CustomEvent('language-changed', { detail: newLang })); } catch (e) {}
+  };
+
 
   const CompanyLogo = () => (
     <img src="/oaoffice.jpg" alt="Company Logo" style={{
@@ -24,20 +110,19 @@ export default function VerifyEmailPage() {
 
   const styles = {
     container: {
-      position: 'fixed',
+      position: 'absolute',
       top: 0,
       left: 0,
-      right: 0,
-      bottom: 0,
       width: '100vw',
-      height: '100vh',
-      background: 'linear-gradient(120deg, #f9f9f9, #e6e9ff)',
+      minHeight: '100vh',
+      background: 'linear-gradient(to right, #f9efefff, #c9d6ff)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      fontFamily: "'Montserrat', 'Kanit', sans-serif",
+      fontFamily: "'Montserrat', sans-serif",
+      boxSizing: 'border-box',
       padding: '16px',
-      boxSizing: 'border-box'
+      overflowX: 'hidden'
     },
     card: {
       backgroundColor: 'rgba(255, 255, 255, 0.95)',
@@ -80,38 +165,40 @@ export default function VerifyEmailPage() {
       border: 'none',
       borderRadius: 8,
       fontWeight: 600,
-      marginTop: 20,
       cursor: 'pointer',
-      transition: 'background-color 0.3s'
+      transition: 'background-color 0.3s',
+      width: '100%' // Ensure buttons take full width of their container
+    },
+    input: {
+      backgroundColor: '#f0f2f5',
+      border: '1px solid #ddd',
+      marginBottom: '20px', // Use margin bottom instead of top
+      padding: '12px',
+      fontSize: '14px',
+      borderRadius: '8px',
+      width: '100%',
+      outline: 'none',
+      boxSizing: 'border-box',
     }
   };
 
-  useEffect(() => {
-    // Basic styles for full-page layout
-    document.body.style.margin = '0';
-    document.documentElement.style.margin = '0';
 
-    if (!token) {
-      setMessage('❌ ไม่พบ Token สำหรับยืนยันอีเมล');
-      setStatus('error');
+
+  const handleResendVerification = async () => {
+    if (!email) {
+      setMessage(lang[language].enterEmail);
       return;
     }
-
-    const verifyEmail = async () => {
-      try {
-        const base = process.env.REACT_APP_API_URL;
-        const res = await axios.get(`${base}/api/auth/verify-email`, { params: { token } });
-        setMessage(res.data.message || '✅ ยืนยันอีเมลสำเร็จ! กำลังนำคุณไปหน้าเข้าสู่ระบบ...');
-        setStatus('success');
-        setTimeout(() => navigate('/login'), 3500);
-      } catch (err) {
-        setMessage(err.response?.data?.error || '❌ ลิงก์ยืนยันไม่ถูกต้องหรือหมดอายุแล้ว');
-        setStatus('error');
-      }
-    };
-
-    verifyEmail();
-  }, [token, navigate]);
+    try {
+      const base = process.env.REACT_APP_API_URL;
+      const res = await axios.post(`${base}/api/auth/resend-verification`, { email });
+      setMessage(res.data.message || lang[language].resendMessage);
+      setStatus('success');
+    } catch (err) {
+      setMessage(err.response?.data?.error || lang[language].resendErrorMessage);
+      setStatus('error');
+    }
+  };
 
   return (
     <div style={styles.container}>
@@ -121,20 +208,49 @@ export default function VerifyEmailPage() {
         transition={{ duration: 0.5, ease: 'easeOut' }}
         style={styles.card}
       >
+        <div style={{ position: 'absolute', top: '20px', right: '20px' }}>
+          <Button
+            variant="link"
+            className="p-0 me-3 text-decoration-none"
+            onClick={toggleLanguage}
+          >
+            <BsGlobe className="me-1" />
+            {language === "th" ? "TH" : "EN"}
+          </Button>
+        </div>
         <CompanyLogo />
-        <h1 style={styles.title}>🔐 ยืนยันอีเมล</h1>
+        <h1 style={styles.title}>{lang[language].pageTitle}</h1>
 
         <div style={{
           ...styles.statusText,
-          ...(status === 'success' ? styles.successText : styles.errorText)
+          ...(status === 'success' ? styles.successText : status === 'error' ? styles.errorText : {})
         }} role="alert">
           {message}
         </div>
 
         {status === 'error' && (
-          <button type="button" onClick={() => navigate('/login')} style={styles.button}>
-            กลับไปหน้าเข้าสู่ระบบ
-          </button>
+          <div style={{ width: '100%', marginTop: '20px' }}>
+            <input
+              type="email"
+              placeholder={lang[language].resendPlaceholder}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              style={styles.input}
+            />
+            {/* Button container with spacing */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <button type="button" onClick={handleResendVerification} style={styles.button}>
+                {lang[language].resendButton}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/login')}
+                style={{ ...styles.button, backgroundColor: '#6c757d' }}
+              >
+                {lang[language].backToLogin}
+              </button>
+            </div>
+          </div>
         )}
       </motion.div>
     </div>

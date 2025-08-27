@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useRef } from 'react';
 import {
   Card, Table, Button, FloatingLabel, Row, Col, Form, InputGroup, Alert, Spinner
 } from 'react-bootstrap';
@@ -70,6 +71,7 @@ export default function InvoiceFormCreate({
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [apiError, setApiError] = useState('');
+  const invoiceRefInput = useRef(null);
 
   // โหลดบัญชี/สินค้า
   useEffect(() => {
@@ -117,6 +119,18 @@ export default function InvoiceFormCreate({
       }));
     }
     // eslint-disable-next-line
+  }, [quotation]);
+
+  // If editing and invoice_ref exists, focus/scroll to it when form mounts
+  useEffect(() => {
+    if (quotation && invoiceRefInput.current) {
+      try {
+        invoiceRefInput.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        invoiceRefInput.current.focus && invoiceRefInput.current.focus();
+      } catch (err) {
+        // ignore
+      }
+    }
   }, [quotation]);
 
   // Summary
@@ -280,6 +294,20 @@ export default function InvoiceFormCreate({
               />
             </FloatingLabel>
           </Col>
+          {/* Show Invoice Ref when editing */}
+          {isEdit && (
+            <Col md={4}>
+              <FloatingLabel label="เลขที่ใบแจ้งหนี้">
+                <Form.Control
+                  type="text"
+                  name="invoice_ref"
+                  ref={invoiceRefInput}
+                  value={form.invoice_ref || ''}
+                  readOnly
+                />
+              </FloatingLabel>
+            </Col>
+          )}
           <Col md={4}>
             <FloatingLabel label="วันครบกำหนด">
               <Form.Control
