@@ -18,7 +18,7 @@ router.get('/', authenticateToken, async (req, res) => {
       SELECT c.*, h.id as header_id, h.company_id, h.year, h.month, cl.invoice_by,
              cl.id as checklist_id, cl.item_type, cl.prepared_by, cl.reviewed_by, cl.invoice_fee, cl.invoice_service, cl.start_time, cl.end_time, cl.time_gap, cl.remarks
       FROM registration_headers h
-      JOIN companies c ON c.id = h.company_id
+      JOIN financialsubmission2024 c ON c.id = h.company_id
       LEFT JOIN registration_checklists cl ON cl.header_id = h.id
       WHERE h.year = ? AND h.month = ?
     `, [year, monthNum]);
@@ -186,7 +186,7 @@ router.post('/', authenticateToken, async (req, res) => {
         if (!header) {
             const [result] = await db.promise().query(`
     INSERT INTO registration_headers (company_id, year, month)
-    VALUES (?, ?, ?, ?)`, [company_id, year, month]);
+    VALUES (?, ?, ?)`, [company_id, year, month]);
             header_id = result.insertId;
             console.log('✅ Header created for', { company_id, year, month, header_id });
         } else {
@@ -331,24 +331,12 @@ router.get('/headers/:company_id', authenticateToken, async (req, res) => {
 // 📌 Start timer
 router.post('/start', authenticateToken, async (req, res) => {
   try {
-    const { header_id, item_type } = req.body;
-
     // Generate current local time
     const now = new Date();
     const offset = now.getTimezoneOffset() * 60000;
     const local = new Date(now.getTime() - offset)
       .toISOString()
       .slice(11, 19); // hh:mm:ss
-
-      await db.promise().query(
-      `
-      INSERT INTO registration_checklists (header_id, item_type, start_time)
-      VALUES (?, ?, ?)
-      ON DUPLICATE KEY UPDATE
-        start_time = VALUES(start_time)
-      `,
-      [header_id, item_type, local]
-    );
 
     res.json({
       success: true,
@@ -506,7 +494,7 @@ router.get('/item-types/companies', authenticateToken, async (req, res) => {
         SUM(cl.invoice_fee) as total_invoice_fee
       FROM registration_checklists cl
       JOIN registration_headers h ON cl.header_id = h.id
-      JOIN companies c ON c.id = h.company_id
+      JOIN financialsubmission2024 c ON c.id = h.company_id
       WHERE cl.item_type = ?
         AND h.year = ?
         AND h.month = ?
@@ -535,7 +523,7 @@ router.get('/item-types/companies', authenticateToken, async (req, res) => {
         cl.time_gap
       FROM registration_checklists cl
       JOIN registration_headers h ON cl.header_id = h.id
-      JOIN companies c ON c.id = h.company_id
+      JOIN financialsubmission2024 c ON c.id = h.company_id
       WHERE cl.item_type = ?
         AND h.year = ?
         AND h.month = ?
@@ -582,7 +570,7 @@ router.get('/usernames', authenticateToken, async (req, res) => {
 router.get('/company-names', authenticateToken, async (req, res) => {
   try {
     const [rows] = await db.promise().query(
-      `SELECT company_name FROM financialsubmission2024 ORDER BY company_name ASC`
+      `SELECT * FROM financialsubmission2024 ORDER BY id ASC`
     );
 
     res.json(rows); // returns an array of { id, username }
