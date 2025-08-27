@@ -276,7 +276,7 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // 📌 DELETE: ลบ checklist รายการเดียว
-router.delete('/', authenticateToken, async (req, res) => {
+router.post('/delete', authenticateToken, async (req, res) => {
     const { company_id, item_type, month: monthStr } = req.body;
     try {
         const [yearStr, monthNumStr] = (monthStr || '').split('-');
