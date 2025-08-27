@@ -122,7 +122,7 @@ export default function SendPanel({
   // ===== Local states (Send tab only) =====
   const { fmtBytes, useDebouncedValue, idType, humanizeResult } = utils;
   const [message, setMessage] = useState("");
-  const [avoidNotify, setAvoidNotify] = useState(true);
+  const [avoidNotify, setAvoidNotify] = useState(false);
   const [attachTimestamp, setAttachTimestamp] = useState(false);
 
   // ===== Toasts (ใหม่) =====
