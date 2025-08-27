@@ -137036,3 +137036,10 @@
 27/8/2568 13:45:16 ::ffff:192.168.0.110 - Paper [admin] "GET /api/ocr-results" 304 30.117 ms
 27/8/2568 13:45:17 ::ffff:192.168.0.110 - Paper [admin] "GET /api/ocr-results" 304 25.535 ms
 27/8/2568 13:45:37 ::ffff:192.168.0.110 - Paper [admin] "GET /api/ocr-results/385/items" 304 18.994 ms
+27/8/2568 13:48:42 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/linegroup/destinations" 304 108.000 ms
+27/8/2568 13:48:42 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/linegroup/profile?type=group&id=C1234567890abcdef" 400 484.467 ms
+27/8/2568 13:49:02 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/linegroup/destinations" 200 6.922 ms
+27/8/2568 13:49:14 ::ffff:192.168.0.158 - fighter231456 [admin] "GET /api/linegroup/inbox" 200 40.225 ms
+27/8/2568 13:49:18 ::ffff:192.168.0.110 - Paper [admin] "GET /api/ocr-documents?documentType[]=thai_doc&documentType[]=iapp_doc" 200 64.943 ms
+27/8/2568 13:49:21 ::ffff:192.168.0.110 - Paper [admin] "GET /api/ocr-results" 304 47.314 ms
+27/8/2568 13:51:00 ::ffff:192.168.0.110 - Paper [admin] "GET /api/ocr-results/385/items" 304 101.252 ms
