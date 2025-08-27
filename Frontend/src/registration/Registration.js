@@ -6,6 +6,7 @@ import io from 'socket.io-client';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
+import Sidebar from '../Components/Sidebar';
 
 const MySwal = withReactContent(Swal);
 const socket = io(`${process.env.REACT_APP_API_URL}`);
@@ -138,18 +139,20 @@ const saveFormData = async (companyId, itemType, startTime = null, endTime = nul
         time_gap: timeGap || data.time_gap || '',
       },
     }));
+    
     setEditingForm((prev) => ({
       ...prev,
       [key]: {
-        invoice_by: data.invoice_by || '',
-        prepared_by: data.prepared_by || '',
-        reviewed_by: data.reviewed_by || '',
-        remarks: data.remarks || '',
-        invoice_fee: data.invoice_fee || 0,
-        invoice_service: data.invoice_service || '',
-        start_time: startTime || data.start_time || '',
-        end_time: endTime || data.end_time || '',
-        time_gap: timeGap || data.time_gap || '',
+        ...prev[key], // keep any in-progress edits
+        invoice_by: data.invoice_by || prev[key]?.invoice_by || '',
+        prepared_by: data.prepared_by || prev[key]?.prepared_by || '',
+        reviewed_by: data.reviewed_by || prev[key]?.reviewed_by || '',
+        remarks: data.remarks || prev[key]?.remarks || '',
+        invoice_fee: data.invoice_fee ?? prev[key]?.invoice_fee ?? 0,
+        invoice_service: data.invoice_service || prev[key]?.invoice_service || '',
+        start_time: startTime || data.start_time || prev[key]?.start_time || '',
+        end_time: endTime || data.end_time || prev[key]?.end_time || '',
+        time_gap: timeGap || data.time_gap || prev[key]?.time_gap || '',
       },
     }));
     setSavedItems((prev) => {
@@ -596,7 +599,7 @@ const handleSelectItem = async (item) => {
         {
           company_id: companyId,
           item_type: selectedItem.type,
-          month: `${headerData.year}-${String(headerData.month).padStart(2, '0')}`,
+          month: `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`,
         },
         {
           headers: { Authorization: `Bearer ${token}` }
@@ -630,7 +633,11 @@ const handleSelectItem = async (item) => {
 
 
   return (
+    
+    
   <Container className="mt-4">
+    
+    <Sidebar/>
     <Row className="mb-3 justify-content-center">
       {registrationItems.map((item) => (
         <Col xs={2} className="text-center" key={item.type}>
