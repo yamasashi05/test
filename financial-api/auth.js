@@ -156,7 +156,7 @@ router.post('/forgot-password', async (req, res) => {
       [resetToken, resetExpires, user.id]
     );
 
-    const resetUrl = `http://${process.env.CLIENT_URL}:3001/reset-password?token=${resetToken}`;
+    const resetUrl = `${process.env.CLIENT_URL}/reset-password?token=${resetToken}`;
 
     await transporter.sendMail({
       from: `"Oaoffice Devs" <${process.env.EMAIL_USER}>`,

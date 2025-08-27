@@ -1,30 +1,24 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Navbar, Nav, Button, Dropdown, Spinner } from 'react-bootstrap';
 import axios from 'axios';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import 'animate.css';
-import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
+import Sidebar from '../Components/Sidebar';
 
 function NavbarWithSidebar() {
     const navigate = useNavigate();
-    const [sidebarShow, setSidebarShow] = useState(false);
+    const [sidebarShow, setSidebarShow] = useState(false); // State to control sidebar visibility
     const [user, setUser] = useState(null);
     const [loadingUser, setLoadingUser] = useState(true);
     const [companies, setCompanies] = useState([]);
     const [loadingCompanies, setLoadingCompanies] = useState(true);
-    const sidebarRef = useRef(null);
-    const [animationClass, setAnimationClass] = useState('');
     const token = localStorage.getItem('token');
-    const [collapsed, setCollapsed] = useState(false);
     const params = useParams();
     const companyId = params.companyId || params.id;
     const [currentCompany, setCurrentCompany] = useState(null);
-    const location = useLocation();
-    const currentPath = location.pathname;
-    const [collapsedSales, setCollapsedSales] = useState(true);
-    const [currentTeamId, setCurrentTeamId] = useState(null);
 
-    // ดึงข้อมูลผู้ใช้
+    // Fetch user data
     useEffect(() => {
         const fetchUser = async () => {
             setLoadingUser(true);
@@ -42,7 +36,7 @@ function NavbarWithSidebar() {
         fetchUser();
     }, [token]);
 
-    // ดึงข้อมูลบริษัท
+    // Fetch company data
     useEffect(() => {
         const fetchCompanies = async () => {
             setLoadingCompanies(true);
@@ -60,7 +54,7 @@ function NavbarWithSidebar() {
         fetchCompanies();
     }, [token]);
 
-    // ตั้งชื่อบริษัทปัจจุบัน
+    // Set current company name based on URL
     useEffect(() => {
         if (companyId && companies.length > 0) {
             const found = companies.find(c => String(c.id) === String(companyId));
@@ -70,32 +64,17 @@ function NavbarWithSidebar() {
         }
     }, [companyId, companies]);
 
-    // ปิด sidebar เมื่อคลิกข้างนอก
-    useEffect(() => {
-        const handleClickOutside = (event) => {
-            if (sidebarRef.current && !sidebarRef.current.contains(event.target)) {
-                setAnimationClass('animate__animated animate__fadeOutLeft');
-                setTimeout(() => {
-                    setSidebarShow(false);
-                    setAnimationClass('');
-                }, 300);
-            }
-        };
-        if (sidebarShow) document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, [sidebarShow]);
-
     return (
         <>
-            <Navbar bg="light" expand="lg" fixed="top" className="shadow-sm px-3">
-                <Button variant="light" className="me-2" onClick={() => {
-                    setSidebarShow(true);
-                    setAnimationClass('animate__animated animate__fadeInLeft');
-                    setCollapsedSales(false);
-                }}>
-                    <i className="bi bi-list fs-4" style={{ cursor: 'pointer' }} />
+            <Navbar bg="light" expand="lg" className="shadow-sm">
+            
+                {/* This button toggles the sidebar's visibility */}
+                <Button variant="light" className="me-2" onClick={() => setSidebarShow(true)}>
+                    
                 </Button>
+
                 <Navbar.Brand>ระบบจัดการ</Navbar.Brand>
+                
                 {/* Company Dropdown Selector */}
                 <Dropdown className="ms-3">
                     <Dropdown.Toggle variant="light" id="company-dropdown">
@@ -111,9 +90,7 @@ function NavbarWithSidebar() {
                                 <Dropdown.Item
                                     key={company.id}
                                     active={String(company.id) === String(companyId)}
-                                    onClick={() => {
-                                        navigate(`/${company.id}/sme-dashboard`);
-                                    }}
+                                    onClick={() => navigate(`/${company.id}/sme-dashboard`)}
                                 >
                                     🏢 {company.company_name}
                                 </Dropdown.Item>
@@ -121,141 +98,14 @@ function NavbarWithSidebar() {
                         )}
                     </Dropdown.Menu>
                 </Dropdown>
-                <Nav className="ms-auto align-items-center">
-                    <Dropdown className="me-3">
-                        <Dropdown.Toggle variant="light">
-                            👤 {loadingUser ? <Spinner animation="border" size="sm" /> : (user?.username || 'ผู้ใช้งาน')}
-                        </Dropdown.Toggle>
-                        <Dropdown.Menu>
-                            <Dropdown.Item onClick={() => {
-                                localStorage.removeItem('token');
-                                window.location.href = '/login';
-                            }}>
-                                🚪 ออกจากระบบ
-                            </Dropdown.Item>
-                        </Dropdown.Menu>
-                    </Dropdown>
-                </Nav>
+
             </Navbar>
 
-            {sidebarShow && (
-                <>
-                    <div
-                        ref={sidebarRef}
-                        className={`position-fixed top-0 start-0 h-100 bg-white shadow p-3 ${animationClass}`}
-                        style={{ width: '260px', zIndex: 1040 }}
-                    >
-                        {/* Company selector moved to navbar */}
-                        <h5 className="mb-3">📂 เมนู</h5>
-                        <Nav className="flex-column mb-3">
-                            <Nav.Item>
-                                <Link
-                                    to="/dashboardsme"
-                                    className={`nav-link ${currentPath === '/dashboardsme' ? 'active fw-bold text-primary' : ''}`}
-                                >
-                                    <i className="bi bi-house-door" /> หน้าหลัก
-                                </Link>
-                            </Nav.Item>
-                            <Nav.Item>
-                                <Link
-                                    to="/teams/dashboardt"
-                                    className={`nav-link ${currentPath === '/teams/dashboardt' ? 'active fw-bold text-primary' : ''}`}
-                                >
-                                    <i className="bi bi-diagram-3" /> หน้าหลักทีม
-                                </Link>
-                            </Nav.Item>
-
-
-
-                            <Nav.Item>
-                                <Link
-                                    to="/logsviewer"
-                                    className={`nav-link ${currentPath === '/logsviewer' ? 'active fw-bold text-primary' : ''}`}
-                                >
-                                    <i className="bi bi-clock-history" /> ดู Logs
-                                </Link>
-                            </Nav.Item>
-                            <Nav.Item>
-                                <Link
-                                    to="/adminpage"
-                                    className={`nav-link ${currentPath === '/adminpage' ? 'active fw-bold text-primary' : ''}`}
-                                >
-                                    <i className="bi bi-tools" /> Admin Page
-                                </Link>
-                            </Nav.Item>
-                            <Nav.Item>
-                                <Link
-                                    to="/team-management"
-                                    className={`nav-link ${currentPath === '/team-management' ? 'active fw-bold text-primary' : ''}`}
-                                >
-                                    <i className="bi bi-person-lines-fill" /> จัดการทีม
-                                </Link>
-                            </Nav.Item>
-                        </Nav>
-                        <Nav.Item>
-                            <div className="d-flex justify-content-between align-items-center">
-                                <span className="nav-link" style={{ cursor: 'default' }}>
-                                    <i className="bi bi-cart4" /> ขาย
-                                </span>
-                                {/* ถ้าอยากโชว์ลูกศรค้างไว้ก็ได้ หรือลบออกเลย */}
-                                {/* <i className="bi bi-chevron-up" style={{ fontSize: '1rem', opacity: 0.2 }} /> */}
-                            </div>
-                            {/* เมนู “ขาย” เปิดตลอด */}
-                            <Nav className="flex-column ms-3 animate__animated animate__fadeIn">
-                                <Nav.Item>
-                                    <Link
-                                        to={`/${companyId}/sales/quotations`}
-                                        className={`nav-link ${currentPath.includes('/sales/quotations') ? 'active text-primary fw-bold' : ''}`}
-                                    >
-                                        📄 ใบเสนอราคา
-                                    </Link>
-                                </Nav.Item>
-                                <Nav.Item>
-                                    <Link
-                                        to={`/${companyId}/sales/invoices`}
-                                        className={`nav-link ${currentPath.includes('/sales/invoices') ? 'active text-primary fw-bold' : ''}`}
-                                    >
-                                        📦 ใบส่งของ/แจ้งหนี้
-                                    </Link>
-                                </Nav.Item>
-                                <Nav.Item>
-                                    <Link
-                                        to={`/${companyId}/sales/receipts`}
-                                        className={`nav-link ${currentPath.includes('/sales/receipts') ? 'active text-primary fw-bold' : ''}`}
-                                    >
-                                        🧾 ใบเสร็จรับเงิน
-                                    </Link>
-                                </Nav.Item>
-                                <Nav.Item>
-                                    <Link
-                                        to={`/${companyId}/sales/credit-notes`}
-                                        className={`nav-link ${currentPath.includes('/sales/credit-notes') ? 'active text-primary fw-bold' : ''}`}
-                                    >
-                                        🔁 ใบลดหนี้
-                                    </Link>
-                                </Nav.Item>
-                                <Nav.Item>
-                                    <Link
-                                        to={`/${companyId}/sales/customers`}
-                                        className={`nav-link ${currentPath.includes('/sales/customers') ? 'active text-primary fw-bold' : ''}`}
-                                    >
-                                        👥 ลูกค้า
-                                    </Link>
-                                </Nav.Item>
-                            </Nav>
-                        </Nav.Item>
-
-                    </div>
-                    {/* backdrop ปิด sidebar */}
-                    <div
-                        className="position-fixed top-0 start-0 w-100 h-100"
-                        style={{ background: 'rgba(0,0,0,0.2)', zIndex: 1030 }}
-                    // onClick={() => setSidebarShow(false)}
-                    />
-                </>
-            )}
+            {/* The Sidebar component itself, controlled by the Navbar's button */}
+            <Sidebar show={sidebarShow} onHide={() => setSidebarShow(false)} />
         </>
     );
+
 }
 
 export default NavbarWithSidebar;

@@ -69,11 +69,10 @@ export default function OcrDropzone() {
   return (
 
     <div className="container py-5 animate__animated animate__fadeIn">
-      {/* <Sidebar /> */}
+      <Sidebar />
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
         <h4 className="mb-0">📤 อัปโหลดไฟล์ OCR</h4>
         <div className="d-flex flex-wrap gap-2">
-          <button className="btn btn-outline-dark" onClick={() => navigate('/')}>🏠 กลับหน้า Dashboard</button>
           <button className="btn btn-secondary" onClick={() => navigate('/ocr-results')}>📄 ใบกำกับภาษี</button>
           <button className="btn btn-secondary" onClick={() => navigate('/ocr-results-doc')}>📑 เอกสารทั่วไป</button>
           <button className="btn btn-secondary" onClick={() => navigate('/ocr-results-taxcert')}>📄 ใบหัก ณ ที่จ่าย</button>

@@ -1,0 +1,165 @@
+/* =========================================================
+   MyTimesheetPage – Full CSS
+   - Theme tokens + dark mode
+   - Segmented control, form grid, dividers
+   - Modern card polish
+   - Mobile: table-to-card and stacked inputs
+   - Motion-respect
+   ========================================================= */
+
+/* ---------- Theme Tokens ---------- */
+:root {
+  --ts-radius: 16px;
+  --ts-radius-sm: 10px;
+  --ts-shadow: 0 6px 20px rgba(0,0,0,.06);
+  --ts-shadow-lg: 0 10px 30px rgba(0,0,0,.10);
+  --ts-divider: rgba(0,0,0,.06);
+
+  --ts-card-bg: var(--bs-body-bg);
+  --ts-card-fg: var(--bs-body-color);
+
+  --ts-accent: #0d6efd;
+  --ts-green: #20c997;
+  --ts-danger: #dc3545;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ts-card-bg: rgba(255,255,255,.05);
+    --ts-card-fg: #e9ecef;
+    --ts-divider: rgba(255,255,255,.12);
+    --ts-shadow: 0 6px 18px rgba(0,0,0,.45);
+    --ts-shadow-lg: 0 10px 26px rgba(0,0,0,.55);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* ---------- Modern Card ---------- */
+.ts-card {
+  border-radius: var(--ts-radius);
+  background: var(--ts-card-bg);
+  color: var(--ts-card-fg);
+  box-shadow: var(--ts-shadow);
+  border: 0;
+  overflow: hidden;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.ts-card:hover { transform: translateY(-1px); box-shadow: var(--ts-shadow-lg); }
+.ts-card-header { padding: 12px; background: transparent; }
+.ts-divider { height: 1px; background: var(--ts-divider); margin: 12px 0; }
+
+/* ---------- Segmented Control ---------- */
+.ts-seg {
+  background: rgba(0,0,0,.04);
+  border: 1px solid rgba(0,0,0,.08);
+  border-radius: 999px;
+  padding: 3px;
+  display: inline-flex;
+  gap: 3px;
+}
+@media (prefers-color-scheme: dark) {
+  .ts-seg { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.15); }
+}
+.ts-seg-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-weight: 600;
+  font-size: .9rem;
+  color: var(--bs-body-color);
+  transition: background-color .15s ease, box-shadow .15s ease, transform .05s ease;
+}
+.ts-seg-btn:is(:hover,:focus-visible) { background: rgba(255,255,255,.6); }
+@media (prefers-color-scheme: dark) {
+  .ts-seg-btn:is(:hover,:focus-visible) { background: rgba(255,255,255,.12); }
+}
+.ts-seg-btn.is-active {
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0,0,0,.10);
+}
+@media (prefers-color-scheme: dark) {
+  .ts-seg-btn.is-active { background: rgba(255,255,255,.16); }
+}
+
+/* ---------- Compact Form Grid (desktop 12 cols) ---------- */
+.ts-form-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 10px;
+}
+.ts-form-col { grid-column: span 4 / span 4; }
+.ts-form-col.span-2 { grid-column: span 8 / span 8; }
+.ts-form-col.span-3 { grid-column: span 12 / span 12; }
+.ts-form-col.flex-end { display: flex; align-items: end; }
+
+/* ---------- Mobile tweaks ---------- */
+@media (max-width: 767.98px) {
+  .ts-form-grid { grid-template-columns: 1fr; }
+  .ts-form-col, .ts-form-col.span-2, .ts-form-col.span-3 { grid-column: 1 / -1; }
+}
+
+/* ---------- Table-to-card on small devices ---------- */
+@media (max-width: 767.98px) {
+  .table-responsive { overflow: visible !important; }
+
+  .my-timesheet header .form-control,
+  .my-timesheet header .btn,
+  .my-timesheet .card .form-control,
+  .my-timesheet .card .btn { width: 100% !important; }
+
+  .row.g-3 > .col-md-7,
+  .row.g-3 > .col-md-5 { flex: 0 0 100% !important; max-width: 100% !important; }
+
+  /* opt-in: add .table-stack on wrapper if needed (kept generic for base tables) */
+  .table-responsive.table-stack table.table thead { display: none; }
+  .table-responsive.table-stack table.table tbody tr {
+    display: block; margin-bottom: 10px; border: 1px solid var(--bs-border-color);
+    border-radius: 12px; padding: 10px; background: var(--ts-card-bg); box-shadow: var(--ts-shadow);
+  }
+  .table-responsive.table-stack table.table tbody tr td {
+    display: flex; justify-content: space-between; gap: 8px;
+    padding: 6px 0; border: none;
+  }
+  .table-responsive.table-stack table.table tbody tr td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600; color: var(--ts-card-fg); margin-right: 8px;
+  }
+  .table-responsive.table-stack table.table tfoot { display: none; }
+
+  .my-timesheet .list-group .list-group-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+
+  .btn-circle.position-fixed.top-0.start-0 { top: 12px; left: 12px; z-index: 1045; }
+}
+
+/* ---------- Medium screens ---------- */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .my-timesheet header .form-control[type="date"] { width: 160px !important; }
+}
+/* --- Minimal action styles --- */
+.action-bar{display:flex;gap:6px;justify-content:flex-end;align-items:center}
+.btn-ghost{border:0;background:transparent;padding:6px 8px;border-radius:10px;line-height:1}
+.btn-ghost:hover{background:rgba(0,0,0,.06)}
+.btn-ghost.success:hover{background:rgba(25,135,84,.12)}
+.btn-ghost.warning:hover{background:rgba(255,193,7,.18)}
+.btn-ghost.primary:hover{background:rgba(13,110,253,.12)}
+.btn-ghost.danger:hover{background:rgba(220,53,69,.12)}
+
+.kebab{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
+.kebab:hover{background:rgba(0,0,0,.06)}
+
+.menu{position:relative}
+.menu-popup{
+  position:absolute;right:0;top:32px;background:#fff;
+  border:1px solid rgba(0,0,0,.08);box-shadow:0 8px 32px rgba(0,0,0,.12);
+  border-radius:12px;min-width:220px;z-index:5;overflow:hidden
+}
+.menu-item{display:flex;gap:10px;align-items:center;padding:10px 12px;cursor:pointer}
+.menu-item:hover{background:rgba(0,0,0,.04)}
+.menu-item .hint{margin-left:auto;color:#6c757d;font-size:.75rem}
+
+.badge-chip{border-radius:999px;padding:.35rem .6rem;font-weight:600}
