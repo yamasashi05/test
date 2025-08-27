@@ -11,6 +11,7 @@ const jwt = require('jsonwebtoken');
 const http = require('http');
 const { Server } = require('socket.io');
 const fs = require('fs');
+const os = require('os');
 
 dotenv.config();
 
@@ -83,9 +84,16 @@ app.use(cors({
   origin: allowOrigins.length ? allowOrigins : '*',
   credentials: true,
 }));
-app.use(express.json());
+
+// รับ payload ใหญ่ (รองรับ dataURL รูปภาพจาก FE)
+app.use(express.json({ limit: '30mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+// Static uploads/media
+const uploadsDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+app.use('/uploads', express.static(uploadsDir)); // legacy path
+app.use('/media',   express.static(uploadsDir)); // ใช้เป็น public base ของไฟล์รูป
 
 // -------------------------------
 // Logging (ไว้ต้น ๆ จะได้ log ครบ)
@@ -186,6 +194,9 @@ const creditNotesRoutes = require('./routes/creditnotes');
 const quotationItemsRoutes = require('./routes/quotation_items');
 const salesTasksRoutes = require('./routes/salesTasks');
 const smeCompanyRoutes = require('./routes/sme_company');
+
+// NEW: LINE Group Sender router (prefix /api/linegroup)
+const linegroupRoutes = require('./routes/linegroup');
 
 // -------------------------------
 // Public routes (ไม่ตรวจ role)
@@ -295,6 +306,9 @@ app.use('/api/line-users', userlineRoutes);
 app.use('/api/line-messages', messageslineRoutes);
 app.use('/api/line-messages', lineMessages);
 
+// LINE Group Sender (prefix ใหม่ /api/linegroup)
+app.use('/api/linegroup', linegroupRoutes);
+
 // Template / Export
 app.use('/api/template', templateExport);
 app.use('/api/export', exportCustomRent);
@@ -317,12 +331,9 @@ app.use((req, res) => {
 });
 
 // -------------------------------
-// Start server
+// Start server + Fancy Banner
 // -------------------------------
-
 const PORT = process.env.PORT || 3000;
-// === Fancy Startup Banner (no deps) ===
-const os = require('os');
 
 const clr = {
   reset: '\x1b[0m',
