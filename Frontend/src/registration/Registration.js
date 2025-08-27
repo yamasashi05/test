@@ -45,6 +45,29 @@ export default function Registration() {
   const token = localStorage.getItem('token');
 
   const [usernames, setUsernames] = useState([]);
+  const [savedItems, setSavedItems] = useState(() => {
+      const saved = localStorage.getItem('savedItems');
+      return saved ? JSON.parse(saved) : {};
+    });  
+
+  const getCompanyStatus = (companyId) => {
+  const itemTypes = registrationItems.map(item => item.type);
+  const filledAndSavedCount = itemTypes.reduce((count, itemType) => {
+    const key = `${companyId}_${itemType}`;
+    const formData = editingForm[key] || {};
+    const isAllFilled = formData.invoice_by && formData.prepared_by && formData.reviewed_by && formData.invoice_fee !== '' && formData.invoice_service;
+    const isSaved = savedItems[key] || false;
+    return count + (isAllFilled && isSaved ? 1 : 0);
+  }, 0);
+
+  if (filledAndSavedCount === itemTypes.length) {
+    return 'success'; // All tasks done
+  } else if (filledAndSavedCount > 0) {
+    return 'warning'; // Some tasks in progress
+  } else {
+    return 'outline-secondary'; // Not started
+  }
+};
 
   useEffect(() => {
     const fetchUsernames = async () => {
@@ -60,6 +83,10 @@ export default function Registration() {
     fetchUsernames();
   }, [token]);
 
+  useEffect(() => {
+    localStorage.setItem('savedItems', JSON.stringify(savedItems));
+  }, [savedItems]);
+
   const showToast = ({ icon = 'info', title = 'Notification', html = '', timer = 5000 }) => {
     MySwal.fire({
       toast: true,
@@ -73,50 +100,73 @@ export default function Registration() {
     });
   };
 
-  const saveFormData = async (companyId, itemType) => {
-    const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
-    const key = `${companyId}_${itemType}`;
-    const data = editingForm[key] || {};
-    
-    try {
-      const response = await axios.post('/api/registration-checklists/', {
-        company_id: companyId,
-        item_type: itemType,
-        month: monthStr,
-        invoice_by: data.invoice_by || '',
-        prepared_by: data.prepared_by || '',
-        remarks: data.remarks || '',
-        invoice_fee: data.invoice_fee || 0,
-        invoice_service: data.invoice_service || '',
-        start_time: data.start_time || '',
-        end_time: data.end_time || '',
-        time_gap: data.time_gap || ''
-      }, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      console.log('Save Response:', response.data);
+const saveFormData = async (companyId, itemType, startTime = null, endTime = null, timeGap = null) => {
+  const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
+  const key = `${companyId}_${itemType}`;
+  const data = editingForm[key] || {};
+  
+  try {
+    const response = await axios.post('/api/registration-checklists/', {
+      company_id: companyId,
+      item_type: itemType,
+      month: monthStr,
+      invoice_by: data.invoice_by || '',
+      prepared_by: data.prepared_by || '',
+      reviewed_by: data.reviewed_by || '',
+      remarks: data.remarks || '',
+      invoice_fee: data.invoice_fee || 0,
+      invoice_service: data.invoice_service || '',
+      start_time: startTime || data.start_time || '',
+      end_time: endTime || data.end_time || '',
+      time_gap: timeGap || data.time_gap || ''
+    }, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    console.log('Save Response:', response.data);
 
-      // Update formData with saved data
     setFormData((prev) => ({
       ...prev,
       [key]: {
         invoice_by: data.invoice_by || '',
         prepared_by: data.prepared_by || '',
+        reviewed_by: data.reviewed_by || '',
         remarks: data.remarks || '',
         invoice_fee: data.invoice_fee || 0,
         invoice_service: data.invoice_service || '',
-        start_time: data.start_time || '',
-        end_time: data.end_time || '',
-        time_gap: data.time_gap || '',
+        start_time: startTime || data.start_time || '',
+        end_time: endTime || data.end_time || '',
+        time_gap: timeGap || data.time_gap || '',
       },
     }));
-      showToast({ icon: 'success', title: 'Form data saved successfully.' });
-      return true;
-    } catch (err) {
-      showToast({ icon: 'error', title: err.response?.data?.error || 'Error saving form data.' });
-      return false;
-    }
-  };
+    setEditingForm((prev) => ({
+      ...prev,
+      [key]: {
+        invoice_by: data.invoice_by || '',
+        prepared_by: data.prepared_by || '',
+        reviewed_by: data.reviewed_by || '',
+        remarks: data.remarks || '',
+        invoice_fee: data.invoice_fee || 0,
+        invoice_service: data.invoice_service || '',
+        start_time: startTime || data.start_time || '',
+        end_time: endTime || data.end_time || '',
+        time_gap: timeGap || data.time_gap || '',
+      },
+    }));
+    setSavedItems((prev) => {
+      const newSavedItems = {
+        ...prev,
+        [key]: true,
+      };
+      localStorage.setItem('savedItems', JSON.stringify(newSavedItems)); // Persist to localStorage
+      return newSavedItems;
+    });
+    showToast({ icon: 'success', title: 'Form data saved successfully.' });
+    return true;
+  } catch (err) {
+    showToast({ icon: 'error', title: err.response?.data?.error || 'Error saving form data.' });
+    return false;
+  }
+};
 
   const fetchChecklists = useCallback(async () => {
   const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
@@ -127,6 +177,8 @@ export default function Registration() {
     });
     const grouped = {};
     const form = {};
+    const newSavedItems = {};
+
     checklistRes.data.forEach((row) => {
       if (!grouped[row.company_id]) {
         grouped[row.company_id] = {
@@ -140,6 +192,7 @@ export default function Registration() {
       const checklistData = {
         invoice_by: row.invoice_by ?? '',
         prepared_by: row.prepared_by ?? '',
+        reviewed_by: row.reviewed_by ?? '',
         remarks: row.remarks ?? '',
         invoice_fee: row.invoice_fee ?? 0,
         invoice_service: row.invoice_service ?? '',
@@ -148,10 +201,17 @@ export default function Registration() {
         time_gap: row.time_gap ?? '',
       };
       grouped[row.company_id].checklists[row.item_type].push(checklistData);
-      form[`${row.company_id}_${row.item_type}`] = checklistData;
+      const key = `${row.company_id}_${row.item_type}`;
+      form[key] = checklistData;
+      if (row.invoice_by || row.prepared_by || row.reviewed_by || row.invoice_fee || row.invoice_service) {
+        newSavedItems[key] = true;
+      }
     });
+
     setDataByCompany(grouped);
-    setFormData(form);
+    setEditingForm(form);
+    setSavedItems(newSavedItems);
+    localStorage.setItem('savedItems', JSON.stringify(newSavedItems));
   } catch (err) {
     showToast({ icon: 'error', title: 'Error fetching checklists.' });
   }
@@ -163,16 +223,15 @@ const fetchCompanies = useCallback(async () => {
 
   try {
     if (selectedItemType) {
-      // With item type: enrich + filter > 0
       const [allCompaniesRes, checklistRes] = await Promise.all([
-        axios.get('/api/companies', { headers }),
+        axios.get('/api/registration-checklists/company-names', { headers }), // Use /api/companies or revert to /api/registration-checklists/company-names if issues persist
         axios.get('/api/registration-checklists/item-types/companies', {
           params: { item_type: selectedItemType, month: monthStr },
           headers,
         }),
       ]);
 
-      const allCompanies = allCompaniesRes.data ?? [];
+      const allCompanies = Array.isArray(allCompaniesRes.data) ? allCompaniesRes.data : [];
       const checklist = checklistRes.data?.companies ?? [];
 
       const enriched = allCompanies
@@ -183,22 +242,20 @@ const fetchCompanies = useCallback(async () => {
             total_invoice_fee: rec?.total_invoice_fee ?? 0,
           };
         })
-        .filter(c => c.total_invoice_fee > 0); // keep only companies with totals
+        .filter(c => c.total_invoice_fee > 0);
 
       setCompanies(enriched);
     } else {
-      // No item type: show ALL companies (no filtering)
-      const res = await axios.get('/api/companies', {
+      const res = await axios.get('/api/registration-checklists/company-names', {
         params: { search: searchTerm },
         headers,
       });
 
-      let companies = res.data ?? [];
+      let companies = Array.isArray(res.data) ? res.data : [];
 
-      // Best-effort totals merge (won't throw if endpoint requires item_type or lacks data)
       try {
         const totalsRes = await axios.get('/api/registration-checklists/item-types/companies', {
-          params: { month: monthStr }, // no item_type on purpose
+          params: { month: monthStr },
           headers,
         });
         const totals = totalsRes.data?.companies ?? [];
@@ -211,7 +268,6 @@ const fetchCompanies = useCallback(async () => {
           };
         });
       } catch {
-        // If totals fetch fails, still show companies
         companies = companies.map(c => ({ ...c, total_invoice_fee: 0 }));
       }
 
@@ -255,9 +311,14 @@ const fetchItemTotals = useCallback(async () => {
   }, [fetchCompanies, fetchChecklists, fetchItemTotals]);
 
   useEffect(() => {
-    setEditingForm({});
-    setSelectedItem(null);
-  }, [activeCompany, globalHeaderData.year, globalHeaderData.month]);
+  setEditingForm({});
+  setSelectedItem(null);
+  setSavedItems({});
+  localStorage.removeItem('savedItems');
+  fetchChecklists();
+  fetchCompanies();
+  fetchItemTotals();
+}, [globalHeaderData.year, globalHeaderData.month, fetchChecklists, fetchCompanies, fetchItemTotals]);
 
 
   useEffect(() => {
@@ -280,56 +341,56 @@ const fetchItemTotals = useCallback(async () => {
   
 
   const handleEditInputChange = async (itemType, field, value) => {
-    if (!activeCompany || !itemType) return;
+  if (!activeCompany || !itemType) return;
 
-    const key = `${activeCompany.id}_${itemType}`;
-    console.log('Updating field:', field, 'with value:', value);
+  const key = `${activeCompany.id}_${itemType}`;
+  console.log('Updating field:', field, 'with value:', value);
 
-    setEditingForm(prev => ({
-      ...prev,
-      [key]: { ...prev[key] || {}, [field]: value }
-    }));
+  setEditingForm(prev => ({
+    ...prev,
+    [key]: { ...prev[key] || {}, [field]: value }
+  }));
 
-    if (field ===  value) {
-      const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
-      try {
-        const response = await axios.get('/api/registration-checklists/summary/prepared-date', {
-          params: {
-            company_id: activeCompany.id,
-            item_type: itemType,
-            month: monthStr,
-          },
-          headers: { Authorization: `Bearer ${token}` },
-        });
+  // Trigger API call only for specific fields (e.g., prepared_by)
+  if (field === value) { // Adjust this condition based on requirements
+    const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
+    try {
+      const response = await axios.get('/api/registration-checklists/summary', {
+        params: {
+          company_id: activeCompany.id,
+          item_type: itemType,
+          month: monthStr,
+        },
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
-        const summaryData = Array.isArray(response.data) ? response.data[0] || {} : response.data || {};
-        setEditingForm(prev => ({
-            ...prev,
-          [key]: {
-            ...prev[key],
-            invoice_by: summaryData.invoice_by || prev[key]?.invoice_by || '',
-            prepared_by: summaryData.prepared_by || prev[key]?.prepared_by || '',
-            remarks: summaryData.remarks || prev[key]?.remarks || '',
-            invoice_fee: summaryData.invoice_fee ?? prev[key]?.invoice_fee ?? 0,
-            invoice_service: summaryData.invoice_service || prev[key]?.invoice_service || '',
-            start_time: summaryData.start_time || prev[key]?.start_time || '',
-            end_time: summaryData.end_time || prev[key]?.end_time || '',
-            time_gap: summaryData.time_gap || prev[key]?.time_gap || '',
-          }
+      const summaryData = Array.isArray(response.data) ? response.data[0] || {} : response.data || {};
+      setEditingForm(prev => ({
+        ...prev,
+        [key]: {
+          ...prev[key],
+          invoice_by: summaryData.invoice_by || prev[key]?.invoice_by || '',
+          prepared_by: summaryData.prepared_by || prev[key]?.prepared_by || '',
+          reviewed_by: summaryData.reviewed_by || prev[key]?.reviewed_by || '',
+          remarks: summaryData.remarks || prev[key]?.remarks || '',
+          invoice_fee: summaryData.invoice_fee ?? prev[key]?.invoice_fee ?? 0,
+          invoice_service: summaryData.invoice_service || prev[key]?.invoice_service || '',
+          start_time: summaryData.start_time || prev[key]?.start_time || '',
+          end_time: summaryData.end_time || prev[key]?.end_time || '',
+          time_gap: summaryData.time_gap || prev[key]?.time_gap || '',
+        }
+      }));
 
-          }));
-          
-
-        showToast({ icon: 'success', title: `Checklist data retrieved for ${value}.` });
-      } catch (err) {
-        showToast({ 
-          icon: 'error', 
-          title: err.response?.data?.error || 'Failed to retrieve checklist for selected date.' 
-        });
-        console.error('Error fetching summary by prepared date:', err.response?.data || err);
-      }
+      showToast({ icon: 'success', title: `Checklist data retrieved for ${value}.` });
+    } catch (err) {
+      showToast({
+        icon: 'error',
+        title: err.response?.data?.error || 'Failed to retrieve checklist for selected date.'
+      });
+      console.error('Error fetching summary:', err.response?.data || err);
     }
-  };
+  }
+};
 
 
 const handleSelectItem = async (item) => {
@@ -358,6 +419,7 @@ const handleSelectItem = async (item) => {
       [key]: {
         invoice_by: data.invoice_by ?? formData[key]?.invoice_by ?? '',
         prepared_by: data.prepared_by ?? formData[key]?.prepared_by ?? '',
+        reviewed_by: data.reviewed_by ?? formData[key]?.reviewed_by ?? '',
         remarks: data.remarks ?? formData[key]?.remarks ?? '',
         invoice_fee: data.invoice_fee ?? formData[key]?.invoice_fee ?? 0,
         invoice_service: data.invoice_service ?? formData[key]?.invoice_service ?? '',
@@ -378,121 +440,126 @@ const handleSelectItem = async (item) => {
 };
 
   const handleStartTimeLocal = async (itemType) => {
-    if (selectedItem && activeCompany) {
-      const key = `${activeCompany.id}_${itemType}`;
-      const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
+  if (selectedItem && activeCompany) {
+    const key = `${activeCompany.id}_${itemType}`;
+    const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
 
-      try {
-        const response = await axios.post(
-          '/api/registration-checklists/start',
-          {
-            company_id: activeCompany.id,
-            item_type: itemType,
-            month: monthStr,
-          },
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-        if (response.data.success) {
-          const timeStr = response.data.start_time || '';
-          setEditingForm((prev) => ({
-            ...prev,
-            [key]: { ...prev[key], start_time: timeStr, end_time: '', time_gap: '' },
-          }));
-          await saveFormData(activeCompany.id, itemType);
-          fetchItemTotals(); // Refresh totals
-        } else {
-          showToast({ icon: 'error', title: response.data.error || 'Failed to start timer.' });
+    try {
+      const response = await axios.post(
+        '/api/registration-checklists/start',
+        {
+          company_id: activeCompany.id,
+          item_type: itemType,
+          month: monthStr,
+        },
+        {
+          headers: { Authorization: `Bearer ${token}` },
         }
-      } catch (err) {
-        showToast({ icon: 'error', title: err.response?.data?.error || 'Error starting timer.' });
+      );
+      if (response.data.success) {
+        const rawTimeStr = response.data.start_time || '';
+        // Update editingForm immediately
+        setEditingForm((prev) => {
+          const updatedForm = {
+            ...prev,
+            [key]: { ...prev[key], start_time: rawTimeStr, end_time: '', time_gap: '' },
+          };
+          return updatedForm;
+        });
+        // Pass formatted time to saveFormData to ensure consistency
+        await saveFormData(activeCompany.id, itemType, rawTimeStr);
+        fetchItemTotals(); // Refresh totals
+      } else {
+        showToast({ icon: 'error', title: response.data.error || 'Failed to start timer.' });
       }
+    } catch (err) {
+      showToast({ icon: 'error', title: err.response?.data?.error || 'Error starting timer.' });
     }
-  };
+  }
+};
 
   const handleEndTimeLocal = async (itemType) => {
-    if (selectedItem && activeCompany) {
-      const key = `${activeCompany.id}_${itemType}`;
-      const startTime = editingForm[key]?.start_time || '';
+  if (selectedItem && activeCompany) {
+    const key = `${activeCompany.id}_${itemType}`;
+    const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
+    const startTime = editingForm[key]?.start_time || '';
 
-      if (!startTime) {
-        showToast({ icon: 'warning', title: 'Start time is required to end the timer.' });
-        return;
-      }
-
-      try {
-        const response = await axios.post(
-          '/api/registration-checklists/finish',
-          {
-            company_id: activeCompany.id,
-            item_type: itemType,
-            month: `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`,
-            start_time: startTime,
-          },
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-        if (response.data.success) {
+    try {
+      const response = await axios.post(
+        '/api/registration-checklists/finish', // Changed from /end to /stop
+        {
+          company_id: activeCompany.id,
+          item_type: itemType,
+          month: monthStr,
+          start_time: startTime,
+        },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      if (response.data.success) {
           const endTimeStr = response.data.end_time || '';
           const timeGap = response.data.time_gap || '';
-          setEditingForm((prev) => ({
+        // Update editingForm immediately
+        setEditingForm((prev) => {
+          const updatedForm = {
             ...prev,
             [key]: { ...prev[key], end_time: endTimeStr, time_gap: timeGap },
-          }));
-          await saveFormData(activeCompany.id, itemType);
-          fetchItemTotals(); // Refresh totals
-        } else {
-          showToast({ icon: 'error', title: response.data.error || 'Failed to end timer.' });
-        }
-      } catch (err) {
-        showToast({ icon: 'error', title: err.response?.data?.error || 'Error ending timer.' });
-        console.error('Error in handleEndTimeLocal:', err.response?.data);
+          };
+          console.log('Updated editingForm:', updatedForm[key]); // Debug log
+          return updatedForm;
+        });
+        // Pass formatted time to saveFormData to ensure consistency
+        await saveFormData(activeCompany.id, itemType, null, endTimeStr, timeGap);
+        fetchItemTotals(); // Refresh totals
+      } else {
+        showToast({ icon: 'error', title: response.data.error || 'Failed to stop timer.' });
       }
+    } catch (err) {
+      console.error('Error in handleEndTimeLocal:', err.response?.data || err);
+      showToast({ icon: 'error', title: err.response?.data?.error || 'Error stopping timer. Endpoint may be incorrect.' });
     }
-  };
+  }
+};
 
   const handleCalculate = async (itemType) => {
-    if (selectedItem && activeCompany) {
-      const key = `${activeCompany.id}_${itemType}`;
-      const { start_time, end_time } = editingForm[key] || {};
+  if (selectedItem && activeCompany) {
+    const key = `${activeCompany.id}_${itemType}`;
+    const data = editingForm[key] || {};
 
-      if (!start_time || !end_time) {
-        showToast({ icon: 'warning', title: 'Please enter both start and end time.' });
-        return;
-      }
-
+    if (data.start_time && data.end_time) {
       try {
-        const response = await axios.post(
-          '/api/registration-checklists/manual-timer',
-          {
-            company_id: activeCompany.id,
-            item_type: itemType,
-            month: `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`,
-            start_time: start_time,
-            end_time: end_time,
-          },
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-        if (response.data.success) {
-          setEditingForm((prev) => ({
-            ...prev,
-            [key]: { ...prev[key], time_gap: response.data.time_gap || '' },
-          }));
-          await saveFormData(activeCompany.id, itemType);
-          fetchItemTotals(); // Refresh totals
-        } else {
-          showToast({ icon: 'error', title: response.data.error || 'Failed to calculate time gap.' });
+        const start = new Date(`2000-01-01T${data.start_time}`);
+        const end = new Date(`2000-01-01T${data.end_time}`);
+        if (isNaN(start) || isNaN(end)) {
+          throw new Error('Invalid start or end time format');
         }
-      } catch (err) {
-        showToast({ icon: 'error', title: err.response?.data?.error || 'Error calculating time gap.' });
-        console.error('Error in handleCalculate:', err.response?.data);
+        let diff = end - start;
+        if (diff < 0) diff += 24 * 60 * 60 * 1000; // Handle overnight times
+        const hours = Math.floor(diff / (1000 * 60 * 60));
+        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+        const timeGap = `${hours}h ${minutes}m`;
+
+        // Update editingForm immediately
+        setEditingForm((prev) => {
+          const updatedForm = {
+            ...prev,
+            [key]: { ...prev[key], time_gap: timeGap },
+          };
+          return updatedForm;
+        });
+        // Pass timeGap to saveFormData to ensure consistency
+        await saveFormData(activeCompany.id, itemType, null, null, timeGap);
+        fetchItemTotals(); // Refresh totals
+      } catch (e) {
+        console.error('Error calculating time gap:', e);
+        showToast({ icon: 'error', title: 'Error calculating time gap.' });
       }
+    } else {
+      showToast({ icon: 'error', title: 'Start and end time required to calculate.' });
     }
-  };
+  }
+};
 
   const handleSaveAll = async () => {
     if (!activeCompany || !selectedItem) return;
@@ -542,6 +609,12 @@ const handleSelectItem = async (item) => {
         delete newForm[key];
         return newForm;
       });
+      setSavedItems(prev => {
+        const newSaved = { ...prev };
+        delete newSaved[key];
+        localStorage.setItem('savedItems', JSON.stringify(newSaved)); // Update localStorage
+        return newSaved;
+      });
       await fetchChecklists();
       fetchCompanies();
       fetchItemTotals();
@@ -550,7 +623,6 @@ const handleSelectItem = async (item) => {
     }
   }
 };
-
   const filteredCompanies = companies.filter(c => 
   (c.company_name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
   c.id.toString().toLowerCase().includes(searchTerm.toLowerCase())
@@ -564,9 +636,9 @@ const handleSelectItem = async (item) => {
         <Col xs={2} className="text-center" key={item.type}>
           <Card className={`mb-3 
             ${selectedItemType === item.type 
-                ? 'bg-warning text-dark'   // Yellow when selected
+                ? 'bg-success text-dark'   // Green when selected
                 : itemTotals[item.type] > 0 
-                    ? 'bg-success text-white' // Green when has totals
+                    ? 'bg-info text-white' // Blue when has totals
                     : ''
             }`}
             style={{ cursor: 'pointer' }}
@@ -611,7 +683,10 @@ const handleSelectItem = async (item) => {
           {filteredCompanies.map(comp => (
             <Card
               key={comp.id}
-              className={`mb-3 ${activeCompany?.id === comp.id ? 'border-primary' : ''}`}
+              className={`mb-3 ${activeCompany?.id === comp.id ? 'border-primary' : ''} ${
+                getCompanyStatus(comp.id) === 'success' ? 'bg-success text-white' :
+                getCompanyStatus(comp.id) === 'warning' ? 'bg-warning text-dark' : ''
+              }`}
               onClick={() => setActiveCompany(comp)}
               style={{ cursor: 'pointer' }}
             >
@@ -627,79 +702,64 @@ const handleSelectItem = async (item) => {
       </Col>
 
       <Col md={8}>
-        {activeCompany ? (
-          <>
-            <h4>{activeCompany.company_name}</h4>
-            <div className="d-flex flex-wrap gap-2 mb-3">
-              {activeCompany && selectedItemType ? (
-                registrationItems
-                  .filter(item => item.type === selectedItemType)
-                  .map(item => {
-                    const key = `${activeCompany.id}_${item.type}`;
-                    const formData = editingForm[key] || {};
-                    const isAllFilled = formData.invoice_by && formData.prepared_by && formData.reviewed_by && formData.invoice_fee !== '' && formData.invoice_service;
-                    const isSaved = formData === (formData[key] || {}); // Placeholder; enhance with save status
+  {activeCompany ? (
+    <>
+      <h4>{activeCompany.company_name}</h4>
+      <div className="d-flex flex-wrap gap-2 mb-3">
+        {registrationItems.map(item => {
+          const key = `${activeCompany.id}_${item.type}`;
+          const formData = editingForm[key] || {};
+          const isAllFilled =
+            formData.invoice_by &&
+            formData.prepared_by &&
+            formData.reviewed_by &&
+            formData.invoice_fee !== '' &&
+            formData.invoice_service;
+          const isSaved = savedItems[key] || false;
 
-                    return (
-                      <Button
-                        key={item.type}
-                        variant={
-                          isAllFilled && isSaved ? 'success' : // Green for completed and saved
-                          selectedItem?.type === item.type ? 'warning' : // Yellow for selected item
-                          'outline-secondary' // White/not started
-                        }
-                        onClick={() => handleSelectItem(item)}
+          return (
+            <Button
+              key={item.type}
+              variant={
+                isAllFilled && isSaved
+                  ? 'success' // Green for completed and saved
+                  : selectedItem?.type === item.type
+                  ? 'warning' // Yellow for selected item
+                  : 'outline-secondary' // White/not started
+              }
+              onClick={() => handleSelectItem(item)}
+            >
+              {item.name}
+            </Button>
+          );
+        })}
+      </div>
+
+      {selectedItem && (
+        <div className="border rounded p-3">
+          <Card>
+            <Card.Header style={{ backgroundColor: '#a5d8ff' }}>
+              <Row>
+                <Col>
+                  <strong>Item Name</strong>
+                  <div>{selectedItem.name}</div>
+                </Col>
+                <Col>
+                  <Form.Label>Invoice by</Form.Label>
+                  <Form.Select
+                    value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.invoice_by || ''}
+                    onChange={e => handleEditInputChange(selectedItem.type, 'invoice_by', e.target.value)}
+                  >
+                    <option value="">Select Username</option>
+                    {usernames.map(user => (
+                      <option
+                        key={user.id || user.username}
+                        value={user.username || user.name || user}
                       >
-                        {item.name}
-                      </Button>
-                    );
-                  })
-              ) : (
-                registrationItems.map(item => {
-                  const key = `${activeCompany.id}_${item.type}`;
-                  const formData = editingForm[key] || {};
-                  const isAllFilled = formData.invoice_by && formData.prepared_by && formData.reviewed_by && formData.invoice_fee !== '' && formData.invoice_service;
-                  const isSaved = formData === (formData[key] || {}); 
-
-                  return (
-                    <Button
-                      key={item.type}
-                      variant={
-                        isAllFilled && isSaved ? 'success' : 
-                        selectedItem?.type === item.type ? 'warning' : 
-                        'outline-secondary' 
-                      }
-                      onClick={() => handleSelectItem(item)}
-                    >
-                      {item.name}
-                    </Button>
-                  );
-                })
-              )}
-            </div>
-
-            {selectedItem && (
-            <div className="border rounded p-3">
-              <Card>
-                <Card.Header style={{ backgroundColor: '#a5d8ff' }}>
-                  <Row>
-                    <Col>
-                      <strong>Item Name</strong>
-                      <div>{selectedItem.name}</div>
-                    </Col>
-                    <Col>
-                      <Form.Label>Invoice by</Form.Label>
-                      <Form.Select
-                        value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.invoice_by || ''}
-                        onChange={e => handleEditInputChange(selectedItem.type, 'invoice_by', e.target.value)}
-                      >
-                        <option value="">Select Username</option>
-                        {usernames.map(user => (
-                          <option key={user.id || user.username} value={user.username || user.name || user}>
-                            {user.username || user.name || user.toString()}
-                          </option>
-                        ))}
-                      </Form.Select>
+                        {user.username || user.name || user.toString()}
+                      </option>
+                    ))}
+                  </Form.Select>
                     </Col>
                   </Row>
                 </Card.Header>
