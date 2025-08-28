@@ -15,12 +15,18 @@ router.get('/', authenticateToken, async (req, res) => {
         const monthNum = parseInt(monthStr, 10);
 
         const [rows] = await db.promise().query(`
-      SELECT c.*, h.id as header_id, h.company_id, h.year, h.month, cl.invoice_by,
-             cl.id as checklist_id, cl.item_type, cl.prepared_by, cl.reviewed_by, cl.invoice_fee, cl.invoice_service, cl.start_time, cl.end_time, cl.time_gap, cl.remarks
-      FROM registration_headers h
-      JOIN financialsubmission2024 c ON c.id = h.company_id
-      LEFT JOIN registration_checklists cl ON cl.header_id = h.id
-      WHERE h.year = ? AND h.month = ?
+          SELECT 
+          c.*, 
+          h.id as header_id,
+          h.company_id,
+          h.year,
+          h.month,
+          cl.invoice_by, cl.id as checklist_id, cl.item_type, cl.prepared_by,
+          cl.reviewed_by, cl.invoice_fee, cl.invoice_service, cl.start_time, cl.end_time, cl.time_gap, cl.remarks 
+        FROM registration_headers h
+        JOIN financialsubmission2024 c ON c.id = h.company_id
+        LEFT JOIN registration_checklists cl ON cl.header_id = h.id
+        WHERE h.year = ? AND h.month = ?
     `, [year, monthNum]);
 
         res.json(rows);
