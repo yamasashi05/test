@@ -23,6 +23,7 @@ import { FaWpforms } from "react-icons/fa";
 import { IoTime } from "react-icons/io5";
 import { RiTeamFill } from "react-icons/ri";
 import { MdDashboardCustomize } from "react-icons/md";
+import { FaCalendarDays } from "react-icons/fa6";
 import "./Sidebar.css";
 
 const MySwal = withReactContent(Swal);
@@ -39,20 +40,21 @@ const lang = {
     logoutButton: "ใช่, ออกจากระบบ",
     cancelButton: "ยกเลิก",
     menuItems: [
-      { icon: <BsFileText />, label: "รายงาน", path: "/my-timesheet" },
-      { icon: <BsBarChart />, label: "รายงานแดชบอร์ด", path: "/timesheet-dashboard" },
+      { icon: <FaCalendarDays/>, label: "แดชบอร์ด ", path: "/dashboard/:year" },
       { icon: <FaWpforms />, label: "ภาษีรายเดือน", path: "/dashboardformonth" },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
-      { icon: <BsPersonCircle />, label: "ผู้ใช้งาน", path: "/users" },
-      { icon: <BsBell />, label: "แจ้งเตือน", path: "/notifications" },
-      { icon: <BsShieldLock />, label: "การอนุญาตบทบาท", path: "/adminpage" },
+      { icon: <BsFileEarmarkBarGraph />, label: "การเงิน", path: "/:companyId/sme-dashboard" },
       { icon: <BsClipboardData />, label: "กระทบยอด", path: "/reconcile" },
-      { icon: <IoTime />, label: "บันทึก", path: "/logsviewer" },
+      { icon: <BsFileText />, label: "รายงาน", path: "/my-timesheet" },
+      { icon: <BsBarChart />, label: "รายงานแดชบอร์ด", path: "/timesheet-dashboard" },
       { icon: <BsMicrosoftTeams />, label: "การจัดการทีม", path: "/team-management" },
       { icon: <MdDashboardCustomize/>, label: "แดชบอร์ดทีม", path: "/teams/dashboardt" },
       { icon: <RiTeamFill/>, label: "แดชบอร์ด SME", path: "/dashboardsme" },
-      { icon: <BsFileEarmarkBarGraph />, label: "การเงิน", path: "/:companyId/sme-dashboard" },
+      { icon: <BsShieldLock />, label: "การอนุญาตบทบาท", path: "/adminpage" },
+      { icon: <IoTime />, label: "บันทึก", path: "/logsviewer" },
       { icon: <BsLine />, label: "ไลน์", path: "/linegroup" },
+      { icon: <BsPersonCircle />, label: "ผู้ใช้งาน", path: "/users" },
+      { icon: <BsBell />, label: "แจ้งเตือน", path: "/notifications" },
       { icon: <BsBoxArrowRight />, label: "ออกจากระบบ" },
     ]
   },
@@ -66,20 +68,21 @@ const lang = {
     logoutButton: "Yes, Log out",
     cancelButton: "Cancel",
     menuItems: [
-      { icon: <BsFileText />, label: "Report", path: "/my-timesheet" },
-      { icon: <BsBarChart />, label: "Dashboard Report", path: "/timesheet-dashboard" },
+      { icon: <FaCalendarDays/>, label: "Dashboard ", path: "/dashboard/:year" },
       { icon: <FaWpforms/>, label: "TaxMonthly", path: "/dashboardformonth" },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
-      { icon: <BsPersonCircle />, label: "Users", path: "/users" },
-      { icon: <BsBell />, label: "Notifications", path: "/notifications" },
-      { icon: <BsShieldLock />, label: "Role Permission", path: "/adminpage" },
+      { icon: <BsFileEarmarkBarGraph/>, label: "Finance", path: "/:companyId/sme-dashboard" },
       { icon: <BsClipboardData />, label: "Reconcile", path: "/reconcile" },
-      { icon: <IoTime />, label: "Logs", path: "/logsviewer" },
+      { icon: <BsFileText />, label: "Report", path: "/my-timesheet" },
+      { icon: <BsBarChart />, label: "Dashboard Report", path: "/timesheet-dashboard" },
       { icon: <BsMicrosoftTeams />, label: "Team Management", path: "/team-management" },
       { icon: <MdDashboardCustomize/>, label: "Team Dashboard", path: "/teams/dashboardt" },
       { icon: <RiTeamFill/>, label: "Dashboard SME", path: "/dashboardsme" },
-      { icon: <BsFileEarmarkBarGraph/>, label: "Finance", path: "/:companyId/sme-dashboard" },
+      { icon: <BsShieldLock />, label: "Role Permission", path: "/adminpage" },
+      { icon: <IoTime />, label: "Logs", path: "/logsviewer" },
       { icon: <BsLine />, label: "Line", path: "/linegroup" },
+      { icon: <BsPersonCircle />, label: "Users", path: "/users" },
+      { icon: <BsBell />, label: "Notifications", path: "/notifications" },
       { icon: <BsBoxArrowRight />, label: "Log out" },
     ]
   }

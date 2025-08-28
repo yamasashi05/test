@@ -101,7 +101,7 @@ export default function ComparePage() {
         <Container className="py-4">
             <h2 className="mb-4">📊 เปรียบเทียบข้อมูล Excel</h2>
             <div className="d-flex gap-2 mb-3">
-                <Button variant="outline-dark" onClick={() => navigate('/')}>🏠 กลับหน้า Dashboard</Button>
+                <Button variant="outline-dark" onClick={() => navigate('/dashboard/:year')}>🏠 กลับหน้า Dashboard</Button>
                 <Button variant="info" onClick={() => setShowGuide(true)}>❓ คู่มือการใช้งาน</Button>
                 <MergeModal />
             </div>
