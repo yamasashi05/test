@@ -20,7 +20,8 @@ import ComparePage from './Components/ComparePage';
 import AdminUserPage from './Components/AdminUserPage';
 import OcrCreditTransactionsPage from './Components/OcrCreditTransactionsPage';
 import AdminChat from './Components/AdminChat';
-import KBankOCRUploader from './Components/KBankOCRUploader';
+import OCRUploader from './Components/OCRUploader';
+import HistoryBank from './Components/HistoryBank';
 import DashboardForMonth from './Components/DashboardForMonth';
 import UploadPreviewExcel from './Components/UploadPreviewExcel';
 import VerifyEmailPage from './Components/VerifyEmailPage'; // หรือที่คุณเก็บไว้
@@ -102,7 +103,9 @@ function App() {
         <Route path="/comparepage" element={token ? <ComparePage /> : <Navigate to="/login" />} />
         <Route path="/credit" element={token ? <OcrCreditTransactionsPage /> : <Navigate to="/login" />} />
         <Route path="/reconcile" element={token ? <UploadPreviewExcel /> : <Navigate to="/login" />} />
-        <Route path="/bankstatement" element={token ? <KBankOCRUploader /> : <Navigate to="/login" />} />
+        <Route path="/bankstatement" element={token ? <OCRUploader /> : <Navigate to="/login" />} />
+        <Route path="/history/:bankType" element={token ? <HistoryBank /> : <Navigate to="/login" />} />
+
 
         {/* Sales Pages */}
         <Route path="/:companyId/sales/quotations" element={token ? <QuotationPage /> : <Navigate to="/login" />} />

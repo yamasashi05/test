@@ -18,10 +18,10 @@ export default function HistoryBank() {
 
   const getBaseURL = () => {
     switch (bankType) {
-      case 'kbank': return 'http://192.168.0.126:3000/api/ocrKbank';
-      case 'bbl': return 'http://192.168.0.126:3000/api/ocrBBLbank';
-      case 'uob': return 'http://192.168.0.126:3000/api/ocrUOBbank';
-      case 'krungsri': return 'http://192.168.0.126:3000/api/ocrKrungsribank';
+      case 'kbank': return `${process.env.REACT_APP_API_URL}/api/ocrKbank`;
+      case 'bbl': return `${process.env.REACT_APP_API_URL}/api/ocrBBLbank`;
+      case 'uob': return `${process.env.REACT_APP_API_URL}/api/ocrUOBbank`;
+      case 'krungsri': return `${process.env.REACT_APP_API_URL}/api/ocrKrungsribank`;
       default: return '';
     }
   };
