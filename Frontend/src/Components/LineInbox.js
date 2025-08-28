@@ -1,9 +1,10 @@
 // Components/LineInbox.jsx
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { io } from "socket.io-client";
 import api from "../api"; // ปรับ path ตามโครงสร้างจริงของโปรเจกต์
 
 export default function InboxPanel({
-  token,
+  token,                 // คง prop ไว้เพื่อความเข้ากันได้ (ไม่ได้ใช้งานแล้ว ถ้า backend อ่าน token จาก .env)
   avatarCache,
   setAvatarCache,
   idType,
@@ -11,14 +12,27 @@ export default function InboxPanel({
   setGroups,
   setUsers,
 }) {
+  // ===== Base URLs =====
+  // api.defaults.baseURL = `${API_BASE}/api` -> ดึงรากเซิร์ฟเวอร์ไว้เรียกไฟล์/Socket
+  const API_ROOT = useMemo(() => {
+    const b = api?.defaults?.baseURL || "";
+    return b.replace(/\/api\/?$/i, "");
+  }, []);
+  const SOCKET_URL = API_ROOT; // ใช้ host เดียวกับ backend
+
+  // ===== States =====
   const [loading, setLoading] = useState(false);
   const [inbox, setInbox] = useState([]);     // [{peerId, label, type, lastText, lastAt, unread, pictureUrl}]
   const [active, setActive] = useState(null); // peerId
-  const [thread, setThread] = useState([]);   // [{id, dir:'in'|'out', text, at, status?:'sending'|'error'|'sent'}]
+  const [thread, setThread] = useState([]);   // [{id, dir:'in'|'out', text, at, status?, attachments?}]
   const [reply, setReply] = useState("");
+  const [replyFiles, setReplyFiles] = useState([]); // [{id,name,type,size,dataUrl,kind}]
   const [poll, setPoll] = useState(true);
   const [sending, setSending] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
+
+  // Image viewer (lightbox)
+  const [viewerUrl, setViewerUrl] = useState("");
 
   // Toasts
   const [toasts, setToasts] = useState([]); // [{id, type, title?, body}]
@@ -36,7 +50,34 @@ export default function InboxPanel({
     [removeToast]
   );
 
-  // --- API: inbox ---
+  // ===== Helpers =====
+  const fmt = (t) =>
+    t
+      ? new Intl.DateTimeFormat("th-TH", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        }).format(new Date(t))
+      : "—";
+
+  const toastIcon = {
+    success: "bi-check-circle-fill",
+    danger: "bi-exclamation-octagon-fill",
+    warning: "bi-exclamation-triangle-fill",
+    info: "bi-info-circle-fill",
+  };
+
+  const threadBoxRef = useRef(null);
+  const scrollToBottom = useCallback(() => {
+    const el = threadBoxRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }, []);
+
+  useEffect(() => { scrollToBottom(); }, [thread, scrollToBottom]);
+
+  const bigMap = useMemo(() => new Map(bigList.map((x) => [x.id, x])), [bigList]);
+
+  // ===== API: inbox =====
   const fetchInbox = useCallback(async () => {
     setLoading(true);
     try {
@@ -77,22 +118,46 @@ export default function InboxPanel({
     }
   }, [bigList, idType, setGroups, setUsers, setAvatarCache, avatarCache, active, unreadOnly, pushToast]);
 
+  // ดึงเธรด + map ไฟล์แนบจาก message_type/file_path
   const fetchThread = useCallback(
     async (peerId) => {
       if (!peerId) return;
       try {
         const { data } = await api.get("/linegroup/thread", { params: { peerId } });
         const rows = Array.isArray(data?.items) ? data.items : [];
-        setThread(rows.sort((a, b) => (a.at || 0) - (b.at || 0)));
+        const mapped = rows
+          .map((r) => {
+            const base = {
+              id: r.id ?? `${r.direction || r.dir}-${r.timestamp || r.at || Math.random()}`,
+              dir: r.direction || r.dir || "in",
+              text: r.text || "",
+              at: r.timestamp ? new Date(r.timestamp).getTime() : (r.at || Date.now()),
+            };
+            // แนบไฟล์จาก file_path
+            const atts = [];
+            const filePath = r.file_path || r.filePath;
+            const mtype = r.message_type || r.messageType;
+            if (filePath) {
+              const url = `${API_ROOT}${filePath}`;
+              if (mtype === "image") atts.push({ kind: "image", url, name: filePath.split("/").pop() });
+              else if (mtype === "audio") atts.push({ kind: "audio", url, name: filePath.split("/").pop() });
+              else atts.push({ kind: "file", url, name: filePath.split("/").pop() });
+            }
+            return { ...base, attachments: atts };
+          })
+          .sort((a, b) => (a.at || 0) - (b.at || 0));
+        setThread(mapped);
+        // เลื่อนล่าง
+        setTimeout(scrollToBottom, 0);
       } catch (e) {
         console.error("thread error", e);
         pushToast("danger", e?.message || String(e), "โหลดบทสนทนาไม่สำเร็จ");
       }
     },
-    [pushToast]
+    [API_ROOT, scrollToBottom, pushToast]
   );
 
-  // โหลดครั้งแรก + โพลลิ่ง
+  // โหลดครั้งแรก + โพลลิ่งเสริม
   useEffect(() => { fetchInbox(); }, [fetchInbox]);
   useEffect(() => {
     if (!poll) return;
@@ -109,36 +174,203 @@ export default function InboxPanel({
     }
   }, [active, fetchThread, fetchInbox]);
 
+  // ===== Realtime via Socket.IO =====
+  useEffect(() => {
+    const s = io(SOCKET_URL, {
+      transports: ["websocket"],
+      withCredentials: true,
+    });
+
+    s.on("connect", () => {
+      pushToast("info", "เชื่อมต่อเรียลไทม์แล้ว");
+    });
+    s.on("connect_error", (err) => {
+      pushToast("warning", "เชื่อมต่อเรียลไทม์ไม่สำเร็จ จะใช้โพลลิ่งแทน");
+      console.warn("socket connect_error:", err?.message || err);
+    });
+
+    // รูปแบบ payload (จากตัวอย่าง backend): {
+    //   id, user_id, text, file_path, message_type, direction, timestamp
+    // }
+    s.on("new_message", (ev) => {
+      try {
+        const peerId = ev.user_id || ev.group_id || ev.room_id;
+        if (!peerId) return;
+
+        // อัปเดต inbox: lastText, lastAt, unread++
+        setInbox((prev) => {
+          const list = [...prev];
+          const idx = list.findIndex((x) => x.peerId === peerId);
+          const lastAt = ev.timestamp ? new Date(ev.timestamp).getTime() : Date.now();
+          const lastText =
+            ev.message_type === "image"
+              ? "[รูปภาพ]"
+              : ev.message_type === "audio"
+              ? "[เสียง]"
+              : ev.message_type && ev.message_type !== "text"
+              ? `[${ev.message_type}]`
+              : ev.text || "";
+
+          if (idx >= 0) {
+            const cur = list[idx];
+            list[idx] = {
+              ...cur,
+              lastText,
+              lastAt,
+              unread: active === peerId ? 0 : (Number(cur.unread) || 0) + 1,
+            };
+          } else {
+            list.unshift({
+              peerId,
+              label: bigMap.get(peerId)?.label || "ไม่ระบุ",
+              type: idType(peerId),
+              lastText,
+              lastAt,
+              unread: active === peerId ? 0 : 1,
+              pictureUrl: avatarCache?.[peerId]?.url || "",
+            });
+          }
+          // เรียงใหม่: ล่าสุดไว้บน
+          return list.sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
+        });
+
+        // ถ้าหน้ากำลังเปิดบทสนทนานี้อยู่ → เติมเข้า thread
+        if (active && peerId === active) {
+          const at = ev.timestamp ? new Date(ev.timestamp).getTime() : Date.now();
+          const atts = [];
+          if (ev.file_path) {
+            const url = `${API_ROOT}${ev.file_path}`;
+            if (ev.message_type === "image") atts.push({ kind: "image", url, name: ev.file_path.split("/").pop() });
+            else if (ev.message_type === "audio") atts.push({ kind: "audio", url, name: ev.file_path.split("/").pop() });
+            else atts.push({ kind: "file", url, name: ev.file_path.split("/").pop() });
+          }
+          setThread((prev) => [
+            ...prev,
+            {
+              id: ev.id || `rt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              dir: ev.direction || "in",
+              text: ev.text || "",
+              at,
+              attachments: atts,
+            },
+          ]);
+          // mark-read ให้ทันที
+          api.patch("/linegroup/mark-read", { peerId: active }).catch(() => {});
+          setTimeout(scrollToBottom, 0);
+        }
+      } catch (e) {
+        console.warn("new_message handler error:", e);
+      }
+    });
+
+    return () => {
+      try { s.close(); } catch {}
+    };
+  }, [SOCKET_URL, active, API_ROOT, avatarCache, bigMap, idType, scrollToBottom, pushToast]);
+
+  // ====== Reply with attachments ======
+  const fileInputRef = useRef(null);
+  const MAX_FILES = 10;
+  const MAX_SIZE = 20 * 1024 * 1024; // 20MB/ไฟล์
+
+  const kindOf = (type = "") =>
+    type.startsWith("image/") ? "image" : type.startsWith("audio/") ? "audio" : "file";
+
+  const addFiles = useCallback((fileList) => {
+    const arr = Array.from(fileList || []);
+    if (!arr.length) return;
+    setReplyFiles((prev) => {
+      let next = [...prev];
+      for (const f of arr) {
+        if (next.length >= MAX_FILES) {
+          pushToast("warning", `แนบได้สูงสุด ${MAX_FILES} ไฟล์ต่อครั้ง`);
+          break;
+        }
+        if (f.size > MAX_SIZE) {
+          pushToast("warning", `"${f.name}" ใหญ่เกิน ${Math.round(MAX_SIZE / (1024 * 1024))}MB`);
+          continue;
+        }
+        const id = Math.random().toString(36).slice(2);
+        const reader = new FileReader();
+        reader.onload = () => {
+          setReplyFiles((p) => {
+            if (p.some((x) => x.id === id)) return p;
+            return [
+              ...p,
+              {
+                id,
+                name: f.name,
+                type: f.type,
+                size: f.size,
+                dataUrl: reader.result,
+                kind: kindOf(f.type),
+              },
+            ];
+          });
+        };
+        reader.readAsDataURL(f);
+      }
+      return next;
+    });
+  }, [pushToast]);
+
+  const removeReplyFile = useCallback((id) => {
+    setReplyFiles((prev) => prev.filter((x) => x.id !== id));
+  }, []);
+
+  const clearReplyArea = useCallback(() => {
+    setReply("");
+    setReplyFiles([]);
+  }, []);
+
+  // ส่งข้อความ/ไฟล์ (ใช้ /linegroup/reply และรองรับ attachments; ถ้า backend ยังไม่รองรับให้ดัดแปลงเป็น /linegroup/push ตามต้องการ)
   const sendReply = useCallback(async () => {
     const text = (reply || "").trim();
-    if (!text || !active || sending) return;
+    const hasFiles = replyFiles.length > 0;
+    if ((!text && !hasFiles) || !active || sending) return;
 
-    // เพิ่ม bubble สถานะ "กำลังส่ง"
+    // เพิ่ม bubble สถานะ "กำลังส่ง" + แนบไฟล์แบบ preview
     const localId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const now = Date.now();
+    const localAttachments = replyFiles.map((f) => ({
+      kind: f.kind,
+      url: f.kind === "image" ? f.dataUrl : undefined, // แสดงรูปจาก dataUrl ระหว่างรออัปโหลด
+      name: f.name,
+      preview: true,
+    }));
+
     setThread((prev) => [
       ...prev,
-      { id: localId, dir: "out", text, at: now, status: "sending" },
+      { id: localId, dir: "out", text, at: now, status: "sending", attachments: localAttachments },
     ]);
     setReply("");
+    setReplyFiles([]);
     setSending(true);
 
     try {
-      const { data } = await api.post(
-        "/linegroup/reply",
-        { peerId: active, text },
-        { headers: { "x-access-token": (token || "").trim() } }
-      );
+      const payload = {
+        peerId: active,
+        text,
+        attachments: replyFiles.map((f) => ({
+          kind: f.kind,
+          name: f.name,
+          type: f.type,
+          dataUrl: f.dataUrl, // base64 dataURL
+        })),
+      };
+
+      const { data } = await api.post("/linegroup/reply", payload /*, { headers: { "x-access-token": (token || "").trim() } }*/);
 
       if (data?.ok) {
         // อัปเดต bubble เป็น "sent"
         setThread((prev) =>
-          prev.map((m) => (m.id === localId ? { ...m, status: "sent", at: Date.now() } : m))
+          prev.map((m) =>
+            m.id === localId ? { ...m, status: "sent", at: Date.now() } : m
+          )
         );
         fetchInbox(); // อัปเดต last+unread
         pushToast("success", "ส่งข้อความสำเร็จ");
       } else {
-        // สถานะ error + แสดง toast สวย ๆ
         setThread((prev) =>
           prev.map((m) => (m.id === localId ? { ...m, status: "error" } : m))
         );
@@ -152,24 +384,32 @@ export default function InboxPanel({
     } finally {
       setSending(false);
     }
-  }, [reply, active, token, fetchInbox, sending, pushToast]);
+  }, [reply, replyFiles, active, /*token,*/ fetchInbox, sending, pushToast]);
 
   // ลองส่งซ้ำกรณี bubble สถานะ error
   const retrySend = useCallback(
     async (msg) => {
-      if (!msg?.text || !active) return;
+      if (!msg || !active) return;
       setThread((prev) =>
         prev.map((m) => (m.id === msg.id ? { ...m, status: "sending" } : m))
       );
       try {
-        const { data } = await api.post(
-          "/linegroup/reply",
-          { peerId: active, text: msg.text },
-          { headers: { "x-access-token": (token || "").trim() } }
-        );
+        const payload = {
+          peerId: active,
+          text: msg.text || "",
+          attachments: (msg.attachments || []).map((a) => ({
+            kind: a.kind,
+            name: a.name || "file",
+            // ถ้ามี url preview (dataUrl) ก็ส่งได้ แต่ถ้าเป็นลิงก์ไฟล์จริงจาก server อาจไม่จำเป็น
+            dataUrl: a.preview ? a.url : undefined,
+          })),
+        };
+        const { data } = await api.post("/linegroup/reply", payload /*, { headers: { "x-access-token": (token || "").trim() } }*/);
         if (data?.ok) {
           setThread((prev) =>
-            prev.map((m) => (m.id === msg.id ? { ...m, status: "sent", at: Date.now() } : m))
+            prev.map((m) =>
+              m.id === msg.id ? { ...m, status: "sent", at: Date.now() } : m
+            )
           );
           fetchInbox();
           pushToast("success", "ส่งข้อความสำเร็จ");
@@ -186,7 +426,7 @@ export default function InboxPanel({
         pushToast("danger", e?.message || String(e), "ส่งไม่สำเร็จ");
       }
     },
-    [active, token, fetchInbox, pushToast]
+    [active, /*token,*/ fetchInbox, pushToast]
   );
 
   const markActiveAsRead = useCallback(async () => {
@@ -225,18 +465,7 @@ export default function InboxPanel({
     }
   }, [active, setGroups, setUsers, setAvatarCache, pushToast]);
 
-  const fmt = (t) =>
-    t
-      ? new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(t))
-      : "—";
-
-  const toastIcon = {
-    success: "bi-check-circle-fill",
-    danger: "bi-exclamation-octagon-fill",
-    warning: "bi-exclamation-triangle-fill",
-    info: "bi-info-circle-fill",
-  };
-
+  // ===== UI =====
   return (
     <>
       {/* Toast Stack */}
@@ -302,7 +531,11 @@ export default function InboxPanel({
                 type="checkbox"
                 id="unreadOnlyToggle"
                 checked={unreadOnly}
-                onChange={(e) => { setUnreadOnly(e.target.checked); }}
+                onChange={(e) => {
+                  setUnreadOnly(e.target.checked);
+                  // รีเฟรชรายการทันทีเมื่อเปลี่ยน filter
+                  setTimeout(fetchInbox, 0);
+                }}
                 title="แสดงเฉพาะบทสนทนาที่ยังไม่ได้อ่าน"
               />
               <label className="form-check-label small" htmlFor="unreadOnlyToggle">
@@ -314,6 +547,7 @@ export default function InboxPanel({
               className="btn btn-sm btn-outline-secondary"
               onClick={() => {
                 fetchInbox();
+                if (active) fetchThread(active);
                 pushToast("info", "อัปเดตรายการล่าสุดแล้ว", "รีเฟรช");
               }}
               disabled={loading}
@@ -384,7 +618,10 @@ export default function InboxPanel({
                 <>
                   <div className="d-flex justify-content-between align-items-center mb-2">
                     <div className="small text-muted">
-                      กำลังสนทนากับ: <span className="fw-semibold">{inbox.find(x => x.peerId === active)?.label || active}</span>
+                      กำลังสนทนากับ:{" "}
+                      <span className="fw-semibold">
+                        {inbox.find((x) => x.peerId === active)?.label || active}
+                      </span>
                     </div>
                     <div className="d-flex gap-2">
                       <button className="btn btn-sm btn-outline-secondary" onClick={markActiveAsRead}>
@@ -397,85 +634,229 @@ export default function InboxPanel({
                   </div>
 
                   <div
+                    ref={threadBoxRef}
                     className="border rounded p-2"
                     style={{ height: 420, overflow: "auto", background: "#fafafa" }}
+                    onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
+                    }}
                   >
                     {thread.length === 0 && (
                       <div className="text-muted small">ยังไม่มีข้อความในบทสนทนานี้</div>
                     )}
                     {thread.map((m) => {
                       const isOut = m.dir === "out";
-                      const bubbleBase = "p-2 rounded " + (isOut ? "bg-success text-white" : "bg-white border");
-                      const bubbleClass = m.status === "error" ? bubbleBase + " border border-danger" : bubbleBase;
-                      return (
-                        <div key={m.id} className={`d-flex ${isOut ? "justify-content-end" : ""} mb-2`}>
-                          <div className={bubbleClass} style={{ maxWidth: "75%" }}>
-                            <div className="small" style={{ whiteSpace: "pre-wrap" }}>
-                              {m.text || "—"}
-                            </div>
+                      const bubbleBase =
+                        "p-2 rounded " + (isOut ? "bg-success text-white" : "bg-white border");
+                      const bubbleClass =
+                        m.status === "error"
+                          ? bubbleBase + " border border-danger"
+                          : bubbleBase;
 
-                            {/* สถานะเพิ่มเติมสำหรับข้อความที่ส่งออก */}
-                            {isOut && (
-                              <div className="d-flex align-items-center gap-2 mt-1">
-                                <div className={`small ${isOut ? "text-white-50" : "text-muted"}`}>
-                                  {fmt(m.at)}
-                                </div>
-                                {m.status === "sending" && (
-                                  <span className="small d-inline-flex align-items-center gap-1">
-                                    <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
-                                    <span className={isOut ? "text-white-75" : "text-muted"}>
-                                      กำลังส่ง…
-                                    </span>
-                                  </span>
-                                )}
-                                {m.status === "error" && (
-                                  <span className="small d-inline-flex align-items-center gap-2">
-                                    <span className="badge text-bg-danger">ส่งไม่สำเร็จ</span>
-                                    <button
-                                      type="button"
-                                      className={`btn btn-sm ${isOut ? "btn-light" : "btn-outline-danger"}`}
-                                      onClick={() => retrySend(m)}
+                      return (
+                        <div
+                          key={m.id}
+                          className={`d-flex ${isOut ? "justify-content-end" : ""} mb-2`}
+                        >
+                          <div className={bubbleClass} style={{ maxWidth: "75%" }}>
+                            {/* ข้อความ */}
+                            {m.text ? (
+                              <div className="small" style={{ whiteSpace: "pre-wrap" }}>
+                                {m.text}
+                              </div>
+                            ) : null}
+
+                            {/* ไฟล์แนบ */}
+                            {Array.isArray(m.attachments) && m.attachments.length > 0 && (
+                              <div className="mt-2 d-flex flex-wrap gap-2">
+                                {m.attachments.map((a, idx) => {
+                                  if (a.kind === "image") {
+                                    return (
+                                      <button
+                                        key={idx}
+                                        type="button"
+                                        className="p-0 border-0 bg-transparent"
+                                        title={a.name || "image"}
+                                        onClick={() => setViewerUrl(a.url)}
+                                      >
+                                        <img
+                                          src={a.url}
+                                          alt={a.name || "img"}
+                                          style={{
+                                            width: 160,
+                                            height: 110,
+                                            objectFit: "cover",
+                                            borderRadius: 6,
+                                            border: "1px solid rgba(0,0,0,.1)",
+                                          }}
+                                        />
+                                      </button>
+                                    );
+                                  } else if (a.kind === "audio") {
+                                    return (
+                                      <div key={idx} style={{ maxWidth: 240 }}>
+                                        <div className="small mb-1">{a.name || "audio.m4a"}</div>
+                                        <audio controls src={a.url} style={{ width: 240 }} />
+                                      </div>
+                                    );
+                                  }
+                                  // file
+                                  return (
+                                    <a
+                                      key={idx}
+                                      href={a.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="btn btn-sm btn-outline-light text-start"
+                                      style={{ border: "1px dashed rgba(255,255,255,.6)" }}
                                     >
-                                      <i className="bi bi-arrow-repeat me-1" />
-                                      ลองอีกครั้ง
-                                    </button>
-                                  </span>
-                                )}
+                                      <i className="bi bi-paperclip me-1" />
+                                      <span className="text-truncate" style={{ maxWidth: 220 }}>
+                                        {a.name || "ไฟล์แนบ"}
+                                      </span>
+                                    </a>
+                                  );
+                                })}
                               </div>
                             )}
-                            {!isOut && <div className="small text-muted mt-1">{fmt(m.at)}</div>}
+
+                            {/* เวลา & สถานะ */}
+                            <div className="d-flex align-items-center gap-2 mt-1">
+                              <div className={`small ${isOut ? "text-white-50" : "text-muted"}`}>
+                                {fmt(m.at)}
+                              </div>
+                              {isOut && m.status === "sending" && (
+                                <span className="small d-inline-flex align-items-center gap-1">
+                                  <span
+                                    className="spinner-border spinner-border-sm"
+                                    role="status"
+                                    aria-hidden="true"
+                                  />
+                                  <span className={isOut ? "text-white-75" : "text-muted"}>
+                                    กำลังส่ง…
+                                  </span>
+                                </span>
+                              )}
+                              {isOut && m.status === "error" && (
+                                <span className="small d-inline-flex align-items-center gap-2">
+                                  <span className="badge text-bg-danger">ส่งไม่สำเร็จ</span>
+                                  <button
+                                    type="button"
+                                    className={`btn btn-sm ${
+                                      isOut ? "btn-light" : "btn-outline-danger"
+                                    }`}
+                                    onClick={() => retrySend(m)}
+                                  >
+                                    <i className="bi bi-arrow-repeat me-1" />
+                                    ลองอีกครั้ง
+                                  </button>
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
                       );
                     })}
                   </div>
 
-                  <div className="mt-2 d-flex gap-2">
-                    <input
-                      className="form-control"
-                      placeholder="พิมพ์ข้อความตอบกลับ…"
-                      value={reply}
-                      onChange={(e) => setReply(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          sendReply();
-                        }
-                      }}
-                      disabled={sending}
-                    />
-                    <button className="btn btn-primary" onClick={sendReply} disabled={sending}>
-                      {sending ? (
-                        <>
-                          <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
-                          กำลังส่ง…
-                        </>
-                      ) : (
-                        <>
-                          <i className="bi bi-cursor-fill me-1" /> ส่ง
-                        </>
-                      )}
-                    </button>
+                  {/* ตอบกลับ + แนบไฟล์ */}
+                  <div className="mt-2">
+                    {/* ไฟล์ที่จะแนบ */}
+                    {replyFiles.length > 0 && (
+                      <div className="mb-2 d-flex flex-wrap gap-2">
+                        {replyFiles.map((f) => (
+                          <div
+                            key={f.id}
+                            className="border rounded p-2 d-flex align-items-center gap-2 bg-white"
+                          >
+                            {f.kind === "image" ? (
+                              <img
+                                src={f.dataUrl}
+                                alt={f.name}
+                                style={{ width: 68, height: 48, objectFit: "cover", borderRadius: 4 }}
+                              />
+                            ) : (
+                              <i className={`bi ${f.kind === "audio" ? "bi-soundwave" : "bi-file-earmark"}`} />
+                            )}
+                            <div className="small">
+                              <div className="text-truncate" style={{ maxWidth: 180 }}>
+                                {f.name}
+                              </div>
+                              <div className="text-muted">
+                                {Math.round(f.size / 1024)} KB
+                              </div>
+                            </div>
+                            <button
+                              className="btn btn-sm btn-outline-danger ms-1"
+                              onClick={() => removeReplyFile(f.id)}
+                              title="เอาไฟล์นี้ออก"
+                            >
+                              ลบ
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="d-flex gap-2">
+                      <input
+                        className="form-control"
+                        placeholder="พิมพ์ข้อความตอบกลับ… (ลากไฟล์มาวางได้)"
+                        value={reply}
+                        onChange={(e) => setReply(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            sendReply();
+                          }
+                        }}
+                        disabled={sending}
+                      />
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        className="d-none"
+                        multiple
+                        onChange={(e) => {
+                          if (e.target.files?.length) addFiles(e.target.files);
+                          e.target.value = "";
+                        }}
+                      />
+                      <button
+                        className="btn btn-outline-secondary"
+                        onClick={() => fileInputRef.current?.click()}
+                        title="แนบไฟล์"
+                        disabled={sending}
+                      >
+                        <i className="bi bi-paperclip" />
+                      </button>
+                      <button
+                        className="btn btn-outline-secondary"
+                        onClick={clearReplyArea}
+                        title="ล้างช่องพิมพ์และไฟล์ที่จะแนบ"
+                        disabled={sending || (!reply && replyFiles.length === 0)}
+                      >
+                        <i className="bi bi-x-circle" />
+                      </button>
+                      <button className="btn btn-primary" onClick={sendReply} disabled={sending}>
+                        {sending ? (
+                          <>
+                            <span
+                              className="spinner-border spinner-border-sm me-2"
+                              role="status"
+                              aria-hidden="true"
+                            />
+                            กำลังส่ง…
+                          </>
+                        ) : (
+                          <>
+                            <i className="bi bi-cursor-fill me-1" /> ส่ง
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </>
               ) : (
@@ -487,6 +868,38 @@ export default function InboxPanel({
           </div>
         </div>
       </div>
+
+      {/* Lightbox: Image viewer */}
+      {viewerUrl && (
+        <div
+          className="modal fade show"
+          style={{ display: "block", background: "rgba(0,0,0,.7)" }}
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setViewerUrl("")}
+        >
+          <div className="modal-dialog modal-dialog-centered modal-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-content bg-dark border-0">
+              <div className="modal-body d-flex justify-content-center">
+                <img
+                  src={viewerUrl}
+                  alt="viewer"
+                  style={{ maxWidth: "100%", maxHeight: "80vh", objectFit: "contain" }}
+                />
+              </div>
+              <div className="modal-footer border-0">
+                <a className="btn btn-outline-light" href={viewerUrl} download>
+                  <i className="bi bi-download me-1" />
+                  ดาวน์โหลด
+                </a>
+                <button className="btn btn-light" onClick={() => setViewerUrl("")}>
+                  ปิด
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

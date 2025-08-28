@@ -105,14 +105,9 @@ function humanizeResult(r, meta) {
 export default function App() {
   // ===== Global states =====
   const [tab, setTab] = useState('send'); // 'send' | 'inbox'
-  const [token, setToken] = useState(""); // LINE Channel Access Token (สำหรับ header x-access-token)
-  const [showToken, setShowToken] = useState(false);
 
   // Destinations + Avatars (shared across tabs)
-  const [groups, setGroups] = useState([
-    { id: "C1234567890abcdef1234567890abcde", label: "ทีมพัฒนา", selected: false },
-    { id: "C0987654321fedcba0987654321fedcba", label: "ฝ่ายขาย", selected: false },
-  ]);
+  const [groups, setGroups] = useState([]);
   const [users, setUsers] = useState([]);
   const [avatarCache, setAvatarCache] = useState(() => loadAvatarCache());
   useEffect(() => saveAvatarCache(avatarCache), [avatarCache]);
@@ -124,29 +119,31 @@ export default function App() {
     return [...a, ...b];
   }, [groups, users]);
 
-  // OA info (header)
+  // OA info (header) — ไม่มีการกรอก token ฝั่ง FE แล้ว
   const [botInfo, setBotInfo] = useState(null);
   const [botInfoErr, setBotInfoErr] = useState("");
+  const [checkingOA, setCheckingOA] = useState(false);
+
+  const loadBotInfo = useCallback(async () => {
+    setCheckingOA(true);
+    setBotInfo(null);
+    setBotInfoErr("");
+    try {
+      // backend จะ fallback ใช้ LINE_CHANNEL_ACCESS_TOKEN จาก .env เอง
+      const { data } = await api.get("/linegroup/botinfo");
+      if (data?.ok) setBotInfo(data.data);
+      else setBotInfoErr(data?.data?.error || data?.error || "ไม่สามารถดึงข้อมูล OA");
+    } catch (e) {
+      setBotInfoErr(String(e?.message || e));
+    } finally {
+      setCheckingOA(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setBotInfo(null);
-      setBotInfoErr("");
-      if (!token.trim()) return;
-      try {
-        const { data } = await api.get("/linegroup/botinfo", {
-          headers: { "x-access-token": token.trim() },
-        });
-        if (cancelled) return;
-        if (data?.ok) setBotInfo(data.data);
-        else setBotInfoErr(data?.data?.error || data?.error || "ไม่สามารถดึงข้อมูล OA");
-      } catch (e) {
-        if (!cancelled) setBotInfoErr(String(e));
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [token]);
+    // โหลดสถานะ OA ทันทีที่เปิดหน้า
+    loadBotInfo();
+  }, [loadBotInfo]);
 
   // ===== Sync destinations from backend (used in SendPanel toolbar) =====
   const mergeRemoteDestinations = useCallback((items = []) => {
@@ -200,15 +197,15 @@ export default function App() {
 
   // ===== Avatar/Profile helpers (via backend proxy) =====
   const profileEndpointFetchViaProxy = async (item) => {
+    // ไม่ต้องส่ง x-access-token แล้ว
     const { data } = await api.get("/linegroup/profile", {
       params: { type: item.type, id: item.id },
-      headers: { "x-access-token": token.trim() },
     });
     return data; // { ok:true, ...profile fields }
   };
 
   const fetchAndApplyAvatar = async (item) => {
-    if (!item?.id || !token.trim()) return;
+    if (!item?.id) return;
     if (avatarCache[item.id]?.url && isMeaningfulLabel(item.label)) return;
     try {
       const data = await profileEndpointFetchViaProxy(item);
@@ -224,9 +221,8 @@ export default function App() {
     } catch {}
   };
 
-  // ===== Batch เติมชื่อ/รูปจากโปรไฟล์อัตโนมัติเมื่อมี token =====
+  // ===== Batch เติมชื่อ/รูปจากโปรไฟล์อัตโนมัติ (ไม่พึ่ง token ฝั่ง FE แล้ว) =====
   useEffect(() => {
-    if (!token.trim()) return;
     const all = [
       ...groups.map((g) => ({ ...g, type: "group" })),
       ...users.map((u) => ({ ...u, type: "user" })),
@@ -241,12 +237,14 @@ export default function App() {
       }
     })();
     return () => { cancelled = true; };
-  }, [token, groups, users]); // ไม่ต้องใส่ avatarCache ใน deps จะได้ไม่วนถี่
+  }, [groups, users]); // ไม่ต้องใส่ avatarCache ใน deps จะได้ไม่วนถี่
 
   // ===== Settings modal =====
   const [showSettings, setShowSettings] = useState(false);
 
   // ===== Render =====
+  const oaConnected = !!botInfo && !botInfoErr;
+
   return (
     <div className="bg-light min-vh-100">
       {/* Header */}
@@ -264,31 +262,51 @@ export default function App() {
             </div>
           </div>
 
-          {/* Right: OA info + Settings */}
+          {/* Right: OA status + Settings */}
           <div className="d-flex align-items-center gap-3">
-            {botInfo ? (
-              <div className="d-flex align-items-center gap-2 small">
-                {botInfo.pictureUrl ? (
-                  <img src={botInfo.pictureUrl} alt="OA" width={28} height={28}
-                       className="rounded-circle object-fit-cover" style={{ objectFit: "cover" }}/>
-                ) : (
-                  <div className="rounded-circle d-inline-flex align-items-center justify-content-center"
-                       style={{ width: 28, height: 28, background: "rgba(0,0,0,.08)" }}>
-                    <i className="bi bi-person-badge" />
+            {/* สถานะ OA */}
+            <div className="d-flex align-items-center gap-2 small">
+              <span
+                className={`badge rounded-pill ${oaConnected ? 'text-bg-success' : (botInfoErr ? 'text-bg-danger' : 'text-bg-secondary')}`}
+                title={botInfoErr || (oaConnected ? 'เชื่อมต่อสำเร็จ' : 'ยังไม่เชื่อมต่อ')}
+              >
+                {checkingOA ? (
+                  <>
+                    <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true" />
+                    ตรวจสอบ…
+                  </>
+                ) : oaConnected ? 'เชื่อม OA แล้ว' : (botInfoErr ? 'เชื่อม OA ไม่สำเร็จ' : 'ยังไม่เชื่อม')}
+              </span>
+
+              {/* ชื่อ OA (ถ้ามี) */}
+              {oaConnected && (
+                <div className="d-flex align-items-center gap-2">
+                  {botInfo.pictureUrl ? (
+                    <img
+                      src={botInfo.pictureUrl}
+                      alt="OA"
+                      width={28}
+                      height={28}
+                      className="rounded-circle object-fit-cover"
+                      style={{ objectFit: "cover" }}
+                    />
+                  ) : (
+                    <div
+                      className="rounded-circle d-inline-flex align-items-center justify-content-center"
+                      style={{ width: 28, height: 28, background: "rgba(0,0,0,.08)" }}
+                    >
+                      <i className="bi bi-person-badge" />
+                    </div>
+                  )}
+                  <div className="d-flex flex-column">
+                    <span className="fw-semibold text-truncate" style={{ maxWidth: 200 }}>
+                      {botInfo.displayName || "LINE OA"}
+                    </span>
+                    <span className="text-muted">{botInfo.basicId}</span>
                   </div>
-                )}
-                <div className="d-flex flex-column">
-                  <span className="fw-semibold text-truncate" style={{ maxWidth: 200 }}>
-                    {botInfo.displayName || "LINE OA"}
-                  </span>
-                  <span className="text-muted">{botInfo.basicId}</span>
                 </div>
-              </div>
-            ) : botInfoErr ? (
-              <span className="text-danger small" title={botInfoErr}>OA ไม่พบ</span>
-            ) : (
-              <span className="text-muted small">ไม่ได้เชื่อม OA</span>
-            )}
+              )}
+            </div>
 
             <button className="btn btn-outline-secondary btn-sm" aria-label="Settings" onClick={() => setShowSettings(true)}>
               <i className="bi bi-gear" />
@@ -319,7 +337,8 @@ export default function App() {
       <main className="container-xxl py-5">
         {tab === 'send' ? (
           <SendPanel
-            token={token}
+            // ไม่ต้องส่ง token แล้ว แต่คง prop ไว้เพื่อไม่ให้ component เดิมพัง (จะว่างไว้)
+            token=""
             groups={groups} setGroups={setGroups}
             users={users} setUsers={setUsers}
             avatarCache={avatarCache} setAvatarCache={setAvatarCache}
@@ -332,7 +351,8 @@ export default function App() {
           <div className="row g-3">
             <section className="col-12">
               <InboxPanel
-                token={token}
+                // คง prop token ไว้เพื่อเข้ากันได้กับโค้ดเดิม (backend จะ fallback .env)
+                token=""
                 avatarCache={avatarCache}
                 setAvatarCache={setAvatarCache}
                 idType={idType}
@@ -355,29 +375,79 @@ export default function App() {
                 <button type="button" className="btn-close" onClick={() => setShowSettings(false)} />
               </div>
               <div className="modal-body">
-                <div className="mb-3">
-                  <label className="form-label">Channel Access Token</label>
-                  <div className="input-group">
-                    <input
-                      type={showToken ? "text" : "password"}
-                      className="form-control"
-                      placeholder="ใส่ Channel Access Token"
-                      value={token}
-                      onChange={(e) => setToken(e.target.value)}
-                    />
-                    <button className="btn btn-outline-secondary" onClick={() => setShowToken(v => !v)}>
-                      <i className={`bi ${showToken ? "bi-eye-slash" : "bi-eye"}`} />
-                    </button>
+                {/* สถานะ OA แบบเช็ค (อ่านจากเซิร์ฟเวอร์) */}
+                <div className="d-flex align-items-center justify-content-between border rounded p-3 mb-3">
+                  <div className="d-flex align-items-center gap-2">
+                    <i className="bi bi-plug"></i>
+                    <div>
+                      <div className="fw-semibold">สถานะการเชื่อมต่อ LINE OA</div>
+                      <div className="text-muted small">
+                        ระบบจะใช้ค่า <code>LINE_CHANNEL_ACCESS_TOKEN</code> จากฝั่งเซิร์ฟเวอร์โดยอัตโนมัติ
+                      </div>
+                    </div>
                   </div>
+                  <div className="form-check form-switch m-0">
+                    <input
+                      className="form-check-input"
+                      type="checkbox"
+                      role="switch"
+                      id="oaConnected"
+                      checked={oaConnected}
+                      readOnly
+                    />
+                    <label className="form-check-label small ms-2" htmlFor="oaConnected">
+                      {oaConnected ? 'เชื่อมแล้ว' : 'ยังไม่เชื่อม'}
+                    </label>
+                  </div>
+                </div>
+
+                {/* แสดงชื่อ OA เดิม (อ่านอย่างเดียว) */}
+                <div className="mb-2">
+                  <label className="form-label">ชื่อ OA</label>
+                  <input
+                    className="form-control"
+                    value={botInfo?.displayName || ''}
+                    placeholder="—"
+                    readOnly
+                  />
+                </div>
+                <div className="mb-2">
+                  <label className="form-label">Basic ID</label>
+                  <input
+                    className="form-control"
+                    value={botInfo?.basicId || ''}
+                    placeholder="—"
+                    readOnly
+                  />
                 </div>
                 <div className="form-text">
                   * ค่า API_BASE จะอ่านจาก <code>REACT_APP_API_URL</code> ผ่านไฟล์ <code>src/api.js</code>
                 </div>
               </div>
               <div className="modal-footer">
-                <button type="button" className="btn btn-outline-secondary" onClick={() => setShowSettings(false)}>ปิด</button>
-                <button type="button" className="btn btn-primary" onClick={() => setShowSettings(false)} title="ค่าถูกบันทึกอัตโนมัติ">
-                  <i className="bi bi-check2 me-1" />เสร็จสิ้น
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary"
+                  onClick={() => setShowSettings(false)}
+                >
+                  ปิด
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={loadBotInfo}
+                  disabled={checkingOA}
+                >
+                  {checkingOA ? (
+                    <>
+                      <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
+                      กำลังตรวจสอบ…
+                    </>
+                  ) : (
+                    <>
+                      <i className="bi bi-arrow-repeat me-1" /> ตรวจสอบอีกครั้ง
+                    </>
+                  )}
                 </button>
               </div>
             </div>
