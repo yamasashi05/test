@@ -86,7 +86,12 @@ app.use(cors({
 }));
 
 // รับ payload ใหญ่ (รองรับ dataURL รูปภาพจาก FE)
-app.use(express.json({ limit: '30mb' }));
+// เก็บ raw body สำหรับเส้นทางที่ต้องตรวจลายเซ็น (เช่น LINE webhook) โดยไม่กระทบ route อื่น
+app.use(express.json({
+  limit: '30mb',
+  verify: (req, _res, buf) => { try { req.rawBody = Buffer.from(buf); } catch { /* noop */ } }
+}));
+
 app.use(express.urlencoded({ extended: true }));
 
 // Static uploads/media
