@@ -37,6 +37,10 @@ import CompanyDashboard from './Sme/CompanyDashboard'; // Assuming you have a Co
 import TeamUsers from './Sme/TeamUsers'; // Assuming you have a TeamUsers component
 import NavDashboard from './Dev/TabNavigation '; // Assuming you have a NavbarWithSidebar component
 import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDashboard component
+
+//Registration
+import Registration from './registration/Registration'
+
 // Sales Pages
 import QuotationPage from './pages/sales/QuotationPage';
 import InvoicePage from './pages/sales/InvoicePage';
@@ -95,6 +99,7 @@ function App() {
         <Route path="/teams/dashboardt" element={<TeamDashboard />} />
         <Route path="/my-timesheet" element={token ? <MyTimesheetPage /> : <Navigate to="/login" />} />
         <Route path="/timesheet-dashboard" element={token ? <TimesheetDashboard /> : <Navigate to="/login" />} />
+        <Route path="/registration" element={token ? <Registration /> : <Navigate to="/login" />} />
         {/* OCR & Compare */}
         <Route path="/ocr" element={token ? <OCRDropzone /> : <Navigate to="/login" />} />
         <Route path="/ocr-results" element={token ? <OCRResults /> : <Navigate to="/login" />} />
@@ -120,6 +125,8 @@ function App() {
 
         {/* {LineGroup} */}
         <Route path="/linegroup" element={token ? <LineGroup /> : <Navigate to="/login" />} />
+
+
         {/*
         <Route path="/:id/sales/invoices" element={token ? <InvoicePage /> : <Navigate to="/login" />} />
         <Route path="/:id/sales/receipts" element={token ? <ReceiptPage /> : <Navigate to="/login" />} />
