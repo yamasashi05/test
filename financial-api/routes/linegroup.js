@@ -7,19 +7,22 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db'); // mysql2.createPool (callback style)
 
+// OPTIONAL: ถ้ามี JWT middleware ให้เปิดใช้
+// const authenticateToken = require('../middleware/authenticateToken');
+
 require('dotenv').config();
 
-const BASE_URL = process.env.BASE_URL || '';
+const BASE_URL = process.env.BASE_URL || ''; // ควรเป็น https://your-domain
 const UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'line');
+const LINE_TOKEN = (process.env.LINE_CHANNEL_ACCESS_TOKEN || '').trim();
+const LINE_SECRET = (process.env.LINE_CHANNEL_SECRET || '').trim(); // สำหรับ verify webhook
 
 // ensure upload dir
 if (!fs.existsSync(UPLOAD_DIR)) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 }
 
-// ------------------------------
-// Helper: wrap callback pool → Promise
-// ------------------------------
+/* ---------------- Helper: promise query ---------------- */
 function query(sql, params = []) {
   return new Promise((resolve, reject) => {
     db.query(sql, params, (err, results, fields) => {
@@ -29,53 +32,106 @@ function query(sql, params = []) {
   });
 }
 
-// ------------------------------
-// Helper: fetch (node18+ or node-fetch)
-// ------------------------------
+/* ---------------- fetch helper (node18+) ---------------- */
 const _fetch = (...args) =>
   (global.fetch ? global.fetch(...args) : import('node-fetch').then(({ default: f }) => f(...args)));
 
-// ------------------------------
-// Utils
-// ------------------------------
-function getAccessToken(req) {
-  const hdr  = (req.headers['x-access-token'] || '').toString().trim();
-  const body = (req.body?.accessToken || '').toString().trim();
-  const q    = (req.query?.accessToken || '').toString().trim();
-  const env  = (process.env.LINE_CHANNEL_ACCESS_TOKEN || '').toString().trim();
-  return hdr || body || q || env;    // ใช้อะไรได้ก่อนก็ใช้ก่อน
-}
+/* ---------------- Utils ---------------- */
 function inferType(id = '') {
-  if (String(id).startsWith('C')) return 'group';
-  if (String(id).startsWith('U')) return 'user';
+  const s = String(id || '');
+  if (s.startsWith('C')) return 'group';
+  if (s.startsWith('R')) return 'room';
+  if (s.startsWith('U')) return 'user';
   return 'unknown';
 }
-async function lineAPI(token, endpoint, init = {}) {
+function publicUrlFromName(name) {
+  return BASE_URL
+    ? `${BASE_URL.replace(/\/$/, '')}/uploads/line/${encodeURIComponent(name)}`
+    : `/uploads/line/${encodeURIComponent(name)}`;
+}
+function localPathFromName(name) {
+  return path.join(UPLOAD_DIR, name);
+}
+
+const MAX_BYTES = 20 * 1024 * 1024; // 20MB/ไฟล์
+const ALLOWED_MIME = new Set([
+  'image/jpeg','image/png','image/gif','image/webp',
+  'audio/m4a','audio/mp3','audio/mpeg','audio/wav',
+  'video/mp4','application/pdf','application/octet-stream' // กันกรณี LINE ส่ง octet-stream
+]);
+
+function extFromMime(mime='') {
+  const m = mime.toLowerCase();
+  if (m.includes('jpeg') || m.includes('jpg')) return '.jpg';
+  if (m.includes('png')) return '.png';
+  if (m.includes('gif')) return '.gif';
+  if (m.includes('webp')) return '.webp';
+  if (m.includes('m4a')) return '.m4a';
+  if (m.includes('mp3') || m.includes('mpeg')) return '.mp3';
+  if (m.includes('wav')) return '.wav';
+  if (m.includes('mp4')) return '.mp4';
+  if (m.includes('pdf')) return '.pdf';
+  return '.bin';
+}
+
+async function saveBufferToUploads(buf, mimeGuess = 'application/octet-stream') {
+  if (!Buffer.isBuffer(buf)) return null;
+  if (buf.length > MAX_BYTES) return null;
+  const ext = extFromMime(mimeGuess);
+  const name = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
+  const full = localPathFromName(name);
+  await fs.promises.writeFile(full, buf);
+  const kind = mimeGuess.startsWith('image/') ? 'image'
+             : mimeGuess.startsWith('audio/') ? 'audio'
+             : mimeGuess.startsWith('video/') ? 'video'
+             : 'file';
+  return { file: full, url: publicUrlFromName(name), name, kind, size: buf.length, mime: mimeGuess, ext };
+}
+
+// dataURL → buffer
+async function saveDataUrl(dataUrl = '') {
+  const m = /^data:(.+?);base64,(.+)$/.exec(dataUrl || '');
+  if (!m) return null;
+  const mime = m[1].toLowerCase();
+  if (!ALLOWED_MIME.has(mime)) return null;
+  const buf = Buffer.from(m[2], 'base64');
+  return saveBufferToUploads(buf, mime);
+}
+
+/* ---------------- LINE API with light retry ---------------- */
+async function lineAPI(endpoint, init = {}, attempt = 1) {
   const url = `https://api.line.me${endpoint}`;
   const r = await _fetch(url, {
     ...init,
     headers: {
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json; charset=utf-8',
+      'Authorization': `Bearer ${LINE_TOKEN}`,
+      ...(init.method && init.method.toUpperCase() !== 'GET' ? {'Content-Type': 'application/json; charset=utf-8'} : {}),
       ...(init.headers || {}),
     },
   });
-  const text = await r.text();
-  let body;
-  try { body = JSON.parse(text); } catch { body = text; }
-  return { ok: r.ok, status: r.status, body };
+  const buf = Buffer.from(await r.arrayBuffer());
+  const text = buf.toString('utf8');
+  let body = text;
+  try { body = JSON.parse(text); } catch { /* keep as text */ }
+
+  if ((r.status === 429 || r.status >= 500) && attempt < 3) {
+    await new Promise(res => setTimeout(res, 300 * attempt));
+    return lineAPI(endpoint, init, attempt + 1);
+  }
+  return { ok: r.ok, status: r.status, body, headers: r.headers, raw: buf };
 }
 
+/* ---------------- DB helpers ---------------- */
 async function upsertPeer(peerId, label = null, type = null, pictureUrl = null) {
   const [rows] = await query('SELECT id FROM line_group_peers WHERE id = ? LIMIT 1', [peerId]);
   if (rows.length) {
     await query(
       `UPDATE line_group_peers
-          SET label = COALESCE(NULLIF(?, ''), label),
-              type  = COALESCE(?, type),
-              picture_url = COALESCE(NULLIF(?, ''), picture_url),
-              updated_at = NOW()
-        WHERE id = ?`,
+         SET label = COALESCE(NULLIF(?, ''), label),
+             type  = COALESCE(?, type),
+             picture_url = COALESCE(NULLIF(?, ''), picture_url),
+             updated_at = NOW()
+       WHERE id = ?`,
       [label, type, pictureUrl, peerId]
     );
   } else {
@@ -87,124 +143,95 @@ async function upsertPeer(peerId, label = null, type = null, pictureUrl = null) 
   }
 }
 
-// Save data URL -> file, return public URL + kind by mime
-function saveDataUrl(dataUrl = '') {
-  // data:[<mediatype>][;base64],<data>
-  const m = /^data:(.+?);base64,(.+)$/.exec(dataUrl);
-  if (!m) return null;
-  const mime = m[1];
-  const b64 = m[2];
-  const buf = Buffer.from(b64, 'base64');
-
-  let ext = '.bin';
-  if (mime.includes('jpeg') || mime.includes('jpg')) ext = '.jpg';
-  else if (mime.includes('png')) ext = '.png';
-  else if (mime.includes('gif')) ext = '.gif';
-  else if (mime.includes('webp')) ext = '.webp';
-  else if (mime.includes('m4a')) ext = '.m4a';
-  else if (mime.includes('mp3')) ext = '.mp3';
-  else if (mime.includes('wav')) ext = '.wav';
-  else if (mime.includes('pdf')) ext = '.pdf';
-
-  const name = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
-  const full = path.join(UPLOAD_DIR, name);
-  fs.writeFileSync(full, buf);
-  const publicUrl = BASE_URL
-    ? `${BASE_URL.replace(/\/$/, '')}/uploads/line/${encodeURIComponent(name)}`
-    : `/uploads/line/${encodeURIComponent(name)}`;
-
-  const kind = mime.startsWith('image/')
-    ? 'image'
-    : mime.startsWith('audio/')
-    ? 'audio'
-    : 'file';
-
-  return { file: full, url: publicUrl, mime, size: buf.length, name, kind, ext };
-}
-
-// Build LINE messages (text + images) and chunk into <=5 per push
-function buildMessages({ text, images = [] }) {
-  const messages = [];
-  if (text && text.trim()) {
-    messages.push({ type: 'text', text: text.trim() });
-  }
-  for (const img of images) {
-    messages.push({
-      type: 'image',
-      originalContentUrl: img.url,   // ต้องเป็น https
-      previewImageUrl: img.url,
-    });
-  }
-  // chunk into groups of 5
-  const chunks = [];
-  for (let i = 0; i < messages.length; i += 5) {
-    chunks.push(messages.slice(i, i + 5));
-  }
-  if (chunks.length === 0) chunks.push([{ type: 'text', text: '' }]);
-  return chunks;
-}
-
-// emit Socket.IO helper (payload compatible กับระบบเดิม)
+/* ---------------- Socket emit ---------------- */
 function emitNewMessage(req, payload) {
   try {
     const io = req.app.get('io');
     if (!io) return;
+    // ถ้าต้องการ room-based: io.to(`peer:${payload.user_id}`).emit('new_message', payload);
     io.emit('new_message', payload);
   } catch {}
 }
 
-// ------------------------------
-// Routes (mount: /api/linegroup)
-// ------------------------------
+/* ---------------- Build LINE messages ---------------- */
+function buildMessages({ text, images = [], flex = null }) {
+  const messages = [];
+  if (text && text.trim()) messages.push({ type: 'text', text: text.trim() });
+  for (const img of images) {
+    messages.push({
+      type: 'image',
+      originalContentUrl: img.url, // ต้องเป็น HTTPS
+      previewImageUrl: img.url,
+    });
+  }
+  if (flex && typeof flex === 'object' && flex.contents) {
+    const alt = String(flex.altText || '').slice(0, 400) || 'Notification';
+    messages.push({ type: 'flex', altText: alt, contents: flex.contents });
+  }
+  const chunks = [];
+  for (let i = 0; i < messages.length; i += 5) chunks.push(messages.slice(i, i + 5));
+  if (!chunks.length) chunks.push([{ type: 'text', text: '' }]);
+  return chunks;
+}
+
+/* ---------------- Token guard ---------------- */
+function ensureLineToken(res) {
+  if (!LINE_TOKEN) {
+    res.status(500).json({ ok: false, error: 'LINE access token not configured on server (.env)' });
+    return false;
+  }
+  return true;
+}
+
+/* ---------------- Webhook signature verify ---------------- */
+function verifySignature(req) {
+  try {
+    if (!LINE_SECRET) return true; // ถ้าไม่ตั้ง secret ก็ข้าม (dev)
+    const signature = (req.headers['x-line-signature'] || '').toString();
+    const body = req.rawBody || JSON.stringify(req.body || {});
+    const hash = crypto.createHmac('sha256', LINE_SECRET).update(body).digest('base64');
+    return signature === hash;
+  } catch { return false; }
+}
+
+/* ========================== ROUTES ========================== */
+
+// router.use(authenticateToken); // เปิดถ้าต้องการคุมสิทธิ์ทุก endpoint ภายใน
 
 /** GET /api/linegroup/health */
-router.get('/health', (_req, res) => {
-  res.json({ ok: true, service: 'linegroup', time: Date.now() });
-});
+router.get('/health', (_req, res) => res.json({ ok: true, service: 'linegroup', time: Date.now() }));
 
 /** GET /api/linegroup/botinfo */
-router.get('/botinfo', async (req, res) => {
+router.get('/botinfo', async (_req, res) => {
+  if (!ensureLineToken(res)) return;
   try {
-    const token = getAccessToken(req);
-    if (!token) return res.status(500).json({ ok: false, error: 'LINE access token not configured on server (.env)' });
-
-    const r = await lineAPI(token, '/v2/bot/info', { method: 'GET' });
+    const r = await lineAPI('/v2/bot/info', { method: 'GET' });
     if (!r.ok) return res.status(r.status).json({ ok: false, error: r.body?.message || 'LINE error', data: r.body });
-    return res.json({ ok: true, data: r.body });
-  } catch (e) {
-    return res.status(500).json({ ok: false, error: e.message });
-  }
+    res.json({ ok: true, data: r.body });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
-/** GET /api/linegroup/profile?type=user|group&id=... */
+/** GET /api/linegroup/profile?type=user|group|room&id=... */
 router.get('/profile', async (req, res) => {
+  if (!ensureLineToken(res)) return;
   try {
-    const token = getAccessToken(req);
     const { type, id } = req.query;
-    if (!id)  return res.status(400).json({ ok: false, error: 'id required' });
-    if (!token) return res.status(500).json({ ok: false, error: 'LINE access token not configured on server (.env)' });
-
+    if (!id) return res.status(400).json({ ok: false, error: 'id required' });
+    const t = (type && ['user','group','room'].includes(type)) ? type : inferType(String(id));
     let endpoint = null;
-    if (type === 'user') endpoint = `/v2/bot/profile/${id}`;
-    else if (type === 'group') endpoint = `/v2/bot/group/${id}/summary`;
-    else {
-      const t = inferType(String(id));
-      if (t === 'user') endpoint = `/v2/bot/profile/${id}`;
-      else if (t === 'group') endpoint = `/v2/bot/group/${id}/summary`;
-    }
-    if (!endpoint) return res.status(400).json({ ok: false, error: 'invalid type' });
+    if (t === 'user') endpoint = `/v2/bot/profile/${id}`;
+    else if (t === 'group') endpoint = `/v2/bot/group/${id}/summary`;
+    else if (t === 'room') endpoint = `/v2/bot/room/${id}/summary`;
+    else return res.status(400).json({ ok: false, error: 'invalid type' });
 
-    const r = await lineAPI(token, endpoint, { method: 'GET' });
+    const r = await lineAPI(endpoint, { method: 'GET' });
     if (!r.ok) return res.status(r.status).json({ ok: false, error: r.body?.message || 'LINE error', data: r.body });
 
-    const name = r.body?.displayName || r.body?.groupName || null;
+    const name = r.body?.displayName || r.body?.groupName || r.body?.roomName || null;
     const pic = r.body?.pictureUrl || null;
-    await upsertPeer(String(id), name, inferType(String(id)), pic);
-
-    return res.json({ ok: true, ...r.body });
-  } catch (e) {
-    return res.status(500).json({ ok: false, error: e.message });
-  }
+    await upsertPeer(String(id), name, t, pic);
+    res.json({ ok: true, ...r.body });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
 /** GET /api/linegroup/destinations */
@@ -216,10 +243,8 @@ router.get('/destinations', async (_req, res) => {
      ORDER BY updated_at DESC
         LIMIT 1000`
     );
-    return res.json({ ok: true, items: rows });
-  } catch (e) {
-    return res.status(500).json({ ok: false, error: e.message });
-  }
+    res.json({ ok: true, items: rows });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
 /** GET /api/linegroup/inbox (?unreadOnly=1) */
@@ -242,18 +267,15 @@ router.get('/inbox', async (req, res) => {
       LIMIT 1000
     `
     );
-    return res.json({ ok: true, items: rows });
-  } catch (e) {
-    return res.status(500).json({ ok: false, error: e.message });
-  }
+    res.json({ ok: true, items: rows });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
-/** GET /api/linegroup/unread */
+/** GET /api/linegroup/unread (summary) or (?peerId=... returns messages) */
 router.get('/unread', async (req, res) => {
   try {
     const { peerId, limit } = req.query;
     const lim = Math.max(1, Math.min(5000, Number(limit) || 200));
-
     if (!peerId) {
       const [rows] = await query(
         `
@@ -269,26 +291,21 @@ router.get('/unread', async (req, res) => {
         HAVING unread > 0
         ORDER BY lastAt DESC, p.updated_at DESC
         LIMIT ?
-        `,
-        [lim]
+        `, [lim]
       );
       return res.json({ ok: true, mode: 'summary', items: rows });
     }
-
     const [msgRows] = await query(
       `
       SELECT id, peer_id AS peerId, dir, text, status, created_at_ms AS at, read_at, message_type AS messageType, file_path AS filePath
-      FROM line_group_messages
-      WHERE peer_id = ? AND dir = 'in' AND read_at IS NULL
-      ORDER BY created_at_ms ASC
-      LIMIT ?
-      `,
-      [String(peerId), lim]
+        FROM line_group_messages
+       WHERE peer_id = ? AND dir = 'in' AND read_at IS NULL
+       ORDER BY created_at_ms ASC
+       LIMIT ?
+      `, [String(peerId), lim]
     );
-    return res.json({ ok: true, mode: 'messages', items: msgRows });
-  } catch (e) {
-    return res.status(500).json({ ok: false, error: e.message });
-  }
+    res.json({ ok: true, mode: 'messages', items: msgRows });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
 /** PATCH /api/linegroup/mark-read */
@@ -296,39 +313,27 @@ router.patch('/mark-read', async (req, res) => {
   try {
     const { peerId, upToMs } = req.body || {};
     if (!peerId) return res.status(400).json({ ok: false, error: 'peerId required' });
-
     let sql = `
       UPDATE line_group_messages
          SET read_at = NOW()
        WHERE peer_id = ? AND dir = 'in' AND read_at IS NULL
     `;
     const params = [String(peerId)];
-    if (Number.isFinite(Number(upToMs))) {
-      sql += ' AND created_at_ms <= ?';
-      params.push(Number(upToMs));
-    }
-
+    if (Number.isFinite(Number(upToMs))) { sql += ' AND created_at_ms <= ?'; params.push(Number(upToMs)); }
     const [result] = await query(sql, params);
-    return res.json({ ok: true, affected: result.affectedRows || 0 });
-  } catch (e) {
-    return res.status(500).json({ ok: false, error: e.message });
-  }
+    res.json({ ok: true, affected: result.affectedRows || 0 });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
-/** DELETE /api/linegroup/peer/:id (เดิม) + /api/linegroup/peers/:id (ใหม่ให้เข้ากับ UI) */
-async function deletePeerHandler(req, res) {
+/** DELETE /api/linegroup/peers/:id */
+router.delete('/peers/:id', async (req, res) => {
   try {
     const id = String(req.params.id || '');
     if (!id) return res.status(400).json({ ok: false, error: 'peer id required' });
-
     const [result] = await query('DELETE FROM line_group_peers WHERE id = ? LIMIT 1', [id]);
-    return res.json({ ok: true, deleted: result.affectedRows || 0 });
-  } catch (e) {
-    return res.status(500).json({ ok: false, error: e.message });
-  }
-}
-router.delete('/peer/:id', deletePeerHandler);   // backward-compatible
-router.delete('/peers/:id', deletePeerHandler);  // for new UI
+    res.json({ ok: true, deleted: result.affectedRows || 0 });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
 
 /** GET /api/linegroup/thread?peerId=... */
 router.get('/thread', async (req, res) => {
@@ -341,75 +346,80 @@ router.get('/thread', async (req, res) => {
          FROM line_group_messages
         WHERE peer_id = ?
      ORDER BY created_at_ms ASC
-        LIMIT 2000`,
-      [String(peerId)]
+        LIMIT 5000`, [String(peerId)]
     );
-    return res.json({ ok: true, items: rows });
-  } catch (e) {
-    return res.status(500).json({ ok: false, error: e.message });
-  }
+    res.json({ ok: true, items: rows });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
+/** GET /api/linegroup/search?q=...&peerId=optional&limit=200 */
+router.get('/search', async (req, res) => {
+  try {
+    const q = (req.query.q || '').toString().trim();
+    const peerId = (req.query.peerId || '').toString().trim();
+    const limit = Math.min(Math.max(parseInt(req.query.limit,10)||200, 1), 1000);
+    if (!q) return res.status(400).json({ ok:false, error:'q required' });
+
+    let sql = `
+      SELECT id, peer_id AS peerId, dir, text, created_at_ms AS at, status,
+             message_type AS messageType, file_path AS filePath
+        FROM line_group_messages
+       WHERE (text LIKE ?)
+    `;
+    const params = [`%${q}%`];
+    if (peerId) { sql += ` AND peer_id = ?`; params.push(peerId); }
+    sql += ` ORDER BY created_at_ms DESC LIMIT ?`; params.push(limit);
+
+    const [rows] = await query(sql, params);
+    res.json({ ok:true, items: rows });
+  } catch (e) { res.status(500).json({ ok:false, error: e.message }); }
 });
 
 /**
  * POST /api/linegroup/reply
- * Body:
- * {
- *   peerId: "Cxxxx|Uxxxx",
- *   text: "ข้อความ",
- *   attachments: [{ kind:"image|audio|file", name, type, dataUrl }]
- * }
- * - ภาพจะส่งเป็น image message จริง
- * - audio/ไฟล์ ออกเป็นลิงก์ข้อความ (LINE ไม่รองรับ push file ตรง ๆ)
+ * Body: { peerId, text?, attachments?:[{kind,name,type,dataUrl}], flex?:{altText,contents} }
  */
 router.post('/reply', async (req, res) => {
+  if (!ensureLineToken(res)) return;
   try {
-    const token = getAccessToken(req);
-    const { peerId, text = '', attachments = [] } = req.body || {};
-    if (!peerId) return res.status(400).json({ ok: false, error: 'peerId required' });
-    if (!token) return res.status(500).json({ ok: false, error: 'LINE access token not configured on server (.env)' });
+    const { peerId, text = '', attachments = [], flex = null } = req.body || {};
+    if (!peerId) return res.status(400).json({ ok:false, error:'peerId required' });
 
-    // save attachments
-    const savedFiles = [];
+    // save files from dataURL
+    const saved = [];
     for (const a of attachments || []) {
       if (!a?.dataUrl || typeof a.dataUrl !== 'string') continue;
-      const saved = saveDataUrl(a.dataUrl);
-      if (saved) savedFiles.push({ ...saved, originalName: a.name || saved.name, kind: a.kind || saved.kind });
+      const s = await saveDataUrl(a.dataUrl);
+      if (s) saved.push({ ...s, originalName: a.name || s.name });
     }
-
-    // split: images for LINE image message, others -> turn to text links
-    const images = savedFiles.filter((f) => f.kind === 'image').map((f) => ({ url: f.url, name: f.originalName }));
-    const others = savedFiles.filter((f) => f.kind !== 'image');
+    const images = saved.filter(f => f.kind === 'image').map(f => ({ url: f.url, name: f.originalName }));
+    const others = saved.filter(f => f.kind !== 'image');
 
     let finalText = String(text || '');
     if (others.length) {
-      const links = others.map((f) => `${f.kind === 'audio' ? '[เสียง]' : '[ไฟล์]'} ${f.originalName} ${f.url}`).join('\n');
+      const links = others.map(f => `${f.kind === 'audio' ? '[เสียง]' : f.kind === 'video' ? '[วิดีโอ]' : '[ไฟล์]'} ${f.originalName} ${f.url}`).join('\n');
       finalText = finalText ? `${finalText}\n${links}` : links;
     }
 
-    // push to LINE
-    const chunks = buildMessages({ text: finalText, images });
+    // send to LINE
+    const chunks = buildMessages({ text: finalText, images, flex });
     let ok = true, status = 200, lastBody = null;
     for (const msgs of chunks) {
       const payload = { to: String(peerId), messages: msgs };
-      const r = await lineAPI(token, '/v2/bot/message/push', { method: 'POST', body: JSON.stringify(payload) });
-      status = r.status;
-      lastBody = r.body;
-      if (!r.ok) { ok = false; break; }
+      const r = await lineAPI('/v2/bot/message/push', { method:'POST', body: JSON.stringify(payload) });
+      status = r.status; lastBody = r.body; if (!r.ok) { ok = false; break; }
     }
 
-    // log to DB (outgoing)
     const nowMs = Date.now();
     await upsertPeer(String(peerId), null, inferType(String(peerId)), null);
 
-    // main text row (ถ้ามี)
+    // DB log - text
     if (finalText) {
       await query(
         `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
-         VALUES (?, 'out', ?, ?, ?, NOW(), 'text', NULL)`,
-        [String(peerId), finalText, ok ? 'sent' : `err:${status}`, nowMs]
+         VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), 'text', NULL)`,
+        [String(peerId), finalText, ok?'sent':`err:${status}`, nowMs, nowMs]
       );
-
-      // realtime emit
       emitNewMessage(req, {
         id: `out-${nowMs}-${Math.random().toString(36).slice(2,8)}`,
         user_id: String(peerId),
@@ -420,24 +430,21 @@ router.post('/reply', async (req, res) => {
         timestamp: new Date(nowMs).toISOString(),
       });
     }
-
-    // each saved file -> one DB row + emit
-    for (const f of savedFiles) {
+    // DB log - files
+    for (const f of saved) {
       await query(
         `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
-         VALUES (?, 'out', ?, ?, ?, NOW(), ?, ?)`,
+         VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), ?, ?)`,
         [
           String(peerId),
           f.kind === 'image' ? `[image] ${f.originalName}` :
           f.kind === 'audio' ? `[audio] ${f.originalName}` :
+          f.kind === 'video' ? `[video] ${f.originalName}` :
                                `[file] ${f.originalName}`,
-          ok ? 'sent' : `err:${status}`,
-          nowMs,
-          f.kind,
+          ok?'sent':`err:${status}`, nowMs, nowMs, f.kind,
           `/uploads/line/${encodeURIComponent(path.basename(f.file))}`,
         ]
       );
-
       emitNewMessage(req, {
         id: `out-file-${nowMs}-${Math.random().toString(36).slice(2,8)}`,
         user_id: String(peerId),
@@ -448,88 +455,74 @@ router.post('/reply', async (req, res) => {
         timestamp: new Date(nowMs).toISOString(),
       });
     }
+    // DB log - flex
+    if (flex && typeof flex === 'object') {
+      const alt = String(flex.altText || 'flex').slice(0, 400);
+      await query(
+        `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
+         VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), 'flex', NULL)`,
+        [String(peerId), `[flex] ${alt}`, ok?'sent':`err:${status}`, nowMs, nowMs]
+      );
+      emitNewMessage(req, {
+        id: `out-flex-${nowMs}-${Math.random().toString(36).slice(2,8)}`,
+        user_id: String(peerId),
+        text: `[flex] ${alt}`,
+        file_path: null,
+        message_type: 'flex',
+        direction: 'out',
+        timestamp: new Date(nowMs).toISOString(),
+      });
+    }
 
-    if (!ok) return res.status(status).json({ ok: false, error: `LINE push failed (${status})`, data: lastBody });
-    return res.json({ ok: true });
-  } catch (e) {
-    return res.status(500).json({ ok: false, error: e.message });
-  }
+    if (!ok) return res.status(status).json({ ok:false, error:`LINE push failed (${status})`, data:lastBody });
+    res.json({ ok:true });
+  } catch (e) { res.status(500).json({ ok:false, error: e.message }); }
 });
 
 /**
  * POST /api/linegroup/push
- * Body:
- * {
- *   groupIds: ["Cxxxx","Uxxxx"],
- *   messageText: "string",
- *   notificationDisabled: boolean,
- *   attachments: [{ kind:"image", name, type, dataUrl }, ...]
- * }
- * Returns: { ok:true, results:[{id, ok, status, body}] }
+ * Body: { groupIds:[...], messageText?, notificationDisabled?, attachments?, flex? }
  */
 router.post('/push', async (req, res) => {
+  if (!ensureLineToken(res)) return;
   try {
-    const token = getAccessToken(req);
-    const {
-      groupIds = [],
-      messageText = '',
-      notificationDisabled = false,
-      attachments = [],
-    } = req.body || {};
-
-    if (!token) return res.status(500).json({ ok: false, error: 'LINE access token not configured on server (.env)' });
-
+    const { groupIds = [], messageText = '', notificationDisabled = false, attachments = [], flex = null } = req.body || {};
     const ids = Array.isArray(groupIds) ? groupIds.filter(Boolean) : [];
-    if (!ids.length) return res.status(400).json({ ok: false, error: 'groupIds required' });
+    if (!ids.length) return res.status(400).json({ ok:false, error:'groupIds required' });
 
-    // Save image attachments (push API รองรับเฉพาะ image)
     const images = [];
-    const others = []; // เก็บไฟล์ที่ไม่ใช่ภาพเพื่อพ่วงเป็นลิงก์ข้อความ
+    const others = [];
     for (const a of attachments || []) {
-      const saved = a?.dataUrl ? saveDataUrl(a.dataUrl) : null;
-      if (!saved) continue;
-      if (saved.kind === 'image') images.push({ url: saved.url, name: a.name || saved.name, saved });
-      else others.push({ url: saved.url, name: a.name || saved.name, saved, kind: saved.kind });
+      const s = a?.dataUrl ? await saveDataUrl(a.dataUrl) : null;
+      if (!s) continue;
+      if (s.kind === 'image') images.push({ url: s.url, name: a.name || s.name, saved:s });
+      else others.push({ url: s.url, name: a.name || s.name, saved:s, kind: s.kind });
     }
 
     const results = [];
     for (const id of ids) {
-      // ประกอบข้อความสุดท้าย (ถ้ามีไฟล์อื่นให้พ่วงลิงก์ลงไป)
       let finalText = String(messageText || '');
       if (others.length) {
-        const links = others.map(f => `${f.kind === 'audio' ? '[เสียง]' : '[ไฟล์]'} ${f.name} ${f.url}`).join('\n');
+        const links = others.map(f => `${f.kind === 'audio' ? '[เสียง]' : f.kind === 'video' ? '[วิดีโอ]' : '[ไฟล์]'} ${f.name} ${f.url}`).join('\n');
         finalText = finalText ? `${finalText}\n${links}` : links;
       }
-
-      const chunks = buildMessages({ text: finalText, images: images.map(i => ({ url: i.url })) });
-      let allOk = true;
-      let lastStatus = 200;
-      let lastBody = null;
+      const chunks = buildMessages({ text: finalText, images: images.map(i => ({url: i.url})), flex });
+      let allOk = true, lastStatus = 200, lastBody = null;
 
       for (const msgs of chunks) {
-        const payload = {
-          to: String(id),
-          messages: msgs,
-          ...(notificationDisabled ? { notificationDisabled: true } : {}),
-        };
-        const r = await lineAPI(token, '/v2/bot/message/push', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-        lastStatus = r.status;
-        lastBody = r.body;
-        if (!r.ok) { allOk = false; break; }
+        const payload = { to: String(id), messages: msgs, ...(notificationDisabled ? { notificationDisabled: true } : {}) };
+        const r = await lineAPI('/v2/bot/message/push', { method:'POST', body: JSON.stringify(payload) });
+        lastStatus = r.status; lastBody = r.body; if (!r.ok) { allOk = false; break; }
       }
 
-      // upsert + log message rows
       const nowMs = Date.now();
       await upsertPeer(String(id), null, inferType(String(id)), null);
 
       if (finalText) {
         await query(
           `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
-           VALUES (?, 'out', ?, ?, ?, NOW(), 'text', NULL)`,
-          [String(id), finalText, allOk ? 'sent' : `err:${lastStatus}`, nowMs]
+           VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), 'text', NULL)`,
+          [String(id), finalText, allOk?'sent':`err:${lastStatus}`, nowMs, nowMs]
         );
         emitNewMessage(req, {
           id: `out-${nowMs}-${Math.random().toString(36).slice(2,8)}`,
@@ -541,13 +534,11 @@ router.post('/push', async (req, res) => {
           timestamp: new Date(nowMs).toISOString(),
         });
       }
-
-      // image/file rows
       for (const { saved, name } of images) {
         await query(
           `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
-           VALUES (?, 'out', ?, ?, ?, NOW(), 'image', ?)`,
-          [String(id), `[image] ${name}`, allOk ? 'sent' : `err:${lastStatus}`, nowMs, `/uploads/line/${encodeURIComponent(path.basename(saved.file))}`]
+           VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), 'image', ?)`,
+          [String(id), `[image] ${name}`, allOk?'sent':`err:${lastStatus}`, nowMs, `/uploads/line/${encodeURIComponent(path.basename(saved.file))}`]
         );
         emitNewMessage(req, {
           id: `out-img-${nowMs}-${Math.random().toString(36).slice(2,8)}`,
@@ -562,15 +553,12 @@ router.post('/push', async (req, res) => {
       for (const f of others) {
         await query(
           `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
-           VALUES (?, 'out', ?, ?, ?, NOW(), ?, ?)`,
-          [
-            String(id),
-            f.kind === 'audio' ? `[audio] ${f.name}` : `[file] ${f.name}`,
-            allOk ? 'sent' : `err:${lastStatus}`,
-            nowMs,
-            f.kind,
-            `/uploads/line/${encodeURIComponent(path.basename(f.saved.file))}`,
-          ]
+           VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), ?, ?)`,
+          [String(id),
+           f.kind === 'audio' ? `[audio] ${f.name}` :
+           f.kind === 'video' ? `[video] ${f.name}` : `[file] ${f.name}`,
+           allOk?'sent':`err:${lastStatus}`, nowMs, f.kind,
+           `/uploads/line/${encodeURIComponent(path.basename(f.saved.file))}`]
         );
         emitNewMessage(req, {
           id: `out-file-${nowMs}-${Math.random().toString(36).slice(2,8)}`,
@@ -582,19 +570,125 @@ router.post('/push', async (req, res) => {
           timestamp: new Date(nowMs).toISOString(),
         });
       }
+      if (flex && typeof flex === 'object') {
+        const alt = String(flex.altText || 'flex').slice(0, 400);
+        await query(
+          `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
+           VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), 'flex', NULL)`,
+          [String(id), `[flex] ${alt}`, allOk?'sent':`err:${lastStatus}`, nowMs, nowMs]
+        );
+        emitNewMessage(req, {
+          id: `out-flex-${nowMs}-${Math.random().toString(36).slice(2,8)}`,
+          user_id: String(id),
+          text: `[flex] ${alt}`,
+          file_path: null,
+          message_type: 'flex',
+          direction: 'out',
+          timestamp: new Date(nowMs).toISOString(),
+        });
+      }
 
-      results.push({
-        id: String(id),
-        ok: allOk,
-        status: lastStatus,
-        body: typeof lastBody === 'string' ? lastBody : JSON.stringify(lastBody || {}),
+      results.push({ id:String(id), ok: allOk, status: lastStatus, body: typeof lastBody==='string'? lastBody: JSON.stringify(lastBody||{}) });
+    }
+    res.json({ ok:true, results });
+  } catch (e) { res.status(500).json({ ok:false, error: e.message }); }
+});
+
+/* ====================== LINE WEBHOOK ====================== */
+/**
+ * ตั้ง webhook URL: https://your-domain/api/linegroup/webhook
+ * รองรับ message event: text, image, video, audio, file
+ * - image/video/audio/file: ดาวน์โหลดผ่าน /v2/bot/message/{messageId}/content
+ * - เซฟไฟล์ -> บันทึก DB -> emit 'new_message' เรียลไทม์
+ *
+ * หมายเหตุ: ต้องแน่ใจว่า app ใช้ bodyParser.raw() เก็บ rawBody เพื่อ verify ลายเซ็น (หรือเก็บเอง)
+ */
+router.post('/webhook', express.json({
+  verify: (req, _res, buf) => { req.rawBody = buf.toString(); }
+}), async (req, res) => {
+  if (!ensureLineToken(res)) return;
+  try {
+    if (!verifySignature(req)) return res.status(401).json({ ok:false, error:'invalid signature' });
+
+    const events = Array.isArray(req.body?.events) ? req.body.events : [];
+    for (const ev of events) {
+      if (ev.type !== 'message') continue;
+
+      const src = ev.source || {};
+      const message = ev.message || {};
+      const peerId =
+        src.groupId ? src.groupId :
+        src.roomId  ? src.roomId  :
+        src.userId  ? src.userId  : null;
+      if (!peerId) continue;
+
+      const t = inferType(peerId);
+      await upsertPeer(peerId, null, t, null);
+
+      let text = '';
+      let msgTypeForDB = 'text';
+      let filePath = null;
+
+      if (message.type === 'text') {
+        text = message.text || '';
+        msgTypeForDB = 'text';
+      } else if (['image','video','audio','file'].includes(message.type)) {
+        // ดาวน์โหลดคอนเทนต์
+        const contentId = message.id;
+        const r = await lineAPI(`/v2/bot/message/${contentId}/content`, { method:'GET' });
+        if (!r.ok) {
+          // เก็บเป็นข้อความแจ้งเตือนแทน
+          text = `[${message.type}] (ดาวน์โหลดไม่สำเร็จ: ${r.status})`;
+          msgTypeForDB = 'text';
+        } else {
+          // NOTE: Content API ไม่คืน Content-Type เสมอไป → เดามาตรฐาน
+          let guessed = 'application/octet-stream';
+          const tHeader = r.headers?.get?.('content-type');
+          if (tHeader) guessed = tHeader;
+          else {
+            if (message.type === 'image') guessed = 'image/jpeg';
+            if (message.type === 'video') guessed = 'video/mp4';
+            if (message.type === 'audio') guessed = 'audio/m4a';
+            if (message.type === 'file')  guessed = 'application/octet-stream';
+          }
+          const saved = await saveBufferToUploads(r.raw, guessed);
+          if (saved) {
+            msgTypeForDB = saved.kind; // image | audio | video | file
+            filePath = `/uploads/line/${encodeURIComponent(path.basename(saved.file))}`;
+            // สำหรับไฟล์: ใส่ข้อความชื่อไฟล์พ่วง
+            if (message.type === 'file') text = `[file] ${message.fileName || saved.name}`;
+            else text = '';
+          } else {
+            text = `[${message.type}] (ไฟล์ใหญ่เกินหรือตรวจสอบไม่ได้)`;
+            msgTypeForDB = 'text';
+          }
+        }
+      } else {
+        // message type อื่นๆ sticker/location/etc.
+        text = `[${message.type}]`;
+        msgTypeForDB = 'text';
+      }
+
+      const nowMs = Date.now();
+      await query(
+        `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
+         VALUES (?, 'in', ?, 'received', ?, FROM_UNIXTIME(?/1000), ?, ?)`,
+        [peerId, text, nowMs, nowMs, msgTypeForDB, filePath]
+      );
+
+      emitNewMessage(req, {
+        id: `in-${nowMs}-${Math.random().toString(36).slice(2,8)}`,
+        user_id: peerId,
+        text,
+        file_path: filePath,
+        message_type: msgTypeForDB,
+        direction: 'in',
+        timestamp: new Date(nowMs).toISOString(),
       });
     }
 
-    return res.json({ ok: true, results });
-  } catch (e) {
-    return res.status(500).json({ ok: false, error: e.message });
-  }
+    res.json({ ok:true });
+  } catch (e) { res.status(500).json({ ok:false, error: e.message }); }
 });
 
 module.exports = router;
