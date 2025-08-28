@@ -43,6 +43,7 @@ export default function Registration() {
     PERMIT: 0,
   });
   const [selectedItemType, setSelectedItemType] = useState(null);
+  const [filterStatus, setFilterStatus] = useState(null);
   const token = localStorage.getItem('token');
 
   const [usernames, setUsernames] = useState([]);
@@ -163,7 +164,7 @@ const saveFormData = async (companyId, itemType, startTime = null, endTime = nul
       localStorage.setItem('savedItems', JSON.stringify(newSavedItems)); // Persist to localStorage
       return newSavedItems;
     });
-    showToast({ icon: 'success', title: 'Form data saved successfully.' });
+    showToast({ icon: 'success', title: 'Time saved.' });
     return true;
   } catch (err) {
     showToast({ icon: 'error', title: err.response?.data?.error || 'Error saving form data.' });
@@ -325,23 +326,52 @@ const fetchItemTotals = useCallback(async () => {
 
 
   useEffect(() => {
-    const handler = async (data) => {
-      const company = companies.find((c) => c.id === data.company_id);
-      showToast({
-        icon: 'info',
-        title: `บริษัท ${data.company_name || 'Unknown Company name'}`,
-        html: data.items?.length > 0 ? data.items.join('') : 'New update list'
-      });
-      await fetchChecklists();
-      fetchCompanies();
-      fetchItemTotals();
-    };
+  const handler = async (data) => {
+    const { company_id, item_type } = data;
 
-    socket.on('checklistUpdated', handler);
-    return () => socket.off('checklistUpdated', handler);
-  }, [fetchChecklists, fetchCompanies, fetchItemTotals]);
+    // Only care if this is the currently active company
+    if (activeCompany && company_id === activeCompany.id) {
+      const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
 
-  
+      try {
+        // fetch summary only for that company + item
+        const response = await axios.get('/api/registration-checklists/summary', {
+          params: { company_id, item_type, month: monthStr },
+          headers: { Authorization: `Bearer ${token} `},
+        });
+
+        const summaryData = Array.isArray(response.data) ? response.data[0] || {} : response.data || {};
+        const key = `${company_id}_${item_type}`;
+
+        // update only that one item form state
+        setEditingForm(prev => ({
+          ...prev,
+          [key]: {
+            ...prev[key],
+            invoice_by: summaryData.invoice_by || prev[key]?.invoice_by || '',
+            prepared_by: summaryData.prepared_by || prev[key]?.prepared_by || '',
+            reviewed_by: summaryData.reviewed_by || prev[key]?.reviewed_by || '',
+            remarks: summaryData.remarks || prev[key]?.remarks || '',
+            invoice_fee: summaryData.invoice_fee ?? prev[key]?.invoice_fee ?? 0,
+            invoice_service: summaryData.invoice_service || prev[key]?.invoice_service || '',
+            start_time: summaryData.start_time || prev[key]?.start_time || '',
+            end_time: summaryData.end_time || prev[key]?.end_time || '',
+            time_gap: summaryData.time_gap || prev[key]?.time_gap || '',
+          },
+        }));
+
+        // still update company totals
+        fetchCompanies();
+        fetchItemTotals();
+      } catch (err) {
+        console.error('Error refreshing checklist item:', err);
+      }
+    }
+  };
+
+  socket.on('checklistUpdated', handler);
+  return () => socket.off('checklistUpdated', handler);
+}, [activeCompany, token, globalHeaderData, fetchCompanies, fetchItemTotals]);
 
   const handleEditInputChange = async (itemType, field, value) => {
   if (!activeCompany || !itemType) return;
@@ -397,48 +427,45 @@ const fetchItemTotals = useCallback(async () => {
 
 
 const handleSelectItem = async (item) => {
-  setSelectedItem(item); // Set selectedItem immediately
-  if (!activeCompany) {
-    return;
-  }
+  if (!activeCompany) return;
 
-  const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`; // Use globalHeaderData for consistency
   const key = `${activeCompany.id}_${item.type}`;
+  setSelectedItem(item);
+
+  // If item was deleted, initialize blank
+  const existingData = editingForm[key] || {
+    invoice_by: '',
+    prepared_by: '',
+    reviewed_by: '',
+    remarks: '',
+    invoice_fee: 0,
+    invoice_service: '',
+    start_time: '',
+    end_time: '',
+    time_gap: ''
+  };
+
+  setEditingForm(prev => ({
+    ...prev,
+    [key]: existingData,
+  }));
 
   try {
+    const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
     const response = await axios.get('/api/registration-checklists/summary', {
-      params: {
-        company_id: activeCompany.id,
-        item_type: item.type,
-        month: monthStr,
-      },
-      headers: { Authorization: `Bearer ${token}` },
+      params: { company_id: activeCompany.id, item_type: item.type, month: monthStr },
+      headers: { Authorization: `Bearer ${token}` }
     });
 
-    const data =  response.data || {};
-
-    setEditingForm((prev) => ({
-      ...prev,
-      [key]: {
-        invoice_by: data.invoice_by ?? formData[key]?.invoice_by ?? '',
-        prepared_by: data.prepared_by ?? formData[key]?.prepared_by ?? '',
-        reviewed_by: data.reviewed_by ?? formData[key]?.reviewed_by ?? '',
-        remarks: data.remarks ?? formData[key]?.remarks ?? '',
-        invoice_fee: data.invoice_fee ?? formData[key]?.invoice_fee ?? 0,
-        invoice_service: data.invoice_service ?? formData[key]?.invoice_service ?? '',
-        start_time: data.start_time ?? formData[key]?.start_time ?? '',
-        end_time: data.end_time ?? formData[key]?.end_time ?? '',
-        time_gap: data.time_gap ?? formData[key]?.time_gap ?? '',
-      },
-    }));
-
-    showToast({ icon: 'success', title: `Checklist retrieved for ${item.name}.` });
+    if (response.data) {
+      setEditingForm(prev => ({
+        ...prev,
+        [key]: { ...prev[key], ...response.data }
+      }));
+    }
   } catch (err) {
-    setEditingForm((prev) => ({
-      ...prev,
-      [key]: { ...formData[key] || {}, item_type: item.type }, // Ensure item_type is set
-    }));
-    showToast({ icon: 'info', title: 'No checklist data found for this item.' });
+    // API might not have data yet — keep the blank form
+    console.warn('No data for selected item:', key);
   }
 };
 
@@ -569,7 +596,7 @@ const handleSelectItem = async (item) => {
     const key = `${activeCompany.id}_${selectedItem.type}`;
     const saved = await saveFormData(activeCompany.id, selectedItem.type);
     if (saved) {
-      showToast({ icon: 'success', title: 'Successfully saved.' });
+      showToast({ icon: 'success', title: 'Formd data Successfully saved.' });
       await fetchChecklists();
       fetchCompanies();
       fetchItemTotals();
@@ -601,11 +628,12 @@ const handleSelectItem = async (item) => {
           item_type: selectedItem.type,
           month: `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`,
         },
-        {
-          headers: { Authorization: `Bearer ${token}` }
-        }
+        { headers: { Authorization: `Bearer ${token} ` } }
       );
-      showToast({ icon: 'success', title: 'Delete successfully.' });
+
+      showToast({ icon: 'success', title: 'Deleted successfully.' });
+
+      // Clear UI immediately
       setSelectedItem(null);
       setEditingForm(prev => {
         const newForm = { ...prev };
@@ -615,72 +643,93 @@ const handleSelectItem = async (item) => {
       setSavedItems(prev => {
         const newSaved = { ...prev };
         delete newSaved[key];
-        localStorage.setItem('savedItems', JSON.stringify(newSaved)); // Update localStorage
+        localStorage.setItem('savedItems', JSON.stringify(newSaved));
         return newSaved;
       });
-      await fetchChecklists();
-      fetchCompanies();
+
+      // Refresh only totals & company list, NOT full checklist
       fetchItemTotals();
+      fetchCompanies();
+
     } catch (err) {
-      showToast({ icon: 'error', title: err.response?.data?.error || 'An error occurred while deleting.' });
+      showToast({ icon: 'error', title: err.response?.data?.error || 'Error deleting item.' });
     }
   }
 };
-  const filteredCompanies = companies.filter(c => 
-  (c.company_name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
-  c.id.toString().toLowerCase().includes(searchTerm.toLowerCase())
-);
 
-
-  return (
-    
-    
+  const filteredCompanies = companies.filter(c => {
+  const status = getCompanyStatus(c.id);
+  console.log(`Company ${c.company_name} (ID: ${c.id}) status: ${status}`);
+  return ((c.company_name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+    c.id.toString().toLowerCase().includes(searchTerm.toLowerCase())) &&
+    (filterStatus === null || 
+     (filterStatus === 'finished' && status === 'success') ||
+     (filterStatus === 'unfinished' && status === 'warning'));
+});
+  
+return (
   <Container className="mt-4">
     
     <Sidebar/>
-    <Row className="mb-3 justify-content-center">
-      {registrationItems.map((item) => (
-        <Col xs={2} className="text-center" key={item.type}>
-          <Card className={`mb-3 
-            ${selectedItemType === item.type 
-                ? 'bg-success text-dark'   // Green when selected
-                : itemTotals[item.type] > 0 
-                    ? 'bg-info text-white' // Blue when has totals
-                    : ''
-            }`}
-            style={{ cursor: 'pointer' }}
-            onClick={() => setSelectedItemType(prev => prev === item.type ? null : item.type)}
-          >
-            <Card.Body>
-              <Card.Title>{item.name}</Card.Title>
-              <Card.Text>{itemTotals[item.type]} ฿</Card.Text>
-            </Card.Body>
-          </Card>
-        </Col>
-      ))}
-    </Row>
+    <Row className="g-3" xs={1} sm={2} md={3} lg={4} >
+  {registrationItems.map((item) => (
+    <Col key={item.type}>
+      <Card
+        className={`mb-3 
+          ${selectedItemType === item.type 
+            ? 'bg-success text-dark'   // Green when selected
+            : itemTotals[item.type] > 0 
+              ? 'bg-info text-white' // Blue when has totals
+              : ''
+          }`}
+        style={{ cursor: 'pointer' }}
+        onClick={() => setSelectedItemType(prev => prev === item.type ? null : item.type)}
+      >
+        <Card.Body>
+          <Card.Title>{item.name}</Card.Title>
+          <Card.Text>{itemTotals[item.type]} ฿</Card.Text>
+        </Card.Body>
+      </Card>
+    </Col>
+  ))}
+</Row>
 
     <Row className="mb-3">
-      <Col>
+      <Col xs={12} md={3} className="d-flex gap-2 mb-2 mb-md-0">
+        <Button
+          variant="success"
+          style = {{ width: '100px', height: '50px' }}
+          onClick={() => setFilterStatus(filterStatus === 'finished' ? null : 'finished')}
+        >
+          Finished
+        </Button>
+        <Button
+          variant="warning"
+          style = {{ width: '125px', height: '50px' }}
+          onClick={() => setFilterStatus(filterStatus === 'unfinished' ? null : 'unfinished')}
+        >
+          Unfinished
+        </Button>
+      </Col>
+      <Col xs={12} md={8} className="d-flex gap-2" style={{ marginLeft: '50px' }}>
+        <Form.Control
+          type="text"
+          placeholder="Search by Company name or ID..."
+          className="flex-grow-1"
+          style={{ height: '50px' }}
+          value={searchTerm}
+          onChange={e => setSearchTerm(e.target.value)}
+        />
         <Form.Control
           type="month"
-          className="text-center fw-bold mb-3"
+          className="text-center fw-bold"
+          style={{ width: '250px', height: '50px' }}
           value={`${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`}
           onChange={e => {
             const [year, month] = e.target.value.split('-');
             setGlobalHeaderData({ year: parseInt(year), month: parseInt(month) });
           }}
         />
-        <Row>
-          <Col>
-            <Form.Control
-              type="text"
-              placeholder="Search Company name or ID..."
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-            />
-          </Col>
-        </Row>
       </Col>
     </Row>
 
@@ -721,7 +770,10 @@ const handleSelectItem = async (item) => {
             formData.prepared_by &&
             formData.reviewed_by &&
             formData.invoice_fee !== '' &&
-            formData.invoice_service;
+            formData.invoice_service &&
+            formData.start_time &&
+            formData.end_time &&
+            formData.time_gap;
           const isSaved = savedItems[key] || false;
 
           return (
@@ -830,29 +882,27 @@ const handleSelectItem = async (item) => {
                         />
                       </Col>
                     </Row>
-                    <Row className="mb-3 align-items-center">
-                      <Col md={6}>
+                    <Row className="mb-3">
+                      <Col xs={12} md={6}>
                         <Form.Label>Start Time</Form.Label>
-                        <Row className="align-items-center">
-                          <Col xs={8}>
-                            <Form.Control
-                              type="time"
-                              value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.start_time?.slice(0, 5) || ''}
-                              onChange={e => handleEditInputChange(selectedItem.type, 'start_time', `${e.target.value}:00`)}
-                              style={{ width: '100%' }}
-                            />
-                            <Form.Text className="text-muted">
-                              Current: {editingForm[`${activeCompany.id}_${selectedItem.type}`]?.start_time || 'Not set'}
-                            </Form.Text>
-                          </Col>
-                          <Col xs={4}>
-                            <Button variant="warning" onClick={() => handleStartTimeLocal(selectedItem.type)} className="w-100">
-                              Start
-                            </Button>
-                          </Col>
-                        </Row>
+                        <Col xs={12} md={9} className="mb-2 mb-md-0">
+                          <Form.Control
+                            type="time"
+                            value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.start_time?.slice(0, 5) || ''}
+                            onChange={e => handleEditInputChange(selectedItem.type, 'start_time', `${e.target.value}:00`)}
+                            style={{ width: '100%' }}
+                          />
+                          <Form.Text className="text-muted">
+                            Current: {editingForm[`${activeCompany.id}_${selectedItem.type}`]?.start_time || 'Not set'}
+                          </Form.Text>
+                        </Col>
+                        <Col xs={12} md={3}>
+                          <Button variant="warning" onClick={() => handleStartTimeLocal(selectedItem.type)} className="w-150">
+                            Start
+                          </Button>
+                        </Col>
                       </Col>
-                      <Col md={6}>
+                      <Col xs={12} md={6}>
                         <Form.Label>Time Gap</Form.Label>
                         <Form.Control
                           plaintext
@@ -864,27 +914,25 @@ const handleSelectItem = async (item) => {
                         </Button>
                       </Col>
                     </Row>
-                    <Row className="mb-3 align-items-center">
-                      <Col md={6}>
+                    <Row className="mb-3">
+                      <Col xs={12} md={6}>
                         <Form.Label>End Time</Form.Label>
-                        <Row className="align-items-center">
-                          <Col xs={8}>
-                            <Form.Control
-                              type="time"
-                              value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.end_time?.slice(0, 5) || ''}
-                              onChange={e => handleEditInputChange(selectedItem.type, 'end_time', `${e.target.value}:00`)}
-                              style={{ width: '100%' }}
-                            />
-                            <Form.Text className="text-muted">
-                              Current: {editingForm[`${activeCompany.id}_${selectedItem.type}`]?.end_time || 'Not set'}
-                            </Form.Text>
-                          </Col>
-                          <Col xs={4}>
-                            <Button variant="warning" onClick={() => handleEndTimeLocal(selectedItem.type)} className="w-100">
-                              End
-                            </Button>
-                          </Col>
-                        </Row>
+                        <Col xs={12} md={9} className="mb-2 mb-md-0">
+                          <Form.Control
+                            type="time"
+                            value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.end_time?.slice(0, 5) || ''}
+                            onChange={e => handleEditInputChange(selectedItem.type, 'end_time', `${e.target.value}:00`)}
+                            style={{ width: '100%' }}
+                          />
+                          <Form.Text className="text-muted">
+                            Current: {editingForm[`${activeCompany.id}_${selectedItem.type}`]?.end_time || 'Not set'}
+                          </Form.Text>
+                        </Col>
+                        <Col xs={12} md={3}>
+                          <Button variant="warning" onClick={() => handleEndTimeLocal(selectedItem.type)} className="w-150">
+                            End
+                          </Button>
+                        </Col>
                       </Col>
                     </Row>
 
