@@ -452,9 +452,7 @@ input[type="text"] {
 }
 
 .main-content {
-  margin-left: 220px;
-  transition: margin-left 0.3s ease;
-  padding: 24px;
+  margin: 0 auto;
 }
 
 
