@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import CreatableSelect from 'react-select/creatable';
 import axios from 'axios';
-import { Card, Button, Form, Row, Col, Container, OverlayTrigger, Tooltip, Alert, ListGroup } from 'react-bootstrap';
+import { Card, Button, Form, Row, Col, Container, OverlayTrigger, Tooltip, Alert, ListGroup, Modal } from 'react-bootstrap';
 import io from 'socket.io-client';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
@@ -44,6 +44,16 @@ export default function Registration() {
   });
   const [selectedItemType, setSelectedItemType] = useState(null);
   const [filterStatus, setFilterStatus] = useState(null);
+
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportFields, setExportFields] = useState({
+    invoice_fee: true,
+    invoice_by: true,
+    prepared_by: true,
+    reviewed_by: true,
+    invoice_service: true,
+  });
+
   const token = localStorage.getItem('token');
 
   const [usernames, setUsernames] = useState([]);
@@ -657,7 +667,39 @@ const handleSelectItem = async (item) => {
   }
 };
 
-  const filteredCompanies = companies.filter(c => {
+const handleFieldToggle = (field) => {
+  setExportFields((prev) => ({ ...prev, [field]: !prev[field] }));
+};
+
+const handleExport = async () => {
+  const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
+  try {
+    const response = await axios.get('/api/registration-checklists/excel/export', {
+      params: {
+        month: monthStr,
+        fields: Object.keys(exportFields).filter((key) => exportFields[key]).join(','),
+      },
+      headers: { Authorization: `Bearer ${token}` },
+      responseType: 'blob',
+    });
+
+    const url = window.URL.createObjectURL(new Blob([response.data]));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `registration_checklist_${monthStr}_${Date.now()}.xlsx`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setShowExportModal(false);
+    showToast({ icon: 'success', title: 'Export completed.' });
+  } catch (err) {
+    showToast({ icon: 'error', title: 'Error exporting to Excel.' });
+  }
+};
+
+
+const filteredCompanies = companies.filter(c => {
   const status = getCompanyStatus(c.id);
   console.log(`Company ${c.company_name} (ID: ${c.id}) status: ${status}`);
   return ((c.company_name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
@@ -666,7 +708,8 @@ const handleSelectItem = async (item) => {
      (filterStatus === 'finished' && status === 'success') ||
      (filterStatus === 'unfinished' && status === 'warning'));
 });
-  
+
+
 return (
   <Container className="mt-4">
     
@@ -694,36 +737,45 @@ return (
   ))}
 </Row>
 
+<Row className="mb-3">
+  <Col md={{ span: 8, offset: 4 }} className="text-end">
+    <Button variant="success" onClick={() => setShowExportModal(true)}>
+  📤 Export to Excel
+</Button>
+  </Col>
+</Row>
+
     <Row className="mb-3">
-      <Col xs={12} md={3} className="d-flex gap-2 mb-2 mb-md-0">
+      <Col xs={12} md={6} className="d-flex gap-2 mb-2 mb-md-0">
         <Button
           variant="success"
-          style = {{ width: '100px', height: '50px' }}
+          style = {{ width: '90px', height: '50px' }}
           onClick={() => setFilterStatus(filterStatus === 'finished' ? null : 'finished')}
         >
           Finished
         </Button>
         <Button
           variant="warning"
-          style = {{ width: '125px', height: '50px' }}
+          style = {{ width: '115px', height: '50px' }}
           onClick={() => setFilterStatus(filterStatus === 'unfinished' ? null : 'unfinished')}
         >
           Unfinished
         </Button>
       </Col>
-      <Col xs={12} md={8} className="d-flex gap-2" style={{ marginLeft: '50px' }}>
+      
+      <Col xs={12} md={6} className="d-flex justify-content-end gap-2">
         <Form.Control
           type="text"
           placeholder="Search by Company name or ID..."
           className="flex-grow-1"
-          style={{ height: '50px' }}
+          style={{  width: '800px', height: '50px'}}
           value={searchTerm}
           onChange={e => setSearchTerm(e.target.value)}
         />
         <Form.Control
           type="month"
           className="text-center fw-bold"
-          style={{ width: '250px', height: '50px' }}
+          style={{ width: '250px', height: '50px', }}
           value={`${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`}
           onChange={e => {
             const [year, month] = e.target.value.split('-');
@@ -957,6 +1009,32 @@ return (
         )}
       </Col>
     </Row>
+
+    <Modal show={showExportModal} onHide={() => setShowExportModal(false)} centered>
+    <Modal.Header closeButton>
+      <Modal.Title>Select fields to export.</Modal.Title>
+    </Modal.Header>
+    <Modal.Body>
+      {Object.keys(exportFields).map((field) => (
+        <Form.Check
+          key={field}
+          type="checkbox"
+          label={field}
+          checked={exportFields[field]}
+          onChange={() => handleFieldToggle(field)}
+        />
+      ))}
+    </Modal.Body>
+    <Modal.Footer>
+      <Button variant="secondary" onClick={() => setShowExportModal(false)}>
+        Cancel
+      </Button>
+      <Button variant="primary" onClick={handleExport}>
+        Export
+      </Button>
+    </Modal.Footer>
+  </Modal>
+
   </Container>
 );
 }
