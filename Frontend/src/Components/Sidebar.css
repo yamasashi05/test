@@ -1,49 +1,235 @@
-/* ปุ่มวงกลมเล็ก ๆ เปิดเมนู */
-.btn-circle {
+/* Main Sidebar Container */
+.gemini-sidebar {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100dvh; /* Dynamic viewport height is better for mobile browsers */
+  width: 260px;
+  padding: 0.75rem;
+  background-color: var(--bs-tertiary-bg);
+  border-right: 1px solid var(--bs-border-color-translucent);
+  transition: width 0.3s ease-in-out;
+  z-index: 1040; /* Positioned below modals but above most content */
+}
+
+/* Collapsed State */
+.gemini-sidebar.collapsed {
+  width: 80px;
+}
+
+/* Header (Toggle Button) */
+.sidebar-header {
+  padding: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.sidebar-toggle {
+  background: none;
+  border: none;
+  border-radius: 50%;
+  padding: 0.5rem;
   width: 48px;
   height: 48px;
-  border-radius: 10;
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
+  color: var(--bs-secondary-color);
+  transition: background-color 0.2s ease;
+}
+
+.sidebar-toggle:hover {
+  background-color: var(--bs-secondary-bg);
+}
+
+.sidebar-toggle svg {
+  font-size: 1.5rem;
+}
+
+/* Menu Wrapper for scrolling */
+.sidebar-menu-wrapper {
+  flex-grow: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* Main Menu List */
+.sidebar-menu {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.sidebar-menu li {
+  margin-bottom: 0.25rem;
+}
+
+/* Generic Menu Item Style */
+.menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0.75rem; /* 12px */
+  border-radius: 999px; /* Pill shape */
+  border: none;
+  background-color: transparent;
+  color: var(--bs-body-color);
+  text-align: left;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, color 0.2s ease;
+  position: relative;
+}
+
+.menu-item:hover {
+  background-color: var(--bs-secondary-bg);
+  color: var(--bs-emphasis-color);
+}
+
+.menu-item.active {
+  background-color: var(--bs-primary-bg-subtle);
+  color: var(--bs-emphasis-color);
+  font-weight: 500;
+}
+
+.menu-icon {
+  font-size: 1.3rem; /* ~21px */
+  margin-right: 1rem; /* 16px */
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  transition: margin-right 0.3s ease-in-out;
+}
+
+.menu-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 1;
+  transition: opacity 0.2s ease;
+  font-size: 0.9rem;
+  flex-grow: 1;
+}
+
+/* Collapsed State Item Adjustments */
+.gemini-sidebar.collapsed .menu-item {
   justify-content: center;
 }
 
-/* การ์ดเมนู */
-.menu-card {
-  /* ใช้ตัวแปรของ Bootstrap ตามธีม */
-  border-color: var(--bs-border-color);
-  background: var(--bs-body-bg);
-  transition: transform 160ms ease, box-shadow 200ms ease,
-    background-color 200ms ease, border-color 200ms ease;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+.gemini-sidebar.collapsed .menu-icon {
+  margin-right: 0;
 }
 
-.menu-card:hover,
-.menu-card:focus-visible {
-  transform: translateY(-2px);
-  background: var(--bs-tertiary-bg);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
-  outline: none;
+.gemini-sidebar.collapsed .menu-label,
+.gemini-sidebar.collapsed .menu-chevron {
+  opacity: 0;
+  width: 0;
+  position: absolute; /* Remove from layout */
+  pointer-events: none;
 }
 
-.menu-card:active {
-  transform: translateY(0);
+/* Footer Section */
+.sidebar-footer {
+  margin-top: auto; /* Pushes footer to the bottom */
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--bs-border-color-translucent);
 }
 
-.menu-card-active {
-  border-color: var(--bs-primary);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--bs-primary), white 70%);
+/* Responsive: On smaller screens, the sidebar is hidden off-canvas */
+@media (max-width: 768px) {
+  .gemini-sidebar {
+    transform: translateX(-100%);
+  }
 }
 
-/* ไอคอนให้ขนาดเท่ากันทุกตัว และใช้สีตามธีม */
-.menu-icon {
-  font-size: 1.75rem; /* ~28px */
-  color: var(--bs-primary);
+/* --- NEW DROPDOWN STYLES --- */
+
+.menu-chevron {
+  transition: transform 0.3s ease;
+  margin-left: auto;
 }
 
-/* ลด motion สำหรับผู้ใช้ที่ตั้งค่าลดแอนิเมชัน */
-@media (prefers-reduced-motion: reduce) {
-  .menu-card {
-    transition: none;
+.menu-chevron.open {
+  transform: rotate(180deg);
+}
+
+.sidebar-submenu {
+  list-style: none;
+  padding-left: 1.5rem; /* Indent sub-items */
+  margin-top: 0.25rem;
+  margin-bottom: 0;
+}
+
+.sidebar-submenu .menu-item {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.sidebar-submenu .menu-icon {
+  font-size: 1.1rem; /* Make sub-item icons slightly smaller */
+}
+
+.sidebar-submenu .menu-label {
+  font-size: 0.85rem;
+}
+
+/* NEW STYLES FOR MOBILE/TABLET POPOUT */
+@media (max-width: 768px) {
+  .gemini-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100%;
+    transform: translateX(-100%);
+    transition: transform 0.3s ease-in-out;
+    z-index: 1050; /* Ensure it's above other content */
+    background-color: #fff; /* Give it a solid background */
+  }
+
+  .gemini-sidebar.open {
+    transform: translateX(0);
+  }
+
+  body.sidebar-expanded,
+  body.sidebar-collapsed {
+    padding-left: 0;
+  }
+}
+
+.sidebar-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: 1045;
+  display: none;
+}
+
+.sidebar-backdrop.show {
+  display: block;
+}
+
+.mobile-sidebar-toggle {
+  display: none; /* Hidden by default on large screens */
+  position: fixed;
+  top: 15px;
+  left: 15px;
+  z-index: 1051;
+  background-color: #fff;
+  border: 1px solid #ddd;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+  align-items: center;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+}
+
+@media (max-width: 768px) {
+  .mobile-sidebar-toggle {
+    display: flex; /* Show on mobile/tablet */
   }
 }

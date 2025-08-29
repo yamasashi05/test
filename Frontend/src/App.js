@@ -32,6 +32,10 @@ import NotFound from './Components/NotFound';
 
 // Sme Components
 import Dashboardsme from './Sme/Dashboardsme';
+import ChartOfAccounts from './Sme/ChartOfAccounts';
+import ChartOfAccountSub from './Sme/ChartOfAccountSub';
+import CRUDSMECompany from './Sme/CRUDSMECompany';
+import CustomerCRUD from './Sme/CustomerCRUD';
 import LogViewer from './Sme/LogViewer'; // Assuming you have a LogViewer component  
 import CompanyDashboard from './Sme/CompanyDashboard'; // Assuming you have a CompanyDashboard component
 import TeamUsers from './Sme/TeamUsers'; // Assuming you have a TeamUsers component
@@ -90,6 +94,10 @@ function App() {
         <Route path="/dashboard/:year" element={token ? (role === 'admin' ? <Dashboard /> : <Employee />) : <Navigate to="/login" />} />
         <Route path="/dashboardformonth" element={token ? <DashboardForMonth /> : <Navigate to="/login" />} />
         <Route path="/dashboardsme" element={token ? <Dashboardsme /> : <Navigate to="/login" />} />
+        <Route path="/ChartOfAccounts" element={token ? <ChartOfAccounts /> : <Navigate to="/login" />} />
+        <Route path="/ChartOfAccountSub" element={token ? <ChartOfAccountSub /> : <Navigate to="/login" />} />
+        <Route path="/CRUDSMECompany" element={token ? <CRUDSMECompany /> : <Navigate to="/login" />} />
+        <Route path="/CustomerCRUD" element={token ? <CustomerCRUD /> : <Navigate to="/login" />} />
         <Route path="/:companyId/sme-dashboard" element={<CompanyDashboard />} />
         <Route path="/team-management" element={token ? <TeamUsers /> : <Navigate to="/login" />} />
         <Route path="/adminpage" element={token ? <AdminUserPage /> : <Navigate to="/login" />} />

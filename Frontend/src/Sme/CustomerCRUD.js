@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Row, Col, Spinner } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import axios from 'axios';
+import Sidebar from '../Components/Sidebar';
 
 // ฟิลด์ลูกค้าตามฐานข้อมูล
 const initialForm = {
@@ -105,10 +106,13 @@ export default function CustomerCRUD() {
   };
 
   return (
-    <div>
-      <div className="d-flex justify-content-between mb-2">
-        <h5>รายชื่อลูกค้า</h5>
-        <Button variant="primary" onClick={() => handleShowModal()}>เพิ่มลูกค้า</Button>
+    
+      
+      <div>
+        <Sidebar />
+        <div className="d-flex justify-content-between mb-2">
+          <h5>รายชื่อลูกค้า</h5>
+          <Button variant="primary" onClick={() => handleShowModal()}>เพิ่มลูกค้า</Button>
       </div>
       <Table striped bordered hover responsive size="sm">
         <thead>

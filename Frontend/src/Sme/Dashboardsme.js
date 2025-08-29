@@ -2,11 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { Container, Card, Row, Col, Button, Modal, Form, Badge } from 'react-bootstrap';
 import axios from 'axios';
 import Swal from 'sweetalert2';
-import CRUDSMECompany from './CRUDSMECompany';
-import ChartOfAccounts from './ChartOfAccounts';
+//import CRUDSMECompany from './CRUDSMECompany';
+//import ChartOfAccounts from './ChartOfAccounts';
 import Sidebar from '../Components/Sidebar';
-import ChartOfAccountSub from './ChartOfAccountSub';
-import CustomerCRUD from './CustomerCRUD';
+//import ChartOfAccountSub from './ChartOfAccountSub';
+//import CustomerCRUD from './CustomerCRUD';
 
 function DashboardTeamManager() {
   const [teams, setTeams] = useState([]);
@@ -363,11 +363,7 @@ const handleRemoveMember = async (teamId, userId) => {
           </Modal.Footer>
         </Modal>
 
-        {/* Other components */}
-        <CRUDSMECompany />
-        <ChartOfAccounts />
-        <ChartOfAccountSub />
-        <CustomerCRUD />
+        
       </Container>
     </>
   );
