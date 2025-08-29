@@ -23,14 +23,14 @@ import { motion } from "framer-motion";
 import dayjs from "dayjs";
 import { Dropdown, ButtonGroup } from "react-bootstrap";
 
-function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
+function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId ,onTeamChange}) {
   const params = useParams();
   const companyId = propCompanyId || params.companyId;
   const token = localStorage.getItem("token");
 
   // State
   const [user, setUser] = useState(null);
-  const [selectedTeamId, setSelectedTeamId] = useState(""); // ทีมที่เลือก
+
   const [quotations, setQuotations] = useState([]);
   const [filtered, setFiltered] = useState([]);
   const [search, setSearch] = useState("");
@@ -97,8 +97,9 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
           headers: { Authorization: `Bearer ${token}` },
         });
         setUser(res.data);
-        if (res.data?.teams?.length > 0) {
-          setSelectedTeamId(res.data.teams[0].team_id + "");
+        if (res.data?.teams?.length > 0 && !teamId) {
+          const firstTeam = res.data.teams[0];
+          if (onTeamChange) onTeamChange(firstTeam.team_id);
         }
       } catch (err) {
         console.error(err);
@@ -120,12 +121,12 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
 
   // Fetch quotations (by selectedTeamId, companyId)
   const fetchQuotations = async () => {
-    if (!selectedTeamId || !companyId) return;
+    if (!teamId || !companyId) return;
     setLoading(true);
     try {
       let params = {
         company_id: companyId,
-        team_id: selectedTeamId,
+        team_id: teamId,
         limit: 100,
       };
       const res = await axios.get(
@@ -167,9 +168,8 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     }
   };
 
-  useEffect(() => {
-    if (selectedTeamId && companyId) fetchQuotations();
-  }, [selectedTeamId, companyId]);
+  
+    useEffect(() => { if (teamId && companyId) fetchQuotations(); }, [teamId, companyId]);
 
   // Filter display
   useEffect(() => {
@@ -325,7 +325,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
       socket.off("quotationUpdated");
       socket.off("quotationDeleted");
     };
-  }, [selectedTeamId, companyId]);
+  }, [teamId, companyId]);
 
   const pageCount = Math.ceil(filtered.length / rowsPerPage);
   const displayed = filtered.slice(
@@ -339,7 +339,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
       <Container fluid className="mt-4">
         <Row className="mb-3">
           {!hideChart && (
-            <QuotationChart team_id={selectedTeamId} company_id={companyId} />
+            <QuotationChart team_id={teamId} company_id={companyId} />
           )}
           <Col>
             <Form.Control
@@ -363,9 +363,9 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
           </Col>
           <Col>
             <Form.Select
-              value={selectedTeamId}
+              value={teamId || ""}
               onChange={(e) => {
-                setSelectedTeamId(e.target.value);
+                if (onTeamChange) onTeamChange(e.target.value);
                 setCurrentPage(1);
               }}
               disabled={!user?.teams?.length}
@@ -399,7 +399,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
               className="ms-2"
               variant="primary"
               onClick={() => setShowSidebar(true)}
-              disabled={!selectedTeamId}
+              disabled={!teamId}
             >
               ➕ สร้าง
             </Button>
@@ -852,7 +852,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             mode={editData ? "qt-edit" : "qt-create"}
             quotationData={editData}
             companyId={companyId}
-            teamId={selectedTeamId}
+            teamId={teamId}
             company={company}
           />
         </motion.div>
