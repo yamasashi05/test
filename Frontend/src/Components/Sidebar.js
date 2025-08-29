@@ -11,7 +11,7 @@ import {
   BsFileSpreadsheetFill,
   BsBoxArrowRight,
   BsMoonStars,
-  BsList, // <<< ADDED
+  BsList,
   BsGlobe,
   BsLine,
   BsChevronDown,
@@ -105,7 +105,6 @@ export default function Sidebar() {
   const [isCollapsed, setIsCollapsed] = useState(() =>
     JSON.parse(localStorage.getItem("sidebarCollapsed") || "false")
   );
-  // NEW: State for mobile pop-up visibility
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [language, setLanguage] = useState(() => localStorage.getItem("language") || "th");
   const [darkMode, setDarkMode] = useState(() =>
@@ -150,6 +149,20 @@ export default function Sidebar() {
       document.body.classList.remove("sidebar-expanded", "sidebar-collapsed");
     };
   }, [isCollapsed]);
+
+  // <<< NEWLY ADDED CODE >>>
+  useEffect(() => {
+    if (isMobileOpen) {
+      document.body.classList.add("sidebar-mobile-open");
+    } else {
+      document.body.classList.remove("sidebar-mobile-open");
+    }
+    // Cleanup function to remove the class if the component unmounts
+    return () => {
+      document.body.classList.remove("sidebar-mobile-open");
+    };
+  }, [isMobileOpen]);
+  // <<< END OF NEWLY ADDED CODE >>>
 
   const handleLogout = useCallback(() => {
     MySwal.fire({
@@ -201,7 +214,6 @@ export default function Sidebar() {
       return subItems.some(item => isActive(item.path));
   };
   
-  // NEW: Close sidebar when navigating on mobile
   const handleNavigate = (path) => {
     if (path) {
       navigate(path);
@@ -211,7 +223,6 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* NEW: Mobile Toggle Button */}
       <button
         type="button"
         className="mobile-sidebar-toggle"
@@ -221,7 +232,6 @@ export default function Sidebar() {
         <BsList size={24} />
       </button>
       
-      {/* NEW: Backdrop for mobile */}
       <div 
         className={`sidebar-backdrop ${isMobileOpen ? 'show' : ''}`}
         onClick={() => setIsMobileOpen(false)}
@@ -263,7 +273,7 @@ export default function Sidebar() {
                           <button
                             type="button"
                             className={`menu-item w-100 ${isActive(subItem.path) ? "active" : ""}`}
-                            onClick={() => handleNavigate(subItem.path)} // UPDATED
+                            onClick={() => handleNavigate(subItem.path)}
                           >
                             <span className="menu-icon">{subItem.icon}</span>
                             <span className="menu-label">{subItem.label}</span>
@@ -278,7 +288,7 @@ export default function Sidebar() {
                   <button
                     type="button"
                     className={`menu-item ${isActive(item.path) ? "active" : ""}`}
-                    onClick={() => handleNavigate(item.path)} // UPDATED
+                    onClick={() => handleNavigate(item.path)}
                     title={isCollapsed ? item.label : undefined}
                   >
                     <span className="menu-icon">{item.icon}</span>

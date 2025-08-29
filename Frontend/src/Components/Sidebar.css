@@ -232,4 +232,10 @@
   .mobile-sidebar-toggle {
     display: flex; /* Show on mobile/tablet */
   }
+
+  /* <<< NEWLY ADDED CODE >>> */
+  body.sidebar-mobile-open .mobile-sidebar-toggle {
+    display: none;
+  }
+  /* <<< END OF NEWLY ADDED CODE >>> */
 }
