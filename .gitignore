@@ -22,3 +22,4 @@ financial-api/routes/Frontend.js
 financial-api/logs.txt
 financial-api/logs.txt
 financial-api/logs.txt
+*.xlsx

@@ -1,6 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const ExcelJS = require('exceljs');
+const path = require('path');
+const fs = require('fs');
 const authenticateToken = require('../middleware/authenticateToken');
 
 
@@ -585,6 +588,195 @@ router.get('/company-names', authenticateToken, async (req, res) => {
     res.status(500).json({ error: 'Database error', detail: err.message });
   }
 });
+
+// 📌 GET: Export to Excel
+router.get('/excel/export', authenticateToken, async (req, res) => {
+  try {
+    const { month, fields } = req.query;
+    if (!month) {
+      return res.status(400).json({ error: 'Missing month' });
+    }
+
+    const selectedFields = fields
+      ? (Array.isArray(fields) ? fields:  fields.split(',').map(f => f.trim())).filter(f => f)
+      : [];
+      if(selectedFields.length === 0) {
+        return res.status(400).json({ error: 'No fields selected for export'});
+      }
+
+    const [yearStr, monthStr] = month.split('-');
+    const year = parseInt(yearStr, 10);
+    const monthNum = parseInt(monthStr, 10);
+
+    // 🔹 Query all checklists for this month
+    const [rows] = await db.promise().query(
+      `
+      SELECT 
+        f.id as company_id,
+        f.company_name,
+        cl.item_type,
+        cl.invoice_fee,
+        cl.invoice_by,
+        cl.prepared_by,
+        cl.reviewed_by,
+        cl.invoice_service
+      FROM registration_headers h
+      JOIN financialsubmission2024 f ON f.id = h.company_id
+      LEFT JOIN registration_checklists cl ON cl.header_id = h.id
+      WHERE h.year = ? AND h.month = ?
+      ORDER BY f.id
+      `,
+      [year, monthNum]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'No data found for this month' });
+    }
+
+    // 🔹 Get ALL companies and item types (even if no data)
+    const [allCompanies] = await db.promise().query(
+      `SELECT id as company_id, company_name FROM financialsubmission2024 ORDER BY id ASC`
+    );
+
+    // Preferred order
+    const preferredOrder = ["DBD", "RD", "SSO", "VISAWORK", "PERMIT"];
+
+    const companies = allCompanies; // always include all companies
+    const itemTypes = preferredOrder;
+
+    // 🔹 Create workbook
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Export');
+
+    // 🔹 First row = main headers (Company + merged item types)
+    let firstRow = ['Company Name'];
+    let mergeRanges = [];
+    let colIndex = 2; // column index for merging
+    
+    itemTypes.forEach(item => {
+      firstRow.push(item);
+      const start = colIndex;
+      const end = colIndex + selectedFields.length - 1;
+      mergeRanges.push({ start, end });
+      
+      for (let i = 1; i < selectedFields.length; i++) {
+        firstRow.push(null); // filler for merged cells
+      }
+      colIndex = end + 1;
+    });
+    sheet.addRow(firstRow);
+
+    // 🔹 Second row = field names (sub-headers)
+    let secondRow = [''];
+    itemTypes.forEach(() => {
+      selectedFields.forEach(field => {
+        secondRow.push(field);
+      });
+    });
+    sheet.addRow(secondRow);
+    sheet.mergeCells(1, 1, 2, 1);  // (row1, col1, row2, col1)
+
+    // 🔹 Apply merges for item types
+    mergeRanges.forEach((range, i) => {
+      sheet.mergeCells(1, range.start, 1, range.end);
+    });
+
+    // 🔹 Make header rows bold
+    [1, 2].forEach(rowNum => {
+      const row = sheet.getRow(rowNum);
+      row.eachCell(cell => {
+        cell.font = { bold: true };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      });
+    });        
+
+     // 🔹 Set column widths
+    let columns = [
+      { header: 'Company Name', width: 80 }
+    ];
+    itemTypes.forEach(item => {
+      selectedFields.forEach(field => {
+        columns.push({ header: `${item}`, width: 20 });
+      });
+    });
+    sheet.columns = columns;
+
+    // 🔹 Fill data rows
+    companies.forEach(company => {
+      const rowData = [company.company_name];
+      itemTypes.forEach(item => {
+        const checklist = rows.find(r => r.company_id === company.company_id && r.item_type === item);
+        selectedFields.forEach(field => {
+          rowData.push(checklist ? checklist[field] || null : null);
+        });
+      });
+      sheet.addRow(rowData);
+    });
+
+    // 🔹 Ensure all cells exist for every row
+    const totalColumns = sheet.columnCount;  
+    sheet.eachRow((row, rowNumber) => {
+      for (let col = 1; col <= totalColumns; col++) {
+        const cell = row.getCell(col);
+        if (cell.value === undefined || cell.value === null) {
+          cell.value = ""; // force cell to exist
+        }
+      }
+    });
+
+    // 🔹 Apply borders to all cells
+    sheet.eachRow(row => {
+      row.eachCell(cell => {
+        cell.border = {
+          top: { style: 'thin' },
+          left: { style: 'thin' },
+          bottom: { style: 'thin' },
+          right: { style: 'thin' }
+        };
+      });
+    });
+
+    // 🔹 Add borders around each item_type group
+    mergeRanges.forEach(range => {
+      const startCol = range.start;
+      const endCol = range.end;
+
+      // Apply thicker borders between item_type groups
+      sheet.eachRow(row => {
+        if (row.getCell(startCol)) {
+          row.getCell(startCol).border = {
+            ...row.getCell(startCol).border,
+            left: { style: 'medium' }
+          };
+        }
+        if (row.getCell(endCol)) {
+          row.getCell(endCol).border = {
+            ...row.getCell(endCol).border,
+            right: { style: 'medium' }
+          };
+        }
+      });
+    });
+
+
+    // 🔹 Send Excel file to frontend
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename=registration_checklist_${month}_${Date.now()}.xlsx`
+    );
+
+    await workbook.xlsx.write(res);
+    res.end();
+  } catch (err) {
+    console.error('Excel export error:', err);
+    res.status(500).json({ error: 'Failed to export Excel', detail: err.message });
+  }
+});
+
 
 
 
