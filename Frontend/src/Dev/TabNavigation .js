@@ -93,7 +93,7 @@ function CompanyDashboard() {
         <Container className="py-4">
             <NavbarWithSidebar/>
             <p></p>
-            <h4>🏢 Dashboard บริษัท {summary.company_name || 'ไม่พบชื่อบริษัท'}</h4>
+            <h4>🏢 Dashboard บริษัท {summary.company_name || 'กรุณาเลือกบริษัท'}</h4>
 
             <Row className="my-3">
                 <Col md={4}>

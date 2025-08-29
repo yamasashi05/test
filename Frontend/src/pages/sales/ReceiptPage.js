@@ -25,12 +25,10 @@ import socket from "../../socket";
 import { motion } from "framer-motion";
 import dayjs from "dayjs";
 
-function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
+function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, onTeamChange }) {
   const { companyId } = useParams();
   const token = localStorage.getItem("token");
-
   const [user, setUser] = useState(null);
-  const [selectedTeamId, setSelectedTeamId] = useState("");
   const [quotations, setQuotations] = useState([]);
   const [filtered, setFiltered] = useState([]);
   const [search, setSearch] = useState("");
@@ -110,8 +108,9 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
         });
         setUser(res.data);
         // default ให้เลือกทีมแรกถ้ามี
-        if (res.data?.teams?.length > 0) {
-          setSelectedTeamId(res.data.teams[0].team_id + "");
+        if (res.data?.teams?.length > 0 && !teamId) {
+          const firstTeam = res.data.teams[0];
+          if (onTeamChange) onTeamChange(firstTeam.team_id);
         }
       } catch (err) {
         console.error(err);
@@ -122,13 +121,13 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
 
   // Fetch quotations
   const fetchQuotations = async () => {
-    if (!selectedTeamId || !companyId) return;
+    if (!teamId || !companyId) return;
     setLoading(true);
     try {
       const res = await axios.get(
         `${process.env.REACT_APP_API_URL}/api/quotations`,
         {
-          params: { company_id: companyId, team_id: selectedTeamId, limit: 100 },
+          params: { company_id: companyId, team_id: teamId, limit: 100 },
           headers: { Authorization: `Bearer ${token}` },
         }
       );
@@ -175,9 +174,7 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   };
 
   // Fetch quotations when team or company changes
-  useEffect(() => {
-    if (selectedTeamId && companyId) fetchQuotations();
-  }, [selectedTeamId, companyId]);
+  useEffect(() => { if (teamId && companyId) fetchQuotations(); }, [teamId, companyId]);
 
   // Filter display
   useEffect(() => {
@@ -285,7 +282,7 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
       socket.off("quotationStatusUpdated", refresh);
       socket.off("quotationDeleted", refresh);
     };
-  }, [selectedTeamId, companyId]);
+  }, [teamId, companyId]);
 
   const pageCount = Math.ceil(filtered.length / rowsPerPage);
   const displayed = filtered.slice(
@@ -299,7 +296,7 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
       <Container fluid className="mt-4">
         <Row className="mb-3">
           {!hideChart && (
-            <QuotationChart team_id={selectedTeamId} company_id={companyId} />
+            <QuotationChart team_id={teamId} company_id={companyId} />
           )}
           <Col>
             <Form.Control
@@ -323,13 +320,13 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
           </Col>
           <Col>
             <Form.Select
-              value={selectedTeamId}
-              onChange={e => {
-                setSelectedTeamId(e.target.value);
-                setCurrentPage(1);
-              }}
-              disabled={!user?.teams?.length}
-            >
+  value={teamId || ""}
+  onChange={(e) => {
+    if (onTeamChange) onTeamChange(e.target.value);
+    setCurrentPage(1);
+  }}
+  disabled={!user?.teams?.length}
+>
               {user?.teams?.map(t => (
                 <option key={t.team_id} value={t.team_id}>{t.team_name}</option>
               ))}
@@ -376,7 +373,7 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
               mode={mode}
               quotationData={editData || {}}
               companyId={companyId}
-              teamId={selectedTeamId}
+              teamId={teamId}
               company={company}
             />
 
@@ -723,7 +720,7 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
               mode={mode}
               quotationData={editData || {}}
               companyId={companyId}
-              teamId={selectedTeamId}
+              teamId={teamId}
               company={company}
             />
           </motion.div>

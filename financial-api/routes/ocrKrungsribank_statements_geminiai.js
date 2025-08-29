@@ -15,7 +15,7 @@ const db = require('../db');
 
 // --- Initialization ---
 // Initialize Gemini AI client (requires an API key)
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY2); // Using GEMINI_API_KEY2 for better compatibility
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY2); // Using GEMINI_API_KEY for better compatibility
 const upload = multer({
   storage: multer.memoryStorage()
 });
@@ -81,7 +81,7 @@ const getLocalTimestamp = () => {
 async function askGemini(rawText, imageBuffer) {
   // Use a multimodal model like 'gemini-1.5-flash'
   const model = genAI.getGenerativeModel({
-    model: 'gemini-1.5-flash'
+    model: 'gemini-2.0-flash'
   });
 
   const prompt = `You are a Thai bank statement analyst specialized in Krungsri Bank statements. You will receive raw OCR text extracted from an image of a Krungsri bank statement, which may include line breaks, formatting issues, or incorrect characters. Your task is to carefully analyze this OCR text and reconstruct a clean, structured JSON array of transactions, correcting OCR errors and aligning all fields accurately. Carefully analyze the text and numbers provided from an image and make no mistakes. Afer analyzing the images, ensure the deposits and withdrawals are correctly identified and formatted by calculating the balance based on the transactions. When there are multiple images, they will be differentiated by a filename and you should process each image separately. Analyze the images one by one, and do not combine transactions from different images. Extract each transaction into an object with the following fields: Transaction Date (in format YYYY-MM-DD), Code, Debit (-) (amount as string, empty if not present), Credit (+) (amount as string, empty if not present), Balance (amount as string), Teller (e.g. "0700W", "0700B", or "0001A", etc.)
@@ -412,7 +412,6 @@ router.get('/excel/export-by-ids', async (req, res) => {
         }
 
         const workbook = new ExcelJS.Workbook();
-        const usedSheetNames = new Map();
 
         for (const row of rows) {
             // ... (The same logic as your '/excel/export-all' route to create a worksheet for each row)
@@ -476,14 +475,14 @@ router.get('/excel/export-by-ids', async (req, res) => {
                 };
                 const row = worksheet.addRow(cleanTxn);
                 // Assuming your addVerificationFormulas function is accessible here
-                addVerificationFormulas(row, row.number, index, 'C', 'D', 'E', 8, 9, 'H');
+                addVerificationFormulas(row, row.number + 3, index, 'C', 'D', 'E', 8, 9, 'H');
             });
             worksheet.insertRow(1, [`Filename: ${row.filename}`]);
             worksheet.insertRow(2, [`Timestamp: ${row.timestamp}`]);
             worksheet.insertRow(3, []);
         }
 
-        const outputFilename = `uobbank_selected_statements_${Date.now()}.xlsx`;
+        const outputFilename = `krungsribank_selected_statements_${Date.now()}.xlsx`;
         const outputPath = path.join(__dirname, '..', 'exports', outputFilename);
         const exportDir = path.dirname(outputPath);
 
@@ -516,7 +515,6 @@ router.get('/excel/export-all', async (req, res) => {
     }
 
     const workbook = new ExcelJS.Workbook();
-    const usedSheetNames = new Map();
 
     for (const row of rows) {
       let transactions;
