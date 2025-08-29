@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, useMemo} from 'react';
 import CreatableSelect from 'react-select/creatable';
 import axios from 'axios';
 import { Card, Button, Form, Row, Col, Container, OverlayTrigger, Tooltip, Alert, ListGroup, Modal } from 'react-bootstrap';
@@ -44,6 +44,7 @@ export default function Registration() {
   });
   const [selectedItemType, setSelectedItemType] = useState(null);
   const [filterStatus, setFilterStatus] = useState(null);
+  const [companyCounts, setCompanyCounts] = useState({ finished: 0, unfinished: 0 });
 
   const [showExportModal, setShowExportModal] = useState(false);
   const [exportFields, setExportFields] = useState({
@@ -52,6 +53,7 @@ export default function Registration() {
     prepared_by: true,
     reviewed_by: true,
     invoice_service: true,
+    time_gap: true,
   });
 
   const token = localStorage.getItem('token');
@@ -116,7 +118,7 @@ const saveFormData = async (companyId, itemType, startTime = null, endTime = nul
   const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
   const key = `${companyId}_${itemType}`;
   const data = editingForm[key] || {};
-  
+
   try {
     const response = await axios.post('/api/registration-checklists/', {
       company_id: companyId,
@@ -134,7 +136,7 @@ const saveFormData = async (companyId, itemType, startTime = null, endTime = nul
     }, {
       headers: { Authorization: `Bearer ${token}` }
     });
-    console.log('Save Response:', response.data);
+    console.log('saveFormData Response:', response.data);
 
     setFormData((prev) => ({
       ...prev,
@@ -150,11 +152,11 @@ const saveFormData = async (companyId, itemType, startTime = null, endTime = nul
         time_gap: timeGap || data.time_gap || '',
       },
     }));
-    
+
     setEditingForm((prev) => ({
       ...prev,
       [key]: {
-        ...prev[key], // keep any in-progress edits
+        ...prev[key],
         invoice_by: data.invoice_by || prev[key]?.invoice_by || '',
         prepared_by: data.prepared_by || prev[key]?.prepared_by || '',
         reviewed_by: data.reviewed_by || prev[key]?.reviewed_by || '',
@@ -171,13 +173,18 @@ const saveFormData = async (companyId, itemType, startTime = null, endTime = nul
         ...prev,
         [key]: true,
       };
-      localStorage.setItem('savedItems', JSON.stringify(newSavedItems)); // Persist to localStorage
+      localStorage.setItem('savedItems', JSON.stringify(newSavedItems));
       return newSavedItems;
     });
+
+    // Refresh checklists to update total_time
+    await fetchChecklists();
+    console.log('After saveFormData, companies state:', companies);
     showToast({ icon: 'success', title: 'Time saved.' });
     return true;
   } catch (err) {
     showToast({ icon: 'error', title: err.response?.data?.error || 'Error saving form data.' });
+    console.error('saveFormData Error:', err);
     return false;
   }
 };
@@ -193,7 +200,10 @@ const saveFormData = async (companyId, itemType, startTime = null, endTime = nul
     const form = {};
     const newSavedItems = {};
 
+    console.log('fetchChecklists API Response:', checklistRes.data);
+
     checklistRes.data.forEach((row) => {
+      console.log(`Row for company ${row.company_id}: time_gap = ${row.time_gap}, total_time = ${row.total_time}`);
       if (!grouped[row.company_id]) {
         grouped[row.company_id] = {
           header: { year: row.year, month: row.month },
@@ -222,14 +232,49 @@ const saveFormData = async (companyId, itemType, startTime = null, endTime = nul
       }
     });
 
-    setDataByCompany(grouped);
-    setEditingForm(form);
-    setSavedItems(newSavedItems);
+    // Update companies state with total_time from API
+    setCompanies((prev) => {
+      const updatedCompanies = prev.map((company) => {
+        const companyRows = checklistRes.data.filter((r) => r.company_id === company.id);
+        let totalTime = companyRows[0]?.total_time || company.total_time || '0h 0m 0s'; // Preserve existing total_time if not in response
+
+        // Calculate total_time locally if not provided
+        if (!totalTime || totalTime === '0h 0m 0s') {
+          const totalSeconds = companyRows.reduce((sum, row) => {
+            if (row.time_gap) {
+              const match = row.time_gap.match(/(\d+)h\s*(\d+)m\s*(\d+)s/);
+              if (match) {
+                const [_, hours, minutes, seconds] = match.map(Number);
+                return sum + hours * 3600 + minutes * 60 + seconds;
+              }
+            }
+            return sum;
+          }, 0);
+          const hours = Math.floor(totalSeconds / 3600);
+          const minutes = Math.floor((totalSeconds % 3600) / 60);
+          const seconds = totalSeconds % 60;
+          totalTime = `${hours}h ${minutes}m ${seconds}s`;
+        }
+
+        console.log(`Updating company ${company.id}: total_time = ${totalTime}`);
+        return {
+          ...company,
+          total_time: totalTime,
+        };
+      });
+      console.log('Updated companies state:', updatedCompanies);
+      return updatedCompanies;
+    });
+
+    setDataByCompany(prev => ({ ...prev, ...grouped }));
+    setEditingForm(prev => ({ ...prev, ...form }));
+    setSavedItems(prev => ({ ...prev, ...newSavedItems }));
     localStorage.setItem('savedItems', JSON.stringify(newSavedItems));
   } catch (err) {
     showToast({ icon: 'error', title: 'Error fetching checklists.' });
+    console.error('Checklist fetch error:', err);
   }
-}, [globalHeaderData.year, globalHeaderData.month, token]);
+}, [globalHeaderData.year, globalHeaderData.month, token])
 
 const fetchCompanies = useCallback(async () => {
   const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
@@ -238,7 +283,7 @@ const fetchCompanies = useCallback(async () => {
   try {
     if (selectedItemType) {
       const [allCompaniesRes, checklistRes] = await Promise.all([
-        axios.get('/api/registration-checklists/company-names', { headers }), // Use /api/companies or revert to /api/registration-checklists/company-names if issues persist
+        axios.get('/api/registration-checklists/company-names', { headers }),
         axios.get('/api/registration-checklists/item-types/companies', {
           params: { item_type: selectedItemType, month: monthStr },
           headers,
@@ -251,13 +296,16 @@ const fetchCompanies = useCallback(async () => {
       const enriched = allCompanies
         .map(company => {
           const rec = checklist.find(c => c.company_id === company.id);
+          console.log(`fetchCompanies (itemType): Company ${company.id}, total_time = ${company.total_time}`);
           return {
             ...company,
             total_invoice_fee: rec?.total_invoice_fee ?? 0,
+            total_time: company.total_time ?? '0h 0m 0s', // Preserve existing total_time
           };
         })
         .filter(c => c.total_invoice_fee > 0);
 
+      console.log('fetchCompanies (itemType) enriched:', enriched);
       setCompanies(enriched);
     } else {
       const res = await axios.get('/api/registration-checklists/company-names', {
@@ -276,23 +324,28 @@ const fetchCompanies = useCallback(async () => {
 
         companies = companies.map(company => {
           const t = totals.find(c => c.company_id === company.id);
+          console.log(`fetchCompanies (no itemType): Company ${company.id}, total_time = ${company.total_time}`);
           return {
             ...company,
             total_invoice_fee: t?.total_invoice_fee ?? 0,
+            total_time: company.total_time ?? '0h 0m 0s', // Preserve existing total_time
           };
         });
       } catch {
-        companies = companies.map(c => ({ ...c, total_invoice_fee: 0 }));
+        companies = companies.map(c => {
+          console.log(`fetchCompanies (catch): Company ${c.id}, total_time = ${c.total_time}`);
+          return { ...c, total_invoice_fee: 0, total_time: c.total_time ?? '0h 0m 0s' };
+        });
       }
 
+      console.log('fetchCompanies (no itemType) companies:', companies);
       setCompanies(companies);
     }
   } catch (err) {
     showToast({ icon: 'error', title: 'Error fetching companies.' });
+    console.error('Companies fetch error:', err);
   }
 }, [selectedItemType, globalHeaderData.year, globalHeaderData.month, searchTerm, token]);
-
-
 const fetchItemTotals = useCallback(async () => {
   const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
   try {
@@ -319,19 +372,25 @@ const fetchItemTotals = useCallback(async () => {
 }, [globalHeaderData.year, globalHeaderData.month, token]);
 
   useEffect(() => {
-    fetchCompanies();
-    fetchChecklists();
-    fetchItemTotals();
-  }, [fetchCompanies, fetchChecklists, fetchItemTotals]);
+  const fetchData = async () => {
+    await fetchCompanies(); // Fetch companies first
+    await fetchChecklists(); // Then fetch checklists to update total_time
+    await fetchItemTotals(); // Finally fetch totals
+  };
+  fetchData();
+}, [fetchCompanies, fetchChecklists, fetchItemTotals]);
 
   useEffect(() => {
-  setEditingForm({});
-  setSelectedItem(null);
-  setSavedItems({});
-  localStorage.removeItem('savedItems');
-  fetchChecklists();
-  fetchCompanies();
-  fetchItemTotals();
+  const resetAndFetch = async () => {
+    setEditingForm({});
+    setSelectedItem(null);
+    setSavedItems({});
+    localStorage.removeItem('savedItems');
+    await fetchCompanies();
+    await fetchChecklists();
+    await fetchItemTotals();
+  };
+  resetAndFetch();
 }, [globalHeaderData.year, globalHeaderData.month, fetchChecklists, fetchCompanies, fetchItemTotals]);
 
 
@@ -339,12 +398,10 @@ const fetchItemTotals = useCallback(async () => {
   const handler = async (data) => {
     const { company_id, item_type } = data;
 
-    // Only care if this is the currently active company
     if (activeCompany && company_id === activeCompany.id) {
       const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
 
       try {
-        // fetch summary only for that company + item
         const response = await axios.get('/api/registration-checklists/summary', {
           params: { company_id, item_type, month: monthStr },
           headers: { Authorization: `Bearer ${token} `},
@@ -353,7 +410,6 @@ const fetchItemTotals = useCallback(async () => {
         const summaryData = Array.isArray(response.data) ? response.data[0] || {} : response.data || {};
         const key = `${company_id}_${item_type}`;
 
-        // update only that one item form state
         setEditingForm(prev => ({
           ...prev,
           [key]: {
@@ -370,9 +426,7 @@ const fetchItemTotals = useCallback(async () => {
           },
         }));
 
-        // still update company totals
-        fetchCompanies();
-        fetchItemTotals();
+        await fetchChecklists();
       } catch (err) {
         console.error('Error refreshing checklist item:', err);
       }
@@ -381,7 +435,7 @@ const fetchItemTotals = useCallback(async () => {
 
   socket.on('checklistUpdated', handler);
   return () => socket.off('checklistUpdated', handler);
-}, [activeCompany, token, globalHeaderData, fetchCompanies, fetchItemTotals]);
+}, [activeCompany, token, globalHeaderData, fetchChecklists]);
 
   const handleEditInputChange = async (itemType, field, value) => {
   if (!activeCompany || !itemType) return;
@@ -601,17 +655,17 @@ const handleSelectItem = async (item) => {
   }
 };
 
-  const handleSaveAll = async () => {
-    if (!activeCompany || !selectedItem) return;
-    const key = `${activeCompany.id}_${selectedItem.type}`;
-    const saved = await saveFormData(activeCompany.id, selectedItem.type);
-    if (saved) {
-      showToast({ icon: 'success', title: 'Formd data Successfully saved.' });
-      await fetchChecklists();
-      fetchCompanies();
-      fetchItemTotals();
-    }
-  };
+const handleSaveAll = async () => {
+  if (!activeCompany || !selectedItem) return;
+  const key = `${activeCompany.id}_${selectedItem.type}`;
+  const saved = await saveFormData(activeCompany.id, selectedItem.type);
+  if (saved) {
+    showToast({ icon: 'success', title: 'Form data successfully saved.' });
+    await fetchChecklists();
+    await fetchItemTotals();
+    console.log('After handleSaveAll, companies state:', companies);
+  }
+};
 
   const handleDelete = async () => {
   if (!activeCompany || !selectedItem) return;
@@ -709,6 +763,11 @@ const filteredCompanies = companies.filter(c => {
      (filterStatus === 'unfinished' && status === 'warning'));
 });
 
+useEffect(() => {
+  const finished = companies.filter(c => getCompanyStatus(c.id) === 'success').length;
+  const unfinished = companies.filter(c => getCompanyStatus(c.id) === 'warning').length;
+  setCompanyCounts({ finished, unfinished });
+}, [companies, getCompanyStatus]);
 
 return (
   <Container className="mt-4">
@@ -749,17 +808,17 @@ return (
       <Col xs={12} md={6} className="d-flex gap-2 mb-2 mb-md-0">
         <Button
           variant="success"
-          style = {{ width: '90px', height: '50px' }}
+          style={{ width: '100px', height: '60px' }}
           onClick={() => setFilterStatus(filterStatus === 'finished' ? null : 'finished')}
         >
-          Finished
+          Finished ({companyCounts.finished})
         </Button>
         <Button
           variant="warning"
-          style = {{ width: '115px', height: '50px' }}
+          style={{ width: '120px', height: '60px' }}
           onClick={() => setFilterStatus(filterStatus === 'unfinished' ? null : 'unfinished')}
         >
-          Unfinished
+          Unfinished ({companyCounts.unfinished})
         </Button>
       </Col>
       
@@ -801,7 +860,8 @@ return (
               <Card.Body>
                 <Card.Title>{comp.company_name}</Card.Title>
                 <Card.Text>
-                  {comp.id} | Total Fees: {comp.total_invoice_fee} ฿
+                  {console.log(`Rendering company ${comp.id}: total_time = ${comp.total_time}`)}
+                  {comp.id} | Total Fees: {comp.total_invoice_fee} ฿ | Total Time: {comp.total_time}
                 </Card.Text>
               </Card.Body>
             </Card>
