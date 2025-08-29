@@ -85,7 +85,7 @@ export default function ExportCustomerButton({
 
   return (
     <button className="btn btn-success w-100" onClick={handleExport}>
-      📄 ลูกค้า
+      📄SME ลูกค้า
     </button>
   );
 }

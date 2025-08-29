@@ -91,7 +91,7 @@ export default function ExportReceiveInventoryButton({
 
   return (
     <button className="btn btn-success w-100" onClick={handleExport}>
-      📄 ใบรับสินค้า
+      📄SME ใบรับสินค้า
     </button>
   );
 }
