@@ -17,7 +17,8 @@
 !package.json
 !package-lock.json
 financial-api/logs.txt
+financial-api/logs.txt
 financial-api/routes/Frontend.js
-*.xlsx
-*.xlsx
+financial-api/logs.txt
+financial-api/logs.txt
 financial-api/logs.txt
