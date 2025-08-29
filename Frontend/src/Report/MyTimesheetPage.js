@@ -1,7 +1,7 @@
 // src/pages/MyTimesheetPage.jsx
-// ✅ FRONTEND matched to backend WITH checklist endpoints
+// // ✅ FRONTEND matched to backend WITH checklist endpoints
 // ✅ Enforce: only ONE active (not-paused) entry at a time
-// ✅ Running card: "Assign to me" (self-assign only) with modal; link to entry
+// ✅ Running card: "Assign to me" (self-assign only) with company & category selectors
 
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import "./MyTimesheetPage.css";
@@ -141,15 +141,22 @@ const STR = {
     // === Self-assign ===
     selfAssignBtn: "มอบหมายให้ฉัน",
     selfAssignTitle: "มอบหมายงานให้ตัวเอง",
-    saTitle: "ชื่อเรื่อง",
+    saTitle: "ชื่อเรื่อง (จำเป็น)",
     saDesc: "รายละเอียด",
     saPriority: "ความเร่งด่วน",
     saDue: "กำหนดส่ง",
+    saCompany: "บริษัท (จำเป็น)",
+    saPickCompany: "— เลือกบริษัท —",
+    saNoCompanies: "ยังไม่มีบริษัทให้เลือก",
+    saCategory: "หมวดงาน",
+    saPickCategory: "— เลือกหมวด —",
+    saNoCategories: "— ไม่มีหมวด —",
     saCreate: "สร้างและลิงก์",
     saCancel: "ยกเลิก",
     saCreated: "สร้างและลิงก์งานมอบหมายเรียบร้อย",
     saFail: "สร้างงานมอบหมายไม่สำเร็จ",
     onlySelfNote: "มอบหมายได้เฉพาะผู้ใช้ปัจจุบันเท่านั้น",
+    saRequired: "กรุณากรอกชื่อเรื่องและเลือกบริษัท",
   },
   en: {
     pageTitle: "Daily Report (My Page)",
@@ -237,7 +244,7 @@ const STR = {
     oneRunningHint:
       "Only one task can run at a time — starting a new one stops the previous immediately.",
 
-    // === Checklist ===
+    // Checklist
     checklist: "Checklist",
     manageChecklist: "Checklist",
     addItem: "Add item",
@@ -260,18 +267,25 @@ const STR = {
     down: "Down",
     noneChecklist: "No checklist items yet",
 
-    // === Self-assign ===
+    // Self-assign
     selfAssignBtn: "Assign to me",
     selfAssignTitle: "Assign to myself",
-    saTitle: "Title",
+    saTitle: "Title (required)",
     saDesc: "Description",
     saPriority: "Priority",
     saDue: "Due date",
+    saCompany: "Company (required)",
+    saPickCompany: "— Select company —",
+    saNoCompanies: "No companies available",
+    saCategory: "Category",
+    saPickCategory: "— Select category —",
+    saNoCategories: "— No categories —",
     saCreate: "Create & link",
     saCancel: "Cancel",
     saCreated: "Assignment created & linked",
     saFail: "Failed to create assignment",
     onlySelfNote: "You can assign only to the current user.",
+    saRequired: "Please enter title and select company.",
   },
 };
 
@@ -321,8 +335,8 @@ function mergedMinutes(entries, isToday) {
       const eMs = e.end_time
         ? dayjs(e.end_time).valueOf()
         : isToday
-        ? dayjs().valueOf()
-        : s;
+          ? dayjs().valueOf()
+          : s;
       return { start: Math.min(s, eMs), end: Math.max(s, eMs) };
     })
     .filter((r) => r.end > r.start)
@@ -386,7 +400,7 @@ function ActionCell({
   isOpenCk,
   loading,
   busy,
-  ckStat, // badge checklist
+  ckStat,
   onToggleChecklist,
   onPause,
   onResume,
@@ -395,7 +409,7 @@ function ActionCell({
   onEdit,
   onOpenAssign,
   onSubmitReview,
-  onSelfAssign, // <-- NEW
+  onSelfAssign,
   onDelete,
 }) {
   const [menuOpen, setMenuOpen] = React.useState(false);
@@ -409,17 +423,16 @@ function ActionCell({
   const ckBadge = ckLoaded ? `(${ckDone}/${ckTotal})` : "";
   const ckTitle = ckLoaded
     ? `${t("เช็กลิสต์", "Checklist")} • ${t(
-        "ยังไม่ทำ",
-        "Pending"
-      )}: ${ckPending}, ${t("ทำแล้ว", "Done")}: ${ckDone}, ${t(
-        "ทั้งหมด",
-        "Total"
-      )}: ${ckTotal}`
+      "ยังไม่ทำ",
+      "Pending"
+    )}: ${ckPending}, ${t("ทำแล้ว", "Done")}: ${ckDone}, ${t(
+      "ทั้งหมด",
+      "Total"
+    )}: ${ckTotal}`
     : t("เช็กลิสต์", "Checklist");
 
   return (
     <div className="action-bar">
-      {/* Checklist toggle */}
       <button
         className={`btn-ghost primary ${isOpenCk ? "active" : ""}`}
         onClick={onToggleChecklist}
@@ -475,7 +488,6 @@ function ActionCell({
         </>
       )}
 
-      {/* Kebab menu */}
       <div className="menu">
         <button
           className="btn-ghost kebab"
@@ -576,12 +588,12 @@ export default function MyTimesheetPage() {
   });
 
   // === Checklist states ===
-  const [openChecklist, setOpenChecklist] = useState(() => new Set()); // Set(entryId)
-  const [ckMap, setCkMap] = useState(() => ({})); // entryId -> {items, confirmed_minutes, dirty}
+  const [openChecklist, setOpenChecklist] = useState(() => new Set());
+  const [ckMap, setCkMap] = useState(() => ({}));
   const [ckBusy, setCkBusy] = useState({
-    load: {}, // entryId: true
-    save: {}, // entryId: true
-    act: {}, // `${entryId}::${itemUid}`: true
+    load: {},
+    save: {},
+    act: {},
   });
 
   const [myAssigns, setMyAssigns] = useState([]);
@@ -598,8 +610,16 @@ export default function MyTimesheetPage() {
     description: "",
     priority: "normal",
     due_date: "",
+    company_id: "",
+    category_code: "",
   });
   const [saLoading, setSaLoading] = useState(false);
+
+  // === Companies & Categories for self-assign ===
+  const [companies, setCompanies] = useState([]);
+  const [loadingCompanies, setLoadingCompanies] = useState(false);
+  const [categories, setCategories] = useState([]);
+  const [loadingCategories, setLoadingCategories] = useState(false);
 
   useEffect(() => {
     dayjs.locale(lang === "th" ? "th" : "en");
@@ -623,6 +643,81 @@ export default function MyTimesheetPage() {
     boot();
   }, []);
 
+  const loadCompanies = useCallback(async () => {
+    setLoadingCompanies(true);
+    try {
+      let list = null;
+      try {
+        const { data } = await api.get("/assign/companies");
+        list = data;
+      } catch { }
+      if (!Array.isArray(list)) {
+        try {
+          const { data } = await api.get("/companies");
+          list = data;
+        } catch { }
+      }
+      const rows = Array.isArray(list) ? list : [];
+      const normalized = rows
+        .map((c) => ({
+          id: c.id ?? c.company_id ?? c.code ?? c.tax_id,
+          name:
+            c.name ??
+            c.company_name ??
+            (c.tax_id ? `Company ${c.tax_id}` : null),
+          tax_id: c.tax_id ?? c.vat ?? null,
+        }))
+        .filter((c) => c.id != null && c.name);
+      setCompanies(normalized);
+    } finally {
+      setLoadingCompanies(false);
+    }
+  }, []);
+
+  const loadCategories = useCallback(async () => {
+    setLoadingCategories(true);
+    try {
+      let list = null;
+      try {
+        const { data } = await api.get("/assign/categories");
+        list = data;
+      } catch { }
+      if (!Array.isArray(list)) {
+        try {
+          const { data } = await api.get("/assign/categories/codes");
+          list = data;
+        } catch { }
+      }
+
+      let rows = [];
+      if (Array.isArray(list)) {
+        if (list.length && typeof list[0] === "string") {
+          // ถ้า API คืนมาเป็น array ของ string
+          rows = list.map((code) => ({ code, name: code, name_th: code }));
+        } else {
+          // ถ้า API คืนมาเป็น object
+          rows = list.map((x) => ({
+            code: x.code ?? x.category_code ?? x.id ?? x.name,
+            name: x.name ?? x.title ?? x.code, // อังกฤษ (fallback เดิม)
+            name_th: x.name_th ?? x.title_th ?? x.local_name_th ?? x.th_name ?? null, // ไทย
+          }));
+        }
+      }
+      setCategories(rows);
+    } finally {
+      setLoadingCategories(false);
+    }
+  }, []);
+
+
+  useEffect(() => {
+    if (me) {
+      // preload for modal
+      loadCompanies();
+      loadCategories();
+    }
+  }, [me, loadCompanies, loadCategories]);
+
   const loadMyAssignments = useCallback(async () => {
     if (!me?.username) return;
     setStartLoading(true);
@@ -633,14 +728,14 @@ export default function MyTimesheetPage() {
           params: { assignee: me.username },
         });
         rows = Array.isArray(data) ? data : [];
-      } catch {}
+      } catch { }
       if (rows.length === 0) {
         try {
           const { data } = await api.get("/assign/assignments", {
             params: { assignee_username: me.username },
           });
           rows = Array.isArray(data) ? data : [];
-        } catch {}
+        } catch { }
       }
       const keep = new Set(["open", "in_progress", "blocked"]);
       const prioRank = { urgent: 4, high: 3, normal: 2, low: 1 };
@@ -690,7 +785,7 @@ export default function MyTimesheetPage() {
           try {
             const { data } = await api.get("/ts/summary/day", { params: { date } });
             sum = data || sum;
-          } catch {}
+          } catch { }
         }
         setSummary(sum);
       } catch (e) {
@@ -777,7 +872,7 @@ export default function MyTimesheetPage() {
     Math.round((sumMinutes / workGoalMinutes) * 100)
   );
 
-  // === clear paused key for ended entries
+  // clear paused key for ended entries
   useEffect(() => {
     const ended = new Set(entries.filter((e) => e.end_time).map((e) => String(e.id)));
     Object.keys(localStorage)
@@ -879,7 +974,7 @@ export default function MyTimesheetPage() {
             status: "in_progress",
           });
           await loadMyAssignments();
-        } catch {}
+        } catch { }
       }
       setStartDesc("");
       setStartAssignId("");
@@ -1109,15 +1204,19 @@ export default function MyTimesheetPage() {
       description: entry.description || "",
       priority: "normal",
       due_date: "",
+      company_id: "",
+      category_code: "",
     });
+    if (!companies.length) loadCompanies();
+    if (!categories.length) loadCategories();
     setShowSelfAssign(true);
   };
 
   const submitSelfAssign = async () => {
     if (!me?.username || !saEntry) return;
     const title = (saForm.title || "").trim();
-    if (!title) {
-      Swal.fire("Oops", STR[lang].mustFill, "warning");
+    if (!title || !saForm.company_id) {
+      Swal.fire("Oops", STR[lang].saRequired, "warning");
       return;
     }
     setSaLoading(true);
@@ -1128,17 +1227,19 @@ export default function MyTimesheetPage() {
         description: (saForm.description || "").trim(),
         priority: saForm.priority || "normal",
         status: "in_progress",
-        assignee_username: me.username, // <— self-assign only
+        assignee_username: me.username, // self only
+        company_id: saForm.company_id, // REQUIRED
       };
       if (saForm.due_date) payload.due_date = saForm.due_date;
+      if (saForm.category_code) payload.category_code = saForm.category_code;
 
       const { data: created } = await api.post("/assign/assignments", payload);
       const newId = created?.id;
-      // 2) link timesheet entry to this assignment (if backend supports)
+      // 2) link timesheet entry to this assignment
       if (newId) {
         try {
           await api.patch(`/ts/entries/${saEntry.id}`, { assignment_id: newId });
-        } catch {}
+        } catch { }
       }
       await loadMyAssignments();
       await loadAll(workDate);
@@ -1790,7 +1891,7 @@ export default function MyTimesheetPage() {
                             <th style={{ width: 120 }}>{STR[lang].startTime}</th>
                             <th style={{ width: 300 }}>{STR[lang].todo}</th>
                             <th style={{ width: 200 }}>{STR[lang].totalLive}</th>
-                            <th style={{ width: 420 }} className="text-end"></th>
+                            <th style={{ width: 500 }} className="text-end"></th>
                           </tr>
                         </thead>
                         <tbody>
@@ -2084,10 +2185,10 @@ export default function MyTimesheetPage() {
                       a.priority === "urgent"
                         ? "text-bg-danger"
                         : a.priority === "high"
-                        ? "text-bg-warning"
-                        : a.priority === "low"
-                        ? "text-bg-secondary"
-                        : "text-bg-primary";
+                          ? "text-bg-warning"
+                          : a.priority === "low"
+                            ? "text-bg-secondary"
+                            : "text-bg-primary";
                     return (
                       <tr key={a.id} className={overdue ? "table-warning" : ""}>
                         <td>
@@ -2433,6 +2534,8 @@ export default function MyTimesheetPage() {
                   </div>
                 ) : !modalAssign ? (
                   <div className="alert alert-warning mb-0">ไม่พบข้อมูล Assignment นี้</div>
+
+
                 ) : (
                   <>
                     <div className="d-flex justify-content-between flex-wrap mb-3">
@@ -2441,7 +2544,7 @@ export default function MyTimesheetPage() {
                           {modalAssign.title}
                         </div>
                         <div className="text-muted small">
-                          บริษัท: <strong>{modalAssign.company_name || "-"}</strong>{" "}
+                          {STR[lang].company}: <strong>{modalAssign.company_name || "-"}</strong>{" "}
                           {modalAssign.tax_id && (
                             <span className="ms-2">({modalAssign.tax_id})</span>
                           )}
@@ -2449,10 +2552,10 @@ export default function MyTimesheetPage() {
                       </div>
                       <div className="text-end">
                         <span className="badge text-bg-info me-2">
-                          Status: {modalAssign.status || "-"}
+                          {STR[lang].status}: {modalAssign.status || "-"}
                         </span>
                         <span className="badge text-bg-secondary">
-                          Priority: {modalAssign.priority || "-"}
+                          {STR[lang].priority}: {modalAssign.priority || "-"}
                         </span>
                       </div>
                     </div>
@@ -2502,17 +2605,49 @@ export default function MyTimesheetPage() {
               <div className="modal-footer d-flex justify-content-between">
                 <div className="text-muted small">
                   {modalAssign?.category_code && (
-                    <span className="badge text-bg-light me-2">
-                      {modalAssign.category_code}
-                    </span>
+                    <span className="badge text-bg-light me-2">{modalAssign.category_code}</span>
                   )}
                   {modalAssign?.priority && (
                     <span className="badge text-bg-light">
-                      Priority: {modalAssign.priority}
+                      {STR[lang].priority}: {modalAssign.priority}
                     </span>
                   )}
                 </div>
                 <div className="d-flex gap-2">
+                  {modalAssign && (
+                    <>
+                      <button
+                        className="btn btn-outline-success"
+                        onClick={() => {
+                          const desc = `${modalAssign.company_name ? `[${modalAssign.company_name}] ` : ""}${modalAssign.title}`.trim();
+                          setMode("timer");
+                          setStartAssignId(String(modalAssign.id));
+                          setStartDesc(desc);
+                          handleStartFromBar({ assignId: modalAssign.id, desc });
+                          setShowAssignModal(false);
+                        }}
+                      >
+                        ▶︎ {STR[lang].start}
+                      </button>
+                      <button
+                        className="btn btn-outline-primary"
+                        onClick={async () => {
+                          try {
+                            await api.patch(`/assign/assignments/${modalAssign.id}`, {
+                              status: "ready_for_review",
+                            });
+                            await loadMyAssignments();
+                            Swal.fire("✓", STR[lang].submittedForReview, "success");
+                            setShowAssignModal(false);
+                          } catch (e) {
+                            Swal.fire("Oops", e?.response?.data?.error || "Update failed", "error");
+                          }
+                        }}
+                      >
+                        {STR[lang].submitForReview}
+                      </button>
+                    </>
+                  )}
                   <button className="btn btn-secondary" onClick={() => setShowAssignModal(false)}>
                     {STR[lang].cancel}
                   </button>
@@ -2523,16 +2658,16 @@ export default function MyTimesheetPage() {
         </div>
       )}
 
-      {/* Self-Assign Modal (assign to me only) */}
+      {/* Self-Assign Modal (assign to myself only) */}
       {showSelfAssign && (
         <div
           className="modal d-block"
           tabIndex="-1"
-          onClick={() => setShowSelfAssign(false)}
+          onClick={() => !saLoading && setShowSelfAssign(false)}
           style={{ backgroundColor: "rgba(0,0,0,0.35)" }}
         >
           <div
-            className="modal-dialog"
+            className="modal-dialog modal-lg modal-dialog-centered"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-content">
@@ -2544,36 +2679,36 @@ export default function MyTimesheetPage() {
                   borderLeft: "6px solid #198754",
                 }}
               >
-                <h5 className="modal-title">{STR[lang].selfAssignTitle}</h5>
-                <button type="button" className="btn-close" onClick={() => setShowSelfAssign(false)} />
+                <h5 className="modal-title">
+                  {STR[lang].selfAssignTitle}
+                  <span className="badge text-bg-dark ms-2">{me?.username}</span>
+                </h5>
+                <button type="button" className="btn-close" onClick={() => !saLoading && setShowSelfAssign(false)} />
               </div>
 
               <div className="modal-body">
-                <div className="mb-2">
-                  <label className="form-label small">{STR[lang].saTitle}</label>
-                  <input
-                    className="form-control"
-                    value={saForm.title}
-                    onChange={(e) => setSaForm((f) => ({ ...f, title: e.target.value }))}
-                    maxLength={200}
-                  />
+                <div className="alert alert-secondary py-2 mb-3">
+                  {STR[lang].onlySelfNote}
                 </div>
-                <div className="mb-2">
-                  <label className="form-label small">{STR[lang].saDesc}</label>
-                  <textarea
-                    className="form-control"
-                    rows={3}
-                    value={saForm.description}
-                    onChange={(e) => setSaForm((f) => ({ ...f, description: e.target.value }))}
-                  />
-                </div>
-                <div className="row g-2">
-                  <div className="col-md-6">
-                    <label className="form-label small">{STR[lang].saPriority}</label>
+
+                <div className="row g-3">
+                  <div className="col-md-8">
+                    <label className="form-label">{STR[lang].saTitle}</label>
+                    <input
+                      className="form-control"
+                      value={saForm.title}
+                      onChange={(e) => setSaForm((s) => ({ ...s, title: e.target.value }))}
+                      placeholder={lang === "th" ? "ระบุชื่อเรื่อง…" : "Enter title…"}
+                      maxLength={200}
+                      required
+                    />
+                  </div>
+                  <div className="col-md-4">
+                    <label className="form-label">{STR[lang].saPriority}</label>
                     <select
                       className="form-select"
                       value={saForm.priority}
-                      onChange={(e) => setSaForm((f) => ({ ...f, priority: e.target.value }))}
+                      onChange={(e) => setSaForm((s) => ({ ...s, priority: e.target.value }))}
                     >
                       <option value="urgent">urgent</option>
                       <option value="high">high</option>
@@ -2581,44 +2716,117 @@ export default function MyTimesheetPage() {
                       <option value="low">low</option>
                     </select>
                   </div>
+
                   <div className="col-md-6">
-                    <label className="form-label small">{STR[lang].saDue}</label>
+                    <label className="form-label">{STR[lang].saCompany}</label>
+                    <div className="input-group">
+                      <select
+                        className="form-select"
+                        value={saForm.company_id}
+                        onChange={(e) => setSaForm((s) => ({ ...s, company_id: e.target.value }))}
+                        required
+                      >
+                        <option value="">{STR[lang].saPickCompany}</option>
+                        {companies.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}{c.tax_id ? ` (${c.tax_id})` : ""}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        onClick={loadCompanies}
+                        disabled={loadingCompanies}
+                        title={STR[lang].refresh}
+                      >
+                        {loadingCompanies ? "…" : "↻"}
+                      </button>
+                    </div>
+                    {!companies.length && (
+                      <div className="form-text text-danger">{STR[lang].saNoCompanies}</div>
+                    )}
+                  </div>
+
+                  <div className="col-md-6">
+                    <label className="form-label">{STR[lang].saCategory}</label>
+                    <div className="input-group">
+                      <select
+                        className="form-select"
+                        value={saForm.category_code}
+                        onChange={(e) => setSaForm((s) => ({ ...s, category_code: e.target.value }))}
+                      >
+                        <option value="">{STR[lang].saPickCategory}</option>
+                        {categories.map((c) => (
+                          <option key={c.code} value={c.code}>
+                            {c.name_th || c.name || c.code}
+                          </option>
+                        ))}
+                      </select>
+
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        onClick={loadCategories}
+                        disabled={loadingCategories}
+                        title={STR[lang].refresh}
+                      >
+                        {loadingCategories ? "…" : "↻"}
+                      </button>
+                    </div>
+                    {!categories.length && (
+                      <div className="form-text">{STR[lang].saNoCategories}</div>
+                    )}
+                  </div>
+
+                  <div className="col-md-4">
+                    <label className="form-label">{STR[lang].saDue}</label>
                     <input
                       type="date"
                       className="form-control"
                       value={saForm.due_date}
-                      onChange={(e) => setSaForm((f) => ({ ...f, due_date: e.target.value }))}
-                      min={today()}
+                      onChange={(e) => setSaForm((s) => ({ ...s, due_date: e.target.value }))}
+                    />
+                  </div>
+
+                  <div className="col-12">
+                    <label className="form-label">{STR[lang].saDesc}</label>
+                    <textarea
+                      className="form-control"
+                      rows={4}
+                      value={saForm.description}
+                      onChange={(e) => setSaForm((s) => ({ ...s, description: e.target.value }))}
+                      placeholder={lang === "th" ? "รายละเอียดเพิ่มเติม…" : "Optional description…"}
                     />
                   </div>
                 </div>
-                <div className="form-text mt-2">{STR[lang].onlySelfNote} — <strong>{me?.username}</strong></div>
               </div>
 
               <div className="modal-footer">
                 <button
-                  className="btn btn-outline-secondary"
-                  onClick={() => setShowSelfAssign(false)}
-                >
-                  {STR[lang].saCancel}
-                </button>
-                <button
-                  className="btn btn-success"
+                  className="btn btn-dark"
                   onClick={submitSelfAssign}
                   disabled={saLoading}
                 >
                   {saLoading ? "…" : STR[lang].saCreate}
+                </button>
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => !saLoading && setShowSelfAssign(false)}
+                  disabled={saLoading}
+                >
+                  {STR[lang].saCancel}
                 </button>
               </div>
             </div>
           </div>
         </div>
       )}
-
     </div>
   );
 }
 
+// === small stat chip ===
 function StatChip({ label, value }) {
   return (
     <div className="d-inline-flex align-items-center gap-2 px-3 py-2 border rounded-3 bg-light">
