@@ -28,8 +28,8 @@ function useDebouncedValue(value, delay = 250) {
 
 const idType = (id = "") =>
   String(id).startsWith("C") ? "group"
-  : String(id).startsWith("U") ? "user"
-  : "unknown";
+    : String(id).startsWith("U") ? "user"
+      : "unknown";
 
 const AVA_KEY = "line-group-sender-avatars";
 const loadAvatarCache = () => {
@@ -37,7 +37,7 @@ const loadAvatarCache = () => {
   catch { return {}; }
 };
 const saveAvatarCache = (map) => {
-  try { localStorage.setItem(AVA_KEY, JSON.stringify(map)); } catch {}
+  try { localStorage.setItem(AVA_KEY, JSON.stringify(map)); } catch { }
 };
 
 // meaningful label?
@@ -106,6 +106,7 @@ export default function LineGroupPage() {
   const [users, setUsers] = useState([]);
   const [avatarCache, setAvatarCache] = useState(() => loadAvatarCache());
   useEffect(() => saveAvatarCache(avatarCache), [avatarCache]);
+  const token = localStorage.getItem("token");
 
   const bigList = useMemo(() => {
     const a = groups.map(g => ({ ...g, type: "group" }));
@@ -185,7 +186,7 @@ export default function LineGroupPage() {
     try {
       const { data } = await api.get("/linegroup/destinations");
       if (data?.ok && Array.isArray(data.items)) mergeRemoteDestinations(data.items);
-    } catch {}
+    } catch { }
   }, [mergeRemoteDestinations]);
 
   // profile via backend
@@ -208,7 +209,7 @@ export default function LineGroupPage() {
         else
           setUsers((prev) => prev.map((u) => (u.id === item.id ? { ...u, label: name } : u)));
       }
-    } catch {}
+    } catch { }
   };
 
   // auto backfill label/avatar
@@ -238,7 +239,7 @@ export default function LineGroupPage() {
         <div className="container-fluid py-3 d-flex align-items-center justify-content-between">
           <div className="d-flex align-items-center gap-3">
             <div className="bg-success bg-gradient rounded-3 d-inline-flex align-items-center justify-content-center" style={{ width: 36, height: 36 }}>
-              <div style={{opacity:0}}><Sidebar /></div>
+              <div style={{ opacity: 0 }}><Sidebar /></div>
               <i className="bi bi-chat-dots text-white" />
             </div>
             <div>
@@ -292,17 +293,17 @@ export default function LineGroupPage() {
           <ul className="nav nav-pills gap-2">
             <li className="nav-item">
               <button className={`nav-link ${tab === 'send' ? 'active' : ''}`} onClick={() => setTab('send')}>
-                <i className="bi bi-send me-1"/> ส่งข้อความ
+                <i className="bi bi-send me-1" /> ส่งข้อความ
               </button>
             </li>
             <li className="nav-item">
               <button className={`nav-link ${tab === 'inbox' ? 'active' : ''}`} onClick={() => setTab('inbox')}>
-                <i className="bi bi-inbox me-1"/> กล่องข้อความ
+                <i className="bi bi-inbox me-1" /> กล่องข้อความ
               </button>
             </li>
             <li className="nav-item">
               <button className={`nav-link ${tab === 'flex' ? 'active' : ''}`} onClick={() => setTab('flex')}>
-                <i className="bi bi-ui-checks-grid me-1"/>Line Flex แจ้งวันหยุด
+                <i className="bi bi-ui-checks-grid me-1" />Line Flex แจ้งวันหยุด
               </button>
             </li>
           </ul>
@@ -325,7 +326,7 @@ export default function LineGroupPage() {
           <div className="row g-3">
             <section className="col-12">
               <InboxPanel
-                token=""
+                token={token}
                 avatarCache={avatarCache}
                 setAvatarCache={setAvatarCache}
                 idType={idType}
