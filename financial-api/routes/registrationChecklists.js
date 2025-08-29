@@ -1,6 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const ExcelJS = require('exceljs');
+const path = require('path');
+const fs = require('fs');
 const authenticateToken = require('../middleware/authenticateToken');
 
 
@@ -585,6 +588,136 @@ router.get('/company-names', authenticateToken, async (req, res) => {
     res.status(500).json({ error: 'Database error', detail: err.message });
   }
 });
+
+// 📌 GET: Export to Excel
+router.get('/excel/export', authenticateToken, async (req, res) => {
+  try {
+    const { month, fields } = req.query;
+    if (!month) {
+      return res.status(400).json({ error: 'Missing month' });
+    }
+
+    const selectedFields = fields
+      ? fields.split(',').map(f => f.trim())
+      : ['invoice_fee', 'prepared_by', 'reviewed_by', 'invoice_service'];
+
+    const [yearStr, monthStr] = month.split('-');
+    const year = parseInt(yearStr, 10);
+    const monthNum = parseInt(monthStr, 10);
+
+    // 🔹 Query all checklists for this month
+    const [rows] = await db.promise().query(
+      `
+      SELECT 
+        f.id as company_id,
+        f.company_name,
+        cl.item_type,
+        cl.invoice_fee,
+        cl.prepared_by,
+        cl.reviewed_by,
+        cl.invoice_service
+      FROM registration_headers h
+      JOIN financialsubmission2024 f ON f.id = h.company_id
+      LEFT JOIN registration_checklists cl ON cl.header_id = h.id
+      WHERE h.year = ? AND h.month = ?
+      ORDER BY f.id
+      `,
+      [year, monthNum]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'No data found for this month' });
+    }
+
+    // 🔹 Get ALL companies and item types (even if no data)
+    const [allCompanies] = await db.promise().query(
+      `SELECT id as company_id, company_name FROM financialsubmission2024 ORDER BY id ASC`
+    );
+    const [allItemTypes] = await db.promise().query(
+      `SELECT DISTINCT item_type FROM registration_checklists ORDER BY item_type ASC`
+    );
+
+    const companies = allCompanies; // always include all companies
+    const itemTypes = allItemTypes.map(r => r.item_type).filter(Boolean); // distinct item types
+
+    // 🔹 Create workbook
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Export');
+
+    // 🔹 First row = main headers (Company + merged item types)
+    let firstRow = ['Company'];
+    let mergeRanges = [];
+    let colIndex = 2; // column index for merging
+    itemTypes.forEach(item => {
+      firstRow.push(item);
+      const start = colIndex;
+      const end = colIndex + selectedFields.length - 1;
+      mergeRanges.push({ start, end });
+      for (let i = 1; i < selectedFields.length; i++) {
+        firstRow.push(null); // filler for merged cells
+      }
+      colIndex = end + 1;
+    });
+    const header1 = sheet.addRow(firstRow);
+
+    // 🔹 Second row = field names (sub-headers)
+    let secondRow = [''];
+    itemTypes.forEach(() => {
+      selectedFields.forEach(field => {
+        secondRow.push(field);
+      });
+    });
+    sheet.addRow(secondRow);
+
+    // 🔹 Apply merges for item types
+    mergeRanges.forEach((range, i) => {
+      sheet.mergeCells(1, range.start, 1, range.end);
+    });
+
+     // 🔹 Set column widths
+    let columns = [
+      { header: 'Company', width: 80 }
+    ];
+    itemTypes.forEach(item => {
+      selectedFields.forEach(field => {
+        columns.push({ header: `${item}`, width: 20 });
+      });
+    });
+    sheet.columns = columns;
+
+    // 🔹 Fill data rows
+    companies.forEach(company => {
+      const rowData = [company.company_name];
+      itemTypes.forEach(item => {
+        const checklist = rows.find(r => r.company_id === company.company_id && r.item_type === item);
+        selectedFields.forEach(field => {
+          rowData.push(checklist ? checklist[field] || null : null);
+        });
+      });
+      sheet.addRow(rowData);
+    });
+
+    // 🔹 Ensure exports folder exists
+    const exportDir = path.join(__dirname, '..', 'exports');
+    if (!fs.existsSync(exportDir)) {
+      fs.mkdirSync(exportDir, { recursive: true });
+    }
+
+    // 🔹 Save file to exports folder
+    const filePath = path.join(exportDir, `registration_checklist_${month}_${Date.now()}.xlsx`);
+    await workbook.xlsx.writeFile(filePath);
+
+    res.json({
+      success: true,
+      message: 'Excel file exported successfully',
+      file: filePath
+    });
+  } catch (err) {
+    console.error('Excel export error:', err);
+    res.status(500).json({ error: 'Failed to export Excel', detail: err.message });
+  }
+});
+
 
 
 
