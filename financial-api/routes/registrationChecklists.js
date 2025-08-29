@@ -6,7 +6,22 @@ const path = require('path');
 const fs = require('fs');
 const authenticateToken = require('../middleware/authenticateToken');
 
+// Convert "1h 20m 15s" to seconds
+function timeGapToSeconds(timeStr) {
+  if (!timeStr) return 0;
+  const h = (timeStr.match(/(\d+)h/) || [0,0])[1] || 0;
+  const m = (timeStr.match(/(\d+)m/) || [0,0])[1] || 0;
+  const s = (timeStr.match(/(\d+)s/) || [0,0])[1] || 0;
+  return parseInt(h)*3600 + parseInt(m)*60 + parseInt(s);
+}
 
+// Convert seconds back to "hh:mm:ss"
+function secondsToTimeGap(sec) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return `${h}h ${m}m ${s}s`;
+}
 // 📌 GET: Pull checklist data
 router.get('/', authenticateToken, async (req, res) => {
     try {
@@ -32,7 +47,21 @@ router.get('/', authenticateToken, async (req, res) => {
         WHERE h.year = ? AND h.month = ?
     `, [year, monthNum]);
 
-        res.json(rows);
+        // --- Aggregate total time per company
+        const companyTimeMap = {};
+        rows.forEach(r => {
+          const sec = timeGapToSeconds(r.time_gap);
+          if (!companyTimeMap[r.company_id]) companyTimeMap[r.company_id] = 0;
+          companyTimeMap[r.company_id] += sec;
+        });
+
+        // --- Attach total_time to each row
+        const enriched = rows.map(r => ({
+          ...r,
+          total_time: secondsToTimeGap(companyTimeMap[r.company_id] || 0)
+        }));
+
+        res.json(enriched);
     } catch (err) {
         console.error('DB error:', err.sqlMessage || err);
         res.status(500).json({ error: 'Database error', detail: err.sqlMessage || err });
@@ -619,7 +648,8 @@ router.get('/excel/export', authenticateToken, async (req, res) => {
         cl.invoice_by,
         cl.prepared_by,
         cl.reviewed_by,
-        cl.invoice_service
+        cl.invoice_service,
+        cl.time_gap
       FROM registration_headers h
       JOIN financialsubmission2024 f ON f.id = h.company_id
       LEFT JOIN registration_checklists cl ON cl.header_id = h.id
@@ -628,6 +658,16 @@ router.get('/excel/export', authenticateToken, async (req, res) => {
       `,
       [year, monthNum]
     );
+
+    // Prepare a map to sum time per company
+    const companyTimeMap = {};
+
+    rows.forEach(r => {
+      const companyId = r.company_id;
+      const seconds = timeGapToSeconds(r.time_gap);
+      if (!companyTimeMap[companyId]) companyTimeMap[companyId] = 0;
+      companyTimeMap[companyId] += seconds;
+    });
 
     if (rows.length === 0) {
       return res.status(404).json({ error: 'No data found for this month' });
@@ -699,23 +739,30 @@ router.get('/excel/export', authenticateToken, async (req, res) => {
         columns.push({ header: `${item}`, width: 20 });
       });
     });
+    // Columns width
+    columns.push({ header: 'Total Time', width: 20 });
     sheet.columns = columns;
 
     // 🔹 Fill data rows
     companies.forEach(company => {
       const rowData = [company.company_name];
+      
       itemTypes.forEach(item => {
         const checklist = rows.find(r => r.company_id === company.company_id && r.item_type === item);
         selectedFields.forEach(field => {
           rowData.push(checklist ? checklist[field] || null : null);
         });
       });
+      // Append total time at the end
+      rowData.push(secondsToTimeGap(companyTimeMap[company.company_id] || 0));
       sheet.addRow(rowData);
+
     });
+
 
     // 🔹 Ensure all cells exist for every row
     const totalColumns = sheet.columnCount;  
-    sheet.eachRow((row, rowNumber) => {
+    sheet.eachRow((row) => {
       for (let col = 1; col <= totalColumns; col++) {
         const cell = row.getCell(col);
         if (cell.value === undefined || cell.value === null) {
