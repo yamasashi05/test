@@ -136,3 +136,27 @@ body.dark-mode .bg-light {
 body.dark-mode .text-primary {
   color: #ffc107 !important;
 }
+
+/* Add this to your GLOBAL CSS file (e.g., index.css) */
+body {
+  /* Smoothly transition the padding */
+  transition: padding-left 0.3s ease-in-out;
+}
+
+/* When sidebar is expanded, push content to the right */
+body.sidebar-expanded {
+  padding-left: 260px; /* Must match sidebar width */
+}
+
+/* When sidebar is collapsed, push content by a smaller amount */
+body.sidebar-collapsed {
+  padding-left: 80px; /* Must match collapsed sidebar width */
+}
+
+/* On mobile, remove the padding as the sidebar will be hidden */
+@media (max-width: 768px) {
+  body.sidebar-expanded,
+  body.sidebar-collapsed {
+    padding-left: 0;
+  }
+}

@@ -5,7 +5,7 @@ import Swal from 'sweetalert2';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 
-const API_BASE = 'http://192.168.0.126:3000';
+const API_BASE = process.env.REACT_APP_API_URL;
 
 const getUploadURL = (bankType) => {
   switch (bankType) {

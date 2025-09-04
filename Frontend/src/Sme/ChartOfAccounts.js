@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Container, Table, Button, Modal, Form } from 'react-bootstrap';
 import axios from 'axios';
 import Swal from 'sweetalert2';
+import Sidebar from '../Components/Sidebar';
 
 function ChartOfAccounts() {
   const [accounts, setAccounts] = useState([]);
@@ -114,6 +115,7 @@ function ChartOfAccounts() {
 
   return (
     <Container className="py-4">
+      <Sidebar />
       <h4>📘 ผังบัญชี (Chart of Accounts)</h4>
       <Button className="mb-3" onClick={() => openModal(null)}>
         ➕ เพิ่มบัญชี

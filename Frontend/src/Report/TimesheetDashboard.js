@@ -62,6 +62,7 @@ const yearStart = () => dayjs().startOf("year").format("YYYY-MM-DD");
 const yearEnd = () => dayjs().endOf("year").format("YYYY-MM-DD");
 const fmtDate = (d) => (d ? dayjs(d).format("DD MMM YYYY") : "-");
 const fmtDateTime = (d) => (d ? dayjs(d).format("DD MMM YYYY HH:mm") : "-");
+const toSQL = (d = new Date()) => dayjs(d).format("YYYY-MM-DD HH:mm:ss");
 
 // ✅ สถานะงาน (UI เลือกได้อิสระ)
 const STATUS_OPTIONS = ["Open", "In Progress", "Blocked", "Ready for Review", "Done", "Cancelled"];
@@ -366,6 +367,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
   const [assigneeOpt, setAssigneeOpt] = useState(null);
   const [tag, setTag] = useState("");
   const [q, setQ] = useState("");
+  const [startIds, setStartIds] = useState({}); // { [assignId]: true }
 
   // Quick filter: date presets
   const [df, setDf] = useState(monthStart());
@@ -675,22 +677,22 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
   };
 
   // แปลง ISO → DMY (YYYY-MM-DD → DD/MM/YYYY)
-function isoToDMY(iso) {
-  if (!iso) return "";
-  // รองรับทั้ง YYYY-MM-DD และ YYYY-MM-DDTHH:mm:ss
-  const t = String(iso).split("T")[0];
-  const [y, m, d] = t.split("-");
-  if (!y || !m || !d) return "";
-  return `${String(d).padStart(2,"0")}/${String(m).padStart(2,"0")}/${String(y).padStart(4,"0")}`;
-}
+  function isoToDMY(iso) {
+    if (!iso) return "";
+    // รองรับทั้ง YYYY-MM-DD และ YYYY-MM-DDTHH:mm:ss
+    const t = String(iso).split("T")[0];
+    const [y, m, d] = t.split("-");
+    if (!y || !m || !d) return "";
+    return `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${String(y).padStart(4, "0")}`;
+  }
 
-// แปลง DMY → ISO (DD/MM/YYYY → YYYY-MM-DD)
-function dmyToISO(dmy) {
-  if (!dmy) return "";
-  const [dd, mm, yyyy] = String(dmy).split("/");
-  if (!dd || !mm || !yyyy) return "";
-  return `${String(yyyy).padStart(4,"0")}-${String(mm).padStart(2,"0")}-${String(dd).padStart(2,"0")}`;
-}
+  // แปลง DMY → ISO (DD/MM/YYYY → YYYY-MM-DD)
+  function dmyToISO(dmy) {
+    if (!dmy) return "";
+    const [dd, mm, yyyy] = String(dmy).split("/");
+    if (!dd || !mm || !yyyy) return "";
+    return `${String(yyyy).padStart(4, "0")}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+  }
 
   // --- แทนที่ fillForEdit เดิม ---
   const fillForEdit = (row) => {
@@ -717,7 +719,7 @@ function dmyToISO(dmy) {
   };
 
 
-  
+
   const doDelete = async (row) => {
     const c = await Swal.fire({
       title: "ลบงานนี้?",
@@ -737,49 +739,51 @@ function dmyToISO(dmy) {
   };
 
   // --- แทนที่ doSave เดิม ---
-const doSave = async (ev) => {
-  ev.preventDefault();
-  if (!form.company_id || !form.title) {
-    Swal.fire("Oops", "กรอก company และ title ให้ครบ", "warning");
-    return;
-  }
-  try {
-    setFormBusy(true);
-    const payload = {
-      // copy เฉพาะฟิลด์ที่ต้องใช้ (กันส่ง _orig_status ไป)
-      id: form.id ?? null,
-      company_id: form.company_id,
-      title: form.title,
-      description: form.description,
-      category_id: form.category_id,
-      priority: form.priority,
-      status: form.status,
-      assignee_username: form.assignee_username,
-      reviewer_username: me?.username || form.reviewer_username || null,
-      due_date: form.due_date || null,
-    };
-
-    if (form.id) {
-      // ✅ ถ้าสถานะไม่เปลี่ยน ให้ลบ status ออกจาก payload
-      if ((form._orig_status || null) === (form.status || null)) {
-        delete payload.status;
-      }
-      await api.patch(`${ASSIGN_BASE}/assignments/${form.id}`, payload);
-    } else {
-      await api.post(`${ASSIGN_BASE}/assignments`, payload);
+  const doSave = async (ev) => {
+    ev.preventDefault();
+    if (!form.company_id || !form.title) {
+      Swal.fire("Oops", "กรอก company และ title ให้ครบ", "warning");
+      return;
     }
-    clearForm();
-    await reload();
-    Swal.fire("✓", "บันทึกงานเรียบร้อย", "success");
-  } catch (e) {
-    Swal.fire("Oops", e?.response?.data?.error || "Save failed", "error");
-  } finally {
-    setFormBusy(false);
-  }
-};
+    try {
+      setFormBusy(true);
+      const payload = {
+        // copy เฉพาะฟิลด์ที่ต้องใช้ (กันส่ง _orig_status ไป)
+        id: form.id ?? null,
+        company_id: form.company_id,
+        title: form.title,
+        description: form.description,
+        category_id: form.category_id,
+        priority: form.priority,
+        status: form.status,
+        assignee_username: form.assignee_username,
+        reviewer_username: me?.username || form.reviewer_username || null,
+        due_date: form.due_date || null,
+      };
+
+      if (form.id) {
+        // ✅ ถ้าสถานะไม่เปลี่ยน ให้ลบ status ออกจาก payload
+        if ((form._orig_status || null) === (form.status || null)) {
+          delete payload.status;
+        }
+        await api.patch(`${ASSIGN_BASE}/assignments/${form.id}`, payload);
+      } else {
+        await api.post(`${ASSIGN_BASE}/assignments`, payload);
+      }
+      clearForm();
+      await reload();
+      Swal.fire("✓", "บันทึกงานเรียบร้อย", "success");
+    } catch (e) {
+      Swal.fire("Oops", e?.response?.data?.error || "Save failed", "error");
+    } finally {
+      setFormBusy(false);
+    }
+  };
   // --- แทนที่ quickStatus เดิม ---
   const quickStatus = async (row, newStatus) => {
     // ✅ กันกรณีส่งสถานะเดิมซ้ำ
+
+
     if ((row?.status || "") === newStatus) {
       Swal.fire("Info", "งานนี้อยู่ในสถานะนี้อยู่แล้ว", "info");
       return;
@@ -794,6 +798,58 @@ const doSave = async (ev) => {
       Swal.fire("Oops", e?.response?.data?.error || "Update failed", "error");
     }
   };
+  const startTimerForAssignment = async (row) => {
+    if (!row?.id) return;
+
+    // กันกดซ้ำ
+    if (startIds[row.id]) return;
+    setStartIds((m) => ({ ...m, [row.id]: true }));
+
+    try {
+      // สร้างคำอธิบายจากบริษัท + ชื่อเรื่อง (เหมือนฝั่ง Timesheet)
+      const desc = `${row.company_name ? `[${row.company_name}] ` : ""}${row.title || ""}`.trim();
+
+      // 1) เริ่มจับเวลาทันที (วันนี้, ตอนนี้)
+      await api.post(`/ts/entries`, {
+        date: today(),
+        start_time: toSQL(new Date()),
+        source: "timer",
+        assignment_id: row.id,
+        description: desc || row.title || "(no title)",
+      });
+
+      // 2) อัปเดตสถานะ assignment → in_progress (คง reviewer เดิมไว้ ถ้ามี)
+      try {
+        await api.patch(`${ASSIGN_BASE}/assignments/${row.id}`, {
+          status: "in_progress",
+          reviewer_username: me?.username || row.reviewer_username || null,
+        });
+      } catch (_) {
+        // เงียบได้ ไม่ critical
+      }
+
+      // 3) รีโหลดรายการให้ sync กับ server และแจ้งผู้ใช้
+      await reload();
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "success",
+        title: "เริ่มจับเวลาแล้ว",
+        text: `#${row.id} ${row.title || ""}`,
+        timer: 2500,
+        showConfirmButton: false,
+      });
+    } catch (e) {
+      Swal.fire("Oops", e?.response?.data?.error || "เริ่มจับเวลาไม่สำเร็จ", "error");
+    } finally {
+      setStartIds((m) => {
+        const n = { ...m };
+        delete n[row.id];
+        return n;
+      });
+    }
+  };
+
   const catNameById = (id) => categories.find((c) => String(c.id) === String(id))?.name_th || "-";
 
   const statusBadgeClass = (s) =>
@@ -1167,7 +1223,7 @@ const doSave = async (ev) => {
               {usersBusy && <div className="form-text">กำลังโหลดรายชื่อผู้ใช้…</div>}
             </Field>
           </div>
-              
+
           {/* ผู้รีวิว (ล็อกอิน) */}
           <div className="col-md-3">
             <Field label="ผู้รีวิว (อัตโนมัติ: บัญชีที่ล็อกอิน)">
@@ -1224,8 +1280,14 @@ const doSave = async (ev) => {
                   >
                     {/* Hover toolbar */}
                     <div className="ts-toolbar">
-                      <button className="btn btn-sm ts-ghost-btn" onClick={() => quickStatus(r, "in_progress")} title="เริ่ม/ทำต่อ">▶︎</button>
-                      <button className="btn btn-sm ts-ghost-btn" onClick={() => quickStatus(r, "blocked")} title="ติดขัด">⛔</button>
+                      <button
+                        className="btn btn-sm ts-ghost-btn"
+                        onClick={() => startTimerForAssignment(r)}
+                        title="เริ่ม/ทำต่อ"
+                        disabled={!!startIds[r.id]}
+                      >
+                        {startIds[r.id] ? "…" : "▶︎"}
+                      </button>                      <button className="btn btn-sm ts-ghost-btn" onClick={() => quickStatus(r, "blocked")} title="ติดขัด">⛔</button>
                       <button className="btn btn-sm ts-ghost-btn" onClick={() => quickStatus(r, "ready_for_review")} title="ส่งตรวจ">📝</button>
                       <button className="btn btn-sm ts-ghost-btn" onClick={() => quickStatus(r, "done")} title="เสร็จสิ้น">✓</button>
                     </div>
@@ -1318,7 +1380,7 @@ const doSave = async (ev) => {
             </span>
           </div>
         )}
-      </Section>
+      </Section >
     </>
   );
 }
@@ -2139,7 +2201,7 @@ function ReportsPane({ users = [], usersBusy = false }) {
   return (
     <>
 
-      <UserTimerSheetDashboard/>
+      <UserTimerSheetDashboard />
       <TimesheetDashboardAssign api={api} />
       <Section
         title="สรุปรายวัน (ต่อผู้ใช้)"
