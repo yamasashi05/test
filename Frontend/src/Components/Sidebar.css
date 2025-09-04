@@ -228,6 +228,15 @@
   box-shadow: 0 2px 5px rgba(0,0,0,0.2);
 }
 
+
+
+/* Floating submenu when sidebar is collapsed */
+.floating-submenu {
+  position: relative;
+  
+}
+
+
 @media (max-width: 768px) {
   .mobile-sidebar-toggle {
     display: flex; /* Show on mobile/tablet */

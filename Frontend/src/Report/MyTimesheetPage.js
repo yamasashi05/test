@@ -1,7 +1,9 @@
 // src/pages/MyTimesheetPage.jsx
-// // ✅ FRONTEND matched to backend WITH checklist endpoints
+// ✅ FRONTEND matched to backend WITH checklist endpoints
 // ✅ Enforce: only ONE active (not-paused) entry at a time
-// ✅ Running card: "Assign to me" (self-assign only) with company & category selectors
+// ✅ Start panel: "Assign to me" (self-assign) with company & category BEFORE Start
+// ✅ Review Queue — assignments I created OR I am reviewer, in ready_for_review
+// ✅ Mobile-first: tables collapse to cards on small screens
 
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import "./MyTimesheetPage.css";
@@ -67,8 +69,7 @@ const STR = {
     confirmYes: "ใช่, ลบเลย",
     confirmCancel: "ยกเลิก",
     confirmStopAllTitle: (n) => `หยุดงานทั้งหมด ${n} รายการ?`,
-    confirmStopAllText:
-      "ระบบจะปิดเวลาของงานที่กำลังจับเวลาทั้งหมด ณ ตอนนี้",
+    confirmStopAllText: "ระบบจะปิดเวลาของงานที่กำลังจับเวลาทั้งหมด ณ ตอนนี้",
     mustFill: "กรอกข้อมูลให้ครบ",
     endAfterStart: "เวลาจบต้องหลังเวลาเริ่ม",
     submitOk: "ส่งรายงานวันนี้แล้ว",
@@ -87,7 +88,6 @@ const STR = {
     now: "ตอนนี้",
     assignments: "งานที่มอบหมายให้ฉัน",
     assignment: "มอบหมาย",
-    pickAssignment: "เชื่อมกับงานที่มอบหมาย",
     company: "บริษัท",
     priority: "ความเร่งด่วน",
     due: "ครบกำหนด",
@@ -111,11 +111,12 @@ const STR = {
     startTodayOnly:
       "เริ่มจับเวลาได้เฉพาะ “วันนี้” – ระบบสลับวันที่เป็นวันนี้ให้แล้ว",
     autoPaused: "พัก (สลับงาน)",
-    autoPausedTitle: "งานนี้ถูกพักโดยอัตโนมัติเมื่อคุณสลับไปทำงานอื่น",
+    autoPausedTitle:
+      "งานนี้ถูกพักโดยอัตโนมัติเมื่อคุณสลับไปทำงานอื่น",
     oneRunningHint:
       "ระบบอนุญาตให้วิ่งได้ทีละ 1 งาน — เมื่อเริ่มงานใหม่ งานที่กำลังวิ่งจะถูกปิดทันที",
 
-    // === Checklist ===
+    // Checklist
     checklist: "เช็กลิสต์",
     manageChecklist: "เช็กลิสต์",
     addItem: "เพิ่มรายการย่อย",
@@ -138,11 +139,9 @@ const STR = {
     down: "ลง",
     noneChecklist: "ยังไม่มีเช็กลิสต์",
 
-    // === Self-assign ===
-    selfAssignBtn: "มอบหมายให้ฉัน",
-    selfAssignTitle: "มอบหมายงานให้ตัวเอง",
-    saTitle: "ชื่อเรื่อง (จำเป็น)",
-    saDesc: "รายละเอียด",
+    // Self-assign (Start Panel)
+    startAssignTitle: "Assign ให้ฉัน (ก่อนเริ่ม)",
+    saTitle: "ชื่อเรื่อง (ใช้จากช่องงานที่ทำ)",
     saPriority: "ความเร่งด่วน",
     saDue: "กำหนดส่ง",
     saCompany: "บริษัท (จำเป็น)",
@@ -151,12 +150,25 @@ const STR = {
     saCategory: "หมวดงาน",
     saPickCategory: "— เลือกหมวด —",
     saNoCategories: "— ไม่มีหมวด —",
-    saCreate: "สร้างและลิงก์",
-    saCancel: "ยกเลิก",
-    saCreated: "สร้างและลิงก์งานมอบหมายเรียบร้อย",
-    saFail: "สร้างงานมอบหมายไม่สำเร็จ",
-    onlySelfNote: "มอบหมายได้เฉพาะผู้ใช้ปัจจุบันเท่านั้น",
-    saRequired: "กรุณากรอกชื่อเรื่องและเลือกบริษัท",
+    saOn: "Assign to me",
+    saNeedCompany: "กรุณาเลือกบริษัทก่อนเริ่ม",
+
+    // Review Queue
+    reviewQueueTitle:
+      "งานที่ฉันมอบหมาย/หรือฉันเป็นผู้รีวิว (รอตรวจ)",
+    reviewQueueHint:
+      "แสดงเฉพาะงานที่อยู่ในสถานะ ready_for_review",
+    reviewCategory: "หมวด (รอตรวจ)",
+    reviewAge: "เวลาที่รอ",
+    reviewApprove: "อนุมัติ",
+    reviewSendBack: "ส่งกลับ",
+    reviewEmpty: "— ไม่มีงานรอตรวจ —",
+    reviewSince: "ตั้งแต่",
+    reviewUpdated: "อัปเดต",
+    reviewAll: "ทั้งหมด",
+    reviewFilter: "กรองหมวด",
+    reviewApprovedOk: "อนุมัติและปิดงานแล้ว",
+    reviewSentBackOk: "ส่งกลับให้แก้ไขแล้ว",
   },
   en: {
     pageTitle: "Daily Report (My Page)",
@@ -216,7 +228,6 @@ const STR = {
     now: "Now",
     assignments: "My Assignments",
     assignment: "Assignment",
-    pickAssignment: "Link to assignment",
     company: "Company",
     priority: "Priority",
     due: "Due",
@@ -237,14 +248,14 @@ const STR = {
     modeTimer: "Timer",
     modeManual: "Manual",
     quickStart: "Quick start",
-    startTodayOnly: 'Timer can start for "today" only — switched to today.',
+    startTodayOnly:
+      'Timer can start for "today" only — switched to today.',
     autoPaused: "Paused (switched)",
     autoPausedTitle:
       "This entry was auto-paused when you switched to another task",
     oneRunningHint:
       "Only one task can run at a time — starting a new one stops the previous immediately.",
 
-    // Checklist
     checklist: "Checklist",
     manageChecklist: "Checklist",
     addItem: "Add item",
@@ -267,11 +278,8 @@ const STR = {
     down: "Down",
     noneChecklist: "No checklist items yet",
 
-    // Self-assign
-    selfAssignBtn: "Assign to me",
-    selfAssignTitle: "Assign to myself",
-    saTitle: "Title (required)",
-    saDesc: "Description",
+    startAssignTitle: "Assign to me (before start)",
+    saTitle: "Title (from ToDo field)",
     saPriority: "Priority",
     saDue: "Due date",
     saCompany: "Company (required)",
@@ -280,12 +288,24 @@ const STR = {
     saCategory: "Category",
     saPickCategory: "— Select category —",
     saNoCategories: "— No categories —",
-    saCreate: "Create & link",
-    saCancel: "Cancel",
-    saCreated: "Assignment created & linked",
-    saFail: "Failed to create assignment",
-    onlySelfNote: "You can assign only to the current user.",
-    saRequired: "Please enter title and select company.",
+    saOn: "Assign to me",
+    saNeedCompany: "Please select company before starting",
+
+    reviewQueueTitle:
+      "Assigned by me / I'm reviewer (Ready for review)",
+    reviewQueueHint:
+      "Showing only assignments with status ready_for_review",
+    reviewCategory: "Category (review)",
+    reviewAge: "Waiting time",
+    reviewApprove: "Approve",
+    reviewSendBack: "Send back",
+    reviewEmpty: "— No items in review queue —",
+    reviewSince: "since",
+    reviewUpdated: "updated",
+    reviewAll: "All",
+    reviewFilter: "Filter category",
+    reviewApprovedOk: "Approved & closed",
+    reviewSentBackOk: "Sent back to assignee",
   },
 };
 
@@ -297,8 +317,21 @@ const fmt = (mins, lang) => {
   const text = lang === "th" ? "ชม." : "hrs";
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} ${text}`;
 };
+const fmtLong = (mins, lang) => {
+  const m = Math.max(0, Math.round(mins || 0));
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  const mm = m % 60;
+  if (d > 0)
+    return `${d}d ${h}:${String(mm).padStart(2, "0")} ${
+      lang === "th" ? "ชม." : "hrs"
+    }`;
+  return fmt(m, lang);
+};
 const genUid = () =>
-  `ck-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  `ck-${Date.now().toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 8)}`;
 
 function linkify(text) {
   if (!text) return null;
@@ -335,8 +368,8 @@ function mergedMinutes(entries, isToday) {
       const eMs = e.end_time
         ? dayjs(e.end_time).valueOf()
         : isToday
-          ? dayjs().valueOf()
-          : s;
+        ? dayjs().valueOf()
+        : s;
       return { start: Math.min(s, eMs), end: Math.max(s, eMs) };
     })
     .filter((r) => r.end > r.start)
@@ -376,7 +409,6 @@ function MoreMenu({ open, onClose, children }) {
     </div>
   );
 }
-
 function MenuItem({ icon, label, hint, onClick, danger }) {
   return (
     <div
@@ -391,7 +423,7 @@ function MenuItem({ icon, label, hint, onClick, danger }) {
   );
 }
 
-/** Compact, minimal actions for each entry row */
+/** Compact actions per entry */
 function ActionCell({
   e,
   lang,
@@ -419,16 +451,15 @@ function ActionCell({
   const ckTotal = ckStat?.total ?? 0;
   const ckDone = ckStat?.done ?? 0;
   const ckPending = ckStat?.pending ?? 0;
-
   const ckBadge = ckLoaded ? `(${ckDone}/${ckTotal})` : "";
   const ckTitle = ckLoaded
     ? `${t("เช็กลิสต์", "Checklist")} • ${t(
-      "ยังไม่ทำ",
-      "Pending"
-    )}: ${ckPending}, ${t("ทำแล้ว", "Done")}: ${ckDone}, ${t(
-      "ทั้งหมด",
-      "Total"
-    )}: ${ckTotal}`
+        "ยังไม่ทำ",
+        "Pending"
+      )}: ${ckPending}, ${t("ทำแล้ว", "Done")}: ${ckDone}, ${t(
+        "ทั้งหมด",
+        "Total"
+      )}: ${ckTotal}`
     : t("เช็กลิสต์", "Checklist");
 
   return (
@@ -465,7 +496,6 @@ function ActionCell({
               ▶︎
             </button>
           )}
-
           <button
             className="btn btn-sm btn-danger"
             onClick={onStop}
@@ -476,16 +506,14 @@ function ActionCell({
           </button>
         </>
       ) : (
-        <>
-          <button
-            className="btn btn-sm btn-outline-success"
-            onClick={onContinue}
-            disabled={loading || busy?.continue}
-            title={t("ทำต่อ", "Continue")}
-          >
-            {busy?.continue ? "…" : t("ทำต่อ", "Continue")}
-          </button>
-        </>
+        <button
+          className="btn btn-sm btn-outline-success"
+          onClick={onContinue}
+          disabled={loading || busy?.continue}
+          title={t("ทำต่อ", "Continue")}
+        >
+          {busy?.continue ? "…" : t("ทำต่อ", "Continue")}
+        </button>
       )}
 
       <div className="menu">
@@ -568,8 +596,6 @@ export default function MyTimesheetPage() {
     startHHmm: "",
     endHHmm: "",
   });
-  const [startDesc, setStartDesc] = useState("");
-  const [startAssignId, setStartAssignId] = useState("");
   const [note, setNote] = useState("");
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState({ id: null, text: "" });
@@ -585,41 +611,44 @@ export default function MyTimesheetPage() {
     pauseIds: {},
     continueIds: {},
     submitIds: {},
+    reviewActIds: {},
   });
 
-  // === Checklist states ===
+  // Checklist
   const [openChecklist, setOpenChecklist] = useState(() => new Set());
   const [ckMap, setCkMap] = useState(() => ({}));
-  const [ckBusy, setCkBusy] = useState({
-    load: {},
-    save: {},
-    act: {},
-  });
+  const [ckBusy, setCkBusy] = useState({ load: {}, save: {}, act: {} });
 
-  const [myAssigns, setMyAssigns] = useState([]);
-  const [startLoading, setStartLoading] = useState(false);
+  // Review queue
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewQueue, setReviewQueue] = useState([]);
+  const [reviewCat, setReviewCat] = useState("");
 
   const [workDate, setWorkDate] = useState(today());
   const [tick, setTick] = useState(0);
 
-  // === Self-assign modal states ===
-  const [showSelfAssign, setShowSelfAssign] = useState(false);
-  const [saEntry, setSaEntry] = useState(null);
-  const [saForm, setSaForm] = useState({
-    title: "",
-    description: "",
-    priority: "normal",
-    due_date: "",
-    company_id: "",
-    category_code: "",
-  });
-  const [saLoading, setSaLoading] = useState(false);
-
-  // === Companies & Categories for self-assign ===
+  // Start Panel (self-assign before start)
+  const [todo, setTodo] = useState("");
+  const [saOn, setSaOn] = useState(true);
   const [companies, setCompanies] = useState([]);
-  const [loadingCompanies, setLoadingCompanies] = useState(false);
   const [categories, setCategories] = useState([]);
-  const [loadingCategories, setLoadingCategories] = useState(false);
+  const [saCompany, setSaCompany] = useState("");
+  const [saCategory, setSaCategory] = useState("");
+  const [saPriority, setSaPriority] = useState("normal");
+  const [saDue, setSaDue] = useState("");
+
+  // For assignment viewing
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [modalAssignId, setModalAssignId] = useState(null);
+  const [modalAssign, setModalAssign] = useState(null);
+  const [modalLoading, setModalLoading] = useState(false);
+
+  // My assignments list
+  const [myAssigns, setMyAssigns] = useState([]);
+  const [assignLoading, setAssignLoading] = useState(false);
+
+  // inline Start panel inside Running/Timer
+  const [startPanelOpen, setStartPanelOpen] = useState(false);
 
   useEffect(() => {
     dayjs.locale(lang === "th" ? "th" : "en");
@@ -643,132 +672,6 @@ export default function MyTimesheetPage() {
     boot();
   }, []);
 
-  const loadCompanies = useCallback(async () => {
-    setLoadingCompanies(true);
-    try {
-      let list = null;
-      try {
-        const { data } = await api.get("/assign/companies");
-        list = data;
-      } catch { }
-      if (!Array.isArray(list)) {
-        try {
-          const { data } = await api.get("/companies");
-          list = data;
-        } catch { }
-      }
-      const rows = Array.isArray(list) ? list : [];
-      const normalized = rows
-        .map((c) => ({
-          id: c.id ?? c.company_id ?? c.code ?? c.tax_id,
-          name:
-            c.name ??
-            c.company_name ??
-            (c.tax_id ? `Company ${c.tax_id}` : null),
-          tax_id: c.tax_id ?? c.vat ?? null,
-        }))
-        .filter((c) => c.id != null && c.name);
-      setCompanies(normalized);
-    } finally {
-      setLoadingCompanies(false);
-    }
-  }, []);
-
-  const loadCategories = useCallback(async () => {
-    setLoadingCategories(true);
-    try {
-      let list = null;
-      try {
-        const { data } = await api.get("/assign/categories");
-        list = data;
-      } catch { }
-      if (!Array.isArray(list)) {
-        try {
-          const { data } = await api.get("/assign/categories/codes");
-          list = data;
-        } catch { }
-      }
-
-      let rows = [];
-      if (Array.isArray(list)) {
-        if (list.length && typeof list[0] === "string") {
-          // ถ้า API คืนมาเป็น array ของ string
-          rows = list.map((code) => ({ code, name: code, name_th: code }));
-        } else {
-          // ถ้า API คืนมาเป็น object
-          rows = list.map((x) => ({
-            code: x.code ?? x.category_code ?? x.id ?? x.name,
-            name: x.name ?? x.title ?? x.code, // อังกฤษ (fallback เดิม)
-            name_th: x.name_th ?? x.title_th ?? x.local_name_th ?? x.th_name ?? null, // ไทย
-          }));
-        }
-      }
-      setCategories(rows);
-    } finally {
-      setLoadingCategories(false);
-    }
-  }, []);
-
-
-  useEffect(() => {
-    if (me) {
-      // preload for modal
-      loadCompanies();
-      loadCategories();
-    }
-  }, [me, loadCompanies, loadCategories]);
-
-  const loadMyAssignments = useCallback(async () => {
-    if (!me?.username) return;
-    setStartLoading(true);
-    try {
-      let rows = [];
-      try {
-        const { data } = await api.get("/assign/assignments", {
-          params: { assignee: me.username },
-        });
-        rows = Array.isArray(data) ? data : [];
-      } catch { }
-      if (rows.length === 0) {
-        try {
-          const { data } = await api.get("/assign/assignments", {
-            params: { assignee_username: me.username },
-          });
-          rows = Array.isArray(data) ? data : [];
-        } catch { }
-      }
-      const keep = new Set(["open", "in_progress", "blocked"]);
-      const prioRank = { urgent: 4, high: 3, normal: 2, low: 1 };
-      const statRank = {
-        open: 1,
-        in_progress: 2,
-        blocked: 3,
-        done: 9,
-        cancelled: 10,
-      };
-      const filtered = rows.filter((r) =>
-        keep.has((r.status || "").toLowerCase())
-      );
-      filtered.sort((a, b) => {
-        const sa = statRank[a.status] ?? 99,
-          sb = statRank[b.status] ?? 99;
-        if (sa !== sb) return sa - sb;
-        const pa = prioRank[a.priority] ?? 0,
-          pb = prioRank[b.priority] ?? 0;
-        if (pa !== pb) return pb - pa;
-        const ad = a.due_date ? dayjs(a.due_date).valueOf() : Infinity;
-        const bd = b.due_date ? dayjs(b.due_date).valueOf() : Infinity;
-        if (ad !== bd) return ad - bd;
-        const au = a.updated_at ? dayjs(a.updated_at).valueOf() : 0;
-        const bu = b.updated_at ? dayjs(b.updated_at).valueOf() : 0;
-        return bu - au;
-      });
-      setMyAssigns(filtered);
-    } finally {
-      setStartLoading(false);
-    }
-  }, [me]);
-
   const loadAll = useCallback(
     async (date) => {
       setLoading(true);
@@ -785,7 +688,7 @@ export default function MyTimesheetPage() {
           try {
             const { data } = await api.get("/ts/summary/day", { params: { date } });
             sum = data || sum;
-          } catch { }
+          } catch {}
         }
         setSummary(sum);
       } catch (e) {
@@ -797,33 +700,123 @@ export default function MyTimesheetPage() {
     [lang]
   );
 
+  const loadCompanies = useCallback(async () => {
+    try {
+      const { data } = await api.get("/assign/companies");
+      setCompanies(Array.isArray(data) ? data : []);
+    } catch {}
+  }, []);
+  const loadCategories = useCallback(async () => {
+    try {
+      const { data } = await api.get("/assign/categories");
+      const rows = Array.isArray(data) ? data : [];
+      setCategories(rows);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (me) {
+      loadCompanies();
+      loadCategories();
+    }
+  }, [me, loadCompanies, loadCategories]);
+
+  // Review queue loader — backend has no assigner filter; fetch then filter client-side
+  const loadReviewQueue = useCallback(async () => {
+    if (!me?.username) return;
+    setReviewLoading(true);
+    try {
+      const { data } = await api.get("/assign/assignments", {
+        params: { status: "ready_for_review" },
+      });
+      const list = (Array.isArray(data) ? data : []).filter(
+        (r) => r.reviewer_username === me.username || r.created_by === me.username
+      );
+      const ts = (a) =>
+        a.ready_for_review_at ||
+        a.submitted_for_review_at ||
+        a.status_changed_at ||
+        a.updated_at ||
+        a.created_at ||
+        null;
+      list.sort(
+        (a, b) =>
+          (ts(a) ? dayjs(ts(a)).valueOf() : 0) -
+          (ts(b) ? dayjs(ts(b)).valueOf() : 0)
+      );
+      setReviewQueue(list);
+    } finally {
+      setReviewLoading(false);
+    }
+  }, [me]);
+
+  // Load assignments where I'm the assignee
+  const loadMyAssignments = useCallback(async () => {
+    if (!me?.username) return;
+    setAssignLoading(true);
+    try {
+      const tryFetch = async (params) => {
+        try {
+          const { data } = await api.get("/assign/assignments", { params });
+          return Array.isArray(data) ? data : [];
+        } catch {
+          return [];
+        }
+      };
+
+      let rows = await tryFetch({ assignee_username: me.username });
+      if (!rows.length) rows = await tryFetch({ assignee: me.username });
+
+      const keep = new Set(["open", "in_progress", "blocked"]);
+      rows = rows.filter((r) => keep.has((r.status || "").toLowerCase()));
+
+      const prioRank = { urgent: 4, high: 3, normal: 2, low: 1 };
+      const statRank = {
+        open: 1,
+        in_progress: 2,
+        blocked: 3,
+        done: 9,
+        cancelled: 10,
+      };
+      rows.sort((a, b) => {
+        const sa = statRank[a.status] ?? 99;
+        const sb = statRank[b.status] ?? 99;
+        if (sa !== sb) return sa - sb;
+        const pa = prioRank[a.priority] ?? 0;
+        const pb = prioRank[b.priority] ?? 0;
+        if (pa !== pb) return pb - pa;
+        const ad = a.due_date ? dayjs(a.due_date).valueOf() : Infinity;
+        const bd = b.due_date ? dayjs(b.due_date).valueOf() : Infinity;
+        if (ad !== bd) return ad - bd;
+        const au = a.updated_at ? dayjs(a.updated_at).valueOf() : 0;
+        const bu = b.updated_at ? dayjs(b.updated_at).valueOf() : 0;
+        return bu - au;
+      });
+
+      setMyAssigns(rows);
+    } finally {
+      setAssignLoading(false);
+    }
+  }, [me]);
+
   useEffect(() => {
     if (me) {
       loadAll(workDate);
+      loadReviewQueue();
       loadMyAssignments();
     }
-  }, [me, workDate, loadAll, loadMyAssignments]);
+    const id1 = setInterval(() => setTick((x) => x + 1), 1000);
+    const id2 = setInterval(() => setTick((x) => x + 1), 60000);
+    return () => {
+      clearInterval(id1);
+      clearInterval(id2);
+    };
+  }, [me, workDate, loadAll, loadReviewQueue, loadMyAssignments]);
 
   const runningList = useMemo(
     () => entries.filter((e) => !e.end_time),
     [entries]
   );
-
-  const autoPausedIds = useMemo(() => {
-    if (runningList.length !== 1) return new Set();
-    const runMs = dayjs(runningList[0].start_time).valueOf();
-    return new Set(
-      entries
-        .filter((e) => e.end_time && dayjs(e.end_time).valueOf() === runMs)
-        .map((e) => e.id)
-    );
-  }, [entries, runningList]);
-
-  useEffect(() => {
-    if (runningList.length === 0) return;
-    const id = setInterval(() => setTick((x) => x + 1), 1000);
-    return () => clearInterval(id);
-  }, [runningList.length]);
 
   const liveMinutes = useCallback((e) => {
     if (!e) return 0;
@@ -831,59 +824,163 @@ export default function MyTimesheetPage() {
     const end = e.end_time ? dayjs(e.end_time) : dayjs();
     const recordedBreak = e.break_minutes || 0;
     const pendingBreak = pausedDeltaMinutes(e.id);
-    return Math.max(
-      0,
-      end.diff(start, "minute") - recordedBreak - pendingBreak
-    );
+    return Math.max(0, end.diff(start, "minute") - recordedBreak - pendingBreak);
   }, []);
 
-  const openAssignmentModal = useCallback(async (assignId) => {
-    setModalAssignId(assignId);
-    setShowAssignModal(true);
-    setModalAssign(null);
-    setModalLoading(true);
-    try {
-      const { data } = await api.get(`/assign/assignments/${assignId}`);
-      setModalAssign(data || null);
-    } catch {
-      setModalAssign(null);
-    } finally {
-      setModalLoading(false);
-    }
-  }, []);
-
-  const sumMinutes = useMemo(() => {
-    const isTodayFlag = workDate === today();
-    return entries.reduce((s, e) => {
-      const base =
-        isTodayFlag && !e.end_time ? liveMinutes(e) : e.duration_minutes || 0;
-      return s + base + (e.confirmed_minutes || 0);
-    }, 0);
-  }, [entries, tick, workDate, liveMinutes]);
-
-  const netMinutes = useMemo(
-    () => mergedMinutes(entries, workDate === today()),
-    [entries, tick, workDate]
-  );
-
-  const workGoalMinutes = 8 * 60;
-  const progressPercent = Math.min(
-    100,
-    Math.round((sumMinutes / workGoalMinutes) * 100)
-  );
-
-  // clear paused key for ended entries
-  useEffect(() => {
-    const ended = new Set(entries.filter((e) => e.end_time).map((e) => String(e.id)));
-    Object.keys(localStorage)
-      .filter((k) => k.startsWith("ts_break_"))
-      .forEach((k) => {
-        const id = k.replace("ts_break_", "");
-        if (ended.has(id)) localStorage.removeItem(k);
+  const onDeleteEntry = useCallback(
+    async (id) => {
+      const c = await Swal.fire({
+        title: STR[lang].confirmDeleteTitle,
+        text: STR[lang].confirmDeleteText,
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: STR[lang].confirmYes,
+        cancelButtonText: STR[lang].confirmCancel,
       });
-  }, [entries]);
+      if (!c.isConfirmed) return;
+      try {
+        setBusy((b) => ({
+          ...b,
+          deleteIds: { ...b.deleteIds, [id]: true },
+        }));
+        await api.delete(`/ts/entries/${id}`);
+        clearPausedISO(id);
+        await loadAll(workDate);
+      } catch {
+        Swal.fire("Oops", STR[lang].deleteFail, "error");
+      } finally {
+        setBusy((b) => {
+          const n = { ...b.deleteIds };
+          delete n[id];
+          return { ...b, deleteIds: n };
+        });
+      }
+    },
+    [lang, loadAll, workDate]
+  );
 
-  // === SINGLE-ACTIVE HELPERS ===
+  const stopEntry = useCallback(
+    async (e) => {
+      try {
+        const now = new Date();
+        await api.patch(`/ts/entries/${e.id}`, {
+          end_time: toSQL(now),
+          break_minutes: (e.break_minutes || 0) + pausedDeltaMinutes(e.id),
+        });
+      } catch {
+        Swal.fire("Oops", STR[lang].stopFail, "error");
+      }
+    },
+    [lang]
+  );
+
+  const stopAllRunning = useCallback(
+    async () => {
+      if (!runningList.length) return;
+      const ok = await Swal.fire({
+        icon: "warning",
+        title: STR[lang].confirmStopAllTitle(runningList.length),
+        text: STR[lang].confirmStopAllText,
+        showCancelButton: true,
+        confirmButtonText: STR[lang].confirmYes,
+        cancelButtonText: STR[lang].confirmCancel,
+      }).then((r) => r.isConfirmed);
+      if (!ok) return;
+      try {
+        setBusy((b) => ({ ...b, stopAll: true }));
+        await Promise.all(
+          runningList.map((e) =>
+            api.patch(`/ts/entries/${e.id}`, {
+              end_time: toSQL(new Date()),
+              break_minutes: (e.break_minutes || 0) + pausedDeltaMinutes(e.id),
+            })
+          )
+        );
+        runningList.forEach((e) => clearPausedISO(e.id));
+        await loadAll(workDate);
+      } catch {
+        Swal.fire("Oops", STR[lang].stopFail, "error");
+      } finally {
+        setBusy((b) => ({ ...b, stopAll: false }));
+      }
+    },
+    [runningList, lang, workDate, loadAll]
+  );
+
+  // ===== Self-assign start handler =====
+  const handleStart = useCallback(
+    async () => {
+      if (workDate !== today()) {
+        setWorkDate(today());
+        Swal.fire("Info", STR[lang].startTodayOnly, "info");
+        return;
+      }
+      const title = (todo || "").trim();
+      if (!title) {
+        Swal.fire("Oops", STR[lang].mustFill, "warning");
+        return;
+      }
+      try {
+        // ensure only one running: stop all
+        for (const e of runningList) await stopEntry(e);
+
+        let assignment_id = null;
+        if (saOn) {
+          if (!saCompany) {
+            Swal.fire("Oops", STR[lang].saNeedCompany, "warning");
+            return;
+          }
+          const payload = {
+            company_id: Number(saCompany),
+            title,
+            description: title,
+            category_id: saCategory ? Number(saCategory) : null,
+            priority: saPriority,
+            status: "in_progress",
+            assignee_username: me.username,
+            reviewer_username: me.username,
+            due_date: saDue || null,
+          };
+          const { data: a } = await api.post("/assign/assignments", payload);
+          assignment_id = a?.id || a?.assignment_id || null;
+        }
+
+        // start entry
+        const body = {
+          date: workDate,
+          description: title,
+          start_time: toSQL(new Date()),
+          source: "timer",
+        };
+        if (assignment_id) body.assignment_id = assignment_id;
+        await api.post("/ts/entries", body);
+        setTodo("");
+        await loadAll(workDate);
+      } catch (e) {
+        Swal.fire(
+          "Oops",
+          e?.response?.data?.error || STR[lang].startFail,
+          "error"
+        );
+      }
+    },
+    [
+      workDate,
+      lang,
+      todo,
+      saOn,
+      saCompany,
+      saCategory,
+      saPriority,
+      saDue,
+      me?.username,
+      runningList,
+      stopEntry,
+      loadAll,
+    ]
+  );
+
+  // ===== resume/pause helpers to enforce single active (not-paused) =====
   const pauseAllExcept = useCallback(
     (keepId) => {
       const nowIso = toISO(new Date());
@@ -896,7 +993,6 @@ export default function MyTimesheetPage() {
     },
     [entries]
   );
-
   const resumeSingle = useCallback(
     async (entry) => {
       pauseAllExcept(entry.id);
@@ -937,115 +1033,6 @@ export default function MyTimesheetPage() {
     }
   }, [entries, pauseAllExcept]);
 
-  // ===== Actions (entries) =====
-  const handleStartFromBar = async (opts = {}) => {
-    if (workDate !== today()) {
-      setWorkDate(today());
-      Swal.fire("Info", STR[lang].startTodayOnly, "info");
-      return;
-    }
-    const chosenAssignId = opts.assignId ?? startAssignId;
-    let desc = (opts.desc ?? startDesc).trim();
-    const payload = {
-      date: workDate,
-      start_time: toSQL(new Date()),
-      source: "timer",
-    };
-    if (chosenAssignId) {
-      const picked = myAssigns.find(
-        (a) => String(a.id) === String(chosenAssignId)
-      );
-      const companyTxt = picked?.company_name ? `[${picked.company_name}] ` : "";
-      if (!desc) desc = `${companyTxt}${picked?.title || ""}`.trim();
-      if (picked?.id) payload.assignment_id = picked.id;
-    }
-    if (!desc) {
-      Swal.fire("Oops", STR[lang].mustFill, "warning");
-      return;
-    }
-    payload.description = desc;
-
-    try {
-      setBusy((b) => ({ ...b, start: true }));
-      await api.post("/ts/entries", payload);
-      if (payload.assignment_id) {
-        try {
-          await api.patch(`/assign/assignments/${payload.assignment_id}`, {
-            status: "in_progress",
-          });
-          await loadMyAssignments();
-        } catch { }
-      }
-      setStartDesc("");
-      setStartAssignId("");
-      await loadAll(workDate);
-    } catch (e) {
-      Swal.fire(
-        "Oops",
-        e?.response?.data?.error || STR[lang].startFail,
-        "error"
-      );
-    } finally {
-      setBusy((b) => ({ ...b, start: false }));
-    }
-  };
-
-  const handleStop = async (id) => {
-    const entry = entries.find((x) => x.id === id);
-    const pendingBreak = pausedDeltaMinutes(id);
-    try {
-      setBusy((b) => ({ ...b, stopIds: { ...b.stopIds, [id]: true } }));
-      await api.patch(`/ts/entries/${id}`, {
-        end_time: toSQL(new Date()),
-        break_minutes: (entry?.break_minutes || 0) + pendingBreak,
-      });
-    } catch (e) {
-      Swal.fire(
-        "Oops",
-        e?.response?.data?.error || STR[lang].stopFail,
-        "error"
-      );
-    } finally {
-      clearPausedISO(id);
-      await loadAll(workDate);
-      setBusy((b) => {
-        const next = { ...b.stopIds };
-        delete next[id];
-        return { ...b, stopIds: next };
-      });
-    }
-  };
-
-  const handleStopAll = async () => {
-    if (runningList.length === 0) return;
-    const c = await Swal.fire({
-      title: STR[lang].confirmStopAllTitle(runningList.length),
-      text: STR[lang].confirmStopAllText,
-      icon: "question",
-      showCancelButton: true,
-      confirmButtonText: STR[lang].confirmYes,
-      cancelButtonText: STR[lang].confirmCancel,
-    });
-    if (!c.isConfirmed) return;
-    try {
-      setBusy((b) => ({ ...b, stopAll: true }));
-      await Promise.all(
-        runningList.map((e) =>
-          api.patch(`/ts/entries/${e.id}`, {
-            end_time: toSQL(new Date()),
-            break_minutes: (e.break_minutes || 0) + pausedDeltaMinutes(e.id),
-          })
-        )
-      );
-      runningList.forEach((e) => clearPausedISO(e.id));
-      await loadAll(workDate);
-    } catch {
-      Swal.fire("Oops", STR[lang].stopFail, "error");
-    } finally {
-      setBusy((b) => ({ ...b, stopAll: false }));
-    }
-  };
-
   const handleAddManual = async (ev) => {
     ev.preventDefault();
     const { description, startHHmm, endHHmm } = manual;
@@ -1059,7 +1046,6 @@ export default function MyTimesheetPage() {
     }
     const start = `${workDate} ${startHHmm}:00`;
     const end = `${workDate} ${endHHmm}:00`;
-
     try {
       setBusy((b) => ({ ...b, add: true }));
       await api.post("/ts/entries", {
@@ -1083,83 +1069,64 @@ export default function MyTimesheetPage() {
     }
   };
 
-  const handleDelete = async (id) => {
-    const c = await Swal.fire({
-      title: STR[lang].confirmDeleteTitle,
-      text: STR[lang].confirmDeleteText,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonText: STR[lang].confirmYes,
-      cancelButtonText: STR[lang].confirmCancel,
-    });
-    if (!c.isConfirmed) return;
+  const handleStop = async (id) => {
+    const entry = entries.find((x) => x.id === id);
+    const pendingBreak = pausedDeltaMinutes(id);
     try {
-      setBusy((b) => ({ ...b, deleteIds: { ...b.deleteIds, [id]: true } }));
-      await api.delete(`/ts/entries/${id}`);
-      clearPausedISO(id);
-      setOpenChecklist((s) => {
-        const n = new Set(s);
-        n.delete(id);
-        return n;
-      });
-      setCkMap((m) => {
-        const n = { ...m };
-        delete n[id];
-        return n;
-      });
-      await loadAll(workDate);
-    } catch {
-      Swal.fire("Oops", STR[lang].deleteFail, "error");
-    } finally {
-      setBusy((b) => {
-        const next = { ...b.deleteIds };
-        delete next[id];
-        return { ...b, deleteIds: next };
-      });
-    }
-  };
-
-  const handleSubmitDay = async () => {
-    try {
-      setBusy((b) => ({ ...b, submit: true }));
-      await api.post("/ts/day/submit", { date: workDate, note: note || null });
-      Swal.fire("✓", STR[lang].submitOk, "success");
-      await loadAll(workDate);
-    } catch (e) {
-      const msg = e?.response?.data?.detail || STR[lang].submitFail;
-      Swal.fire("Oops", msg, "error");
-    } finally {
-      setBusy((b) => ({ ...b, submit: false }));
-    }
-  };
-
-  const startEdit = (entry) =>
-    setEditing({ id: entry.id, text: entry.description || "" });
-  const cancelEdit = () => setEditing({ id: null, text: "" });
-  const saveEdit = async () => {
-    const id = editing.id;
-    if (!id) return;
-    try {
-      setBusy((b) => ({ ...b, editIds: { ...b.editIds, [id]: true } }));
+      setBusy((b) => ({ ...b, stopIds: { ...b.stopIds, [id]: true } }));
       await api.patch(`/ts/entries/${id}`, {
-        description: (editing.text || "").trim(),
+        end_time: toSQL(new Date()),
+        break_minutes: (entry?.break_minutes || 0) + pendingBreak,
       });
-      setEditing({ id: null, text: "" });
-      await loadAll(workDate);
     } catch (e) {
       Swal.fire(
         "Oops",
-        e?.response?.data?.error || STR[lang].addFail,
+        e?.response?.data?.error || STR[lang].stopFail,
         "error"
       );
     } finally {
+      clearPausedISO(id);
+      await loadAll(workDate);
       setBusy((b) => {
-        const next = { ...b.editIds };
-        delete next[id];
-        return { ...b, editIds: next };
+        const n = { ...b.stopIds };
+        delete n[id];
+        return { ...b, stopIds: n };
       });
     }
   };
+
+  // Start timer bound to a specific assignment
+  const startFromAssignment = useCallback(
+    async (a) => {
+      if (workDate !== today()) {
+        setWorkDate(today());
+        Swal.fire("Info", STR[lang].startTodayOnly, "info");
+        return;
+      }
+      try {
+        for (const e of runningList) await stopEntry(e);
+        try {
+          await api.patch(`/assign/assignments/${a.id}`, { status: "in_progress" });
+        } catch {}
+        const desc = `${a.company_name ? `[${a.company_name}] ` : ""}${a.title}`.trim();
+        await api.post("/ts/entries", {
+          date: workDate,
+          description: desc,
+          start_time: toSQL(new Date()),
+          source: "timer",
+          assignment_id: a.id,
+        });
+        await Promise.all([loadAll(workDate), loadMyAssignments()]);
+      } catch (e) {
+        Swal.fire(
+          "Oops",
+          e?.response?.data?.error || STR[lang].startFail,
+          "error"
+        );
+      }
+    },
+    [workDate, lang, runningList, stopEntry, loadAll, loadMyAssignments]
+  );
 
   const handleContinue = async (entry) => {
     if (workDate !== today()) {
@@ -1196,115 +1163,23 @@ export default function MyTimesheetPage() {
     }
   };
 
-  // ===== Self-assign handlers =====
-  const openSelfAssign = (entry) => {
-    setSaEntry(entry);
-    setSaForm({
-      title: (entry.description || "").slice(0, 120),
-      description: entry.description || "",
-      priority: "normal",
-      due_date: "",
-      company_id: "",
-      category_code: "",
-    });
-    if (!companies.length) loadCompanies();
-    if (!categories.length) loadCategories();
-    setShowSelfAssign(true);
-  };
-
-  const submitSelfAssign = async () => {
-    if (!me?.username || !saEntry) return;
-    const title = (saForm.title || "").trim();
-    if (!title || !saForm.company_id) {
-      Swal.fire("Oops", STR[lang].saRequired, "warning");
-      return;
-    }
-    setSaLoading(true);
-    try {
-      // 1) create assignment (assignee = me only)
-      const payload = {
-        title,
-        description: (saForm.description || "").trim(),
-        priority: saForm.priority || "normal",
-        status: "in_progress",
-        assignee_username: me.username, // self only
-        company_id: saForm.company_id, // REQUIRED
-      };
-      if (saForm.due_date) payload.due_date = saForm.due_date;
-      if (saForm.category_code) payload.category_code = saForm.category_code;
-
-      const { data: created } = await api.post("/assign/assignments", payload);
-      const newId = created?.id;
-      // 2) link timesheet entry to this assignment
-      if (newId) {
-        try {
-          await api.patch(`/ts/entries/${saEntry.id}`, { assignment_id: newId });
-        } catch { }
+  // Submit assignment for review
+  const submitAssignmentForReview = useCallback(
+    async (a) => {
+      try {
+        await api.patch(`/assign/assignments/${a.id}`, {
+          status: "ready_for_review",
+        });
+        await Promise.all([loadMyAssignments(), loadReviewQueue()]);
+        Swal.fire("✓", STR[lang].submittedForReview, "success");
+      } catch (e) {
+        Swal.fire("Oops", e?.response?.data?.error || "Update failed", "error");
       }
-      await loadMyAssignments();
-      await loadAll(workDate);
-      setShowSelfAssign(false);
-      setSaEntry(null);
-      Swal.fire("✓", STR[lang].saCreated, "success");
-    } catch (e) {
-      Swal.fire("Oops", e?.response?.data?.error || STR[lang].saFail, "error");
-    } finally {
-      setSaLoading(false);
-    }
-  };
+    },
+    [loadMyAssignments, loadReviewQueue, lang]
+  );
 
-  // ===== Assign flow from entry row =====
-  const handleSubmitEntryForReview = async (entry) => {
-    if (!entry?.assignment_id) {
-      Swal.fire(
-        "Info",
-        lang === "th"
-          ? "รายการนี้ไม่ได้เชื่อม Assignment"
-          : "This entry has no assignment.",
-        "info"
-      );
-      return;
-    }
-    const id = entry.id;
-    try {
-      setBusy((b) => ({ ...b, submitIds: { ...b.submitIds, [id]: true } }));
-      await api.patch(`/assign/assignments/${entry.assignment_id}`, {
-        status: "ready_for_review",
-      });
-      await loadMyAssignments();
-      Swal.fire("✓", STR[lang].submittedForReview, "success");
-    } catch (e) {
-      Swal.fire("Oops", e?.response?.data?.error || "Update failed", "error");
-    } finally {
-      setBusy((b) => {
-        const next = { ...b.submitIds };
-        delete next[id];
-        return { ...b, submitIds: next };
-      });
-    }
-  };
-
-  // Assignment modal (view)
-  const [showAssignModal, setShowAssignModal] = useState(false);
-  const [modalAssignId, setModalAssignId] = useState(null);
-  const [modalAssign, setModalAssign] = useState(null);
-  const [modalLoading, setModalLoading] = useState(false);
-
-  const filteredEntries = useMemo(() => {
-    if (!q.trim()) return entries;
-    const t = q.trim().toLowerCase();
-    return entries.filter((e) =>
-      (e.description || "").toLowerCase().includes(t)
-    );
-  }, [entries, q]);
-
-  const breakTotal = (e) => (e.break_minutes || 0) + pausedDeltaMinutes(e.id);
-
-  // ===== Checklist helpers =====
-  const markDirty = (entryId, dirty = true) => {
-    setCkMap((m) => ({ ...m, [entryId]: { ...(m[entryId] || {}), dirty } }));
-  };
-
+  // Checklist loaders & actions
   const loadChecklist = useCallback(
     async (entryId) => {
       setCkBusy((b) => ({ ...b, load: { ...b.load, [entryId]: true } }));
@@ -1320,11 +1195,7 @@ export default function MyTimesheetPage() {
           },
         }));
       } catch (e) {
-        Swal.fire(
-          "Oops",
-          e?.response?.data?.error || STR[lang].loadFail,
-          "error"
-        );
+        Swal.fire("Oops", e?.response?.data?.error || STR[lang].loadFail, "error");
       } finally {
         setCkBusy((b) => {
           const n = { ...b.load };
@@ -1335,7 +1206,6 @@ export default function MyTimesheetPage() {
     },
     [lang]
   );
-
   const toggleChecklist = async (entryId) => {
     setOpenChecklist((s) => {
       const n = new Set(s);
@@ -1345,7 +1215,6 @@ export default function MyTimesheetPage() {
     });
     if (!ckMap[entryId]) await loadChecklist(entryId);
   };
-
   const saveChecklist = async (entryId) => {
     const pack = ckMap[entryId];
     if (!pack) return;
@@ -1362,13 +1231,8 @@ export default function MyTimesheetPage() {
       };
       await api.put(`/ts/entries/${entryId}/checklist`, payload);
       await loadChecklist(entryId);
-      markDirty(entryId, false);
     } catch (e) {
-      Swal.fire(
-        "Oops",
-        e?.response?.data?.error || STR[lang].loadFail,
-        "error"
-      );
+      Swal.fire("Oops", e?.response?.data?.error || STR[lang].loadFail, "error");
     } finally {
       setCkBusy((b) => {
         const n = { ...b.save };
@@ -1377,7 +1241,6 @@ export default function MyTimesheetPage() {
       });
     }
   };
-
   const withSaveIfDirty = async (entryId, fn) => {
     const pack = ckMap[entryId];
     if (pack?.dirty) {
@@ -1386,11 +1249,9 @@ export default function MyTimesheetPage() {
     await fn();
     await loadChecklist(entryId);
   };
-
   const actKey = (entryId, itemUid) => `${entryId}::${itemUid}`;
   const setActBusy = (key, v) =>
     setCkBusy((b) => ({ ...b, act: { ...b.act, [key]: v } }));
-
   const startItem = async (entryId, item) => {
     if (workDate !== today()) {
       Swal.fire("Info", STR[lang].cannotStartPast, "info");
@@ -1414,7 +1275,6 @@ export default function MyTimesheetPage() {
       setActBusy(key, false);
     }
   };
-
   const stopItem = async (entryId, item) => {
     const key = actKey(entryId, item.id || "");
     setActBusy(key, true);
@@ -1432,7 +1292,6 @@ export default function MyTimesheetPage() {
       setActBusy(key, false);
     }
   };
-
   const doneItem = async (entryId, item) => {
     const key = actKey(entryId, item.id || "");
     setActBusy(key, true);
@@ -1451,7 +1310,6 @@ export default function MyTimesheetPage() {
       setActBusy(key, false);
     }
   };
-
   const addCkItem = (entryId) => {
     const uid = genUid();
     setCkMap((m) => {
@@ -1462,39 +1320,26 @@ export default function MyTimesheetPage() {
       };
       const items = [
         ...pack.items,
-        {
-          id: uid,
-          text: "",
-          timed: true,
-          done: false,
-          order: pack.items?.length || 0,
-        },
+        { id: uid, text: "", timed: true, done: false, order: pack.items?.length || 0 },
       ];
-      return { ...m, [entryId]: { ...pack, items } };
+      return { ...m, [entryId]: { ...pack, items, dirty: true } };
     });
-    markDirty(entryId, true);
   };
-
   const removeCkItem = (entryId, uid) => {
     setCkMap((m) => {
       const pack = m[entryId];
       if (!pack) return m;
       const items = (pack.items || []).filter((it) => it.id !== uid);
-      return { ...m, [entryId]: { ...pack, items } };
+      return { ...m, [entryId]: { ...pack, items, dirty: true } };
     });
-    markDirty(entryId, true);
   };
-
   const moveCkItem = (entryId, uid, dir) => {
     setCkMap((m) => {
       const pack = m[entryId];
       if (!pack) return m;
       const arr = [...(pack.items || [])];
       const idx = arr.findIndex((x) => x.id === uid);
-      const ni =
-        dir === "up"
-          ? Math.max(0, idx - 1)
-          : Math.min(arr.length - 1, idx + 1);
+      const ni = dir === "up" ? Math.max(0, idx - 1) : Math.min(arr.length - 1, idx + 1);
       if (ni === idx) return m;
       const tmp = arr[idx];
       arr[idx] = arr[ni];
@@ -1503,7 +1348,6 @@ export default function MyTimesheetPage() {
       return { ...m, [entryId]: { ...pack, items: arr, dirty: true } };
     });
   };
-
   const patchCkItem = (entryId, uid, patch) => {
     setCkMap((m) => {
       const pack = m[entryId];
@@ -1520,9 +1364,7 @@ export default function MyTimesheetPage() {
       it.status || (it.done ? "done" : it.has_open ? "in_progress" : "open");
     if (st === "done")
       return (
-        <span className="badge text-bg-success">
-          {STR[lang].statusDone}
-        </span>
+        <span className="badge text-bg-success">{STR[lang].statusDone}</span>
       );
     if (st === "in_progress")
       return (
@@ -1531,192 +1373,174 @@ export default function MyTimesheetPage() {
         </span>
       );
     return (
-      <span className="badge text-bg-secondary">
-        {STR[lang].statusOpen}
-      </span>
+      <span className="badge text-bg-secondary">{STR[lang].statusOpen}</span>
     );
   };
 
-  const renderChecklistRow = (entry) => {
-    const pack = ckMap[entry.id];
-    const items = pack?.items || [];
-    const dirty = !!pack?.dirty;
-    const saving = !!ckBusy.save[entry.id];
-    const loadingPack = !!ckBusy.load[entry.id];
+  // Helpers for Review Queue
+  const readyTs = (a) =>
+    a.ready_for_review_at ||
+    a.submitted_for_review_at ||
+    a.status_changed_at ||
+    a.updated_at ||
+    a.created_at ||
+    null;
+  const waitMinutes = (a) =>
+    Math.max(0, dayjs().diff(readyTs(a) ? dayjs(readyTs(a)) : dayjs(), "minute"));
+  const reviewCatsAgg = useMemo(() => {
+    const map = {};
+    reviewQueue.forEach((a) => {
+      const code = a.category_code || "-";
+      const w = waitMinutes(a);
+      if (!map[code]) map[code] = { count: 0, total: 0, oldest: 0 };
+      map[code].count += 1;
+      map[code].total += w;
+      map[code].oldest = Math.max(map[code].oldest, w);
+    });
+    return Object.entries(map)
+      .map(([code, v]) => ({ code, ...v }))
+      .sort((a, b) => b.count - a.count);
+  }, [reviewQueue, tick]);
+  const reviewFiltered = useMemo(
+    () =>
+      !reviewCat
+        ? reviewQueue
+        : reviewQueue.filter((a) => (a.category_code || "-") === reviewCat),
+    [reviewQueue, reviewCat]
+  );
 
-    return (
-      <tr>
-        <td colSpan={6} className="bg-light">
-          <div className="p-3 rounded-3 border">
-            <div className="d-flex justify-content-between align-items-center mb-2">
-              <div className="d-flex align-items-center gap-2">
-                <strong>📝 {STR[lang].checklist}</strong>
-                {dirty && (
-                  <span className="badge text-bg-warning text-dark">
-                    {STR[lang].unsaved}
-                  </span>
-                )}
-              </div>
-              <div className="d-flex gap-2">
-                <button
-                  className="btn btn-sm btn-outline-primary"
-                  onClick={() => addCkItem(entry.id)}
-                  disabled={loadingPack || saving}
-                >
-                  + {STR[lang].addItem}
-                </button>
-                <button
-                  className="btn btn-sm btn-dark"
-                  onClick={() => saveChecklist(entry.id)}
-                  disabled={!dirty || saving}
-                  title={STR[lang].saveChecklist}
-                >
-                  {saving ? "…" : STR[lang].saveChecklist}
-                </button>
-              </div>
-            </div>
+  const approveReview = async (a) => {
+    setBusy((b) => ({
+      ...b,
+      reviewActIds: { ...b.reviewActIds, [a.id]: true },
+    }));
+    try {
+      await api.patch(`/assign/assignments/${a.id}`, { status: "done" });
+      await loadReviewQueue();
+      Swal.fire("✓", STR[lang].reviewApprovedOk, "success");
+    } catch (e) {
+      Swal.fire("Oops", e?.response?.data?.error || "Update failed", "error");
+    } finally {
+      setBusy((b) => {
+        const n = { ...b.reviewActIds };
+        delete n[a.id];
+        return { ...b, reviewActIds: n };
+      });
+    }
+  };
+  const sendBackReview = async (a) => {
+    const ask = await Swal.fire({
+      title: STR[lang].reviewSendBack,
+      input: "textarea",
+      inputLabel: lang === "th" ? "หมายเหตุ (ถ้ามี)" : "Comment (optional)",
+      inputPlaceholder: lang === "th" ? "บอกสิ่งที่ต้องแก้…" : "What to fix…",
+      showCancelButton: true,
+      confirmButtonText: STR[lang].reviewSendBack,
+      cancelButtonText: STR[lang].cancel,
+    });
+    if (!ask.isConfirmed) return;
+    setBusy((b) => ({
+      ...b,
+      reviewActIds: { ...b.reviewActIds, [a.id]: true },
+    }));
+    try {
+      try {
+        await api.patch(`/assign/assignments/${a.id}`, {
+          status: "changes_requested",
+          review_comment: ask.value || null,
+        });
+      } catch {
+        await api.patch(`/assign/assignments/${a.id}`, {
+          status: "in_progress",
+          review_comment: ask.value || null,
+        });
+      }
+      await loadReviewQueue();
+      Swal.fire("✓", STR[lang].reviewSentBackOk, "success");
+    } catch (e) {
+      Swal.fire("Oops", e?.response?.data?.error || "Update failed", "error");
+    } finally {
+      setBusy((b) => {
+        const n = { ...b.reviewActIds };
+        delete n[a.id];
+        return { ...b, reviewActIds: n };
+      });
+    }
+  };
 
-            {loadingPack ? (
-              <div className="text-muted small py-3">
-                <span className="spinner-border spinner-border-sm me-2" /> Loading…
-              </div>
-            ) : items.length === 0 ? (
-              <div className="text-muted">{STR[lang].noneChecklist}</div>
-            ) : (
-              <div className="table-responsive">
-                <table className="table table-sm align-middle mb-0">
-                  <thead className="table-light">
-                    <tr>
-                      <th style={{ width: 64 }}>#</th>
-                      <th>{STR[lang].todo}</th>
-                      <th style={{ width: 120 }}>{STR[lang].timed}</th>
-                      <th style={{ width: 160 }}>{STR[lang].timeSpent}</th>
-                      <th style={{ width: 160 }}>{STR[lang].confirmed}</th>
-                      <th style={{ width: 240 }} className="text-end">
-                        {STR[lang].status}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {items.map((it, i) => {
-                      const key = actKey(entry.id, it.id || "");
-                      const acting = !!ckBusy.act[key];
-                      const hasUid = !!it.id;
-                      const canStart = !it.done && it.timed;
-                      const canStop = it.has_open === true;
-                      const canDone =
-                        !it.done && (it.time_spent_minutes || 0) >= 0;
-                      return (
-                        <tr key={it.id || `tmp-${i}`}>
-                          <td>
-                            <div className="btn-group">
-                              <button
-                                className="btn btn-sm btn-outline-secondary"
-                                onClick={() => moveCkItem(entry.id, it.id, "up")}
-                                disabled={i === 0}
-                                title={STR[lang].up}
-                              >
-                                ↑
-                              </button>
-                              <button
-                                className="btn btn-sm btn-outline-secondary"
-                                onClick={() => moveCkItem(entry.id, it.id, "down")}
-                                disabled={i === items.length - 1}
-                                title={STR[lang].down}
-                              >
-                                ↓
-                              </button>
-                            </div>
-                          </td>
-                          <td>
-                            <input
-                              className="form-control form-control-sm"
-                              value={it.text || ""}
-                              placeholder={STR[lang].itemPh}
-                              onChange={(e) =>
-                                patchCkItem(entry.id, it.id, { text: e.target.value })
-                              }
-                            />
-                          </td>
-                          <td>
-                            <div className="form-check">
-                              <input
-                                className="form-check-input"
-                                type="checkbox"
-                                id={`timed-${entry.id}-${i}`}
-                                checked={!!it.timed}
-                                onChange={(e) =>
-                                  patchCkItem(entry.id, it.id, { timed: !!e.target.checked })
-                                }
-                              />
-                              <label className="form-check-label" htmlFor={`timed-${entry.id}-${i}`}>
-                                {STR[lang].timed}
-                              </label>
-                            </div>
-                          </td>
-                          <td>
-                            <div className="fw-semibold">
-                              {fmt(it.time_spent_minutes || 0, lang)}
-                            </div>
-                          </td>
-                          <td>
-                            <div className="fw-semibold">
-                              {fmt(it.confirmed_minutes || 0, lang)}
-                            </div>
-                          </td>
-                          <td className="text-end">
-                            <div className="d-inline-flex align-items-center gap-2">
-                              {renderStatusBadge(it)}
-                              {!it.done && canStart && (
-                                <button
-                                  className="btn btn-sm btn-outline-success"
-                                  onClick={() => startItem(entry.id, it)}
-                                  disabled={acting}
-                                  title={STR[lang].startSubtask}
-                                >
-                                  {acting ? "…" : "▶︎"}
-                                </button>
-                              )}
-                              {canStop && (
-                                <button
-                                  className="btn btn-sm btn-outline-warning"
-                                  onClick={() => stopItem(entry.id, it)}
-                                  disabled={acting || !hasUid}
-                                  title={STR[lang].stopSubtask}
-                                >
-                                  ⏸
-                                </button>
-                              )}
-                              {!it.done && (
-                                <button
-                                  className="btn btn-sm btn-outline-primary"
-                                  onClick={() => doneItem(entry.id, it)}
-                                  disabled={acting || !hasUid}
-                                  title={STR[lang].doneSubtask}
-                                >
-                                  ✓
-                                </button>
-                              )}
-                              <button
-                                className="btn btn-sm btn-outline-danger"
-                                onClick={() => removeCkItem(entry.id, it.id)}
-                                title={STR[lang].remove}
-                              >
-                                {STR[lang].remove}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </td>
-      </tr>
+  // Modal open for assignment view
+  const openAssignmentModal = useCallback(async (assignId) => {
+    if (!assignId) return;
+    setModalAssignId(assignId);
+    setShowAssignModal(true);
+    setModalAssign(null);
+    setModalLoading(true);
+    try {
+      const { data } = await api.get(`/assign/assignments/${assignId}`);
+      setModalAssign(data || null);
+    } catch {
+      setModalAssign(null);
+    } finally {
+      setModalLoading(false);
+    }
+  }, []);
+
+  const sumMinutes = useMemo(() => {
+    const isTodayFlag = workDate === today();
+    return entries.reduce((s, e) => {
+      const base =
+        isTodayFlag && !e.end_time ? liveMinutes(e) : e.duration_minutes || 0;
+      return s + base + (e.confirmed_minutes || 0);
+    }, 0);
+  }, [entries, tick, workDate, liveMinutes]);
+  const netMinutes = useMemo(
+    () => mergedMinutes(entries, workDate === today()),
+    [entries, tick, workDate]
+  );
+
+  useEffect(() => {
+    const ended = new Set(
+      entries.filter((e) => e.end_time).map((e) => String(e.id))
     );
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith("ts_break_"))
+      .forEach((k) => {
+        const id = k.replace("ts_break_", "");
+        if (ended.has(id)) localStorage.removeItem(k);
+      });
+  }, [entries]);
+
+  const filteredEntries = useMemo(() => {
+    if (!q.trim()) return entries;
+    const t = q.trim().toLowerCase();
+    return entries.filter((e) =>
+      (e.description || "").toLowerCase().includes(t)
+    );
+  }, [entries, q]);
+  const breakTotal = (e) => (e.break_minutes || 0) + pausedDeltaMinutes(e.id);
+
+  const startEdit = (entry) =>
+    setEditing({ id: entry.id, text: entry.description || "" });
+  const cancelEdit = () => setEditing({ id: null, text: "" });
+  const saveEdit = async () => {
+    const id = editing.id;
+    if (!id) return;
+    try {
+      setBusy((b) => ({ ...b, editIds: { ...b.editIds, [id]: true } }));
+      await api.patch(`/ts/entries/${id}`, {
+        description: (editing.text || "").trim(),
+      });
+      setEditing({ id: null, text: "" });
+      await loadAll(workDate);
+    } catch (e) {
+      Swal.fire("Oops", e?.response?.data?.error || STR[lang].addFail, "error");
+    } finally {
+      setBusy((b) => {
+        const n = { ...b.editIds };
+        delete n[id];
+        return { ...b, editIds: n };
+      });
+    }
   };
 
   return (
@@ -1735,7 +1559,7 @@ export default function MyTimesheetPage() {
             <strong>{dayjs(workDate).locale(lang).format("DD MMM YYYY")}</strong>
           </div>
         </div>
-        <div className="d-flex align-items-center gap-2">
+        <div className="d-flex align-items-center gap-2 flex-wrap">
           <label className="form-label m-0">{STR[lang].pickDate}</label>
           <input
             type="date"
@@ -1752,7 +1576,7 @@ export default function MyTimesheetPage() {
           >
             {STR[lang].today}
           </button>
-          <div className="vr mx-2" />
+          <div className="vr mx-2 d-none d-md-block" />
           <label className="form-label m-0">{STR[lang].lang}</label>
           <button
             className="btn btn-outline-secondary"
@@ -1764,10 +1588,9 @@ export default function MyTimesheetPage() {
         </div>
       </header>
 
-      {/* Top row */}
+      {/* Running / Manual */}
       <div className="row g-3 mb-3">
-        {/* LEFT: Running / Manual */}
-        <div className="col-md-7">
+        <div className="col-lg-7">
           <div className="card h-100 shadow-sm border-0 ts-card">
             <div
               className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 ts-card-header"
@@ -1777,10 +1600,15 @@ export default function MyTimesheetPage() {
                 borderLeft: "6px solid #198754",
               }}
             >
-              <div className="fw-semibold d-flex align-items-center gap-2" style={{ fontSize: "1.05rem" }}>
+              <div
+                className="fw-semibold d-flex align-items-center gap-2"
+                style={{ fontSize: "1.05rem" }}
+              >
                 <span>⚡ {STR[lang].runningSection}</span>
                 {runningList.length > 0 && (
-                  <span className="badge text-bg-success">{runningList.length}</span>
+                  <span className="badge text-bg-success">
+                    {runningList.length}
+                  </span>
                 )}
               </div>
               <div className="d-flex align-items-center gap-2">
@@ -1807,7 +1635,7 @@ export default function MyTimesheetPage() {
                 {runningList.length > 0 && workDate === today() && (
                   <button
                     className="btn btn-danger ms-2"
-                    onClick={handleStopAll}
+                    onClick={stopAllRunning}
                     disabled={loading || busy.stopAll}
                   >
                     {busy.stopAll ? "…" : STR[lang].stopAll}
@@ -1815,76 +1643,133 @@ export default function MyTimesheetPage() {
                 )}
               </div>
             </div>
-
             <div className="card-body">
               <div className="small text-muted mt-2">{STR[lang].oneRunningHint}</div>
 
               {mode === "timer" && (
-                <div>
-                  <div className="ts-form-grid">
-                    <div className="ts-form-col span-2">
-                      <label className="form-label small text-muted mb-1">
-                        {STR[lang].todo}
-                      </label>
-                      <input
-                        className="form-control"
-                        placeholder={lang === "th" ? "พิมพ์รายละเอียด…" : "Type detail…"}
-                        value={startDesc}
-                        onChange={(e) => setStartDesc(e.target.value)}
-                      />
-                    </div>
-                    <div className="ts-form-col">
-                      <label className="form-label small text-muted mb-1">
-                        {STR[lang].pickAssignment}
-                      </label>
-                      <div className="input-group">
-                        <select
-                          className="form-select"
-                          value={startAssignId}
-                          onChange={(e) => setStartAssignId(e.target.value)}
-                        >
-                          <option value="">{lang === "th" ? "— ไม่เชื่อม —" : "— None —"}</option>
-                          {myAssigns.map((a) => (
-                            <option key={a.id} value={a.id}>
-                              {a.company_name ? `[${a.company_name}] ` : ""}
-                              {a.title}
-                              {a.due_date ? ` • ${dayjs(a.due_date).format("DD/MM")}` : ""}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          className="btn btn-outline-secondary"
-                          type="button"
-                          onClick={loadMyAssignments}
-                          disabled={startLoading}
-                        >
-                          {startLoading ? "…" : "↻"}
-                        </button>
+                <>
+                  {/* Inline quick-start (Assign to me) */}
+                  <div className="mt-2 d-flex align-items-center justify-content-between gap-2">
+                    <strong className="small">{STR[lang].startAssignTitle}</strong>
+                    <div className="d-flex align-items-center gap-2">
+                      <div className="form-check form-switch">
+                        <input
+                          className="form-check-input"
+                          type="checkbox"
+                          id="saOn2"
+                          checked={saOn}
+                          onChange={(e) => setSaOn(e.target.checked)}
+                        />
+                        <label className="form-check-label small" htmlFor="saOn2">
+                          {STR[lang].saOn}
+                        </label>
                       </div>
-                      {startAssignId && (
-                        <div className="form-text">
-                          {STR[lang].assignment}: #{startAssignId}
-                        </div>
-                      )}
-                    </div>
-                    <div className="ts-form-col flex-end">
                       <button
-                        className="btn btn-success w-100"
-                        onClick={() => handleStartFromBar()}
-                        disabled={loading || busy.start}
-                        title={STR[lang].quickStart}
+                        type="button"
+                        className="btn btn-sm btn-outline-success"
+                        onClick={() => setStartPanelOpen((v) => !v)}
                       >
-                        {busy.start ? "…" : `▶︎ ${STR[lang].start}`}
+                        {startPanelOpen ? "−" : "+"} {STR[lang].quickStart}
                       </button>
                     </div>
                   </div>
 
-                  {/* Running list */}
+                  {startPanelOpen && (
+                    <div id="assignStartForm" className="border rounded-3 p-3 bg-light mt-2">
+                      <div className="row g-2">
+                        <div className="col-12">
+                          <label className="form-label small">{STR[lang].todo}</label>
+                          <textarea
+                            className="form-control"
+                            rows={2}
+                            placeholder={STR[lang].saTitle}
+                            value={todo}
+                            onChange={(e) => setTodo(e.target.value)}
+                          />
+                        </div>
+                        <div className="col-12 col-sm-6 col-md-4">
+                          <label className="form-label small">{STR[lang].saCompany}</label>
+                          <select
+                            className="form-select"
+                            value={saCompany}
+                            onChange={(e) => setSaCompany(e.target.value)}
+                            disabled={!saOn}
+                          >
+                            <option value="">
+                              {companies.length
+                                ? STR[lang].saPickCompany
+                                : STR[lang].saNoCompanies}
+                            </option>
+                            {companies.map((c) => (
+                              <option key={c.company_id} value={c.company_id}>
+                                {c.company_name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="col-6 col-md-3">
+                          <label className="form-label small">{STR[lang].saCategory}</label>
+                          <select
+                            className="form-select"
+                            value={saCategory}
+                            onChange={(e) => setSaCategory(e.target.value)}
+                            disabled={!saOn}
+                          >
+                            <option value="">
+                              {categories.length
+                                ? STR[lang].saPickCategory
+                                : STR[lang].saNoCategories}
+                            </option>
+                            {categories.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.code} — {c.name_th || c.name_en || c.code}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="col-6 col-md-2">
+                          <label className="form-label small">{STR[lang].saPriority}</label>
+                          <select
+                            className="form-select"
+                            value={saPriority}
+                            onChange={(e) => setSaPriority(e.target.value)}
+                            disabled={!saOn}
+                          >
+                            <option value="low">low</option>
+                            <option value="normal">normal</option>
+                            <option value="high">high</option>
+                            <option value="urgent">urgent</option>
+                          </select>
+                        </div>
+                        <div className="col-6 col-md-2">
+                          <label className="form-label small">{STR[lang].saDue}</label>
+                          <input
+                            type="date"
+                            className="form-control"
+                            value={saDue}
+                            onChange={(e) => setSaDue(e.target.value)}
+                            disabled={!saOn}
+                          />
+                        </div>
+                        <div className="col-12 col-md-1 d-grid">
+                          <label className="form-label small opacity-0">.</label>
+                          <button
+                            className="btn btn-success"
+                            onClick={handleStart}
+                            disabled={loading || busy.start}
+                          >
+                            {busy.start ? "…" : `▶︎ ${STR[lang].start}`}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="mt-3 ts-divider" />
                   {runningList.length === 0 ? (
                     <div className="text-muted">{STR[lang].noRunning}</div>
                   ) : (
-                    <div className="table-responsive">
+                    <div className="table-responsive table-mobile">
                       <table className="table align-middle mb-0">
                         <thead className="table-light">
                           <tr>
@@ -1899,8 +1784,10 @@ export default function MyTimesheetPage() {
                             const paused = !!getPausedISO(e.id);
                             return (
                               <tr key={e.id}>
-                                <td>{dayjs(e.start_time).format("HH:mm")}</td>
-                                <td>
+                                <td data-label={STR[lang].startTime}>
+                                  {dayjs(e.start_time).format("HH:mm")}
+                                </td>
+                                <td data-label={STR[lang].todo}>
                                   <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                                     {linkify(e.description)}
                                   </div>
@@ -1918,7 +1805,7 @@ export default function MyTimesheetPage() {
                                     </div>
                                   )}
                                 </td>
-                                <td>
+                                <td data-label={STR[lang].totalLive}>
                                   <div>{fmt(liveMinutes(e), lang)}</div>
                                   {!paused && breakTotal(e) > 0 && (
                                     <div className="small text-muted">
@@ -1926,7 +1813,7 @@ export default function MyTimesheetPage() {
                                     </div>
                                   )}
                                 </td>
-                                <td className="text-end">
+                                <td className="text-end" data-label=" ">
                                   <div className="d-flex justify-content-end align-items-center gap-2 flex-wrap">
                                     {workDate === today() && (
                                       <div className="btn-group">
@@ -1968,35 +1855,15 @@ export default function MyTimesheetPage() {
                                         </button>
                                       </div>
                                     )}
-
-                                    {/* Self-assign only (no assignment yet) */}
-                                    {!e.assignment_id && (
-                                      <button
-                                        className="btn btn-sm btn-outline-dark"
-                                        onClick={() => openSelfAssign(e)}
-                                        title={STR[lang].selfAssignTitle}
-                                      >
-                                        ➕ {STR[lang].selfAssignBtn}
-                                      </button>
-                                    )}
-
                                     {e.assignment_id && (
                                       <button
-                                        className="btn btn-sm btn-outline-primary"
-                                        onClick={() => handleSubmitEntryForReview(e)}
-                                        disabled={loading || busy.submitIds[e.id]}
+                                        className="btn btn-sm btn-outline-dark"
+                                        onClick={() => openAssignmentModal(e.assignment_id)}
+                                        title={STR[lang].goToAssignment}
                                       >
-                                        {busy.submitIds[e.id] ? "…" : STR[lang].submitForReview}
+                                        {STR[lang].open} #{e.assignment_id}
                                       </button>
                                     )}
-                                    <button
-                                      className="btn btn-sm btn-outline-secondary"
-                                      onClick={() => openAssignmentModal(e.assignment_id)}
-                                      disabled={!e.assignment_id}
-                                      title={STR[lang].goToAssignment}
-                                    >
-                                      {STR[lang].open} {e.assignment_id ? `#${e.assignment_id}` : ""}
-                                    </button>
                                   </div>
                                 </td>
                               </tr>
@@ -2006,7 +1873,7 @@ export default function MyTimesheetPage() {
                       </table>
                     </div>
                   )}
-                </div>
+                </>
               )}
 
               {mode === "manual" && (
@@ -2078,7 +1945,7 @@ export default function MyTimesheetPage() {
         </div>
 
         {/* RIGHT: Summary */}
-        <div className="col-md-5">
+        <div className="col-lg-5">
           <div className="card h-100 shadow-sm border-0">
             <div
               className="card-header"
@@ -2111,8 +1978,12 @@ export default function MyTimesheetPage() {
                     <div
                       className="progress-bar"
                       role="progressbar"
-                      style={{ width: `${progressPercent}%` }}
-                      aria-valuenow={progressPercent}
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.round((sumMinutes / (8 * 60)) * 100)
+                        )}%`,
+                      }}
                       aria-valuemin="0"
                       aria-valuemax="100"
                     />
@@ -2133,7 +2004,7 @@ export default function MyTimesheetPage() {
         </div>
       </div>
 
-      {/* Assignments */}
+      {/* ===== My Assignments (assignee = me) ===== */}
       <div className="card mb-4 shadow-sm border-0">
         <div
           className="card-header d-flex align-items-center justify-content-between"
@@ -2147,13 +2018,14 @@ export default function MyTimesheetPage() {
           <button
             className="btn btn-sm btn-outline-secondary"
             onClick={loadMyAssignments}
-            disabled={startLoading}
+            disabled={assignLoading}
           >
-            {startLoading ? "…" : "↻"}
+            {assignLoading ? "…" : "↻"}
           </button>
         </div>
+
         <div className="card-body">
-          <div className="table-responsive">
+          <div className="table-responsive table-mobile">
             <table className="table table-sm align-middle">
               <thead className="table-light">
                 <tr>
@@ -2167,60 +2039,50 @@ export default function MyTimesheetPage() {
                 </tr>
               </thead>
               <tbody>
-                {startLoading && (
+                {assignLoading && (
                   <tr>
                     <td colSpan={5} className="text-center text-muted py-3">
-                      <div className="spinner-border spinner-border-sm me-2" role="status" />
+                      <span className="spinner-border spinner-border-sm me-2" role="status" />
                       Loading…
                     </td>
                   </tr>
                 )}
-                {!startLoading &&
+
+                {!assignLoading &&
                   myAssigns.map((a) => {
                     const overdue =
                       a.due_date &&
                       dayjs(a.due_date).isBefore(dayjs(), "day") &&
-                      !["done", "cancelled"].includes(a.status);
+                      !["done", "cancelled"].includes((a.status || "").toLowerCase());
                     const prioCls =
                       a.priority === "urgent"
                         ? "text-bg-danger"
                         : a.priority === "high"
-                          ? "text-bg-warning"
-                          : a.priority === "low"
-                            ? "text-bg-secondary"
-                            : "text-bg-primary";
+                        ? "text-bg-warning"
+                        : a.priority === "low"
+                        ? "text-bg-secondary"
+                        : "text-bg-primary";
                     return (
                       <tr key={a.id} className={overdue ? "table-warning" : ""}>
-                        <td>
+                        <td data-label={STR[lang].company}>
                           <div className="fw-semibold">{a.company_name || "-"}</div>
                         </td>
-                        <td>
+                        <td data-label={STR[lang].todo}>
                           <div className="fw-semibold">{a.title}</div>
-                          <div
-                            className="small text-muted"
-                            style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
-                          >
-                            {linkify(a.description)}
-                          </div>
+                          <div className="small">{linkify(a.description)}</div>
                         </td>
-                        <td>
-                          <span className={`badge ${prioCls}`}>{a.priority}</span>
+                        <td data-label={STR[lang].priority}>
+                          <span className={`badge ${prioCls}`}>{a.priority || "-"}</span>
                         </td>
-                        <td className={overdue ? "text-danger fw-semibold" : ""}>
+                        <td data-label={STR[lang].due} className={overdue ? "text-danger fw-semibold" : ""}>
                           {a.due_date ? dayjs(a.due_date).format("DD MMM") : "-"}
                         </td>
-                        <td className="text-end">
+                        <td className="text-end" data-label=" ">
                           <div className="btn-group">
                             <button
                               className="btn btn-sm btn-outline-success"
                               title={STR[lang].start}
-                              onClick={() => {
-                                const desc = `${a.company_name ? `[${a.company_name}] ` : ""}${a.title}`.trim();
-                                setMode("timer");
-                                setStartAssignId(String(a.id));
-                                setStartDesc(desc);
-                                handleStartFromBar({ assignId: a.id, desc });
-                              }}
+                              onClick={() => startFromAssignment(a)}
                             >
                               ▶︎ {STR[lang].start}
                             </button>
@@ -2233,21 +2095,7 @@ export default function MyTimesheetPage() {
                             </button>
                             <button
                               className="btn btn-sm btn-outline-primary"
-                              onClick={async () => {
-                                try {
-                                  await api.patch(`/assign/assignments/${a.id}`, {
-                                    status: "ready_for_review",
-                                  });
-                                  await loadMyAssignments();
-                                  Swal.fire("✓", STR[lang].submittedForReview, "success");
-                                } catch (e) {
-                                  Swal.fire(
-                                    "Oops",
-                                    e?.response?.data?.error || "Update failed",
-                                    "error"
-                                  );
-                                }
-                              }}
+                              onClick={() => submitAssignmentForReview(a)}
                             >
                               {STR[lang].submitForReview}
                             </button>
@@ -2256,7 +2104,8 @@ export default function MyTimesheetPage() {
                       </tr>
                     );
                   })}
-                {!startLoading && myAssigns.length === 0 && (
+
+                {!assignLoading && myAssigns.length === 0 && (
                   <tr>
                     <td colSpan={5} className="text-center text-muted py-3">
                       — ไม่มีงานค้าง —
@@ -2265,6 +2114,252 @@ export default function MyTimesheetPage() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      </div>
+
+      {/* ===== Review Queue ===== */}
+      <div className="card mb-4 shadow-sm border-0">
+        <div
+          className="card-header d-flex flex-wrap align-items-center justify-content-between gap-2"
+          style={{
+            background:
+              "linear-gradient(90deg, rgba(255,193,7,0.15) 0%, rgba(255,193,7,0.08) 100%)",
+            borderLeft: "6px solid #ffc107",
+          }}
+        >
+          <div className="d-flex align-items-center gap-2">
+            <strong>🧐 {STR[lang].reviewQueueTitle}</strong>
+            <span className="badge text-bg-dark">{reviewQueue.length}</span>
+          </div>
+          <div className="d-flex align-items-center gap-2">
+            <label className="form-label m-0 small">{STR[lang].reviewFilter}</label>
+            <select
+              className="form-select form-select-sm"
+              style={{ minWidth: 180 }}
+              value={reviewCat}
+              onChange={(e) => setReviewCat(e.target.value)}
+            >
+              <option value="">{STR[lang].reviewAll}</option>
+              {[...new Set(reviewQueue.map((x) => x.category_code || "-"))].map((code) => (
+                <option key={code} value={code}>
+                  {(
+                    categories.find((c) => c.code === code)?.name_th ||
+                    categories.find((c) => c.code === code)?.name_en ||
+                    code
+                  ) || code}
+                </option>
+              ))}
+            </select>
+            <button
+              className="btn btn-sm btn-outline-secondary"
+              onClick={loadReviewQueue}
+              disabled={reviewLoading}
+              title={STR[lang].refresh}
+            >
+              {reviewLoading ? "…" : "↻"}
+            </button>
+          </div>
+        </div>
+
+        {/* Category summary chips */}
+        <div className="px-3 pt-3">
+          {reviewCatsAgg.length > 0 ? (
+            <div className="d-flex flex-wrap gap-2">
+              {reviewCatsAgg.map((g) => {
+                const label =
+                  categories.find((c) => c.code === g.code)?.name_th ||
+                  categories.find((c) => c.code === g.code)?.name_en ||
+                  g.code;
+                const avg = g.count ? Math.round(g.total / g.count) : 0;
+                return (
+                  <div
+                    key={g.code}
+                    className="d-inline-flex align-items-center gap-2 px-3 py-2 border rounded-3 bg-light"
+                  >
+                    <strong>{label}</strong>
+                    <span className="badge text-bg-primary">{g.count}</span>
+                    <span className="text-muted small">
+                      {fmtLong(avg, lang)} avg • {fmtLong(g.oldest, lang)} max
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="text-muted small">{STR[lang].reviewQueueHint}</div>
+          )}
+        </div>
+
+        <div className="card-body">
+          {/* Desktop */}
+          <div className="table-responsive d-none d-lg-block">
+            <table className="table table-sm align-middle">
+              <thead className="table-light">
+                <tr>
+                  <th style={{ width: 180 }}>{STR[lang].company}</th>
+                  <th>{STR[lang].todo}</th>
+                  <th style={{ width: 160 }}>{STR[lang].category}</th>
+                  <th style={{ width: 140 }}>{STR[lang].assignee}</th>
+                  <th style={{ width: 180 }}>{STR[lang].reviewAge}</th>
+                  <th className="text-end" style={{ width: 280 }}>
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {reviewLoading && (
+                  <tr>
+                    <td colSpan={6} className="text-center text-muted py-3">
+                      <span className="spinner-border spinner-border-sm me-2" /> Loading…
+                    </td>
+                  </tr>
+                )}
+                {!reviewLoading &&
+                  reviewFiltered.map((a) => {
+                    const catLabel =
+                      categories.find((c) => c.code === (a.category_code || "-"))?.name_th ||
+                      categories.find((c) => c.code === (a.category_code || "-"))?.name_en ||
+                      a.category_code ||
+                      "-";
+                    const w = waitMinutes(a);
+                    const readyAt = readyTs(a);
+                    return (
+                      <tr key={a.id}>
+                        <td className="fw-semibold">{a.company_name || "-"}</td>
+                        <td>
+                          <div className="fw-semibold">{a.title}</div>
+                          <div
+                            className="small text-muted"
+                            style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
+                          >
+                            {linkify(a.description)}
+                          </div>
+                        </td>
+                        <td>
+                          <span className="badge text-bg-secondary">{catLabel}</span>
+                        </td>
+                        <td>{a.assignee_username || "-"}</td>
+                        <td>
+                          <div className="fw-semibold">{fmtLong(w, lang)}</div>
+                          <div className="small text-muted">
+                            {STR[lang].reviewSince}:{" "}
+                            {readyAt ? dayjs(readyAt).format("DD MMM HH:mm") : "-"}
+                          </div>
+                        </td>
+                        <td className="text-end">
+                          <div className="btn-group">
+                            <button
+                              className="btn btn-sm btn-success"
+                              onClick={() => approveReview(a)}
+                              disabled={!!busy.reviewActIds[a.id]}
+                            >
+                              {busy.reviewActIds[a.id] ? "…" : STR[lang].reviewApprove}
+                            </button>
+                            <button
+                              className="btn btn-sm btn-outline-warning"
+                              onClick={() => sendBackReview(a)}
+                              disabled={!!busy.reviewActIds[a.id]}
+                            >
+                              {STR[lang].reviewSendBack}
+                            </button>
+                            <button
+                              className="btn btn-sm btn-outline-secondary"
+                              onClick={() => openAssignmentModal(a.id)}
+                            >
+                              {STR[lang].open} #{a.id}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                {!reviewLoading && reviewFiltered.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="text-center text-muted py-3">
+                      {STR[lang].reviewEmpty}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile cards */}
+          <div className="d-lg-none">
+            {reviewLoading && (
+              <div className="text-center text-muted py-3">
+                <span className="spinner-border spinner-border-sm me-2" /> Loading…
+              </div>
+            )}
+            {!reviewLoading && reviewFiltered.length === 0 && (
+              <div className="text-center text-muted py-3">
+                {STR[lang].reviewEmpty}
+              </div>
+            )}
+            {!reviewLoading &&
+              reviewFiltered.map((a) => {
+                const catLabel =
+                  categories.find((c) => c.code === (a.category_code || "-"))?.name_th ||
+                  categories.find((c) => c.code === (a.category_code || "-"))?.name_en ||
+                  a.category_code ||
+                  "-";
+                const w = waitMinutes(a);
+                const readyAt = readyTs(a);
+                return (
+                  <div key={a.id} className="border rounded-3 p-3 mb-2 card-mobile">
+                    <div className="d-flex justify-content-between align-items-start gap-2">
+                      <div>
+                        <div className="fw-semibold">{a.title}</div>
+                        <div className="small text-muted">{a.company_name || "-"}</div>
+                      </div>
+                      <span className="badge text-bg-secondary">{catLabel}</span>
+                    </div>
+                    {a.description && (
+                      <div
+                        className="mt-2 small"
+                        style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
+                      >
+                        {linkify(a.description)}
+                      </div>
+                    )}
+                    <div className="d-flex justify-content-between align-items-center mt-2">
+                      <div className="small">
+                        👤 {a.assignee_username || "-"}
+                        <div className="text-muted">
+                          ⏱ {fmtLong(w, lang)} • {STR[lang].reviewSince}{" "}
+                          {readyAt ? dayjs(readyAt).format("DD MMM HH:mm") : "-"}
+                        </div>
+                      </div>
+                      <div className="btn-group">
+                        <button
+                          className="btn btn-sm btn-success"
+                          onClick={() => approveReview(a)}
+                          disabled={!!busy.reviewActIds[a.id]}
+                          title={STR[lang].reviewApprove}
+                        >
+                          {busy.reviewActIds[a.id] ? "…" : "✓"}
+                        </button>
+                        <button
+                          className="btn btn-sm btn-outline-warning"
+                          onClick={() => sendBackReview(a)}
+                          disabled={!!busy.reviewActIds[a.id]}
+                          title={STR[lang].reviewSendBack}
+                        >
+                          ↩︎
+                        </button>
+                        <button
+                          className="btn btn-sm btn-outline-secondary"
+                          onClick={() => openAssignmentModal(a.id)}
+                          title={STR[lang].open}
+                        >
+                          ↗︎
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
           </div>
         </div>
       </div>
@@ -2282,20 +2377,20 @@ export default function MyTimesheetPage() {
           }}
         >
           <span>📒 {STR[lang].listAll}</span>
-          <div className="d-flex gap-2 align-items-center">
+          <div className="d-flex gap-2 align-items-center flex-wrap">
             <input
               className="form-control form-control-sm"
               placeholder={STR[lang].search}
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              style={{ width: 220 }}
+              style={{ width: 220, maxWidth: "100%" }}
             />
             <input
               className="form-control form-control-sm"
               placeholder={STR[lang].notePlaceholder}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              style={{ width: 260 }}
+              style={{ width: 260, maxWidth: "100%" }}
             />
             <button
               className="btn btn-sm btn-outline-secondary"
@@ -2306,7 +2401,22 @@ export default function MyTimesheetPage() {
             </button>
             <button
               className="btn btn-sm btn-dark"
-              onClick={handleSubmitDay}
+              onClick={async () => {
+                try {
+                  setBusy((b) => ({ ...b, submit: true }));
+                  await api.post("/ts/day/submit", { date: workDate, note: note || null });
+                  Swal.fire("✓", STR[lang].submitOk, "success");
+                  await loadAll(workDate);
+                } catch (e) {
+                  Swal.fire(
+                    "Oops",
+                    e?.response?.data?.detail || STR[lang].submitFail,
+                    "error"
+                  );
+                } finally {
+                  setBusy((b) => ({ ...b, submit: false }));
+                }
+              }}
               disabled={loading || busy.submit}
             >
               {busy.submit ? "…" : STR[lang].submitDay}
@@ -2314,9 +2424,9 @@ export default function MyTimesheetPage() {
           </div>
         </div>
 
-        <div className="table-responsive" style={{ maxHeight: 520 }}>
+        <div className="table-responsive table-mobile" style={{ maxHeight: 520 }}>
           <table className="table table-sm align-middle mb-0">
-            <thead className="table-light" style={{ position: "sticky", top: 0, zIndex: 1 }}>
+            <thead className="table-light sticky-top">
               <tr>
                 <th style={{ width: 70 }}>{STR[lang].startTime}</th>
                 <th style={{ width: 70 }}>{lang === "th" ? "เวลาจบ" : "End"}</th>
@@ -2348,8 +2458,6 @@ export default function MyTimesheetPage() {
                 const paused = !!getPausedISO(e.id);
                 const isOpenCk = openChecklist.has(e.id);
                 const num = (v) => (v == null ? 0 : Number(v));
-                const autoPaused = autoPausedIds.has(e.id);
-
                 const ckPack = ckMap[e.id];
                 const totalCk = ckPack?.items?.length ?? num(e.checklist_total);
                 const doneCk = ckPack
@@ -2364,8 +2472,10 @@ export default function MyTimesheetPage() {
                 return (
                   <React.Fragment key={e.id}>
                     <tr>
-                      <td>{dayjs(e.start_time).format("HH:mm")}</td>
-                      <td>
+                      <td data-label={STR[lang].startTime}>
+                        {dayjs(e.start_time).format("HH:mm")}
+                      </td>
+                      <td data-label={lang === "th" ? "เวลาจบ" : "End"}>
                         {isRunning ? (
                           <span className="badge bg-warning text-dark">
                             {STR[lang].runningBadge}
@@ -2374,7 +2484,7 @@ export default function MyTimesheetPage() {
                           dayjs(e.end_time).format("HH:mm")
                         )}
                       </td>
-                      <td>
+                      <td data-label={lang === "th" ? "ระยะเวลา" : "Duration"}>
                         <div>{fmt(minutes, lang)}</div>
                         {isRunning && breakTotal(e) > 0 && (
                           <div className="small text-muted">
@@ -2382,17 +2492,14 @@ export default function MyTimesheetPage() {
                           </div>
                         )}
                       </td>
-                      <td>
+                      <td data-label={STR[lang].todo}>
                         {isEditing ? (
                           <input
                             className="form-control form-control-sm"
                             value={editing.text}
                             autoFocus
                             onChange={(ev) =>
-                              setEditing((p) => ({
-                                ...p,
-                                text: ev.target.value,
-                              }))
+                              setEditing((p) => ({ ...p, text: ev.target.value }))
                             }
                             onKeyDown={(ev) => {
                               if (ev.key === "Enter") saveEdit();
@@ -2400,27 +2507,17 @@ export default function MyTimesheetPage() {
                             }}
                           />
                         ) : (
-                          <>
-                            <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-                              {linkify(e.description)}
-                            </div>
-                            {autoPaused && (
-                              <span
-                                className="ms-2 badge text-bg-secondary"
-                                title={STR[lang].autoPausedTitle}
-                              >
-                                {STR[lang].autoPaused}
-                              </span>
-                            )}
-                          </>
+                          <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                            {linkify(e.description)}
+                          </div>
                         )}
                       </td>
-                      <td>
+                      <td data-label={STR[lang].source}>
                         <span className="badge text-bg-light">
                           {e.assignment_id ? "assignment" : e.source || "-"}
                         </span>
                       </td>
-                      <td className="text-end">
+                      <td className="text-end" data-label=" ">
                         <ActionCell
                           e={e}
                           lang={lang}
@@ -2463,19 +2560,231 @@ export default function MyTimesheetPage() {
                           onContinue={() => handleContinue(e)}
                           onEdit={() => startEdit(e)}
                           onOpenAssign={() => openAssignmentModal(e.assignment_id)}
-                          onSubmitReview={() => handleSubmitEntryForReview(e)}
-                          onSelfAssign={() => openSelfAssign(e)}
-                          onDelete={() => handleDelete(e.id)}
+                          onSubmitReview={async () => {
+                            if (!e.assignment_id) {
+                              Swal.fire(
+                                "Info",
+                                lang === "th"
+                                  ? "รายการนี้ไม่ได้เชื่อม Assignment"
+                                  : "This entry has no assignment.",
+                                "info"
+                              );
+                              return;
+                            }
+                            try {
+                              setBusy((b) => ({
+                                ...b,
+                                submitIds: { ...b.submitIds, [e.id]: true },
+                              }));
+                              await api.patch(`/assign/assignments/${e.assignment_id}`, {
+                                status: "ready_for_review",
+                              });
+                              Swal.fire("✓", STR[lang].submittedForReview, "success");
+                            } catch (ex) {
+                              Swal.fire(
+                                "Oops",
+                                ex?.response?.data?.error || "Update failed",
+                                "error"
+                              );
+                            } finally {
+                              setBusy((b) => {
+                                const n = { ...b.submitIds };
+                                delete n[e.id];
+                                return { ...b, submitIds: n };
+                              });
+                            }
+                          }}
+                          onSelfAssign={() => {
+                            setMode("timer");
+                            setStartPanelOpen(true);
+                          }}
+                          onDelete={() => onDeleteEntry(e.id)}
                         />
                       </td>
                     </tr>
 
-                    {isOpenCk && renderChecklistRow(e)}
+                    {isOpenCk && (
+                      <tr>
+                        <td colSpan={6} className="bg-light">
+                          <div className="p-3 rounded-3 border">
+                            <div className="d-flex justify-content-between align-items-center mb-2">
+                              <div className="d-flex align-items-center gap-2">
+                                <strong>📝 {STR[lang].checklist}</strong>
+                                {ckMap[e.id]?.dirty && (
+                                  <span className="badge text-bg-warning text-dark">
+                                    {STR[lang].unsaved}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="d-flex gap-2">
+                                <button
+                                  className="btn btn-sm btn-outline-primary"
+                                  onClick={() => addCkItem(e.id)}
+                                  disabled={!!ckBusy.load[e.id] || !!ckBusy.save[e.id]}
+                                >
+                                  + {STR[lang].addItem}
+                                </button>
+                                <button
+                                  className="btn btn-sm btn-dark"
+                                  onClick={() => saveChecklist(e.id)}
+                                  disabled={!ckMap[e.id]?.dirty || !!ckBusy.save[e.id]}
+                                  title={STR[lang].saveChecklist}
+                                >
+                                  {ckBusy.save[e.id] ? "…" : STR[lang].saveChecklist}
+                                </button>
+                              </div>
+                            </div>
+
+                            {ckBusy.load[e.id] ? (
+                              <div className="text-muted small py-3">
+                                <span className="spinner-border spinner-border-sm me-2" /> Loading…
+                              </div>
+                            ) : (ckMap[e.id]?.items?.length || 0) === 0 ? (
+                              <div className="text-muted">{STR[lang].noneChecklist}</div>
+                            ) : (
+                              <div className="table-responsive table-mobile">
+                                <table className="table table-sm align-middle mb-0">
+                                  <thead className="table-light">
+                                    <tr>
+                                      <th style={{ width: 64 }}>#</th>
+                                      <th>{STR[lang].todo}</th>
+                                      <th style={{ width: 120 }}>{STR[lang].timed}</th>
+                                      <th style={{ width: 160 }}>{STR[lang].timeSpent}</th>
+                                      <th style={{ width: 160 }}>{STR[lang].confirmed}</th>
+                                      <th style={{ width: 240 }} className="text-end">
+                                        {STR[lang].status}
+                                      </th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {(ckMap[e.id]?.items || []).map((it, i) => {
+                                      const key = `${e.id}::${it.id || ""}`;
+                                      const acting = !!ckBusy.act[key];
+                                      const hasUid = !!it.id;
+                                      const canStart = !it.done && it.timed;
+                                      const canStop = it.has_open === true;
+                                      const canDone = !it.done && (it.time_spent_minutes || 0) >= 0;
+                                      return (
+                                        <tr key={it.id || `tmp-${i}`}>
+                                          <td data-label="#"> 
+                                            <div className="btn-group">
+                                              <button
+                                                className="btn btn-sm btn-outline-secondary"
+                                                onClick={() => moveCkItem(e.id, it.id, "up")}
+                                                disabled={i === 0}
+                                                title={STR[lang].up}
+                                              >
+                                                ↑
+                                              </button>
+                                              <button
+                                                className="btn btn-sm btn-outline-secondary"
+                                                onClick={() => moveCkItem(e.id, it.id, "down")}
+                                                disabled={i === (ckMap[e.id]?.items?.length || 1) - 1}
+                                                title={STR[lang].down}
+                                              >
+                                                ↓
+                                              </button>
+                                            </div>
+                                          </td>
+                                          <td data-label={STR[lang].todo}>
+                                            <input
+                                              className="form-control form-control-sm"
+                                              value={it.text || ""}
+                                              placeholder={STR[lang].itemPh}
+                                              onChange={(ev) =>
+                                                patchCkItem(e.id, it.id, { text: ev.target.value })
+                                              }
+                                            />
+                                          </td>
+                                          <td data-label={STR[lang].timed}>
+                                            <div className="form-check">
+                                              <input
+                                                className="form-check-input"
+                                                type="checkbox"
+                                                id={`timed-${e.id}-${i}`}
+                                                checked={!!it.timed}
+                                                onChange={(ev) =>
+                                                  patchCkItem(e.id, it.id, {
+                                                    timed: !!ev.target.checked,
+                                                  })
+                                                }
+                                              />
+                                              <label
+                                                className="form-check-label"
+                                                htmlFor={`timed-${e.id}-${i}`}
+                                              >
+                                                {STR[lang].timed}
+                                              </label>
+                                            </div>
+                                          </td>
+                                          <td data-label={STR[lang].timeSpent}>
+                                            <div className="fw-semibold">
+                                              {fmt(it.time_spent_minutes || 0, lang)}
+                                            </div>
+                                          </td>
+                                          <td data-label={STR[lang].confirmed}>
+                                            <div className="fw-semibold">
+                                              {fmt(it.confirmed_minutes || 0, lang)}
+                                            </div>
+                                          </td>
+                                          <td data-label={STR[lang].status} className="text-end">
+                                            <div className="d-inline-flex align-items-center gap-2">
+                                              {renderStatusBadge(it)}
+                                              {!it.done && canStart && (
+                                                <button
+                                                  className="btn btn-sm btn-outline-success"
+                                                  onClick={() => startItem(e.id, it)}
+                                                  disabled={acting}
+                                                  title={STR[lang].startSubtask}
+                                                >
+                                                  {acting ? "…" : "▶︎"}
+                                                </button>
+                                              )}
+                                              {canStop && (
+                                                <button
+                                                  className="btn btn-sm btn-outline-warning"
+                                                  onClick={() => stopItem(e.id, it)}
+                                                  disabled={acting || !hasUid}
+                                                  title={STR[lang].stopSubtask}
+                                                >
+                                                  ⏸
+                                                </button>
+                                              )}
+                                              {!it.done && (
+                                                <button
+                                                  className="btn btn-sm btn-outline-primary"
+                                                  onClick={() => doneItem(e.id, it)}
+                                                  disabled={acting || !hasUid}
+                                                  title={STR[lang].doneSubtask}
+                                                >
+                                                  ✓
+                                                </button>
+                                              )}
+                                              <button
+                                                className="btn btn-sm btn-outline-danger"
+                                                onClick={() => removeCkItem(e.id, it.id)}
+                                                title={STR[lang].remove}
+                                              >
+                                                {STR[lang].remove}
+                                              </button>
+                                            </div>
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                   </React.Fragment>
                 );
               })}
             </tbody>
-            <tfoot className="table-light" style={{ position: "sticky", bottom: 0 }}>
+            <tfoot className="table-light sticky-bottom">
               <tr>
                 <th colSpan={2}>{STR[lang].totalTodayLive}</th>
                 <th>{fmt(sumMinutes, lang)}</th>
@@ -2511,7 +2820,7 @@ export default function MyTimesheetPage() {
         >
           <div
             className="modal-dialog modal-lg modal-dialog-centered"
-            onClick={(e) => e.stopPropagation()}
+            onClick={(ev) => ev.stopPropagation()}
           >
             <div className="modal-content">
               <div
@@ -2523,9 +2832,14 @@ export default function MyTimesheetPage() {
                 }}
               >
                 <h5 className="modal-title">
-                  Assignment <span className="badge text-bg-dark">#{modalAssignId}</span>
+                  Assignment{" "}
+                  <span className="badge text-bg-dark">#{modalAssignId}</span>
                 </h5>
-                <button type="button" className="btn-close" onClick={() => setShowAssignModal(false)} />
+                <button
+                  type="button"
+                  className="btn-close"
+                  onClick={() => setShowAssignModal(false)}
+                />
               </div>
               <div className="modal-body">
                 {modalLoading ? (
@@ -2534,8 +2848,6 @@ export default function MyTimesheetPage() {
                   </div>
                 ) : !modalAssign ? (
                   <div className="alert alert-warning mb-0">ไม่พบข้อมูล Assignment นี้</div>
-
-
                 ) : (
                   <>
                     <div className="d-flex justify-content-between flex-wrap mb-3">
@@ -2544,7 +2856,8 @@ export default function MyTimesheetPage() {
                           {modalAssign.title}
                         </div>
                         <div className="text-muted small">
-                          {STR[lang].company}: <strong>{modalAssign.company_name || "-"}</strong>{" "}
+                          {STR[lang].company}:{" "}
+                          <strong>{modalAssign.company_name || "-"}</strong>{" "}
                           {modalAssign.tax_id && (
                             <span className="ms-2">({modalAssign.tax_id})</span>
                           )}
@@ -2576,19 +2889,25 @@ export default function MyTimesheetPage() {
                       <div className="col-md-4">
                         <div className="small text-muted">{STR[lang].due}</div>
                         <div className="fw-semibold">
-                          {modalAssign.due_date ? dayjs(modalAssign.due_date).format("DD MMM YYYY") : "-"}
+                          {modalAssign.due_date
+                            ? dayjs(modalAssign.due_date).format("DD MMM YYYY")
+                            : "-"}
                         </div>
                       </div>
                       <div className="col-md-4">
                         <div className="small text-muted">{STR[lang].created}</div>
                         <div className="fw-semibold">
-                          {modalAssign.created_at ? dayjs(modalAssign.created_at).format("DD MMM YYYY HH:mm") : "-"}
+                          {modalAssign.created_at
+                            ? dayjs(modalAssign.created_at).format("DD MMM YYYY HH:mm")
+                            : "-"}
                         </div>
                       </div>
                       <div className="col-md-4">
                         <div className="small text-muted">{STR[lang].updated}</div>
                         <div className="fw-semibold">
-                          {modalAssign.updated_at ? dayjs(modalAssign.updated_at).format("DD MMM YYYY HH:mm") : "-"}
+                          {modalAssign.updated_at
+                            ? dayjs(modalAssign.updated_at).format("DD MMM YYYY HH:mm")
+                            : "-"}
                         </div>
                       </div>
                     </div>
@@ -2605,7 +2924,9 @@ export default function MyTimesheetPage() {
               <div className="modal-footer d-flex justify-content-between">
                 <div className="text-muted small">
                   {modalAssign?.category_code && (
-                    <span className="badge text-bg-light me-2">{modalAssign.category_code}</span>
+                    <span className="badge text-bg-light me-2">
+                      {modalAssign.category_code}
+                    </span>
                   )}
                   {modalAssign?.priority && (
                     <span className="badge text-bg-light">
@@ -2618,12 +2939,21 @@ export default function MyTimesheetPage() {
                     <>
                       <button
                         className="btn btn-outline-success"
-                        onClick={() => {
-                          const desc = `${modalAssign.company_name ? `[${modalAssign.company_name}] ` : ""}${modalAssign.title}`.trim();
-                          setMode("timer");
-                          setStartAssignId(String(modalAssign.id));
-                          setStartDesc(desc);
-                          handleStartFromBar({ assignId: modalAssign.id, desc });
+                        onClick={async () => {
+                          if (workDate !== today()) {
+                            setWorkDate(today());
+                            Swal.fire("Info", STR[lang].startTodayOnly, "info");
+                            return;
+                          }
+                          for (const r of runningList) await stopEntry(r);
+                          await api.post("/ts/entries", {
+                            date: workDate,
+                            description: modalAssign.title,
+                            start_time: toSQL(new Date()),
+                            source: "timer",
+                            assignment_id: modalAssign.id,
+                          });
+                          await loadAll(workDate);
                           setShowAssignModal(false);
                         }}
                       >
@@ -2636,11 +2966,15 @@ export default function MyTimesheetPage() {
                             await api.patch(`/assign/assignments/${modalAssign.id}`, {
                               status: "ready_for_review",
                             });
-                            await loadMyAssignments();
                             Swal.fire("✓", STR[lang].submittedForReview, "success");
+                            await loadReviewQueue();
                             setShowAssignModal(false);
-                          } catch (e) {
-                            Swal.fire("Oops", e?.response?.data?.error || "Update failed", "error");
+                          } catch (ex) {
+                            Swal.fire(
+                              "Oops",
+                              ex?.response?.data?.error || "Update failed",
+                              "error"
+                            );
                           }
                         }}
                       >
@@ -2648,175 +2982,13 @@ export default function MyTimesheetPage() {
                       </button>
                     </>
                   )}
-                  <button className="btn btn-secondary" onClick={() => setShowAssignModal(false)}>
+                  <button
+                    className="btn btn-secondary"
+                    onClick={() => setShowAssignModal(false)}
+                  >
                     {STR[lang].cancel}
                   </button>
                 </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Self-Assign Modal (assign to myself only) */}
-      {showSelfAssign && (
-        <div
-          className="modal d-block"
-          tabIndex="-1"
-          onClick={() => !saLoading && setShowSelfAssign(false)}
-          style={{ backgroundColor: "rgba(0,0,0,0.35)" }}
-        >
-          <div
-            className="modal-dialog modal-lg modal-dialog-centered"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-content">
-              <div
-                className="modal-header"
-                style={{
-                  background:
-                    "linear-gradient(90deg, rgba(25,135,84,0.12) 0%, rgba(25,135,84,0.06) 100%)",
-                  borderLeft: "6px solid #198754",
-                }}
-              >
-                <h5 className="modal-title">
-                  {STR[lang].selfAssignTitle}
-                  <span className="badge text-bg-dark ms-2">{me?.username}</span>
-                </h5>
-                <button type="button" className="btn-close" onClick={() => !saLoading && setShowSelfAssign(false)} />
-              </div>
-
-              <div className="modal-body">
-                <div className="alert alert-secondary py-2 mb-3">
-                  {STR[lang].onlySelfNote}
-                </div>
-
-                <div className="row g-3">
-                  <div className="col-md-8">
-                    <label className="form-label">{STR[lang].saTitle}</label>
-                    <input
-                      className="form-control"
-                      value={saForm.title}
-                      onChange={(e) => setSaForm((s) => ({ ...s, title: e.target.value }))}
-                      placeholder={lang === "th" ? "ระบุชื่อเรื่อง…" : "Enter title…"}
-                      maxLength={200}
-                      required
-                    />
-                  </div>
-                  <div className="col-md-4">
-                    <label className="form-label">{STR[lang].saPriority}</label>
-                    <select
-                      className="form-select"
-                      value={saForm.priority}
-                      onChange={(e) => setSaForm((s) => ({ ...s, priority: e.target.value }))}
-                    >
-                      <option value="urgent">urgent</option>
-                      <option value="high">high</option>
-                      <option value="normal">normal</option>
-                      <option value="low">low</option>
-                    </select>
-                  </div>
-
-                  <div className="col-md-6">
-                    <label className="form-label">{STR[lang].saCompany}</label>
-                    <div className="input-group">
-                      <select
-                        className="form-select"
-                        value={saForm.company_id}
-                        onChange={(e) => setSaForm((s) => ({ ...s, company_id: e.target.value }))}
-                        required
-                      >
-                        <option value="">{STR[lang].saPickCompany}</option>
-                        {companies.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}{c.tax_id ? ` (${c.tax_id})` : ""}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        className="btn btn-outline-secondary"
-                        onClick={loadCompanies}
-                        disabled={loadingCompanies}
-                        title={STR[lang].refresh}
-                      >
-                        {loadingCompanies ? "…" : "↻"}
-                      </button>
-                    </div>
-                    {!companies.length && (
-                      <div className="form-text text-danger">{STR[lang].saNoCompanies}</div>
-                    )}
-                  </div>
-
-                  <div className="col-md-6">
-                    <label className="form-label">{STR[lang].saCategory}</label>
-                    <div className="input-group">
-                      <select
-                        className="form-select"
-                        value={saForm.category_code}
-                        onChange={(e) => setSaForm((s) => ({ ...s, category_code: e.target.value }))}
-                      >
-                        <option value="">{STR[lang].saPickCategory}</option>
-                        {categories.map((c) => (
-                          <option key={c.code} value={c.code}>
-                            {c.name_th || c.name || c.code}
-                          </option>
-                        ))}
-                      </select>
-
-                      <button
-                        type="button"
-                        className="btn btn-outline-secondary"
-                        onClick={loadCategories}
-                        disabled={loadingCategories}
-                        title={STR[lang].refresh}
-                      >
-                        {loadingCategories ? "…" : "↻"}
-                      </button>
-                    </div>
-                    {!categories.length && (
-                      <div className="form-text">{STR[lang].saNoCategories}</div>
-                    )}
-                  </div>
-
-                  <div className="col-md-4">
-                    <label className="form-label">{STR[lang].saDue}</label>
-                    <input
-                      type="date"
-                      className="form-control"
-                      value={saForm.due_date}
-                      onChange={(e) => setSaForm((s) => ({ ...s, due_date: e.target.value }))}
-                    />
-                  </div>
-
-                  <div className="col-12">
-                    <label className="form-label">{STR[lang].saDesc}</label>
-                    <textarea
-                      className="form-control"
-                      rows={4}
-                      value={saForm.description}
-                      onChange={(e) => setSaForm((s) => ({ ...s, description: e.target.value }))}
-                      placeholder={lang === "th" ? "รายละเอียดเพิ่มเติม…" : "Optional description…"}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="modal-footer">
-                <button
-                  className="btn btn-dark"
-                  onClick={submitSelfAssign}
-                  disabled={saLoading}
-                >
-                  {saLoading ? "…" : STR[lang].saCreate}
-                </button>
-                <button
-                  className="btn btn-secondary"
-                  onClick={() => !saLoading && setShowSelfAssign(false)}
-                  disabled={saLoading}
-                >
-                  {STR[lang].saCancel}
-                </button>
               </div>
             </div>
           </div>

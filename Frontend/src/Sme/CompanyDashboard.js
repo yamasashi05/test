@@ -447,7 +447,7 @@ function CompanyDashboard() {
   };
 
   const renderDashboardSection = (isTeam, kpis, monthlyChartData, receiptsMonthlyData, tops, docCategory, setDocCategory, qNoInvM, qInvM, qExpiredM, iPaidM, iUnpaidM, iOverdueM, kpiForPanel, panelItems) => (
-    <div style={{ padding: "32px", background: "#f5f6fa", minHeight: "100vh" }}>
+    <div style={{ padding: "10px", background: "#f5f6fa", minHeight: "100vh" }}>
       <h2 style={{ color: "#3a3a3a", marginBottom: 8 }}>{isTeam ? "กราฟทีม" : "กราฟทั้งหมด"}</h2>
       {loadingDashboard || (isTeam && !selectedTeamId) ? (
         <div className="text-center p-5">
@@ -564,7 +564,7 @@ function CompanyDashboard() {
       </h1>
 
       {/* Team Dashboard */}
-      {renderDashboardSection(true, teamKpis, teamMonthlyChartData, teamReceiptsMonthly, teamTops, teamDocCategory, setTeamDocCategory, teamQNoInvM, teamQInvM, teamQExpiredM, teamIPaidM, teamIUnpaidM, teamIOverdueM, teamKpiForPanel, teamPanelItems)}
+        {renderDashboardSection(true, teamKpis, teamMonthlyChartData, teamReceiptsMonthly, teamTops, teamDocCategory, setTeamDocCategory, teamQNoInvM, teamQInvM, teamQExpiredM, teamIPaidM, teamIUnpaidM, teamIOverdueM, teamKpiForPanel, teamPanelItems)}
 
       {/* Tables */}
       <Row className="mb-3" style={{ justifyContent: "center" }}>

@@ -618,8 +618,10 @@ router.get('/company-names', authenticateToken, async (req, res) => {
   }
 });
 
+
 // 📌 GET: Export to Excel
 router.get('/excel/export', authenticateToken, async (req, res) => {
+
   try {
     const { month, fields } = req.query;
     if (!month) {
@@ -684,9 +686,64 @@ router.get('/excel/export', authenticateToken, async (req, res) => {
     const companies = allCompanies; // always include all companies
     const itemTypes = preferredOrder;
 
+    // 🔹 Helper: check status of a company
+    function classifyCompany(companyId) {
+      const companyChecklists = rows.filter(r => r.company_id === companyId);
+
+      if (companyChecklists.length === 0) {
+        return 'notStarted';
+      }
+
+      let finishedCount = 0;
+
+      itemTypes.forEach(item => {
+        const checklist = companyChecklists.find(r => r.item_type === item);
+        if (!checklist) return;
+
+        // check if *all fields except id/header_id/company_id/item_type* are filled
+        const fieldsToCheck = [
+          'invoice_by',
+          'prepared_by',
+          'reviewed_by',
+          'invoice_fee',
+          'invoice_service',
+          'time_gap'
+        ];
+
+        const isComplete = fieldsToCheck.every(field => {
+          const val = checklist[field];
+          return val !== null && val !== undefined && val !== '';
+        });
+
+        if (isComplete) {
+          finishedCount++;
+        }
+      });
+
+      if (finishedCount === itemTypes.length) {
+        return 'finished';
+      }
+
+      return 'unfinished';
+    }
+
+
+      // 🔹 Group companies by status
+    const finished = [];
+    const unfinished = [];
+    const notStarted = [];
+    companies.forEach(company => {
+      const status = classifyCompany(company.company_id);
+      if (status === 'finished') finished.push(company);
+      else if (status === 'unfinished') unfinished.push(company);
+      else notStarted.push(company);
+    });
+
     // 🔹 Create workbook
     const workbook = new ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet('Export');
+    // 🔹 Function to build sheet
+    function buildSheet(sheetName, groupCompanies) {
+      const sheet = workbook.addWorksheet(sheetName);
 
     // 🔹 First row = main headers (Company + merged item types)
     let firstRow = ['Company Name'];
@@ -744,20 +801,17 @@ router.get('/excel/export', authenticateToken, async (req, res) => {
     sheet.columns = columns;
 
     // 🔹 Fill data rows
-    companies.forEach(company => {
-      const rowData = [company.company_name];
-      
-      itemTypes.forEach(item => {
-        const checklist = rows.find(r => r.company_id === company.company_id && r.item_type === item);
-        selectedFields.forEach(field => {
-          rowData.push(checklist ? checklist[field] || null : null);
+    groupCompanies.forEach(company => {
+        const rowData = [company.company_name];
+        itemTypes.forEach(item => {
+          const checklist = rows.find(r => r.company_id === company.company_id && r.item_type === item);
+          selectedFields.forEach(field => {
+            rowData.push(checklist ? checklist[field] || null : null);
+          });
         });
+        rowData.push(secondsToTimeGap(companyTimeMap[company.company_id] || 0));
+        sheet.addRow(rowData);
       });
-      // Append total time at the end
-      rowData.push(secondsToTimeGap(companyTimeMap[company.company_id] || 0));
-      sheet.addRow(rowData);
-
-    });
 
 
     // 🔹 Ensure all cells exist for every row
@@ -804,6 +858,12 @@ router.get('/excel/export', authenticateToken, async (req, res) => {
         }
       });
     });
+  }
+  // 🔹 Build sheets
+    buildSheet('All Data', companies);
+    buildSheet('Finished', finished);
+    buildSheet('Unfinished', unfinished);
+    buildSheet('Not Started', notStarted);
 
 
     // 🔹 Send Excel file to frontend
