@@ -103,16 +103,16 @@ export default function ReceiptPaper({
 
   // จำกัดรายการสูงสุด 10 รายการ
   const baseMaxRows = 10;
-  const remarkCount = items.filter((item) => !!item.remark).length;
+  const remarkCount = filteredItems.filter((item) => !!item.remark).length;
   // ทุกๆ 4 รายการที่มีคำอธิบายยาวเกิน 2 บรรทัด จะลดจำนวนรายการสูงสุดลง 1
-  const longDescCount = items.filter((item) => {
+  const longDescCount = filteredItems.filter((item) => {
     if (!item.description) return false;
     const lines = item.description.split("\n").length;
     return lines > 2 || item.description.length > 40;
   }).length;
   const longDescPenalty = Math.floor(longDescCount / 4);
   const maxRows = Math.max(0, baseMaxRows - remarkCount - longDescPenalty);
-  const limitedItems = items.slice(0, maxRows);
+  const limitedItems = filteredItems.slice(0, maxRows);
 
   return (
     <div className="rdoc-a4-paper" style={{ position: "relative" }}>
@@ -310,7 +310,7 @@ export default function ReceiptPaper({
               </tr>
             );
           })}
-          {Array.from({ length: maxRows - limitedItems.length - 1 }).map(
+          {Array.from({ length: Math.max(0, maxRows - limitedItems.length) }).map(
             (_, i) => (
               <tr key={`empty-${i}`}>
                 <td className="text-center align-middle">&nbsp;</td>
