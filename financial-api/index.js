@@ -199,6 +199,7 @@ const creditNotesRoutes = require('./routes/creditnotes');
 const quotationItemsRoutes = require('./routes/quotation_items');
 const salesTasksRoutes = require('./routes/salesTasks');
 const smeCompanyRoutes = require('./routes/sme_company');
+const registrationChecklists = require('./routes/registrationChecklists');
 
 // NEW: LINE Group Sender router (prefix /api/linegroup)
 const linegroupRoutes = require('./routes/linegroup');
@@ -278,6 +279,7 @@ app.use('/api/sme_company', smeCompanyRoutes); // NOTE: base ซ้ำกับ 
 app.use('/api/notes', notesRoute);
 app.use('/api/excel-editor', excelEditorRoutes);
 app.use('/api/monthly-tax-checklists', monthlyTaxChecklists);
+app.use('/api/registration-checklists', registrationChecklists);
 
 // Reconcile / Payment
 app.use('/api/reconcilepayment', reconcileUobRoute);
