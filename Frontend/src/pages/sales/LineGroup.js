@@ -1,12 +1,10 @@
-// App.jsx — LINE Group Sender (App + utils merged)
-// React + Bootstrap + react-window + fuse.js
+// pages/LineGroup.js — LINE Group Sender (App + utils merged)
 import Sidebar from '../../Components/Sidebar';
-import React, {
-  useMemo, useState, useEffect, useCallback
-} from "react";
+import React, { useMemo, useState, useEffect, useCallback } from "react";
 import SendPanel from "../../Components/LineSend";
 import InboxPanel from "../../Components/LineInbox";
-import api from '../../api'; // << ใช้ axios instance กลาง
+import LineFlex from "../../Components/LineFlex"; // <<< เพิ่มแท็บ Flex
+import api from '../../api'; // axios instance กลาง
 
 /* ----------------------------------------------------------------
    utils.js (merged here)
@@ -30,8 +28,8 @@ function useDebouncedValue(value, delay = 250) {
 
 const idType = (id = "") =>
   String(id).startsWith("C") ? "group"
-  : String(id).startsWith("U") ? "user"
-  : "unknown";
+    : String(id).startsWith("U") ? "user"
+      : "unknown";
 
 const AVA_KEY = "line-group-sender-avatars";
 const loadAvatarCache = () => {
@@ -39,14 +37,14 @@ const loadAvatarCache = () => {
   catch { return {}; }
 };
 const saveAvatarCache = (map) => {
-  try { localStorage.setItem(AVA_KEY, JSON.stringify(map)); } catch {}
+  try { localStorage.setItem(AVA_KEY, JSON.stringify(map)); } catch { }
 };
 
 // meaningful label?
 const isMeaningfulLabel = (s) =>
   !!(s && String(s).trim() && String(s).trim() !== "ไม่ระบุ");
 
-// best label from object
+// best label
 const pickBestLabel = (it = {}) =>
   it.label || it.displayName || it.groupName || it.name || it.title || "";
 
@@ -62,7 +60,6 @@ const pickFirstDetail = (obj) => {
   const prop = d.property ? ` (${d.property})` : "";
   return `${d.message || "รายละเอียดย่อยไม่ระบุ"}${prop}`;
 };
-/** แปลงผลลัพธ์ให้เป็นข้อความสรุป */
 function humanizeResult(r, meta) {
   const label = meta?.label || "ปลายทางนี้";
   const st = r.status;
@@ -100,55 +97,49 @@ function humanizeResult(r, meta) {
 }
 
 /* ----------------------------------------------------------------
-   App.jsx (uses the merged utils above)
+   Page
 -----------------------------------------------------------------*/
-export default function App() {
-  // ===== Global states =====
-  const [tab, setTab] = useState('send'); // 'send' | 'inbox'
-  const [token, setToken] = useState(""); // LINE Channel Access Token (สำหรับ header x-access-token)
-  const [showToken, setShowToken] = useState(false);
+export default function LineGroupPage() {
+  const [tab, setTab] = useState('send'); // 'send' | 'inbox' | 'flex'
 
-  // Destinations + Avatars (shared across tabs)
-  const [groups, setGroups] = useState([
-    { id: "C1234567890abcdef1234567890abcde", label: "ทีมพัฒนา", selected: false },
-    { id: "C0987654321fedcba0987654321fedcba", label: "ฝ่ายขาย", selected: false },
-  ]);
+  const [groups, setGroups] = useState([]);
   const [users, setUsers] = useState([]);
   const [avatarCache, setAvatarCache] = useState(() => loadAvatarCache());
   useEffect(() => saveAvatarCache(avatarCache), [avatarCache]);
+  const token = localStorage.getItem("token");
 
-  // รวมรายการปลายทางทั้งหมด (เมโมไลซ์)
   const bigList = useMemo(() => {
     const a = groups.map(g => ({ ...g, type: "group" }));
     const b = users.map(u => ({ ...u, type: "user" }));
     return [...a, ...b];
   }, [groups, users]);
 
-  // OA info (header)
+  // OA info
   const [botInfo, setBotInfo] = useState(null);
   const [botInfoErr, setBotInfoErr] = useState("");
+  const [checkingOA, setCheckingOA] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setBotInfo(null);
-      setBotInfoErr("");
-      if (!token.trim()) return;
-      try {
-        const { data } = await api.get("/linegroup/botinfo", {
-          headers: { "x-access-token": token.trim() },
-        });
-        if (cancelled) return;
-        if (data?.ok) setBotInfo(data.data);
-        else setBotInfoErr(data?.data?.error || data?.error || "ไม่สามารถดึงข้อมูล OA");
-      } catch (e) {
-        if (!cancelled) setBotInfoErr(String(e));
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [token]);
+  const loadBotInfo = useCallback(async () => {
+    setCheckingOA(true);
+    setBotInfo(null);
+    setBotInfoErr("");
+    try {
+      const { data } = await api.get("/linegroup/botinfo");
+      if (data?.ok) setBotInfo(data.data);
+      else setBotInfoErr(data?.data?.error || data?.error || "ไม่สามารถดึงข้อมูล OA");
+    } catch (e) {
+      setBotInfoErr(String(e?.message || e));
+    } finally {
+      setCheckingOA(false);
+    }
+  }, []);
+  useEffect(() => { loadBotInfo(); }, [loadBotInfo]);
 
-  // ===== Sync destinations from backend (used in SendPanel toolbar) =====
+  // sync destinations
+  const isMeaningfulLabelLocal = (s) => !!(s && String(s).trim() && String(s).trim() !== "ไม่ระบุ");
+  const pickBestLabelLocal = (it = {}) =>
+    it.label || it.displayName || it.groupName || it.name || it.title || "";
+
   const mergeRemoteDestinations = useCallback((items = []) => {
     if (!Array.isArray(items)) return;
     const remoteGroups = [], remoteUsers = [];
@@ -161,17 +152,17 @@ export default function App() {
       const map = new Map(localList.map((x) => [x.id, x]));
       for (const r of remoteList) {
         const old = map.get(r.id);
-        const incomingLabel = pickBestLabel(r);
+        const incomingLabel = pickBestLabelLocal(r);
         if (!old) {
           map.set(r.id, {
             id: r.id,
-            label: isMeaningfulLabel(incomingLabel) ? incomingLabel.trim() : "",
+            label: isMeaningfulLabelLocal(incomingLabel) ? incomingLabel.trim() : "",
             selected: false,
           });
         } else {
-          const nextLabel = isMeaningfulLabel(old.label)
+          const nextLabel = isMeaningfulLabelLocal(old.label)
             ? old.label
-            : (isMeaningfulLabel(incomingLabel) ? incomingLabel.trim() : old.label);
+            : (isMeaningfulLabelLocal(incomingLabel) ? incomingLabel.trim() : old.label);
           map.set(r.id, { ...old, label: nextLabel });
         }
       }
@@ -183,7 +174,7 @@ export default function App() {
       const next = { ...prev };
       for (const it of items) {
         const url = it.pictureUrl || "";
-        const name = pickBestLabel(it);
+        const name = pickBestLabelLocal(it);
         if (url && !next[it.id]?.url)
           next[it.id] = { url, name, t: Date.now() };
       }
@@ -195,43 +186,39 @@ export default function App() {
     try {
       const { data } = await api.get("/linegroup/destinations");
       if (data?.ok && Array.isArray(data.items)) mergeRemoteDestinations(data.items);
-    } catch {}
+    } catch { }
   }, [mergeRemoteDestinations]);
 
-  // ===== Avatar/Profile helpers (via backend proxy) =====
+  // profile via backend
   const profileEndpointFetchViaProxy = async (item) => {
-    const { data } = await api.get("/linegroup/profile", {
-      params: { type: item.type, id: item.id },
-      headers: { "x-access-token": token.trim() },
-    });
-    return data; // { ok:true, ...profile fields }
+    const { data } = await api.get("/linegroup/profile", { params: { type: item.type, id: item.id } });
+    return data;
   };
 
   const fetchAndApplyAvatar = async (item) => {
-    if (!item?.id || !token.trim()) return;
-    if (avatarCache[item.id]?.url && isMeaningfulLabel(item.label)) return;
+    if (!item?.id) return;
+    if (avatarCache[item.id]?.url && isMeaningfulLabelLocal(item.label)) return;
     try {
       const data = await profileEndpointFetchViaProxy(item);
       const url = data?.pictureUrl || "";
       const name = data?.displayName || data?.groupName || "";
       if (url) setAvatarCache((prev) => ({ ...prev, [item.id]: { url, name, t: Date.now() } }));
-      if (isMeaningfulLabel(name) && (!isMeaningfulLabel(item.label))) {
+      if (isMeaningfulLabelLocal(name) && (!isMeaningfulLabelLocal(item.label))) {
         if (item.type === "group")
           setGroups((prev) => prev.map((g) => (g.id === item.id ? { ...g, label: name } : g)));
         else
           setUsers((prev) => prev.map((u) => (u.id === item.id ? { ...u, label: name } : u)));
       }
-    } catch {}
+    } catch { }
   };
 
-  // ===== Batch เติมชื่อ/รูปจากโปรไฟล์อัตโนมัติเมื่อมี token =====
+  // auto backfill label/avatar
   useEffect(() => {
-    if (!token.trim()) return;
     const all = [
       ...groups.map((g) => ({ ...g, type: "group" })),
       ...users.map((u) => ({ ...u, type: "user" })),
     ];
-    const NEED = all.filter((x) => !isMeaningfulLabel(x.label) || !avatarCache[x.id]?.url).slice(0, 30);
+    const NEED = all.filter((x) => !isMeaningfulLabelLocal(x.label) || !avatarCache[x.id]?.url).slice(0, 30);
     let cancelled = false;
     (async () => {
       for (const item of NEED) {
@@ -241,21 +228,18 @@ export default function App() {
       }
     })();
     return () => { cancelled = true; };
-  }, [token, groups, users]); // ไม่ต้องใส่ avatarCache ใน deps จะได้ไม่วนถี่
+  }, [groups, users]); // intentionally omit avatarCache
 
-  // ===== Settings modal =====
   const [showSettings, setShowSettings] = useState(false);
+  const oaConnected = !!botInfo && !botInfoErr;
 
-  // ===== Render =====
   return (
     <div className="bg-light min-vh-100">
-      {/* Header */}
       <header className="border-bottom bg-white sticky-top" style={{ marginTop: "-56px" }}>
         <div className="container-fluid py-3 d-flex align-items-center justify-content-between">
-          {/* Left: App brand */}
           <div className="d-flex align-items-center gap-3">
             <div className="bg-success bg-gradient rounded-3 d-inline-flex align-items-center justify-content-center" style={{ width: 36, height: 36 }}>
-              <div style={{opacity:0}}><Sidebar /></div>
+              <div ><Sidebar /></div>
               <i className="bi bi-chat-dots text-white" />
             </div>
             <div>
@@ -264,31 +248,38 @@ export default function App() {
             </div>
           </div>
 
-          {/* Right: OA info + Settings */}
           <div className="d-flex align-items-center gap-3">
-            {botInfo ? (
-              <div className="d-flex align-items-center gap-2 small">
-                {botInfo.pictureUrl ? (
-                  <img src={botInfo.pictureUrl} alt="OA" width={28} height={28}
-                       className="rounded-circle object-fit-cover" style={{ objectFit: "cover" }}/>
-                ) : (
-                  <div className="rounded-circle d-inline-flex align-items-center justify-content-center"
-                       style={{ width: 28, height: 28, background: "rgba(0,0,0,.08)" }}>
-                    <i className="bi bi-person-badge" />
+            <div className="d-flex align-items-center gap-2 small">
+              <span
+                className={`badge rounded-pill ${oaConnected ? 'text-bg-success' : (botInfoErr ? 'text-bg-danger' : 'text-bg-secondary')}`}
+                title={botInfoErr || (oaConnected ? 'เชื่อมต่อสำเร็จ' : 'ยังไม่เชื่อมต่อ')}
+              >
+                {checkingOA ? (
+                  <>
+                    <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true" />
+                    ตรวจสอบ…
+                  </>
+                ) : oaConnected ? 'เชื่อม OA แล้ว' : (botInfoErr ? 'เชื่อม OA ไม่สำเร็จ' : 'ยังไม่เชื่อม')}
+              </span>
+
+              {oaConnected && (
+                <div className="d-flex align-items-center gap-2">
+                  {botInfo.pictureUrl ? (
+                    <img src={botInfo.pictureUrl} alt="OA" width={28} height={28} className="rounded-circle object-fit-cover" style={{ objectFit: "cover" }} />
+                  ) : (
+                    <div className="rounded-circle d-inline-flex align-items-center justify-content-center" style={{ width: 28, height: 28, background: "rgba(0,0,0,.08)" }}>
+                      <i className="bi bi-person-badge" />
+                    </div>
+                  )}
+                  <div className="d-flex flex-column">
+                    <span className="fw-semibold text-truncate" style={{ maxWidth: 200 }}>
+                      {botInfo.displayName || "LINE OA"}
+                    </span>
+                    <span className="text-muted">{botInfo.basicId}</span>
                   </div>
-                )}
-                <div className="d-flex flex-column">
-                  <span className="fw-semibold text-truncate" style={{ maxWidth: 200 }}>
-                    {botInfo.displayName || "LINE OA"}
-                  </span>
-                  <span className="text-muted">{botInfo.basicId}</span>
                 </div>
-              </div>
-            ) : botInfoErr ? (
-              <span className="text-danger small" title={botInfoErr}>OA ไม่พบ</span>
-            ) : (
-              <span className="text-muted small">ไม่ได้เชื่อม OA</span>
-            )}
+              )}
+            </div>
 
             <button className="btn btn-outline-secondary btn-sm" aria-label="Settings" onClick={() => setShowSettings(true)}>
               <i className="bi bi-gear" />
@@ -297,29 +288,32 @@ export default function App() {
         </div>
       </header>
 
-      {/* Tabs */}
       <div className=" " style={{ marginTop: "30px", marginBottom: "-30px" }}>
         <div className="container-xxl py-2">
           <ul className="nav nav-pills gap-2">
             <li className="nav-item">
               <button className={`nav-link ${tab === 'send' ? 'active' : ''}`} onClick={() => setTab('send')}>
-                <i className="bi bi-send me-1"/> ส่งข้อความ
+                <i className="bi bi-send me-1" /> ส่งข้อความ
               </button>
             </li>
             <li className="nav-item">
               <button className={`nav-link ${tab === 'inbox' ? 'active' : ''}`} onClick={() => setTab('inbox')}>
-                <i className="bi bi-inbox me-1"/> กล่องข้อความ
+                <i className="bi bi-inbox me-1" /> กล่องข้อความ
+              </button>
+            </li>
+            <li className="nav-item">
+              <button className={`nav-link ${tab === 'flex' ? 'active' : ''}`} onClick={() => setTab('flex')}>
+                <i className="bi bi-ui-checks-grid me-1" />Line Flex แจ้งวันหยุด
               </button>
             </li>
           </ul>
         </div>
       </div>
 
-      {/* Body */}
       <main className="container-xxl py-5">
         {tab === 'send' ? (
           <SendPanel
-            token={token}
+            token=""
             groups={groups} setGroups={setGroups}
             users={users} setUsers={setUsers}
             avatarCache={avatarCache} setAvatarCache={setAvatarCache}
@@ -328,7 +322,7 @@ export default function App() {
             fetchAndApplyAvatar={fetchAndApplyAvatar}
             utils={{ fmtBytes, useDebouncedValue, idType, humanizeResult }}
           />
-        ) : (
+        ) : tab === 'inbox' ? (
           <div className="row g-3">
             <section className="col-12">
               <InboxPanel
@@ -342,10 +336,12 @@ export default function App() {
               />
             </section>
           </div>
+        ) : (
+          // tab === 'flex'
+          <LineFlex />
         )}
       </main>
 
-      {/* Settings Modal */}
       {showSettings && (
         <div className="modal fade show" style={{ display: "block", background: "rgba(0,0,0,0.5)" }} role="dialog" aria-modal="true" aria-labelledby="settings-title">
           <div className="modal-dialog modal-dialog-centered">
@@ -355,29 +351,51 @@ export default function App() {
                 <button type="button" className="btn-close" onClick={() => setShowSettings(false)} />
               </div>
               <div className="modal-body">
-                <div className="mb-3">
-                  <label className="form-label">Channel Access Token</label>
-                  <div className="input-group">
-                    <input
-                      type={showToken ? "text" : "password"}
-                      className="form-control"
-                      placeholder="ใส่ Channel Access Token"
-                      value={token}
-                      onChange={(e) => setToken(e.target.value)}
-                    />
-                    <button className="btn btn-outline-secondary" onClick={() => setShowToken(v => !v)}>
-                      <i className={`bi ${showToken ? "bi-eye-slash" : "bi-eye"}`} />
-                    </button>
+                <div className="d-flex align-items-center justify-content-between border rounded p-3 mb-3">
+                  <div className="d-flex align-items-center gap-2">
+                    <i className="bi bi-plug"></i>
+                    <div>
+                      <div className="fw-semibold">สถานะการเชื่อมต่อ LINE OA</div>
+                      <div className="text-muted small">
+                        ระบบจะใช้ค่า <code>LINE_CHANNEL_ACCESS_TOKEN</code> จากฝั่งเซิร์ฟเวอร์โดยอัตโนมัติ
+                      </div>
+                    </div>
                   </div>
+                  <div className="form-check form-switch m-0">
+                    <input className="form-check-input" type="checkbox" role="switch" id="oaConnected" checked={!!oaConnected} readOnly />
+                    <label className="form-check-label small ms-2" htmlFor="oaConnected">
+                      {oaConnected ? 'เชื่อมแล้ว' : 'ยังไม่เชื่อม'}
+                    </label>
+                  </div>
+                </div>
+
+                <div className="mb-2">
+                  <label className="form-label">ชื่อ OA</label>
+                  <input className="form-control" value={botInfo?.displayName || ''} placeholder="—" readOnly />
+                </div>
+                <div className="mb-2">
+                  <label className="form-label">Basic ID</label>
+                  <input className="form-control" value={botInfo?.basicId || ''} placeholder="—" readOnly />
                 </div>
                 <div className="form-text">
                   * ค่า API_BASE จะอ่านจาก <code>REACT_APP_API_URL</code> ผ่านไฟล์ <code>src/api.js</code>
                 </div>
               </div>
               <div className="modal-footer">
-                <button type="button" className="btn btn-outline-secondary" onClick={() => setShowSettings(false)}>ปิด</button>
-                <button type="button" className="btn btn-primary" onClick={() => setShowSettings(false)} title="ค่าถูกบันทึกอัตโนมัติ">
-                  <i className="bi bi-check2 me-1" />เสร็จสิ้น
+                <button type="button" className="btn btn-outline-secondary" onClick={() => setShowSettings(false)}>
+                  ปิด
+                </button>
+                <button type="button" className="btn btn-primary" onClick={loadBotInfo} disabled={checkingOA}>
+                  {checkingOA ? (
+                    <>
+                      <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
+                      กำลังตรวจสอบ…
+                    </>
+                  ) : (
+                    <>
+                      <i className="bi bi-arrow-repeat me-1" /> ตรวจสอบอีกครั้ง
+                    </>
+                  )}
                 </button>
               </div>
             </div>
