@@ -25,6 +25,9 @@ import DashboardForMonth from './Components/DashboardForMonth';
 import UploadPreviewExcel from './Components/UploadPreviewExcel';
 import VerifyEmailPage from './Components/VerifyEmailPage'; // หรือที่คุณเก็บไว้
 import ResetPasswordPage from './Components/ResetPasswordPage';
+import MyTimesheetPage from "./Report/MyTimesheetPage";
+import TimesheetDashboard from './Report/TimesheetDashboard';
+import NotFound from './Components/NotFound';
 
 // Sme Components
 import Dashboardsme from './Sme/Dashboardsme';
@@ -32,18 +35,20 @@ import LogViewer from './Sme/LogViewer'; // Assuming you have a LogViewer compon
 import CompanyDashboard from './Sme/CompanyDashboard'; // Assuming you have a CompanyDashboard component
 import TeamUsers from './Sme/TeamUsers'; // Assuming you have a TeamUsers component
 import NavDashboard from './Dev/TabNavigation '; // Assuming you have a NavbarWithSidebar component
-import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDashboard 
-import Registration from './registration/Registration'
+import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDashboard component
 // Sales Pages
 import QuotationPage from './pages/sales/QuotationPage';
 import InvoicePage from './pages/sales/InvoicePage';
-import ReceiptPage from './pages/sales/RecieptPage';
+import ReceiptPage from './pages/sales/ReceiptPage';
 import CreditNotePage from './pages/sales/CreditNotePage';
 import QuotationPaperPage from './pages/sales/QuotationPaperPage';
 import InvoicePaperPage from './pages/sales/InvoicePaperPage';
 import ReceiptPaperPage from './pages/sales/ReceiptPaperPage';
 import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
-import HistoryBank from './Components/HistoryBank';
+import CustomersPage from './pages/sales/CustomersPage';
+import LineGroup from './pages/sales/LineGroup'; // Assuming you have a LineGroup component
+
+
 // import Sidebar from './Components/Sidebar';
 // import InvoicePage from './pages/sales/InvoicePage';
 // import ReceiptPage from './pages/sales/ReceiptPage';
@@ -69,10 +74,12 @@ function App() {
 
       <Routes>
         {/* Auth & Main */}
-        <Route path="/login" element={<Login onAuthSuccess={() => navigate('/dashboardformonth')} />} />
+        <Route path="/login" element={<Login onAuthSuccess={() => navigate('/my-timesheet')} />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route path="/" element={<Navigate to="/dashboardformonth" />} />
+        <Route path="/" element={<Navigate to="/my-timesheet" />} />
+        <Route path="/logout" element={<Logout />} />
+        <Route path="*" element={<NotFound />} />
 
         {/* Dashboard & SME */}
         <Route path="/dashboard/:year" element={token ? (role === 'admin' ? <Dashboard /> : <Employee />) : <Navigate to="/login" />} />
@@ -85,7 +92,8 @@ function App() {
         <Route path="/adminchat" element={token ? <AdminChat /> : <Navigate to="/login" />} />
         <Route path="/:companyId/navdashboard" element={<NavDashboard />} />
         <Route path="/teams/dashboardt" element={<TeamDashboard />} />
-        <Route path="/registration" element={<Registration />} />
+        <Route path="/my-timesheet" element={token ? <MyTimesheetPage /> : <Navigate to="/login" />} />
+        <Route path="/timesheet-dashboard" element={token ? <TimesheetDashboard /> : <Navigate to="/login" />} />
         {/* OCR & Compare */}
         <Route path="/ocr" element={token ? <OCRDropzone /> : <Navigate to="/login" />} />
         <Route path="/ocr-results" element={token ? <OCRResults /> : <Navigate to="/login" />} />
@@ -95,18 +103,20 @@ function App() {
         <Route path="/credit" element={token ? <OcrCreditTransactionsPage /> : <Navigate to="/login" />} />
         <Route path="/reconcile" element={token ? <UploadPreviewExcel /> : <Navigate to="/login" />} />
         <Route path="/bankstatement" element={token ? <KBankOCRUploader /> : <Navigate to="/login" />} />
-        <Route path="/history/:bankType" element={token ? <HistoryBank /> : <Navigate to="/login" />} />
 
         {/* Sales Pages */}
         <Route path="/:companyId/sales/quotations" element={token ? <QuotationPage /> : <Navigate to="/login" />} />
         <Route path="/:companyId/sales/invoices" element={token ? <InvoicePage /> : <Navigate to="/login" />} />
         <Route path="/:companyId/sales/receipts" element={token ? <ReceiptPage /> : <Navigate to="/login" />} />
         <Route path="/:companyId/sales/credit-notes" element={token ? <CreditNotePage /> : <Navigate to="/login" />} />
+        <Route path="/:companyId/sales/customers" element={token ? <CustomersPage /> : <Navigate to="/login" />} />
         <Route path="/quotation/:id/print" element={<QuotationPaperPage />} />
         <Route path="/invoice/:id/print" element={<InvoicePaperPage />} />
         <Route path="/receipt/:id/print" element={<ReceiptPaperPage />} />
         <Route path="/credit-note/:id/print" element={<CreditNotePaperPage />} />
 
+        {/* {LineGroup} */}
+        <Route path="/linegroup" element={token ? <LineGroup /> : <Navigate to="/login" />} />
         {/*
         <Route path="/:id/sales/invoices" element={token ? <InvoicePage /> : <Navigate to="/login" />} />
         <Route path="/:id/sales/receipts" element={token ? <ReceiptPage /> : <Navigate to="/login" />} />

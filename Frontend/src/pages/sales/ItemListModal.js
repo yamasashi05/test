@@ -1,16 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Modal, Table, Button, Form } from 'react-bootstrap';
 import Select from 'react-select';
-import Swal from 'sweetalert2';
 
 const whtModes = [
     { value: 'none', label: 'ไม่มี' },
     { value: 'percent', label: '%' },
     { value: 'amount', label: 'จำนวนเงิน' }
-];
-const vatRates = [
-    { value: '0', label: '0' },
-    { value: '7', label: '7' }
 ];
 
 export default function ItemListModal({ show, onHide, items, onSave, accounts }) {
@@ -60,40 +55,13 @@ export default function ItemListModal({ show, onHide, items, onSave, accounts })
         ]);
     };
 
-    const handleCancel = () => {
-        Swal.fire({
-            title: 'ต้องการยกเลิกใช่หรือไม่?',
-            text: "การแก้ไขทั้งหมดจะไม่ถูกบันทึก",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'ใช่, ยกเลิก',
-            cancelButtonText: 'ไม่'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                onHide();
-            }
-        });
-    };
-
-    const handleSave = () => {
-        onSave(editItems);
-        Swal.fire({
-            title: 'บันทึกสำเร็จ!',
-            text: 'รายการได้ถูกบันทึกเรียบร้อยแล้ว',
-            icon: 'success',
-            confirmButtonText: 'ตกลง'
-        });
-    };
-
     const handleRemoveRow = idx => {
         if (editItems.length <= 1) return;
         setEditItems(list => list.filter((_, i) => i !== idx));
     };
 
     return (
-        <Modal show={show} onHide={handleCancel} size="xl" centered backdrop="static" contentClassName="rounded-4 shadow-lg border-0">
+        <Modal show={show} onHide={onHide} size="xl" centered backdrop="static" contentClassName="rounded-4 shadow-lg border-0">
             <Modal.Header closeButton className="bg-primary text-white rounded-top-4 border-0">
                 <Modal.Title className="fw-bold">
                     <i className="bi bi-bag-check-fill me-2" />แก้ไขรายการสินค้า/บริการ
@@ -216,15 +184,14 @@ export default function ItemListModal({ show, onHide, items, onSave, accounts })
                                     />
                                 </td>
                                 <td>
-                                    <Form.Select
-                                        className="rounded-3"
+                                    <Form.Control
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        className="rounded-3 text-end"
                                         value={it.item_vat_percent}
                                         onChange={e => handleChange(idx, 'item_vat_percent', e.target.value)}
-                                    >
-                                        {vatRates.map(opt => (
-                                            <option key={opt.value} value={opt.value}>{opt.label}</option>
-                                        ))}
-                                    </Form.Select>
+                                    />
                                 </td>
                                 <td>
                                     <Form.Control
@@ -259,13 +226,13 @@ export default function ItemListModal({ show, onHide, items, onSave, accounts })
                 </Table>
             </Modal.Body>
             <Modal.Footer className="bg-white rounded-bottom-4 border-0">
-                <Button variant="outline-secondary" className="rounded-pill px-4" onClick={handleCancel}>
+                <Button variant="outline-secondary" className="rounded-pill px-4" onClick={onHide}>
                     <i className="bi bi-x-circle me-1" /> ยกเลิก
                 </Button>
                 <Button
                     variant="success"
                     className="rounded-pill px-4 ms-2 fw-bold"
-                    onClick={handleSave}
+                    onClick={() => onSave(editItems)}
                 >
                     <i className="bi bi-save2 me-1" /> บันทึก
                 </Button>

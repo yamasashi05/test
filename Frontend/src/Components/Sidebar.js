@@ -51,9 +51,9 @@ const lang = {
       { icon: <BsMicrosoftTeams />, label: "การจัดการทีม", path: "/team-management" },
       { icon: <MdDashboardCustomize/>, label: "แดชบอร์ดทีม", path: "/teams/dashboardt" },
       { icon: <RiTeamFill/>, label: "แดชบอร์ด SME", path: "/dashboardsme" },
-      { icon: <BsFileEarmarkBarGraph />, label: "การเงิน", path: "/:/sme-dashboard" },
-      { icon: <BsLine />, label: "ไลน์", path: "/linegroup" },
+      { icon: <BsFileEarmarkBarGraph />, label: "การเงิน", path: "/6/sme-dashboard" },
       { icon: <BsBoxArrowRight />, label: "ออกจากระบบ" },
+      { icon: <BsLine />, label: "ไลน์", path: "/linegroup" }
     ]
   },
   en: {
@@ -78,7 +78,7 @@ const lang = {
       { icon: <BsMicrosoftTeams />, label: "Team Management", path: "/team-management" },
       { icon: <MdDashboardCustomize/>, label: "Team Dashboard", path: "/teams/dashboardt" },
       { icon: <RiTeamFill/>, label: "Dashboard SME", path: "/dashboardsme" },
-      { icon: <BsFileEarmarkBarGraph/>, label: "Finance", path: "/:/sme-dashboard" },
+      { icon: <BsFileEarmarkBarGraph/>, label: "Finance", path: "/6/sme-dashboard" },
       { icon: <BsLine />, label: "Line", path: "/linegroup" },
       { icon: <BsBoxArrowRight />, label: "Log out" },
     ]
