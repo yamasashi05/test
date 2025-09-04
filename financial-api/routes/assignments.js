@@ -19,7 +19,7 @@ const DEFAULT_PAYMENT_STATUS = 'ยังไม่ชำระ';
 const sanitizeName = (s) => String(s || '').trim();
 const sanitizeTaxId = (s) => {
   const t = String(s || '').trim();
-  return t.length ? t : null; // ให้เป็น NULL ถ้าไม่ได้ส่งมา
+  return t.length ? t : null;
 };
 
 // Socket emit helpers
@@ -28,9 +28,7 @@ const emitSafe = (req, event, payload) => {
     const io = req.app.get('io');
     if (!io) return;
     io.emit(event, payload);
-  } catch (e) {
-    // เงียบ ๆ ถ้าไม่มี io
-  }
+  } catch {}
 };
 const emitUserRoom = (req, username, event, payload) => {
   try {
@@ -38,18 +36,31 @@ const emitUserRoom = (req, username, event, payload) => {
     const io = req.app.get('io');
     if (!io) return;
     io.to(`user:${username}`).emit(event, payload);
-  } catch { }
+  } catch {}
 };
 
-// ดึง Assignment แบบ join พร้อมข้อมูลบริษัท/หมวด
+// ดึง Assignment แบบ join พร้อมข้อมูลบริษัท/หมวด + waiting_minutes
 async function getAssignmentJoined(id) {
   const [rows] = await db
     .promise()
     .query(
       `
-      SELECT a.*,
-             c.company_name, c.tax_id,
-             wc.code AS category_code
+      SELECT 
+        a.*,
+        c.company_name, c.tax_id,
+        wc.code AS category_code,
+        CASE 
+          WHEN a.status='ready_for_review' THEN TIMESTAMPDIFF(
+            MINUTE,
+            COALESCE(a.ready_for_review_at,
+                     a.submitted_for_review_at,
+                     a.status_changed_at,
+                     a.updated_at,
+                     a.created_at),
+            NOW()
+          )
+          ELSE NULL
+        END AS waiting_minutes
       FROM ts_assignments a
       JOIN v_companies c ON c.company_id = a.company_id
       LEFT JOIN ts_work_categories wc ON wc.id = a.category_id
@@ -65,12 +76,6 @@ router.use(authenticateToken);
 
 /* ────────────────────────────────────────────────────────────
  * Companies (+ Tags)
- *   - POST /companies
- *   - GET  /companies?q=
- *   - GET  /companies/:company_id/tags
- *   - POST /companies/:company_id/tags
- *   - DELETE /companies/:company_id/tags/:tag
- *   - DELETE /companies/:company_id
  * ──────────────────────────────────────────────────────────── */
 
 // POST /api/assign/companies  { company_name, tax_id? }  (manager/admin)
@@ -89,7 +94,6 @@ router.post('/companies', requireManager, async (req, res) => {
       return res.status(400).json({ error: 'tax_id too long (max 64)' });
     }
 
-    // ป้องกันซ้ำ: ชื่อ + เลขผู้เสียภาษี
     const [dups] = await db
       .promise()
       .query(
@@ -126,7 +130,6 @@ router.post('/companies', requireManager, async (req, res) => {
     const company = rows[0];
     res.status(201).json(company);
 
-    // 🔔 Realtime
     emitSafe(req, 'company:created', company);
   } catch (err) {
     console.error('POST /assign/companies error:', err);
@@ -186,8 +189,6 @@ router.post('/companies/:company_id/tags', requireManager, async (req, res) => {
         [company_id, tag]
       );
     res.json({ ok: true });
-
-    // 🔔 Realtime
     emitSafe(req, 'company:tag-added', { company_id, tag });
   } catch (err) {
     console.error('POST /assign/company/tags error:', err);
@@ -210,8 +211,6 @@ router.delete(
           tag,
         ]);
       res.json({ ok: true });
-
-      // 🔔 Realtime
       emitSafe(req, 'company:tag-removed', { company_id, tag });
     } catch (err) {
       console.error('DELETE /assign/company/tags error:', err);
@@ -230,7 +229,6 @@ router.delete('/companies/:company_id', requireManager, async (req, res) => {
     conn = await db.promise().getConnection();
     await conn.beginTransaction();
 
-    // ล็อกเรคคอร์ดบริษัทไว้ก่อน (ถ้าไม่มี → 404)
     const [existRows] = await conn.query(
       `SELECT id FROM financialsubmission2024 WHERE id=? FOR UPDATE`,
       [company_id]
@@ -240,7 +238,6 @@ router.delete('/companies/:company_id', requireManager, async (req, res) => {
       return res.status(404).json({ error: 'Company not found' });
     }
 
-    // ตรวจการอ้างอิงจาก assignments
     const [[ref]] = await conn.query(
       `SELECT COUNT(*) AS cnt FROM ts_assignments WHERE company_id=?`,
       [company_id]
@@ -253,23 +250,19 @@ router.delete('/companies/:company_id', requireManager, async (req, res) => {
       });
     }
 
-    // ลบแท็กก่อน (ถ้ามี)
     await conn.query(`DELETE FROM ts_company_tags WHERE company_id=?`, [
       company_id,
     ]);
 
-    // ลบบริษัท
     await conn.query(`DELETE FROM financialsubmission2024 WHERE id=?`, [
       company_id,
     ]);
 
     await conn.commit();
     res.json({ ok: true, company_id });
-
-    // 🔔 Realtime
     emitSafe(req, 'company:deleted', { company_id });
   } catch (err) {
-    if (conn) try { await conn.rollback(); } catch { }
+    if (conn) try { await conn.rollback(); } catch {}
     console.error('DELETE /assign/companies/:company_id error:', err);
     res.status(500).json({ error: 'Failed to delete company' });
   } finally {
@@ -316,8 +309,6 @@ router.post('/categories', requireManager, async (req, res) => {
       .query(`SELECT * FROM ts_work_categories WHERE id=?`, [r.insertId]);
     const row = rows[0];
     res.status(201).json(row);
-
-    // 🔔 Realtime
     emitSafe(req, 'category:created', row);
   } catch (err) {
     console.error('POST /assign/categories error:', err);
@@ -353,8 +344,6 @@ router.patch('/categories/:id', requireManager, async (req, res) => {
       .query(`SELECT * FROM ts_work_categories WHERE id=?`, [id]);
     const row = rows[0];
     res.json(row);
-
-    // 🔔 Realtime
     emitSafe(req, 'category:updated', row);
   } catch (err) {
     console.error('PATCH /assign/categories error:', err);
@@ -399,8 +388,6 @@ router.post('/categories/:id/members', requireManager, async (req, res) => {
         [username, id, role === 'lead' ? 'lead' : 'member']
       );
     res.json({ ok: true });
-
-    // 🔔 Realtime
     emitSafe(req, 'category:members-updated', { category_id: id });
   } catch (err) {
     console.error('POST /assign/category/members error:', err);
@@ -423,8 +410,6 @@ router.delete(
           [id, username]
         );
       res.json({ ok: true });
-
-      // 🔔 Realtime
       emitSafe(req, 'category:members-updated', { category_id: id });
     } catch (err) {
       console.error('DELETE /assign/category/members error:', err);
@@ -461,13 +446,12 @@ router.get('/assignments/:id', async (req, res) => {
   }
 });
 
-// GET /api/assign/assignments?company_id=&category_id=&status=&assignee|assignee_username=&q=&tag=&date_from=&date_to=
+// GET /api/assign/assignments?... (รองรับ waiting_minutes จาก SQL)
 router.get('/assignments', async (req, res) => {
   const company_id = req.query.company_id ? Number(req.query.company_id) : null;
   const category_id = req.query.category_id ? Number(req.query.category_id) : null;
   const status = req.query.status ? String(req.query.status) : null;
 
-  // รองรับได้ทั้งสองชื่อ
   const requestedAssignee =
     (req.query.assignee_username ? String(req.query.assignee_username) : null) ||
     (req.query.assignee ? String(req.query.assignee) : null);
@@ -483,9 +467,22 @@ router.get('/assignments', async (req, res) => {
 
   try {
     let sql = `
-      SELECT a.*,
-             c.company_name, c.tax_id,
-             wc.code AS category_code
+      SELECT
+        a.*,
+        c.company_name, c.tax_id,
+        wc.code AS category_code,
+        CASE 
+          WHEN a.status='ready_for_review' THEN TIMESTAMPDIFF(
+            MINUTE,
+            COALESCE(a.ready_for_review_at,
+                     a.submitted_for_review_at,
+                     a.status_changed_at,
+                     a.updated_at,
+                     a.created_at),
+            NOW()
+          )
+          ELSE NULL
+        END AS waiting_minutes
       FROM ts_assignments a
       JOIN v_companies c ON c.company_id = a.company_id
       LEFT JOIN ts_work_categories wc ON wc.id = a.category_id
@@ -493,7 +490,6 @@ router.get('/assignments', async (req, res) => {
     const where = [];
     const params = [];
 
-    // จำกัดสิทธิ์การมองเห็น: ผู้ใช้ทั่วไปถูกบังคับให้เห็นเฉพาะของตัวเอง
     if (!privileged) {
       where.push(`a.assignee_username = ?`);
       params.push(me);
@@ -509,7 +505,6 @@ router.get('/assignments', async (req, res) => {
     if (df) { where.push(`(a.due_date IS NULL OR a.due_date >= ?)`); params.push(df); }
     if (dt) { where.push(`(a.due_date IS NULL OR a.due_date <= ?)`); params.push(dt); }
 
-    // filter by company tag, if provided
     if (tag) {
       sql += ` JOIN ts_company_tags ct ON ct.company_id = a.company_id `;
       where.push(`ct.tag = ?`);
@@ -521,7 +516,7 @@ router.get('/assignments', async (req, res) => {
       ORDER BY
         FIELD(a.status,'open','in_progress','blocked','ready_for_review','done','cancelled'),
         a.priority DESC,
-        a.due_date IS NULL,   -- NULLS LAST
+        a.due_date IS NULL,
         a.due_date ASC,
         a.updated_at DESC
       LIMIT 500
@@ -546,23 +541,27 @@ router.post('/assignments', requireManager, async (req, res) => {
 
   try {
     const created_by = req.user.username;
+
+    // กำหนดค่าเวลาตั้งต้นสำหรับกรณีสร้างแล้วสถานะไม่ใช่ open
+    const setReady =
+      String(status) === 'ready_for_review'
+        ? ', submitted_for_review_at=NOW(), ready_for_review_at=NOW()'
+        : '';
     const [r] = await db
       .promise()
       .query(
         `INSERT INTO ts_assignments
          (company_id, title, description, category_id, priority, status,
-          assignee_username, reviewer_username, due_date, created_by)
-         VALUES (?,?,?,?,?,?,?,?,?,?)`,
+          assignee_username, reviewer_username, due_date, created_by, status_changed_at${setReady ? ', submitted_for_review_at, ready_for_review_at' : ''})
+         VALUES (?,?,?,?,?,?,?,?,?,?,NOW()${setReady ? ', NOW(), NOW()' : ''})`,
         [
           company_id, title, description, category_id, priority, status,
           assignee_username, reviewer_username, due_date, created_by,
         ]
       );
 
-    // ดึง row รวมข้อมูลบริษัท/หมวด เพื่อส่งกลับ + emit
     const joined = await getAssignmentJoined(r.insertId);
     if (!joined) {
-      // fallback เผื่อ view/joins มีปัญหา
       const [rows] = await db
         .promise()
         .query(`SELECT * FROM ts_assignments WHERE id=?`, [r.insertId]);
@@ -573,8 +572,6 @@ router.post('/assignments', requireManager, async (req, res) => {
     }
 
     res.status(201).json(joined);
-
-    // 🔔 Realtime
     emitSafe(req, 'assign:created', joined);
     emitUserRoom(req, joined.assignee_username, 'assign:mine', { action: 'created', row: joined });
   } catch (err) {
@@ -587,7 +584,7 @@ router.post('/assignments', requireManager, async (req, res) => {
 
 // อนุญาต transition (workflow)
 const ALLOWED = {
-  open: ['in_progress', 'blocked', 'cancelled', 'ready_for_review'], // เปิดทางให้ข้ามไปส่งตรวจได้
+  open: ['in_progress', 'blocked', 'cancelled', 'ready_for_review'],
   in_progress: ['blocked', 'ready_for_review', 'cancelled'],
   blocked: ['in_progress', 'cancelled', 'ready_for_review'],
   ready_for_review: ['done', 'in_progress', 'blocked', 'cancelled'],
@@ -596,7 +593,6 @@ const ALLOWED = {
 };
 
 // PATCH /api/assign/assignments/:id
-// PATCH /api/assign/assignments/:id
 router.patch('/assignments/:id', requireManager, async (req, res) => {
   const id = Number(req.params.id);
   const allowed = [
@@ -604,14 +600,12 @@ router.patch('/assignments/:id', requireManager, async (req, res) => {
     'assignee_username', 'reviewer_username', 'due_date', 'company_id'
   ];
 
-  // optional: ให้ FE ส่ง updated_at ล่าสุดมาด้วยเพื่อกันชน
   const ifMatch = req.body.updated_at || req.body.if_match_updated_at || null;
 
   const conn = await db.promise().getConnection();
   try {
     await conn.beginTransaction();
 
-    // อ่านของเดิมก่อนเพื่อตรวจ transition/เปรียบเทียบ
     const [curRows] = await conn.query(`SELECT * FROM ts_assignments WHERE id=? FOR UPDATE`, [id]);
     if (!curRows.length) {
       await conn.rollback();
@@ -620,7 +614,6 @@ router.patch('/assignments/:id', requireManager, async (req, res) => {
     const cur = curRows[0];
     const oldStatus = cur.status;
 
-    // เตรียมชุดอัปเดต
     const set = [];
     const params = [];
     for (const k of allowed) {
@@ -630,7 +623,6 @@ router.patch('/assignments/:id', requireManager, async (req, res) => {
       }
     }
 
-    // ถ้ามีการเปลี่ยนสถานะ → ตรวจ workflow
     if (req.body.status !== undefined) {
       const from = cur.status;
       const to = String(req.body.status);
@@ -639,13 +631,23 @@ router.patch('/assignments/:id', requireManager, async (req, res) => {
         return res.status(400).json({ error: `Invalid status transition: ${from} → ${to}` });
       }
 
-      // "ready_for_review" ต้องมี reviewer
+      // Reviewer ต้องพร้อมก่อนส่งตรวจ
       if (to === 'ready_for_review' && !cur.reviewer_username && !req.body.reviewer_username) {
         await conn.rollback();
         return res.status(400).json({ error: 'Reviewer is required before submitting for review' });
       }
 
-      // "done" อนุญาตเฉพาะ reviewer หรือ manager/admin และบันทึก reviewed_by/at
+      // บันทึก timestamp การเปลี่ยนสถานะทุกครั้ง
+      if (from !== to) {
+        set.push(`status_changed_at=NOW()`);
+      }
+
+      // เข้าสถานะ ready_for_review → เริ่มนับคิวใหม่
+      if (to === 'ready_for_review') {
+        set.push(`ready_for_review_at=NOW()`, `submitted_for_review_at=NOW()`);
+      }
+
+      // done → reviewer เท่านั้น/หรือ manager/admin; เก็บ reviewed_by/at
       if (to === 'done') {
         const who = req.user?.username;
         const role = (req.user?.role || 'user').toLowerCase();
@@ -665,7 +667,6 @@ router.patch('/assignments/:id', requireManager, async (req, res) => {
       return res.status(400).json({ error: 'No fields' });
     }
 
-    // Optimistic locking (ถ้า FE ส่ง updated_at มา)
     const where = ['id=?'];
     const whereParams = [id];
     if (ifMatch) {
@@ -683,7 +684,6 @@ router.patch('/assignments/:id', requireManager, async (req, res) => {
       return res.status(409).json({ error: 'conflict: stale data (updated_at mismatch)' });
     }
 
-    // บันทึกประวัติการเปลี่ยนสถานะ
     const newStatus = req.body.status !== undefined ? String(req.body.status) : oldStatus;
     if (newStatus !== oldStatus) {
       await conn.query(
@@ -695,7 +695,6 @@ router.patch('/assignments/:id', requireManager, async (req, res) => {
 
     await conn.commit();
 
-    // ส่งผลลัพธ์แบบ join
     const joined = await getAssignmentJoined(id);
     if (!joined) {
       const [rows] = await db.promise().query(`SELECT * FROM ts_assignments WHERE id=?`, [id]);
@@ -710,7 +709,7 @@ router.patch('/assignments/:id', requireManager, async (req, res) => {
     emitSafe(req, 'assign:updated', joined);
     emitUserRoom(req, joined.assignee_username, 'assign:mine', { action: 'updated', row: joined });
   } catch (err) {
-    try { await conn.rollback(); } catch { }
+    try { await conn.rollback(); } catch {}
     console.error('PATCH /assign/assignments error:', err);
     res.status(400).json({ error: err?.sqlMessage || err?.message || 'Failed to update assignment' });
   } finally {
@@ -718,19 +717,16 @@ router.patch('/assignments/:id', requireManager, async (req, res) => {
   }
 });
 
-
 // DELETE /api/assign/assignments/:id
 router.delete('/assignments/:id', requireManager, async (req, res) => {
   const id = Number(req.params.id);
   try {
-    // เก็บ assignee เดิมไว้ยิงห้องส่วนตัวได้ (ถ้าต้องการ)
     const [cur] = await db.promise().query(`SELECT assignee_username FROM ts_assignments WHERE id=?`, [id]);
     const assignee = cur?.[0]?.assignee_username || null;
 
     await db.promise().query(`DELETE FROM ts_assignments WHERE id=?`, [id]);
     res.json({ ok: true });
 
-    // 🔔 Realtime
     emitSafe(req, 'assign:deleted', { id });
     emitUserRoom(req, assignee, 'assign:mine', { action: 'deleted', id });
   } catch (err) {
@@ -746,7 +742,6 @@ function requireUser(req, res, next) {
 
 // GET /api/assign/dashboard/summary
 router.get('/dashboard/summary', requireUser, async (req, res) => {
-  // ใน /api/assign/dashboard/summary
   const df = pickDate(req.query.date_from) || '1900-01-01';
   const dt = pickDate(req.query.date_to) || '2999-12-31';
   const RF = `${df} 00:00:00`;
@@ -754,7 +749,6 @@ router.get('/dashboard/summary', requireUser, async (req, res) => {
   const graw = String(req.query.granularity || 'month');
   const G = ['day', 'week', 'month'].includes(graw) ? graw : 'month';
 
-  // 1) totals — รวมชั่วโมงเฉพาะงานที่ "done"
   const [[tot]] = await db.promise().query(
     `SELECT COALESCE(SUM(a.final_time_seconds),0) AS total_seconds
      FROM ts_assignments a
@@ -763,7 +757,6 @@ router.get('/dashboard/summary', requireUser, async (req, res) => {
     [RF, RT]
   );
 
-  // 2) status — นับจำนวนงานที่ปิดแล้วในช่วง (โหมด A จะไม่นับ open/in_progress)
   const [[st]] = await db.promise().query(
     `SELECT
       COUNT(*) AS done_count,
@@ -776,14 +769,13 @@ router.get('/dashboard/summary', requireUser, async (req, res) => {
     [RF, RT]
   );
 
-  // 3) categories — เฉพาะงานที่ปิดแล้วในช่วง
   const [cats] = await db.promise().query(
     `SELECT
       wc.id AS category_id,
       COALESCE(NULLIF(wc.name_th,''), NULLIF(wc.name_en,''), wc.code, CONCAT('Category #', wc.id)) AS category_name,
       COALESCE(SUM(a.final_time_seconds),0) AS total_seconds,
       COUNT(a.id) AS total_tasks,
-      COUNT(a.id) AS done_tasks,          -- ทั้งหมดในชุดนี้คือ done อยู่แล้ว
+      COUNT(a.id) AS done_tasks,
       0            AS in_progress_tasks
      FROM ts_work_categories wc
      LEFT JOIN ts_assignments a
@@ -795,21 +787,20 @@ router.get('/dashboard/summary', requireUser, async (req, res) => {
     [RF, RT]
   );
 
-  // 4) timeseries — group ตาม reviewed_at ของงานที่ปิดแล้ว
   const groupExpr =
     G === 'day' ? `DATE_FORMAT(a.reviewed_at,'%Y-%m-%d')` :
-      G === 'week' ? `DATE_FORMAT(a.reviewed_at,'%x-W%v')` :
-        `DATE_FORMAT(a.reviewed_at,'%Y-%m')`;
+    G === 'week' ? `DATE_FORMAT(a.reviewed_at,'%x-W%v')` :
+                   `DATE_FORMAT(a.reviewed_at,'%Y-%m')`;
 
   const [tsRows] = await db.promise().query(
     `SELECT ${groupExpr} AS bucket,
-          COALESCE(SUM(a.final_time_seconds),0) AS seconds,
-          COUNT(*) AS done_tasks
-     FROM ts_assignments a
-    WHERE a.status='done'
-      AND a.reviewed_at BETWEEN ? AND ?
-    GROUP BY bucket
-    ORDER BY bucket ASC`,
+            COALESCE(SUM(a.final_time_seconds),0) AS seconds,
+            COUNT(*) AS done_tasks
+       FROM ts_assignments a
+      WHERE a.status='done'
+        AND a.reviewed_at BETWEEN ? AND ?
+      GROUP BY bucket
+      ORDER BY bucket ASC`,
     [RF, RT]
   );
 
@@ -817,20 +808,16 @@ router.get('/dashboard/summary', requireUser, async (req, res) => {
     totals: tot,
     status: st,
     categories: cats,
-    overall: { expected_total: st.total, completed_total: st.done_count }, // ทั้งสองเท่ากันในโหมด A
+    overall: { expected_total: st.total, completed_total: st.done_count },
     timeseries: { granularity: G, points: tsRows }
   });
-
 });
-
 
 /* ────────────────────────────────────────────────────────────
  * Suggest helpers
  * ──────────────────────────────────────────────────────────── */
 
-
-
-// แนะนำผู้รับงานจากหมวดหมู่ (ใครอยู่กลุ่มนี้)
+// แนะนำผู้รับงานจากหมวดหมู่
 router.get('/suggest/assignees', async (req, res) => {
   const category_id = Number(req.query.category_id || 0);
   if (!category_id) return res.status(400).json({ error: 'category_id is required' });
@@ -840,7 +827,7 @@ router.get('/suggest/assignees', async (req, res) => {
       .query(
         `SELECT uc.username, uc.role
            FROM ts_user_categories uc
-          WHERE uc.category_id=?
+          WHERE uc.category_id=? 
           ORDER BY uc.role DESC, uc.username ASC`,
         [category_id]
       );
