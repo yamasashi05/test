@@ -57,7 +57,7 @@ const lang = {
         subItems: [
           { icon: <FaRegEdit />, label: "การลงทะเบียน", path: "/registration" },
           { icon: <MdCalendarMonth />, label: "แดชบอร์ดรายเดือน", path: "/dashboardformonth" },
-          { icon: <FaChartPie />, label: "แดชบอร์ดรายปี", path: "/dashboard/2024" },
+          { icon: <FaChartPie />, label: "ปีงบประมาณ", path: "/dashboard/2024" },
         ],
       },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
@@ -101,7 +101,7 @@ const lang = {
         subItems: [
           { icon: <FaRegEdit />, label: "Registration", path: "/registration" },
           { icon: <MdCalendarMonth />, label: "Monthly Dashboard", path: "/dashboardformonth" },
-          { icon: <FaChartPie />, label: "Year Dashboard", path: "/dashboard/2024" },
+          { icon: <FaChartPie />, label: "Finance Year", path: "/dashboard/2024" },
         ],
       },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
