@@ -44,18 +44,18 @@ export default function ReceiptPaper({
     switch (type) {
       case "TAX":
         return {
-          th: "ใบเสร็จ/ใบกำกับภาษี",
+          th: "ใบเสร็จรับเงิน/ใบกำกับภาษี",
           // en: "Receipt/TaxInvoice"
         };
       case "RI":
         return {
-          th: "ใบสำคัญรับ",
+          th: "ใบสำคัญรับเงิน",
           en: "ReceiptInvoice",
         };
       case "RE":
       default:
         return {
-          th: "ใบเสร็จ",
+          th: "ใบเสร็จรับเงิน",
           en: "Receipt",
         };
     }
@@ -132,7 +132,7 @@ export default function ReceiptPaper({
         </div>
         <div className="rdoc-col-right">
           <div className="rdoc-type-row">
-            <span className="rdoc-type-th" style={{ fontSize: "1.8rem" }}>
+            <span className="rdoc-type-th" style={{ fontSize: "1.75rem" }}>
               {typeTh}
             </span>
             <span className="rdoc-type-en">{typeEn}</span>
