@@ -398,7 +398,12 @@ input[type="text"] {
   font-family: 'Prompt', sans-serif;
 }
 
-
+.sidebar {
+  width: 220px;
+  background-color: #343a40;
+  color: #fff;
+  padding: 20px;
+}
 
 .main-content {
   flex-grow: 1;
@@ -430,9 +435,28 @@ input[type="text"] {
   margin-bottom: 24px;
 }
 
+.sidebar .logout-button {
+  background: #dc3545;
+  border: none;
+  color: white;
+  padding: 0.1px 60px;
+  border-radius: 6px;
+  font-weight: bold;
+  font-size: 14px;
+  margin-top: auto;
+  margin-bottom: 30px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
 
-
-
+.sidebar .logout-button:hover {
+  background-color: #a71d2a;
+  transform: scale(1.1);
+}
 
 
 /* ตำแหน่ง container เดิมให้ใช้ร่วมกับ layout */
@@ -451,12 +475,224 @@ input[type="text"] {
   box-sizing: border-box;
 }
 
-.main-content {
-  margin: 0 auto;
+/* ... (rest of your styles remain unchanged or inherit) ... */
+/* Sidebar Expand/Collapse with Overlay and Icon Animation */
+
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100vh;
+  width: 220px;
+  background-color: #141414;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  transition: transform 0.3s ease, width 0.3s ease;
+  z-index: 1050;
+  transform: translateX(0);
+  box-shadow: 2px 0 10px rgba(0, 0, 0, 0.5);
+}
+
+.sidebar.collapsed {
+  transform: translateX(-100%);
+}
+
+.sidebar-toggle {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  z-index: 1100;
+  background: #e50914;
+  border: none;
+  color: white;
+  font-size: 22px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.sidebar-toggle:hover {
+  background: #f40612;
+}
+
+.sidebar .upload-label {
+  background-color: transparent;
+  padding: 12px 20px;
+  border-radius: 6px;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.sidebar .menu-button,
+/* .sidebar .upload-label, */
+.sidebar .menu-group {
+  background: none;
+  border: none;
+  color: white;
+  text-align: left;
+  padding: 12px 20px;
+  font-size: 15px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background 0.2s ease;
+  width: 100%;
+  white-space: nowrap;
+}
+
+.sidebar .menu-button:hover,
+.sidebar .upload-label:hover {
+  background-color: #333;
+}
+
+.sidebar .upload-label input[type="file"] {
+  display: none;
 }
 
 
+.main-content {
+  margin-left: 220px;
+  transition: margin-left 0.3s ease;
+  padding: 24px;
+}
 
+.sidebar.collapsed~.main-content {
+  margin-left: 0;
+}
+
+/* Icon support (FontAwesome or similar) */
+.sidebar i {
+  font-size: 18px;
+}
+
+/* Overlay for smaller screens */
+@media (max-width: 768px) {
+  .sidebar {
+    width: 220px;
+    transform: translateX(-100%);
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  .main-content {
+    margin-left: 0;
+  }
+}
+
+.sidebar-close {
+  background: none;
+  border: none;
+  color: white;
+  font-size: 24px;
+  align-self: flex-end;
+  cursor: pointer;
+  margin-bottom: 16px;
+}
+
+.sidebar .user-info {
+  /* text-align: center; */
+  font-size: 14px;
+  font-weight: 600;
+  color: #eb1616;
+  /* margin-bottom: 12px; */
+  /* margin-top: auto; */
+  opacity: 0.9;
+}
+
+/* === Responsive Enhancements for Sidebar & File Upload === */
+
+/* ... (existing styles above remain unchanged) ... */
+
+/* Adjust sidebar layout for small screens */
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 95vw;
+    height: 100vh;
+    transform: translateX(-100%);
+    padding: 16px;
+    z-index: 1050;
+    overflow-y: auto;
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  .sidebar .menu-button,
+  .sidebar .upload-label,
+  .sidebar .logout-button {
+    font-size: 12px;
+    padding: 12px 16px;
+  }
+
+  .sidebar .user-info {
+    font-size: 16px;
+    margin-bottom: 16px;
+    text-align: center;
+  }
+
+  .sidebar .logout-button {
+    margin-top: 16px;
+    width: 40%;
+    height: 10%;
+  }
+
+  .main-content {
+    margin-left: 0;
+    padding: 16px;
+  }
+
+  .sidebar-toggle {
+    top: 16px;
+    left: 1px;
+    padding: 8px 10px;
+    font-size: 20px;
+  }
+
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+  }
+}
+
+/* Adjust file input label for responsiveness */
+.sidebar .upload-label {
+  background-color: transparent;
+  padding: 12px 20px;
+  border-radius: 6px;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  width: 100%;
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar .upload-label:hover {
+  background-color: #333;
+}
 
 .custom-modal-overlay {
   position: fixed;
@@ -579,123 +815,7 @@ input[type="text"] {
   padding: 20px;
 }
 
-/* ---------- Welcome box & welcome buttons ---------- */
-.welcome-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between; /* left: greeting, right: actions */
-  gap: 12px;
-  padding: 14px 20px;
-  background: linear-gradient(180deg, #ffffff 0%, #f6fbff 100%);
-  border-radius: 12px;
-  box-shadow: 0 6px 18px rgba(22, 61, 91, 0.06);
-  margin-bottom: 20px;
-  flex-wrap: wrap;
-}
-
-/* group for the right-side buttons */
-.welcome-actions {
-  display: inline-flex;
-  gap: 10px;
-  align-items: center;
-}
-
-/* username styling inside welcome box */
-.welcome-box .username {
-  font-weight: 700;
-  color: #083d77;
-  margin-left: 6px;
-}
-
-/* Welcome year buttons (rounded pill style) */
-.welcome-button {
-  appearance: none;
-  border: 0;
-  background: linear-gradient(90deg, #550dfd 0%, #0b5ed7 100%);
-  color: #fff;
-  padding: 8px 14px;
-  border-radius: 999px;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  box-shadow: 0 6px 12px rgba(13, 110, 253, 0.14);
-  transition: transform 160ms ease, box-shadow 200ms ease, opacity 200ms;
-  font-size: 14px;
-}
-
-/* subtle hover state */
-.welcome-button:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 10px 22px rgba(13, 110, 253, 0.18);
-  opacity: 0.98;
-}
-
-/* focus for accessibility */
-.welcome-button:focus {
-  outline: 3px solid rgba(13,110,253,0.16);
-  outline-offset: 2px;
-}
-
-/* ---------- Action toolbar and body-button ---------- */
-.button-toolbar {
-  display: flex;
-  gap: 12px;
-  justify-content: flex-end; /* align toolbar to right */
-  align-items: center;
-  margin: 14px 0 22px;
-  flex-wrap: wrap;
-}
-
-/* Base style for toolbar buttons */
-.body-button {
-  
-  gap: 10px;
-  padding: 8px 14px;
-  border-radius: 10px;
-  border: 0;
-  cursor: pointer;
-  font-weight: 700;
-  font-size: 14px;
-  transition: transform 160ms ease, box-shadow 200ms ease, background 160ms;
-  box-shadow: 0 4px 15px rgba(12, 44, 84, 0.06);
-}
-
-/* Primary (default) */
-.body-button {
-  background: linear-gradient(90deg,#0d0dfdbf 0,#0b5ed7 100%);
-  color: #fff;
-}
-
-/* Upload/Import */
-.body-button.upload-label {
-  background: linear-gradient(90deg,#4e4cc6 0,#191b87 100%);
-  color: #fff;
-}
-
-/* Secondary (light) - optional usage: add class "secondary" */
-.body-button.secondary {
-  background: #ffffff;
-  color: #0b5ed7;
-  box-shadow: 0 4px 12px rgba(11, 94, 215, 0.06);
-  border: 1px solid rgba(11,94,215,0.06);
-}
-
-/* Hover states */
-.body-button:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 14px 30px rgba(12, 44, 84, 0.12);
-}
-
-.body-button.upload-label:hover { transform: translateY(-3px); }
-
-/* make file input (hidden) friendly inside label */
-.body-button.upload-label input[type="file"] { display: none; }
-
-/* small responsive adjustments */
-@media (max-width: 720px) {
-  .welcome-box { padding: 12px; }
-  .welcome-actions { gap: 8px; }
-  .body-button { padding: 8px 12px; font-size: 13px; }
+.menu-button.active {
+  font-weight: bold;
+  background-color: #e0f0ff;
 }

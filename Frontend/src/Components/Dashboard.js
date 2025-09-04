@@ -7,6 +7,7 @@ import CardList from './CardList';
 import EditModal from './EditModal';
 import StatusChart from './StatusChart';
 import MergeModal from './MergeModal';
+import Logout from './Logout';
 import { io } from 'socket.io-client';
 import NotificationToast from './NotificationToast';
 import OcrDropzone from './OCRDropzone';
@@ -14,7 +15,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import LineChat from './LineChat';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
-import Sidebar from './Sidebar';
 
 const MySwal = withReactContent(Swal);
 
@@ -26,6 +26,8 @@ export default function Dashboard() {
     ];
     const username = localStorage.getItem('username');
     const navigate = useNavigate();
+    const [sidebarOpen, setSidebarOpen] = useState(false);
+    const sidebarRef = useRef();
     const [notifications, setNotifications] = useState([]); // สำหรับแสดง popup
     const [notificationLog, setNotificationLog] = useState(() => {
         const saved = localStorage.getItem('notificationLog');
@@ -269,6 +271,17 @@ ${changes.join('\n')}
         return () => socket.disconnect();
     }, []);
 
+
+
+    useEffect(() => {
+        const handleClickOutside = (e) => {
+            if (sidebarRef.current && !sidebarRef.current.contains(e.target)) {
+                setSidebarOpen(false);
+            }
+        };
+        if (sidebarOpen) document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [sidebarOpen]);
 
     const progressLabels = {
         accountant: 'บันทึกบัญชี', reviewer: 'ผู้สอบทาน', drafter: 'ผู้ Draft',
@@ -638,7 +651,6 @@ ${changes.join('\n')}
 
 
         <div className="dashboard-container">
-            <Sidebar />
 
             <div className="custom-toast-container position-fixed bottom-0 end-0 p-3" style={{ zIndex: 9999 }}>
                 {notifications.map(n => (
@@ -685,20 +697,57 @@ ${changes.join('\n')}
                 </div>
             )}
 
+            {!sidebarOpen && (
+                <button className="sidebar-toggle" onClick={() => setSidebarOpen(true)}>☰</button>
+            )}
+
+            <div className={`sidebar ${sidebarOpen ? 'open' : 'collapsed'}`} ref={sidebarRef}>
+                <button className="sidebar-close" onClick={() => setSidebarOpen(false)}>×</button>
+                <div className="user-info">
+                    👤 {username}
+                </div>
+                <button className="menu-button" onClick={() => { setForm(initialForm()); setEditId(null); setIsModalOpen(true); }}>
+                    <i className="fas fa-plus"></i><span> ➕ เพิ่มข้อมูล</span>
+                </button>
+                <button className="menu-button" onClick={() => navigateWithSwal('2023')}>
+                    📘 ปี 2023
+                </button>
+                <button className="menu-button" onClick={() => navigateWithSwal('2024')}>
+                    📗 ปี 2024
+                </button>
+                <button className="menu-button" onClick={() => navigate('/dashboardformonth')}>
+                    📅 รายเดือน
+                </button>
+                <button className="menu-button" onClick={() => setShowExportModal(true)}>
+                    <i className="fas fa-file-export"></i><span>📤 Export</span>
+                </button>
+
+                <label className="upload-label">
+                    <i className="fas fa-file-upload"></i><span>📥 Import</span>
+                    <input type="file" accept=".xlsx,.xls" onChange={handleImport} hidden />
+                </label>
+
+                <button className="menu-button" onClick={() => navigate('/ocr')}>
+                    <i className="fas fa-search"></i><span>📄 OCR </span>
+                </button>
+                <button className="menu-button" onClick={() => navigate('/comparepage')}>
+                    <i className="fas fa-table"></i><span> 𝄜 เปรียบเทียบ Excel</span>
+                </button>
+                <button className="menu-button position-relative" onClick={() => setShowAllNotifications(!showAllNotifications)}>
+                    🔔 <span style={{ marginLeft: '8px' }}>แจ้งเตือน</span>
+                    {notifications.length > 0 && (
+                        <span className="badge bg-danger position-absolute top-0 start-100 translate-middle">
+                            {notifications.length}
+                        </span>
+                    )}
+                </button>
+                <Logout />
+            </div>
+
+
             <div className="main-content">
                 <div className="welcome-box">
-                    <div>
                     👋 ยินดีต้อนรับคุณ <span className="username">{username}</span>
-                    </div>
-
-                    <div className="welcome-actions">
-                    <button className="welcome-button" onClick={() => navigateWithSwal('2023')}>
-                        📘 ปี 2023
-                    </button>
-                    <button className="welcome-button" onClick={() => navigateWithSwal('2024')}>
-                        📗 ปี 2024
-                    </button>
-                    </div>
                 </div>
                 <StatusChart
                     summary={generateStatusSummary()}
@@ -735,29 +784,9 @@ ${changes.join('\n')}
                 <p style={{ marginTop: '8px', fontWeight: 'bold' }}>
                     🔍 พบทั้งหมด {filteredData.length} รายการ
                 </p>
-                <div className="button-toolbar">
-                    <button className="body-button" onClick={() => { setForm(initialForm()); setEditId(null); setIsModalOpen(true); }}>
-                        <i className="fas fa-plus"></i>
-                        <span>➕เพิ่มข้อมูล</span>
-                    </button>
-                    <label className="body-button upload-label">
-                        <i className="fas fa-file-upload"></i>
-                        <span>📤Import</span>
-                        <input type="file" accept=".xlsx,.xls" onChange={handleImport} hidden />
-                    </label>
-                    
-                    <button className="body-button" onClick={() => setShowExportModal(true)}>
-                        <i className="fas fa-file-export"></i>
-                        <span>📤Export</span>
-                    </button>
 
-                    <button className="body-button" onClick={() => navigate('/comparepage')}>
-                        <i className="fas fa-table"></i>
-                        <span>𝄜 เปรียบเทียบ Excel</span>
-                    </button>
-                    
-                    <MergeModal />
-                </div>
+                <MergeModal />
+                <p></p>
                 <CardList
                     onTogglePayment={togglePaymentStatus} // ✅ ส่งฟังก์ชันมา
                     data={filteredData}
