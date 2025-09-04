@@ -166,7 +166,7 @@ export default function SendPanel({
 
   // ===== Local states =====
   const [message, setMessage] = useState("");
-  const [avoidNotify, setAvoidNotify] = useState(true);
+  const [avoidNotify, setAvoidNotify] = useState(false);
   const [attachTimestamp, setAttachTimestamp] = useState(false);
 
   // ==== Flex states (NEW) ====
