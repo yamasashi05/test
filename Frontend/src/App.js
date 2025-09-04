@@ -20,8 +20,7 @@ import ComparePage from './Components/ComparePage';
 import AdminUserPage from './Components/AdminUserPage';
 import OcrCreditTransactionsPage from './Components/OcrCreditTransactionsPage';
 import AdminChat from './Components/AdminChat';
-import OCRUploader from './Components/OCRUploader';
-import HistoryBank from './Components/HistoryBank';
+import KBankOCRUploader from './Components/KBankOCRUploader';
 import DashboardForMonth from './Components/DashboardForMonth';
 import UploadPreviewExcel from './Components/UploadPreviewExcel';
 import VerifyEmailPage from './Components/VerifyEmailPage'; // หรือที่คุณเก็บไว้
@@ -32,19 +31,11 @@ import NotFound from './Components/NotFound';
 
 // Sme Components
 import Dashboardsme from './Sme/Dashboardsme';
-import ChartOfAccounts from './Sme/ChartOfAccounts';
-import ChartOfAccountSub from './Sme/ChartOfAccountSub';
-import CRUDSMECompany from './Sme/CRUDSMECompany';
-import CustomerCRUD from './Sme/CustomerCRUD';
 import LogViewer from './Sme/LogViewer'; // Assuming you have a LogViewer component  
 import CompanyDashboard from './Sme/CompanyDashboard'; // Assuming you have a CompanyDashboard component
 import TeamUsers from './Sme/TeamUsers'; // Assuming you have a TeamUsers component
 import NavDashboard from './Dev/TabNavigation '; // Assuming you have a NavbarWithSidebar component
 import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDashboard component
-
-//Registration
-import Registration from './registration/Registration'
-
 // Sales Pages
 import QuotationPage from './pages/sales/QuotationPage';
 import InvoicePage from './pages/sales/InvoicePage';
@@ -94,10 +85,6 @@ function App() {
         <Route path="/dashboard/:year" element={token ? (role === 'admin' ? <Dashboard /> : <Employee />) : <Navigate to="/login" />} />
         <Route path="/dashboardformonth" element={token ? <DashboardForMonth /> : <Navigate to="/login" />} />
         <Route path="/dashboardsme" element={token ? <Dashboardsme /> : <Navigate to="/login" />} />
-        <Route path="/ChartOfAccounts" element={token ? <ChartOfAccounts /> : <Navigate to="/login" />} />
-        <Route path="/ChartOfAccountSub" element={token ? <ChartOfAccountSub /> : <Navigate to="/login" />} />
-        <Route path="/CRUDSMECompany" element={token ? <CRUDSMECompany /> : <Navigate to="/login" />} />
-        <Route path="/CustomerCRUD" element={token ? <CustomerCRUD /> : <Navigate to="/login" />} />
         <Route path="/:companyId/sme-dashboard" element={<CompanyDashboard />} />
         <Route path="/team-management" element={token ? <TeamUsers /> : <Navigate to="/login" />} />
         <Route path="/adminpage" element={token ? <AdminUserPage /> : <Navigate to="/login" />} />
@@ -107,7 +94,6 @@ function App() {
         <Route path="/teams/dashboardt" element={<TeamDashboard />} />
         <Route path="/my-timesheet" element={token ? <MyTimesheetPage /> : <Navigate to="/login" />} />
         <Route path="/timesheet-dashboard" element={token ? <TimesheetDashboard /> : <Navigate to="/login" />} />
-        <Route path="/registration" element={token ? <Registration /> : <Navigate to="/login" />} />
         {/* OCR & Compare */}
         <Route path="/ocr" element={token ? <OCRDropzone /> : <Navigate to="/login" />} />
         <Route path="/ocr-results" element={token ? <OCRResults /> : <Navigate to="/login" />} />
@@ -116,9 +102,7 @@ function App() {
         <Route path="/comparepage" element={token ? <ComparePage /> : <Navigate to="/login" />} />
         <Route path="/credit" element={token ? <OcrCreditTransactionsPage /> : <Navigate to="/login" />} />
         <Route path="/reconcile" element={token ? <UploadPreviewExcel /> : <Navigate to="/login" />} />
-        <Route path="/bankstatement" element={token ? <OCRUploader /> : <Navigate to="/login" />} />
-        <Route path="/history/:bankType" element={token ? <HistoryBank /> : <Navigate to="/login" />} />
-
+        <Route path="/bankstatement" element={token ? <KBankOCRUploader /> : <Navigate to="/login" />} />
 
         {/* Sales Pages */}
         <Route path="/:companyId/sales/quotations" element={token ? <QuotationPage /> : <Navigate to="/login" />} />
@@ -133,8 +117,6 @@ function App() {
 
         {/* {LineGroup} */}
         <Route path="/linegroup" element={token ? <LineGroup /> : <Navigate to="/login" />} />
-
-
         {/*
         <Route path="/:id/sales/invoices" element={token ? <InvoicePage /> : <Navigate to="/login" />} />
         <Route path="/:id/sales/receipts" element={token ? <ReceiptPage /> : <Navigate to="/login" />} />

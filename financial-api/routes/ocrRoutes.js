@@ -361,7 +361,61 @@ router.post('/upload', upload.array('files'), async (req, res) => {
         });
 
         fs.unlinkSync(file.path);
+      }else if (documentType === 'bbl_bank_statement') {
+        form.append('return_image', 'false');
+        form.append('return_ocr', 'false');
+
+        response = await axios.post('https://api.iapp.co.th/ocr/v3/creditcard-statement/file', form, {
+          headers: {
+            ...form.getHeaders(),
+            apikey: process.env.IAPP_API_KEY
+          }
+        });
+
+        const processed = response.data?.processed;
+        const jsonraw = response.data;
+
+        if (!processed || typeof processed !== 'object') {
+          results.push({ filename: file.originalname, error: 'Missing processed data' });
+          fs.unlinkSync(file.path);
+          return;
+        }
+
+        const [mainResult] = await db.promise().query(
+          `INSERT INTO ocr_bbl_bank_statements (
+      account_number, statement_start_date, statement_end_date, transaction_date, particulars, 
+      cheque_number, withdrawal, deposit, balance, via, remarks, jsonraw
+    ) VALUES (?, STR_TO_DATE(?, '%d/%m/%Y'), STR_TO_DATE(?, '%d/%m/%Y'), STR_TO_DATE(?, '%d/%m/%Y'), 
+     ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            file.originalname,
+            processed.accountNumber,
+            processed.statementStartDate,
+            processed.statementEndDate,
+            processed.transactionDate,
+            processed.particulars,
+            processed.chequeNumber,
+            processed.withdrawal,
+            processed.deposit,
+            processed.balance,
+            processed.via,
+            processed.remarks,
+            JSON.stringify(jsonraw)
+          ]
+        );
+
+        const creditDocId = mainResult.insertId;
+
+        results.push({
+          filename: file.originalname,
+          status: 'inserted',
+          result: processed
+        });
+
+        fs.unlinkSync(file.path);
       }
+
+
 
     }
     console.log('🧾 OCR Results:', results);

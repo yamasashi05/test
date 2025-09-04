@@ -49,7 +49,7 @@ services:
       - backend
 
   userfrontend:
-    build: ./FrontendCustomer
+    build: ./FrontendCustumer
     ports:
       - "3002:80"
 

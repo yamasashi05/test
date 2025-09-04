@@ -67,7 +67,14 @@ function NavbarWithSidebar() {
     return (
         <>
             <Navbar bg="light" expand="lg" className="shadow-sm">
-                 <Navbar.Brand>ระบบจัดการ</Navbar.Brand>
+            
+                {/* This button toggles the sidebar's visibility */}
+                <Button variant="light" className="me-2" onClick={() => setSidebarShow(true)}>
+                    
+                </Button>
+
+                <Navbar.Brand>ระบบจัดการ</Navbar.Brand>
+                
                 {/* Company Dropdown Selector */}
                 <Dropdown className="ms-3">
                     <Dropdown.Toggle variant="light" id="company-dropdown">
@@ -94,7 +101,8 @@ function NavbarWithSidebar() {
 
             </Navbar>
 
-            <Sidebar show={sidebarShow} onHide={() => setSidebarShow(false)} user={user} loadingUser={loadingUser} />
+            {/* The Sidebar component itself, controlled by the Navbar's button */}
+            <Sidebar show={sidebarShow} onHide={() => setSidebarShow(false)} />
         </>
     );
 
