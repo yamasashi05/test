@@ -54,23 +54,41 @@ function localPathFromName(name) {
 }
 
 const MAX_BYTES = 20 * 1024 * 1024; // 20MB/ไฟล์
+
+// รองรับสกุลไฟล์ยอดนิยม (รวม xlsx/docx/pptx/csv ฯลฯ)
 const ALLOWED_MIME = new Set([
-  'image/jpeg','image/png','image/gif','image/webp',
-  'audio/m4a','audio/mp3','audio/mpeg','audio/wav',
-  'video/mp4','application/pdf','application/octet-stream' // กันกรณี LINE ส่ง octet-stream
+  'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic',
+  'audio/m4a', 'audio/mp3', 'audio/mpeg', 'audio/wav', 'audio/aac',
+  'video/mp4', 'video/quicktime',
+  'application/pdf', 'application/octet-stream',
+  // Office / ตาราง
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', // .xlsx
+  'application/vnd.ms-excel',                                           // .xls
+  'text/csv',                                                           // .csv
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation', // .pptx
+  'application/zip'
 ]);
 
-function extFromMime(mime='') {
+function extFromMime(mime = '') {
   const m = mime.toLowerCase();
   if (m.includes('jpeg') || m.includes('jpg')) return '.jpg';
   if (m.includes('png')) return '.png';
   if (m.includes('gif')) return '.gif';
   if (m.includes('webp')) return '.webp';
-  if (m.includes('m4a')) return '.m4a';
-  if (m.includes('mp3') || m.includes('mpeg')) return '.mp3';
+  if (m.includes('heic')) return '.heic';
+  if (m.includes('m4a') || m.includes('aac')) return '.m4a';
+  if ((m.includes('mp3') || m.includes('mpeg')) && m.includes('audio')) return '.mp3';
   if (m.includes('wav')) return '.wav';
   if (m.includes('mp4')) return '.mp4';
+  if (m.includes('quicktime')) return '.mov';
   if (m.includes('pdf')) return '.pdf';
+  if (m.includes('spreadsheetml.sheet')) return '.xlsx';
+  if (m.includes('ms-excel')) return '.xls';
+  if (m === 'text/csv') return '.csv';
+  if (m.includes('wordprocessingml.document')) return '.docx';
+  if (m.includes('presentationml.presentation')) return '.pptx';
+  if (m === 'application/zip' || m.includes('zip')) return '.zip';
   return '.bin';
 }
 
@@ -82,9 +100,9 @@ async function saveBufferToUploads(buf, mimeGuess = 'application/octet-stream') 
   const full = localPathFromName(name);
   await fs.promises.writeFile(full, buf);
   const kind = mimeGuess.startsWith('image/') ? 'image'
-             : mimeGuess.startsWith('audio/') ? 'audio'
-             : mimeGuess.startsWith('video/') ? 'video'
-             : 'file';
+    : mimeGuess.startsWith('audio/') ? 'audio'
+      : mimeGuess.startsWith('video/') ? 'video'
+        : 'file';
   return { file: full, url: publicUrlFromName(name), name, kind, size: buf.length, mime: mimeGuess, ext };
 }
 
@@ -105,7 +123,7 @@ async function lineAPI(endpoint, init = {}, attempt = 1) {
     ...init,
     headers: {
       'Authorization': `Bearer ${LINE_TOKEN}`,
-      ...(init.method && init.method.toUpperCase() !== 'GET' ? {'Content-Type': 'application/json; charset=utf-8'} : {}),
+      ...(init.method && init.method.toUpperCase() !== 'GET' ? { 'Content-Type': 'application/json; charset=utf-8' } : {}),
       ...(init.headers || {}),
     },
   });
@@ -150,10 +168,11 @@ function emitNewMessage(req, payload) {
     if (!io) return;
     // ถ้าต้องการ room-based: io.to(`peer:${payload.user_id}`).emit('new_message', payload);
     io.emit('new_message', payload);
-  } catch {}
+  } catch { }
 }
 
 /* ---------------- Build LINE messages ---------------- */
+// ตัดข้อความว่างทิ้ง (อย่าพุช {type:'text', text:''} เพราะ LINE จะ 400)
 function buildMessages({ text, images = [], flex = null }) {
   const messages = [];
   if (text && text.trim()) messages.push({ type: 'text', text: text.trim() });
@@ -170,8 +189,80 @@ function buildMessages({ text, images = [], flex = null }) {
   }
   const chunks = [];
   for (let i = 0; i < messages.length; i += 5) chunks.push(messages.slice(i, i + 5));
-  if (!chunks.length) chunks.push([{ type: 'text', text: '' }]);
   return chunks;
+}
+/* ---------------- Flex helpers (ปุ่มดาวน์โหลดแบบมินิมอล) ---------------- */
+
+// แปลง bytes -> ข้อความอ่านง่าย (โฟกัส MB ตามที่ต้องการ)
+function formatBytesToMB(bytes) {
+  const n = Number(bytes) || 0;
+  // ปัดทศนิยม 2 ตำแหน่ง
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function makeFileBubble({ name, url, kind, size }) {
+  // label ประเภทเอาออก เหลือชื่อไฟล์ + ขนาดไฟล์ เท่านั้น
+  const fileName = String(name || '').slice(0, 120);
+  const sizeLabel = (size != null) ? `ขนาดไฟล์: ${formatBytesToMB(size)}` : ''; // เผื่อกรณีไม่มี size
+
+  return {
+    type: 'bubble',
+    body: {
+      type: 'box',
+      layout: 'vertical',
+      spacing: 'sm',
+      paddingAll: '16px',
+      contents: [
+        {
+          type: 'text',
+          text: fileName,
+          weight: 'bold',
+          size: 'sm',
+          wrap: true,
+          color: '#111111'
+        },
+        ...(sizeLabel
+          ? [{
+            type: 'text',
+            text: sizeLabel,
+            size: 'xs',
+            color: '#8E8E93'
+          }]
+          : [])
+      ]
+    },
+    footer: {
+      type: 'box',
+      layout: 'vertical',
+      spacing: 'sm',
+      paddingAll: '12px',
+      contents: [
+        {
+          type: 'button',
+          style: 'primary',
+          height: 'sm',
+          action: { type: 'uri', label: 'ดาวน์โหลด', uri: url }
+        }
+      ]
+    }
+  };
+}
+
+function makeFileCarousels(files) {
+  // ✅ ส่งต่อ size (bytes) มาด้วยเพื่อโชว์ MB
+  const bubbles = files.map(f =>
+    makeFileBubble({
+      name: f.originalName || f.name,
+      url: f.url,
+      kind: f.kind,
+      size: f.size // <--- สำคัญ
+    })
+  );
+  const carousels = [];
+  for (let i = 0; i < bubbles.length; i += 10) {
+    carousels.push({ type: 'carousel', contents: bubbles.slice(i, i + 10) });
+  }
+  return carousels;
 }
 
 /* ---------------- Token guard ---------------- */
@@ -217,7 +308,7 @@ router.get('/profile', async (req, res) => {
   try {
     const { type, id } = req.query;
     if (!id) return res.status(400).json({ ok: false, error: 'id required' });
-    const t = (type && ['user','group','room'].includes(type)) ? type : inferType(String(id));
+    const t = (type && ['user', 'group', 'room'].includes(type)) ? type : inferType(String(id));
     let endpoint = null;
     if (t === 'user') endpoint = `/v2/bot/profile/${id}`;
     else if (t === 'group') endpoint = `/v2/bot/group/${id}/summary`;
@@ -357,22 +448,22 @@ router.get('/search', async (req, res) => {
   try {
     const q = (req.query.q || '').toString().trim();
     const peerId = (req.query.peerId || '').toString().trim();
-    const limit = Math.min(Math.max(parseInt(req.query.limit,10)||200, 1), 1000);
-    if (!q) return res.status(400).json({ ok:false, error:'q required' });
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 200, 1), 1000);
+    if (!q) return res.status(400).json({ ok: false, error: 'q required' });
 
     let sql = `
       SELECT id, peer_id AS peerId, dir, text, created_at_ms AS at, status,
              message_type AS messageType, file_path AS filePath
         FROM line_group_messages
-       WHERE (text LIKE ?)
+       WHERE (text LIKE ? OR file_path LIKE ?)
     `;
-    const params = [`%${q}%`];
+    const params = [`%${q}%`, `%${q}%`];
     if (peerId) { sql += ` AND peer_id = ?`; params.push(peerId); }
     sql += ` ORDER BY created_at_ms DESC LIMIT ?`; params.push(limit);
 
     const [rows] = await query(sql, params);
-    res.json({ ok:true, items: rows });
-  } catch (e) { res.status(500).json({ ok:false, error: e.message }); }
+    res.json({ ok: true, items: rows });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
 /**
@@ -383,7 +474,7 @@ router.post('/reply', async (req, res) => {
   if (!ensureLineToken(res)) return;
   try {
     const { peerId, text = '', attachments = [], flex = null } = req.body || {};
-    if (!peerId) return res.status(400).json({ ok:false, error:'peerId required' });
+    if (!peerId) return res.status(400).json({ ok: false, error: 'peerId required' });
 
     // save files from dataURL
     const saved = [];
@@ -392,21 +483,43 @@ router.post('/reply', async (req, res) => {
       const s = await saveDataUrl(a.dataUrl);
       if (s) saved.push({ ...s, originalName: a.name || s.name });
     }
-    const images = saved.filter(f => f.kind === 'image').map(f => ({ url: f.url, name: f.originalName }));
-    const others = saved.filter(f => f.kind !== 'image');
+    const images = saved
+      .filter(f => f.kind === 'image')
+      .map(f => ({ url: f.url, name: f.originalName, size: f.size }));
+
+    const others = saved
+      .filter(f => f.kind !== 'image')
+      .map(f => ({ url: f.url, name: f.originalName, kind: f.kind, size: f.size }));
+
 
     let finalText = String(text || '');
-    if (others.length) {
-      const links = others.map(f => `${f.kind === 'audio' ? '[เสียง]' : f.kind === 'video' ? '[วิดีโอ]' : '[ไฟล์]'} ${f.originalName} ${f.url}`).join('\n');
+
+    // Flex ปุ่มไฟล์ (ใช้เมื่อ BASE_URL เป็น https)
+    const canUseHttps = /^https:\/\//i.test(BASE_URL);
+    let flexMessages = [];
+    if (others.length && canUseHttps) {
+      const carousels = makeFileCarousels(others);
+      flexMessages = carousels.map(c => ({
+        type: 'flex',
+        altText: `ไฟล์แนบ ${others.length} รายการ`,
+        contents: c,
+      }));
+    } else if (others.length && !canUseHttps) {
+      // fallback เป็นลิงก์ข้อความ ถ้าไม่ใช่ https
+      const links = others.map(f => `[ไฟล์] ${f.originalName} ${f.url}`).join('\n');
       finalText = finalText ? `${finalText}\n${links}` : links;
     }
 
-    // send to LINE
-    const chunks = buildMessages({ text: finalText, images, flex });
+    // --- สร้าง chunks: text+images แล้วต่อด้วย flexMessages ---
+    const chunks = buildMessages({ text: finalText, images });
+    for (const fx of flexMessages) chunks.push([fx]);
+
+    // --- ยิงทุก chunk ---
     let ok = true, status = 200, lastBody = null;
     for (const msgs of chunks) {
+      if (!msgs || msgs.length === 0) continue; // กันเคสว่าง
       const payload = { to: String(peerId), messages: msgs };
-      const r = await lineAPI('/v2/bot/message/push', { method:'POST', body: JSON.stringify(payload) });
+      const r = await lineAPI('/v2/bot/message/push', { method: 'POST', body: JSON.stringify(payload) });
       status = r.status; lastBody = r.body; if (!r.ok) { ok = false; break; }
     }
 
@@ -418,10 +531,10 @@ router.post('/reply', async (req, res) => {
       await query(
         `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
          VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), 'text', NULL)`,
-        [String(peerId), finalText, ok?'sent':`err:${status}`, nowMs, nowMs]
+        [String(peerId), finalText, ok ? 'sent' : `err:${status}`, nowMs, nowMs]
       );
       emitNewMessage(req, {
-        id: `out-${nowMs}-${Math.random().toString(36).slice(2,8)}`,
+        id: `out-${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
         user_id: String(peerId),
         text: finalText,
         file_path: null,
@@ -438,33 +551,33 @@ router.post('/reply', async (req, res) => {
         [
           String(peerId),
           f.kind === 'image' ? `[image] ${f.originalName}` :
-          f.kind === 'audio' ? `[audio] ${f.originalName}` :
-          f.kind === 'video' ? `[video] ${f.originalName}` :
-                               `[file] ${f.originalName}`,
-          ok?'sent':`err:${status}`, nowMs, nowMs, f.kind,
+            f.kind === 'audio' ? `[audio] ${f.originalName}` :
+              f.kind === 'video' ? `[video] ${f.originalName}` :
+                `[file] ${f.originalName}`,
+          ok ? 'sent' : `err:${status}`, nowMs, nowMs, f.kind,
           `/uploads/line/${encodeURIComponent(path.basename(f.file))}`,
         ]
       );
       emitNewMessage(req, {
-        id: `out-file-${nowMs}-${Math.random().toString(36).slice(2,8)}`,
+        id: `out-file-${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
         user_id: String(peerId),
-        text: f.kind === 'image' ? '' : `${f.originalName}`,
+        text: '', // กันบับเบิลข้อความซ้ำกับแถบไฟล์ใน FE
         file_path: `/uploads/line/${encodeURIComponent(path.basename(f.file))}`,
         message_type: f.kind,
         direction: 'out',
         timestamp: new Date(nowMs).toISOString(),
       });
     }
-    // DB log - flex
+    // DB log - flex (ที่มาจาก body.flex โดยตรง)
     if (flex && typeof flex === 'object') {
       const alt = String(flex.altText || 'flex').slice(0, 400);
       await query(
         `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
          VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), 'flex', NULL)`,
-        [String(peerId), `[flex] ${alt}`, ok?'sent':`err:${status}`, nowMs, nowMs]
+        [String(peerId), `[flex] ${alt}`, ok ? 'sent' : `err:${status}`, nowMs, nowMs]
       );
       emitNewMessage(req, {
-        id: `out-flex-${nowMs}-${Math.random().toString(36).slice(2,8)}`,
+        id: `out-flex-${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
         user_id: String(peerId),
         text: `[flex] ${alt}`,
         file_path: null,
@@ -474,9 +587,12 @@ router.post('/reply', async (req, res) => {
       });
     }
 
-    if (!ok) return res.status(status).json({ ok:false, error:`LINE push failed (${status})`, data:lastBody });
-    res.json({ ok:true });
-  } catch (e) { res.status(500).json({ ok:false, error: e.message }); }
+    if (!ok) return res.status(status).json({ ok: false, error: `LINE push failed (${status})`, data: lastBody });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('reply error:', e);
+    res.status(500).json({ ok: false, error: e.message });
+  }
 });
 
 /**
@@ -488,30 +604,43 @@ router.post('/push', async (req, res) => {
   try {
     const { groupIds = [], messageText = '', notificationDisabled = false, attachments = [], flex = null } = req.body || {};
     const ids = Array.isArray(groupIds) ? groupIds.filter(Boolean) : [];
-    if (!ids.length) return res.status(400).json({ ok:false, error:'groupIds required' });
+    if (!ids.length) return res.status(400).json({ ok: false, error: 'groupIds required' });
 
     const images = [];
     const others = [];
     for (const a of attachments || []) {
       const s = a?.dataUrl ? await saveDataUrl(a.dataUrl) : null;
       if (!s) continue;
-      if (s.kind === 'image') images.push({ url: s.url, name: a.name || s.name, saved:s });
-      else others.push({ url: s.url, name: a.name || s.name, saved:s, kind: s.kind });
+      if (s.kind === 'image') images.push({ url: s.url, name: a.name || s.name, saved: s });
+      else others.push({ url: s.url, name: a.name || s.name, saved: s, kind: s.kind });
     }
 
+    const canUseHttps = /^https:\/\//i.test(BASE_URL);
     const results = [];
     for (const id of ids) {
       let finalText = String(messageText || '');
-      if (others.length) {
+      let flexMessages = [];
+
+      if (others.length && canUseHttps) {
+        const carousels = makeFileCarousels(others.map(o => ({ ...o, originalName: o.name })));
+        flexMessages = carousels.map(c => ({
+          type: 'flex',
+          altText: `ไฟล์แนบ ${others.length} รายการ`,
+          contents: c,
+        }));
+      } else if (others.length && !canUseHttps) {
         const links = others.map(f => `${f.kind === 'audio' ? '[เสียง]' : f.kind === 'video' ? '[วิดีโอ]' : '[ไฟล์]'} ${f.name} ${f.url}`).join('\n');
         finalText = finalText ? `${finalText}\n${links}` : links;
       }
-      const chunks = buildMessages({ text: finalText, images: images.map(i => ({url: i.url})), flex });
-      let allOk = true, lastStatus = 200, lastBody = null;
 
+      const chunks = buildMessages({ text: finalText, images: images.map(i => ({ url: i.url })) });
+      for (const fx of flexMessages) chunks.push([fx]);
+
+      let allOk = true, lastStatus = 200, lastBody = null;
       for (const msgs of chunks) {
+        if (!msgs || msgs.length === 0) continue;
         const payload = { to: String(id), messages: msgs, ...(notificationDisabled ? { notificationDisabled: true } : {}) };
-        const r = await lineAPI('/v2/bot/message/push', { method:'POST', body: JSON.stringify(payload) });
+        const r = await lineAPI('/v2/bot/message/push', { method: 'POST', body: JSON.stringify(payload) });
         lastStatus = r.status; lastBody = r.body; if (!r.ok) { allOk = false; break; }
       }
 
@@ -522,10 +651,10 @@ router.post('/push', async (req, res) => {
         await query(
           `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
            VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), 'text', NULL)`,
-          [String(id), finalText, allOk?'sent':`err:${lastStatus}`, nowMs, nowMs]
+          [String(id), finalText, allOk ? 'sent' : `err:${lastStatus}`, nowMs, nowMs]
         );
         emitNewMessage(req, {
-          id: `out-${nowMs}-${Math.random().toString(36).slice(2,8)}`,
+          id: `out-${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
           user_id: String(id),
           text: finalText,
           file_path: null,
@@ -538,10 +667,10 @@ router.post('/push', async (req, res) => {
         await query(
           `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
            VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), 'image', ?)`,
-          [String(id), `[image] ${name}`, allOk?'sent':`err:${lastStatus}`, nowMs, `/uploads/line/${encodeURIComponent(path.basename(saved.file))}`]
+          [String(id), `[image] ${name}`, allOk ? 'sent' : `err:${lastStatus}`, nowMs, `/uploads/line/${encodeURIComponent(path.basename(saved.file))}`]
         );
         emitNewMessage(req, {
-          id: `out-img-${nowMs}-${Math.random().toString(36).slice(2,8)}`,
+          id: `out-img-${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
           user_id: String(id),
           text: '',
           file_path: `/uploads/line/${encodeURIComponent(path.basename(saved.file))}`,
@@ -555,15 +684,15 @@ router.post('/push', async (req, res) => {
           `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
            VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), ?, ?)`,
           [String(id),
-           f.kind === 'audio' ? `[audio] ${f.name}` :
-           f.kind === 'video' ? `[video] ${f.name}` : `[file] ${f.name}`,
-           allOk?'sent':`err:${lastStatus}`, nowMs, f.kind,
-           `/uploads/line/${encodeURIComponent(path.basename(f.saved.file))}`]
+          f.kind === 'audio' ? `[audio] ${f.name}` :
+            f.kind === 'video' ? `[video] ${f.name}` : `[file] ${f.name}`,
+          allOk ? 'sent' : `err:${lastStatus}`, nowMs, f.kind,
+          `/uploads/line/${encodeURIComponent(path.basename(f.saved.file))}`]
         );
         emitNewMessage(req, {
-          id: `out-file-${nowMs}-${Math.random().toString(36).slice(2,8)}`,
+          id: `out-file-${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
           user_id: String(id),
-          text: f.name,
+          text: '', // กันบับเบิลข้อความซ้ำ
           file_path: `/uploads/line/${encodeURIComponent(path.basename(f.saved.file))}`,
           message_type: f.kind,
           direction: 'out',
@@ -575,10 +704,10 @@ router.post('/push', async (req, res) => {
         await query(
           `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
            VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), 'flex', NULL)`,
-          [String(id), `[flex] ${alt}`, allOk?'sent':`err:${lastStatus}`, nowMs, nowMs]
+          [String(id), `[flex] ${alt}`, allOk ? 'sent' : `err:${lastStatus}`, nowMs, nowMs]
         );
         emitNewMessage(req, {
-          id: `out-flex-${nowMs}-${Math.random().toString(36).slice(2,8)}`,
+          id: `out-flex-${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
           user_id: String(id),
           text: `[flex] ${alt}`,
           file_path: null,
@@ -588,10 +717,13 @@ router.post('/push', async (req, res) => {
         });
       }
 
-      results.push({ id:String(id), ok: allOk, status: lastStatus, body: typeof lastBody==='string'? lastBody: JSON.stringify(lastBody||{}) });
+      results.push({ id: String(id), ok: allOk, status: lastStatus, body: typeof lastBody === 'string' ? lastBody : JSON.stringify(lastBody || {}) });
     }
-    res.json({ ok:true, results });
-  } catch (e) { res.status(500).json({ ok:false, error: e.message }); }
+    res.json({ ok: true, results });
+  } catch (e) {
+    console.error('push error:', e);
+    res.status(500).json({ ok: false, error: e.message });
+  }
 });
 
 /* ====================== LINE WEBHOOK ====================== */
@@ -608,7 +740,7 @@ router.post('/webhook', express.json({
 }), async (req, res) => {
   if (!ensureLineToken(res)) return;
   try {
-    if (!verifySignature(req)) return res.status(401).json({ ok:false, error:'invalid signature' });
+    if (!verifySignature(req)) return res.status(401).json({ ok: false, error: 'invalid signature' });
 
     const events = Array.isArray(req.body?.events) ? req.body.events : [];
     for (const ev of events) {
@@ -618,8 +750,8 @@ router.post('/webhook', express.json({
       const message = ev.message || {};
       const peerId =
         src.groupId ? src.groupId :
-        src.roomId  ? src.roomId  :
-        src.userId  ? src.userId  : null;
+          src.roomId ? src.roomId :
+            src.userId ? src.userId : null;
       if (!peerId) continue;
 
       const t = inferType(peerId);
@@ -632,10 +764,10 @@ router.post('/webhook', express.json({
       if (message.type === 'text') {
         text = message.text || '';
         msgTypeForDB = 'text';
-      } else if (['image','video','audio','file'].includes(message.type)) {
+      } else if (['image', 'video', 'audio', 'file'].includes(message.type)) {
         // ดาวน์โหลดคอนเทนต์
         const contentId = message.id;
-        const r = await lineAPI(`/v2/bot/message/${contentId}/content`, { method:'GET' });
+        const r = await lineAPI(`/v2/bot/message/${contentId}/content`, { method: 'GET' });
         if (!r.ok) {
           // เก็บเป็นข้อความแจ้งเตือนแทน
           text = `[${message.type}] (ดาวน์โหลดไม่สำเร็จ: ${r.status})`;
@@ -649,7 +781,7 @@ router.post('/webhook', express.json({
             if (message.type === 'image') guessed = 'image/jpeg';
             if (message.type === 'video') guessed = 'video/mp4';
             if (message.type === 'audio') guessed = 'audio/m4a';
-            if (message.type === 'file')  guessed = 'application/octet-stream';
+            if (message.type === 'file') guessed = 'application/octet-stream';
           }
           const saved = await saveBufferToUploads(r.raw, guessed);
           if (saved) {
@@ -677,7 +809,7 @@ router.post('/webhook', express.json({
       );
 
       emitNewMessage(req, {
-        id: `in-${nowMs}-${Math.random().toString(36).slice(2,8)}`,
+        id: `in-${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
         user_id: peerId,
         text,
         file_path: filePath,
@@ -687,8 +819,11 @@ router.post('/webhook', express.json({
       });
     }
 
-    res.json({ ok:true });
-  } catch (e) { res.status(500).json({ ok:false, error: e.message }); }
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('webhook error:', e);
+    res.status(500).json({ ok: false, error: e.message });
+  }
 });
 
 module.exports = router;

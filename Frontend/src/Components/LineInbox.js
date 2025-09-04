@@ -135,7 +135,6 @@ export default function InboxPanel({
   }, [bigList, idType, setGroups, setUsers, setAvatarCache, avatarCache, active, unreadOnly, pushToast]);
 
   // ===== filename helpers =====
-  // ดึงชื่อไฟล์จริงจากข้อความ เช่น "[file] invoice.pdf"
   function inferFilenameFromText(messageType, text) {
     const s = String(text || "");
     const re = /^\s*\[(image|audio|video|file)\]\s+(.+?)\s*$/i;
@@ -194,7 +193,6 @@ export default function InboxPanel({
           .sort((a, b) => (a.at || 0) - (b.at || 0));
         setThread(mapped);
 
-        // หากมี highlightId ให้เลื่อนไปยังข้อความนั้น
         setTimeout(() => {
           if (highlightId) {
             const el = document.querySelector(`[data-mid="${highlightId}"]`);
@@ -231,6 +229,7 @@ export default function InboxPanel({
   }, [active, fetchThread, fetchInbox]);
 
   // ===== Realtime via Socket.IO (JWT-aware) =====
+  const MERGE_TOL_MS = 15000; // จับคู่ bubble ภายใน 15s
   useEffect(() => {
     if (!token) {
       pushToast("warning", "ไม่ได้ส่งโทเค็นมาให้ Socket — จะใช้โพลลิ่งแทน", "Realtime");
@@ -258,24 +257,28 @@ export default function InboxPanel({
         const peerId = ev.user_id || ev.group_id || ev.room_id;
         if (!peerId) return;
 
+        const isOutEvent = (ev.direction || ev.dir) === "out";
+        const at = ev.timestamp ? new Date(ev.timestamp).getTime() : Date.now();
+        const lastText =
+          ev.message_type === "image" ? "[รูปภาพ]" :
+          ev.message_type === "audio" ? "[เสียง]" :
+          ev.message_type === "video" ? "[วิดีโอ]" :
+          ev.message_type && ev.message_type !== "text" ? `[${ev.message_type}]` :
+          ev.text || "";
+
+        // --- อัปเดต inbox (ไม่เพิ่ม unread ถ้าเป็น out) ---
         setInbox((prev) => {
           const list = [...prev];
           const idx = list.findIndex((x) => x.peerId === peerId);
-          const lastAt = ev.timestamp ? new Date(ev.timestamp).getTime() : Date.now();
-          const lastText =
-            ev.message_type === "image" ? "[รูปภาพ]" :
-            ev.message_type === "audio" ? "[เสียง]" :
-            ev.message_type === "video" ? "[วิดีโอ]" :
-            ev.message_type && ev.message_type !== "text" ? `[${ev.message_type}]` :
-            ev.text || "";
-
           if (idx >= 0) {
             const cur = list[idx];
             list[idx] = {
               ...cur,
               lastText,
-              lastAt,
-              unread: active === peerId ? 0 : (Number(cur.unread) || 0) + 1,
+              lastAt: at,
+              unread: isOutEvent
+                ? cur.unread // เราส่งเอง ไม่ควรนับ unread
+                : (active === peerId ? 0 : (Number(cur.unread) || 0) + 1),
             };
           } else {
             list.unshift({
@@ -283,31 +286,92 @@ export default function InboxPanel({
               label: bigMap.get(peerId)?.label || "ไม่ระบุ",
               type: idType(peerId),
               lastText,
-              lastAt,
-              unread: active === peerId ? 0 : 1,
+              lastAt: at,
+              unread: isOutEvent ? 0 : (active === peerId ? 0 : 1),
               pictureUrl: avatarCache?.[peerId]?.url || "",
             });
           }
           return list.sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
         });
 
+        // --- อัปเดต thread ---
         if (active && peerId === active) {
-          const at = ev.timestamp ? new Date(ev.timestamp).getTime() : Date.now();
           const atts = [];
           if (ev.file_path) {
             const url = `${API_ROOT}${ev.file_path}`;
             const rawName = String(ev.file_path).split("/").pop() || "";
-            const finalName = rawName; // ใน realtime เดาชื่อไม่ได้ 100% แต่ยังดาวน์โหลดได้
+            const finalName = rawName;
             if (ev.message_type === "image") atts.push({ kind: "image", url, name: rawName, downloadName: finalName });
             else if (ev.message_type === "audio") atts.push({ kind: "audio", url, name: rawName, downloadName: finalName });
             else if (ev.message_type === "video") atts.push({ kind: "video", url, name: rawName, downloadName: finalName });
             else atts.push({ kind: "file", url, name: rawName, downloadName: finalName });
           }
-          setThread((prev) => [
-            ...prev,
-            { id: ev.id || `rt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, dir: ev.direction || "in", text: ev.text || "", at, attachments: atts },
-          ]);
-          api.patch("/linegroup/mark-read", { peerId: active }).catch(() => {});
+
+          if (isOutEvent) {
+            // ===== merge: out message จาก socket กับ bubble sending =====
+            setThread((prev) => {
+              // กันซ้ำตาม id จาก BE
+              if (ev.id && prev.some((m) => m.id === ev.id)) return prev;
+
+              const evText = ev.text || "";
+              // หา bubble ล่าสุดที่เป็นของเรา กำลังส่งอยู่ และข้อความเดียวกัน/เวลาใกล้กัน
+              const idxFromEnd = [...prev].reverse().findIndex(m =>
+                m.dir === "out" &&
+                m.status === "sending" &&
+                (m.text || "") === evText &&
+                Math.abs((m.at || 0) - at) < MERGE_TOL_MS
+              );
+
+              if (idxFromEnd >= 0) {
+                const idx = prev.length - 1 - idxFromEnd;
+                const merged = [...prev];
+                const old = merged[idx];
+                merged[idx] = {
+                  ...old,
+                  id: ev.id || old.id,
+                  status: "sent",
+                  at,
+                  messageType: ev.message_type || old.messageType || "text",
+                  attachments: atts.length ? atts : old.attachments,
+                };
+                return merged;
+              }
+
+              // ไม่เจอบับเบิลที่จับคู่ → เพิ่มใหม่ (แต่กันซ้ำด้วย id แล้วด้านบน)
+              return [
+                ...prev,
+                {
+                  id: ev.id || `rt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                  dir: "out",
+                  text: evText,
+                  at,
+                  messageType: ev.message_type || "text",
+                  attachments: atts,
+                  status: "sent",
+                },
+              ];
+            });
+          } else {
+            // ===== inbound: กันซ้ำด้วย id แล้วค่อย append
+            setThread((prev) => {
+              if (ev.id && prev.some((m) => m.id === ev.id)) return prev;
+              return [
+                ...prev,
+                {
+                  id: ev.id || `rt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                  dir: "in",
+                  text: ev.text || "",
+                  at,
+                  messageType: ev.message_type || "text",
+                  attachments: atts,
+                },
+              ];
+            });
+
+            // mark read เฉพาะเมื่อเป็น inbound
+            api.patch("/linegroup/mark-read", { peerId: active }).catch(() => {});
+          }
+
           setTimeout(scrollToBottom, 0);
         }
       } catch (e) {
@@ -543,7 +607,6 @@ export default function InboxPanel({
   // ===== Files Modal: build list from current thread =====
   const openFilesModal = useCallback(() => {
     if (!active) return;
-    // รวมไฟล์จากทั้ง thread
     const items = [];
     for (const m of thread) {
       if (Array.isArray(m.attachments)) {
@@ -559,7 +622,6 @@ export default function InboxPanel({
         }
       }
     }
-    // ล่าสุดไว้บน
     items.sort((x, y) => (y.at || 0) - (x.at || 0));
     setFiles(items);
     setFilesOpen(true);
@@ -581,6 +643,7 @@ export default function InboxPanel({
   }, [files, filesQ, filesTab]);
 
   // copy text helper
+  // theCopy:
   const copyText = useCallback(async (text) => {
     try {
       await navigator.clipboard.writeText(text || "");
