@@ -18,6 +18,11 @@ dotenv.config();
 const app = express();
 const server = http.createServer(app);
 
+// (optional) trust proxy if behind reverse proxy / load balancer
+if (process.env.TRUST_PROXY) {
+  app.set('trust proxy', Number.isFinite(+process.env.TRUST_PROXY) ? +process.env.TRUST_PROXY : 1);
+}
+
 // -------------------------------
 // Socket.IO (JWT-aware)
 // -------------------------------
@@ -94,11 +99,16 @@ app.use(express.json({
 
 app.use(express.urlencoded({ extended: true }));
 
-// Static uploads/media
+// Static uploads/media (เพิ่ม cache headers ให้ไฟล์รูปโหลดไวขึ้น)
 const uploadsDir = path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
-app.use('/uploads', express.static(uploadsDir)); // legacy path
-app.use('/media',   express.static(uploadsDir)); // ใช้เป็น public base ของไฟล์รูป
+const staticOpts = {
+  maxAge: '30d',
+  immutable: true,
+  fallthrough: true,
+};
+app.use('/uploads', express.static(uploadsDir, staticOpts)); // legacy path
+app.use('/media',   express.static(uploadsDir, staticOpts)); // ใช้เป็น public base ของไฟล์รูป
 
 // -------------------------------
 // Logging (ไว้ต้น ๆ จะได้ log ครบ)
@@ -209,7 +219,11 @@ const linegroupRoutes = require('./routes/linegroup');
 // -------------------------------
 app.use('/api/auth', authRoutes);
 app.use('/api/internship-applicants', internshipApplicants);
-app.use('/api/webhook', lineWebhook); // LINE webhook มักต้องเป็น public
+app.use('/api/webhook', lineWebhook); // LINE webhook เก่า (public)
+
+// ✅ อนุญาต webhook ใหม่ของ linegroup ให้เป็น public เช่นกัน
+// NOTE: เราจะปล่อยผ่าน Gate ด้วยเงื่อนไขด้านล่าง แต่การ mount router ยังทำหลัง Gate ได้
+// ถ้าอยากกันความสับสน สามารถย้ายบรรทัด mount '/api/linegroup' มาก่อน Gate ได้เช่นกัน
 
 // -------------------------------
 // Gate: Protected routes (ตรวจ role หลังจากนี้)
@@ -224,7 +238,8 @@ app.use((req, res, next) => {
     p.startsWith('/api/auth/login') ||
     p.startsWith('/api/auth/register') ||
     p.startsWith('/api/internship-applicants') ||
-    p.startsWith('/api/webhook')
+    p.startsWith('/api/webhook') ||              // เดิม
+    p.startsWith('/api/linegroup/webhook')       // ✅ เพิ่ม webhook ใหม่ให้ข้าม Gate
   ) {
     return next();
   }
@@ -411,7 +426,7 @@ function printBanner({ port, allowOrigins, hasSocket = true }) {
 
   // URLs
   row(`${clr.fg.green}Local${clr.reset}:   http://localhost:${port}`);
-  ips.forEach((ip, i) => row(`${i === 0 ? clr.fg.green+'Network'+clr.reset+':' : '         '} http://${ip}:${port}`));
+  getLocalIPv4().forEach((ip, i) => row(`${i === 0 ? clr.fg.green+'Network'+clr.reset+':' : '         '} http://${ip}:${port}`));
 
   console.log(`┣${'━'.repeat(w - 2)}┫`);
   row(`${clr.fg.gray}PID${clr.reset}: ${process.pid}   ${clr.fg.gray}Workdir${clr.reset}: ${process.cwd()}`);
