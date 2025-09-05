@@ -510,79 +510,79 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
               </tr>
             </thead>
             <tbody>
-  {displayed.length === 0 ? (
-    <tr>
-      <td colSpan={11} className="text-center py-5">
-        <div style={{ display: "inline-block", textAlign: "center", color: "#9aa3ad" }}>
-          <i className="bi bi-clipboard-x" style={{ fontSize: 32, opacity: 0.22, display: "block", marginBottom: 12 }} />
-          <div style={{ fontSize: 18, fontWeight: 500 }}>ไม่พบข้อมูลใบเสร็จรับเงิน</div>
-        </div>
-      </td>
-    </tr>
-  ) : (
-    displayed.map((q) => (
-      <tr key={q.id}>
-        <td>
-          <Form.Check
-            checked={selectedIds.includes(q.id)}
-            onChange={(e) =>
-              setSelectedIds((prev) =>
-                e.target.checked ? [...prev, q.id] : prev.filter((id) => id !== q.id)
-              )
-            }
-          />
-        </td>
-        <td>
-          <Dropdown>
-  <Dropdown.Toggle
-    size="sm"
-    variant={
-      q.status === "approved"
-        ? "success"
-        : q.status === "cancelled"
-        ? "secondary"
-        : "warning"
-    }
-    id={`dropdown-${q.id}`}
-  >
-    {q.status === "approved"
-      ? "✅ Approved"
-      : q.status === "cancelled"
-      ? "🚫 Cancelled"
-      : "↩ Draft"}
-  </Dropdown.Toggle>
+            {displayed.length === 0 ? (
+              <tr>
+                <td colSpan={11} className="text-center py-5">
+                  <div style={{ display: "inline-block", textAlign: "center", color: "#9aa3ad" }}>
+                    <i className="bi bi-clipboard-x" style={{ fontSize: 32, opacity: 0.22, display: "block", marginBottom: 12 }} />
+                    <div style={{ fontSize: 18, fontWeight: 500 }}>ไม่พบข้อมูลใบเสร็จรับเงิน</div>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              displayed.map((q) => (
+                <tr key={q.id}>
+                  <td>
+                    <Form.Check
+                      checked={selectedIds.includes(q.id)}
+                      onChange={(e) =>
+                        setSelectedIds((prev) =>
+                          e.target.checked ? [...prev, q.id] : prev.filter((id) => id !== q.id)
+                        )
+                      }
+                    />
+                  </td>
+                  <td>
+                    <Dropdown>
+            <Dropdown.Toggle
+              size="sm"
+              variant={
+                q.status === "approved"
+                  ? "success"
+                  : q.status === "cancelled"
+                  ? "secondary"
+                  : "warning"
+              }
+              id={`dropdown-${q.id}`}
+            >
+              {q.status === "approved"
+                ? "✅ Approved"
+                : q.status === "cancelled"
+                ? "🚫 Cancelled"
+                : "↩ Draft"}
+            </Dropdown.Toggle>
 
-  <Dropdown.Menu>
-    {q.status !== "approved" && (
-      <Dropdown.Item onClick={() => handleToggleStatus(q.id, "approved")}>
-        ✅ เปลี่ยนเป็น Approved
-      </Dropdown.Item>
-    )}
-    {q.status !== "draft" && (
-      <Dropdown.Item onClick={() => handleToggleStatus(q.id, "draft")}>
-        ↩ เปลี่ยนเป็น Draft
-      </Dropdown.Item>
-    )}
-    {q.status !== "cancelled" && (
-      <Dropdown.Item
-        className="text-danger"
-        onClick={() => handleToggleStatus(q.id, "cancelled")}
-      >
-        🚫 เปลี่ยนเป็น Cancelled
-      </Dropdown.Item>
-    )}
-  </Dropdown.Menu>
-</Dropdown>
+            <Dropdown.Menu>
+              {q.status !== "approved" && (
+                <Dropdown.Item onClick={() => handleToggleStatus(q.id, "approved")}>
+                  ✅ เปลี่ยนเป็น Approved
+                </Dropdown.Item>
+              )}
+              {q.status !== "draft" && (
+                <Dropdown.Item onClick={() => handleToggleStatus(q.id, "draft")}>
+                  ↩ เปลี่ยนเป็น Draft
+                </Dropdown.Item>
+              )}
+              {q.status !== "cancelled" && (
+                <Dropdown.Item
+                  className="text-danger"
+                  onClick={() => handleToggleStatus(q.id, "cancelled")}
+                >
+                  🚫 เปลี่ยนเป็น Cancelled
+                </Dropdown.Item>
+              )}
+            </Dropdown.Menu>
+          </Dropdown>
 
         </td>
         <td>
           {((q.receipt_refs && q.receipt_refs.length) || (q.receipt_ref && q.receipt_ref.length)) ? (
-            <div className="row" >
+            <div className="row gap-1">
               {/* prefer receipt_refs (comma-separated string from API), otherwise fallback to receipt_ref which may also contain commas */}
               {( (q.receipt_refs && q.receipt_refs.split(',')) || (q.receipt_ref && q.receipt_ref.split(',')) ).map((r, idx) => (
                 <span
                   key={`${q.id}-r-${idx}`}
-                  style={{ color: 'blue', textDecoration: 'underline', cursor: 'pointer', fontSize: 16, marginRight: 6 }}
+                  style={{ color: 'blue', textDecoration: 'underline', cursor: 'pointer', fontSize: 16}}
                   onClick={async () => {
                     try {
                       const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`, { headers: { Authorization: `Bearer ${token}` } });
