@@ -125,7 +125,7 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
     setLoading(true);
     try {
       const res = await axios.get(
-        `${process.env.REACT_APP_API_URL}/api/quotations`,
+        `${process.env.REACT_APP_API_URL}/api/invoices`,
         {
           params: { company_id: companyId, team_id: teamId, limit: 100 },
           headers: { Authorization: `Bearer ${token}` },
@@ -147,8 +147,8 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
       ).length;
       const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
       const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
-      const withReceiptRef = uniqueData.filter((q) => q.receipt_ref).length;
-      const withoutReceiptRef = uniqueData.filter((q) => !q.receipt_ref).length;
+  const withReceiptRef = uniqueData.filter((q) => (q.receipt_refs && q.receipt_refs.length) || (q.receipt_ref && q.receipt_ref.length)).length;
+  const withoutReceiptRef = uniqueData.filter((q) => !((q.receipt_refs && q.receipt_refs.length) || (q.receipt_ref && q.receipt_ref.length))).length;
       setQuotationNoCount({
         with: withQuotationNo,
         without: withoutQuotationNo,
@@ -202,7 +202,7 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
           q.customer_name?.toLowerCase().includes(s) ||
           q.quotation_no?.toLowerCase().includes(s) ||
           q.invoice_ref?.toLowerCase().includes(s) ||
-          q.receipt_ref?.toLowerCase().includes(s)
+      (q.receipt_refs ? q.receipt_refs.toLowerCase().includes(s) : q.receipt_ref?.toLowerCase().includes(s))
       );
     }
     if (statusFilter)
@@ -576,23 +576,29 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
 
         </td>
         <td>
-          {q.receipt_ref ? (
-            <span
-              style={{ color: "blue", textDecoration: "underline", cursor: "pointer" }}
-              onClick={async () => {
-                try {
-                  const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`, { headers: { Authorization: `Bearer ${token}` } });
-                  setEditData(res.data);
-                  setMode("re-edit");
-                  setShowSidebar(true);
-                } catch (err) {
-                  console.error(err);
-                  Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดข้อมูลใบเสร็จได้", "error");
-                }
-              }}
-            >
-              {q.receipt_ref}
-            </span>
+          {((q.receipt_refs && q.receipt_refs.length) || (q.receipt_ref && q.receipt_ref.length)) ? (
+            <div className="row" >
+              {/* prefer receipt_refs (comma-separated string from API), otherwise fallback to receipt_ref which may also contain commas */}
+              {( (q.receipt_refs && q.receipt_refs.split(',')) || (q.receipt_ref && q.receipt_ref.split(',')) ).map((r, idx) => (
+                <span
+                  key={`${q.id}-r-${idx}`}
+                  style={{ color: 'blue', textDecoration: 'underline', cursor: 'pointer', fontSize: 16, marginRight: 6 }}
+                  onClick={async () => {
+                    try {
+                      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`, { headers: { Authorization: `Bearer ${token}` } });
+                      setEditData(res.data);
+                      setMode("re-edit");
+                      setShowSidebar(true);
+                    } catch (err) {
+                      console.error(err);
+                      Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดข้อมูลใบเสร็จได้", "error");
+                    }
+                  }}
+                >
+                  {r.trim()}
+                </span>
+              ))}
+            </div>
           ) : (
             <span className="text-secondary"><i className="bi bi-clock"></i> ยังไม่มีใบเสร็จ</span>
           )}
