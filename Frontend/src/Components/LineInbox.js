@@ -70,9 +70,9 @@ export default function InboxPanel({
   const fmt = (t) =>
     t
       ? new Intl.DateTimeFormat("th-TH", {
-          dateStyle: "medium",
-          timeStyle: "short",
-        }).format(new Date(t))
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(new Date(t))
       : "—";
 
   const toastIcon = {
@@ -224,12 +224,20 @@ export default function InboxPanel({
   useEffect(() => {
     if (active) {
       fetchThread(active);
-      api.patch("/linegroup/mark-read", { peerId: active }).then(fetchInbox).catch(() => {});
+      api.patch("/linegroup/mark-read", { peerId: active }).then(fetchInbox).catch(() => { });
     }
   }, [active, fetchThread, fetchInbox]);
 
   // ===== Realtime via Socket.IO (JWT-aware) =====
   const MERGE_TOL_MS = 15000; // จับคู่ bubble ภายใน 15s
+  // helper: รวมไฟล์โดยกันซ้ำตาม kind+url/name
+  const mergeAttachments = React.useCallback((oldArr = [], newArr = []) => {
+    const key = (a) => `${a.kind}:${a.url || a.name}`;
+    const map = new Map();
+    [...oldArr, ...newArr].forEach((a) => map.set(key(a), a));
+    return Array.from(map.values());
+  }, []);
+
   useEffect(() => {
     if (!token) {
       pushToast("warning", "ไม่ได้ส่งโทเค็นมาให้ Socket — จะใช้โพลลิ่งแทน", "Realtime");
@@ -261,10 +269,10 @@ export default function InboxPanel({
         const at = ev.timestamp ? new Date(ev.timestamp).getTime() : Date.now();
         const lastText =
           ev.message_type === "image" ? "[รูปภาพ]" :
-          ev.message_type === "audio" ? "[เสียง]" :
-          ev.message_type === "video" ? "[วิดีโอ]" :
-          ev.message_type && ev.message_type !== "text" ? `[${ev.message_type}]` :
-          ev.text || "";
+            ev.message_type === "audio" ? "[เสียง]" :
+              ev.message_type === "video" ? "[วิดีโอ]" :
+                ev.message_type && ev.message_type !== "text" ? `[${ev.message_type}]` :
+                  ev.text || "";
 
         // --- อัปเดต inbox (ไม่เพิ่ม unread ถ้าเป็น out) ---
         setInbox((prev) => {
@@ -295,91 +303,27 @@ export default function InboxPanel({
         });
 
         // --- อัปเดต thread ---
-        if (active && peerId === active) {
-          const atts = [];
-          if (ev.file_path) {
-            const url = `${API_ROOT}${ev.file_path}`;
-            const rawName = String(ev.file_path).split("/").pop() || "";
-            const finalName = rawName;
-            if (ev.message_type === "image") atts.push({ kind: "image", url, name: rawName, downloadName: finalName });
-            else if (ev.message_type === "audio") atts.push({ kind: "audio", url, name: rawName, downloadName: finalName });
-            else if (ev.message_type === "video") atts.push({ kind: "video", url, name: rawName, downloadName: finalName });
-            else atts.push({ kind: "file", url, name: rawName, downloadName: finalName });
-          }
-
-          if (isOutEvent) {
-            // ===== merge: out message จาก socket กับ bubble sending =====
-            setThread((prev) => {
-              // กันซ้ำตาม id จาก BE
-              if (ev.id && prev.some((m) => m.id === ev.id)) return prev;
-
-              const evText = ev.text || "";
-              // หา bubble ล่าสุดที่เป็นของเรา กำลังส่งอยู่ และข้อความเดียวกัน/เวลาใกล้กัน
-              const idxFromEnd = [...prev].reverse().findIndex(m =>
-                m.dir === "out" &&
-                m.status === "sending" &&
-                (m.text || "") === evText &&
-                Math.abs((m.at || 0) - at) < MERGE_TOL_MS
-              );
-
-              if (idxFromEnd >= 0) {
-                const idx = prev.length - 1 - idxFromEnd;
-                const merged = [...prev];
-                const old = merged[idx];
-                merged[idx] = {
-                  ...old,
-                  id: ev.id || old.id,
-                  status: "sent",
-                  at,
-                  messageType: ev.message_type || old.messageType || "text",
-                  attachments: atts.length ? atts : old.attachments,
-                };
-                return merged;
-              }
-
-              // ไม่เจอบับเบิลที่จับคู่ → เพิ่มใหม่ (แต่กันซ้ำด้วย id แล้วด้านบน)
-              return [
-                ...prev,
-                {
-                  id: ev.id || `rt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-                  dir: "out",
-                  text: evText,
-                  at,
-                  messageType: ev.message_type || "text",
-                  attachments: atts,
-                  status: "sent",
-                },
-              ];
-            });
-          } else {
-            // ===== inbound: กันซ้ำด้วย id แล้วค่อย append
-            setThread((prev) => {
-              if (ev.id && prev.some((m) => m.id === ev.id)) return prev;
-              return [
-                ...prev,
-                {
-                  id: ev.id || `rt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-                  dir: "in",
-                  text: ev.text || "",
-                  at,
-                  messageType: ev.message_type || "text",
-                  attachments: atts,
-                },
-              ];
-            });
-
-            // mark read เฉพาะเมื่อเป็น inbound
-            api.patch("/linegroup/mark-read", { peerId: active }).catch(() => {});
-          }
-
-          setTimeout(scrollToBottom, 0);
+        let atts = [];
+        if (ev.file_path) {
+          const url = `${API_ROOT}${ev.file_path}`;
+          const rawName = String(ev.file_path).split("/").pop() || "";
+          // เดาชื่อจากข้อความ [file] xxx.pdf เฉพาะเคสที่ชื่อเป็น system/bin
+          const guess = inferFilenameFromText(ev.message_type, ev.text);
+          const finalName =
+            (guess && (looksLikeSystemBin(rawName) || rawName.toLowerCase().endsWith(".bin")))
+              ? guess
+              : rawName;
+          if (ev.message_type === "image") atts.push({ kind: "image", url, name: rawName, downloadName: finalName });
+          else if (ev.message_type === "audio") atts.push({ kind: "audio", url, name: rawName, downloadName: finalName });
+          else if (ev.message_type === "video") atts.push({ kind: "video", url, name: rawName, downloadName: finalName });
+          else atts.push({ kind: "file", url, name: rawName, downloadName: finalName });
         }
       } catch (e) {
         console.warn("new_message handler error:", e);
       }
     });
 
-    return () => { try { s.close(); } catch {} };
+    return () => { try { s.close(); } catch { } };
   }, [SOCKET_URL, token, active, API_ROOT, avatarCache, bigMap, idType, scrollToBottom, pushToast]);
 
   // ====== Reply with attachments ======
@@ -389,8 +333,8 @@ export default function InboxPanel({
 
   const kindOf = (type = "") =>
     type.startsWith("image/") ? "image" :
-    type.startsWith("audio/") ? "audio" :
-    type.startsWith("video/") ? "video" : "file";
+      type.startsWith("audio/") ? "audio" :
+        type.startsWith("video/") ? "video" : "file";
 
   const addFiles = useCallback((fileList) => {
     const arr = Array.from(fileList || []);
@@ -886,9 +830,9 @@ export default function InboxPanel({
                             <div className="d-flex align-items-center gap-2 mb-1" style={{ opacity: 0.7 }}>
                               <span className="badge bg-light text-dark">
                                 {m.messageType === "image" ? "รูป" :
-                                 m.messageType === "audio" ? "เสียง" :
-                                 m.messageType === "video" ? "วิดีโอ" :
-                                 m.messageType === "flex" ? "Flex" : "ข้อความ"}
+                                  m.messageType === "audio" ? "เสียง" :
+                                    m.messageType === "video" ? "วิดีโอ" :
+                                      m.messageType === "flex" ? "Flex" : "ข้อความ"}
                               </span>
                               {!!m.text && (
                                 <button
@@ -923,6 +867,7 @@ export default function InboxPanel({
                                         >
                                           <img
                                             src={a.url}
+                                            loading="lazy"
                                             alt={a.downloadName || a.name || "img"}
                                             style={{
                                               width: 160,
@@ -1176,13 +1121,13 @@ export default function InboxPanel({
               <div className="modal-body" style={{ maxHeight: "72vh", overflow: "auto" }}>
                 <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
                   <div className="btn-group btn-group-sm" role="group" aria-label="tabs">
-                    {["all","image","video","audio","file"].map(tab => (
+                    {["all", "image", "video", "audio", "file"].map(tab => (
                       <button
                         key={tab}
-                        className={`btn btn-${filesTab===tab ? "primary" : "outline-secondary"}`}
+                        className={`btn btn-${filesTab === tab ? "primary" : "outline-secondary"}`}
                         onClick={() => setFilesTab(tab)}
                       >
-                        {tab==="all"?"ทั้งหมด":tab==="image"?"รูปภาพ":tab==="video"?"วิดีโอ":tab==="audio"?"เสียง":"เอกสาร"}
+                        {tab === "all" ? "ทั้งหมด" : tab === "image" ? "รูปภาพ" : tab === "video" ? "วิดีโอ" : tab === "audio" ? "เสียง" : "เอกสาร"}
                       </button>
                     ))}
                   </div>
@@ -1214,7 +1159,7 @@ export default function InboxPanel({
                       return (
                         <div key={f.id} className="col-12 col-sm-6 col-md-4 col-lg-3">
                           <div className="card h-100">
-                            <img src={f.url} alt={f.downloadName || f.name} className="card-img-top" style={{ height: 160, objectFit: "cover" }} />
+                            <img src={f.url} loading="lazy" alt={f.downloadName || f.name} className="card-img-top" style={{ height: 160, objectFit: "cover" }} />
                             <div className="card-body p-2 d-flex flex-column">
                               <div className="small text-truncate" title={f.downloadName || f.name}><i className="bi bi-image me-1" />{f.downloadName || f.name}</div>
                               <div className="text-muted small">{fmt(f.at)}</div>

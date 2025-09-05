@@ -243,7 +243,7 @@ export default function ExportNewInvoiceButton({ selectedIds, invoices, items: i
 
   return (
     <button className="btn btn-success w-100" onClick={handleExport}>
-      📄 Export New Invoice
+      📄SME ใบแจ้งหนี้
     </button>
   );
 }
