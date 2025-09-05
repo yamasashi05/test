@@ -81,7 +81,7 @@ function extFromMime(mime = '') {
   if (m.includes('webp')) return '.webp';
   if (m.includes('heic')) return '.heic';
   if (m.includes('m4a') || m.includes('aac')) return '.m4a';
-  if ((m.includes('mp3') || (m.includes('mpeg') && m.includes('audio'))) ) return '.mp3';
+  if ((m.includes('mp3') || (m.includes('mpeg') && m.includes('audio')))) return '.mp3';
   if (m.includes('wav')) return '.wav';
   if (m.includes('mp4')) return '.mp4';
   if (m.includes('quicktime') || m.endsWith('/mov')) return '.mov';
@@ -262,13 +262,25 @@ function ensureLineToken(res) {
 /* ---------------- Webhook signature verify ---------------- */
 function verifySignature(req) {
   try {
-    if (!LINE_SECRET) return true; // ถ้าไม่ตั้ง secret ก็ข้าม (dev)
-    const signature = (req.headers['x-line-signature'] || '').toString();
-    const body = req.rawBody || JSON.stringify(req.body || {});
-    const hash = crypto.createHmac('sha256', LINE_SECRET).update(body).digest('base64');
-    return signature === hash;
-  } catch { return false; }
+    if (!LINE_SECRET) return true; // dev: ข้ามถ้ายังไม่ตั้ง
+    const sigHeader = String(req.headers['x-line-signature'] || '');
+
+    // ต้องเป็น 'raw bytes' เท่านั้น
+    const raw = Buffer.isBuffer(req.rawBody)
+      ? req.rawBody
+      : Buffer.from(req.rawBody || JSON.stringify(req.body || {}), 'utf8');
+
+    const expected = crypto.createHmac('sha256', LINE_SECRET).update(raw).digest('base64');
+
+    // เปรียบเทียบแบบ timing-safe
+    const a = Buffer.from(sigHeader, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
 }
+
 
 /* ========================== ROUTES ========================== */
 
@@ -740,12 +752,12 @@ router.post('/push', async (req, res) => {
  *
  * หมายเหตุ: ต้องแน่ใจว่า app ใช้ bodyParser.raw() เก็บ rawBody เพื่อ verify ลายเซ็น (หรือเก็บเอง)
  */
-router.post('/webhook', express.json({
-  verify: (req, _res, buf) => { req.rawBody = buf.toString(); }
-}), async (req, res) => {
+router.post('/webhook', async (req, res) => {
   if (!ensureLineToken(res)) return;
   try {
-    if (!verifySignature(req)) return res.status(401).json({ ok: false, error: 'invalid signature' });
+    if (!verifySignature(req)) {
+      return res.status(401).json({ ok: false, error: 'invalid signature' });
+    }
 
     const events = Array.isArray(req.body?.events) ? req.body.events : [];
     for (const ev of events) {

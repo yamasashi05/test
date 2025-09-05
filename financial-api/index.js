@@ -220,6 +220,7 @@ const linegroupRoutes = require('./routes/linegroup');
 app.use('/api/auth', authRoutes);
 app.use('/api/internship-applicants', internshipApplicants);
 app.use('/api/webhook', lineWebhook); // LINE webhook เก่า (public)
+// app.use('/api/linegroup', linegroupRoutes);
 
 // ✅ อนุญาต webhook ใหม่ของ linegroup ให้เป็น public เช่นกัน
 // NOTE: เราจะปล่อยผ่าน Gate ด้วยเงื่อนไขด้านล่าง แต่การ mount router ยังทำหลัง Gate ได้
