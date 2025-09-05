@@ -4,6 +4,7 @@ import { Button, Collapse, Form, Spinner } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
+import TutorialOCR from './TutorialOCR';
 
 const API_BASE = process.env.REACT_APP_API_URL;
 
@@ -207,10 +208,26 @@ const BankPanel = ({ title, bankType }) => {
 };
 
 export default function BankStatement() {
+  const [showTooltip, setShowTooltip] = useState(false);
+
+  const toggleTooltip = () => {
+    setShowTooltip((prev) => !prev);
+  };
+
   return (
-    <div className="container py-4">
+    <div className="container py-4 relative">
       <Sidebar />
-      <h2 className="mb-4">📄 Bank Statement</h2>
+      <h2 className="mb-4 cursor-pointer text-2xl font-bold inline-flex items-center">
+        📄 Bank Statement
+        <span
+          className="ml-4 text-blue-500 underline cursor-pointer text-base"
+          style={{ marginLeft: '1rem', textDecoration: 'underline', color: '#3b82f6', fontSize: '1.5rem' }}
+          onClick={toggleTooltip}
+        >
+          tutorial
+        </span>
+      </h2>
+      {showTooltip && <TutorialOCR onClose={() => setShowTooltip(false)} />}
       <BankPanel title="KBank Progress" bankType="kbank" />
       <BankPanel title="BBL Bank Progress" bankType="bbl" />
       <BankPanel title="UOB Bank Progress" bankType="uob" />
