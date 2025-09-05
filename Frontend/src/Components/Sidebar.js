@@ -31,6 +31,7 @@ import {
 } from "react-icons/fa";
 
 import "./Sidebar.css";
+import api from "../api";
 
 const MySwal = withReactContent(Swal);
 
@@ -137,6 +138,7 @@ export default function Sidebar() {
   );
 
   const [openDropdown, setOpenDropdown] = useState(null); // tracks which dropdown is open
+  const [profileOpen, setProfileOpen] = useState(false); // profile panel open state
   const dropdownRef = useRef(null);
 
   const navigate = useNavigate();
@@ -146,6 +148,7 @@ export default function Sidebar() {
     const handleClickOutside = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setOpenDropdown(null);
+  setProfileOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -229,6 +232,71 @@ export default function Sidebar() {
     localStorage.setItem("language", newLang);
     window.dispatchEvent(new CustomEvent("language-changed", { detail: newLang }));
   };
+
+  // Try to read basic user info from localStorage. Fallback to placeholders.
+  const user = useMemo(() => {
+    // Preferred sources:
+    // 1) localStorage.username (set by AuthForm on login)
+    // 2) localStorage.email (if set elsewhere)
+    // 3) decode JWT token payload (localStorage.token) and read email/username
+    try {
+      const lsName = localStorage.getItem("username") || "";
+      const lsEmail = localStorage.getItem("email") || "";
+      const token = localStorage.getItem("token") || "";
+
+      const fromToken = (t) => {
+        try {
+          const parts = t.split('.');
+          if (parts.length < 2) return {};
+          const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+          return payload || {};
+        } catch (e) {
+          return {};
+        }
+      };
+
+      const payload = token ? fromToken(token) : {};
+
+      const name = lsName || payload.username || payload.name || payload.preferred_username || "User";
+      const email = lsEmail || payload.email || "";
+      const avatar = null; // avatar not supplied by current login flow; keep null
+
+      return { name, email, avatar };
+    } catch (e) {
+      return { name: "Test User", email: "", avatar: null };
+    }
+  }, []);
+
+  // Allow email to be updated after fetching from admin users endpoint
+  const [fetchedEmail, setFetchedEmail] = useState("");
+
+  useEffect(() => {
+    const username = user.name;
+    if (!username || user.email) return; // already have email
+
+    let cancelled = false;
+    (async () => {
+      try {
+        // try direct user lookup endpoint (if exists) else fetch /users and match
+        // Prefer /users?username=... if API supports query params
+        let res;
+        try {
+          res = await api.get(`/users`, { params: { username } });
+        } catch (e) {
+          res = await api.get(`/users`);
+        }
+        const list = res.data || [];
+        const found = Array.isArray(list)
+          ? list.find(u => (u.username || u.name) === username)
+          : list;
+        if (!cancelled && found) setFetchedEmail(found.email || "");
+      } catch (err) {
+        // ignore failures; leave email empty
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [user]);
 
   const { navItems, logoutItem } = useMemo(() => {
     const allItems = lang[language].menuItems;
@@ -372,19 +440,7 @@ export default function Sidebar() {
 
         <div className="sidebar-footer">
           <ul className="sidebar-menu">
-            <li>
-              <button
-                type="button"
-                className="menu-item"
-                onClick={toggleLanguage}
-                title={isCollapsed ? lang[language].toggleLanguage : undefined}
-              >
-                <span className="menu-icon">
-                  <BsGlobe />
-                </span>
-                <span className="menu-label">{lang[language].toggleLanguage}</span>
-              </button>
-            </li>
+            {/* Keep dark mode visible; move language/logout into profile panel */}
             <li>
               <button
                 type="button"
@@ -406,19 +462,72 @@ export default function Sidebar() {
                 </span>
               </button>
             </li>
-            {logoutItem && (
-              <li>
+
+            {/* Profile button that opens the combined panel */}
+            <li className="profile-footer-item">
+              <div className="profile-wrapper" style={{ position: "relative" }}>
                 <button
                   type="button"
-                  className="menu-item"
-                  onClick={logoutItem.onClick}
-                  title={isCollapsed ? logoutItem.label : undefined}
+                  className="menu-item profile-toggle"
+                  onClick={() => setProfileOpen((v) => !v)}
+                  title={isCollapsed ? user.name : undefined}
                 >
-                  <span className="menu-icon">{logoutItem.icon}</span>
-                  <span className="menu-label">{logoutItem.label}</span>
+                  <span className="menu-icon" style={{ display: "flex", alignItems: "center" }}>
+                    {user.avatar ? (
+                      <img src={user.avatar} alt="avatar" style={{ width: 28, height: 28, borderRadius: "50%" }} />
+                    ) : (
+                      <div style={{ width: 28, height: 28, borderRadius: "50%", background: "#dee2e6", display: "flex", alignItems: "center", justifyContent: "center", color: "#495057", fontWeight: 600 }}>
+                        {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : "User"}
+                      </div>
+                    )}
+                  </span>
+                  <span className="menu-label">{user.name}</span>
                 </button>
-              </li>
-            )}
+
+                {profileOpen && (
+                  <div
+                    className="profile-panel"
+                    style={{
+                      position: "absolute",
+                      left: "120%",
+                      bottom: 8,
+                      marginLeft: 12,
+                      width: 260,
+                      background: "var(--bs-body-bg, #ffffffff)",
+                      border: "1px solid rgba(0,0,0,0.08)",
+                      boxShadow: "0 6px 18px rgba(0,0,0,0.08)",
+                      borderRadius: 8,
+                      padding: 12,
+                      zIndex: 60,
+                    }}
+                  >
+                    <div style={{ display: "flex", gap: 12, alignItems: "center", paddingBottom: 8, borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
+                      {user.avatar ? (
+                        <img src={user.avatar} alt="avatar" style={{ width: 48, height: 48, borderRadius: "50%" }} />
+                      ) : (
+                        <div style={{ width: 48, height: 48, borderRadius: "50%", background: "#dee2e6", display: "flex", alignItems: "center", justifyContent: "center", color: "#495057", fontWeight: 600 }}>
+                          {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : "User"}
+                        </div>
+                      )}
+                      <div style={{ overflow: "hidden" }}>
+                        <div style={{ fontWeight: 600, whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>{user.name}</div>
+                        <div style={{ fontSize: 12, color: "#6c757d", whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>{user.email || fetchedEmail}</div>
+                      </div>
+                    </div>
+
+                    <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+                      <button type="button" className="btn btn-sm btn-outline-secondary" onClick={toggleLanguage}>
+                        <BsGlobe style={{ marginRight: 8 }} /> {lang[language].toggleLanguage}
+                      </button>
+
+                      <button type="button" className="btn btn-sm btn-secondary" onClick={logoutItem ? logoutItem.onClick : handleLogout}>
+                        <BsBoxArrowRight style={{ marginRight: 8 }} /> {logoutItem ? logoutItem.label : lang[language].logoutButton}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </li>
           </ul>
         </div>
       </nav>
