@@ -9,7 +9,7 @@ export default function UserProfilePage() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [user, setUser] = useState({ username: '', email: '', avatar_url: '' });
+  const [user, setUser] = useState({ id: null, username: '', email: '', avatar_url: '', email_verified: undefined });
   const [form, setForm] = useState({ username: '', current: '', new: '', confirm: '' });
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState('');
@@ -27,8 +27,8 @@ export default function UserProfilePage() {
   }, []);
 
   const STR = useMemo(() => ({
-    en: { title: 'User Profile', username: 'Username', email: 'Email', currentPassword: 'Current Password', newPassword: 'New Password', confirm: 'Confirm Password', save: 'Save Changes', avatar: 'Profile Photo', upload: 'Upload Photo', remove: 'Remove', mismatch: 'Passwords do not match', needCurrent: 'Please enter your current password to set a new one', saved: 'Profile saved', failed: 'Failed to save profile', avatarSaved: 'Photo updated', avatarFailed: 'Failed to upload photo', invalidCurrent: 'Current password is incorrect' },
-    th: { title: 'โปรไฟล์ผู้ใช้', username: 'ชื่อผู้ใช้', email: 'อีเมล', currentPassword: 'รหัสผ่านปัจจุบัน', newPassword: 'รหัสผ่านใหม่', confirm: 'ยืนยันรหัสผ่าน', save: 'บันทึกการเปลี่ยนแปลง', avatar: 'รูปโปรไฟล์', upload: 'อัปโหลดรูป', remove: 'ลบรูป', mismatch: 'รหัสผ่านไม่ตรงกัน', needCurrent: 'กรุณากรอกรหัสผ่านปัจจุบันเพื่อเปลี่ยนรหัสใหม่', saved: 'บันทึกโปรไฟล์แล้ว', failed: 'บันทึกโปรไฟล์ไม่สำเร็จ', avatarSaved: 'อัปโหลดรูปสำเร็จ', avatarFailed: 'อัปโหลดรูปไม่สำเร็จ', invalidCurrent: 'รหัสผ่านปัจจุบันไม่ถูกต้อง' },
+    en: { title: 'User Profile', username: 'Username', email: 'Email', verified: 'Verified', notVerified: 'Not verified', currentPassword: 'Current Password', newPassword: 'New Password', confirm: 'Confirm Password', save: 'Save Changes', avatar: 'Profile Photo', upload: 'Upload Photo', remove: 'Remove', mismatch: 'Passwords do not match', needCurrent: 'Please enter your current password to set a new one', saved: 'Profile saved', failed: 'Failed to save profile', avatarSaved: 'Photo updated', avatarFailed: 'Failed to upload photo', invalidCurrent: 'Current password is incorrect' },
+    th: { title: 'โปรไฟล์ผู้ใช้', username: 'ชื่อผู้ใช้', email: 'อีเมล', verified: 'ยืนยันแล้ว', notVerified: 'ยังไม่ยืนยัน', currentPassword: 'รหัสผ่านปัจจุบัน', newPassword: 'รหัสผ่านใหม่', confirm: 'ยืนยันรหัสผ่าน', save: 'บันทึกการเปลี่ยนแปลง', avatar: 'รูปโปรไฟล์', upload: 'อัปโหลดรูป', remove: 'ลบรูป', mismatch: 'รหัสผ่านไม่ตรงกัน', needCurrent: 'กรุณากรอกรหัสผ่านปัจจุบันเพื่อเปลี่ยนรหัสใหม่', saved: 'บันทึกโปรไฟล์แล้ว', failed: 'บันทึกโปรไฟล์ไม่สำเร็จ', avatarSaved: 'อัปโหลดรูปสำเร็จ', avatarFailed: 'อัปโหลดรูปไม่สำเร็จ', invalidCurrent: 'รหัสผ่านปัจจุบันไม่ถูกต้อง' },
   }), []);
   const L = STR[language] || STR.en;
 
@@ -38,8 +38,21 @@ export default function UserProfilePage() {
       try {
         const res = await axios.get(`${API}/api/me`, { headers });
         const u = res.data || {};
-        setUser({ username: u.username || u.name || '', email: u.email || '', avatar_url: u.avatar_url || '' });
+        setUser({ id: u.id || null, username: u.username || u.name || '', email: u.email || '', avatar_url: u.avatar_url || '', email_verified: !!u.email_verified });
         setForm((f) => ({ ...f, username: u.username || u.name || '' }));
+
+        // Fallback: if email missing, fetch from Admin users endpoint (same as /adminpage)
+        if (!u.email) {
+          try {
+            const list = await axios.get(`${API}/api/users`, { headers });
+            const found = Array.isArray(list.data)
+              ? list.data.find((x) => (u.id ? x.id === u.id : (x.username === (u.username || u.name))))
+              : null;
+            if (found?.email) setUser((prev) => ({ ...prev, email: found.email }));
+          } catch (e) {
+            // ignore fallback failures
+          }
+        }
       } catch (e) {
         // ignore
       } finally {
@@ -121,12 +134,18 @@ export default function UserProfilePage() {
                 <input className="form-control" value={form.username} onChange={(e) => onChange('username', e.target.value)} />
 
                 <div className="mt-2">
-                  <label className="form-label">{L.email}</label>
+                  <label className="form-label d-flex align-items-center gap-2">
+                    <span>{L.email}</span>
+                    {user.email_verified !== undefined && (
+                      <span className={`badge ${user.email_verified ? 'text-bg-success' : 'text-bg-warning'}`}>{user.email_verified ? L.verified : L.notVerified}</span>
+                    )}
+                  </label>
                   <input className="form-control" type="email" value={user.email || ''} onChange={(e) => setUser((u) => ({ ...u, email: e.target.value }))} />
+                  <div className="form-text">{L.emailUsed}</div>
                 </div>
 
                 <div className="mt-3">
-                  <div className="fw-semibold mb-2">{L.newPassword}</div>
+                  <div className="fw-semibold mb-2">Edit Password</div>
                   <div className="mb-2">
                     <label className="form-label">{L.currentPassword}</label>
                     <input type="password" className="form-control" value={form.current} onChange={(e) => onChange('current', e.target.value)} />

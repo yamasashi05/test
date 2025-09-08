@@ -14,7 +14,7 @@ router.get('/', authenticateToken, async (req, res) => {
 
     // 1. ดึง user หลัก (ไม่มี team_id แล้ว)
     const [users] = await db.promise().query(
-      'SELECT id, username, email, role, avatar_url FROM users WHERE id = ?',
+      'SELECT id, username, email, email_verified, role, avatar_url FROM users WHERE id = ?',
       [req.user.id]
     );
     if (users.length === 0) {
