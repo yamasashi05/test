@@ -676,23 +676,6 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
     setFormAssigneeOpt(null);
   };
 
-  // แปลง ISO → DMY (YYYY-MM-DD → DD/MM/YYYY)
-  function isoToDMY(iso) {
-    if (!iso) return "";
-    // รองรับทั้ง YYYY-MM-DD และ YYYY-MM-DDTHH:mm:ss
-    const t = String(iso).split("T")[0];
-    const [y, m, d] = t.split("-");
-    if (!y || !m || !d) return "";
-    return `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${String(y).padStart(4, "0")}`;
-  }
-
-  // แปลง DMY → ISO (DD/MM/YYYY → YYYY-MM-DD)
-  function dmyToISO(dmy) {
-    if (!dmy) return "";
-    const [dd, mm, yyyy] = String(dmy).split("/");
-    if (!dd || !mm || !yyyy) return "";
-    return `${String(yyyy).padStart(4, "0")}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
-  }
 
   // --- แทนที่ fillForEdit เดิม ---
   const fillForEdit = (row) => {
@@ -1973,40 +1956,75 @@ function ReportsPane({ users = [], usersBusy = false }) {
   const [busyDay, setBusyDay] = useState(false);
 
   // weekly/monthly
-  const [df, setDf] = useState(addDays(today(), -30));
-  const [dt, setDt] = useState(today());
+  // const [df, setDf] = useState(addDays(today(), -30));
+  // const [dt, setDt] = useState(today());
   const [username, setUsername] = useState("");
-  const userOptions = useMemo(() => users.map(userToOption), [users]);
   const [usernameOpt, setUsernameOpt] = useState(null);
+  // --- Monthly per user (เหมือน daily แต่รวมรายเดือน) ---
+  const [mUsersYM, setMUsersYM] = useState(dayjs().format("YYYY-MM")); // YYYY-MM
+  const [mUsersBusy, setMUsersBusy] = useState(false);
+  const [mUsersRows, setMUsersRows] = useState([]);
+
+  // breakdown รายวันภายในเดือน (modal ย่อยของการ์ดนี้)
+  const [mShowDaily, setMShowDaily] = useState(false);
+  const [mDailyUser, setMDailyUser] = useState("");
+  const [mDailyBusy, setMDailyBusy] = useState(false);
+  const [mDailyRows, setMDailyRows] = useState([]); // [{ work_date, total_minutes, net_minutes }]
+
+  const ymToRange2 = (ym) => {
+    const base = dayjs(`${ym}-01`);
+    return {
+      df: base.startOf("month").format("YYYY-MM-DD"),
+      dt: base.endOf("month").format("YYYY-MM-DD"),
+    };
+  };
+
+  // โหลดสรุป “ต่อผู้ใช้” ทั้งเดือน
+  const loadMonthlyPerUser = async () => {
+    if (!mUsersYM) return;
+    const { df, dt } = ymToRange2(mUsersYM);
+    try {
+      setMUsersBusy(true);
+      const { data } = await api.get(`${ADMIN_BASE}/summary/range`, {
+        params: { date_from: df, date_to: dt, group: "user", net: 1 },
+      });
+      setMUsersRows(data?.rows || []);
+    } catch (e) {
+      Swal.fire("Oops", e?.response?.data?.error || "โหลดสรุปรายเดือน (ต่อผู้ใช้) ไม่สำเร็จ", "error");
+      setMUsersRows([]);
+    } finally {
+      setMUsersBusy(false);
+    }
+  };
+
+  // เปิด modal รายวันของ user ในเดือนนั้น
+  const openMonthlyDaily = async (username) => {
+    const { df, dt } = ymToRange2(mUsersYM);
+    setMDailyUser(username);
+    setMShowDaily(true);
+    setMDailyRows([]);
+    try {
+      setMDailyBusy(true);
+      const { data } = await api.get(`${ADMIN_BASE}/summary/range`, {
+        params: { date_from: df, date_to: dt, group: "day", username, net: 1 },
+      });
+      setMDailyRows(data?.rows || []);
+    } catch (e) {
+      Swal.fire("Oops", e?.response?.data?.error || "โหลดรายวันของผู้ใช้นี้ไม่สำเร็จ", "error");
+    } finally {
+      setMDailyBusy(false);
+    }
+  };
+  const closeMonthlyDaily = () => {
+    setMShowDaily(false);
+    setMDailyRows([]);
+    setMDailyUser("");
+  };
+
   useEffect(() => {
     setUsername(usernameOpt?.value || "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [usernameOpt]);
-
-  const [weekly, setWeekly] = useState([]);
-  const [monthly, setMonthly] = useState([]);
-  const [busyWM, setBusyWM] = useState(false);
-
-  // range
-  const [group, setGroup] = useState("user"); // user | day | user_day
-  const [wantNet, setWantNet] = useState(false);
-  const [rangeRows, setRangeRows] = useState([]);
-  const [busyRange, setBusyRange] = useState(false);
-
-  // category/company views
-  const [byCategory, setByCategory] = useState([]);
-  const [byCompany, setByCompany] = useState([]);
-  const [busyCatCom, setBusyCatCom] = useState(false);
-
-  // compliance
-  const [thrMin, setThrMin] = useState(360); // missing threshold (min)
-  const [startHour, setStartHour] = useState(8);
-  const [endHour, setEndHour] = useState(18);
-  const [maxSession, setMaxSession] = useState(360);
-  const [missingRows, setMissingRows] = useState([]);
-  const [offRows, setOffRows] = useState([]);
-  const [anom, setAnom] = useState({ overlaps: [], longSessions: [] });
-  const [busyCompliance, setBusyCompliance] = useState(false);
 
   // drill-down entries
   const [showEntries, setShowEntries] = useState(false);
@@ -2016,48 +2034,8 @@ function ReportsPane({ users = [], usersBusy = false }) {
   const [entriesBusy, setEntriesBusy] = useState(false);
 
   // presets (localStorage)
-  const PRESET_KEY = "ts_reports_preset_v1";
-  const savePreset = () => {
-    const payload = { df, dt, username, group, wantNet, thrMin, startHour, endHour, maxSession };
-    localStorage.setItem(PRESET_KEY, JSON.stringify(payload));
-    Swal.fire("✓", "บันทึก Preset ไว้ในเครื่องแล้ว", "success");
-  };
-  const loadPreset = () => {
-    try {
-      const raw = localStorage.getItem(PRESET_KEY);
-      if (!raw) return Swal.fire("Oops", "ยังไม่มี Preset", "info");
-      const p = JSON.parse(raw);
-      setDf(p.df || df);
-      setDt(p.dt || dt);
-      setUsername(p.username || "");
-      setUsernameOpt(p.username ? { value: p.username, label: p.username } : null);
-      setGroup(p.group || "user");
-      setWantNet(!!p.wantNet);
-      setThrMin(Number.isFinite(p.thrMin) ? p.thrMin : 360);
-      setStartHour(Number.isFinite(p.startHour) ? p.startHour : 8);
-      setEndHour(Number.isFinite(p.endHour) ? p.endHour : 18);
-      setMaxSession(Number.isFinite(p.maxSession) ? p.maxSession : 360);
-      Swal.fire("✓", "โหลด Preset แล้ว", "success");
-    } catch {
-      Swal.fire("Oops", "โหลด Preset ไม่สำเร็จ", "error");
-    }
-  };
 
-  // utilities for charts
-  const mapTrend = (rows = []) =>
-    rows.map((r) => ({
-      bucket: validLabel(r.label, r.bucket_key),
-      total: Number(r.total_minutes || 0),
-      net: Number(r.net_minutes || 0),
-    }));
-  const validLabel = (label, key) => {
-    // กันกรณี label 'Week of NaN-NaN-NaN'
-    if (!label || /NaN/.test(label)) {
-      if (key && key.length >= 7) return key; // 'YYYY-MM' หรือ 'YYYY-MM-DD'
-      return "N/A";
-    }
-    return label;
-  };
+ 
 
   const loadDay = async () => {
     try {
@@ -2070,88 +2048,9 @@ function ReportsPane({ users = [], usersBusy = false }) {
       setBusyDay(false);
     }
   };
-  const loadWeekly = async () => {
-    try {
-      setBusyWM(true);
-      const { data } = await api.get(`${ADMIN_BASE}/summary/weekly`, {
-        params: { date_from: df, date_to: dt, username: username || undefined },
-      });
-      setWeekly(data?.rows || []);
-    } catch (e) {
-      Swal.fire("Oops", e?.response?.data?.error || "Load weekly fail", "error");
-    } finally {
-      setBusyWM(false);
-    }
-  };
-  const loadMonthly = async () => {
-    try {
-      setBusyWM(true);
-      const { data } = await api.get(`${ADMIN_BASE}/summary/monthly`, {
-        params: { date_from: df, date_to: dt, username: username || undefined },
-      });
-      setMonthly(data?.rows || []);
-    } catch (e) {
-      Swal.fire("Oops", e?.response?.data?.error || "Load monthly fail", "error");
-    } finally {
-      setBusyWM(false);
-    }
-  };
-  const loadRange = async () => {
-    try {
-      setBusyRange(true);
-      const { data } = await api.get(`${ADMIN_BASE}/summary/range`, {
-        params: {
-          date_from: df,
-          date_to: dt,
-          group,
-          username: username || undefined,
-          net: wantNet ? 1 : 0,
-        },
-      });
-      setRangeRows(data?.rows || []);
-    } catch (e) {
-      Swal.fire("Oops", e?.response?.data?.error || "Load range fail", "error");
-    } finally {
-      setBusyRange(false);
-    }
-  };
 
-  const loadCatCompany = async () => {
-    try {
-      setBusyCatCom(true);
-      const [catRes, comRes] = await Promise.all([
-        api.get(`${ADMIN_BASE}/summary/by-category`, { params: { date_from: df, date_to: dt, username: username || undefined } }),
-        api.get(`${ADMIN_BASE}/summary/by-company`, { params: { date_from: df, date_to: dt, username: username || undefined } }),
-      ]);
-      setByCategory(catRes?.data?.rows || []);
-      setByCompany(comRes?.data?.rows || []);
-    } catch (e) {
-      Swal.fire("Oops", e?.response?.data?.error || "โหลด Category/Company ไม่สำเร็จ", "error");
-    } finally {
-      setBusyCatCom(false);
-    }
-  };
 
-  const loadCompliance = async () => {
-    try {
-      setBusyCompliance(true);
-      const [missing, offh, anomalies] = await Promise.all([
-        api.get(`${ADMIN_BASE}/compliance/missing`, { params: { date_from: df, date_to: dt, threshold: thrMin, username: username || undefined } }),
-        api.get(`${ADMIN_BASE}/compliance/offhours`, { params: { date_from: df, date_to: dt, start: startHour, end: endHour, username: username || undefined } }),
-        api.get(`${ADMIN_BASE}/compliance/anomalies`, { params: { date_from: df, date_to: dt, max_session_min: maxSession } }),
-      ]);
-      setMissingRows(missing?.data?.rows || []);
-      setOffRows(offh?.data?.rows || []);
-      setAnom({
-        overlaps: anomalies?.data?.overlaps || [],
-        longSessions: anomalies?.data?.longSessions || [],
-      });
-    } catch (e) {
-      Swal.fire("Oops", e?.response?.data?.error || "โหลด Compliance ไม่สำเร็จ", "error");
-    } finally {
-      setBusyCompliance(false);
-    }
-  };
+  
 
   const openEntries = async (u, d) => {
     setEntriesUser(u);
@@ -2175,28 +2074,6 @@ function ReportsPane({ users = [], usersBusy = false }) {
     setEntries([]);
   };
 
-  const rangeColCount = (group !== "day" ? 1 : 0) + (group !== "user" ? 1 : 0) + 1 + (wantNet ? 1 : 0);
-
-  // heatmap data from range group=day
-  const [heat, setHeat] = useState([]);
-  const buildHeat = async () => {
-    try {
-      const { data } = await api.get(`${ADMIN_BASE}/summary/range`, {
-        params: { date_from: df, date_to: dt, group: "day", net: 0, username: username || undefined },
-      });
-      const rows = data?.rows || [];
-      const max = Math.max(1, ...rows.map((r) => r.total_minutes || 0));
-      setHeat(
-        rows.map((r) => ({
-          date: r.work_date,
-          val: r.total_minutes,
-          level: Math.ceil(((r.total_minutes || 0) / max) * 5),
-        }))
-      );
-    } catch (e) {
-      setHeat([]);
-    }
-  };
 
   return (
     <>
@@ -2272,523 +2149,145 @@ function ReportsPane({ users = [], usersBusy = false }) {
           </>
         )}
       </Section>
-
       <Section
-        title="สรุปรายสัปดาห์/รายเดือน"
-        accent="#198754"
+        title="สรุปรายเดือน (ต่อผู้ใช้)"
+        accent="#495057"
         right={
-          <div className="d-flex gap-2">
-            <button className="btn btn-sm btn-outline-success" onClick={loadWeekly}>
-              Weekly {busyWM && <SpinnerInline />}
-            </button>
-            <button className="btn btn-sm btn-outline-success" onClick={loadMonthly}>
-              Monthly {busyWM && <SpinnerInline />}
-            </button>
-          </div>
-        }
-      >
-        <div className="row g-2 align-items-end">
-          <div className="col-md-3">
-            <Field label="From">
-              <input type="date" className="form-control" value={df} onChange={(e) => setDf(e.target.value)} />
-            </Field>
-          </div>
-          <div className="col-md-3">
-            <Field label="To">
-              <input type="date" className="form-control" value={dt} onChange={(e) => setDt(e.target.value)} />
-            </Field>
-          </div>
-          <div className="col-md-3">
-            <Field label="username (optional)">
-              <Select
-                options={userOptions}
-                value={usernameOpt}
-                onChange={setUsernameOpt}
-                isClearable
-                isLoading={usersBusy}
-                placeholder="-- ทั้งหมด --"
-                styles={rsStyles}
-              />
-              {usersBusy && <div className="form-text">กำลังโหลดรายชื่อผู้ใช้…</div>}
-            </Field>
-          </div>
-          <div className="col-md-3 d-flex align-items-end gap-2">
-            <button className="btn btn-outline-secondary" onClick={savePreset}>Save Preset</button>
-            <button className="btn btn-outline-secondary" onClick={loadPreset}>Load Preset</button>
-          </div>
-        </div>
-
-        {/* Tables */}
-        {weekly.length > 0 && (
-          <>
-            <h6 className="mt-3">
-              Weekly <Pill variant="success">{weekly.length} rows</Pill>
-            </h6>
-            <div className="table-responsive">
-              <table className="table table-sm">
-                <thead className="table-light">
-                  <tr>
-                    <th>Bucket</th>
-                    <th>Label</th>
-                    <th>Total(min)</th>
-                    <th>Net(min)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {weekly.map((r, i) => (
-                    <tr key={i}>
-                      <td className="fw-semibold">{r.bucket_key}</td>
-                      <td>{validLabel(r.label, r.bucket_key)}</td>
-                      <td>{r.total_minutes}</td>
-                      <td>{r.net_minutes}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Graph: Weekly */}
-            <div className="card border-0 shadow-sm mb-3">
-              <div className="card-body" style={{ height: 280 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={mapTrend(weekly)}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="bucket" />
-                    <YAxis />
-                    <Tooltip />
-                    <Legend />
-                    <Area type="monotone" dataKey="total" name="Total (min)" fillOpacity={0.3} />
-                    <Area type="monotone" dataKey="net" name="Net (min)" fillOpacity={0.3} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </>
-        )}
-        {monthly.length > 0 && (
-          <>
-            <h6 className="mt-3">
-              Monthly <Pill variant="success">{monthly.length} rows</Pill>
-            </h6>
-            <div className="table-responsive">
-              <table className="table table-sm">
-                <thead className="table-light">
-                  <tr>
-                    <th>Month</th>
-                    <th>Label</th>
-                    <th>Total(min)</th>
-                    <th>Net(min)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {monthly.map((r, i) => (
-                    <tr key={i}>
-                      <td className="fw-semibold">{r.bucket_key}</td>
-                      <td>{validLabel(r.label, r.bucket_key)}</td>
-                      <td>{r.total_minutes}</td>
-                      <td>{r.net_minutes}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Graph: Monthly */}
-            <div className="card border-0 shadow-sm mb-3">
-              <div className="card-body" style={{ height: 280 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={mapTrend(monthly)}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="bucket" />
-                    <YAxis />
-                    <Tooltip />
-                    <Legend />
-                    <Line type="monotone" dataKey="total" name="Total (min)" />
-                    <Line type="monotone" dataKey="net" name="Net (min)" />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </>
-        )}
-        {weekly.length === 0 && monthly.length === 0 && (
-          <div className="text-muted">กด Weekly หรือ Monthly เพื่อโหลดข้อมูล</div>
-        )}
-      </Section>
-
-      {/* Category / Company */}
-      <Section
-        title="มุมมองเชิงหมวดงาน / ลูกค้า"
-        accent="#6f42c1"
-        right={
-          <button className="btn btn-sm btn-outline-primary" onClick={loadCatCompany}>
-            โหลด {busyCatCom && <SpinnerInline />}
+          <button className="btn btn-sm btn-dark" onClick={loadMonthlyPerUser}>
+            โหลด {mUsersBusy && <SpinnerInline />}
           </button>
         }
       >
         <div className="row g-2 align-items-end">
           <div className="col-md-3">
-            <Field label="From">
-              <input type="date" className="form-control" value={df} onChange={(e) => setDf(e.target.value)} />
-            </Field>
-          </div>
-          <div className="col-md-3">
-            <Field label="To">
-              <input type="date" className="form-control" value={dt} onChange={(e) => setDt(e.target.value)} />
-            </Field>
-          </div>
-          <div className="col-md-3">
-            <Field label="username (optional)">
-              <Select
-                options={userOptions}
-                value={usernameOpt}
-                onChange={setUsernameOpt}
-                isClearable
-                isLoading={usersBusy}
-                placeholder="-- ทั้งหมด --"
-                styles={rsStyles}
-              />
-            </Field>
-          </div>
-        </div>
-
-        {byCategory.length > 0 && (
-          <div className="card border-0 shadow-sm mt-3">
-            <div className="card-header bg-white border-0"><strong>By Category</strong></div>
-            <div className="card-body" style={{ height: 320 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={byCategory.map(x => ({ name: x.category_name, minutes: x.total_minutes }))}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="name" />
-                  <YAxis />
-                  <Tooltip />
-                  <Bar dataKey="minutes" name="Minutes" />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        )}
-
-        {byCompany.length > 0 && (
-          <div className="card border-0 shadow-sm mt-3">
-            <div className="card-header bg-white border-0"><strong>By Company</strong></div>
-            <div className="card-body" style={{ height: 320 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={byCompany.map(x => ({ name: x.company_name, minutes: x.total_minutes }))}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="name" />
-                  <YAxis />
-                  <Tooltip />
-                  <Bar dataKey="minutes" name="Minutes" />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        )}
-
-        {byCategory.length === 0 && byCompany.length === 0 && (
-          <div className="text-muted">กด “โหลด” เพื่อดู</div>
-        )}
-      </Section>
-
-      {/* Range + Heatmap */}
-      <Section
-        title="สรุปช่วง (ยืดหยุ่น) + Heatmap"
-        accent="#dc3545"
-        right={
-          <div className="d-flex gap-2">
-            <button className="btn btn-sm btn-danger" onClick={loadRange}>
-              Load {busyRange && <SpinnerInline />}
-            </button>
-            <button className="btn btn-sm btn-outline-danger" onClick={buildHeat}>
-              Build Heatmap
-            </button>
-          </div>
-        }
-      >
-        <div className="row g-2 align-items-end">
-          <div className="col-md-2">
-            <Field label="From">
-              <input type="date" className="form-control" value={df} onChange={(e) => setDf(e.target.value)} />
-            </Field>
-          </div>
-          <div className="col-md-2">
-            <Field label="To">
-              <input type="date" className="form-control" value={dt} onChange={(e) => setDt(e.target.value)} />
-            </Field>
-          </div>
-          <div className="col-md-2">
-            <Field label="Group">
-              <select className="form-select" value={group} onChange={(e) => setGroup(e.target.value)}>
-                <option value="user">user</option>
-                <option value="day">day</option>
-                <option value="user_day">user_day</option>
-              </select>
-            </Field>
-          </div>
-          <div className="col-md-3">
-            <Field label="username (optional)">
-              <Select
-                options={userOptions}
-                value={usernameOpt}
-                onChange={setUsernameOpt}
-                isClearable
-                isLoading={usersBusy}
-                placeholder="-- ทั้งหมด --"
-                styles={rsStyles}
-              />
-              {usersBusy && <div className="form-text">กำลังโหลดรายชื่อผู้ใช้…</div>}
-            </Field>
-          </div>
-          <div className="col-md-1">
-            <Field label="Net?">
+            <Field label="เดือน">
               <input
-                type="checkbox"
-                className="form-check-input mt-2"
-                checked={wantNet}
-                onChange={(e) => setWantNet(e.target.checked)}
+                type="month"
+                className="form-control"
+                value={mUsersYM}
+                onChange={(e) => setMUsersYM(e.target.value)}
               />
             </Field>
           </div>
-        </div>
-        <div className="table-responsive mt-3">
-          <table className="table table-sm">
-            <thead className="table-light">
-              <tr>
-                {group !== "day" && <th>username</th>}
-                {group !== "user" && <th>date</th>}
-                <th>Total(min)</th>
-                {wantNet && <th>Net(min)</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {rangeRows.map((r, i) => (
-                <tr key={i}>
-                  {group !== "day" && <td>{r.username || "-"}</td>}
-                  {group !== "user" && (
-                    <td>
-                      {r.work_date || "-"}{" "}
-                      {r.username && r.work_date && (
-                        <button
-                          className="btn btn-sm btn-link p-0 ms-1"
-                          onClick={() => openEntries(r.username, r.work_date)}
-                        >
-                          ดูรายการ
-                        </button>
-                      )}
-                    </td>
-                  )}
-                  <td>{r.total_minutes}</td>
-                  {wantNet && <td>{r.net_minutes}</td>}
-                </tr>
-              ))}
-              {rangeRows.length === 0 && (
-                <tr>
-                  <td colSpan={rangeColCount} className="text-center text-muted py-4">
-                    ยังไม่มีข้อมูล
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+          <div className="col-md-3 d-flex align-items-end">
+            <button className="btn btn-outline-secondary w-100" onClick={loadMonthlyPerUser} disabled={mUsersBusy}>
+              โหลด {mUsersBusy && <SpinnerInline />}
+            </button>
+          </div>
         </div>
 
-        {/* Heatmap */}
-        {heat.length > 0 && (
-          <div className="mt-3">
-            <div className="d-flex align-items-center gap-2 flex-wrap">
-              {heat.map((d) => (
-                <div
-                  key={d.date}
-                  className="rounded"
-                  title={`${d.date}: ${d.val} min`}
-                  onClick={() => username && openEntries(username, d.date)}
-                  style={{
-                    width: 16, height: 16, cursor: username ? "pointer" : "default",
-                    backgroundColor: `rgba(13,110,253,${0.15 + d.level * 0.15})`,
-                    border: "1px solid rgba(0,0,0,.05)"
-                  }}
-                />
-              ))}
-            </div>
-            <div className="small text-muted mt-1">* คลิกแต่ละช่องเพื่อดูรายการ (เมื่อเลือก username ไว้)</div>
+        {/* Summary bar */}
+        {mUsersRows.length > 0 && (
+          <div className="mt-2 text-muted">
+            รวมผู้ใช้: <strong>{mUsersRows.length}</strong>{" "}
+            | รวมเวลา(นาที):{" "}
+            <strong>{mUsersRows.reduce((s, r) => s + (r.total_minutes || 0), 0)}</strong>{" "}
+            | Net รวม(นาที):{" "}
+            <strong>{mUsersRows.reduce((s, r) => s + (r.net_minutes || 0), 0)}</strong>
           </div>
         )}
-      </Section>
 
-      {/* Compliance */}
-      <Section
-        title="Compliance & Data Quality"
-        accent="#0dcaf0"
-        right={
-          <button className="btn btn-sm btn-info text-dark" onClick={loadCompliance}>
-            ตรวจสอบ {busyCompliance && <SpinnerInline />}
-          </button>
-        }
-      >
-        <div className="row g-2 align-items-end">
-          <div className="col-md-2">
-            <Field label="From">
-              <input type="date" className="form-control" value={df} onChange={(e) => setDf(e.target.value)} />
-            </Field>
-          </div>
-          <div className="col-md-2">
-            <Field label="To">
-              <input type="date" className="form-control" value={dt} onChange={(e) => setDt(e.target.value)} />
-            </Field>
-          </div>
-          <div className="col-md-2">
-            <Field label="username (optional)">
-              <Select
-                options={userOptions}
-                value={usernameOpt}
-                onChange={setUsernameOpt}
-                isClearable
-                isLoading={usersBusy}
-                placeholder="-- ทั้งหมด --"
-                styles={rsStyles}
-              />
-            </Field>
-          </div>
-          <div className="col-md-2">
-            <Field label="Missing < (min)">
-              <input type="number" className="form-control" value={thrMin} onChange={(e) => setThrMin(Number(e.target.value) || 0)} />
-            </Field>
-          </div>
-          <div className="col-md-2">
-            <Field label="Off-hours (start)">
-              <input type="number" className="form-control" value={startHour} onChange={(e) => setStartHour(Number(e.target.value) || 0)} />
-            </Field>
-          </div>
-          <div className="col-md-2">
-            <Field label="Off-hours (end)">
-              <input type="number" className="form-control" value={endHour} onChange={(e) => setEndHour(Number(e.target.value) || 0)} />
-            </Field>
-          </div>
-          <div className="col-md-2">
-            <Field label="Max session (min)">
-              <input type="number" className="form-control" value={maxSession} onChange={(e) => setMaxSession(Number(e.target.value) || 0)} />
-            </Field>
-          </div>
-        </div>
-
-        {/* Missing */}
-        <h6 className="mt-3">Missing Timesheet <Pill variant="warning">{missingRows.length}</Pill></h6>
-        <div className="table-responsive">
-          <table className="table table-sm">
+        <div className="table-responsive mt-2">
+          <table className="table table-sm align-middle">
             <thead className="table-light">
               <tr>
                 <th>username</th>
-                <th>date</th>
                 <th>total(min)</th>
                 <th>net(min)</th>
+                <th style={{ width: 130 }} className="text-end">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {missingRows.map((r, i) => (
-                <tr key={i}>
-                  <td>{r.username}</td>
-                  <td>{r.work_date}</td>
-                  <td>{r.total_minutes}</td>
-                  <td>{r.net_minutes}</td>
+              {mUsersRows.map((r, i) => (
+                <tr key={r.username || i}>
+                  <td className="fw-semibold">{r.username || "-"}</td>
+                  <td>{r.total_minutes ?? 0}</td>
+                  <td>{r.net_minutes ?? 0}</td>
+                  <td className="text-end">
+                    <button
+                      className="btn btn-sm btn-outline-secondary"
+                      onClick={() => r.username && openMonthlyDaily(r.username)}
+                      disabled={!r.username}
+                      title="ดูรายวันในเดือนนี้"
+                    >
+                      ดูรายวัน
+                    </button>
+                  </td>
                 </tr>
               ))}
-              {missingRows.length === 0 && (
-                <tr><td colSpan={4} className="text-center text-muted py-3">ไม่พบ</td></tr>
+              {mUsersRows.length === 0 && !mUsersBusy && (
+                <tr>
+                  <td colSpan={4} className="text-center text-muted py-4">ยังไม่มีข้อมูล — กด “โหลด”</td>
+                </tr>
               )}
             </tbody>
           </table>
-        </div>
-
-        {/* Off-hours */}
-        <h6 className="mt-3">Off-hours & Weekend <Pill variant="warning">{offRows.length}</Pill></h6>
-        <div className="table-responsive">
-          <table className="table table-sm">
-            <thead className="table-light">
-              <tr>
-                <th>username</th>
-                <th>date</th>
-                <th>start</th>
-                <th>end</th>
-              </tr>
-            </thead>
-            <tbody>
-              {offRows.map((r, i) => (
-                <tr key={i}>
-                  <td>{r.username}</td>
-                  <td>{r.work_date}</td>
-                  <td>{fmtDateTime(r.start_time)}</td>
-                  <td>{fmtDateTime(r.end_time)}</td>
-                </tr>
-              ))}
-              {offRows.length === 0 && (
-                <tr><td colSpan={4} className="text-center text-muted py-3">ไม่พบ</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Anomalies */}
-        <h6 className="mt-3">
-          Anomalies <Pill variant="danger">{(anom.overlaps?.length || 0) + (anom.longSessions?.length || 0)}</Pill>
-        </h6>
-        <div className="row">
-          <div className="col-md-6">
-            <div className="table-responsive">
-              <table className="table table-sm">
-                <thead className="table-light">
-                  <tr><th colSpan={3}>Overlaps</th></tr>
-                  <tr>
-                    <th>username</th>
-                    <th>date</th>
-                    <th>entry ids</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(anom.overlaps || []).map((r, i) => (
-                    <tr key={i}>
-                      <td>{r.username}</td>
-                      <td>{r.work_date}</td>
-                      <td>{r.prev_entry_id} → {r.entry_id}</td>
-                    </tr>
-                  ))}
-                  {(anom.overlaps || []).length === 0 && (
-                    <tr><td colSpan={3} className="text-center text-muted py-3">ไม่พบ</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <div className="col-md-6">
-            <div className="table-responsive">
-              <table className="table table-sm">
-                <thead className="table-light">
-                  <tr><th colSpan={4}>Long Sessions (&gt; {maxSession} min)</th></tr>
-                  <tr>
-                    <th>username</th>
-                    <th>date</th>
-                    <th>entry id</th>
-                    <th>minutes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(anom.longSessions || []).map((r, i) => (
-                    <tr key={i}>
-                      <td>{r.username}</td>
-                      <td>{r.work_date}</td>
-                      <td>{r.entry_id}</td>
-                      <td>{r.minutes}</td>
-                    </tr>
-                  ))}
-                  {(anom.longSessions || []).length === 0 && (
-                    <tr><td colSpan={4} className="text-center text-muted py-3">ไม่พบ</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
         </div>
       </Section>
+
+      {/* Modal: รายวันของผู้ใช้ในเดือน */}
+      {mShowDaily && (
+        <div className="modal d-block" tabIndex="-1" onClick={closeMonthlyDaily} style={{ backgroundColor: "rgba(0,0,0,0.35)" }}>
+          <div className="modal-dialog modal-lg modal-dialog-centered" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-content" role="dialog" aria-modal="true" aria-labelledby="monthlyDailyTitle">
+              <div className="modal-header">
+                <h5 id="monthlyDailyTitle" className="modal-title">
+                  รายวัน: <span className="badge text-bg-secondary">{mDailyUser}</span>{" "}
+                  <span className="ms-1 badge text-bg-info">{dayjs(`${mUsersYM}-01`).format("MMMM YYYY")}</span>
+                </h5>
+                <button type="button" className="btn-close" onClick={closeMonthlyDaily} aria-label="Close" />
+              </div>
+              <div className="modal-body">
+                {mDailyBusy ? (
+                  <div className="text-center my-4">
+                    <div className="spinner-border" role="status" />
+                  </div>
+                ) : (
+                  <div className="table-responsive">
+                    <table className="table table-sm">
+                      <thead className="table-light">
+                        <tr>
+                          <th>date</th>
+                          <th>total(min)</th>
+                          <th>net(min)</th>
+                          <th style={{ width: 120 }} className="text-end">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {mDailyRows.map((d, j) => (
+                          <tr key={d.work_date || j}>
+                            <td>{d.work_date || "-"}</td>
+                            <td>{d.total_minutes ?? 0}</td>
+                            <td>{d.net_minutes ?? 0}</td>
+                            <td className="text-end">
+                              {/* ใช้ modal เดิมของรายวัน: openEntries(username, date) */}
+                              <button
+                                className="btn btn-sm btn-outline-secondary"
+                                onClick={() => mDailyUser && d.work_date && openEntries(mDailyUser, d.work_date)}
+                              >
+                                ดูรายการ
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                        {mDailyRows.length === 0 && (
+                          <tr>
+                            <td colSpan={4} className="text-center text-muted py-4">ไม่มีข้อมูล</td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+              <div className="modal-footer">
+                <button className="btn btn-secondary" onClick={closeMonthlyDaily}>ปิด</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
 
       {/* Drill-down Modal */}
       {showEntries && (
