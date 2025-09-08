@@ -32,6 +32,7 @@ import {
 } from "react-icons/fa";
 
 import "./Sidebar.css";
+import SettingsSideNav from "../Setting/SettingsSideNav";
 import api from "../api";
 
 const MySwal = withReactContent(Swal);
@@ -133,6 +134,9 @@ export default function Sidebar() {
     JSON.parse(localStorage.getItem("sidebarCollapsed") || "false")
   );
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [settingsNavOpen, setSettingsNavOpen] = useState(() =>
+    JSON.parse(localStorage.getItem("settingsNavOpen") || "false")
+  );
   const [language, setLanguage] = useState(() => localStorage.getItem("language") || "th");
   const [darkMode, setDarkMode] = useState(() =>
     JSON.parse(localStorage.getItem("darkMode") || "false")
@@ -180,6 +184,10 @@ export default function Sidebar() {
   }, [isCollapsed]);
 
   useEffect(() => {
+    localStorage.setItem("settingsNavOpen", JSON.stringify(settingsNavOpen));
+  }, [settingsNavOpen]);
+
+  useEffect(() => {
     if (isCollapsed) {
       document.body.classList.add("sidebar-collapsed");
       document.body.classList.remove("sidebar-expanded");
@@ -191,6 +199,17 @@ export default function Sidebar() {
       document.body.classList.remove("sidebar-expanded", "sidebar-collapsed");
     };
   }, [isCollapsed]);
+
+  // Add/remove a body class while settings side nav is visible so we can push content right
+  useEffect(() => {
+    const isVisible = settingsNavOpen || location.pathname === "/settings";
+    if (isVisible) {
+      document.body.classList.add("settings-nav-open");
+    } else {
+      document.body.classList.remove("settings-nav-open");
+    }
+    return () => document.body.classList.remove("settings-nav-open");
+  }, [settingsNavOpen, location.pathname]);
 
   useEffect(() => {
     if (isMobileOpen) {
@@ -299,19 +318,45 @@ export default function Sidebar() {
     return () => { cancelled = true; };
   }, [user]);
 
-  const { navItems, logoutItem } = useMemo(() => {
-    const allItems = lang[language].menuItems;
-    const logoutLabel = allItems[allItems.length - 1].label;
-    const nav = allItems.filter((item) => item.label !== logoutLabel);
+  const { navItems, logoutItem, settingsItem } = useMemo(() => {
+    const allItems = lang[language].menuItems || [];
+    const logoutLabel = allItems[allItems.length - 1]?.label;
+    const SETTINGS_PATHS = [
+      "/dashboardsme",
+      "/CRUDSMECompany",
+      "/ChartOfAccounts",
+      "/ChartOfAccountSub",
+      "/CustomerCRUD",
+      "/logsviewer",
+      "/adminpage",
+    ];
+
+    const isSettings = (it) =>
+      (it?.isDropdown && Array.isArray(it.subItems) && it.subItems.some((si) => SETTINGS_PATHS.includes(si?.path))) ||
+      it?.label === "Setting";
+
+    const settings = allItems.find(isSettings);
+    const nav = allItems.filter((item) => item.label !== logoutLabel && item !== settings);
     const logout = {
       ...allItems.find((item) => item.label === logoutLabel),
       onClick: handleLogout,
     };
-    return { navItems: nav, logoutItem: logout };
+    return { navItems: nav, logoutItem: logout, settingsItem: settings };
   }, [language, handleLogout]);
 
   const isActive = (path) => path && location.pathname === path;
   const isDropdownActive = (subItems = []) => subItems.some((item) => isActive(item.path));
+
+  // Settings routes (show secondary nav here)
+  const settingsPaths = useMemo(() => [
+    "/dashboardsme",
+    "/CRUDSMECompany",
+    "/ChartOfAccounts",
+    "/ChartOfAccountSub",
+    "/CustomerCRUD",
+    "/logsviewer",
+    "/adminpage",
+  ], []);
 
   const handleNavigate = (path) => {
     if (path) {
@@ -323,6 +368,11 @@ export default function Sidebar() {
 
   return (
     <>
+      {/* Render settings secondary sidebar when toggled or on /settings */}
+      {(settingsNavOpen || location.pathname === "/settings") && (
+        <SettingsSideNav />
+      )}
+
       <button
         type="button"
         className="mobile-sidebar-toggle"
@@ -356,19 +406,35 @@ export default function Sidebar() {
 
         <div className="sidebar-menu-wrapper">
           <ul className="sidebar-menu">
-            {navItems.map((item, idx) =>
-              item.isDropdown ? (
+            {navItems.map((item, idx) => {
+              const isSettingsDropdown = item.isDropdown && Array.isArray(item.subItems) && item.subItems.some((si) => settingsPaths.includes(si.path));
+              if (isSettingsDropdown) {
+                const isActiveSettings = settingsNavOpen || location.pathname === "/settings";
+                return (
+                  <li key={idx}>
+                    <button
+                      type="button"
+                      className={`menu-item ${isActiveSettings ? "active" : ""}`}
+                      onClick={() => { setSettingsNavOpen(true); navigate("/settings"); }}
+                      title={isCollapsed ? item.label : undefined}
+                    >
+                      <span className="menu-icon">{item.icon}</span>
+                      <span className="menu-label">{item.label}</span>
+                    </button>
+                  </li>
+                );
+              }
+              return item.isDropdown ? (
                 <li key={idx} className="dropdown-item">
                   <button
                     type="button"
                     className={`menu-item w-100 ${
                       isDropdownActive(item.subItems) ? "active" : ""
                     }`}
-                    onClick={() =>
-                      setOpenDropdown((prev) =>
-                        prev === item.label ? null : item.label
-                      )
-                    }
+                    onClick={() => {
+                      setSettingsNavOpen(false);
+                      setOpenDropdown((prev) => (prev === item.label ? null : item.label));
+                    }}
                     title={isCollapsed ? item.label : undefined}
                   >
                     <span className="menu-icon">{item.icon}</span>
@@ -427,20 +493,40 @@ export default function Sidebar() {
                   <button
                     type="button"
                     className={`menu-item ${isActive(item.path) ? "active" : ""}`}
-                    onClick={() => handleNavigate(item.path)}
+                    onClick={() => {
+                      setSettingsNavOpen(false);
+                      handleNavigate(item.path);
+                    }}
                     title={isCollapsed ? item.label : undefined}
                   >
                     <span className="menu-icon">{item.icon}</span>
                     <span className="menu-label">{item.label}</span>
                   </button>
                 </li>
-              )
-            )}
+              );
+            })}
           </ul>
         </div>
 
         <div className="sidebar-footer">
           <ul className="sidebar-menu">
+            {settingsItem && (
+              <li>
+                <button
+                  type="button"
+                  className={`menu-item ${location.pathname === "/settings" || settingsNavOpen ? "active" : ""}`}
+                  onClick={() => {
+                    setSettingsNavOpen(true);
+                    setOpenDropdown(null);
+                    navigate("/settings");
+                  }}
+                  title={isCollapsed ? (settingsItem.label || "Setting") : undefined}
+                >
+                  <span className="menu-icon">{settingsItem.icon || <GrSettingsOption />}</span>
+                  <span className="menu-label">{settingsItem.label || "Setting"}</span>
+                </button>
+              </li>
+            )}
             {/* Profile button that opens the combined panel */}
             <li className="profile-footer-item">
               <div className="profile-wrapper" style={{ position: "relative" }}>

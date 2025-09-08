@@ -29,6 +29,7 @@ import ResetPasswordPage from './Components/ResetPasswordPage';
 import MyTimesheetPage from "./Report/MyTimesheetPage";
 import TimesheetDashboard from './Report/TimesheetDashboard';
 import NotFound from './Components/NotFound';
+import SettingsPage from './Setting/SettingsPage';
 
 // Sme Components
 import Dashboardsme from './Sme/Dashboardsme';
@@ -108,6 +109,7 @@ function App() {
         <Route path="/my-timesheet" element={token ? <MyTimesheetPage /> : <Navigate to="/login" />} />
         <Route path="/timesheet-dashboard" element={token ? <TimesheetDashboard /> : <Navigate to="/login" />} />
         <Route path="/registration" element={token ? <Registration /> : <Navigate to="/login" />} />
+        <Route path="/settings" element={token ? <SettingsPage /> : <Navigate to="/login" />} />
         {/* OCR & Compare */}
         <Route path="/ocr" element={token ? <OCRDropzone /> : <Navigate to="/login" />} />
         <Route path="/ocr-results" element={token ? <OCRResults /> : <Navigate to="/login" />} />
