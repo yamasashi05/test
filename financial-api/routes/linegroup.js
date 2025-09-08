@@ -57,31 +57,34 @@ const MAX_BYTES = 20 * 1024 * 1024; // 20MB/ไฟล์
 
 // รองรับสกุลไฟล์ยอดนิยม (รวม xlsx/docx/pptx/csv ฯลฯ)
 const ALLOWED_MIME = new Set([
-  'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic',
-  'audio/m4a', 'audio/mp3', 'audio/mpeg', 'audio/wav', 'audio/aac',
-  'video/mp4', 'video/quicktime',
+  // Images
+  'image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/heic',
+  // Audio
+  'audio/m4a', 'audio/x-m4a', 'audio/mp3', 'audio/mpeg', 'audio/wav', 'audio/aac',
+  // Video
+  'video/mp4', 'video/quicktime', 'video/mpeg',
+  // Docs / archives
   'application/pdf', 'application/octet-stream',
-  // Office / ตาราง
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', // .xlsx
-  'application/vnd.ms-excel',                                           // .xls
-  'text/csv',                                                           // .csv
+  'application/vnd.ms-excel', // .xls
+  'text/csv', // .csv
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx
   'application/vnd.openxmlformats-officedocument.presentationml.presentation', // .pptx
   'application/zip'
 ]);
 
 function extFromMime(mime = '') {
-  const m = mime.toLowerCase();
+  const m = (mime || '').toLowerCase();
   if (m.includes('jpeg') || m.includes('jpg')) return '.jpg';
   if (m.includes('png')) return '.png';
   if (m.includes('gif')) return '.gif';
   if (m.includes('webp')) return '.webp';
   if (m.includes('heic')) return '.heic';
   if (m.includes('m4a') || m.includes('aac')) return '.m4a';
-  if ((m.includes('mp3') || m.includes('mpeg')) && m.includes('audio')) return '.mp3';
+  if ((m.includes('mp3') || (m.includes('mpeg') && m.includes('audio')))) return '.mp3';
   if (m.includes('wav')) return '.wav';
   if (m.includes('mp4')) return '.mp4';
-  if (m.includes('quicktime')) return '.mov';
+  if (m.includes('quicktime') || m.endsWith('/mov')) return '.mov';
   if (m.includes('pdf')) return '.pdf';
   if (m.includes('spreadsheetml.sheet')) return '.xlsx';
   if (m.includes('ms-excel')) return '.xls';
@@ -92,28 +95,37 @@ function extFromMime(mime = '') {
   return '.bin';
 }
 
+function kindFromMime(mime = '') {
+  const m = (mime || '').toLowerCase();
+  if (m.startsWith('image/')) return 'image';
+  if (m.startsWith('audio/')) return 'audio';
+  if (m.startsWith('video/')) return 'video';
+  return 'file';
+}
+
 async function saveBufferToUploads(buf, mimeGuess = 'application/octet-stream') {
   if (!Buffer.isBuffer(buf)) return null;
-  if (buf.length > MAX_BYTES) return null;
+  if (buf.length > MAX_BYTES) {
+    console.warn('[LINE][saveBuffer] too large:', buf.length, 'bytes');
+    return null;
+  }
   const ext = extFromMime(mimeGuess);
   const name = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
   const full = localPathFromName(name);
   await fs.promises.writeFile(full, buf);
-  const kind = mimeGuess.startsWith('image/') ? 'image'
-    : mimeGuess.startsWith('audio/') ? 'audio'
-      : mimeGuess.startsWith('video/') ? 'video'
-        : 'file';
+  const kind = kindFromMime(mimeGuess);
   return { file: full, url: publicUrlFromName(name), name, kind, size: buf.length, mime: mimeGuess, ext };
 }
 
-// dataURL → buffer
+// dataURL → buffer (ใช้ฝั่งส่งออก)
 async function saveDataUrl(dataUrl = '') {
   const m = /^data:(.+?);base64,(.+)$/.exec(dataUrl || '');
   if (!m) return null;
   const mime = m[1].toLowerCase();
-  if (!ALLOWED_MIME.has(mime)) return null;
+  // ผ่อนปรน: ถ้า mime ไม่อยู่ใน allow ก็ยังยอมแต่ตีเป็น octet-stream
+  const allow = ALLOWED_MIME.has(mime) ? mime : 'application/octet-stream';
   const buf = Buffer.from(m[2], 'base64');
-  return saveBufferToUploads(buf, mime);
+  return saveBufferToUploads(buf, allow);
 }
 
 /* ---------------- LINE API with light retry ---------------- */
@@ -166,7 +178,6 @@ function emitNewMessage(req, payload) {
   try {
     const io = req.app.get('io');
     if (!io) return;
-    // ถ้าต้องการ room-based: io.to(`peer:${payload.user_id}`).emit('new_message', payload);
     io.emit('new_message', payload);
   } catch { }
 }
@@ -191,20 +202,16 @@ function buildMessages({ text, images = [], flex = null }) {
   for (let i = 0; i < messages.length; i += 5) chunks.push(messages.slice(i, i + 5));
   return chunks;
 }
-/* ---------------- Flex helpers (ปุ่มดาวน์โหลดแบบมินิมอล) ---------------- */
 
-// แปลง bytes -> ข้อความอ่านง่าย (โฟกัส MB ตามที่ต้องการ)
+/* ---------------- Flex helpers (ปุ่มดาวน์โหลดแบบมินิมอล) ---------------- */
 function formatBytesToMB(bytes) {
   const n = Number(bytes) || 0;
-  // ปัดทศนิยม 2 ตำแหน่ง
   return `${(n / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 function makeFileBubble({ name, url, kind, size }) {
-  // label ประเภทเอาออก เหลือชื่อไฟล์ + ขนาดไฟล์ เท่านั้น
   const fileName = String(name || '').slice(0, 120);
-  const sizeLabel = (size != null) ? `ขนาดไฟล์: ${formatBytesToMB(size)}` : ''; // เผื่อกรณีไม่มี size
-
+  const sizeLabel = (size != null) ? `ขนาดไฟล์: ${formatBytesToMB(size)}` : '';
   return {
     type: 'bubble',
     body: {
@@ -213,22 +220,8 @@ function makeFileBubble({ name, url, kind, size }) {
       spacing: 'sm',
       paddingAll: '16px',
       contents: [
-        {
-          type: 'text',
-          text: fileName,
-          weight: 'bold',
-          size: 'sm',
-          wrap: true,
-          color: '#111111'
-        },
-        ...(sizeLabel
-          ? [{
-            type: 'text',
-            text: sizeLabel,
-            size: 'xs',
-            color: '#8E8E93'
-          }]
-          : [])
+        { type: 'text', text: fileName, weight: 'bold', size: 'sm', wrap: true, color: '#111111' },
+        ...(sizeLabel ? [{ type: 'text', text: sizeLabel, size: 'xs', color: '#8E8E93' }] : [])
       ]
     },
     footer: {
@@ -237,27 +230,19 @@ function makeFileBubble({ name, url, kind, size }) {
       spacing: 'sm',
       paddingAll: '12px',
       contents: [
-        {
-          type: 'button',
-          style: 'primary',
-          height: 'sm',
-          action: { type: 'uri', label: 'ดาวน์โหลด', uri: url }
-        }
+        { type: 'button', style: 'primary', height: 'sm', action: { type: 'uri', label: 'ดาวน์โหลด', uri: url } }
       ]
     }
   };
 }
 
 function makeFileCarousels(files) {
-  // ✅ ส่งต่อ size (bytes) มาด้วยเพื่อโชว์ MB
-  const bubbles = files.map(f =>
-    makeFileBubble({
-      name: f.originalName || f.name,
-      url: f.url,
-      kind: f.kind,
-      size: f.size // <--- สำคัญ
-    })
-  );
+  const bubbles = files.map(f => makeFileBubble({
+    name: f.originalName || f.name,
+    url: f.url,
+    kind: f.kind,
+    size: f.size
+  }));
   const carousels = [];
   for (let i = 0; i < bubbles.length; i += 10) {
     carousels.push({ type: 'carousel', contents: bubbles.slice(i, i + 10) });
@@ -277,13 +262,25 @@ function ensureLineToken(res) {
 /* ---------------- Webhook signature verify ---------------- */
 function verifySignature(req) {
   try {
-    if (!LINE_SECRET) return true; // ถ้าไม่ตั้ง secret ก็ข้าม (dev)
-    const signature = (req.headers['x-line-signature'] || '').toString();
-    const body = req.rawBody || JSON.stringify(req.body || {});
-    const hash = crypto.createHmac('sha256', LINE_SECRET).update(body).digest('base64');
-    return signature === hash;
-  } catch { return false; }
+    if (!LINE_SECRET) return true; // dev: ข้ามถ้ายังไม่ตั้ง
+    const sigHeader = String(req.headers['x-line-signature'] || '');
+
+    // ต้องเป็น 'raw bytes' เท่านั้น
+    const raw = Buffer.isBuffer(req.rawBody)
+      ? req.rawBody
+      : Buffer.from(req.rawBody || JSON.stringify(req.body || {}), 'utf8');
+
+    const expected = crypto.createHmac('sha256', LINE_SECRET).update(raw).digest('base64');
+
+    // เปรียบเทียบแบบ timing-safe
+    const a = Buffer.from(sigHeader, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
 }
+
 
 /* ========================== ROUTES ========================== */
 
@@ -349,7 +346,20 @@ router.get('/inbox', async (req, res) => {
         COALESCE(NULLIF(p.label, ''), p.id) AS label,
         p.type,
         p.picture_url AS pictureUrl,
-        (SELECT m.text FROM line_group_messages m WHERE m.peer_id = p.id ORDER BY m.created_at_ms DESC LIMIT 1) AS lastText,
+        (
+          SELECT
+            CASE
+              WHEN m.message_type='image' THEN '[รูปภาพ]'
+              WHEN m.message_type='video' THEN '[วิดีโอ]'
+              WHEN m.message_type='audio' THEN '[เสียง]'
+              WHEN m.message_type='file'  THEN COALESCE(NULLIF(m.text,''),'[ไฟล์]')
+              ELSE COALESCE(NULLIF(m.text,''),'(ไม่มีข้อความ)')
+            END
+          FROM line_group_messages m
+         WHERE m.peer_id = p.id
+         ORDER BY m.created_at_ms DESC
+         LIMIT 1
+        ) AS lastText,
         (SELECT m.created_at_ms FROM line_group_messages m WHERE m.peer_id = p.id ORDER BY m.created_at_ms DESC LIMIT 1) AS lastAt,
         (SELECT COUNT(*) FROM line_group_messages m WHERE m.peer_id = p.id AND m.dir='in' AND m.read_at IS NULL) AS unread
       FROM line_group_peers p
@@ -375,7 +385,20 @@ router.get('/unread', async (req, res) => {
           COALESCE(NULLIF(p.label, ''), p.id) AS label,
           p.type,
           p.picture_url AS pictureUrl,
-          (SELECT m.text FROM line_group_messages m WHERE m.peer_id = p.id ORDER BY m.created_at_ms DESC LIMIT 1) AS lastText,
+          (
+            SELECT
+              CASE
+                WHEN m.message_type='image' THEN '[รูปภาพ]'
+                WHEN m.message_type='video' THEN '[วิดีโอ]'
+                WHEN m.message_type='audio' THEN '[เสียง]'
+                WHEN m.message_type='file'  THEN COALESCE(NULLIF(m.text,''),'[ไฟล์]')
+                ELSE COALESCE(NULLIF(m.text,''),'(ไม่มีข้อความ)')
+              END
+            FROM line_group_messages m
+            WHERE m.peer_id = p.id
+            ORDER BY m.created_at_ms DESC
+            LIMIT 1
+          ) AS lastText,
           (SELECT m.created_at_ms FROM line_group_messages m WHERE m.peer_id = p.id ORDER BY m.created_at_ms DESC LIMIT 1) AS lastAt,
           (SELECT COUNT(*) FROM line_group_messages m WHERE m.peer_id = p.id AND m.dir='in' AND m.read_at IS NULL) AS unread
         FROM line_group_peers p
@@ -491,7 +514,6 @@ router.post('/reply', async (req, res) => {
       .filter(f => f.kind !== 'image')
       .map(f => ({ url: f.url, name: f.originalName, kind: f.kind, size: f.size }));
 
-
     let finalText = String(text || '');
 
     // Flex ปุ่มไฟล์ (ใช้เมื่อ BASE_URL เป็น https)
@@ -506,7 +528,7 @@ router.post('/reply', async (req, res) => {
       }));
     } else if (others.length && !canUseHttps) {
       // fallback เป็นลิงก์ข้อความ ถ้าไม่ใช่ https
-      const links = others.map(f => `[ไฟล์] ${f.originalName} ${f.url}`).join('\n');
+      const links = others.map(f => `[ไฟล์] ${f.name} ${f.url}`).join('\n');
       finalText = finalText ? `${finalText}\n${links}` : links;
     }
 
@@ -526,7 +548,7 @@ router.post('/reply', async (req, res) => {
     const nowMs = Date.now();
     await upsertPeer(String(peerId), null, inferType(String(peerId)), null);
 
-    // DB log - text
+    // DB log - text (ถ้ามี)
     if (finalText) {
       await query(
         `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
@@ -543,17 +565,14 @@ router.post('/reply', async (req, res) => {
         timestamp: new Date(nowMs).toISOString(),
       });
     }
-    // DB log - files
+
+    // DB log - attachments (เขียน text ว่าง เพื่อให้ FE แสดงจาก attachments 100%)
     for (const f of saved) {
       await query(
         `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
-         VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), ?, ?)`,
+         VALUES (?, 'out', '', ?, ?, FROM_UNIXTIME(?/1000), ?, ?)`,
         [
           String(peerId),
-          f.kind === 'image' ? `[image] ${f.originalName}` :
-            f.kind === 'audio' ? `[audio] ${f.originalName}` :
-              f.kind === 'video' ? `[video] ${f.originalName}` :
-                `[file] ${f.originalName}`,
           ok ? 'sent' : `err:${status}`, nowMs, nowMs, f.kind,
           `/uploads/line/${encodeURIComponent(path.basename(f.file))}`,
         ]
@@ -561,14 +580,15 @@ router.post('/reply', async (req, res) => {
       emitNewMessage(req, {
         id: `out-file-${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
         user_id: String(peerId),
-        text: '', // กันบับเบิลข้อความซ้ำกับแถบไฟล์ใน FE
+        text: '',
         file_path: `/uploads/line/${encodeURIComponent(path.basename(f.file))}`,
         message_type: f.kind,
         direction: 'out',
         timestamp: new Date(nowMs).toISOString(),
       });
     }
-    // DB log - flex (ที่มาจาก body.flex โดยตรง)
+
+    // DB log - flex (ที่มาจาก body.flex โดยตรง) — เก็บเป็น text สั้นๆ พอ
     if (flex && typeof flex === 'object') {
       const alt = String(flex.altText || 'flex').slice(0, 400);
       await query(
@@ -629,7 +649,7 @@ router.post('/push', async (req, res) => {
           contents: c,
         }));
       } else if (others.length && !canUseHttps) {
-        const links = others.map(f => `${f.kind === 'audio' ? '[เสียง]' : f.kind === 'video' ? '[วิดีโอ]' : '[ไฟล์]'} ${f.name} ${f.url}`).join('\n');
+        const links = others.map(f => `[ไฟล์] ${f.name} ${f.url}`).join('\n');
         finalText = finalText ? `${finalText}\n${links}` : links;
       }
 
@@ -663,11 +683,11 @@ router.post('/push', async (req, res) => {
           timestamp: new Date(nowMs).toISOString(),
         });
       }
-      for (const { saved, name } of images) {
+      for (const { saved } of images) {
         await query(
           `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
-           VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), 'image', ?)`,
-          [String(id), `[image] ${name}`, allOk ? 'sent' : `err:${lastStatus}`, nowMs, `/uploads/line/${encodeURIComponent(path.basename(saved.file))}`]
+           VALUES (?, 'out', '', ?, ?, FROM_UNIXTIME(?/1000), 'image', ?)`,
+          [String(id), allOk ? 'sent' : `err:${lastStatus}`, nowMs, `/uploads/line/${encodeURIComponent(path.basename(saved.file))}`]
         );
         emitNewMessage(req, {
           id: `out-img-${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
@@ -682,17 +702,14 @@ router.post('/push', async (req, res) => {
       for (const f of others) {
         await query(
           `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
-           VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), ?, ?)`,
-          [String(id),
-          f.kind === 'audio' ? `[audio] ${f.name}` :
-            f.kind === 'video' ? `[video] ${f.name}` : `[file] ${f.name}`,
-          allOk ? 'sent' : `err:${lastStatus}`, nowMs, f.kind,
+           VALUES (?, 'out', '', ?, ?, FROM_UNIXTIME(?/1000), ?, ?)`,
+          [String(id), allOk ? 'sent' : `err:${lastStatus}`, nowMs, f.kind,
           `/uploads/line/${encodeURIComponent(path.basename(f.saved.file))}`]
         );
         emitNewMessage(req, {
           id: `out-file-${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
           user_id: String(id),
-          text: '', // กันบับเบิลข้อความซ้ำ
+          text: '',
           file_path: `/uploads/line/${encodeURIComponent(path.basename(f.saved.file))}`,
           message_type: f.kind,
           direction: 'out',
@@ -735,12 +752,12 @@ router.post('/push', async (req, res) => {
  *
  * หมายเหตุ: ต้องแน่ใจว่า app ใช้ bodyParser.raw() เก็บ rawBody เพื่อ verify ลายเซ็น (หรือเก็บเอง)
  */
-router.post('/webhook', express.json({
-  verify: (req, _res, buf) => { req.rawBody = buf.toString(); }
-}), async (req, res) => {
+router.post('/webhook', async (req, res) => {
   if (!ensureLineToken(res)) return;
   try {
-    if (!verifySignature(req)) return res.status(401).json({ ok: false, error: 'invalid signature' });
+    if (!verifySignature(req)) {
+      return res.status(401).json({ ok: false, error: 'invalid signature' });
+    }
 
     const events = Array.isArray(req.body?.events) ? req.body.events : [];
     for (const ev of events) {
@@ -770,28 +787,30 @@ router.post('/webhook', express.json({
         const r = await lineAPI(`/v2/bot/message/${contentId}/content`, { method: 'GET' });
         if (!r.ok) {
           // เก็บเป็นข้อความแจ้งเตือนแทน
+          console.warn('[LINE][content] download failed', r.status);
           text = `[${message.type}] (ดาวน์โหลดไม่สำเร็จ: ${r.status})`;
           msgTypeForDB = 'text';
         } else {
-          // NOTE: Content API ไม่คืน Content-Type เสมอไป → เดามาตรฐาน
-          let guessed = 'application/octet-stream';
-          const tHeader = r.headers?.get?.('content-type');
-          if (tHeader) guessed = tHeader;
-          else {
+          // Content API บางครั้งไม่คืน Content-Type → เดาจากประเภท message
+          let guessed = r.headers?.get?.('content-type') || '';
+          if (!guessed) {
             if (message.type === 'image') guessed = 'image/jpeg';
-            if (message.type === 'video') guessed = 'video/mp4';
-            if (message.type === 'audio') guessed = 'audio/m4a';
-            if (message.type === 'file') guessed = 'application/octet-stream';
+            else if (message.type === 'video') guessed = 'video/mp4';
+            else if (message.type === 'audio') guessed = 'audio/m4a';
+            else guessed = 'application/octet-stream';
           }
           const saved = await saveBufferToUploads(r.raw, guessed);
           if (saved) {
             msgTypeForDB = saved.kind; // image | audio | video | file
             filePath = `/uploads/line/${encodeURIComponent(path.basename(saved.file))}`;
-            // สำหรับไฟล์: ใส่ข้อความชื่อไฟล์พ่วง
-            if (message.type === 'file') text = `[file] ${message.fileName || saved.name}`;
-            else text = '';
+            // สำหรับไฟล์: ใส่ชื่อไฟล์ใน text เฉพาะประเภท file เพื่อการค้นหา (อย่างย่อ)
+            if (message.type === 'file') {
+              text = message.fileName ? `${message.fileName}` : '';
+            } else {
+              text = ''; // รูป/เสียง/วิดีโอ ไม่ใส่ [image] ... อีกต่อไป
+            }
           } else {
-            text = `[${message.type}] (ไฟล์ใหญ่เกินหรือตรวจสอบไม่ได้)`;
+            text = `[${message.type}] (บันทึกไฟล์ไม่สำเร็จ: เกิน ${Math.round(MAX_BYTES / (1024 * 1024))}MB หรือรูปแบบไม่รองรับ)`;
             msgTypeForDB = 'text';
           }
         }
