@@ -22,6 +22,8 @@ body.sidebar-expanded .settings-side-nav { left: 260px; }
 /* search removed per request */
 
 .ssn-list { list-style: none; padding: 0; margin: 6px 0 0 0; overflow-y: auto; }
+.ssn-sublist { list-style: none; padding-left: 12px; margin: 4px 0 0 10px; border-left: 1px dashed var(--bs-border-color-translucent); }
+.ssn-sublist .ssn-item { padding: 8px 10px; }
 
 .ssn-item {
   width: 100%;
@@ -40,6 +42,8 @@ body.sidebar-expanded .settings-side-nav { left: 260px; }
 .ssn-item .icon { width: 22px; display: inline-flex; justify-content: center; }
 .ssn-item .label { flex: 1; text-align: left; }
 .ssn-item .chev { color: var(--bs-secondary-color); }
+.ssn-item .chev { margin-left: auto; transition: transform 0.2s ease; }
+.ssn-item .chev.open { transform: rotate(180deg); }
 
 @media (max-width: 992px) {
   .settings-side-nav {

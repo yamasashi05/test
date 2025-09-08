@@ -372,6 +372,7 @@ export default function Sidebar() {
     "/CustomerCRUD",
     "/logsviewer",
     "/adminpage",
+    "/user-profile",
   ], []);
 
   const handleNavigate = (path, opts = {}) => {
