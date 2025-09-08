@@ -48,7 +48,7 @@ import Registration from './registration/Registration'
 // Sales Pages
 import QuotationPage from './pages/sales/QuotationPage';
 import InvoicePage from './pages/sales/InvoicePage';
-import ReceiptPage from './pages/sales/ReceiptPage';
+import ReceiptPage from './pages/sales/ReceiptPageUpdate';
 import CreditNotePage from './pages/sales/CreditNotePage';
 import QuotationPaperPage from './pages/sales/QuotationPaperPage';
 import InvoicePaperPage from './pages/sales/InvoicePaperPage';
