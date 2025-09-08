@@ -41,7 +41,7 @@ export default function UserProfilePage() {
         setUser({ id: u.id || null, username: u.username || u.name || '', email: u.email || '', avatar_url: u.avatar_url || '', email_verified: !!u.email_verified });
         setForm((f) => ({ ...f, username: u.username || u.name || '' }));
 
-        // Fallback: if email missing, fetch from Admin users endpoint (same as /adminpage)
+        // Fallback: if email missing, fetch from Admin users endpoint (same as Sidebar)
         if (!u.email) {
           try {
             const list = await axios.get(`${API}/api/users`, { headers });

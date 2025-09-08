@@ -54,7 +54,7 @@ export default function SettingsSideNav() {
   }), []);
 
   const items = useMemo(() => ([
-    { key: "team", label: STR[language]?.team || STR.en.team, icon: <AiOutlineTeam />, path: "/dashboardsme" },
+    { key: "team", label: STR[language]?.team || STR.en.team, icon: <AiOutlineTeam />, path: "/team-management" },
     { key: "company", label: STR[language]?.company || STR.en.company, icon: <FaRegBuilding />, path: "/CRUDSMECompany" },
     { key: "coa", label: STR[language]?.coa || STR.en.coa, icon: <TbChartRadar />, path: "/ChartOfAccounts" },
     { key: "coasub", label: STR[language]?.coasub || STR.en.coasub, icon: <FaChartBar />, path: "/ChartOfAccountSub" },
@@ -62,7 +62,7 @@ export default function SettingsSideNav() {
     { key: "logs", label: STR[language]?.logs || STR.en.logs, icon: <FaClipboardList />, path: "/logsviewer" },
     { key: "role", label: STR[language]?.role || STR.en.role, icon: <FaUsersCog />, children: [
       { key: "user-profile", label: STR[language]?.userProfile || STR.en.userProfile, icon: <FaUserEdit />, path: "/user-profile" },
-      { key: "manage-users", label: STR[language]?.manageUsers || STR.en.manageUsers, icon: <FaUserPlus />, path: "/adminpage" },
+      { key: "manage-users", label: STR[language]?.manageUsers || STR.en.manageUsers, icon: <FaUserPlus />, path: "/manage-users" },
     ] },
   ]), [STR, language]);
 
@@ -71,7 +71,7 @@ export default function SettingsSideNav() {
 
   // Ensure User Settings collapses on these routes
   useEffect(() => {
-    if (location.pathname === '/user-profile' || location.pathname === '/adminpage') {
+    if (location.pathname === '/user-profile' || location.pathname === '/manage-users') {
       setOpenKeys((s) => ({ ...s, role: false }));
     }
   }, [location.pathname]);

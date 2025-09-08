@@ -77,7 +77,7 @@ const lang = {
           { icon: <FaChartBar />, label: "ผังบัญชีย่อย", path: "/ChartOfAccountSub" },
           { icon: <FaUserFriends />, label: "ลูกค้า", path: "/CustomerCRUD" },
           { icon: <FaClipboardList />, label: "Logs", path: "/logsviewer" },
-          { icon: <FaUsersCog />, label: "สิทธิ์ผู้ใช้", path: "/adminpage" },
+          { icon: <FaUsersCog />, label: "สิทธิ์ผู้ใช้", path: "/manage-users" },
         ],
       },
       { icon: <BsBoxArrowRight />, label: "ออกจากระบบ" },
@@ -115,13 +115,13 @@ const lang = {
         label: "Setting",
         isDropdown: true,
         subItems: [
-          { icon: <AiOutlineTeam />, label: "Team Management", path: "/dashboardsme" },
+          { icon: <AiOutlineTeam />, label: "Team Management", path: "/team-management" },
           { icon: <FaRegBuilding />, label: "Company Management", path: "/CRUDSMECompany" },
           { icon: <TbChartRadar />, label: "Chart of Accounts", path: "/ChartOfAccounts" },
           { icon: <FaChartBar />, label: "Chart of Account Sub", path: "/ChartOfAccountSub" },
           { icon: <FaUserFriends />, label: "Customer", path: "/CustomerCRUD" },
           { icon: <FaClipboardList />, label: "Logs", path: "/logsviewer" },
-          { icon: <FaUsersCog />, label: "Role Permission", path: "/adminpage" },
+          { icon: <FaUsersCog />, label: "Role Permission", path: "/manage-users" },
         ],
       },
       { icon: <BsBoxArrowRight />, label: "Log out" },
@@ -338,13 +338,13 @@ export default function Sidebar() {
     const allItems = lang[language].menuItems || [];
     const logoutLabel = allItems[allItems.length - 1]?.label;
     const SETTINGS_PATHS = [
-      "/dashboardsme",
+      "/team-management",
       "/CRUDSMECompany",
       "/ChartOfAccounts",
       "/ChartOfAccountSub",
       "/CustomerCRUD",
       "/logsviewer",
-      "/adminpage",
+      "/manage-users",
     ];
 
     const isSettings = (it) =>
@@ -365,13 +365,13 @@ export default function Sidebar() {
 
   // Settings routes (show secondary nav here)
   const settingsPaths = useMemo(() => [
-    "/dashboardsme",
+    "/team-management",
     "/CRUDSMECompany",
     "/ChartOfAccounts",
     "/ChartOfAccountSub",
     "/CustomerCRUD",
     "/logsviewer",
-    "/adminpage",
+    "/manage-users",
     "/user-profile",
   ], []);
 
