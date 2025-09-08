@@ -16,6 +16,7 @@ import {
   BsLine,
   BsChevronDown,
   BsFileEarmarkText,
+  BsSun,
 } from "react-icons/bs";
 import { MdAttachMoney, MdCalendarMonth} from "react-icons/md";
 import { AiOutlineReconciliation, AiOutlineTeam } from "react-icons/ai";
@@ -257,13 +258,13 @@ export default function Sidebar() {
 
       const payload = token ? fromToken(token) : {};
 
-      const name = lsName || payload.username || payload.name || payload.preferred_username || "User";
+      const name = lsName || payload.username || payload.name || payload.preferred_username || "";
       const email = lsEmail || payload.email || "";
       const avatar = null; // avatar not supplied by current login flow; keep null
 
       return { name, email, avatar };
     } catch (e) {
-      return { name: "Test User", email: "", avatar: null };
+      return { name: "", email: "", avatar: null };
     }
   }, []);
 
@@ -440,29 +441,6 @@ export default function Sidebar() {
 
         <div className="sidebar-footer">
           <ul className="sidebar-menu">
-            {/* Keep dark mode visible; move language/logout into profile panel */}
-            <li>
-              <button
-                type="button"
-                className="menu-item"
-                onClick={() => setDarkMode((v) => !v)}
-                title={
-                  isCollapsed
-                    ? darkMode
-                      ? lang[language].lightMode
-                      : lang[language].darkMode
-                    : undefined
-                }
-              >
-                <span className="menu-icon">
-                  <BsMoonStars />
-                </span>
-                <span className="menu-label">
-                  {darkMode ? lang[language].lightMode : lang[language].darkMode}
-                </span>
-              </button>
-            </li>
-
             {/* Profile button that opens the combined panel */}
             <li className="profile-footer-item">
               <div className="profile-wrapper" style={{ position: "relative" }}>
@@ -474,10 +452,10 @@ export default function Sidebar() {
                 >
                   <span className="menu-icon" style={{ display: "flex", alignItems: "center" }}>
                     {user.avatar ? (
-                      <img src={user.avatar} alt="avatar" style={{ width: 28, height: 28, borderRadius: "50%" }} />
+                      <img src={user.avatar} alt="avatar" className="avatar-img" />
                     ) : (
-                      <div style={{ width: 28, height: 28, borderRadius: "50%", background: "#dee2e6", display: "flex", alignItems: "center", justifyContent: "center", color: "#495057", fontWeight: 600 }}>
-                        {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : "User"}
+                      <div className="avatar-fallback">
+                        {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
                       </div>
                     )}
                   </span>
@@ -489,9 +467,9 @@ export default function Sidebar() {
                     className="profile-panel"
                     style={{
                       position: "absolute",
-                      left: "120%",
-                      bottom: 8,
-                      marginLeft: 12,
+                      left: -13,
+                      bottom: 60,
+                      marginLeft: 0,
                       width: 260,
                       background: "var(--bs-body-bg, #ffffffff)",
                       border: "1px solid rgba(0,0,0,0.08)",
@@ -506,7 +484,7 @@ export default function Sidebar() {
                         <img src={user.avatar} alt="avatar" style={{ width: 48, height: 48, borderRadius: "50%" }} />
                       ) : (
                         <div style={{ width: 48, height: 48, borderRadius: "50%", background: "#dee2e6", display: "flex", alignItems: "center", justifyContent: "center", color: "#495057", fontWeight: 600 }}>
-                          {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : "User"}
+                          {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
                         </div>
                       )}
                       <div style={{ overflow: "hidden" }}>
@@ -518,6 +496,20 @@ export default function Sidebar() {
                     <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
                       <button type="button" className="btn btn-sm btn-outline-secondary" onClick={toggleLanguage}>
                         <BsGlobe style={{ marginRight: 8 }} /> {lang[language].toggleLanguage}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary"
+                        onClick={() => setDarkMode((v) => !v)}
+                        title={darkMode ? lang[language].lightMode : lang[language].darkMode}
+                      >
+                        {darkMode ? (
+                          <BsSun style={{ marginRight: 8 }} />
+                        ) : (
+                          <BsMoonStars style={{ marginRight: 8 }} />
+                        )}
+                        {darkMode ? lang[language].lightMode : lang[language].darkMode}
                       </button>
 
                       <button type="button" className="btn btn-sm btn-secondary" onClick={logoutItem ? logoutItem.onClick : handleLogout}>

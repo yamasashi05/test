@@ -102,6 +102,29 @@
   width: 24px;
   transition: margin-right 0.3s ease-in-out;
 }
+/* Larger avatar specifically for the profile toggle in the footer */
+.profile-toggle .menu-icon {
+  width: 36px;
+  height: 36px;
+}
+.profile-toggle .menu-icon .avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.profile-toggle .menu-icon .avatar-fallback {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #dee2e6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #495057;
+  font-weight: 600;
+}
+
 
 .menu-label {
   overflow: hidden;
