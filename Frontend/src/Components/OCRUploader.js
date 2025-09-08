@@ -6,6 +6,12 @@ import { useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import TutorialOCR from './TutorialOCR';
 
+import kbankLogo from '../LogoBank/kbank.jpg';
+import bblLogo from '../LogoBank/bbl.jpg';
+import uobLogo from '../LogoBank/uob.jpg';
+import krungsriLogo from '../LogoBank/krungsri.png';
+
+
 const API_BASE = process.env.REACT_APP_API_URL;
 
 const getUploadURL = (bankType) => {
@@ -39,7 +45,6 @@ const getExportURL = (bankType) => {
 };
 
 const BankPanel = ({ title, bankType }) => {
-  const [open, setOpen] = useState(false);
   const [files, setFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [uploadedFileIds, setUploadedFileIds] = useState([]);
@@ -139,12 +144,19 @@ const BankPanel = ({ title, bankType }) => {
     navigate(`/history/${bankType}`);
   };
 
+  const bankLogos = {
+    kbank: kbankLogo,
+    bbl: bblLogo,
+    uob: uobLogo,
+    krungsri: krungsriLogo,
+  };
+
   const getButtonVariant = () => {
     switch (bankType) {
       case 'kbank':
         return 'success';
       case 'bbl':
-        return 'primary';
+        return 'primary'; // Keep the primary variant, but override with custom style
       case 'uob':
         return 'dark';
       case 'krungsri':
@@ -154,55 +166,85 @@ const BankPanel = ({ title, bankType }) => {
     }
   };
 
+  const getButtonStyle = (bankType) => {
+    if (bankType === 'bbl') {
+      return {
+        backgroundColor: '#012E70',
+        borderColor: '#012E70',
+        color: '#FFFFFF', // Ensure text is readable (white)
+      };
+    }
+    return {};
+  };
+
   return (
-    <div className="p-3 my-3 shadow rounded bg-white">
+    <div className="p-3 my-3 shadow rounded bg-white d-flex flex-column align-items-center">
       <Button
         variant={getButtonVariant()}
-        onClick={() => setOpen(!open)}
-        aria-controls={`collapse-${bankType}`}
-        aria-expanded={open}
-        className="w-100 mb-2"
+        style={{
+          height: "70px",
+          width: "900px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: "12px",
+          fontSize: "1.2rem",
+          pointerEvents: "none",
+          ...getButtonStyle(bankType), // Apply custom style for BBL
+        }}
       >
-        {title} ⏷
+        <div className="d-flex align-items-center">
+          <img
+            src={bankLogos[bankType]}
+            alt={`${bankType} logo`}
+            style={{ height: "32px", marginRight: "10px" }}
+          />
+          <span>{title}</span>
+        </div>
       </Button>
-
-      <Collapse in={open}>
-        <div id={`collapse-${bankType}`} className="p-3 bg-light rounded">
-          <Form.Group controlId={`file-upload-${bankType}`}>
-            <Form.Label>📁 Select one or more files</Form.Label>
-            <Form.Control type="file" accept="image/*" multiple onChange={handleFileChange} />
-          </Form.Group>
-
-          {files.length > 0 && (
-            <ul className="mt-2">
-              {files.map((file, idx) => (
-                <li key={idx}>
-                  {file.name} ({Math.round(file.size / 1024)} KB)
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className="d-flex gap-2 flex-wrap mt-3">
+      <div
+        className="p-3 bg-light rounded"
+        style={{ width: "900px", marginTop: "10px" }}
+      >
+        <div className="row align-items-center">
+          <div className="col-md-6">
+            <Form.Group controlId={`file-upload-${bankType}`}>
+              <Form.Label>📁 Select one or more files</Form.Label>
+              <Form.Control
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleFileChange}
+              />
+            </Form.Group>
+            {files.length > 0 && (
+              <ul className="mt-2">
+                {files.map((file, idx) => (
+                  <li key={idx}>
+                    {file.name} ({Math.round(file.size / 1024)} KB)
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="col-md-6 d-flex justify-content-end gap-2 flex-wrap mt-3 mt-md-0">
             <Button variant="warning" onClick={handleUpload} disabled={uploading}>
-              {uploading ? <Spinner animation="border" size="sm" /> : '⬆️ Upload'}
+              {uploading ? <Spinner animation="border" size="sm" /> : "⬆️ Upload"}
             </Button>
-
             <Button
               variant="outline-success"
               onClick={handleExportToExcel}
               disabled={uploadedFileIds.length === 0}
-              title={uploadedFileIds.length === 0 ? 'Upload files first' : ''}
+              title={uploadedFileIds.length === 0 ? "Upload files first" : ""}
             >
               📤 Export Files to Excel
             </Button>
-
             <Button variant="outline-secondary" onClick={handleHistory}>
               📚 Data History
             </Button>
           </div>
         </div>
-      </Collapse>
+      </div>
     </div>
   );
 };
