@@ -844,5 +844,243 @@ router.post('/webhook', async (req, res) => {
     res.status(500).json({ ok: false, error: e.message });
   }
 });
+/* ---------------- Daily Report Flex (builder) ---------------- */
+// color theme ตาม strength (low/mid/high)
+function pickDailyColors(pct) {
+  // pct: 0..100
+  if (pct >= 66) {
+    return { headerBg: "#A17DF5", barBg: "#7D51E4", trackBg: "#9FD8E36E" }; // high: purple
+  } else if (pct >= 33) {
+    return { headerBg: "#27ACB2", barBg: "#0D8186", trackBg: "#9FD8E36E" }; // mid: teal
+  }
+  return { headerBg: "#FF6B6E", barBg: "#DE5658", trackBg: "#FAD2A76E" };   // low: red
+}
+
+function mmToHHmm(mm) {
+  const n = Math.max(0, Number(mm) || 0);
+  const h = Math.floor(n / 60);
+  const m = n % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function timeHHmm(s) {
+  if (!s) return "-";
+  try {
+    const d = new Date(s);
+    if (Number.isNaN(+d)) return "-";
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return `${hh}:${mm}`;
+  } catch { return "-"; }
+}
+
+/**
+ * สร้าง bubble nano ต่อผู้ใช้
+ * rows: [{ username, todos_count, total_minutes, net_minutes, first_start, last_end, desc_preview? }, ...]
+ * opts: { maxPerCarousel=10, limit, sortKey='net_minutes'|'total_minutes'|'todos_count', sortDir='desc' }
+ */
+// --- แทนที่ ---
+function normalizePreviewLines(r, maxPreviewLines = 'all') {
+  // รองรับหลายชื่อฟิลด์จาก BE/FE
+  let raw = r?.desc_preview ?? r?.todo_titles ?? r?.todos_preview ?? r?.activities ?? [];
+  if (!Array.isArray(raw)) {
+    raw = String(raw || '')
+      .split(/\r?\n|[,/]|;|•/g) // แยกด้วย newline/จุลภาค/สแลช/เซมิโคลอน/บูลเล็ต
+      .map(s => s.trim())
+      .filter(Boolean);
+  }
+
+  // ตัดความยาวแต่ละรายการให้เหลือ 20 ตัวอักษร (grapheme-safe) โดย "ไม่ลบซ้ำ"
+  const trimmed = raw.map(s => truncateGrapheme(s, PREVIEW_MAX_CHARS)).filter(Boolean);
+
+  // เป้าจำนวนบรรทัด = จำนวน todos ที่มี (ถ้า FE ส่ง todos_count มาก็ใช้ แต่เอา “ค่าจริง” เป็นหลัก)
+  const targetN = trimmed.length;
+
+  // ถ้า maxPreviewLines = 'all' => แสดงครบทุกอัน
+  if (maxPreviewLines === 'all' || maxPreviewLines === Infinity) return trimmed;
+
+  // กรณีอยากจำกัดบรรทัดสูงสุด (ไว้ใช้ภายหลัง)
+  const limitN = Math.max(1, Math.min(Number(maxPreviewLines) || MAX_PREVIEW_LINES_DEFAULT, targetN));
+  return trimmed.slice(0, limitN);
+}
+
+// --- เพิ่ม ---
+const PREVIEW_MAX_CHARS = 20;        // จำกัดตัวอักษรต่อ 1 todo
+const MAX_PREVIEW_LINES_DEFAULT = 8; // ไว้เป็น fallback เฉยๆ
+
+const _seg = (typeof Intl !== 'undefined' && Intl.Segmenter)
+  ? new Intl.Segmenter('th', { granularity: 'grapheme' })
+  : null;
+
+function graphemes(str = "") {
+  if (_seg) return Array.from(_seg.segment(String(str)), s => s.segment);
+  const m = String(str).match(/\P{Mark}\p{Mark}*/gu);
+  return m || Array.from(String(str));
+}
+
+function truncateGrapheme(str = "", max = PREVIEW_MAX_CHARS) {
+  const g = graphemes(str);
+  if (g.length <= max) return str;
+  return g.slice(0, max).join('') + '…';
+}
+
+function makeDailyReportCarousels(rows = [], opts = {}) {
+  const maxPerCarousel = Math.max(1, Math.min(12, opts.maxPerCarousel || 10));
+  const sortKey = opts.sortKey || "net_minutes";
+  const sortDir = (opts.sortDir || "desc").toLowerCase() === "asc" ? "asc" : "desc";
+  const limit = Number.isFinite(+opts.limit) ? Math.max(1, +opts.limit) : null;
+
+  const safe = Array.isArray(rows) ? rows.slice() : [];
+  safe.sort((a, b) => {
+    const av = Number(a?.[sortKey] || 0);
+    const bv = Number(b?.[sortKey] || 0);
+    return sortDir === "asc" ? (av - bv) : (bv - av);
+  });
+  const list = limit ? safe.slice(0, limit) : safe;
+  const maxNet = Math.max(1, ...list.map(r => Number(r?.net_minutes || 0)));
+
+  const bubbles = list.map((r) => {
+    // --- ตัดชื่อผู้ใช้ให้ 20 ตัวอักษร (grapheme-safe) ---
+    const username = truncateGrapheme(String(r.username || "-"), 20);
+
+    // --- ดึง todos “ทั้งหมด” แต่ละอันยาวสุด 20 ตัวอักษร ---
+    const lines = normalizePreviewLines(r, 'all');
+
+    const todosShown = lines.length;                 // โชว์ครบตามจริง
+    const net = Number(r.net_minutes || 0);
+    const pct = Math.max(0, Math.min(100, Math.round((net * 100) / maxNet)));
+    const widthPct = Math.max(6, pct);
+    const colors = pickDailyColors(pct);
+    const firstHM = timeHHmm(r.first_start);
+    const lastHM = timeHHmm(r.last_end);
+    const headSmall = mmToHHmm(net);
+
+    const bulletsText = lines.length ? `\n• ${lines.join('\n• ')}` : "";
+    const bodyText = `todos : ${todosShown}  first: ${firstHM} • last: ${lastHM}${bulletsText}`;
+
+    return {
+      type: "bubble",
+      size: "micro", // หรือ "nano" ถ้าต้องการเตี้ย—แต่รายการยาวมากจะอ่านยาก
+      header: {
+        type: "box",
+        layout: "vertical",
+        contents: [
+          { type: "text", text: username, color: "#ffffff", align: "start", size: "md", gravity: "center" },
+          { type: "text", text: headSmall, color: "#ffffff", align: "start", size: "xs", gravity: "center", margin: "lg" },
+          {
+            type: "box",
+            layout: "vertical",
+            contents: [
+              { type: "box", layout: "vertical", contents: [{ type: "filler" }], width: `${widthPct}%`, backgroundColor: colors.barBg, height: "6px" }
+            ],
+            backgroundColor: colors.trackBg, height: "6px", margin: "sm"
+          }
+        ],
+        backgroundColor: colors.headerBg,
+        paddingTop: "19px", paddingAll: "12px", paddingBottom: "16px"
+      },
+      body: {
+        type: "box",
+        layout: "vertical",
+        contents: [
+          { type: "box", layout: "horizontal", contents: [{ type: "text", text: bodyText, color: "#8C8C8C", size: "sm", wrap: true }], flex: 1 }
+        ],
+        spacing: "md", paddingAll: "12px"
+      },
+      styles: { footer: { separator: false } }
+    };
+  });
+
+  const carousels = [];
+  for (let i = 0; i < bubbles.length; i += maxPerCarousel) {
+    carousels.push({ type: "carousel", contents: bubbles.slice(i, i + maxPerCarousel) });
+  }
+  return { carousels, bubblesCount: bubbles.length };
+}
+
+
+
+
+/** POST /api/linegroup/flex/daily-report/build
+ * Body: { date:"YYYY-MM-DD", rows:[{...}], limit?, sortKey?, sortDir? }
+ * คืน { ok, date, bubbles, carousels:[...] }
+ */
+router.post('/flex/daily-report/build', async (req, res) => {
+  try {
+    const { date, rows = [], limit, sortKey, sortDir } = req.body || {};
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return res.status(400).json({ ok: false, error: 'rows required' });
+    }
+    const { carousels, bubblesCount } = makeDailyReportCarousels(
+      rows,
+      { limit, sortKey, sortDir, maxPreviewLines: 'all' }  // << แสดงครบ
+    ); return res.json({ ok: true, date: date || null, bubbles: bubblesCount, carousels });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+/** POST /api/linegroup/flex/daily-report/push
+ * Body: { groupIds:[], date:"YYYY-MM-DD", rows:[...], altText? }
+ * ส่งหลายคารูเซลเป็นหลาย flex message ให้ครบ
+ */
+router.post('/flex/daily-report/push', async (req, res) => {
+  if (!ensureLineToken(res)) return;
+  try {
+    const { groupIds = [], date, rows = [], altText } = req.body || {};
+    const ids = Array.isArray(groupIds) ? groupIds.filter(Boolean) : [];
+    if (!ids.length) return res.status(400).json({ ok: false, error: 'groupIds required' });
+    if (!Array.isArray(rows) || rows.length === 0) return res.status(400).json({ ok: false, error: 'rows required' });
+
+    const { carousels, bubblesCount } = makeDailyReportCarousels(
+      rows,
+      { maxPreviewLines: 'all' } // << แสดงครบ
+    ); const alt = String(altText || `สรุปรายวัน (${date || ''})`).slice(0, 400) || 'Daily Report';
+
+    const results = [];
+    for (const id of ids) {
+      let allOk = true, lastStatus = 200, lastBody = null;
+
+      // ส่งเป็นหลายข้อความ (แต่ละ carousel เป็น 1 flex message)
+      for (let i = 0; i < carousels.length; i++) {
+        const payload = {
+          to: String(id),
+          messages: [
+            { type: 'flex', altText: `${alt}${carousels.length > 1 ? ` (${i + 1}/${carousels.length})` : ''}`, contents: carousels[i] }
+          ]
+        };
+        const r = await lineAPI('/v2/bot/message/push', { method: 'POST', body: JSON.stringify(payload) });
+        lastStatus = r.status; lastBody = r.body; if (!r.ok) { allOk = false; break; }
+      }
+
+      const nowMs = Date.now();
+      await upsertPeer(String(id), null, inferType(String(id)), null);
+
+      // เก็บล็อกแบบย่อใน line_group_messages (ชนิด flex)
+      await query(
+        `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
+         VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), 'flex', NULL)`,
+        [String(id), `[flex] Daily Report ${date || ''} (${bubblesCount} users / ${carousels.length} carousels)`,
+        allOk ? 'sent' : `err:${lastStatus}`, nowMs, nowMs]
+      );
+      emitNewMessage(req, {
+        id: `out-flex-${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
+        user_id: String(id),
+        text: `[flex] Daily Report ${date || ''} (${bubblesCount} users / ${carousels.length} carousels)`,
+        file_path: null,
+        message_type: 'flex',
+        direction: 'out',
+        timestamp: new Date(nowMs).toISOString(),
+      });
+
+      results.push({ id: String(id), ok: allOk, status: lastStatus, body: typeof lastBody === 'string' ? lastBody : JSON.stringify(lastBody || {}) });
+    }
+
+    res.json({ ok: true, date: date || null, bubbles: bubblesCount, carousels: carousels.length, results });
+  } catch (e) {
+    console.error('daily-report/push error:', e);
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
 
 module.exports = router;
