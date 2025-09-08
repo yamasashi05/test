@@ -142,7 +142,7 @@ export default function Sidebar() {
     JSON.parse(localStorage.getItem("darkMode") || "false")
   );
 
-  const [openDropdown, setOpenDropdown] = useState(null); // tracks which dropdown is open
+  const [openDropdown, setOpenDropdown] = useState(() => localStorage.getItem("openDropdown") || null); // tracks which dropdown is open
   const [profileOpen, setProfileOpen] = useState(false); // profile panel open state
   const dropdownRef = useRef(null);
 
@@ -182,6 +182,22 @@ export default function Sidebar() {
   useEffect(() => {
     localStorage.setItem("sidebarCollapsed", JSON.stringify(isCollapsed));
   }, [isCollapsed]);
+
+  // Persist which dropdown is open so it stays open across navigation
+  useEffect(() => {
+    if (openDropdown) {
+      localStorage.setItem("openDropdown", openDropdown);
+    } else {
+      localStorage.removeItem("openDropdown");
+    }
+  }, [openDropdown]);
+
+  // Listen for requests from SettingsSideNav to close on small screens
+  useEffect(() => {
+    const closeHandler = () => setSettingsNavOpen(false);
+    window.addEventListener('settings-nav-close', closeHandler);
+    return () => window.removeEventListener('settings-nav-close', closeHandler);
+  }, []);
 
   useEffect(() => {
     localStorage.setItem("settingsNavOpen", JSON.stringify(settingsNavOpen));
@@ -358,11 +374,12 @@ export default function Sidebar() {
     "/adminpage",
   ], []);
 
-  const handleNavigate = (path) => {
+  const handleNavigate = (path, opts = {}) => {
+    const { keepDropdownOpen = false } = opts || {};
     if (path) {
       navigate(path);
       setIsMobileOpen(false);
-      setOpenDropdown(null);
+      if (!keepDropdownOpen) setOpenDropdown(null);
     }
   };
 
@@ -407,6 +424,12 @@ export default function Sidebar() {
         <div className="sidebar-menu-wrapper">
           <ul className="sidebar-menu">
             {navItems.map((item, idx) => {
+              const isAccountingDropdown = (() => {
+                if (!item?.isDropdown) return false;
+                if (item?.label === 'Accounting') return true;
+                const accPaths = ['/registration', '/dashboardformonth'];
+                return Array.isArray(item?.subItems) && item.subItems.some(si => accPaths.includes(si?.path));
+              })();
               const isSettingsDropdown = item.isDropdown && Array.isArray(item.subItems) && item.subItems.some((si) => settingsPaths.includes(si.path));
               if (isSettingsDropdown) {
                 const isActiveSettings = settingsNavOpen || location.pathname === "/settings";
@@ -458,7 +481,11 @@ export default function Sidebar() {
                             className={`menu-item w-100 ${
                               isActive(subItem.path) ? "active" : ""
                             }`}
-                            onClick={() => handleNavigate(subItem.path)}
+                            onClick={() =>
+                              handleNavigate(subItem.path, {
+                                keepDropdownOpen: isAccountingDropdown,
+                              })
+                            }
                           >
                             <span className="menu-icon">{subItem.icon}</span>
                             <span className="menu-label">{subItem.label}</span>
@@ -478,7 +505,11 @@ export default function Sidebar() {
                             className={`menu-item w-100 ${
                               isActive(subItem.path) ? "active" : ""
                             }`}
-                            onClick={() => handleNavigate(subItem.path)}
+                            onClick={() =>
+                              handleNavigate(subItem.path, {
+                                keepDropdownOpen: isAccountingDropdown,
+                              })
+                            }
                           >
                             <span className="menu-icon">{subItem.icon}</span>
                             <span className="menu-label">{subItem.label}</span>
