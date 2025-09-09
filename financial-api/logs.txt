@@ -222075,3 +222075,7 @@
 9/9/2568 10:08:43 ::ffff:172.18.0.1 - OA_uswatee [admin] "GET /api/ocrtaxcert" 200 12.429 ms
 9/9/2568 10:08:54 ::ffff:172.18.0.1 - OA_uswatee [admin] "GET /api/ocrtaxcert/59/export" 200 237.236 ms
 9/9/2568 10:11:24 ::ffff:172.18.0.1 - OA_uswatee [admin] "GET /api/ocrtaxcert/70/export" 200 141.543 ms
+9/9/2568 10:16:29 ::ffff:172.18.0.1 - nini [admin] "PATCH /api/ts/entries/624" 200 11.841 ms
+9/9/2568 10:16:29 ::ffff:172.18.0.1 - nini [admin] "POST /api/ts/day/ensure" 200 7.253 ms
+9/9/2568 10:16:29 ::ffff:172.18.0.1 - nini [admin] "GET /api/ts/entries?date=2025-09-09" 200 5.777 ms
+9/9/2568 10:16:29 ::ffff:172.18.0.1 - nini [admin] "GET /api/ts/summary/today" 200 4.450 ms
