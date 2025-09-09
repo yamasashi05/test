@@ -126,9 +126,9 @@ async function generateInvoiceNoPerCompanyTeam(connection, companyId, teamId) {
  * @param {string} receiptType - Receipt type (RE, RI, TAX)
  * @returns {Promise<string>} - Generated receipt number
  */
-async function generateReceiptNoPerCompany(connection, companyId, receiptType = 'RE') {
+async function generateReceiptNoPerCompany(connection, companyId, teamId, receiptType = 'RE') {
   const { prefix, yymm } = buildDocPrefix(receiptType);
-  const seq = await nextCompanyMonthlySeq(connection, receiptType, companyId, yymm);
+  const seq = await nextCompanyTeamMonthlySeq(connection, receiptType, companyId, teamId, yymm);
   return `${prefix}${String(seq).padStart(3, '0')}`;
 }
 
@@ -191,15 +191,15 @@ async function generateInvoiceNo(companyId, teamId) {
  * @param {string} receiptType - Receipt type (RE, RI, TAX)
  * @returns {Promise<string>} - Generated receipt number
  */
-async function generateReceiptNo(companyId, receiptType = 'RE') {
-  if (!companyId) {
-    throw new Error('company_id is required for receipt numbering');
+async function generateReceiptNo(companyId, teamId, receiptType = 'RE') {
+  if (!companyId || !teamId) {
+    throw new Error('company_id and team_id are required for receipt numbering');
   }
 
   const pool = db.promise();
   const connection = await pool.getConnection();
   try {
-    return await generateReceiptNoPerCompany(connection, companyId, receiptType);
+    return await generateReceiptNoPerCompany(connection, companyId, teamId, receiptType);
   } finally {
     connection.release();
   }

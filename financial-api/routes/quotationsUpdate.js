@@ -3,6 +3,7 @@ const router = express.Router();
 const db = require('../db');
 const authenticateToken = require('../middleware/authenticateToken');
 const { generateQuotationNoPerCompanyTeam } = require('../utils/sequenceGenerator');
+const { generateInvoiceNo } = require('../utils/sequenceGenerator');
 
 /* ────────────────────────────────────────────────────────────
  * Helpers
@@ -605,11 +606,21 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
     let approveIVBy = null;
     let is_invoice = 0;
 
+    // 🔹 Fetch quotation first
+    const [quotationRows] = await db.promise().query(
+        'SELECT company_id, team_id FROM quotations WHERE id = ?',
+        [id]
+      );
+  
+      if (quotationRows.length === 0) {
+        return res.status(404).json({ error: 'ไม่พบใบเสนอราคานี้' });
+      }
+  
+      const { company_id, team_id } = quotationRows[0];
+
     if (status === 'approved') {
-      const today = new Date();
-      const yy = String(today.getFullYear()).slice(-2);
-      const mm = String(today.getMonth() + 1).padStart(2, '0');
-      const prefix = `IV${yy}${mm}`;
+
+      const prefix = await generateInvoiceNo(company_id, team_id);
 
       const [rows] = await db.promise().query(
         `SELECT invoice_ref FROM quotations WHERE invoice_ref LIKE ? ORDER BY invoice_ref DESC LIMIT 1`,
@@ -617,11 +628,9 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
       );
 
       if (rows.length > 0) {
-        const last = rows[0].invoice_ref;
-        const num = parseInt(last.slice(prefix.length)) + 1;
-        invoice_ref = `${prefix}${String(num).padStart(3, '0')}`;
+        invoice_ref = `${prefix}`;
       } else {
-        invoice_ref = `${prefix}001`;
+        invoice_ref = `${prefix}`;
       }
 
       approveIVBy = req.user.id;

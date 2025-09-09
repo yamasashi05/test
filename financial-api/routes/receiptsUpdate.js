@@ -27,12 +27,12 @@ const toThaiDateOnly = (dateStr) => {
     return thTime.toISOString().split('T')[0];
 };
 // Company-specific numbering only (per doc_type, per company, per month)
-const generateReceiptRef = async (receipt_type = 'RE', companyId) => {
-    if (!companyId) {
-        throw new Error('company_id is required for receipt numbering');
+const generateReceiptRef = async (receipt_type, companyId, teamId) => {
+    if (!companyId || !teamId) {
+        throw new Error('company_id and team_id are required for receipt numbering');
     }
 
-    return await generateReceiptNo(companyId, receipt_type);
+    return await generateReceiptNo(companyId, teamId, receipt_type);
 };
 
 
@@ -47,7 +47,7 @@ router.post('/', authenticateToken, upload.single('attachment'), async (req, res
         amount,
         payment_date,
         receipt_note,
-        receipt_type = 'RE'   // <---- รับค่ามาจาก client
+        receipt_type   // <---- รับค่ามาจาก client
     } = req.body;
 
     const created_by = req.user.id;
@@ -58,7 +58,7 @@ router.post('/', authenticateToken, upload.single('attachment'), async (req, res
         }
         // Get company_id from the invoice/quotation
         const [invoiceRows] = await db.promise().query(
-            'SELECT company_id FROM quotations WHERE id = ?',
+            'SELECT company_id, team_id FROM quotations WHERE id = ?',
             [invoice_id]
         );
 
@@ -66,17 +66,19 @@ router.post('/', authenticateToken, upload.single('attachment'), async (req, res
             return res.status(404).json({ error: 'ไม่พบใบแจ้งหนี้ที่ระบุ' });
         }
 
-        const company_id = invoiceRows[0].company_id;
-        const receipt_ref = await generateReceiptRef(receipt_type, company_id); // ใช้ prefix ตามประเภทและบริษัท
+        const {company_id, team_id} = invoiceRows[0];
+        const receipt_ref = await generateReceiptRef(receipt_type, company_id, team_id); // ใช้ prefix ตามประเภทและบริษัท
 
         const sql = `
         INSERT INTO receipts
-        (invoice_id, receipt_ref, receipt_type, receipt_date, payment_method, bank_account, amount, payment_date, attachment, receipt_note, created_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (invoice_id, company_id, team_id, receipt_ref, receipt_type, receipt_date, payment_method, bank_account, amount, payment_date, attachment, receipt_note, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
 
         const [result] = await db.promise().query(sql, [
             invoice_id,
+            company_id,
+            team_id,
             receipt_ref,
             receipt_type, // <--- เพิ่มเข้า insert
             toThaiDateOnly(receipt_date),
