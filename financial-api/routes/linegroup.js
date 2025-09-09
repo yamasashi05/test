@@ -6,7 +6,10 @@ const crypto = require('crypto');
 const express = require('express');
 const router = express.Router();
 const db = require('../db'); // mysql2.createPool (callback style)
+const authenticateToken = require('../middleware/authenticateToken');
+const allowServiceOrJWTFactory = require('../middleware/allowServiceOrJWT');
 
+const allowServiceOrJWT = allowServiceOrJWTFactory(authenticateToken);
 // OPTIONAL: ถ้ามี JWT middleware ให้เปิดใช้
 // const authenticateToken = require('../middleware/authenticateToken');
 
@@ -940,63 +943,100 @@ function makeDailyReportCarousels(rows = [], opts = {}) {
   const maxNet = Math.max(1, ...list.map(r => Number(r?.net_minutes || 0)));
 
   const bubbles = list.map((r) => {
-    // --- ตัดชื่อผู้ใช้ให้ 20 ตัวอักษร (grapheme-safe) ---
     const username = truncateGrapheme(String(r.username || "-"), 20);
 
-    // --- ดึง todos “ทั้งหมด” แต่ละอันยาวสุด 20 ตัวอักษร ---
-    const lines = normalizePreviewLines(r, 'all');
+    // todos preview (ตัดข้อความยาวเกิน 40 ตัวอักษร/รายการ)
+    const rawTodos = normalizePreviewLines(r, "all");
+    const lines = rawTodos.map(t => truncateGrapheme(t, 40));
 
-    const todosShown = lines.length;                 // โชว์ครบตามจริง
+    const todosShown = lines.length;
     const net = Number(r.net_minutes || 0);
     const pct = Math.max(0, Math.min(100, Math.round((net * 100) / maxNet)));
-    const widthPct = Math.max(6, pct);
+    const widthPct = Math.max(6, pct); // อย่างน้อย 6% จะไม่หาย
     const colors = pickDailyColors(pct);
     const firstHM = timeHHmm(r.first_start);
     const lastHM = timeHHmm(r.last_end);
     const headSmall = mmToHHmm(net);
 
-    const bulletsText = lines.length ? `\n• ${lines.join('\n• ')}` : "";
-    const bodyText = `todos : ${todosShown}  first: ${firstHM} • last: ${lastHM}${bulletsText}`;
-
     return {
       type: "bubble",
-      size: "micro", // หรือ "nano" ถ้าต้องการเตี้ย—แต่รายการยาวมากจะอ่านยาก
-      header: { 
+      size: "mega", // เผื่อข้อความยาว ๆ
+      header: {
         type: "box",
         layout: "vertical",
         contents: [
-          { type: "text", text: username, color: "#ffffff", align: "start", size: "md", gravity: "center" },
-          { type: "text", text: headSmall, color: "#ffffff", align: "start", size: "xs", gravity: "center", margin: "lg" },
+          {
+            type: "text",
+            text: `👤 ${username}`,
+            color: "#ffffff",
+            size: "md",
+            weight: "bold",
+            wrap: true
+          },
+          {
+            type: "text",
+            text: `⏱️ ${headSmall}`,
+            color: "#ffffff",
+            size: "xs",
+            margin: "sm"
+          },
           {
             type: "box",
             layout: "vertical",
             contents: [
-              { type: "box", layout: "vertical", contents: [{ type: "filler" }], width: `${widthPct}%`, backgroundColor: colors.barBg, height: "6px" }
+              {
+                type: "box",
+                layout: "vertical",
+                contents: [{ type: "filler" }],
+                width: `${widthPct}%`,
+                height: "6px",
+                backgroundColor: colors.barBg
+              }
             ],
-            backgroundColor: colors.trackBg, height: "6px", margin: "sm"
+            backgroundColor: colors.trackBg,
+            height: "6px",
+            cornerRadius: "lg", // ✅ ใช้ที่ outer box
+            margin: "sm"
           }
         ],
         backgroundColor: colors.headerBg,
-        paddingTop: "19px", paddingAll: "12px", paddingBottom: "16px"
+        paddingAll: "12px"
       },
       body: {
         type: "box",
         layout: "vertical",
+        spacing: "sm",
+        paddingAll: "12px",
         contents: [
-          { type: "box", layout: "horizontal", contents: [{ type: "text", text: bodyText, color: "#8C8C8C", size: "sm", wrap: true }], flex: 1 }
-        ],
-        spacing: "md", paddingAll: "12px"
-      },
-      styles: { footer: { separator: false } }
+          {
+            type: "text",
+            text: `📌 ${todosShown} งาน | 🕒 ${firstHM} - ${lastHM}`,
+            size: "xs",
+            color: "#8E8E93",
+            wrap: true
+          },
+          ...lines.map(t => ({
+            type: "text",
+            text: `🔹 ${t}`,
+            size: "sm",
+            color: "#333333",
+            wrap: true
+          }))
+        ]
+      }
     };
   });
 
   const carousels = [];
   for (let i = 0; i < bubbles.length; i += maxPerCarousel) {
-    carousels.push({ type: "carousel", contents: bubbles.slice(i, i + maxPerCarousel) });
+    carousels.push({
+      type: "carousel",
+      contents: bubbles.slice(i, i + maxPerCarousel)
+    });
   }
   return { carousels, bubblesCount: bubbles.length };
 }
+
 
 
 
@@ -1024,7 +1064,7 @@ router.post('/flex/daily-report/build', async (req, res) => {
  * Body: { groupIds:[], date:"YYYY-MM-DD", rows:[...], altText? }
  * ส่งหลายคารูเซลเป็นหลาย flex message ให้ครบ
  */
-router.post('/flex/daily-report/push', async (req, res) => {
+router.post('/flex/daily-report/push', allowServiceOrJWT, async (req,res)=> {
   if (!ensureLineToken(res)) return;
   try {
     const { groupIds = [], date, rows = [], altText } = req.body || {};
