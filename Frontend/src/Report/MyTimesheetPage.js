@@ -1948,27 +1948,28 @@ export default function MyTimesheetPage() {
         <div className="col-lg-5">
           <div className="card h-100 shadow-sm border-0">
             <div
-              className="card-header"
+              className="card-header summary-card-header"
               style={{
-                background:
-                  "linear-gradient(90deg, rgba(13,110,253,0.12) 0%, rgba(13,110,253,0.06) 100%)",
-                borderLeft: "6px solid #0d6efd",
+                background: "white", 
+                borderLeft: "6px solid #0d6efd", border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
               }}
             >
-              <strong>Summary</strong>
+              <strong className="summary-title" style={{ fontSize: 22 }} >📜 Summary</strong>
             </div>
-            <div className="card-body">
-              <div className="d-flex flex-column h-100 justify-content-between">
+            <div className="card-body " style={{marginTop: "-10px"}}>
+              <div style={{borderTop: "1px solid #e5e7eb", /* gray-200 */
+  paddingTop: "1rem"}}></div>
+              <div className="d-flex flex-column h-100 justify-content-between" >
                 <div>
                   <div className="d-flex align-items-end justify-content-between">
                     <div>
-                      <div className="text-muted small">{STR[lang].totalTodayLive}</div>
+                      <div className="text-muted small" style={{marginBottom: "4px"}}>{STR[lang].totalTodayLive}</div>
                       <div style={{ fontSize: "1.6rem", fontWeight: 700 }}>
                         {fmt(sumMinutes, lang)}
                       </div>
                     </div>
                     <div className="text-end">
-                      <div className="text-muted small">{STR[lang].runningSection}</div>
+                      <div className="text-muted small" style={{marginBottom: "4px"}}>{STR[lang].runningSection}</div>
                       <div style={{ fontSize: "1.25rem", fontWeight: 600 }}>
                         {runningList.length}
                       </div>
@@ -1990,7 +1991,7 @@ export default function MyTimesheetPage() {
                   </div>
                 </div>
                 <div className="mt-3">
-                  <div className="d-flex gap-2 flex-wrap">
+                  <div className="d-flex gap-3 flex-wrap" style={{width: "200%", marginLeft: "-3%", marginBottom: "10%"}}>
                     <StatChip label={STR[lang].netTime} value={fmt(netMinutes, lang)} />
                     <StatChip
                       label={STR[lang].totalClosed}
@@ -2003,6 +2004,8 @@ export default function MyTimesheetPage() {
           </div>
         </div>
       </div>
+
+      
 
       {/* ===== My Assignments (assignee = me) ===== */}
       <div className="card mb-4 shadow-sm border-0">
