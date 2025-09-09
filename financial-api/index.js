@@ -210,6 +210,7 @@ const quotationItemsRoutes = require('./routes/quotation_items');
 const salesTasksRoutes = require('./routes/salesTasks');
 const smeCompanyRoutes = require('./routes/sme_company');
 const registrationChecklists = require('./routes/registrationChecklists');
+const schedulerLineflex = require('./routes/schedulerlineflex');
 
 // NEW: LINE Group Sender router (prefix /api/linegroup)
 const linegroupRoutes = require('./routes/linegroup');
@@ -220,6 +221,8 @@ const linegroupRoutes = require('./routes/linegroup');
 app.use('/api/auth', authRoutes);
 app.use('/api/internship-applicants', internshipApplicants);
 app.use('/api/webhook', lineWebhook); // LINE webhook เก่า (public)
+app.use('/api/scheduler', schedulerLineflex);
+
 // app.use('/api/linegroup', linegroupRoutes);
 
 // ✅ อนุญาต webhook ใหม่ของ linegroup ให้เป็น public เช่นกัน
