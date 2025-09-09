@@ -223065,3 +223065,8 @@
 9/9/2568 17:26:18 ::ffff:172.18.0.1 - Paper [admin] "GET /api/ts/summary/today" 304 6.805 ms
 9/9/2568 17:28:11 ::ffff:172.18.0.1 - PODO [admin] "POST /api/ts/entries/615/checklist/ck-mfbvtzl1-f52m8r/stop" 200 18.526 ms
 9/9/2568 17:28:11 ::ffff:172.18.0.1 - PODO [admin] "GET /api/ts/entries/615/checklist" 200 10.011 ms
+9/9/2568 17:29:00 ::ffff:172.18.0.1 - PODO [admin] "POST /api/assign/assignments" 201 9.545 ms
+9/9/2568 17:29:00 ::ffff:172.18.0.1 - PODO [admin] "POST /api/ts/entries" 201 13.377 ms
+9/9/2568 17:29:00 ::ffff:172.18.0.1 - PODO [admin] "POST /api/ts/day/ensure" 200 8.070 ms
+9/9/2568 17:29:00 ::ffff:172.18.0.1 - PODO [admin] "GET /api/ts/entries?date=2025-09-09" 200 9.311 ms
+9/9/2568 17:29:00 ::ffff:172.18.0.1 - PODO [admin] "GET /api/ts/summary/today" 304 7.545 ms
