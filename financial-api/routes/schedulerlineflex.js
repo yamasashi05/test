@@ -7,23 +7,40 @@ const db = require('../db'); // mysql2.createPool (callback style)
 const axios = require('axios');
 const https = require('https');
 const cron = require('node-cron');
+const jwt = require('jsonwebtoken');
 require('dotenv').config();
 
 /* ========================= CONFIG ========================= */
-const BASE_URL  = (process.env.BASE_URL  || 'http://localhost:3000').replace(/\/+$/,'');
-const API_PREFIX= process.env.API_PREFIX || '/api';
-const API_URL   = `${BASE_URL}${API_PREFIX}`;    // ex. https://your-domain/api
-const TZ        = process.env.TZ || 'Asia/Bangkok';
+const BASE_URL   = (process.env.BASE_URL  || 'http://localhost:3000').replace(/\/+$/,'');
+const API_PREFIX = process.env.API_PREFIX || '/api';
+const API_URL    = `${BASE_URL}${API_PREFIX}`;       // ex. https://your-domain/api
+const TZ         = process.env.TZ || 'Asia/Bangkok';
 
-// Timesheet service config (แก้ 403 ด้วยการตั้งค่า headers ที่นี่)
+// Timesheet service (แก้ 403 ด้วย header + SELFJWT)
 const TS_API_URL = (process.env.TS_API_URL || API_URL).replace(/\/+$/,'');
 const TS_API_PATH= process.env.TS_API_PATH || '/ts/admin/summary/day';
+const TS_ALLOW_SELF_SIGNED = String(process.env.TS_ALLOW_SELF_SIGNED || '0') === '1';
+
+/** โหมด auth ภายใน (แนะนำ: SELFJWT) */
+const TS_AUTH_MODE = (process.env.TS_AUTH_MODE || 'SELFJWT').toUpperCase(); // SELFJWT | BEARER | BASIC | CUSTOM
+
+// SELFJWT config (ใช้ secret เดียวกับระบบ)
+const TS_JWT_SECRET     = process.env.TS_JWT_SECRET || process.env.JWT_SECRET || '';
+const TS_JWT_AUD        = process.env.TS_JWT_AUD || 'internal';
+const TS_JWT_ISS        = process.env.TS_JWT_ISS || 'scheduler';
+const TS_JWT_SCOPE      = process.env.TS_JWT_SCOPE || 'timesheet.read';
+const TS_JWT_EXPIRES_IN = process.env.TS_JWT_EXPIRES_IN || '1h';
+
+// (โหมดอื่นเผื่อไว้)
 const TS_AUTH_BEARER     = process.env.TS_AUTH_BEARER || '';
 const TS_AUTH_BASIC_USER = process.env.TS_AUTH_BASIC_USER || '';
 const TS_AUTH_BASIC_PASS = process.env.TS_AUTH_BASIC_PASS || '';
 const TS_AUTH_HEADER_KEY = process.env.TS_AUTH_HEADER_KEY || '';
 const TS_AUTH_HEADER_VAL = process.env.TS_AUTH_HEADER_VAL || '';
-const TS_ALLOW_SELF_SIGNED = String(process.env.TS_ALLOW_SELF_SIGNED || '0') === '1';
+
+if (!/^https:\/\//i.test(BASE_URL)) {
+  console.warn('[Scheduler] WARNING: BASE_URL is not HTTPS — LINE media/links may fail.');
+}
 
 /* ======================= DB Helper ======================== */
 function q(sql, params = []) {
@@ -111,8 +128,29 @@ const tsAxios = axios.create({
   timeout: 15000,
   httpsAgent,
 });
+
+// SELFJWT → สร้าง JWT อายุสั้นทุกครั้ง
+function getSelfJwt() {
+  if (!TS_JWT_SECRET) return null;
+  const payload = {
+    sub: 'scheduler',
+    role: 'system',
+    aud: TS_JWT_AUD,
+    scope: Array.isArray(TS_JWT_SCOPE)
+      ? TS_JWT_SCOPE
+      : String(TS_JWT_SCOPE).split(',').map(s=>s.trim()).filter(Boolean),
+    iss: TS_JWT_ISS,
+  };
+  return jwt.sign(payload, TS_JWT_SECRET, { algorithm: 'HS256', expiresIn: TS_JWT_EXPIRES_IN });
+}
+
 function buildTsHeaders() {
   const headers = {};
+  if (TS_AUTH_MODE === 'SELFJWT') {
+    const t = getSelfJwt();
+    if (t) headers.Authorization = `Bearer ${t}`;
+    return headers;
+  }
   if (TS_AUTH_BEARER) headers.Authorization = `Bearer ${TS_AUTH_BEARER}`;
   if (TS_AUTH_BASIC_USER || TS_AUTH_BASIC_PASS) {
     const b64 = Buffer.from(`${TS_AUTH_BASIC_USER}:${TS_AUTH_BASIC_PASS}`).toString('base64');
@@ -129,7 +167,13 @@ router.get('/health', (_req, res) => {
   res.json({
     ok: true, service: 'schedulerlineflex', time: Date.now(), tz: TZ,
     apiUrl: API_URL, tsApiUrl: TS_API_URL, tsPath: TS_API_PATH,
-    tsAuth: { bearer: !!TS_AUTH_BEARER, basicUser: !!TS_AUTH_BASIC_USER, headerKey: TS_AUTH_HEADER_KEY || '', selfSigned: TS_ALLOW_SELF_SIGNED }
+    authMode: TS_AUTH_MODE,
+    tsAuth: {
+      bearer: TS_AUTH_MODE==='BEARER' && !!TS_AUTH_BEARER,
+      basicUser: TS_AUTH_MODE==='BASIC' && !!TS_AUTH_BASIC_USER,
+      headerKey: TS_AUTH_MODE==='CUSTOM' ? TS_AUTH_HEADER_KEY || '' : '',
+      selfSigned: TS_ALLOW_SELF_SIGNED
+    }
   });
 });
 
@@ -250,16 +294,16 @@ router.get('/diag/ts', async (req, res) => {
     res.status(500).json({
       ok: false, error: e.message, status,
       hint: (status === 401 || status === 403)
-        ? 'Timesheet ต้องการสิทธิ์: ตั้งค่า TS_AUTH_BEARER / BASIC / HEADER ให้ถูกต้อง'
+        ? 'Timesheet ต้องการสิทธิ์: ใช้ SELFJWT (ค่าดีฟอลต์) หรือกำหนด TS_AUTH_* ให้ถูกต้อง'
         : undefined,
       url: `${TS_API_URL}${TS_API_PATH}`,
       headersSent: {
-        Authorization: TS_AUTH_BEARER
-          ? `Bearer ${redact(TS_AUTH_BEARER)}`
-          : (TS_AUTH_BASIC_USER||TS_AUTH_BASIC_PASS)
-              ? `Basic ${redact(Buffer.from(`${TS_AUTH_BASIC_USER}:${TS_AUTH_BASIC_PASS}`).toString('base64'))}`
-              : undefined,
-        [TS_AUTH_HEADER_KEY]: TS_AUTH_HEADER_VAL ? redact(TS_AUTH_HEADER_VAL) : undefined
+        mode: TS_AUTH_MODE,
+        Authorization: TS_AUTH_MODE==='SELFJWT' ? 'Bearer <selfjwt...>' :
+          TS_AUTH_BEARER ? `Bearer ${redact(TS_AUTH_BEARER)}` :
+          (TS_AUTH_BASIC_USER||TS_AUTH_BASIC_PASS) ? `Basic ${redact(Buffer.from(`${TS_AUTH_BASIC_USER}:${TS_AUTH_BASIC_PASS}`).toString('base64'))}` :
+          undefined,
+        [TS_AUTH_HEADER_KEY || '']: TS_AUTH_HEADER_VAL ? redact(TS_AUTH_HEADER_VAL) : undefined
       },
       dataSample: typeof data === 'object' ? data : String(data || '')
     });
@@ -281,7 +325,7 @@ async function fetchRowsForDate(dateStr) {
     const body = e.response?.data;
     console.error('[Scheduler] fetchRowsForDate error:', e.message, `status=${st || 'n/a'}`);
     if (st === 401 || st === 403) {
-      console.error('→ Hint: ตั้งค่า TS_AUTH_* ใน .env ให้ถูกต้อง (Bearer/Basic/Custom header)');
+      console.error('→ Hint: ใช้ SELFJWT (ตั้ง TS_AUTH_MODE=SELFJWT) หรือกำหนด TS_AUTH_* ให้ถูกต้อง');
     }
     if (body) {
       try {
