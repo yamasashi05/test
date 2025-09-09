@@ -12,6 +12,7 @@ import dayjs from "dayjs";
 import "dayjs/locale/th";
 import Swal from "sweetalert2";
 import Sidebar from "../Components/Sidebar";
+import { createPortal } from "react-dom";
 
 const API_BASE = process.env.REACT_APP_API_URL || "http://localhost:3000";
 const api = axios.create({ baseURL: `${API_BASE}/api` });
@@ -582,6 +583,31 @@ function ActionCell({
     </div>
   );
 }
+function PortalModal({ open, onClose, children, size = "modal-lg" }) {
+  if (!open) return null;
+  return createPortal(
+    <div
+      className="modal d-block"
+      tabIndex="-1"
+      onClick={onClose}
+      style={{
+        position: "fixed",
+        inset: 0,
+        backgroundColor: "rgba(0,0,0,0.35)",
+        zIndex: 2000, // ให้ชนะ sidebar/card ใด ๆ
+      }}
+    >
+      <div
+        className={`modal-dialog ${size} modal-dialog-centered`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-content">{children}</div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 
 export default function MyTimesheetPage() {
   const [lang, setLang] = useState(localStorage.getItem("ui_lang") || "th");
@@ -906,6 +932,104 @@ export default function MyTimesheetPage() {
     },
     [runningList, lang, workDate, loadAll]
   );
+  const [startModalOpen, setStartModalOpen] = useState(false);
+  const [startMode, setStartMode] = useState("timer"); // "timer" | "manual"
+
+    // ADD: submit from Quick Start Modal
+  const handleQuickSubmit = useCallback(async () => {
+    // ใช้ค่าเดิมจาก state: todo, saOn, saCompany, saCategory, saPriority, saDue, manual
+    const title = (todo || "").trim();
+    if (!title) {
+      Swal.fire("Oops", STR[lang].mustFill, "warning");
+      return;
+    }
+
+    try {
+      let assignment_id = null;
+      if (saOn) {
+        if (!saCompany) {
+          Swal.fire("Oops", STR[lang].saNeedCompany, "warning");
+          return;
+        }
+        const payload = {
+          company_id: Number(saCompany),
+          title,
+          description: title,
+          category_id: saCategory ? Number(saCategory) : null,
+          priority: saPriority || "normal",
+          status: "in_progress",
+          assignee_username: me.username,
+          reviewer_username: me.username,
+          due_date: saDue || null,
+        };
+        const { data: a } = await api.post("/assign/assignments", payload);
+        assignment_id = a?.id || a?.assignment_id || null;
+      }
+
+      if (startMode === "timer") {
+        // ข้อกำหนดเดิม: เริ่มได้เฉพาะ "วันนี้"
+        if (workDate !== today()) {
+          setWorkDate(today());
+          Swal.fire("Info", STR[lang].startTodayOnly, "info");
+          return;
+        }
+        // ปิดงานที่วิ่งอยู่ให้หมด
+        for (const e of runningList) await stopEntry(e);
+
+        // เริ่มจับเวลา
+        await api.post("/ts/entries", {
+          date: workDate,
+          description: title,
+          start_time: toSQL(new Date()),
+          source: "timer",
+          ...(assignment_id ? { assignment_id } : {}),
+        });
+      } else {
+        // manual mode — ใช้เวลา start/end จาก manual
+        const { startHHmm, endHHmm } = manual;
+        if (!startHHmm || !endHHmm) {
+          Swal.fire("Oops", STR[lang].mustFill, "warning");
+          return;
+        }
+        if (endHHmm <= startHHmm) {
+          Swal.fire("Oops", STR[lang].endAfterStart, "warning");
+          return;
+        }
+        await api.post("/ts/entries", {
+          date: workDate,
+          description: title,
+          start_time: `${workDate} ${startHHmm}:00`,
+          end_time: `${workDate} ${endHHmm}:00`,
+          source: "manual",
+          break_minutes: 0,
+          ...(assignment_id ? { assignment_id } : {}),
+        });
+      }
+
+      // reset & reload
+      setTodo("");
+      setManual({ description: "", startHHmm: "", endHHmm: "" });
+      await loadAll(workDate);
+      setStartModalOpen(false);
+    } catch (e) {
+      Swal.fire("Oops", e?.response?.data?.error || STR[lang].addFail, "error");
+    }
+  }, [
+    startMode,
+    todo,
+    saOn,
+    saCompany,
+    saCategory,
+    saPriority,
+    saDue,
+    manual,
+    me?.username,
+    workDate,
+    runningList,
+    stopEntry,
+    loadAll,
+    lang,
+  ]);
 
   // ===== Self-assign start handler =====
   const handleStart = useCallback(
@@ -1591,20 +1715,19 @@ export default function MyTimesheetPage() {
       {/* Running / Manual */}
       <div className="row g-3 mb-3">
         <div className="col-lg-7">
-          <div className="card h-100 shadow-sm border-0 ts-card">
+          <div className="card h-100 shadow-sm border-0">
             <div
-              className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 ts-card-header"
+              className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 summary-card-header-green "
               style={{
-                background:
-                  "linear-gradient(90deg, rgba(25,135,84,0.12) 0%, rgba(25,135,84,0.06) 100%)",
-                borderLeft: "6px solid #198754",
+                background: "white", 
+                borderLeft: "6px solid #0d6efd", border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
               }}
             >
               <div
                 className="fw-semibold d-flex align-items-center gap-2"
-                style={{ fontSize: "1.05rem" }}
+                style={{ fontSize: "1.2rem" }}
               >
-                <span>⚡ {STR[lang].runningSection}</span>
+                <span>💼 {STR[lang].runningSection}</span>
                 {runningList.length > 0 && (
                   <span className="badge text-bg-success">
                     {runningList.length}
@@ -1612,39 +1735,226 @@ export default function MyTimesheetPage() {
                 )}
               </div>
               <div className="d-flex align-items-center gap-2">
-                <div role="tablist" className="ts-seg">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={mode === "timer"}
-                    className={`ts-seg-btn ${mode === "timer" ? "is-active" : ""}`}
-                    onClick={() => setMode("timer")}
-                  >
-                    {STR[lang].modeTimer}
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={mode === "manual"}
-                    className={`ts-seg-btn ${mode === "manual" ? "is-active" : ""}`}
-                    onClick={() => setMode("manual")}
-                  >
-                    {STR[lang].modeManual}
-                  </button>
-                </div>
                 {runningList.length > 0 && workDate === today() && (
                   <button
-                    className="btn btn-danger ms-2"
+                    className="btn btn-danger"
                     onClick={stopAllRunning}
                     disabled={loading || busy.stopAll}
                   >
                     {busy.stopAll ? "…" : STR[lang].stopAll}
                   </button>
                 )}
+                {/* Quick Start Modal */}
+                {startModalOpen && (
+                  <PortalModal open={startModalOpen} onClose={() => setStartModalOpen(false)}>
+                      <div
+                        className="modal-header"
+                        style={{
+                          background:
+                            "white",
+                          
+                        }}
+                      >
+                        <h5 className="modal-title">▶︎ {STR[lang].quickStart}</h5>
+                        <button type="button" className="btn-close" onClick={() => setStartModalOpen(false)} />
+                      </div>
+                      <div className="small text-muted mt-2 " style={{marginLeft: "1rem"}}>{STR[lang].oneRunningHint}</div>
+                        <div className="modal-body">
+                          {/* เลือกโหมด */}
+                          <div className="d-flex gap-2 mb-3">
+                            <div className="btn-group" role="group" aria-label="mode">
+                              <input
+                                type="radio"
+                                className="btn-check"
+                                id="qs-mode-timer"
+                                autoComplete="off"
+                                checked={startMode === "timer"}
+                                onChange={() => setStartMode("timer")}
+                              />
+                              <label className="btn btn-outline-primary" htmlFor="qs-mode-timer">
+                                {STR[lang].modeTimer}
+                              </label>
+
+                              <input
+                                type="radio"
+                                className="btn-check"
+                                id="qs-mode-manual"
+                                autoComplete="off"
+                                checked={startMode === "manual"}
+                                onChange={() => setStartMode("manual")}
+                              />
+                              <label className="btn btn-outline-primary" htmlFor="qs-mode-manual">
+                                {STR[lang].modeManual}
+                              </label>
+                            </div>
+                          </div>
+
+                          {/* ฟอร์ม */}
+                          <div className="row g-2">
+                            <div className="col-12">
+                              <label className="form-label small">{STR[lang].todo}</label>
+                              <textarea
+                                className="form-control"
+                                rows={2}
+                                placeholder={STR[lang].saTitle}
+                                value={todo}
+                                onChange={(e) => setTodo(e.target.value)}
+                              />
+                            </div>
+
+                            
+
+                            {/* Assign to me */}
+                            <div className="col-12 d-flex align-items-center justify-content-between">
+                              <strong className="small">{STR[lang].startAssignTitle}</strong>
+                              <div className="form-check form-switch">
+                                <input
+                                  className="form-check-input"
+                                  type="checkbox"
+                                  id="qs-saOn"
+                                  checked={saOn}
+                                  onChange={(e) => setSaOn(e.target.checked)}
+                                />
+                                <label className="form-check-label small" htmlFor="qs-saOn">
+                                  {STR[lang].saOn}
+                                </label>
+                              </div>
+                            </div>
+
+                            <div className="col-12 col-sm-6 col-md-4">
+                              <label className="form-label small">{STR[lang].saCompany}</label>
+                              <select
+                                className="form-select"
+                                value={saCompany}
+                                onChange={(e) => setSaCompany(e.target.value)}
+                                disabled={!saOn}
+                              >
+                                <option value="">
+                                  {companies.length ? STR[lang].saPickCompany : STR[lang].saNoCompanies}
+                                </option>
+                                {companies.map((c) => (
+                                  <option key={c.company_id} value={c.company_id}>
+                                    {c.company_name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div className="col-6 col-md-3">
+                              <label className="form-label small">{STR[lang].saCategory}</label>
+                              <select
+                                className="form-select"
+                                value={saCategory}
+                                onChange={(e) => setSaCategory(e.target.value)}
+                                disabled={!saOn}
+                              >
+                                <option value="">
+                                  {categories.length ? STR[lang].saPickCategory : STR[lang].saNoCategories}
+                                </option>
+                                {categories.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.code} — {c.name_th || c.name_en || c.code}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div className="col-6 col-md-2">
+                              <label className="form-label small">{STR[lang].saPriority}</label>
+                              <select
+                                className="form-select"
+                                value={saPriority}
+                                onChange={(e) => setSaPriority(e.target.value)}
+                                disabled={!saOn}
+                              >
+                                <option value="low">low</option>
+                                <option value="normal">normal</option>
+                                <option value="high">high</option>
+                                <option value="urgent">urgent</option>
+                              </select>
+                            </div>
+
+                            <div className="col-6 col-md-3 col-lg-3">
+                              <label className="form-label small">{STR[lang].saDue}</label>
+                              <input
+                                type="date"
+                                className="form-control"
+                                value={saDue}
+                                onChange={(e) => setSaDue(e.target.value)}
+                                disabled={!saOn}
+                              />
+                            </div>
+
+                            {/* เวลาเริ่ม/จบ แสดงเฉพาะโหมด manual */}
+                            {startMode === "manual" && (
+                              <>
+                                <div className="col-6 col-md-3">
+                                  <label className="form-label small">{STR[lang].startTime}</label>
+                                  <input
+                                    type="time"
+                                    className="form-control"
+                                    value={manual.startHHmm}
+                                    onChange={(e) =>
+                                      setManual((s) => ({ ...s, startHHmm: e.target.value }))
+                                    }
+                                  />
+                                </div>
+                                <div className="col-6 col-md-3">
+                                  <label className="form-label small">{lang === "th" ? "เวลาจบ" : "End time"}</label>
+                                  <div className="input-group">
+                                    <input
+                                      type="time"
+                                      className="form-control"
+                                      value={manual.endHHmm}
+                                      onChange={(e) =>
+                                        setManual((s) => ({ ...s, endHHmm: e.target.value }))
+                                      }
+                                    />
+                                    {workDate === today() && (
+                                      <button
+                                        type="button"
+                                        className="btn btn-outline-secondary"
+                                        onClick={() =>
+                                          setManual((s) => ({ ...s, endHHmm: dayjs().format("HH:mm") }))
+                                        }
+                                      >
+                                        {STR[lang].now}
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="modal-footer">
+                        <button className="btn btn-success" onClick={handleQuickSubmit}>
+                          {startMode === "timer" ? `▶︎ ${STR[lang].start}` : STR[lang].add}
+                        </button>
+                        <button className="btn btn-secondary" onClick={() => setStartModalOpen(false)}>
+                          {STR[lang].cancel}
+                        </button>
+                      </div>
+                    </PortalModal>
+                )}
+
+                {/* Quick Start → open modal */}
+                <button
+                  type="button"
+                  className="btn btn-outline-success ms-2"
+                  onClick={() => {
+                    setStartMode("timer"); // default
+                    setStartModalOpen(true);
+                  }}
+                >
+                  + {STR[lang].quickStart}
+                </button>
               </div>
             </div>
-            <div className="card-body">
-              <div className="small text-muted mt-2">{STR[lang].oneRunningHint}</div>
+            <div style={{borderTop: "1px solid #e5e7eb", /* gray-200 */paddingTop: "1rem"}}></div>
+            <div className="card-body" style={{marginTop: "-28px"}}>
+              
 
               {mode === "timer" && (
                 <>
@@ -1957,8 +2267,7 @@ export default function MyTimesheetPage() {
               <strong className="summary-title" style={{ fontSize: 22 }} >📜 Summary</strong>
             </div>
             <div className="card-body " style={{marginTop: "-10px"}}>
-              <div style={{borderTop: "1px solid #e5e7eb", /* gray-200 */
-  paddingTop: "1rem"}}></div>
+              <div style={{borderTop: "1px solid #e5e7eb", /* gray-200 */paddingTop: "1rem"}}></div>
               <div className="d-flex flex-column h-100 justify-content-between" >
                 <div>
                   <div className="d-flex align-items-end justify-content-between">
@@ -2788,35 +3097,24 @@ export default function MyTimesheetPage() {
 
       {/* Assignment View Modal */}
       {showAssignModal && (
-        <div
-          className="modal d-block"
-          tabIndex="-1"
-          onClick={() => setShowAssignModal(false)}
-          style={{ backgroundColor: "rgba(0,0,0,0.35)" }}
-        >
-          <div
-            className="modal-dialog modal-lg modal-dialog-centered"
-            onClick={(ev) => ev.stopPropagation()}
+        <PortalModal
+            open={showAssignModal}
+            onClose={() => setShowAssignModal(false)}
+            size="modal-lg"
           >
-            <div className="modal-content">
-              <div
-                className="modal-header"
-                style={{
-                  background:
-                    "linear-gradient(90deg, rgba(102,16,242,0.12) 0%, rgba(102,16,242,0.06) 100%)",
-                  borderLeft: "6px solid #6610f2",
-                }}
-              >
-                <h5 className="modal-title">
-                  Assignment{" "}
-                  <span className="badge text-bg-dark">#{modalAssignId}</span>
-                </h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setShowAssignModal(false)}
-                />
-              </div>
+            <div
+              className="modal-header"
+              style={{
+                background:
+                  "linear-gradient(90deg, rgba(102,16,242,0.12) 0%, rgba(102,16,242,0.06) 100%)",
+                borderLeft: "6px solid #6610f2",
+              }}
+            >
+              <h5 className="modal-title">
+                Assignment <span className="badge text-bg-dark">#{modalAssignId}</span>
+              </h5>
+              <button type="button" className="btn-close" onClick={() => setShowAssignModal(false)} />
+            </div>
               <div className="modal-body">
                 {modalLoading ? (
                   <div className="text-center my-4">
@@ -2966,9 +3264,7 @@ export default function MyTimesheetPage() {
                   </button>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
+            </PortalModal>
       )}
     </div>
   );
