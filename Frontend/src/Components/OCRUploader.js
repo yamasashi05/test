@@ -270,10 +270,10 @@ export default function BankStatement() {
         </span>
       </h2>
       {showTooltip && <TutorialOCR onClose={() => setShowTooltip(false)} />}
-      <BankPanel title="KBank Progress" bankType="kbank" />
-      <BankPanel title="BBL Bank Progress" bankType="bbl" />
-      <BankPanel title="UOB Bank Progress" bankType="uob" />
-      <BankPanel title="Krungsri Bank Progress" bankType="krungsri" />
+      <BankPanel title="OCR KBank" bankType="kbank" />
+      <BankPanel title="OCR BBL Bank" bankType="bbl" />
+      <BankPanel title="OCR UOB Bank" bankType="uob" />
+      <BankPanel title="OCR Krungsri BanK" bankType="krungsri" />
     </div>
   );
 }
