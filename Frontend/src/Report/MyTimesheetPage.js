@@ -2068,8 +2068,8 @@ export default function MyTimesheetPage() {
                           <div className="fw-semibold">{a.company_name || "-"}</div>
                         </td>
                         <td data-label={STR[lang].todo}>
-                          <div className="fw-semibold">{a.title}</div>
-                          <div className="small">{linkify(a.description)}</div>
+                          <div className="fw-semibold assignment-title">{a.title}</div>
+                          <div className="small assignment-title">{linkify(a.description)}</div>
                         </td>
                         <td data-label={STR[lang].priority}>
                           <span className={`badge ${prioCls}`}>{a.priority || "-"}</span>
@@ -2132,34 +2132,7 @@ export default function MyTimesheetPage() {
             <strong>🧐 {STR[lang].reviewQueueTitle}</strong>
             <span className="badge text-bg-dark">{reviewQueue.length}</span>
           </div>
-          <div className="d-flex align-items-center gap-2">
-            <label className="form-label m-0 small">{STR[lang].reviewFilter}</label>
-            <select
-              className="form-select form-select-sm"
-              style={{ minWidth: 180 }}
-              value={reviewCat}
-              onChange={(e) => setReviewCat(e.target.value)}
-            >
-              <option value="">{STR[lang].reviewAll}</option>
-              {[...new Set(reviewQueue.map((x) => x.category_code || "-"))].map((code) => (
-                <option key={code} value={code}>
-                  {(
-                    categories.find((c) => c.code === code)?.name_th ||
-                    categories.find((c) => c.code === code)?.name_en ||
-                    code
-                  ) || code}
-                </option>
-              ))}
-            </select>
-            <button
-              className="btn btn-sm btn-outline-secondary"
-              onClick={loadReviewQueue}
-              disabled={reviewLoading}
-              title={STR[lang].refresh}
-            >
-              {reviewLoading ? "…" : "↻"}
-            </button>
-          </div>
+          
         </div>
 
         {/* Category summary chips */}
@@ -2228,7 +2201,7 @@ export default function MyTimesheetPage() {
                       <tr key={a.id}>
                         <td className="fw-semibold">{a.company_name || "-"}</td>
                         <td>
-                          <div className="fw-semibold">{a.title}</div>
+                          <div className="fw-semibold assignment-title" style={{minWidth: "400px"}}>{a.title}</div>
                           <div
                             className="small text-muted"
                             style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
@@ -2242,7 +2215,7 @@ export default function MyTimesheetPage() {
                         <td>{a.assignee_username || "-"}</td>
                         <td>
                           <div className="fw-semibold">{fmtLong(w, lang)}</div>
-                          <div className="small text-muted">
+                          <div className="small text-muted" style={{minWidth: "120px"}}>
                             {STR[lang].reviewSince}:{" "}
                             {readyAt ? dayjs(readyAt).format("DD MMM HH:mm") : "-"}
                           </div>

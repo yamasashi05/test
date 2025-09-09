@@ -163,3 +163,10 @@
 .menu-item .hint{margin-left:auto;color:#6c757d;font-size:.75rem}
 
 .badge-chip{border-radius:999px;padding:.35rem .6rem;font-weight:600}
+
+
+.assignment-title {
+  white-space: normal;   /* อนุญาตให้ตัดบรรทัด */
+  word-break: break-word; /* ถ้าคำยาวมากก็หั่นบรรทัดได้ */
+  max-width: 300px;      /* กันล้น ให้ความกว้างตารางเหมาะสม */
+}
