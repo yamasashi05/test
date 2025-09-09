@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const db = require('../db');
 const authenticateToken = require('../middleware/authenticateToken');
+const { generateReceiptNo } = require('../utils/sequenceGenerator');
 // 🔸 Multer สำหรับแนบไฟล์
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
@@ -25,65 +26,13 @@ const toThaiDateOnly = (dateStr) => {
     const thTime = new Date(date.getTime() + 7 * 60 * 60 * 1000);
     return thTime.toISOString().split('T')[0];
 };
-// ⏰ ช่วยสร้างเลขใบเสร็จแบบ REYYMMDDxxx
-// 📌 สร้างเลขที่ใบเสร็จ: REYYMMxxx (เช่น RE2507001) - แยกตามบริษัท
-function buildReceiptPrefix(receipt_type = 'RE', date = new Date()) {
-  const yy = ('' + date.getFullYear()).slice(-2);
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  return { prefix: `${receipt_type}${yy}${mm}`, yymm: `${yy}${mm}` };
-}
-
-// สร้าง/จองเลขลำดับรายเดือน-รายบริษัทแบบ atomic ผ่านตาราง seq_company_month สำหรับใบเสร็จ
-async function nextCompanyMonthlySeqReceipt(connection, companyId, receipt_type = 'RE') {
-  const { yymm } = buildReceiptPrefix(receipt_type);
-
-  await connection.beginTransaction();
-  try {
-    // ensure row
-    await connection.query(
-      `INSERT INTO seq_company_month (doc_type, company_id, yymm, current)
-       VALUES (?, ?, ?, 0)
-       ON DUPLICATE KEY UPDATE current = current`,
-      [receipt_type, companyId, yymm]
-    );
-
-    // atomic increment
-    await connection.query(
-      `UPDATE seq_company_month
-         SET current = LAST_INSERT_ID(current + 1)
-       WHERE doc_type = ? AND company_id = ? AND yymm = ?`,
-      [receipt_type, companyId, yymm]
-    );
-
-    const [[row]] = await connection.query(`SELECT LAST_INSERT_ID() AS seq`);
-    await connection.commit();
-    return { seq: row.seq, yymm };
-  } catch (e) {
-    await connection.rollback();
-    throw e;
-  }
-}
-
-// ได้เลขใบเสร็จแบบแยกตามบริษัท: REYYMM + running (001…)
-async function generateReceiptRefPerCompany(connection, companyId, receipt_type = 'RE') {
-  const { prefix } = buildReceiptPrefix(receipt_type);
-  const { seq } = await nextCompanyMonthlySeqReceipt(connection, companyId, receipt_type);
-  return `${prefix}${String(seq).padStart(3, '0')}`;
-}
-
 // Company-specific numbering only (per doc_type, per company, per month)
 const generateReceiptRef = async (receipt_type = 'RE', companyId) => {
     if (!companyId) {
         throw new Error('company_id is required for receipt numbering');
     }
 
-    const pool = db.promise();
-    const connection = await pool.getConnection();
-    try {
-        return await generateReceiptRefPerCompany(connection, companyId, receipt_type);
-    } finally {
-        connection.release();
-    }
+    return await generateReceiptNo(companyId, receipt_type);
 };
 
 
@@ -142,8 +91,14 @@ router.post('/', authenticateToken, upload.single('attachment'), async (req, res
 
         res.json({ success: true, id: result.insertId, receipt_ref });
     } catch (err) {
-        console.error('Insert receipt error:', err);
-        res.status(500).json({ error: 'ไม่สามารถบันทึกใบเสร็จได้', detail: err.message });
+        console.error('Insert receipt error:', err);  // already here
+        res.status(500).json({
+            error: 'ไม่สามารถบันทึกใบเสร็จได้',
+            detail: err.message,
+            stack: err.stack,  // <---- add this temporarily
+            body: req.body,    // <---- log input
+            file: req.file     // <---- log file info
+        });
     }
 });
 
