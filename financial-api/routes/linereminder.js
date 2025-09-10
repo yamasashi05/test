@@ -156,9 +156,7 @@ function isHttpsUrl(u) {
 function buildReminderBubble(task, d_minus, secret) {
   const exp = Math.floor(Date.now() / 1000) + 3600; // 1h
   const baseDone   = `a=done&id=${task.id}&exp=${exp}`;
-  const baseSnooze = `a=snooze&id=${task.id}&days=1&exp=${exp}`;
   const sigDone    = signPostback(baseDone, secret);
-  const sigSnooze  = signPostback(baseSnooze, secret);
 
   const headerBg = headerColorByDM(d_minus);
 
@@ -172,10 +170,6 @@ function buildReminderBubble(task, d_minus, secret) {
     {
       type: 'button', style: 'primary', height: 'sm',
       action: { type: 'postback', label: '✅ งานเสร็จแล้ว', data: `${baseDone}&sig=${sigDone}` }
-    },
-    {
-      type: 'button', style: 'secondary', height: 'sm',
-      action: { type: 'postback', label: '⏰ เลื่อน 1 วัน', data: `${baseSnooze}&sig=${sigSnooze}` }
     }
   ];
   if (task.dashboard_url && isHttpsUrl(task.dashboard_url)) {
@@ -665,7 +659,7 @@ async function runReminderSweep() {
     const bubble = buildReminderBubble(task, d, REMINDER_HMAC_SECRET);
     const carousel = { type: 'carousel', contents: [bubble] };
 
-    for (const to of peers) {
+    for (const to of peers) { 
       // กันส่งซ้ำในวันเดียวกัน (ใช้ช่วงเวลา SARGable)
       const [exists] = await query(
         `SELECT id FROM line_task_reminder_logs
