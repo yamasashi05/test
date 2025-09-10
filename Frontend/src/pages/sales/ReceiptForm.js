@@ -44,11 +44,11 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
         .reduce((sum, r) => sum + parseFloat(r.amount || 0), 0);
     const remainingForCurrentType = (parseFloat(invoice?.total || 0) - paidForCurrentType).toFixed(2);
 
-    const [receiptTypesToCreate, setReceiptTypesToCreate] = useState(['RE']);
+    const [receiptTypesToCreate, setReceiptTypesToCreate] = useState(['RI']);
     const RECEIPT_TYPE_OPTIONS = [
+        { value: 'RI', label: 'RI - ใบรับเงิน' },
         { value: 'RE', label: 'RE - ใบเสร็จรับเงิน' },
-        { value: 'TAX', label: 'TAX - ใบกำกับภาษี' },
-        { value: 'RI', label: 'RI - ใบรับเงิน' }
+        { value: 'TAX', label: 'TAX - ใบกำกับภาษี' }
     ];
 
     useEffect(() => {
@@ -73,6 +73,33 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                     attachment_url: r.attachment ? `${process.env.REACT_APP_API_URL}/${r.attachment}` : null
                 }));
                 setReceipts(transformed);
+                // After loading receipts and invoice, set sensible default selection for new receipts
+                try {
+                    const items = invoiceRes.data?.items || [];
+                    const vatPercents = items.map(it => Number(it.item_vat_percent || 0));
+                    const hasAnyVat = vatPercents.some(p => p > 0);
+                    const hasOnlyNoVat = items.length > 0 ? vatPercents.every(p => p === 0) : true;
+                    const hasOnlyVat = items.length > 0 ? vatPercents.every(p => p > 0) : false;
+                    const existingTypes = new Set((receiptsRes.data || []).map(r => r.receipt_type).filter(Boolean));
+
+                    let defaultTypes = [];
+                    if (hasOnlyNoVat) {
+                        // No VAT items only -> RE + RI
+                        defaultTypes = ['RE', 'RI'];
+                    } else if (hasOnlyVat) {
+                        // VAT items only -> TAX + RI
+                        defaultTypes = ['TAX', 'RI'];
+                    } else if (hasAnyVat) {
+                        // Mixed VAT and non-VAT -> RI + RE + TAX
+                        defaultTypes = ['RI', 'RE', 'TAX'];
+                    }
+
+                    // Filter out types that already exist for this invoice
+                    defaultTypes = defaultTypes.filter(t => !existingTypes.has(t));
+                    if (defaultTypes.length > 0) setReceiptTypesToCreate(defaultTypes);
+                } catch (err) {
+                    // ignore, fall back to current defaults
+                }
                         // If caller requested a specific receipt_ref, find and select it
                         if (initialReceiptRef) {
                             const idx = transformed.findIndex(r => r.receipt_ref === initialReceiptRef);
@@ -87,7 +114,7 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
             setLoading(false);
         };
         if (invoiceId) fetchData();
-    }, [invoiceId, token]);
+    }, [invoiceId, token, initialReceiptRef]);
 
     const handleAddReceiptTab = () => {
         const remainingAmount = Math.max(parseFloat(remainingForCurrentType || 0), 0);
@@ -100,8 +127,10 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
             receipt_note: '',
             attachment: null,
         };
+        
         setReceipts([...receipts, newReceipt]);
         setActiveReceiptIndex(receipts.length);
+
     };
 
     const updateActiveReceipt = (field, value) => {
@@ -335,28 +364,32 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                         </Col>
                     </Row>
 
-                    <Form.Group className="mb-3">
-                        <Form.Label><b>เลือกประเภทใบเสร็จที่ต้องการสร้าง</b></Form.Label>
-                        <div className="d-flex gap-3 flex-wrap">
-                            {RECEIPT_TYPE_OPTIONS.map(rt => (
-                                <Form.Check
-                                    key={rt.value}
-                                    type="checkbox"
-                                    id={'type-create-' + rt.value}
-                                    label={rt.label}
-                                    checked={receiptTypesToCreate.includes(rt.value)}
-                                    onChange={e => {
-                                        if (e.target.checked) {
-                                            setReceiptTypesToCreate(prev => [...prev, rt.value]);
-                                        } else {
-                                            setReceiptTypesToCreate(prev => prev.filter(v => v !== rt.value));
-                                        }
-                                    }}
-                                    disabled={receipts.some(r => r.receipt_type === rt.value && r.id)}
-                                />
-                            ))}
-                        </div>
-                    </Form.Group>
+                    {/* Only show the create-type checkboxes when the active receipt is new (no id).
+                        Hide this section after a receipt has been created/loaded. */}
+                    {!current?.id && (
+                        <Form.Group className="mb-3">
+                            <Form.Label><b>เลือกประเภทใบเสร็จที่ต้องการสร้าง</b></Form.Label>
+                            <div className="d-flex gap-3 flex-wrap">
+                                {RECEIPT_TYPE_OPTIONS.map(rt => (
+                                    <Form.Check
+                                        key={rt.value}
+                                        type="checkbox"
+                                        id={'type-create-' + rt.value}
+                                        label={rt.label}
+                                        checked={receiptTypesToCreate.includes(rt.value)}
+                                        onChange={e => {
+                                            if (e.target.checked) {
+                                                setReceiptTypesToCreate(prev => [...prev, rt.value]);
+                                            } else {
+                                                setReceiptTypesToCreate(prev => prev.filter(v => v !== rt.value));
+                                            }
+                                        }}
+                                        disabled={receipts.some(r => r.receipt_type === rt.value && r.id)}
+                                    />
+                                ))}
+                            </div>
+                        </Form.Group>
+                    )}
 
                     <Row className="mb-3">
                         <Col md={6}>

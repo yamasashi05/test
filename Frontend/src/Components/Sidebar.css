@@ -102,6 +102,29 @@
   width: 24px;
   transition: margin-right 0.3s ease-in-out;
 }
+/* Larger avatar specifically for the profile toggle in the footer */
+.profile-toggle .menu-icon {
+  width: 36px;
+  height: 36px;
+}
+.profile-toggle .menu-icon .avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.profile-toggle .menu-icon .avatar-fallback {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #dee2e6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #495057;
+  font-weight: 600;
+}
+
 
 .menu-label {
   overflow: hidden;
@@ -134,6 +157,14 @@
   margin-top: auto; /* Pushes footer to the bottom */
   padding-top: 0.5rem;
   border-top: 1px solid var(--bs-border-color-translucent);
+}
+
+/* When the settings side nav is open, push page content to the right */
+body.sidebar-expanded.settings-nav-open {
+  padding-left: 520px; /* 260 (main) + 260 (settings) */
+}
+body.sidebar-collapsed.settings-nav-open {
+  padding-left: 340px; /* 80 (main) + 260 (settings) */
 }
 
 /* Responsive: On smaller screens, the sidebar is hidden off-canvas */
@@ -195,6 +226,9 @@
   body.sidebar-collapsed {
     padding-left: 0;
   }
+  body.settings-nav-open {
+    padding-left: 0; /* don't push on small screens */
+  }
 }
 
 .sidebar-backdrop {
@@ -247,4 +281,23 @@
     display: none;
   }
   /* <<< END OF NEWLY ADDED CODE >>> */
+}
+
+/* Collapse/Expand control anchored to the right of the profile row */
+.profile-wrapper .profile-collapse-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: none;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--bs-secondary-color);
+  font-weight: 700;
+  line-height: 1;
 }

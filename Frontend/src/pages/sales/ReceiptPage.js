@@ -125,7 +125,7 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
     setLoading(true);
     try {
       const res = await axios.get(
-        `${process.env.REACT_APP_API_URL}/api/quotations`,
+        `${process.env.REACT_APP_API_URL}/api/invoices`,
         {
           params: { company_id: companyId, team_id: teamId, limit: 100 },
           headers: { Authorization: `Bearer ${token}` },
@@ -147,8 +147,8 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
       ).length;
       const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
       const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
-      const withReceiptRef = uniqueData.filter((q) => q.receipt_ref).length;
-      const withoutReceiptRef = uniqueData.filter((q) => !q.receipt_ref).length;
+  const withReceiptRef = uniqueData.filter((q) => (q.receipt_refs && q.receipt_refs.length) || (q.receipt_ref && q.receipt_ref.length)).length;
+  const withoutReceiptRef = uniqueData.filter((q) => !((q.receipt_refs && q.receipt_refs.length) || (q.receipt_ref && q.receipt_ref.length))).length;
       setQuotationNoCount({
         with: withQuotationNo,
         without: withoutQuotationNo,
@@ -202,7 +202,7 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
           q.customer_name?.toLowerCase().includes(s) ||
           q.quotation_no?.toLowerCase().includes(s) ||
           q.invoice_ref?.toLowerCase().includes(s) ||
-          q.receipt_ref?.toLowerCase().includes(s)
+      (q.receipt_refs ? q.receipt_refs.toLowerCase().includes(s) : q.receipt_ref?.toLowerCase().includes(s))
       );
     }
     if (statusFilter)
@@ -510,89 +510,95 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
               </tr>
             </thead>
             <tbody>
-  {displayed.length === 0 ? (
-    <tr>
-      <td colSpan={11} className="text-center py-5">
-        <div style={{ display: "inline-block", textAlign: "center", color: "#9aa3ad" }}>
-          <i className="bi bi-clipboard-x" style={{ fontSize: 32, opacity: 0.22, display: "block", marginBottom: 12 }} />
-          <div style={{ fontSize: 18, fontWeight: 500 }}>ไม่พบข้อมูลใบเสร็จรับเงิน</div>
-        </div>
-      </td>
-    </tr>
-  ) : (
-    displayed.map((q) => (
-      <tr key={q.id}>
-        <td>
-          <Form.Check
-            checked={selectedIds.includes(q.id)}
-            onChange={(e) =>
-              setSelectedIds((prev) =>
-                e.target.checked ? [...prev, q.id] : prev.filter((id) => id !== q.id)
-              )
-            }
-          />
-        </td>
-        <td>
-          <Dropdown>
-  <Dropdown.Toggle
-    size="sm"
-    variant={
-      q.status === "approved"
-        ? "success"
-        : q.status === "cancelled"
-        ? "secondary"
-        : "warning"
-    }
-    id={`dropdown-${q.id}`}
-  >
-    {q.status === "approved"
-      ? "✅ Approved"
-      : q.status === "cancelled"
-      ? "🚫 Cancelled"
-      : "↩ Draft"}
-  </Dropdown.Toggle>
-
-  <Dropdown.Menu>
-    {q.status !== "approved" && (
-      <Dropdown.Item onClick={() => handleToggleStatus(q.id, "approved")}>
-        ✅ เปลี่ยนเป็น Approved
-      </Dropdown.Item>
-    )}
-    {q.status !== "draft" && (
-      <Dropdown.Item onClick={() => handleToggleStatus(q.id, "draft")}>
-        ↩ เปลี่ยนเป็น Draft
-      </Dropdown.Item>
-    )}
-    {q.status !== "cancelled" && (
-      <Dropdown.Item
-        className="text-danger"
-        onClick={() => handleToggleStatus(q.id, "cancelled")}
-      >
-        🚫 เปลี่ยนเป็น Cancelled
-      </Dropdown.Item>
-    )}
-  </Dropdown.Menu>
-</Dropdown>
-
-        </td>
-        <td>
-          {q.receipt_ref ? (
-            <span
-              style={{ color: "blue", textDecoration: "underline", cursor: "pointer" }}
-              onClick={async () => {
-                try {
-                  const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`, { headers: { Authorization: `Bearer ${token}` } });
-                  setEditData(res.data);
-                  setMode("re-edit");
-                  setShowSidebar(true);
-                } catch (err) {
-                  console.error(err);
-                  Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดข้อมูลใบเสร็จได้", "error");
-                }
-              }}
+            {displayed.length === 0 ? (
+              <tr>
+                <td colSpan={11} className="text-center py-5">
+                  <div style={{ display: "inline-block", textAlign: "center", color: "#9aa3ad" }}>
+                    <i className="bi bi-clipboard-x" style={{ fontSize: 32, opacity: 0.22, display: "block", marginBottom: 12 }} />
+                    <div style={{ fontSize: 18, fontWeight: 500 }}>ไม่พบข้อมูลใบเสร็จรับเงิน</div>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              displayed.map((q) => (
+                <tr key={q.id}>
+                  <td>
+                    <Form.Check
+                      checked={selectedIds.includes(q.id)}
+                      onChange={(e) =>
+                        setSelectedIds((prev) =>
+                          e.target.checked ? [...prev, q.id] : prev.filter((id) => id !== q.id)
+                        )
+                      }
+                    />
+                  </td>
+                  <td>
+                    <Dropdown>
+            <Dropdown.Toggle
+              size="sm"
+              variant={
+                q.status === "approved"
+                  ? "success"
+                  : q.status === "cancelled"
+                  ? "secondary"
+                  : "warning"
+              }
+              id={`dropdown-${q.id}`}
             >
-              {q.receipt_ref}
-            </span>
+              {q.status === "approved"
+                ? "✅ Approved"
+                : q.status === "cancelled"
+                ? "🚫 Cancelled"
+                : "↩ Draft"}
+            </Dropdown.Toggle>
+
+            <Dropdown.Menu>
+              {q.status !== "approved" && (
+                <Dropdown.Item onClick={() => handleToggleStatus(q.id, "approved")}>
+                  ✅ เปลี่ยนเป็น Approved
+                </Dropdown.Item>
+              )}
+              {q.status !== "draft" && (
+                <Dropdown.Item onClick={() => handleToggleStatus(q.id, "draft")}>
+                  ↩ เปลี่ยนเป็น Draft
+                </Dropdown.Item>
+              )}
+              {q.status !== "cancelled" && (
+                <Dropdown.Item
+                  className="text-danger"
+                  onClick={() => handleToggleStatus(q.id, "cancelled")}
+                >
+                  🚫 เปลี่ยนเป็น Cancelled
+                </Dropdown.Item>
+              )}
+            </Dropdown.Menu>
+          </Dropdown>
+
+        </td>
+        <td>
+          {((q.receipt_refs && q.receipt_refs.length) || (q.receipt_ref && q.receipt_ref.length)) ? (
+            <div className="row gap-1">
+              {/* prefer receipt_refs (comma-separated string from API), otherwise fallback to receipt_ref which may also contain commas */}
+              {( (q.receipt_refs && q.receipt_refs.split(',')) || (q.receipt_ref && q.receipt_ref.split(',')) ).map((r, idx) => (
+                <span
+                  key={`${q.id}-r-${idx}`}
+                  style={{ color: 'blue', textDecoration: 'underline', cursor: 'pointer', fontSize: 16}}
+                  onClick={async () => {
+                    try {
+                      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`, { headers: { Authorization: `Bearer ${token}` } });
+                      setEditData(res.data);
+                      setMode("re-edit");
+                      setShowSidebar(true);
+                    } catch (err) {
+                      console.error(err);
+                      Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดข้อมูลใบเสร็จได้", "error");
+                    }
+                  }}
+                >
+                  {r.trim()}
+                </span>
+              ))}
+            </div>
           ) : (
             <span className="text-secondary"><i className="bi bi-clock"></i> ยังไม่มีใบเสร็จ</span>
           )}
