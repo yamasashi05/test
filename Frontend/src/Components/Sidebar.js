@@ -415,7 +415,7 @@ export default function Sidebar() {
           {/* Logo placed at the former toggle position */}
           <div
             className="sidebar-brand"
-            onClick={() => navigate("/")}
+            onClick={() => { setSettingsNavOpen(false); window.location.assign("https://ornthai.com"); }}
             style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginLeft: 4 }}
           >
             <img
