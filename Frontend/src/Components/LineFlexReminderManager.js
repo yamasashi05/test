@@ -23,7 +23,7 @@ const diffDays = (fromISO, toISO) => {
   if (Number.isNaN(+a) || Number.isNaN(+b)) return null;
   const msPerDay = 24 * 60 * 60 * 1000;
   return Math.floor((a.setHours(0,0,0,0) - b.setHours(0,0,0,0)) / msPerDay);
-};
+}; 
 
 // YYYY-MM-DD -> "10 ก.ย. 68" (พ.ศ. 2 หลัก)
 const fmtDueTH_D_MMM_YY = (iso="") => {

@@ -245,7 +245,7 @@ router.post('/', async (req, res) => {
   const events = Array.isArray(req.body?.events) ? req.body.events : [];
   if (!events.length) return res.sendStatus(200);
 
-  for (const ev of events) {
+  for (const ev of events) { 
     try {
       const { source = {}, replyToken, timestamp } = ev;
       const srcType = source.type;                   // 'user' | 'group' | 'room'

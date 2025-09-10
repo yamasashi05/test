@@ -26,7 +26,7 @@ router.get('/', authenticateToken, async (req, res) => {
     // 2. ดึงทีมทั้งหมดที่ user สังกัด (join teams เพื่อดึงชื่อทีม)
     const [teams] = await db.promise().query(
       `SELECT t.id AS team_id, t.team_name AS team_name, tu.role AS team_role
-   FROM teams_users tu
+   FROM teams_users tu 
    JOIN teams t ON tu.team_id = t.id
    WHERE tu.user_id = ?`,
       [req.user.id]
