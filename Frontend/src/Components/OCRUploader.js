@@ -314,7 +314,7 @@ export default function BankStatement() {
     <div className="container py-4 relative">
       <Sidebar />
       <h2 className="mb-4 cursor-pointer text-2xl font-bold inline-flex items-center">
-        {L.pageTitle}
+         📄{L.pageTitle}
         <span
           className="ml-4 text-blue-500 underline cursor-pointer text-base"
           style={{ marginLeft: '1rem', textDecoration: 'underline', color: '#3b82f6', fontSize: '1.5rem' }}
