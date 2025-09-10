@@ -412,14 +412,19 @@ export default function Sidebar() {
         ref={dropdownRef}
       >
         <div className="sidebar-header">
-          <button
-            type="button"
-            className="sidebar-toggle"
-            onClick={() => setIsCollapsed((prev) => !prev)}
-            aria-label="Toggle sidebar"
+          {/* Logo placed at the former toggle position */}
+          <div
+            className="sidebar-brand"
+            onClick={() => navigate("/")}
+            
+            style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginLeft: 4 }}
           >
-            <BsList />
-          </button>
+            <img
+              src="/oaoffice.jpg"
+              alt="OA Office"
+              style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: '60%' }}
+            />
+          </div>
         </div>
 
         <div className="sidebar-menu-wrapper">
@@ -565,6 +570,7 @@ export default function Sidebar() {
                 <button
                   type="button"
                   className="menu-item profile-toggle"
+                  style={{ paddingRight: isCollapsed ? undefined : 48 }}
                   onClick={() => setProfileOpen((v) => !v)}
                   title={isCollapsed ? user.name : undefined}
                 >
@@ -579,6 +585,19 @@ export default function Sidebar() {
                   </span>
                   <span className="menu-label">{user.name}</span>
                 </button>
+
+                {/* Expand/Collapse control at right corner of the profile row (only when expanded) */}
+                {!isCollapsed && (
+                  <button
+                    type="button"
+                    className="profile-collapse-btn"
+                    onClick={() => setIsCollapsed((prev) => !prev)}
+                    title={'Collapse sidebar'}
+                    aria-label={'Collapse sidebar'}
+                  >
+                    {'<<'}
+                  </button>
+                )}
 
                 {profileOpen && (
                   <div
@@ -638,6 +657,24 @@ export default function Sidebar() {
                 )}
               </div>
             </li>
+
+            {/* When collapsed, render a dedicated toggle below the profile */}
+            {isCollapsed && (
+              <li>
+                <button
+                  type="button"
+                  className="menu-item"
+                  onClick={() => setIsCollapsed((prev) => !prev)}
+                  title={'Expand sidebar'}
+                  aria-label={'Expand sidebar'}
+                >
+                  <span className="menu-icon" aria-hidden="true" style={{ fontWeight: 700, fontSize: 16 }}>
+                    {'>>'}
+                  </span>
+                  <span className="menu-label">Expand</span>
+                </button>
+              </li>
+            )}
           </ul>
         </div>
       </nav>
