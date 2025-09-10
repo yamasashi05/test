@@ -412,18 +412,30 @@ export default function Sidebar() {
         ref={dropdownRef}
       >
         <div className="sidebar-header">
-          {/* Logo placed at the former toggle position */}
-          <div
+          {/* Logo: click navigates to "/"; drag opens ornthai.com */}
+          <a
             className="sidebar-brand"
-            onClick={() => { setSettingsNavOpen(false); window.location.assign("https://ornthai.com"); }}
+            href="https://ornthai.com"
+            rel="noopener noreferrer"
             style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginLeft: 4 }}
+            onClick={(e) => {
+              e.preventDefault();
+              setSettingsNavOpen(false);
+              navigate("/");
+            }}
+            onDragStart={(e) => {
+              try {
+                e.dataTransfer.setData('text/uri-list', 'https://ornthai.com');
+                e.dataTransfer.setData('text/plain', 'https://ornthai.com');
+              } catch (_) { /* noop */ }
+            }}
           >
             <img
               src="/oaoffice.jpg"
               alt="OA Office"
               style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: '60%' }}
             />
-          </div>
+          </a>
         </div>
 
         <div className="sidebar-menu-wrapper">
