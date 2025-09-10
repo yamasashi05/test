@@ -960,15 +960,9 @@ function makeDailyReportCarousels(rows = [], opts = {}) {
 
     return {
       type: "bubble",
-<<<<<<< HEAD
-
-      size: "deca", // หรือ "nano" ถ้าต้องการเตี้ย—แต่รายการยาวมากจะอ่านยาก
-      header: {
-
-=======
       size: "mega", // เผื่อข้อความยาว ๆ
       header: {
->>>>>>> 2752d2e4d6b45eeda7db27db3e7afcc38314b0ce
+
         type: "box",
         layout: "vertical",
         contents: [
