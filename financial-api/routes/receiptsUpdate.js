@@ -58,7 +58,7 @@ router.post('/', authenticateToken, upload.single('attachment'), async (req, res
         }
         // Get company_id from the invoice/quotation
         const [invoiceRows] = await db.promise().query(
-            'SELECT company_id, team_id FROM quotations WHERE id = ?',
+            'SELECT id, company_id, team_id, vat, vat_percent FROM quotations WHERE id = ? LIMIT 1',
             [invoice_id]
         );
 
@@ -67,31 +67,81 @@ router.post('/', authenticateToken, upload.single('attachment'), async (req, res
         }
 
         const {company_id, team_id} = invoiceRows[0];
-        const receipt_ref = await generateReceiptRef(receipt_type, company_id, team_id); // ใช้ prefix ตามประเภทและบริษัท
 
-        const sql = `
-        INSERT INTO receipts
-        (invoice_id, company_id, team_id, receipt_ref, receipt_type, receipt_date, payment_method, bank_account, amount, payment_date, attachment, receipt_note, created_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `;
+        // Determine whether invoice has VAT (fallback to items if needed)
+        let hasVat = Number(invoiceRows[0].vat || 0) > 0 || Number(invoiceRows[0].vat_percent || 0) > 0;
+        // Also detect mixed VAT status at item level (some items with VAT, some without)
+        let isMixedVatItems = false;
+        {
+            const [mixRows] = await db.promise().query(
+                `SELECT 
+                    COUNT(*) AS cnt_all,
+                    SUM(CASE WHEN COALESCE(item_vat_percent,0) > 0 THEN 1 ELSE 0 END) AS cnt_vat,
+                    SUM(CASE WHEN COALESCE(item_vat_percent,0) = 0 THEN 1 ELSE 0 END) AS cnt_no_vat
+                 FROM quotation_items WHERE quotation_id = ?`,
+                [invoice_id]
+            );
+            const mr = mixRows && mixRows[0] ? mixRows[0] : { cnt_all: 0, cnt_vat: 0, cnt_no_vat: 0 };
+            if (!hasVat) {
+                hasVat = Number(mr.cnt_vat || 0) > 0; // fallback to item-level VAT presence
+            }
+            isMixedVatItems = Number(mr.cnt_all || 0) >= 2 && Number(mr.cnt_vat || 0) > 0 && Number(mr.cnt_no_vat || 0) > 0;
+        }
 
-        const [result] = await db.promise().query(sql, [
-            invoice_id,
-            company_id,
-            team_id,
-            receipt_ref,
-            receipt_type, // <--- เพิ่มเข้า insert
-            toThaiDateOnly(receipt_date),
-            payment_method,
-            bank_account,
-            amount,
-            toThaiDateOnly(payment_date),
-            req.file ? req.file.path : null,
-            receipt_note,
-            created_by
-        ]);
+        // Always auto-select and ensure creation of the correct pair based on VAT
+        // If mixed VAT across items (>=2 items with both VAT and non-VAT), create all three
+        const baseTypes = isMixedVatItems ? ['RI', 'RE', 'TAX'] : (hasVat ? ['RI', 'TAX'] : ['RI', 'RE']);
+        // Skip types already created for this invoice
+        const [existing] = await db.promise().query(
+            'SELECT DISTINCT receipt_type FROM receipts WHERE invoice_id = ?',
+            [invoice_id]
+        );
+        const existingSet = new Set(existing.map(r => r.receipt_type));
+        const typesToCreate = baseTypes.filter(t => !existingSet.has(t));
 
-        res.json({ success: true, id: result.insertId, receipt_ref });
+        if (typesToCreate.length === 0) {
+            return res.json({ success: true, created: [] });
+        }
+
+        const connection = await db.promise().getConnection();
+        try {
+            await connection.beginTransaction();
+            const created = [];
+            for (const t of typesToCreate) {
+                const receipt_ref = await generateReceiptRef(t, company_id, team_id);
+                const sql = `
+                    INSERT INTO receipts
+                    (invoice_id, company_id, team_id, receipt_ref, receipt_type, receipt_date, payment_method, bank_account, amount, payment_date, attachment, receipt_note, created_by)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `;
+                const [result] = await connection.query(sql, [
+                    invoice_id,
+                    company_id,
+                    team_id,
+                    receipt_ref,
+                    t,
+                    toThaiDateOnly(receipt_date),
+                    payment_method,
+                    bank_account,
+                    amount,
+                    toThaiDateOnly(payment_date),
+                    req.file ? req.file.path : null,
+                    receipt_note,
+                    created_by
+                ]);
+                created.push({ id: result.insertId, receipt_ref, receipt_type: t });
+            }
+            await connection.commit();
+            connection.release();
+            return res.json({ success: true, created });
+        } catch (e) {
+            // rollback and rethrow
+            try { await connection.rollback(); } catch(_) {}
+            try { connection.release(); } catch(_) {}
+            throw e;
+        }
+        // Manual single-type creation path is no longer used because we always auto-create the correct pair above.
+        // Keeping old logic removed to enforce consistent RI+TAX or RI+RE behavior.
     } catch (err) {
         console.error('Insert receipt error:', err);  // already here
         res.status(500).json({
