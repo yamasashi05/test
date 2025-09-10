@@ -79,18 +79,19 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                     const vatPercents = items.map(it => Number(it.item_vat_percent || 0));
                     const hasAnyVat = vatPercents.some(p => p > 0);
                     const hasOnlyNoVat = items.length > 0 ? vatPercents.every(p => p === 0) : true;
+                    const hasOnlyVat = items.length > 0 ? vatPercents.every(p => p > 0) : false;
                     const existingTypes = new Set((receiptsRes.data || []).map(r => r.receipt_type).filter(Boolean));
 
                     let defaultTypes = [];
-                    if (items.length >= 2 && hasAnyVat && !hasOnlyNoVat) {
-                        // mixed VAT with two or more products -> RI, RE, TAX
-                        defaultTypes = ['RI', 'RE', 'TAX'];
-                    } else if (hasOnlyNoVat) {
-                        // no VAT -> RE + RI
+                    if (hasOnlyNoVat) {
+                        // No VAT items only -> RE + RI
                         defaultTypes = ['RE', 'RI'];
-                    } else if (hasAnyVat) {
-                        // all have VAT -> TAX + RI
+                    } else if (hasOnlyVat) {
+                        // VAT items only -> TAX + RI
                         defaultTypes = ['TAX', 'RI'];
+                    } else if (hasAnyVat) {
+                        // Mixed VAT and non-VAT -> RI + RE + TAX
+                        defaultTypes = ['RI', 'RE', 'TAX'];
                     }
 
                     // Filter out types that already exist for this invoice
