@@ -34,7 +34,7 @@ const i18n = {
   },
   en: {
     pageTitle: 'Bank Statement',
-    tutorial: 'tutorial',
+    tutorial: 'Tutorial',
     selectFiles: 'Select one or more files',
     dataHistory: 'Data History',
     uploadWarnSelect: 'Please select at least one file before uploading.',
