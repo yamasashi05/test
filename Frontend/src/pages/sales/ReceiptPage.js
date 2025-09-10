@@ -55,13 +55,15 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
     receiptWithout: 0,
   });
 
-  const countDraft = quotations.filter(q => q.status === "draft").length;
-  const countApproved = quotations.filter(q => q.status === "approved").length;
-  const countCancelled = quotations.filter(q => q.status === "cancelled").length;
+  const getQStatus = (q) => (q.quotation_status || q.status || '').toLowerCase();
+  const getInvoiceStatus = (q) => (q.invoice_status || '').toLowerCase();
+  const countDraft = quotations.filter(q => getQStatus(q) === "draft").length;
+  const countApproved = quotations.filter(q => getQStatus(q) === "approved").length;
+  const countCancelled = quotations.filter(q => getQStatus(q) === "cancelled" || getInvoiceStatus(q) === 'cancelled').length;
   const countExpired = quotations.filter(q =>
     q.due_date &&
     dayjs(q.due_date).isBefore(dayjs(), 'day') &&
-    !['approved', 'cancelled'].includes((q.status || '').toLowerCase())
+    !['approved', 'cancelled'].includes(getQStatus(q))
   ).length;
 
   // Auth check
@@ -182,16 +184,17 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
 
     // Tab filter
     if (tabFilter === "draft") {
-        data = data.filter(q => (q.status || '').toLowerCase() === "draft");
+        data = data.filter(q => getQStatus(q) === "draft");
     } else if (tabFilter === "expired") {
         data = data.filter(
             q => q.due_date && dayjs(q.due_date).isBefore(dayjs(), 'day') &&
-                 !['approved', 'cancelled'].includes((q.status || '').toLowerCase())
+                 !['approved', 'cancelled'].includes(getQStatus(q))
         );
     } else if (tabFilter === "approved") {
-        data = data.filter(q => (q.status || '').toLowerCase() === "approved");
+        data = data.filter(q => getQStatus(q) === "approved");
     } else if (tabFilter === "cancelled") {
-        data = data.filter(q => (q.status || '').toLowerCase() === "cancelled");
+        // Show cancelled quotations or cancelled invoices
+        data = data.filter(q => getQStatus(q) === "cancelled" || getInvoiceStatus(q) === 'cancelled');
     }
 
     // Search and other filters
@@ -206,7 +209,7 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
       );
     }
     if (statusFilter)
-      data = data.filter((q) => (q.status || '').toLowerCase() === statusFilter.toLowerCase());
+      data = data.filter((q) => getQStatus(q) === statusFilter.toLowerCase());
     if (startDate)
       data = data.filter(
         (q) => new Date(q.quotation_date) >= new Date(startDate)
@@ -255,7 +258,7 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
           q.id === id
             ? {
                 ...q,
-                status: targetStatus,
+                quotation_status: targetStatus,
                 invoice_ref: invoice_ref || q.invoice_ref,
               }
             : q
@@ -537,33 +540,35 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
   <Dropdown.Toggle
     size="sm"
     variant={
-      q.status === "approved"
+      getQStatus(q) === "approved"
         ? "success"
-        : q.status === "cancelled"
+        : getQStatus(q) === "cancelled" || getInvoiceStatus(q) === 'cancelled'
         ? "secondary"
         : "warning"
     }
     id={`dropdown-${q.id}`}
   >
-    {q.status === "approved"
-      ? "✅ Approved"
-      : q.status === "cancelled"
-      ? "🚫 Cancelled"
-      : "↩ Draft"}
+    {getInvoiceStatus(q) === 'cancelled'
+      ? "🚫 Cancelled (Invoice)"
+      : getQStatus(q) === "approved"
+        ? "✅ Approved"
+        : getQStatus(q) === "cancelled"
+          ? "🚫 Cancelled"
+          : "↩ Draft"}
   </Dropdown.Toggle>
 
   <Dropdown.Menu>
-    {q.status !== "approved" && (
+    {getQStatus(q) !== "approved" && (
       <Dropdown.Item onClick={() => handleToggleStatus(q.id, "approved")}>
         ✅ เปลี่ยนเป็น Approved
       </Dropdown.Item>
     )}
-    {q.status !== "draft" && (
+    {getQStatus(q) !== "draft" && (
       <Dropdown.Item onClick={() => handleToggleStatus(q.id, "draft")}>
         ↩ เปลี่ยนเป็น Draft
       </Dropdown.Item>
     )}
-    {q.status !== "cancelled" && (
+    {getQStatus(q) !== "cancelled" && getInvoiceStatus(q) !== 'cancelled' && (
       <Dropdown.Item
         className="text-danger"
         onClick={() => handleToggleStatus(q.id, "cancelled")}
@@ -598,7 +603,9 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
           )}
         </td>
         <td>
-          <span className={`badge bg-${q.status === "approved" ? "success" : "secondary"}`}>{q.status}</span>
+          <span className={`badge bg-${getInvoiceStatus(q) === 'cancelled' ? 'secondary' : (getQStatus(q) === "approved" ? "success" : "secondary")}`}>
+            {getInvoiceStatus(q) === 'cancelled' ? 'cancelled' : (getQStatus(q) || '-')}
+          </span>
         </td>
         <td>{new Date(q.invoice_date).toLocaleDateString("th-TH")}</td>
         <td>

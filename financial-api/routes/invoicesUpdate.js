@@ -98,7 +98,7 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
       const [result] = await connection.query(
         `INSERT INTO quotations (
           company_id, team_id, quotation_no, quotation_date,
-          invoice_date, due_date, invoice_ref, status, is_invoice,
+          invoice_date, due_date, invoice_ref, quotation_status, invoice_status, is_invoice,
           customer_name, customer_tax_id, customer_address,
           contact_name, contact_phone, project_name, payment_method,
           sales_channel, sales_person,
@@ -114,7 +114,8 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
           toDateOnly(data.invoice_date),
           toDateOnly(data.due_date),
           invoiceRef,
-          'approved',                // สถานะอนุมัติทันที (คือ invoice)
+          'approved',                // quotation_status
+          'issued',                  // invoice_status
           1,                         // is_invoice = 1
           data.customer_name,
           data.customer_tax_id || '',
@@ -444,13 +445,13 @@ router.get('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   }
 });
 
-// 🗑️ DELETE /api/invoices/:id — ลบใบแจ้งหนี้ (กันสิทธิ์)
+// 🗑️ DELETE /api/invoices/:id — ยกเลิกใบแจ้งหนี้ (Soft-cancel)
 router.delete('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   const { id } = req.params;
   const connection = await db.promise().getConnection();
 
   try {
-    // ถ้ามีใบเสร็จแล้ว ไม่อนุญาตให้ลบ
+    // ถ้ามีใบเสร็จแล้ว ไม่อนุญาตให้ยกเลิก (คงกติกาเดิม)
     const [[chk]] = await connection.query(
       `SELECT (SELECT COUNT(*) FROM receipts r WHERE r.invoice_id = q.id) AS rc
          FROM quotations q WHERE q.id = ? AND q.is_invoice = 1`,
@@ -458,23 +459,17 @@ router.delete('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) =
     );
     if (!chk) return res.status(404).json({ error: 'ไม่พบใบแจ้งหนี้' });
     if (Number(chk.rc) > 0) {
-      return res.status(400).json({ error: 'มีใบเสร็จผูกอยู่ ไม่สามารถลบใบแจ้งหนี้ได้' });
+      return res.status(400).json({ error: 'มีใบเสร็จผูกอยู่ ไม่สามารถยกเลิกใบแจ้งหนี้ได้' });
     }
 
     await connection.beginTransaction();
-    await connection.query('DELETE FROM quotation_items WHERE quotation_id = ?', [id]);
-    const [result] = await connection.query('DELETE FROM quotations WHERE id = ? AND is_invoice = 1', [id]);
+    await connection.query('UPDATE quotations SET invoice_status = ? WHERE id = ? AND is_invoice = 1', ['cancelled', id]);
     await connection.commit();
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ error: 'ไม่พบใบแจ้งหนี้ที่ต้องการลบ' });
-    }
-
-    res.json({ success: true, message: '🗑️ ลบใบแจ้งหนี้สำเร็จ' });
+    res.json({ success: true, message: '🚫 ยกเลิกใบแจ้งหนี้แล้ว' });
   } catch (err) {
     await connection.rollback();
-    console.error('❌ Delete invoice error:', err);
-    res.status(500).json({ error: 'เกิดข้อผิดพลาดในการลบใบแจ้งหนี้' });
+    console.error('❌ Cancel invoice error:', err);
+    res.status(500).json({ error: 'เกิดข้อผิดพลาดในการยกเลิกใบแจ้งหนี้' });
   } finally {
     connection.release();
   }

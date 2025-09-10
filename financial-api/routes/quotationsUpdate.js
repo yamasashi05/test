@@ -106,8 +106,8 @@ async function insertQuotationWithRetry(connection, data, maxRetries = 5) {
           sales_channel, sales_person,
           notes, discount, subtotal, vat_percent, vat, total,
           wht_mode, withholding_percent, withholding_amount,
-          status, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          quotation_status, invoice_status, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           data.company_id, data.team_id,
           quotation_no, data.quotation_date, data.expire_date || null,
@@ -117,7 +117,7 @@ async function insertQuotationWithRetry(connection, data, maxRetries = 5) {
           data.sales_channel || '', data.sales_person || '',
           data.notes || '', data.discount || 0, data.subtotal || 0, data.vat_percent, data.vat || 0, data.total || 0,
           data.wht_mode || 'none', data.withholding_percent || 0, data.withholding_amount || 0,
-          data.status || 'draft', data.created_by || null
+          data.quotation_status || 'draft', data.invoice_status || '', data.created_by || null
         ]
       );
       return { quotation_id: result.insertId, quotation_no };
@@ -317,37 +317,39 @@ router.post('/', authenticateToken, async (req, res) => {
   }
 });
 
-// ❌ DELETE: ลบใบเสนอราคา (บล็อกถ้าอนุมัติหรือมีใบเสร็จ)
+// ❌ DELETE: ยกเลิกใบเสนอราคา (Soft-cancel แทนการลบ)
 router.delete('/:id', authenticateToken, ensureQuotationAccess, async (req, res) => {
   const quotationId = Number(req.params.id);
   const connection = await db.promise().getConnection();
 
   try {
-    // ห้ามลบถ้า approved หรือมี receipt
+    // กติกา: ไม่ยกเลิกได้ถ้ามีใบเสร็จแล้ว หรือเป็นใบแจ้งหนี้ที่ยังไม่ถูกยกเลิก
     const [[chk]] = await connection.query(
-      `SELECT q.status, 
+      `SELECT q.quotation_status, q.is_invoice, q.invoice_status,
               (SELECT COUNT(*) FROM receipts r WHERE r.invoice_id = q.id) AS rc
        FROM quotations q WHERE q.id = ?`,
       [quotationId]
     );
     if (!chk) return res.status(404).json({ error: 'not found' });
-    if (chk.status === 'approved' || Number(chk.rc) > 0) {
-      return res.status(400).json({ error: 'ไม่อนุญาตให้ลบ: เอกสารถูกอนุมัติหรือมีใบเสร็จแล้ว' });
+    if (Number(chk.rc) > 0 || (Number(chk.is_invoice) === 1 && chk.invoice_status !== 'cancelled')) {
+      return res.status(400).json({ error: 'ไม่อนุญาตให้ยกเลิก: มีใบเสร็จหรือใบแจ้งหนี้ยังไม่ยกเลิก' });
     }
 
     await connection.beginTransaction();
-    await connection.query('DELETE FROM quotation_items WHERE quotation_id = ?', [quotationId]);
-    await connection.query('DELETE FROM quotations WHERE id = ?', [quotationId]);
+    await connection.query(
+      `UPDATE quotations SET quotation_status = 'cancelled', updated_at = NOW() WHERE id = ?`,
+      [quotationId]
+    );
     await connection.commit();
 
     const io = req.app.get('io');
-    io.emit('quotationDeleted', { id: quotationId });
+    io.emit('quotationStatusUpdated', { id: quotationId, newStatus: 'cancelled' });
 
-    res.json({ success: true });
+    res.json({ success: true, quotation_status: 'cancelled' });
   } catch (err) {
     await connection.rollback();
-    console.error('❌ DELETE quotation error:', err);
-    res.status(500).json({ error: 'Failed to delete quotation' });
+    console.error('❌ CANCEL quotation error:', err);
+    res.status(500).json({ error: 'Failed to cancel quotation' });
   } finally {
     connection.release();
   }
@@ -381,10 +383,10 @@ router.get('/summary', authenticateToken, async (req, res) => {
     `, [team_id, company_id]);
 
     const [statusCountsRows] = await db.promise().query(`
-      SELECT status, COUNT(*) AS count
+      SELECT quotation_status AS status, COUNT(*) AS count
       FROM quotations
       WHERE team_id = ? AND company_id = ?
-      GROUP BY status
+      GROUP BY quotation_status
     `, [team_id, company_id]);
 
     const status_counts = { draft: 0, approved: 0, sent: 0, cancelled: 0 };
@@ -413,7 +415,8 @@ router.post('/export-details', authenticateToken, async (req, res) => {
         q.team_id,
         q.quotation_no,
         DATE_FORMAT(DATE_ADD(q.quotation_date, INTERVAL 7 HOUR), '%d/%m/%Y') AS quotation_date,
-        q.status,
+        q.quotation_status AS quotation_status,
+        q.invoice_status AS invoice_status,
         q.invoice_ref,
         q.customer_name,
         q.customer_address,
@@ -602,62 +605,65 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
   }
 
   try {
-    let invoice_ref = null;
-    let approveIVBy = null;
-    let is_invoice = 0;
+    // Fetch current row
+    const [[row]] = await db.promise().query(
+      'SELECT id, company_id, team_id, is_invoice, invoice_status, invoice_ref, quotation_status FROM quotations WHERE id = ?',
+      [id]
+    );
+    if (!row) return res.status(404).json({ error: 'ไม่พบใบเสนอราคานี้' });
 
-    // 🔹 Fetch quotation first
-    const [quotationRows] = await db.promise().query(
-        'SELECT company_id, team_id FROM quotations WHERE id = ?',
-        [id]
-      );
-  
-      if (quotationRows.length === 0) {
-        return res.status(404).json({ error: 'ไม่พบใบเสนอราคานี้' });
-      }
-  
-      const { company_id, team_id } = quotationRows[0];
+    let next = {
+      quotation_status: row.quotation_status,
+      invoice_status: row.invoice_status,
+      is_invoice: row.is_invoice,
+      invoice_ref: row.invoice_ref,
+      approveIVBy: null,
+    };
 
     if (status === 'approved') {
-
-      const prefix = await generateInvoiceNo(company_id, team_id);
-
-      const [rows] = await db.promise().query(
-        `SELECT invoice_ref FROM quotations WHERE invoice_ref LIKE ? ORDER BY invoice_ref DESC LIMIT 1`,
-        [`${prefix}%`]
-      );
-
-      if (rows.length > 0) {
-        invoice_ref = `${prefix}`;
-      } else {
-        invoice_ref = `${prefix}`;
+      // Approve quotation => become invoice (issued)
+      const newRef = await generateInvoiceNo(row.company_id, row.team_id);
+      next.quotation_status = 'approved';
+      next.invoice_status = 'issued';
+      next.is_invoice = 1;
+      next.invoice_ref = newRef;
+      next.approveIVBy = req.user.id;
+    } else if (status === 'sent') {
+      next.quotation_status = 'sent';
+    } else if (status === 'cancelled') {
+      // Cannot cancel approved quotation while invoice active
+      if (Number(row.is_invoice) === 1 && row.invoice_status !== 'cancelled') {
+        return res.status(400).json({ error: 'ยกเลิกไม่ได้: กรุณายกเลิกใบแจ้งหนี้ก่อน' });
       }
-
-      approveIVBy = req.user.id;
-      is_invoice = 1;
-    }
-
-    if (status === 'draft') {
-      invoice_ref = null;
-      approveIVBy = null;
-      is_invoice = 0;
+      next.quotation_status = 'cancelled';
+    } else if (status === 'draft') {
+      // Only back to draft if invoice not active
+      if (Number(row.is_invoice) === 1 && row.invoice_status !== 'cancelled') {
+        return res.status(400).json({ error: 'เปลี่ยนเป็นฉบับร่างไม่ได้: กรุณายกเลิกใบแจ้งหนี้ก่อน' });
+      }
+      next.quotation_status = 'draft';
+      // Optionally clear invoice info if was cancelled
+      next.is_invoice = 0;
+      next.invoice_status = null;
+      next.invoice_ref = null;
+      next.approveIVBy = null;
     }
 
     await db.promise().query(
       `UPDATE quotations 
-         SET status = ?, invoice_ref = ?, approveIVBy = ?, is_invoice = ?, updated_at = NOW()
+         SET quotation_status = ?, invoice_status = ?, is_invoice = ?, invoice_ref = ?, approveIVBy = ?, updated_at = NOW()
        WHERE id = ?`,
-      [status, invoice_ref, approveIVBy, is_invoice, id]
+      [next.quotation_status, next.invoice_status, next.is_invoice, next.invoice_ref, next.approveIVBy, id]
     );
 
-    res.json({ success: true, invoice_ref, is_invoice });
+    res.json({ success: true, invoice_ref: next.invoice_ref, is_invoice: next.is_invoice });
 
     const io = req.app.get('io');
     io.emit('quotationStatusUpdated', {
       id: parseInt(id),
-      newStatus: status,
-      invoice_ref,
-      is_invoice
+      newStatus: next.quotation_status,
+      invoice_ref: next.invoice_ref,
+      is_invoice: next.is_invoice
     });
 
   } catch (err) {
