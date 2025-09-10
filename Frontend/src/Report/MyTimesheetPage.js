@@ -1954,36 +1954,8 @@ export default function MyTimesheetPage() {
             </div>
             <div style={{borderTop: "1px solid #e5e7eb", /* gray-200 */paddingTop: "1rem"}}></div>
             <div className="card-body" style={{marginTop: "-28px"}}>
-              
-
               {mode === "timer" && (
                 <>
-                  {/* Inline quick-start (Assign to me) */}
-                  <div className="mt-2 d-flex align-items-center justify-content-between gap-2">
-                    <strong className="small">{STR[lang].startAssignTitle}</strong>
-                    <div className="d-flex align-items-center gap-2">
-                      <div className="form-check form-switch">
-                        <input
-                          className="form-check-input"
-                          type="checkbox"
-                          id="saOn2"
-                          checked={saOn}
-                          onChange={(e) => setSaOn(e.target.checked)}
-                        />
-                        <label className="form-check-label small" htmlFor="saOn2">
-                          {STR[lang].saOn}
-                        </label>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-success"
-                        onClick={() => setStartPanelOpen((v) => !v)}
-                      >
-                        {startPanelOpen ? "−" : "+"} {STR[lang].quickStart}
-                      </button>
-                    </div>
-                  </div>
-
                   {startPanelOpen && (
                     <div id="assignStartForm" className="border rounded-3 p-3 bg-light mt-2">
                       <div className="row g-2">
@@ -2075,108 +2047,132 @@ export default function MyTimesheetPage() {
                     </div>
                   )}
 
+                  {/* Now Working */}
                   <div className="mt-3 ts-divider" />
                   {runningList.length === 0 ? (
-                    <div className="text-muted">{STR[lang].noRunning}</div>
+                    <div className="text-muted ">{STR[lang].noRunning}</div>
                   ) : (
                     <div className="table-responsive table-mobile">
                       <table className="table align-middle mb-0">
-                        <thead className="table-light">
+                        <thead className="text-allign-center" style={{ borderBottom: "2px solid #e5e7eb" }}>
                           <tr>
                             <th style={{ width: 120 }}>{STR[lang].startTime}</th>
-                            <th style={{ width: 300 }}>{STR[lang].todo}</th>
-                            <th style={{ width: 200 }}>{STR[lang].totalLive}</th>
-                            <th style={{ width: 500 }} className="text-end"></th>
+                            {/* ปล่อยให้รายละเอียดกว้างเต็ม */}
+                            <th>{STR[lang].todo}</th>
+                            <th style={{ width: 180 }} className="text-end">{STR[lang].totalLive}</th>
                           </tr>
                         </thead>
-                        <tbody>
+
+                        <tbody style={{ borderBottom: "2px solid #ffffffff" }}>
                           {runningList.map((e) => {
                             const paused = !!getPausedISO(e.id);
                             return (
-                              <tr key={e.id}>
-                                <td data-label={STR[lang].startTime}>
-                                  {dayjs(e.start_time).format("HH:mm")}
-                                </td>
-                                <td data-label={STR[lang].todo}>
-                                  <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-                                    {linkify(e.description)}
-                                  </div>
-                                  {e.assignment_id && (
-                                    <span className="ms-2 badge text-bg-info">
-                                      {STR[lang].assignment} #{e.assignment_id}
-                                    </span>
-                                  )}
-                                  {paused && (
-                                    <div className="small text-muted mt-1">
-                                      <span className="badge text-bg-warning me-2">
-                                        {STR[lang].onBreak}
+                              <React.Fragment key={e.id}>
+                                {/* แถวหลัก: เวลาเริ่ม / รายละเอียด / เวลารวม */}
+                                <tr>
+                                  <td data-label={STR[lang].startTime}>
+                                    {dayjs(e.start_time).format("HH:mm")}
+                                  </td>
+
+                                  <td data-label={STR[lang].todo}>
+                                    <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                                      {linkify(e.description)}
+                                    </div>
+
+                                    {e.assignment_id && (
+                                      <span className="ms-2 badge text-bg-info">
+                                        {STR[lang].assignment} #{e.assignment_id}
                                       </span>
-                                      {STR[lang].breakTotal}: {fmt(breakTotal(e), lang)}
-                                    </div>
-                                  )}
-                                </td>
-                                <td data-label={STR[lang].totalLive}>
-                                  <div>{fmt(liveMinutes(e), lang)}</div>
-                                  {!paused && breakTotal(e) > 0 && (
-                                    <div className="small text-muted">
-                                      {STR[lang].breakTotal}: {fmt(breakTotal(e), lang)}
-                                    </div>
-                                  )}
-                                </td>
-                                <td className="text-end" data-label=" ">
-                                  <div className="d-flex justify-content-end align-items-center gap-2 flex-wrap">
-                                    {workDate === today() && (
-                                      <div className="btn-group">
-                                        {!paused ? (
-                                          <button
-                                            className="btn btn-sm btn-outline-warning"
-                                            onClick={() => {
-                                              setBusy((b) => ({
-                                                ...b,
-                                                pauseIds: { ...b.pauseIds, [e.id]: true },
-                                              }));
-                                              setPausedISO(e.id, toISO(new Date()));
-                                              setTick((x) => x + 1);
-                                              setBusy((b) => {
-                                                const n = { ...b.pauseIds };
-                                                delete n[e.id];
-                                                return { ...b, pauseIds: n };
-                                              });
-                                            }}
-                                            disabled={loading || busy.pauseIds[e.id]}
-                                          >
-                                            {busy.pauseIds[e.id] ? "…" : STR[lang].pause}
-                                          </button>
-                                        ) : (
-                                          <button
-                                            className="btn btn-sm btn-outline-success"
-                                            onClick={() => resumeSingle(e)}
-                                            disabled={loading || busy.resumeIds[e.id]}
-                                          >
-                                            {busy.resumeIds[e.id] ? "…" : STR[lang].resume}
-                                          </button>
-                                        )}
-                                        <button
-                                          className="btn btn-sm btn-danger"
-                                          onClick={() => handleStop(e.id)}
-                                          disabled={loading || busy.stopIds[e.id]}
-                                        >
-                                          {busy.stopIds[e.id] ? "…" : STR[lang].stop}
-                                        </button>
+                                    )}
+
+                                    {paused && (
+                                      <div className="small text-muted mt-1">
+                                        <span className="badge text-bg-warning me-2">
+                                          {STR[lang].onBreak}
+                                        </span>
+                                        {STR[lang].breakTotal}: {fmt(breakTotal(e), lang)}
                                       </div>
                                     )}
-                                    {e.assignment_id && (
-                                      <button
-                                        className="btn btn-sm btn-outline-dark"
-                                        onClick={() => openAssignmentModal(e.assignment_id)}
-                                        title={STR[lang].goToAssignment}
-                                      >
-                                        {STR[lang].open} #{e.assignment_id}
-                                      </button>
+                                  </td>
+
+                                  <td data-label={STR[lang].totalLive} className="text-end">
+                                    <div>{fmt(liveMinutes(e), lang)}</div>
+                                    {!paused && breakTotal(e) > 0 && (
+                                      <div className="small text-muted">
+                                        {STR[lang].breakTotal}: {fmt(breakTotal(e), lang)}
+                                      </div>
                                     )}
-                                  </div>
-                                </td>
-                              </tr>
+                                  </td>
+                                </tr>
+
+                                {/* แถวล่างสำหรับปุ่ม: พัก/เล่นต่อ/หยุด + ปุ่มเปิด assignment */}
+                                <tr>
+                                  <td colSpan={3} className="pt-2 pb-3">
+                                    <div
+                                      className="d-flex justify-content-between align-items-center flex-wrap gap-2"
+                                      style={{ borderTop: "1px dashed #e5e7eb", paddingTop: 8 }}
+                                    >
+                                      {/* ซ้าย: ปุ่มไป Assignment (ถ้ามี) */}
+                                      <div >
+                                        {e.assignment_id && (
+                                          <button
+                                            className="btn btn-sm btn-outline-dark"
+                                            onClick={() => openAssignmentModal(e.assignment_id)}
+                                            title={STR[lang].goToAssignment}
+                                          >
+                                            {STR[lang].open} #{e.assignment_id}
+                                          </button>
+                                        )}
+                                      </div>
+
+                                      {/* ขวา: ปุ่มพัก/เล่นต่อ/หยุด */}
+                                      <div >
+                                        {workDate === today() && (
+                                          <div className="btn-group" style={{ marginTop: "30px", }}>
+                                            {!paused ? (
+                                              <button
+                                                className="btn btn-sm btn-outline-warning"
+                                                onClick={() => {
+                                                  setBusy((b) => ({
+                                                    ...b,
+                                                    pauseIds: { ...b.pauseIds, [e.id]: true },
+                                                  }));
+                                                  setPausedISO(e.id, toISO(new Date()));
+                                                  setTick((x) => x + 1);
+                                                  setBusy((b) => {
+                                                    const n = { ...b.pauseIds };
+                                                    delete n[e.id];
+                                                    return { ...b, pauseIds: n };
+                                                  });
+                                                }}
+                                                disabled={loading || busy.pauseIds[e.id]}
+                                              >
+                                                {busy.pauseIds[e.id] ? "…" : STR[lang].pause}
+                                              </button>
+                                            ) : (
+                                              <button
+                                                className="btn btn-sm btn-outline-success"
+                                                onClick={() => resumeSingle(e)}
+                                                disabled={loading || busy.resumeIds[e.id]}
+                                              >
+                                                {busy.resumeIds[e.id] ? "…" : STR[lang].resume}
+                                              </button>
+                                            )}
+
+                                            <button
+                                              className="btn btn-sm btn-danger"
+                                              onClick={() => handleStop(e.id)}
+                                              disabled={loading || busy.stopIds[e.id]}
+                                            >
+                                              {busy.stopIds[e.id] ? "…" : STR[lang].stop}
+                                            </button>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </td>
+                                </tr>
+                              </React.Fragment>
                             );
                           })}
                         </tbody>
@@ -2184,71 +2180,6 @@ export default function MyTimesheetPage() {
                     </div>
                   )}
                 </>
-              )}
-
-              {mode === "manual" && (
-                <form className="ts-form-grid" onSubmit={handleAddManual}>
-                  <div className="ts-form-col span-3">
-                    <label className="form-label small text-muted mb-1">
-                      {STR[lang].todo}
-                    </label>
-                    <input
-                      className="form-control"
-                      value={manual.description}
-                      onChange={(e) =>
-                        setManual((s) => ({ ...s, description: e.target.value }))
-                      }
-                      placeholder={lang === "th" ? "พิมพ์รายละเอียด…" : "Type detail…"}
-                      required
-                    />
-                  </div>
-                  <div className="ts-form-col">
-                    <label className="form-label small text-muted mb-1">
-                      {STR[lang].startTime}
-                    </label>
-                    <input
-                      type="time"
-                      className="form-control"
-                      value={manual.startHHmm}
-                      onChange={(e) =>
-                        setManual((s) => ({ ...s, startHHmm: e.target.value }))
-                      }
-                      required
-                    />
-                  </div>
-                  <div className="ts-form-col">
-                    <label className="form-label small text-muted mb-1">
-                      {lang === "th" ? "เวลาจบ" : "End time"}
-                    </label>
-                    <div className="input-group">
-                      <input
-                        type="time"
-                        className="form-control"
-                        value={manual.endHHmm}
-                        onChange={(e) =>
-                          setManual((s) => ({ ...s, endHHmm: e.target.value }))
-                        }
-                        required
-                      />
-                      {workDate === today() && (
-                        <button
-                          type="button"
-                          className="btn btn-outline-secondary"
-                          onClick={() =>
-                            setManual((s) => ({ ...s, endHHmm: dayjs().format("HH:mm") }))
-                          }
-                        >
-                          {STR[lang].now}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <div className="ts-form-col flex-end">
-                    <button className="btn btn-primary w-100" disabled={loading || busy.add}>
-                      {busy.add ? "…" : STR[lang].add}
-                    </button>
-                  </div>
-                </form>
               )}
             </div>
           </div>
