@@ -196,3 +196,15 @@
   margin-bottom: 10px;
   margin-top: 10px;
 }
+
+.summary-card-header-purple::before {
+  content: "";
+  position: absolute;
+  left: -12px;      /* ล้ำออกนิดนึงเหมือนตัวอย่าง */
+  top: 0; bottom: 0;
+  width: 6px;
+  background: #6610f2; /* purple-500 */
+  border-radius: 0 6px 6px 0;
+  margin-bottom: 10px;
+  margin-top: 10px;
+}

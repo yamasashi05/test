@@ -183,7 +183,7 @@ const STR = {
     noRunning: "No running tasks",
     addManual: "Add entry (manual time)",
     todo: "ToDo / What did you do",
-    startTime: "Start time",
+    startTime: "Start",
     endTime: "Start/End",
     add: "Add entry",
     listAll: "All entries of the day",
@@ -1720,7 +1720,7 @@ export default function MyTimesheetPage() {
               className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 summary-card-header-green "
               style={{
                 background: "white", 
-                borderLeft: "6px solid #0d6efd", border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
+                border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
               }}
             >
               <div
@@ -2119,6 +2119,7 @@ export default function MyTimesheetPage() {
                                             className="btn btn-sm btn-outline-dark"
                                             onClick={() => openAssignmentModal(e.assignment_id)}
                                             title={STR[lang].goToAssignment}
+                                            style={{ marginTop: "30px", }}
                                           >
                                             {STR[lang].open} #{e.assignment_id}
                                           </button>
@@ -2248,16 +2249,16 @@ export default function MyTimesheetPage() {
       
 
       {/* ===== My Assignments (assignee = me) ===== */}
-      <div className="card mb-4 shadow-sm border-0">
-        <div
-          className="card-header d-flex align-items-center justify-content-between"
-          style={{
-            background:
-              "linear-gradient(90deg, rgba(102,16,242,0.12) 0%, rgba(102,16,242,0.06) 100%)",
-            borderLeft: "6px solid #6610f2",
-          }}
-        >
-          <strong>📌 {STR[lang].assignments}</strong>
+     <div className="mb-4">
+          <div className="card h-100 shadow-sm border-0">
+            <div
+              className=" summary-card-header-purple d-flex align-items-center justify-content-between"
+              style={{
+                background: "white", 
+                borderLeft: "6px solid #6610f2", border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
+              }}
+            >
+          <strong className="summary-title" style={{ fontSize: 22 }}>📌 {STR[lang].assignments}</strong>
           <button
             className="btn btn-sm btn-outline-secondary"
             onClick={loadMyAssignments}
@@ -2270,12 +2271,12 @@ export default function MyTimesheetPage() {
         <div className="card-body">
           <div className="table-responsive table-mobile">
             <table className="table table-sm align-middle">
-              <thead className="table-light">
+              <thead className="table-primary" style={{ borderBottom: "2px solid #e5e7eb" }}>
                 <tr>
-                  <th>{STR[lang].company}</th>
-                  <th>{STR[lang].todo}</th>
-                  <th>{STR[lang].priority}</th>
-                  <th>{STR[lang].due}</th>
+                  <th style={{ minWidth: 150 }}>{STR[lang].company}</th>
+                  <th style={{ minWidth: 400 }}>{STR[lang].todo}</th>
+                  <th style={{ minWidth: 120 }}>{STR[lang].priority}</th>
+                  <th style={{ minWidth: 100 }}>{STR[lang].due}</th>
                   <th className="text-end" style={{ width: 360 }}>
                     Actions
                   </th>
@@ -2311,13 +2312,13 @@ export default function MyTimesheetPage() {
                           <div className="fw-semibold">{a.company_name || "-"}</div>
                         </td>
                         <td data-label={STR[lang].todo}>
-                          <div className="fw-semibold assignment-title">{a.title}</div>
+                          {/* <div className="fw-semibold assignment-title">{a.title}</div> */}
                           <div className="small assignment-title">{linkify(a.description)}</div>
                         </td>
-                        <td data-label={STR[lang].priority}>
+                        <td data-label={STR[lang].priority} style={{textAlign: "center"}}>
                           <span className={`badge ${prioCls}`}>{a.priority || "-"}</span>
                         </td>
-                        <td data-label={STR[lang].due} className={overdue ? "text-danger fw-semibold" : ""}>
+                        <td data-label={STR[lang].due} className={overdue ? "text-danger fw-semibold" : ""} style={{textAlign: "center"}}>
                           {a.due_date ? dayjs(a.due_date).format("DD MMM") : "-"}
                         </td>
                         <td className="text-end" data-label=" ">
@@ -2358,6 +2359,7 @@ export default function MyTimesheetPage() {
               </tbody>
             </table>
           </div>
+        </div>
         </div>
       </div>
 
