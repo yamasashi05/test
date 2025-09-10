@@ -6,10 +6,7 @@ const crypto = require('crypto');
 const express = require('express');
 const router = express.Router();
 const db = require('../db'); // mysql2.createPool (callback style)
-const authenticateToken = require('../middleware/authenticateToken');
-const allowServiceOrJWTFactory = require('../middleware/allowServiceOrJWT');
 
-const allowServiceOrJWT = allowServiceOrJWTFactory(authenticateToken);
 // OPTIONAL: ถ้ามี JWT middleware ให้เปิดใช้
 // const authenticateToken = require('../middleware/authenticateToken');
 
@@ -755,6 +752,7 @@ router.post('/push', async (req, res) => {
  *
  * หมายเหตุ: ต้องแน่ใจว่า app ใช้ bodyParser.raw() เก็บ rawBody เพื่อ verify ลายเซ็น (หรือเก็บเอง)
  */
+/** LINE WEBHOOK (updated: support postback for reminder) */
 router.post('/webhook', async (req, res) => {
   if (!ensureLineToken(res)) return;
   try {
@@ -762,84 +760,145 @@ router.post('/webhook', async (req, res) => {
       return res.status(401).json({ ok: false, error: 'invalid signature' });
     }
 
+    const HMAC_SECRET = (process.env.REMINDER_HMAC_SECRET || '').trim();
     const events = Array.isArray(req.body?.events) ? req.body.events : [];
+
+    // helper to reply text
+    async function replyText(replyToken, text) {
+      const payload = { replyToken, messages: [{ type: 'text', text: String(text || '').slice(0, 5000) }] };
+      const r = await lineAPI('/v2/bot/message/reply', { method: 'POST', body: JSON.stringify(payload) });
+      return r;
+    }
+    function parseData(str='') {
+      const p = new URLSearchParams(String(str || ''));
+      const obj = {};
+      for (const [k,v] of p.entries()) obj[k]=v;
+      return obj;
+    }
+    function sign(data) { return crypto.createHmac('sha256', HMAC_SECRET).update(data).digest('hex'); }
+    function timingSafeEq(a,b) {
+      const A = Buffer.from(String(a||''),'utf8'); const B = Buffer.from(String(b||''),'utf8');
+      return A.length===B.length && crypto.timingSafeEqual(A,B);
+    }
+
     for (const ev of events) {
-      if (ev.type !== 'message') continue;
+      // ===== message (ของเดิม) =====
+      if (ev.type === 'message') {
+        const src = ev.source || {};
+        const message = ev.message || {};
+        const peerId = src.groupId ? src.groupId : (src.roomId ? src.roomId : (src.userId ? src.userId : null));
+        if (!peerId) continue;
 
-      const src = ev.source || {};
-      const message = ev.message || {};
-      const peerId =
-        src.groupId ? src.groupId :
-          src.roomId ? src.roomId :
-            src.userId ? src.userId : null;
-      if (!peerId) continue;
+        const t = inferType(peerId);
+        await upsertPeer(peerId, null, t, null);
 
-      const t = inferType(peerId);
-      await upsertPeer(peerId, null, t, null);
+        let text = '';
+        let msgTypeForDB = 'text';
+        let filePath = null;
 
-      let text = '';
-      let msgTypeForDB = 'text';
-      let filePath = null;
-
-      if (message.type === 'text') {
-        text = message.text || '';
-        msgTypeForDB = 'text';
-      } else if (['image', 'video', 'audio', 'file'].includes(message.type)) {
-        // ดาวน์โหลดคอนเทนต์
-        const contentId = message.id;
-        const r = await lineAPI(`/v2/bot/message/${contentId}/content`, { method: 'GET' });
-        if (!r.ok) {
-          // เก็บเป็นข้อความแจ้งเตือนแทน
-          console.warn('[LINE][content] download failed', r.status);
-          text = `[${message.type}] (ดาวน์โหลดไม่สำเร็จ: ${r.status})`;
+        if (message.type === 'text') {
+          text = message.text || '';
           msgTypeForDB = 'text';
-        } else {
-          // Content API บางครั้งไม่คืน Content-Type → เดาจากประเภท message
-          let guessed = r.headers?.get?.('content-type') || '';
-          if (!guessed) {
-            if (message.type === 'image') guessed = 'image/jpeg';
-            else if (message.type === 'video') guessed = 'video/mp4';
-            else if (message.type === 'audio') guessed = 'audio/m4a';
-            else guessed = 'application/octet-stream';
-          }
-          const saved = await saveBufferToUploads(r.raw, guessed);
-          if (saved) {
-            msgTypeForDB = saved.kind; // image | audio | video | file
-            filePath = `/uploads/line/${encodeURIComponent(path.basename(saved.file))}`;
-            // สำหรับไฟล์: ใส่ชื่อไฟล์ใน text เฉพาะประเภท file เพื่อการค้นหา (อย่างย่อ)
-            if (message.type === 'file') {
-              text = message.fileName ? `${message.fileName}` : '';
-            } else {
-              text = ''; // รูป/เสียง/วิดีโอ ไม่ใส่ [image] ... อีกต่อไป
-            }
-          } else {
-            text = `[${message.type}] (บันทึกไฟล์ไม่สำเร็จ: เกิน ${Math.round(MAX_BYTES / (1024 * 1024))}MB หรือรูปแบบไม่รองรับ)`;
+        } else if (['image','video','audio','file'].includes(message.type)) {
+          const contentId = message.id;
+          const r = await lineAPI(`/v2/bot/message/${contentId}/content`, { method: 'GET' });
+          if (!r.ok) {
+            console.warn('[LINE][content] download failed', r.status);
+            text = `[${message.type}] (ดาวน์โหลดไม่สำเร็จ: ${r.status})`;
             msgTypeForDB = 'text';
+          } else {
+            let guessed = r.headers?.get?.('content-type') || '';
+            if (!guessed) {
+              if (message.type === 'image') guessed = 'image/jpeg';
+              else if (message.type === 'video') guessed = 'video/mp4';
+              else if (message.type === 'audio') guessed = 'audio/m4a';
+              else guessed = 'application/octet-stream';
+            }
+            const saved = await saveBufferToUploads(r.raw, guessed);
+            if (saved) {
+              msgTypeForDB = saved.kind;
+              filePath = `/uploads/line/${encodeURIComponent(path.basename(saved.file))}`;
+              if (message.type === 'file') {
+                text = message.fileName ? `${message.fileName}` : '';
+              } else {
+                text = '';
+              }
+            } else {
+              text = `[${message.type}] (บันทึกไฟล์ไม่สำเร็จ)`;
+              msgTypeForDB = 'text';
+            }
           }
+        } else {
+          text = `[${message.type}]`;
+          msgTypeForDB = 'text';
         }
-      } else {
-        // message type อื่นๆ sticker/location/etc.
-        text = `[${message.type}]`;
-        msgTypeForDB = 'text';
+
+        const nowMs = Date.now();
+        await query(
+          `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
+           VALUES (?, 'in', ?, 'received', ?, FROM_UNIXTIME(?/1000), ?, ?)`,
+          [peerId, text, nowMs, nowMs, msgTypeForDB, filePath]
+        );
+        emitNewMessage(req, {
+          id: `in-${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
+          user_id: peerId, text, file_path: filePath, message_type: msgTypeForDB, direction: 'in',
+          timestamp: new Date(nowMs).toISOString(),
+        });
       }
 
-      const nowMs = Date.now();
-      await query(
-        `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
-         VALUES (?, 'in', ?, 'received', ?, FROM_UNIXTIME(?/1000), ?, ?)`,
-        [peerId, text, nowMs, nowMs, msgTypeForDB, filePath]
-      );
+      // ===== NEW: postback (Done/Snooze) =====
+      else if (ev.type === 'postback') {
+        try {
+          if (!HMAC_SECRET) { await replyText(ev.replyToken, 'ระบบยังไม่ตั้งค่า REMINDER_HMAC_SECRET'); continue; }
+          const data = parseData(ev.postback?.data || '');
+          const a = data.a;            // done | snooze
+          const id = Number(data.id);  // task id
+          const exp = Number(data.exp);
+          const days = data.days ? Number(data.days) : null;
+          const sig = data.sig || '';
 
-      emitNewMessage(req, {
-        id: `in-${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
-        user_id: peerId,
-        text,
-        file_path: filePath,
-        message_type: msgTypeForDB,
-        direction: 'in',
-        timestamp: new Date(nowMs).toISOString(),
-      });
-    }
+          if (!Number.isFinite(id) || !Number.isFinite(exp) || !sig) {
+            await replyText(ev.replyToken, 'ลิงก์ไม่ถูกต้อง');
+            continue;
+          }
+          if (Math.floor(Date.now()/1000) > exp) {
+            await replyText(ev.replyToken, 'ลิงก์หมดอายุแล้ว');
+            continue;
+          }
+
+          let base = null;
+          if (a === 'done') base = `a=done&id=${id}&exp=${exp}`;
+          else if (a === 'snooze' && Number.isFinite(days)) base = `a=snooze&id=${id}&days=${days}&exp=${exp}`;
+          else { await replyText(ev.replyToken, 'คำสั่งไม่ถูกต้อง'); continue; }
+
+          const expected = sign(base);
+          if (!timingSafeEq(expected, sig)) {
+            await replyText(ev.replyToken, 'ลายเซ็นไม่ถูกต้อง');
+            continue;
+          }
+
+          if (a === 'done') {
+            const [cur] = await query(`SELECT status FROM line_tasks WHERE id=? LIMIT 1`, [id]);
+            if (!cur.length) { await replyText(ev.replyToken, 'ไม่พบนงานนี้แล้ว'); continue; }
+            if (cur[0].status !== 'done') {
+              await query(`UPDATE line_tasks SET status='done', done_at=NOW(), updated_at=NOW() WHERE id=? LIMIT 1`, [id]);
+              await query(`INSERT INTO line_task_events (task_id,event_type,actor,meta,created_at) VALUES (?,?,?,?,NOW())`,
+                [id, 'complete', ev.source?.userId || null, JSON.stringify({ via:'postback' })]);
+            }
+            await replyText(ev.replyToken, '✅ ปิดงานเรียบร้อย');
+          } else if (a === 'snooze') {
+            await query(`UPDATE line_tasks SET snooze_until = DATE_ADD(NOW(), INTERVAL ? DAY), updated_at=NOW() WHERE id=? LIMIT 1`, [days, id]);
+            await query(`INSERT INTO line_task_events (task_id,event_type,actor,meta,created_at) VALUES (?,?,?,?,NOW())`,
+              [id, 'snooze', ev.source?.userId || null, JSON.stringify({ days, via:'postback' })]);
+            await replyText(ev.replyToken, `⏰ เลื่อนแจ้งเตือน ${days} วัน`);
+          }
+        } catch (err) {
+          console.error('postback error:', err);
+          // ป้องกันเงียบ: ตอบกลับเพื่อ UX ดี
+          await replyText(ev.replyToken, 'เกิดข้อผิดพลาด โปรดลองอีกครั้ง');
+        }
+      }
+    } // end for events
 
     res.json({ ok: true });
   } catch (e) {
@@ -847,6 +906,7 @@ router.post('/webhook', async (req, res) => {
     res.status(500).json({ ok: false, error: e.message });
   }
 });
+
 /* ---------------- Daily Report Flex (builder) ---------------- */
 // color theme ตาม strength (low/mid/high)
 function pickDailyColors(pct) {
@@ -943,101 +1003,64 @@ function makeDailyReportCarousels(rows = [], opts = {}) {
   const maxNet = Math.max(1, ...list.map(r => Number(r?.net_minutes || 0)));
 
   const bubbles = list.map((r) => {
+    // --- ตัดชื่อผู้ใช้ให้ 20 ตัวอักษร (grapheme-safe) ---
     const username = truncateGrapheme(String(r.username || "-"), 20);
 
-    // todos preview (ตัดข้อความยาวเกิน 40 ตัวอักษร/รายการ)
-    const rawTodos = normalizePreviewLines(r, "all");
-    const lines = rawTodos.map(t => truncateGrapheme(t, 40));
+    // --- ดึง todos “ทั้งหมด” แต่ละอันยาวสุด 20 ตัวอักษร ---
+    const lines = normalizePreviewLines(r, 'all');
 
-    const todosShown = lines.length;
+    const todosShown = lines.length;                 // โชว์ครบตามจริง
     const net = Number(r.net_minutes || 0);
     const pct = Math.max(0, Math.min(100, Math.round((net * 100) / maxNet)));
-    const widthPct = Math.max(6, pct); // อย่างน้อย 6% จะไม่หาย
+    const widthPct = Math.max(6, pct);
     const colors = pickDailyColors(pct);
     const firstHM = timeHHmm(r.first_start);
     const lastHM = timeHHmm(r.last_end);
     const headSmall = mmToHHmm(net);
 
+    const bulletsText = lines.length ? `\n• ${lines.join('\n• ')}` : "";
+    const bodyText = `todos : ${todosShown}  first: ${firstHM} • last: ${lastHM}${bulletsText}`;
+
     return {
       type: "bubble",
+
       size: "mega", // เผื่อข้อความยาว ๆ
       header: {
-
         type: "box",
         layout: "vertical",
         contents: [
-          {
-            type: "text",
-            text: `👤 ${username}`,
-            color: "#ffffff",
-            size: "md",
-            weight: "bold",
-            wrap: true
-          },
-          {
-            type: "text",
-            text: `⏱️ ${headSmall}`,
-            color: "#ffffff",
-            size: "xs",
-            margin: "sm"
-          },
+          { type: "text", text: username, color: "#ffffff", align: "start", size: "md", gravity: "center" },
+          { type: "text", text: headSmall, color: "#ffffff", align: "start", size: "xs", gravity: "center", margin: "lg" },
           {
             type: "box",
             layout: "vertical",
             contents: [
-              {
-                type: "box",
-                layout: "vertical",
-                contents: [{ type: "filler" }],
-                width: `${widthPct}%`,
-                height: "6px",
-                backgroundColor: colors.barBg
-              }
+              { type: "box", layout: "vertical", contents: [{ type: "filler" }], width: `${widthPct}%`, backgroundColor: colors.barBg, height: "6px" }
             ],
-            backgroundColor: colors.trackBg,
-            height: "6px",
-            cornerRadius: "lg", // ✅ ใช้ที่ outer box
-            margin: "sm"
+            backgroundColor: colors.trackBg, height: "6px", margin: "sm"
           }
         ],
         backgroundColor: colors.headerBg,
-        paddingAll: "12px"
+        paddingTop: "19px", paddingAll: "12px", paddingBottom: "16px"
       },
       body: {
         type: "box",
         layout: "vertical",
-        spacing: "sm",
-        paddingAll: "12px",
         contents: [
-          {
-            type: "text",
-            text: `📌 ${todosShown} งาน | 🕒 ${firstHM} - ${lastHM}`,
-            size: "xs",
-            color: "#8E8E93",
-            wrap: true
-          },
-          ...lines.map(t => ({
-            type: "text",
-            text: `🔹 ${t}`,
-            size: "sm",
-            color: "#333333",
-            wrap: true
-          }))
-        ]
-      }
+          { type: "box", layout: "horizontal", contents: [{ type: "text", text: bodyText, color: "#8C8C8C", size: "sm", wrap: true }], flex: 1 }
+        ],
+        spacing: "md", paddingAll: "12px"
+      },
+      styles: { footer: { separator: false } }
     };
   });
 
   const carousels = [];
   for (let i = 0; i < bubbles.length; i += maxPerCarousel) {
-    carousels.push({
-      type: "carousel",
-      contents: bubbles.slice(i, i + maxPerCarousel)
-    });
+    carousels.push({ type: "carousel", contents: bubbles.slice(i, i + maxPerCarousel) });
   }
   return { carousels, bubblesCount: bubbles.length };
 }
-
 
 
 
@@ -1065,7 +1088,7 @@ router.post('/flex/daily-report/build', async (req, res) => {
  * Body: { groupIds:[], date:"YYYY-MM-DD", rows:[...], altText? }
  * ส่งหลายคารูเซลเป็นหลาย flex message ให้ครบ
  */
-router.post('/flex/daily-report/push', allowServiceOrJWT, async (req,res)=> {
+router.post('/flex/daily-report/push', async (req, res) => {
   if (!ensureLineToken(res)) return;
   try {
     const { groupIds = [], date, rows = [], altText } = req.body || {};

@@ -132,24 +132,13 @@ app.use(morgan(format, {
 // -------------------------------
 // JWT parse (ให้ทุก request มี req.user)
 // -------------------------------
-const CRON_BEARER = (process.env.CRON_BEARER || '').trim();
-
 app.use((req, res, next) => {
   const authHeader = req.headers['authorization'] || '';
-  const bearer = authHeader.replace(/^Bearer\s+/i, '').trim();
-
-  // ✅ รับ service token ก่อน
-  if (CRON_BEARER && bearer === CRON_BEARER) {
-    req.user = { id: 0, username: 'scheduler', role: 'service' };
-    return next();
-  }
-
-  // ✅ จากนั้นค่อยถอด JWT ปกติ
   if (authHeader.startsWith('Bearer ')) {
     try {
       const token = authHeader.split(' ')[1];
       req.user = jwt.verify(token, process.env.JWT_SECRET);
-    } catch {
+    } catch (err) {
       req.user = { role: 'guest' };
     }
   } else {
@@ -157,8 +146,6 @@ app.use((req, res, next) => {
   }
   next();
 });
-
-
 
 // -------------------------------
 // Route modules (requires)
@@ -223,6 +210,7 @@ const quotationItemsRoutes = require('./routes/quotation_items');
 const salesTasksRoutes = require('./routes/salesTasks');
 const smeCompanyRoutes = require('./routes/sme_company');
 const registrationChecklists = require('./routes/registrationChecklists');
+const schedulerLineflex = require('./routes/schedulerlineflex');
 
 // NEW: LINE Group Sender router (prefix /api/linegroup)
 const linegroupRoutes = require('./routes/linegroup');
@@ -236,6 +224,8 @@ app.use('/api/webhook', lineWebhook); // LINE webhook เก่า (public)
 app.use('/api', require('./routes/schedulerlineflex'));
 // LINE Group Sender (prefix ใหม่ /api/linegroup)
 app.use('/api/linegroup', linegroupRoutes);
+app.use('/api/linegroup', require('./routes/linereminder'));
+
 // app.use('/api/linegroup', linegroupRoutes);
 
 // ✅ อนุญาต webhook ใหม่ของ linegroup ให้เป็น public เช่นกัน
@@ -247,7 +237,7 @@ app.use('/api/linegroup', linegroupRoutes);
 // -------------------------------
 app.use((req, res, next) => {
   // ให้ตรงกับฝั่ง FE: มี manager/employee ด้วย
-  const allowedRoles = ['admin', 'manager', 'head', 'member', 'employee', 'service']; // ⬅️ เพิ่ม service
+  const allowedRoles = ['admin', 'manager', 'head', 'member', 'employee'];
 
   // อนุญาต path ที่เป็น public
   const p = req.path || '';
@@ -345,7 +335,8 @@ app.use('/api/line-users', userlineRoutes);
 app.use('/api/line-messages', messageslineRoutes);
 app.use('/api/line-messages', lineMessages);
 
-
+// LINE Group Sender (prefix ใหม่ /api/linegroup)
+app.use('/api/linegroup', linegroupRoutes);
 
 // Template / Export
 app.use('/api/template', templateExport);
@@ -360,8 +351,7 @@ app.use('/api/linkuser', linkuser);
 // -------------------------------
 const { startReminderCron } = require('./routes/reminderScheduler');
 startReminderCron();
-const { startScheduler } = require('./routes/schedulerlineflex');
-startScheduler();
+
 // -------------------------------
 // 404 handler (หลัง mounts)
 // -------------------------------

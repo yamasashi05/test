@@ -215,7 +215,7 @@ router.get('/', authenticateToken, async (req, res) => {
         u.username AS created_by_username,
         qi.description, 
         qi.product_code,
-        r.receipt_ref
+        r.receipt_refs
       FROM quotations q
       LEFT JOIN users u ON q.created_by = u.id
       LEFT JOIN (
@@ -224,7 +224,7 @@ router.get('/', authenticateToken, async (req, res) => {
         WHERE id IN (SELECT MIN(id) FROM quotation_items GROUP BY quotation_id)
       ) qi ON qi.quotation_id = q.id
       LEFT JOIN (
-        SELECT invoice_id, MAX(receipt_ref) AS receipt_ref
+        SELECT invoice_id, GROUP_CONCAT(receipt_ref ORDER BY receipt_date ASC SEPARATOR ', ') AS receipt_refs
         FROM receipts
         GROUP BY invoice_id
       ) r ON r.invoice_id = q.id

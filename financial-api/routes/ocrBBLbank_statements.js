@@ -32,9 +32,9 @@ async function preprocessImage(buffer) {
 
 
 // ฟังก์ชัน OCR
-async function performOCRFromBuffer(buffer) {
+async function performOCRFromBuffer(buffer, ocrLang = 'tha+eng') {
   const preprocessedBuffer = await preprocessImage(buffer); // ใช้ Tesseract.js ทำ OCR
-  const result = await Tesseract.recognize(preprocessedBuffer, 'tha+eng', {
+  const result = await Tesseract.recognize(preprocessedBuffer, ocrLang, {
     logger: m => {
       if (m.status === 'recognizing text') {
         process.stdout.write(`recognizing text ${Math.round(m.progress * 100)}%\r`);
@@ -250,6 +250,8 @@ router.post('/insert', authenticateToken, upload.array('files',10), async (req, 
     let totalTransactions = 0;
     // ใช้ Promise.all เพื่อรอการ insert ทั้งหมดพร้อมกัน
 
+    const langRaw = (req.query && req.query.lang ? String(req.query.lang) : '').toLowerCase();
+    const ocrLang = (langRaw === 'eng' || langRaw === 'en') ? 'eng' : (langRaw === 'tha' || langRaw === 'th') ? 'tha' : 'tha+eng';
     const insertPromises = req.files.map(async (file) => {
         const buffer = file.buffer;
         if (!buffer || !Buffer.isBuffer(buffer)) {
@@ -257,7 +259,7 @@ router.post('/insert', authenticateToken, upload.array('files',10), async (req, 
         return;
       }
 
-        const rawText = await performOCRFromBuffer(buffer);
+        const rawText = await performOCRFromBuffer(buffer, ocrLang);
         const base64Image = bufferToBase64(buffer);
         const jsonData = await askOpenAI(rawText, base64Image);
 

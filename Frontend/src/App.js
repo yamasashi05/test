@@ -29,6 +29,8 @@ import ResetPasswordPage from './Components/ResetPasswordPage';
 import MyTimesheetPage from "./Report/MyTimesheetPage";
 import TimesheetDashboard from './Report/TimesheetDashboard';
 import NotFound from './Components/NotFound';
+import SettingsPage from './Setting/SettingsPage';
+import UserProfilePage from './Setting/UserProfilePage';
 
 // Sme Components
 import Dashboardsme from './Sme/Dashboardsme';
@@ -93,14 +95,14 @@ function App() {
         {/* Dashboard & SME */}
         <Route path="/dashboard/:year" element={token ? (role === 'admin' ? <Dashboard /> : <Employee />) : <Navigate to="/login" />} />
         <Route path="/dashboardformonth" element={token ? <DashboardForMonth /> : <Navigate to="/login" />} />
-        <Route path="/dashboardsme" element={token ? <Dashboardsme /> : <Navigate to="/login" />} />
+        <Route path="/team-management" element={token ? <Dashboardsme /> : <Navigate to="/login" />} />
         <Route path="/ChartOfAccounts" element={token ? <ChartOfAccounts /> : <Navigate to="/login" />} />
         <Route path="/ChartOfAccountSub" element={token ? <ChartOfAccountSub /> : <Navigate to="/login" />} />
         <Route path="/CRUDSMECompany" element={token ? <CRUDSMECompany /> : <Navigate to="/login" />} />
         <Route path="/CustomerCRUD" element={token ? <CustomerCRUD /> : <Navigate to="/login" />} />
         <Route path="/:companyId/sme-dashboard" element={<CompanyDashboard />} />
-        <Route path="/team-management" element={token ? <TeamUsers /> : <Navigate to="/login" />} />
-        <Route path="/adminpage" element={token ? <AdminUserPage /> : <Navigate to="/login" />} />
+        <Route path="/team-users" element={token ? <TeamUsers /> : <Navigate to="/login" />} />
+        <Route path="/manage-users" element={token ? <AdminUserPage /> : <Navigate to="/login" />} />
         <Route path="/logsviewer" element={token ? <LogViewer /> : <Navigate to="/login" />} />
         <Route path="/adminchat" element={token ? <AdminChat /> : <Navigate to="/login" />} />
         <Route path="/:companyId/navdashboard" element={<NavDashboard />} />
@@ -108,6 +110,8 @@ function App() {
         <Route path="/my-timesheet" element={token ? <MyTimesheetPage /> : <Navigate to="/login" />} />
         <Route path="/timesheet-dashboard" element={token ? <TimesheetDashboard /> : <Navigate to="/login" />} />
         <Route path="/registration" element={token ? <Registration /> : <Navigate to="/login" />} />
+        <Route path="/settings" element={token ? <SettingsPage /> : <Navigate to="/login" />} />
+        <Route path="/user-profile" element={token ? <UserProfilePage /> : <Navigate to="/login" />} />
         {/* OCR & Compare */}
         <Route path="/ocr" element={token ? <OCRDropzone /> : <Navigate to="/login" />} />
         <Route path="/ocr-results" element={token ? <OCRResults /> : <Navigate to="/login" />} />

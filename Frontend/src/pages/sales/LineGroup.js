@@ -5,6 +5,7 @@ import SendPanel from "../../Components/LineSend";
 import InboxPanel from "../../Components/LineInbox";
 import LineFlex from "../../Components/LineFlex"; // <<< เพิ่มแท็บ Flex
 import FlexDailyReportPanel from "../../Components/FlexDailyReportPanel";
+import LineFlexReminderManager from "../../Components/LineFlexReminderManager";
 import api from '../../api'; // axios instance กลาง
 
 /* ----------------------------------------------------------------
@@ -350,9 +351,13 @@ export default function LineGroupPage() {
                 <button className={`btn btn-sm ${subTab === 'daily' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setSubTab('daily')}>
                   รายงานรายวัน
                 </button>
+                <button className={`btn btn-sm ${subTab === 'reminder' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setSubTab('reminder')}>
+                  เตือนความจำ
+                </button>
               </div>
+              <p></p>
+              {subTab === 'holiday' ? <LineFlex /> : subTab === 'daily' ? <FlexDailyReportPanel /> : <LineFlexReminderManager />}
             </div>)}
-            {subTab === 'holiday' ? <LineFlex /> : <FlexDailyReportPanel />}
 
       </main>
 

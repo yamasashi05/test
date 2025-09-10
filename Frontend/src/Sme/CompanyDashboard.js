@@ -270,7 +270,7 @@ function CompanyDashboard() {
       return [
         { key: "i_all", label: "ใบแจ้งหนี้ที่ออก", amount: allKpiForPanel.invoices_total, count: allKpiForPanel.invoices_count, total: allKpiForPanel.invoices_count },
         { key: "i_paid", label: "ใบแจ้งหนี้ที่รับชำระแล้ว", amount: sumBy(allIPaidM, "total"), count: allIPaidM.length, total: allKpiForPanel.invoices_count },
-        { key: "i_wait", label: "ใบแจ้งหนี้ที่รอรับชำระ", amount: sumOutstanding(allIUnpaidM), count: allIUnpaidM.length, total: allKpiForPanel.invoices_count },
+        { key: "i_wait", label: "ใบแจ้งหนี้ที่รอรับชำระ", amount: sumOutstanding(allIUnpaidM), count: teamIUnpaidM.length, total: allKpiForPanel.invoices_count },
         { key: "i_overdue", label: "ใบแจ้งหนี้ที่พ้นกำหนดชำระ", amount: sumOutstanding(allIOverdueM), count: allIOverdueM.length, total: allKpiForPanel.invoices_count },
       ];
     }
@@ -563,75 +563,79 @@ function CompanyDashboard() {
         🏢 {summary.company_name || "กรุณาเลือกบริษัท"}
       </h1>
 
-      {/* Team Dashboard */}
-        {renderDashboardSection(true, teamKpis, teamMonthlyChartData, teamReceiptsMonthly, teamTops, teamDocCategory, setTeamDocCategory, teamQNoInvM, teamQInvM, teamQExpiredM, teamIPaidM, teamIUnpaidM, teamIOverdueM, teamKpiForPanel, teamPanelItems)}
+      {summary.company_name && (
+        <>
+          {/* Team Dashboard */}
+            {renderDashboardSection(true, teamKpis, teamMonthlyChartData, teamReceiptsMonthly, teamTops, teamDocCategory, setTeamDocCategory, teamQNoInvM, teamQInvM, teamQExpiredM, teamIPaidM, teamIUnpaidM, teamIOverdueM, teamKpiForPanel, teamPanelItems)}
 
-      {/* Tables */}
-      <Row className="mb-3" style={{ justifyContent: "center" }}>
-        <Col xs={12} style={{ maxWidth: "1400px" }}>
-          <h4
-            className="p-2"
-            style={{
-              background: "#ffffffff",
-              border: "none",
-              borderRadius: "1rem",
-              boxShadow: "0 4px 16px 0 rgba(0,0,0,0.10)",
-              width: "100%",
-              margin: "0 auto",
-              maxWidth: "1300px",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                gap: "3rem",
-                justifyContent: "center",
-                flexWrap: "wrap",
-              }}
-            >
-              {tabs.map((tab) => (
-                <button
-                  key={tab.key}
-                  onClick={() => setActiveTab(tab.key)}
+          {/* Tables */}
+          <Row className="mb-3" style={{ justifyContent: "center" }}>
+            <Col xs={12} style={{ maxWidth: "1400px" }}>
+              <h4
+                className="p-2"
+                style={{
+                  background: "#ffffffff",
+                  border: "none",
+                  borderRadius: "1rem",
+                  boxShadow: "0 4px 16px 0 rgba(0,0,0,0.10)",
+                  width: "100%",
+                  margin: "0 auto",
+                  maxWidth: "1300px",
+                }}
+              >
+                <div
                   style={{
-                    padding: "0.8rem 2rem",
-                    border: "none",
-                    borderRadius: "0.75rem",
-                    background: activeTab === tab.key ? "#ff6b6b" : "transparent",
-                    color: activeTab === tab.key ? "#fff" : "#000000c1",
-                    fontSize: "1.1rem",
-                    cursor: "pointer",
-                    transition: "background 0.2s",
-                    minWidth: "200px",
+                    display: "flex",
+                    gap: "3rem",
+                    justifyContent: "center",
+                    flexWrap: "wrap",
                   }}
                 >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </h4>
-        </Col>
-      </Row>
-      <Row style={{ justifyContent: "center" }}>
-        <Col xs={11} style={{ maxWidth: "2000px" }}>
-          <div
-            style={{
-              borderRadius: "1rem",
-              boxShadow: "0 2px 8px #eee",
-              width: "100%",
-              margin: "0 auto",
-              maxWidth: "2000px",
-            }}
-          >
-            <Card.Body style={{ minHeight: "300px" }}>
-              {renderTabContent()}
-            </Card.Body>
-          </div>
-        </Col>
-      </Row>
+                  {tabs.map((tab) => (
+                    <button
+                      key={tab.key}
+                      onClick={() => setActiveTab(tab.key)}
+                      style={{
+                        padding: "0.8rem 2rem",
+                        border: "none",
+                        borderRadius: "0.75rem",
+                        background: activeTab === tab.key ? "#ff6b6b" : "transparent",
+                        color: activeTab === tab.key ? "#fff" : "#000000c1",
+                        fontSize: "1.1rem",
+                        cursor: "pointer",
+                        transition: "background 0.2s",
+                        minWidth: "200px",
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </h4>
+            </Col>
+          </Row>
+          <Row style={{ justifyContent: "center" }}>
+            <Col xs={11} style={{ maxWidth: "2000px" }}>
+              <div
+                style={{
+                  borderRadius: "1rem",
+                  boxShadow: "0 2px 8px #eee",
+                  width: "100%",
+                  margin: "0 auto",
+                  maxWidth: "2000px",
+                }}
+              >
+                <Card.Body style={{ minHeight: "300px" }}>
+                  {renderTabContent()}
+                </Card.Body>
+              </div>
+            </Col>
+          </Row>
 
-      {/* Dashboard for all */}
-      {renderDashboardSection(false, allKpis, allMonthlyChartData, allReceiptsMonthly, allTops, allDocCategory, setAllDocCategory, allQNoInvM, allQInvM, allQExpiredM, allIPaidM, allIUnpaidM, allIOverdueM, allKpiForPanel, allPanelItems)}
+          {/* Dashboard for all */}
+          {renderDashboardSection(false, allKpis, allMonthlyChartData, allReceiptsMonthly, allTops, allDocCategory, setAllDocCategory, allQNoInvM, allQInvM, allQExpiredM, allIPaidM, allIUnpaidM, allIOverdueM, allKpiForPanel, allPanelItems)}
+        </>
+      )}
     </Container>
   );
 }
