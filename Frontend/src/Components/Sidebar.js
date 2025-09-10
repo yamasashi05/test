@@ -416,7 +416,6 @@ export default function Sidebar() {
           <div
             className="sidebar-brand"
             onClick={() => navigate("/")}
-            
             style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginLeft: 4 }}
           >
             <img
@@ -618,9 +617,9 @@ export default function Sidebar() {
                   >
                     <div style={{ display: "flex", gap: 12, alignItems: "center", paddingBottom: 8, borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
                       {user.avatar ? (
-                        <img src={user.avatar} alt="avatar" style={{ width: 48, height: 48, borderRadius: "50%" }} />
+                        <img src={user.avatar} alt="avatar" style={{ width: 35, height: 35, borderRadius: "50%" }} />
                       ) : (
-                        <div style={{ width: 48, height: 48, borderRadius: "50%", background: "#dee2e6", display: "flex", alignItems: "center", justifyContent: "center", color: "#495057", fontWeight: 600 }}>
+                        <div style={{ width: 35, height: 35, borderRadius: "50%", background: "#dee2e6", display: "flex", alignItems: "center", justifyContent: "center", color: "#495057", fontWeight: 600 }}>
                           {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
                         </div>
                       )}
