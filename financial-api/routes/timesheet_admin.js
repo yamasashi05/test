@@ -4,6 +4,9 @@ const router = express.Router();
 const db = require('../db');
 const authenticateToken = require('../middleware/authenticateToken');
 const ExcelJS = require('exceljs');
+const allowServiceOrJWTFactory = require('../middleware/allowServiceOrJWT');
+
+const allowServiceOrJWT = allowServiceOrJWTFactory(authenticateToken);
 
 // ===== Guards & utils =====
 function requireManager(req, res, next) {
@@ -157,7 +160,7 @@ function bucketize(perDayTotal, perDayNet, mode /* 'week' | 'month' */) {
 }
 
 // ====== 1) สรุปรายวัน ต่อผู้ใช้ (Total = no-break, Net = union no-break) ======
-router.get('/summary/day', authenticateToken, requireManager, async (req, res) => {
+router.get('/summary/day', allowServiceOrJWT, async (req, res) => {
   const date = pickDate(req.query.date) || new Date().toISOString().slice(0, 10);
   try {
     const [rows] = await db
@@ -235,7 +238,7 @@ router.get('/summary/day', authenticateToken, requireManager, async (req, res) =
 });
 
 // ====== 2) รายการของผู้ใช้ในวันนั้น ======
-router.get('/entries', authenticateToken, requireManager, async (req, res) => {
+router.get('/entries', allowServiceOrJWT, async (req, res) => {
   const username = String(req.query.username || '').trim();
   const date = pickDate(req.query.date) || new Date().toISOString().slice(0, 10);
   if (!username) return res.status(400).json({ error: 'username is required' });
