@@ -292,17 +292,12 @@ body.sidebar-collapsed.settings-nav-open {
   width: 32px;
   height: 32px;
   border-radius: 999px;
-  border: 1px solid var(--bs-border-color-translucent);
-  background: var(--bs-tertiary-bg);
+  background: none;
+  border: none;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--bs-secondary-color);
   font-weight: 700;
   line-height: 1;
-}
-
-.profile-wrapper .profile-collapse-btn:hover {
-  background: var(--bs-secondary-bg);
-  color: var(--bs-emphasis-color);
 }
