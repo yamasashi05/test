@@ -236,6 +236,8 @@ app.use('/api/webhook', lineWebhook); // LINE webhook เก่า (public)
 app.use('/api', require('./routes/schedulerlineflex'));
 // LINE Group Sender (prefix ใหม่ /api/linegroup)
 app.use('/api/linegroup', linegroupRoutes);
+app.use('/api/linegroup', require('./routes/linereminder'));
+
 // app.use('/api/linegroup', linegroupRoutes);
 
 // ✅ อนุญาต webhook ใหม่ของ linegroup ให้เป็น public เช่นกัน

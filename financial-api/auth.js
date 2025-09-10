@@ -45,7 +45,7 @@ router.post('/register', async (req, res) => {
       [username, email, hashedPassword, role, token, tokenExpires]
     );
 
-    const confirmUrl = `http://${process.env.CLIENT_URL}:3001/verify-email?token=${token}`;
+    const confirmUrl = `https://${process.env.CLIENT_URL}/verify-email?token=${token}`;
 
     await transporter.sendMail({
       from: `"Oaoffice Devs" <${process.env.EMAIL_USER}>`,
