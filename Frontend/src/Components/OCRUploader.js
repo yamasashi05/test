@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Button, Collapse, Form, Spinner } from 'react-bootstrap';
 import Swal from 'sweetalert2';
@@ -13,6 +13,42 @@ import krungsriLogo from '../LogoBank/krungsri.png';
 
 
 const API_BASE = process.env.REACT_APP_API_URL;
+
+// Simple i18n map driven by Sidebar's localStorage "language"
+const i18n = {
+  th: {
+    pageTitle: 'ใบแจ้งยอดบัญชีธนาคาร',
+    tutorial: 'วิธีใช้งาน',
+    selectFiles: 'เลือกไฟล์อย่างน้อยหนึ่งไฟล์',
+    dataHistory: 'ประวัติข้อมูล',
+    uploadWarnSelect: 'กรุณาเลือกไฟล์อย่างน้อยหนึ่งไฟล์ก่อนอัปโหลด',
+    invalidBankType: 'ประเภทธนาคารไม่ถูกต้อง',
+    uploadSuccess: 'อัปโหลดไฟล์สำเร็จ!',
+    uploadFailed: 'อัปโหลดล้มเหลว',
+    needUploadBeforeExport: 'กรุณาอัปโหลดไฟล์ก่อนส่งออก',
+    uploadFirst: 'อัปโหลดไฟล์ก่อน',
+    titleKBank: 'OCR กสิกร',
+    titleBBL: 'OCR ธนาคารกรุงเทพ',
+    titleUOB: 'OCR UOB',
+    titleKrungsri: 'OCR กรุงศรี',
+  },
+  en: {
+    pageTitle: 'Bank Statement',
+    tutorial: 'tutorial',
+    selectFiles: 'Select one or more files',
+    dataHistory: 'Data History',
+    uploadWarnSelect: 'Please select at least one file before uploading.',
+    invalidBankType: 'Invalid bank type.',
+    uploadSuccess: 'File upload successful!',
+    uploadFailed: 'Upload failed.',
+    needUploadBeforeExport: 'Please upload files before exporting.',
+    uploadFirst: 'Upload files first',
+    titleKBank: 'OCR KBank',
+    titleBBL: 'OCR BBL Bank',
+    titleUOB: 'OCR UOB Bank',
+    titleKrungsri: 'OCR Krungsri Bank',
+  },
+};
 
 const getUploadURL = (bankType) => {
   switch (bankType) {
@@ -44,12 +80,13 @@ const getExportURL = (bankType) => {
   }
 };
 
-const BankPanel = ({ title, bankType }) => {
+const BankPanel = ({ title, bankType, language }) => {
   const [files, setFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [uploadedFileIds, setUploadedFileIds] = useState([]);
   const token = localStorage.getItem('token');
   const navigate = useNavigate();
+  const L = i18n[language] || i18n.en;
 
   const handleFileChange = (e) => {
     const selectedFiles = Array.from(e.target.files);
@@ -58,7 +95,7 @@ const BankPanel = ({ title, bankType }) => {
 
   const handleUpload = async () => {
     if (files.length === 0) {
-      Swal.fire('Please select at least one file before uploading.', '', 'warning');
+      Swal.fire(L.uploadWarnSelect, '', 'warning');
       return;
     }
 
@@ -70,13 +107,14 @@ const BankPanel = ({ title, bankType }) => {
 
     const uploadURL = getUploadURL(bankType);
     if (!uploadURL) {
-      Swal.fire('Invalid bank type.', '', 'error');
+      Swal.fire(L.invalidBankType, '', 'error');
       setUploading(false);
       return;
     }
 
     try {
-      const res = await axios.post(`${uploadURL}?bankType=${bankType}`, formData, {
+      const uiLang = (language === 'th' ? 'tha' : 'eng');
+      const res = await axios.post(`${uploadURL}?bankType=${bankType}&lang=${uiLang}`, formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
           Authorization: `Bearer ${token}`,
@@ -93,11 +131,11 @@ const BankPanel = ({ title, bankType }) => {
         }
       }
 
-      Swal.fire('File upload successful!', '', 'success');
+      Swal.fire(L.uploadSuccess, '', 'success');
       setFiles([]);
     } catch (err) {
       console.error('Upload error:', err);
-      Swal.fire('Upload failed.', '', 'error');
+      Swal.fire(L.uploadFailed, '', 'error');
     } finally {
       setUploading(false);
     }
@@ -105,13 +143,13 @@ const BankPanel = ({ title, bankType }) => {
 
   const handleExportToExcel = async () => {
     if (uploadedFileIds.length === 0) {
-      Swal.fire('Please upload files before exporting.', '', 'warning');
+      Swal.fire(L.needUploadBeforeExport, '', 'warning');
       return;
     }
 
     const exportURL = getExportURL(bankType);
     if (!exportURL) {
-      Swal.fire('Invalid bank type.', '', 'error');
+      Swal.fire(L.invalidBankType, '', 'error');
       return;
     }
 
@@ -209,7 +247,7 @@ const BankPanel = ({ title, bankType }) => {
         <div className="row align-items-center">
           <div className="col-md-6">
             <Form.Group controlId={`file-upload-${bankType}`}>
-              <Form.Label>📁 Select one or more files</Form.Label>
+              <Form.Label>📁 {L.selectFiles}</Form.Label>
               <Form.Control
                 type="file"
                 accept="image/*"
@@ -235,12 +273,12 @@ const BankPanel = ({ title, bankType }) => {
               variant="outline-success"
               onClick={handleExportToExcel}
               disabled={uploadedFileIds.length === 0}
-              title={uploadedFileIds.length === 0 ? "Upload files first" : ""}
+              title={uploadedFileIds.length === 0 ? L.uploadFirst : ""}
             >
               📤 Export Files to Excel
             </Button>
             <Button variant="outline-secondary" onClick={handleHistory}>
-              📚 Data History
+              📚 {L.dataHistory}
             </Button>
           </div>
         </div>
@@ -252,6 +290,22 @@ const BankPanel = ({ title, bankType }) => {
 export default function BankStatement() {
   const [showTooltip, setShowTooltip] = useState(false);
 
+  // Track UI language from Sidebar's setting
+  const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
+
+  useEffect(() => {
+    const handleLanguageChange = (e) => setLanguage(e.detail || localStorage.getItem('language') || 'th');
+    const handleStorageChange = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
+    window.addEventListener('language-changed', handleLanguageChange);
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('language-changed', handleLanguageChange);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, []);
+
+  const L = i18n[language] || i18n.en;
+
   const toggleTooltip = () => {
     setShowTooltip((prev) => !prev);
   };
@@ -260,20 +314,21 @@ export default function BankStatement() {
     <div className="container py-4 relative">
       <Sidebar />
       <h2 className="mb-4 cursor-pointer text-2xl font-bold inline-flex items-center">
-        📄 Bank Statement
+        {L.pageTitle}
         <span
           className="ml-4 text-blue-500 underline cursor-pointer text-base"
           style={{ marginLeft: '1rem', textDecoration: 'underline', color: '#3b82f6', fontSize: '1.5rem' }}
           onClick={toggleTooltip}
         >
-          tutorial
+          {L.tutorial}
         </span>
       </h2>
+      
       {showTooltip && <TutorialOCR onClose={() => setShowTooltip(false)} />}
-      <BankPanel title="OCR KBank" bankType="kbank" />
-      <BankPanel title="OCR BBL Bank" bankType="bbl" />
-      <BankPanel title="OCR UOB Bank" bankType="uob" />
-      <BankPanel title="OCR Krungsri BanK" bankType="krungsri" />
+      <BankPanel title={L.titleKBank} bankType="kbank" language={language} />
+      <BankPanel title={L.titleBBL} bankType="bbl" language={language} />
+      <BankPanel title={L.titleUOB} bankType="uob" language={language} />
+      <BankPanel title={L.titleKrungsri} bankType="krungsri" language={language} />
     </div>
   );
 }

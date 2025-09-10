@@ -45,9 +45,9 @@ async function preprocessImage(buffer) {
  * @param {Buffer} buffer - The image buffer.
  * @returns {Promise<string>} - The raw text extracted by OCR.
  */
-async function performOCRFromBuffer(buffer) {
+async function performOCRFromBuffer(buffer, ocrLang = 'tha+eng') {
   const preprocessedBuffer = await preprocessImage(buffer);
-  const result = await Tesseract.recognize(preprocessedBuffer, 'tha+eng', {
+  const result = await Tesseract.recognize(preprocessedBuffer, ocrLang, {
     logger: m => {
       if (m.status === 'recognizing text') {
         process.stdout.write(`recognizing text ${Math.round(m.progress * 100)}%\r`);
