@@ -2271,7 +2271,7 @@ export default function MyTimesheetPage() {
         <div className="card-body">
           <div className="table-responsive table-mobile">
             <table className="table table-sm align-middle">
-              <thead className="table-primary" style={{ borderBottom: "2px solid #e5e7eb" }}>
+              <thead className="table-light" style={{ borderBottom: "2px solid #e5e7eb" }}>
                 <tr>
                   <th style={{ minWidth: 150 }}>{STR[lang].company}</th>
                   <th style={{ minWidth: 400 }}>{STR[lang].todo}</th>
@@ -2364,17 +2364,17 @@ export default function MyTimesheetPage() {
       </div>
 
       {/* ===== Review Queue ===== */}
-      <div className="card mb-4 shadow-sm border-0">
-        <div
-          className="card-header d-flex flex-wrap align-items-center justify-content-between gap-2"
-          style={{
-            background:
-              "linear-gradient(90deg, rgba(255,193,7,0.15) 0%, rgba(255,193,7,0.08) 100%)",
-            borderLeft: "6px solid #ffc107",
-          }}
-        >
+      <div className="mb-4">
+          <div className="card h-100 shadow-sm border-0">
+            <div
+              className=" summary-card-header-yellow d-flex align-items-center justify-content-between"
+              style={{
+                background: "white", 
+                borderLeft: "6px solid #6610f2", border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
+              }}
+            >
           <div className="d-flex align-items-center gap-2">
-            <strong>🧐 {STR[lang].reviewQueueTitle}</strong>
+            <strong className="summary-title" style={{ fontSize: 22 }}>🧐 {STR[lang].reviewQueueTitle}</strong>
             <span className="badge text-bg-dark">{reviewQueue.length}</span>
           </div>
           
@@ -2415,11 +2415,11 @@ export default function MyTimesheetPage() {
             <table className="table table-sm align-middle">
               <thead className="table-light">
                 <tr>
-                  <th style={{ width: 180 }}>{STR[lang].company}</th>
-                  <th>{STR[lang].todo}</th>
-                  <th style={{ width: 160 }}>{STR[lang].category}</th>
-                  <th style={{ width: 140 }}>{STR[lang].assignee}</th>
-                  <th style={{ width: 180 }}>{STR[lang].reviewAge}</th>
+                  <th style={{ minWidth: 150 }}>{STR[lang].company}</th>
+                  <th style={{ minWidth: 350 }}>{STR[lang].todo}</th>
+                  <th style={{ minWidth: 100 }}>{STR[lang].category}</th>
+                  <th style={{ minWidth: 100, textAlign: "center" }}>{STR[lang].assignee}</th>
+                  <th style={{ minWidth: 150,  }}>{STR[lang].reviewAge}</th>
                   <th className="text-end" style={{ width: 280 }}>
                     Actions
                   </th>
@@ -2446,7 +2446,7 @@ export default function MyTimesheetPage() {
                       <tr key={a.id}>
                         <td className="fw-semibold">{a.company_name || "-"}</td>
                         <td>
-                          <div className="fw-semibold assignment-title" style={{minWidth: "400px"}}>{a.title}</div>
+                          {/* <div className="fw-semibold assignment-title" style={{minWidth: "400px"}}>{a.title}</div> */}
                           <div
                             className="small text-muted"
                             style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
@@ -2455,9 +2455,9 @@ export default function MyTimesheetPage() {
                           </div>
                         </td>
                         <td>
-                          <span className="badge text-bg-secondary">{catLabel}</span>
+                          <span className="badge text-bg-secondary" >{catLabel}</span>
                         </td>
-                        <td>{a.assignee_username || "-"}</td>
+                        <td style={{textAlign: "center"}}>{a.assignee_username || "-"}</td>
                         <td>
                           <div className="fw-semibold">{fmtLong(w, lang)}</div>
                           <div className="small text-muted" style={{minWidth: "120px"}}>
@@ -2501,6 +2501,7 @@ export default function MyTimesheetPage() {
                 )}
               </tbody>
             </table>
+            </div>
           </div>
 
           {/* Mobile cards */}
