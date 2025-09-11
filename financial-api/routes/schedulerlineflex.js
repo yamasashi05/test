@@ -11,28 +11,28 @@ const jwt = require('jsonwebtoken');
 require('dotenv').config();
 
 /* ========================= CONFIG ========================= */
-const BASE_URL   = (process.env.BASE_URL  || 'http://localhost:3000').replace(/\/+$/,'');
+const BASE_URL = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/+$/, '');
 const API_PREFIX = process.env.API_PREFIX || '/api';
-const API_URL    = `${BASE_URL}${API_PREFIX}`;       // ex. https://your-domain/api
-const TZ         = process.env.TZ || 'Asia/Bangkok';
+const API_URL = `${BASE_URL}${API_PREFIX}`;       // ex. https://your-domain/api
+const TZ = process.env.TZ || 'Asia/Bangkok';
 
 // Timesheet service (แก้ 403 ด้วย header + SELFJWT)
-const TS_API_URL = (process.env.TS_API_URL || API_URL).replace(/\/+$/,'');
-const TS_API_PATH= process.env.TS_API_PATH || '/ts/admin/summary/day';
+const TS_API_URL = (process.env.TS_API_URL || API_URL).replace(/\/+$/, '');
+const TS_API_PATH = process.env.TS_API_PATH || '/ts/admin/summary/day';
 const TS_ALLOW_SELF_SIGNED = String(process.env.TS_ALLOW_SELF_SIGNED || '0') === '1';
 
 /** โหมด auth ภายใน (แนะนำ: SELFJWT) */
 const TS_AUTH_MODE = (process.env.TS_AUTH_MODE || 'SELFJWT').toUpperCase(); // SELFJWT | BEARER | BASIC | CUSTOM
 
 // SELFJWT config (ใช้ secret เดียวกับระบบ)
-const TS_JWT_SECRET     = process.env.TS_JWT_SECRET || process.env.JWT_SECRET || '';
-const TS_JWT_AUD        = process.env.TS_JWT_AUD || 'internal';
-const TS_JWT_ISS        = process.env.TS_JWT_ISS || 'scheduler';
-const TS_JWT_SCOPE      = process.env.TS_JWT_SCOPE || 'timesheet.read';
+const TS_JWT_SECRET = process.env.TS_JWT_SECRET || process.env.JWT_SECRET || '';
+const TS_JWT_AUD = process.env.TS_JWT_AUD || 'internal';
+const TS_JWT_ISS = process.env.TS_JWT_ISS || 'scheduler';
+const TS_JWT_SCOPE = process.env.TS_JWT_SCOPE || 'timesheet.read';
 const TS_JWT_EXPIRES_IN = process.env.TS_JWT_EXPIRES_IN || '1h';
 
 // (โหมดอื่นเผื่อไว้)
-const TS_AUTH_BEARER     = process.env.TS_AUTH_BEARER || '';
+const TS_AUTH_BEARER = process.env.TS_AUTH_BEARER || '';
 const TS_AUTH_BASIC_USER = process.env.TS_AUTH_BASIC_USER || '';
 const TS_AUTH_BASIC_PASS = process.env.TS_AUTH_BASIC_PASS || '';
 const TS_AUTH_HEADER_KEY = process.env.TS_AUTH_HEADER_KEY || '';
@@ -53,8 +53,8 @@ function q(sql, params = []) {
 }
 
 /* ========================= Utils ========================== */
-const DOW_VALID = new Set(['MO','TU','WE','TH','FR','SA','SU']);
-const TH2DOW = new Map([['จ','MO'], ['อ','TU'], ['พ','WE'], ['พฤ','TH'], ['ศ','FR'], ['ส','SA'], ['อา','SU']]);
+const DOW_VALID = new Set(['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']);
+const TH2DOW = new Map([['จ', 'MO'], ['อ', 'TU'], ['พ', 'WE'], ['พฤ', 'TH'], ['ศ', 'FR'], ['ส', 'SA'], ['อา', 'SU']]);
 
 function toDowCode(v) {
   if (typeof v !== 'string') return null;
@@ -74,7 +74,7 @@ function looseArray(input) {
       const v = JSON.parse(s);
       if (Array.isArray(v)) return v.map(String).filter(Boolean);
       if (typeof v === 'string') return [v];
-    } catch {}
+    } catch { }
   }
   if (s.includes(',')) return s.split(',').map(x => x.trim()).filter(Boolean);
   return [s];
@@ -102,11 +102,11 @@ function safeJSONParse(v, fallback) {
   }
 }
 function ymdInTZ(tz = TZ, d = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year:'numeric', month:'2-digit', day:'2-digit' }).format(d);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
 function getTodayDOW(tz = TZ) {
   const weekday = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).format(new Date());
-  const map = { Sun:'SU', Mon:'MO', Tue:'TU', Wed:'WE', Thu:'TH', Fri:'FR', Sat:'SA' };
+  const map = { Sun: 'SU', Mon: 'MO', Tue: 'TU', Wed: 'WE', Thu: 'TH', Fri: 'FR', Sat: 'SA' };
   return map[weekday] || 'MO';
 }
 function altTextFromRows(date, rows) {
@@ -134,14 +134,15 @@ function getSelfJwt() {
   if (!TS_JWT_SECRET) return null;
   const payload = {
     sub: 'scheduler',
-    role: 'system',
+    role: process.env.TS_JWT_ROLE || 'system',
     aud: TS_JWT_AUD,
-    scope: Array.isArray(TS_JWT_SCOPE)
-      ? TS_JWT_SCOPE
-      : String(TS_JWT_SCOPE).split(',').map(s=>s.trim()).filter(Boolean),
+    scope: String(TS_JWT_SCOPE).split(',').map(s => s.trim()).filter(Boolean),
     iss: TS_JWT_ISS,
   };
-  return jwt.sign(payload, TS_JWT_SECRET, { algorithm: 'HS256', expiresIn: TS_JWT_EXPIRES_IN });
+  return jwt.sign(payload, TS_JWT_SECRET, {
+    algorithm: 'HS256',
+    expiresIn: TS_JWT_EXPIRES_IN,
+  });
 }
 
 function buildTsHeaders() {
@@ -169,9 +170,9 @@ router.get('/health', (_req, res) => {
     apiUrl: API_URL, tsApiUrl: TS_API_URL, tsPath: TS_API_PATH,
     authMode: TS_AUTH_MODE,
     tsAuth: {
-      bearer: TS_AUTH_MODE==='BEARER' && !!TS_AUTH_BEARER,
-      basicUser: TS_AUTH_MODE==='BASIC' && !!TS_AUTH_BASIC_USER,
-      headerKey: TS_AUTH_MODE==='CUSTOM' ? TS_AUTH_HEADER_KEY || '' : '',
+      bearer: TS_AUTH_MODE === 'BEARER' && !!TS_AUTH_BEARER,
+      basicUser: TS_AUTH_MODE === 'BASIC' && !!TS_AUTH_BASIC_USER,
+      headerKey: TS_AUTH_MODE === 'CUSTOM' ? TS_AUTH_HEADER_KEY || '' : '',
       selfSigned: TS_ALLOW_SELF_SIGNED
     }
   });
@@ -204,9 +205,9 @@ router.get('/lineflex-daily-report', async (_req, res) => {
 router.post('/lineflex-daily-report', async (req, res) => {
   try {
     const { groupIds, time, daysOfWeek, params } = req.body || {};
-    const ids  = normalizeGroupIds(groupIds);
+    const ids = normalizeGroupIds(groupIds);
     const dows = normalizeDaysOfWeek(daysOfWeek);
-    if (!ids.length)  return res.status(400).json({ ok: false, error: 'groupIds required (non-empty)' });
+    if (!ids.length) return res.status(400).json({ ok: false, error: 'groupIds required (non-empty)' });
     if (!dows.length) return res.status(400).json({ ok: false, error: 'daysOfWeek required (MO..SU)' });
     if (!isValidHHmm(time)) return res.status(400).json({ ok: false, error: 'time must be HH:mm' });
 
@@ -214,7 +215,7 @@ router.post('/lineflex-daily-report', async (req, res) => {
     const [ret] = await q(
       `INSERT INTO lineflex_schedules (type, group_ids, days_of_week, time, params, active, created_at, updated_at)
        VALUES ('lineflex-daily-report', ?, ?, ?, ?, 1, NOW(), NOW())`,
-      [ JSON.stringify(ids), JSON.stringify(dows), String(time), pjson ]
+      [JSON.stringify(ids), JSON.stringify(dows), String(time), pjson]
     );
     res.json({ ok: true, id: ret.insertId });
   } catch (e) {
@@ -229,17 +230,17 @@ router.put('/lineflex-daily-report/:id', async (req, res) => {
     if (!Number.isFinite(id) || id <= 0) return res.status(400).json({ ok: false, error: 'id required' });
 
     const { groupIds, time, daysOfWeek, params, active } = req.body || {};
-    const ids  = normalizeGroupIds(groupIds);
+    const ids = normalizeGroupIds(groupIds);
     const dows = normalizeDaysOfWeek(daysOfWeek);
-    const t    = isValidHHmm(time) ? time : '00:00';
-    const a    = active ? 1 : 0;
-    const pjson= JSON.stringify(params || {});
+    const t = isValidHHmm(time) ? time : '00:00';
+    const a = active ? 1 : 0;
+    const pjson = JSON.stringify(params || {});
 
     await q(
       `UPDATE lineflex_schedules
           SET group_ids=?, days_of_week=?, time=?, params=?, active=?, updated_at=NOW()
         WHERE id=? AND type='lineflex-daily-report'`,
-      [ JSON.stringify(ids), JSON.stringify(dows), t, pjson, a, id ]
+      [JSON.stringify(ids), JSON.stringify(dows), t, pjson, a, id]
     );
     res.json({ ok: true });
   } catch (e) {
@@ -286,7 +287,7 @@ router.get('/diag/ts', async (req, res) => {
     const r = await tsAxios.get(TS_API_PATH, { params: { date }, headers: buildTsHeaders() });
     res.json({
       ok: true, status: r.status, url: `${TS_API_URL}${TS_API_PATH}`, date,
-      sample: Array.isArray(r.data?.byUser) ? r.data.byUser.slice(0,2) : r.data
+      sample: Array.isArray(r.data?.byUser) ? r.data.byUser.slice(0, 2) : r.data
     });
   } catch (e) {
     const status = e.response?.status || 0;
@@ -299,10 +300,10 @@ router.get('/diag/ts', async (req, res) => {
       url: `${TS_API_URL}${TS_API_PATH}`,
       headersSent: {
         mode: TS_AUTH_MODE,
-        Authorization: TS_AUTH_MODE==='SELFJWT' ? 'Bearer <selfjwt...>' :
+        Authorization: TS_AUTH_MODE === 'SELFJWT' ? 'Bearer <selfjwt...>' :
           TS_AUTH_BEARER ? `Bearer ${redact(TS_AUTH_BEARER)}` :
-          (TS_AUTH_BASIC_USER||TS_AUTH_BASIC_PASS) ? `Basic ${redact(Buffer.from(`${TS_AUTH_BASIC_USER}:${TS_AUTH_BASIC_PASS}`).toString('base64'))}` :
-          undefined,
+            (TS_AUTH_BASIC_USER || TS_AUTH_BASIC_PASS) ? `Basic ${redact(Buffer.from(`${TS_AUTH_BASIC_USER}:${TS_AUTH_BASIC_PASS}`).toString('base64'))}` :
+              undefined,
         [TS_AUTH_HEADER_KEY || '']: TS_AUTH_HEADER_VAL ? redact(TS_AUTH_HEADER_VAL) : undefined
       },
       dataSample: typeof data === 'object' ? data : String(data || '')
@@ -331,7 +332,7 @@ async function fetchRowsForDate(dateStr) {
       try {
         const brief = typeof body === 'object' ? JSON.stringify(body).slice(0, 400) : String(body).slice(0, 400);
         console.error('→ Response body (trimmed):', brief);
-      } catch {}
+      } catch { }
     }
     return [];
   }
@@ -343,7 +344,7 @@ async function runSchedules() {
   const hh = String(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(now));
   const mm = String(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, minute: '2-digit' }).format(now));
   const hhmm = `${hh}:${mm}`;
-  const dow  = getTodayDOW(TZ);
+  const dow = getTodayDOW(TZ);
   const date = ymdInTZ(TZ, now);
 
   try {
@@ -373,10 +374,11 @@ async function runSchedules() {
       const altText = altTextFromRows(effectiveDate, tsRows);
 
       try {
-        await axios.post(`${API_URL}/linegroup/flex/daily-report/push`, {
-          groupIds, date: effectiveDate, rows: tsRows, altText
-        });
-        console.log(`[Scheduler] Sent report (job ${sch.id}) to ${groupIds.length} destinations @ ${hhmm} ${dow}`);
+        await axios.post(
+          `${API_URL}/linegroup/flex/daily-report/push`,
+          { groupIds, date: effectiveDate, rows: tsRows, altText },
+          { headers: buildTsHeaders() }
+        ); console.log(`[Scheduler] Sent report (job ${sch.id}) to ${groupIds.length} destinations @ ${hhmm} ${dow}`);
       } catch (err) {
         console.error(`[Scheduler] push failed (job ${sch.id})`, err.message);
       }

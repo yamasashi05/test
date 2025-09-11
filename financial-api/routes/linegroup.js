@@ -943,31 +943,37 @@ function timeHHmm(s) {
  * opts: { maxPerCarousel=10, limit, sortKey='net_minutes'|'total_minutes'|'todos_count', sortDir='desc' }
  */
 // --- แทนที่ ---
-function normalizePreviewLines(r, maxPreviewLines = 'all') {
-  // รองรับหลายชื่อฟิลด์จาก BE/FE
-  let raw = r?.desc_preview ?? r?.todo_titles ?? r?.todos_preview ?? r?.activities ?? [];
-  if (!Array.isArray(raw)) {
-    raw = String(raw || '')
-      .split(/\r?\n|[,/]|;|•/g) // แยกด้วย newline/จุลภาค/สแลช/เซมิโคลอน/บูลเล็ต
-      .map(s => s.trim())
-      .filter(Boolean);
+/* ---------------- Daily Report Flex (builder) ---------------- */
+// color theme ตาม strength (low/mid/high)
+function pickDailyColors(pct) {
+  // pct: 0..100
+  if (pct >= 66) {
+    return { headerBg: "#A17DF5", barBg: "#7D51E4", trackBg: "#9FD8E36E" }; // high: purple
+  } else if (pct >= 33) {
+    return { headerBg: "#27ACB2", barBg: "#0D8186", trackBg: "#9FD8E36E" }; // mid: teal
   }
-
-  // ตัดความยาวแต่ละรายการให้เหลือ 20 ตัวอักษร (grapheme-safe) โดย "ไม่ลบซ้ำ"
-  const trimmed = raw.map(s => truncateGrapheme(s, PREVIEW_MAX_CHARS)).filter(Boolean);
-
-  // เป้าจำนวนบรรทัด = จำนวน todos ที่มี (ถ้า FE ส่ง todos_count มาก็ใช้ แต่เอา “ค่าจริง” เป็นหลัก)
-  const targetN = trimmed.length;
-
-  // ถ้า maxPreviewLines = 'all' => แสดงครบทุกอัน
-  if (maxPreviewLines === 'all' || maxPreviewLines === Infinity) return trimmed;
-
-  // กรณีอยากจำกัดบรรทัดสูงสุด (ไว้ใช้ภายหลัง)
-  const limitN = Math.max(1, Math.min(Number(maxPreviewLines) || MAX_PREVIEW_LINES_DEFAULT, targetN));
-  return trimmed.slice(0, limitN);
+  return { headerBg: "#FF6B6E", barBg: "#DE5658", trackBg: "#FAD2A76E" };   // low: red
 }
 
-// --- เพิ่ม ---
+function mmToHHmm(mm) {
+  const n = Math.max(0, Number(mm) || 0);
+  const h = Math.floor(n / 60);
+  const m = n % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function timeHHmm(s) {
+  if (!s) return "-";
+  try {
+    const d = new Date(s);
+    if (Number.isNaN(+d)) return "-";
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return `${hh}:${mm}`;
+  } catch { return "-"; }
+}
+
+// --- config ---
 const PREVIEW_MAX_CHARS = 20;        // จำกัดตัวอักษรต่อ 1 todo
 const MAX_PREVIEW_LINES_DEFAULT = 8; // ไว้เป็น fallback เฉยๆ
 
@@ -987,6 +993,34 @@ function truncateGrapheme(str = "", max = PREVIEW_MAX_CHARS) {
   return g.slice(0, max).join('') + '…';
 }
 
+/**
+ * แปลงข้อมูล preview lines จาก row
+ */
+function normalizePreviewLines(r, maxPreviewLines = 'all') {
+  // รองรับหลายชื่อฟิลด์จาก BE/FE
+  let raw = r?.desc_preview ?? r?.todo_titles ?? r?.todos_preview ?? r?.activities ?? [];
+  if (!Array.isArray(raw)) {
+    raw = String(raw || '')
+      .split(/\r?\n|[,/]|;|•/g) // แยกด้วย newline/จุลภาค/สแลช/เซมิโคลอน/บูลเล็ต
+      .map(s => s.trim())
+      .filter(Boolean);
+  }
+
+  // ตัดความยาวแต่ละรายการให้เหลือ 20 ตัวอักษร (grapheme-safe) โดย "ไม่ลบซ้ำ"
+  const trimmed = raw.map(s => truncateGrapheme(s, PREVIEW_MAX_CHARS)).filter(Boolean);
+
+  // ถ้า maxPreviewLines = 'all' => แสดงครบทุกอัน
+  if (maxPreviewLines === 'all' || maxPreviewLines === Infinity) return trimmed;
+
+  // กรณีอยากจำกัดบรรทัดสูงสุด
+  const targetN = trimmed.length;
+  const limitN = Math.max(1, Math.min(Number(maxPreviewLines) || MAX_PREVIEW_LINES_DEFAULT, targetN));
+  return trimmed.slice(0, limitN);
+}
+
+/**
+ * สร้าง Flex carousel รายงานต่อผู้ใช้
+ */
 function makeDailyReportCarousels(rows = [], opts = {}) {
   const maxPerCarousel = Math.max(1, Math.min(12, opts.maxPerCarousel || 10));
   const sortKey = opts.sortKey || "net_minutes";
@@ -1003,13 +1037,17 @@ function makeDailyReportCarousels(rows = [], opts = {}) {
   const maxNet = Math.max(1, ...list.map(r => Number(r?.net_minutes || 0)));
 
   const bubbles = list.map((r) => {
-    // --- ตัดชื่อผู้ใช้ให้ 20 ตัวอักษร (grapheme-safe) ---
     const username = truncateGrapheme(String(r.username || "-"), 20);
 
-    // --- ดึง todos “ทั้งหมด” แต่ละอันยาวสุด 20 ตัวอักษร ---
-    const lines = normalizePreviewLines(r, 'all');
+    // --- preview lines ---
+    let lines = normalizePreviewLines(r, 'all');
 
-    const todosShown = lines.length;                 // โชว์ครบตามจริง
+    // 🔥 fallback ถ้าไม่มี lines แต่มี todos_count → สร้าง placeholder bullet
+    if ((!lines || !lines.length) && (r.todos_count ?? 0) > 0) {
+      lines = Array.from({ length: r.todos_count }, (_, i) => `งาน #${i + 1}`);
+    }
+
+    const todosShown = r.todos_count ?? r.todos ?? lines.length;
     const net = Number(r.net_minutes || 0);
     const pct = Math.max(0, Math.min(100, Math.round((net * 100) / maxNet)));
     const widthPct = Math.max(6, pct);
@@ -1023,8 +1061,7 @@ function makeDailyReportCarousels(rows = [], opts = {}) {
 
     return {
       type: "bubble",
-
-      size: "mega", // เผื่อข้อความยาว ๆ
+      size: "mega",
       header: {
         type: "box",
         layout: "vertical",
@@ -1061,7 +1098,6 @@ function makeDailyReportCarousels(rows = [], opts = {}) {
   }
   return { carousels, bubblesCount: bubbles.length };
 }
-
 
 
 
