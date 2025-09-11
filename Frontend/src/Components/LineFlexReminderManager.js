@@ -22,21 +22,21 @@ const diffDays = (fromISO, toISO) => {
   const b = new Date(toISO);
   if (Number.isNaN(+a) || Number.isNaN(+b)) return null;
   const msPerDay = 24 * 60 * 60 * 1000;
-  return Math.floor((a.setHours(0,0,0,0) - b.setHours(0,0,0,0)) / msPerDay);
-}; 
+  return Math.floor((a.setHours(0, 0, 0, 0) - b.setHours(0, 0, 0, 0)) / msPerDay);
+};
 
 // YYYY-MM-DD -> "10 ก.ย. 68" (พ.ศ. 2 หลัก)
-const fmtDueTH_D_MMM_YY = (iso="") => {
+const fmtDueTH_D_MMM_YY = (iso = "") => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
   if (!m) return String(iso || "");
   const y = Number(m[1]); const mm = Number(m[2]); const dd = Number(m[3]);
-  const TH_MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
   const mShort = TH_MONTHS[Math.max(1, mm) - 1] || "";
   const yyBE = String((y + 543) % 100).padStart(2, '0');
   return `${dd} ${mShort} ${yyBE}`;
 };
 
-const fmtThaiShort = (iso="") => fmtDueTH_D_MMM_YY(iso);
+const fmtThaiShort = (iso = "") => fmtDueTH_D_MMM_YY(iso);
 
 // label แสดง group/user
 const idType = (id = "") => id.startsWith("C") ? "group" : (id.startsWith("U") ? "user" : "unknown");
@@ -57,8 +57,10 @@ function buildReminderFlex({ title, details, due_date, dashboard_url }, dMinus =
   // ปุ่มจริงในส่งจริงจะเป็น postback พร้อม HMAC ที่ backend เซ็น
   // ใน preview นี้แสดง label เฉย ๆ
   const btns = [
-    { type: "button", style: "primary", height: "sm", action: { type: "postback", label: "✅ งานเสร็จแล้ว", data: "a=done&id=<taskId>&exp=<ts>&sig=<hmac>" } },
-    { type: "button", style: "secondary", height: "sm", action: { type: "postback", label: "⏰ เลื่อน 1 วัน", data: "a=snooze&id=<taskId>&days=1&exp=<ts>&sig=<hmac>" } },
+    {
+      type: "button", style: "primary", height: "sm",
+      action: { type: "uri", label: "🌐 Go on Website", uri: "https://ornthai.com/linegroup" }
+    }
   ];
   if (dashboard_url) {
     btns.push({ type: "button", style: "link", height: "sm", action: { type: "uri", label: "🔗 เปิดในแดชบอร์ด", uri: dashboard_url } });
@@ -550,7 +552,7 @@ export default function LineFlexReminderManager() {
                 </div>
               </div>
               <pre className="bg-light border rounded p-2 small" style={{ maxHeight: 300, overflow: "auto" }}>
-{JSON.stringify(previewFlex, null, 2)}
+                {JSON.stringify(previewFlex, null, 2)}
               </pre>
               <div className="form-text">* ปุ่มใน preview เป็นตัวอย่างเท่านั้น — ตอนส่งจริงจะใช้ postback+HMAC จาก backend</div>
             </div>
@@ -629,7 +631,7 @@ export default function LineFlexReminderManager() {
                         {dMinus !== null ? (
                           <span className={
                             dMinus <= 0 ? "badge text-bg-danger" :
-                            dMinus <= 3 ? "badge text-bg-warning" : "badge text-bg-info"
+                              dMinus <= 3 ? "badge text-bg-warning" : "badge text-bg-info"
                           }>
                             D-{dMinus}
                           </span>
@@ -696,7 +698,7 @@ export default function LineFlexReminderManager() {
         เคล็ดลับ: ใช้ D-7/D-3 เป็นการเตือนชุดแรก และ D-1/Day-0 สำหรับ Escalation ไปยังกลุ่มผู้จัดการ
       </div>
     </div>
-  ); 
+  );
 }
 
 /* ---- small util: escape html for preview ---- */
