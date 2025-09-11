@@ -56,9 +56,9 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
   });
 
   // ฟังก์ชันนับจำนวนแต่ละสถานะ
-  const countDraft = quotations.filter((q) => q.status === "draft").length;
-  const countApproved = quotations.filter((q) => q.status === "approved").length;
-  const countCancelled = quotations.filter((q) => q.status === "cancelled").length;
+  const countDraft = quotations.filter((q) => q.quotation_status === "draft").length;
+  const countApproved = quotations.filter((q) => q.quotation_status === "approved").length;
+  const countCancelled = quotations.filter((q) => q.quotation_status === "cancelled").length;
 
   // พ้นกำหนด: ถ้า expire_date < วันนี้ และสถานะไม่ใช่ cancelled
   const countExpired = quotations.filter(

@@ -162,15 +162,15 @@ export default function QuotationForm({
     ...cust
   }));
 
-  // DELETE quotation
+  // CANCEL quotation (soft-cancel)
   const handleDelete = async () => {
     const result = await Swal.fire({
-      title: 'ลบใบเสนอราคา?',
-      text: 'คุณต้องการลบใบเสนอราคานี้ถาวรหรือไม่',
+      title: 'ยกเลิกใบเสนอราคา?',
+      text: 'การยกเลิกจะเปลี่ยนสถานะเป็น "cancelled" และยังคงอยู่ในระบบ',
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonText: 'ลบ',
-      cancelButtonText: 'ยกเลิก'
+      confirmButtonText: 'ยืนยันยกเลิก',
+      cancelButtonText: 'ปิด'
     });
     if (result.isConfirmed) {
       setDeleting(true);
@@ -180,10 +180,11 @@ export default function QuotationForm({
           `${process.env.REACT_APP_API_URL}/api/quotations/${quotation.id}`,
           { headers: { Authorization: `Bearer ${token}` } }
         );
-        Swal.fire('ลบสำเร็จ', '', 'success');
+        Swal.fire('ยกเลิกสำเร็จ', 'เอกสารถูกเปลี่ยนสถานะเป็นยกเลิก', 'success');
         if (onClose) onClose();
       } catch (err) {
-        Swal.fire('ลบไม่สำเร็จ', '', 'error');
+        const msg = err?.response?.data?.error || 'ยกเลิกไม่สำเร็จ';
+        Swal.fire('ไม่สามารถยกเลิกได้', msg, 'error');
       } finally {
         setDeleting(false);
       }
@@ -516,7 +517,7 @@ console.log('Payload:', payload);
           <div>
             {isEdit &&
               <Button variant="danger" onClick={handleDelete} disabled={deleting}>
-                {deleting ? <Spinner size="sm" /> : 'ลบใบเสนอราคา'}
+                {deleting ? <Spinner size="sm" /> : 'ยกเลิกใบเสนอราคา'}
               </Button>
             }
           </div>

@@ -59,13 +59,15 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
     receiptWithout: 0,
   });
 
-  const countDraft = quotations.filter(q => q.status === "draft").length;
-  const countApproved = quotations.filter(q => q.status === "approved").length;
-  const countCancelled = quotations.filter(q => q.status === "cancelled").length;
+  const getInvoiceStatus = (inv) => (inv.invoice_status || '').toLowerCase();
+  const getQStatus = (inv) => (inv.quotation_status || inv.status || '').toLowerCase();
+  const countDraft = quotations.filter(q => getQStatus(q) === 'draft').length;
+  const countApproved = quotations.filter(q => getInvoiceStatus(q) === 'issued').length;
+  const countCancelled = quotations.filter(q => getInvoiceStatus(q) === 'cancelled').length;
   const countExpired = quotations.filter(q =>
     q.due_date &&
     dayjs(q.due_date).isBefore(dayjs(), 'day') &&
-    !['cancelled'].includes((q.status || '').toLowerCase())
+    getInvoiceStatus(q) !== 'cancelled'
   ).length;
 
   // Auth check
@@ -166,18 +168,18 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
   useEffect(() => {
     let data = [...quotations];
     if (tabFilter === "draft") {
-      data = data.filter(q => (q.status || '').toLowerCase() === "draft");
+      data = data.filter(q => getQStatus(q) === "draft");
     } else if (tabFilter === "expired") {
       data = data.filter(
         q =>
           q.due_date &&
           dayjs(q.due_date).isBefore(dayjs(), 'day') &&
-          !['cancelled'].includes((q.status || '').toLowerCase())
+          getInvoiceStatus(q) !== 'cancelled'
       );
     } else if (tabFilter === "approved") {
-      data = data.filter(q => (q.status || '').toLowerCase() === "approved");
+      data = data.filter(q => getInvoiceStatus(q) === 'issued');
     } else if (tabFilter === "cancelled") {
-      data = data.filter(q => (q.status || '').toLowerCase() === "cancelled");
+      data = data.filter(q => getInvoiceStatus(q) === 'cancelled');
     }
 
     if (search) {
@@ -191,7 +193,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
       );
     }
     if (statusFilter)
-      data = data.filter((q) => (q.status || '').toLowerCase() === statusFilter.toLowerCase());
+      data = data.filter((q) => getInvoiceStatus(q) === statusFilter.toLowerCase());
     if (startDate)
       data = data.filter(
         (q) => new Date(q.quotation_date) >= new Date(startDate)
@@ -224,21 +226,17 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
     if (!result.isConfirmed) return;
 
     try {
-      const res = await axios.put(
-        `${process.env.REACT_APP_API_URL}/api/quotations/${id}/status`,
-        { status: targetStatus },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      const { invoice_ref } = res.data;
-      toast.success(`สถานะใบเสนอราคาถูกเปลี่ยนเป็น ${statusText}`);
-      setQuotations((prev) =>
-        prev.map((q) =>
-          q.id === id
-            ? { ...q, status: targetStatus, invoice_ref: invoice_ref || q.invoice_ref }
-            : q
-        )
-      );
-      socket.emit("quotationStatusUpdated", { id, newStatus: targetStatus });
+      if (targetStatus === 'cancelled') {
+        await axios.delete(`${process.env.REACT_APP_API_URL}/api/invoices/${id}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        toast.success('ยกเลิกใบแจ้งหนี้แล้ว');
+      } else if (targetStatus === 'approved') {
+        toast('ใบแจ้งหนี้ถูกออกแล้ว');
+      } else if (targetStatus === 'draft') {
+        toast('ไม่สามารถกลับเป็น Draft ได้บนใบแจ้งหนี้');
+      }
+      await fetchQuotations();
     } catch (err) {
       toast.error("อัปเดตสถานะล้มเหลว");
     }
@@ -286,9 +284,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
               onChange={(e) => setStatusFilter(e.target.value)}
             >
               <option value="">-- ทุกสถานะ --</option>
-              <option value="draft">Draft</option>
-              <option value="sent">Sent</option>
-              <option value="approved">Approved</option>
+              <option value="issued">Approved</option>
               <option value="cancelled">Cancelled</option>
             </Form.Select>
           </Col>
@@ -540,38 +536,21 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
   <Dropdown.Toggle
     size="sm"
     variant={
-      inv.status === "approved"
-        ? "success"
-        : inv.status === "cancelled"
-        ? "secondary"
-        : "warning"
+      getInvoiceStatus(inv) === 'issued'
+        ? 'success'
+        : getInvoiceStatus(inv) === 'cancelled'
+          ? 'secondary'
+          : 'warning'
     }
     id={`dropdown-${inv.id}`}
   >
-    {inv.status === "approved"
-      ? "✅ Approved"
-      : inv.status === "cancelled"
-      ? "🚫 Cancelled"
-      : "↩ Draft"}
+    {getInvoiceStatus(inv) === 'cancelled' ? '🚫 Cancelled' : '✅ Approved'}
   </Dropdown.Toggle>
 
   <Dropdown.Menu>
-    {inv.status !== "approved" && (
-      <Dropdown.Item onClick={() => handleToggleStatus(inv.id, "approved")}>
-        ✅ เปลี่ยนเป็น Approved
-      </Dropdown.Item>
-    )}
-    {inv.status !== "draft" && (
-      <Dropdown.Item onClick={() => handleToggleStatus(inv.id, "draft")}>
-        ↩ เปลี่ยนเป็น Draft
-      </Dropdown.Item>
-    )}
-    {inv.status !== "cancelled" && (
-      <Dropdown.Item
-        className="text-danger"
-        onClick={() => handleToggleStatus(inv.id, "cancelled")}
-      >
-        🚫 เปลี่ยนเป็น Cancelled
+    {getInvoiceStatus(inv) !== 'cancelled' && (
+      <Dropdown.Item className="text-danger" onClick={() => handleToggleStatus(inv.id, 'cancelled')}>
+        🚫 ยกเลิกใบแจ้งหนี้
       </Dropdown.Item>
     )}
   </Dropdown.Menu>
