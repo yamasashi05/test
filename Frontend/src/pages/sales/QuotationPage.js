@@ -56,6 +56,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
   });
 
   // ฟังก์ชันนับจำนวนแต่ละสถานะ
+  const getQStatus = (q) => (q.quotation_status || q.status || "").toLowerCase();
   const countDraft = quotations.filter((q) => q.quotation_status === "draft").length;
   const countApproved = quotations.filter((q) => q.quotation_status === "approved").length;
   const countCancelled = quotations.filter((q) => q.quotation_status === "cancelled").length;
@@ -65,7 +66,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
     (q) =>
       q.expire_date &&
       dayjs(q.expire_date).isBefore(dayjs(), "day") &&
-      (q.status || "").toLowerCase() !== "cancelled"
+      getQStatus(q) !== "cancelled"
   ).length;
 
   // Auth check
@@ -186,7 +187,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
     }
     if (statusFilter) {
       data = data.filter(
-        (q) => (q.status || "").toLowerCase() === statusFilter.toLowerCase()
+        (q) => getQStatus(q) === statusFilter.toLowerCase()
       );
     }
     if (startDate) {
@@ -207,18 +208,18 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
     let data = [...quotations];
 
     if (tabFilter === "draft") {
-      data = data.filter((q) => (q.status || "").toLowerCase() === "draft");
+      data = data.filter((q) => getQStatus(q) === "draft");
     } else if (tabFilter === "expired") {
       data = data.filter(
         (q) =>
           q.expire_date &&
           dayjs(q.expire_date).isBefore(dayjs(), "day") &&
-          (q.status || "").toLowerCase() !== "cancelled"
+          getQStatus(q) !== "cancelled"
       );
     } else if (tabFilter === "approved") {
-      data = data.filter((q) => (q.status || "").toLowerCase() === "approved");
+      data = data.filter((q) => getQStatus(q) === "approved");
     } else if (tabFilter === "cancelled") {
-      data = data.filter((q) => (q.status || "").toLowerCase() === "cancelled");
+      data = data.filter((q) => getQStatus(q) === "cancelled");
     }
 
     if (search) {
@@ -233,7 +234,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
     }
     if (statusFilter) {
       data = data.filter(
-        (q) => (q.status || "").toLowerCase() === statusFilter.toLowerCase()
+        (q) => getQStatus(q) === statusFilter.toLowerCase()
       );
     }
     if (startDate) {
@@ -282,7 +283,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
       setQuotations((prev) =>
         prev.map((q) =>
           q.id === id
-            ? { ...q, status: targetStatus, invoice_ref: invoice_ref || q.invoice_ref }
+            ? { ...q, status: targetStatus, quotation_status: targetStatus, invoice_ref: invoice_ref || q.invoice_ref }
             : q
         )
       );
@@ -311,7 +312,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
     socket.on("quotationStatusUpdated", ({ id, newStatus, invoice_ref }) => {
       setQuotations((prev) =>
         prev.map((q) =>
-          q.id === id ? { ...q, status: newStatus, invoice_ref } : q
+          q.id === id ? { ...q, status: newStatus, quotation_status: newStatus, invoice_ref } : q
         )
       );
     });
@@ -576,7 +577,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
                     isNearlyExpired = false;
 
                   if (
-                    q.status !== "cancelled" &&
+                    getQStatus(q) !== "cancelled" &&
                     q.expire_date
                   ) {
                     const exp = dayjs(q.expire_date);
@@ -639,33 +640,33 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
                           <Dropdown.Toggle
                             size="sm"
                             variant={
-                              q.status === "approved"
+                              getQStatus(q) === "approved"
                                 ? "success"
-                                : q.status === "cancelled"
+                                : getQStatus(q) === "cancelled"
                                   ? "secondary"
                                   : "warning"
                             }
                             id={`dropdown-${q.id}`}
                           >
-                            {q.status === "approved"
+                            {getQStatus(q) === "approved"
                               ? "✅ Approved"
-                              : q.status === "cancelled"
+                              : getQStatus(q) === "cancelled"
                                 ? "🚫 Cancelled"
                                 : "↩ Draft"}
                           </Dropdown.Toggle>
 
                           <Dropdown.Menu>
-                            {q.status !== "approved" && (
+                            {getQStatus(q) !== "approved" && (
                               <Dropdown.Item onClick={() => handleToggleStatus(q.id, "approved")}>
                                 ✅ เปลี่ยนเป็น Approved
                               </Dropdown.Item>
                             )}
-                            {q.status !== "draft" && (
+                            {getQStatus(q) !== "draft" && (
                               <Dropdown.Item onClick={() => handleToggleStatus(q.id, "draft")}>
                                 ↩ เปลี่ยนเป็น Draft
                               </Dropdown.Item>
                             )}
-                            {q.status !== "cancelled" && (
+                            {getQStatus(q) !== "cancelled" && (
                               <Dropdown.Item
                                 className="text-danger"
                                 onClick={() => handleToggleStatus(q.id, "cancelled")}
