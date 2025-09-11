@@ -1739,7 +1739,7 @@ export default function MyTimesheetPage() {
               <div className="d-flex align-items-center gap-2">
                 {runningList.length > 0 && workDate === today() && (
                   <button
-                    className="btn btn-danger"
+                    className="btn btn-outline-danger"
                     onClick={stopAllRunning}
                     disabled={loading || busy.stopAll}
                   >
@@ -1944,7 +1944,7 @@ export default function MyTimesheetPage() {
                 {/* Quick Start → open modal */}
                 <button
                   type="button"
-                  className="btn btn-outline-success ms-2"
+                  className="btn btn-success"
                   onClick={() => {
                     setStartMode("timer"); // default
                     setStartModalOpen(true);
@@ -2051,7 +2051,7 @@ export default function MyTimesheetPage() {
                   {/* Now Working */}
                   <div className="mt-3 ts-divider" />
                   {runningList.length === 0 ? (
-                    <div className="text-muted ">{STR[lang].noRunning}</div>
+                    <div className="text-muted" style={{ textAlign: "center", fontSize: "1.5rem", marginTop: "3rem" }}>{STR[lang].noRunning}</div>
                   ) : (
                     <div className="table-responsive table-mobile">
                       <table className="table align-middle mb-0">
