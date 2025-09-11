@@ -502,6 +502,14 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
   const cardBorderColor = (r) =>
     isOverdue(r) ? "#dc3545" : isDueToday(r) ? "#fd7e14" : isDueSoon(r) ? "#ffc107" : r.status === "done" ? "#198754" : "#20c997";
 
+  const toSnakeCase = (title) => {
+  if (!title) return "";
+  return title
+    .toLowerCase()
+    .replace(/ /g, "_")
+    .replace(/[^a-z0-9_]/g, "");
+};
+
   // close suggestion when clicking outside
   useEffect(() => {
     function handleClick(e) {
@@ -957,7 +965,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
               <select className="form-select" value={status} onChange={(e) => setStatus(e.target.value)}>
                 <option value="">-- ทั้งหมด --</option>
                 {STATUS_OPTIONS.map((s) => (
-                  <option key={s} value={s}>
+                  <option key={s} value={toSnakeCase(s)}>
                     {statusLabel(s)}
                   </option>
                 ))}
