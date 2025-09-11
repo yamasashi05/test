@@ -127,7 +127,7 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
     setLoading(true);
     try {
       const res = await axios.get(
-        `${process.env.REACT_APP_API_URL}/api/quotations`,
+        `${process.env.REACT_APP_API_URL}/api/invoices`,
         {
           params: { company_id: companyId, team_id: teamId, limit: 100 },
           headers: { Authorization: `Bearer ${token}` },
@@ -149,8 +149,8 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
       ).length;
       const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
       const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
-      const withReceiptRef = uniqueData.filter((q) => q.receipt_ref).length;
-      const withoutReceiptRef = uniqueData.filter((q) => !q.receipt_ref).length;
+  const withReceiptRef = uniqueData.filter((q) => (q.receipt_refs && q.receipt_refs.length) || (q.receipt_ref && q.receipt_ref.length)).length;
+  const withoutReceiptRef = uniqueData.filter((q) => !((q.receipt_refs && q.receipt_refs.length) || (q.receipt_ref && q.receipt_ref.length))).length;
       setQuotationNoCount({
         with: withQuotationNo,
         without: withoutQuotationNo,
@@ -205,7 +205,7 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
           q.customer_name?.toLowerCase().includes(s) ||
           q.quotation_no?.toLowerCase().includes(s) ||
           q.invoice_ref?.toLowerCase().includes(s) ||
-          q.receipt_ref?.toLowerCase().includes(s)
+      (q.receipt_refs ? q.receipt_refs.toLowerCase().includes(s) : q.receipt_ref?.toLowerCase().includes(s))
       );
     }
     if (statusFilter)
@@ -513,126 +513,131 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
               </tr>
             </thead>
             <tbody>
-  {displayed.length === 0 ? (
-    <tr>
-      <td colSpan={11} className="text-center py-5">
-        <div style={{ display: "inline-block", textAlign: "center", color: "#9aa3ad" }}>
-          <i className="bi bi-clipboard-x" style={{ fontSize: 32, opacity: 0.22, display: "block", marginBottom: 12 }} />
-          <div style={{ fontSize: 18, fontWeight: 500 }}>ไม่พบข้อมูลใบเสร็จรับเงิน</div>
-        </div>
-      </td>
-    </tr>
-  ) : (
-    displayed.map((q) => (
-      <tr key={q.id}>
-        <td>
-          <Form.Check
-            checked={selectedIds.includes(q.id)}
-            onChange={(e) =>
-              setSelectedIds((prev) =>
-                e.target.checked ? [...prev, q.id] : prev.filter((id) => id !== q.id)
-              )
-            }
-          />
-        </td>
-        <td>
-          <Dropdown>
-  <Dropdown.Toggle
-    size="sm"
-    variant={
-      getQStatus(q) === "approved"
-        ? "success"
-        : getQStatus(q) === "cancelled" || getInvoiceStatus(q) === 'cancelled'
-        ? "secondary"
-        : "warning"
-    }
-    id={`dropdown-${q.id}`}
-  >
-    {getInvoiceStatus(q) === 'cancelled'
-      ? "🚫 Cancelled (Invoice)"
-      : getQStatus(q) === "approved"
-        ? "✅ Approved"
-        : getQStatus(q) === "cancelled"
-          ? "🚫 Cancelled"
-          : "↩ Draft"}
-  </Dropdown.Toggle>
+              {displayed.length === 0 ? (
+                <tr>
+                  <td colSpan={11} className="text-center py-5">
+                    <div style={{ display: "inline-block", textAlign: "center", color: "#9aa3ad" }}>
+                      <i className="bi bi-clipboard-x" style={{ fontSize: 32, opacity: 0.22, display: "block", marginBottom: 12 }} />
+                      <div style={{ fontSize: 18, fontWeight: 500 }}>ไม่พบข้อมูลใบเสร็จรับเงิน</div>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                displayed.map((q) => (
+                  <tr key={q.id}>
+                    <td>
+                      <Form.Check
+                        checked={selectedIds.includes(q.id)}
+                        onChange={(e) =>
+                          setSelectedIds((prev) =>
+                            e.target.checked ? [...prev, q.id] : prev.filter((id) => id !== q.id)
+                          )
+                        }
+                      />
+                    </td>
+                    <td>
+                      <Dropdown>
+                        <Dropdown.Toggle
+                          size="sm"
+                          variant={
+                            getQStatus(q) === "approved"
+                              ? "success"
+                              : getQStatus(q) === "cancelled" || getInvoiceStatus(q) === 'cancelled'
+                              ? "secondary"
+                              : "warning"
+                          }
+                          id={`dropdown-${q.id}`}
+                        >
+                          {getInvoiceStatus(q) === 'cancelled'
+                            ? "🚫 Cancelled (Invoice)"
+                            : getQStatus(q) === "approved"
+                              ? "✅ Approved"
+                              : getQStatus(q) === "cancelled"
+                                ? "🚫 Cancelled"
+                                : "↩ Draft"}
+                        </Dropdown.Toggle>
 
-  <Dropdown.Menu>
-    {getQStatus(q) !== "approved" && (
-      <Dropdown.Item onClick={() => handleToggleStatus(q.id, "approved")}>
-        ✅ เปลี่ยนเป็น Approved
-      </Dropdown.Item>
-    )}
-    {getQStatus(q) !== "draft" && (
-      <Dropdown.Item onClick={() => handleToggleStatus(q.id, "draft")}>
-        ↩ เปลี่ยนเป็น Draft
-      </Dropdown.Item>
-    )}
-    {getQStatus(q) !== "cancelled" && getInvoiceStatus(q) !== 'cancelled' && (
-      <Dropdown.Item
-        className="text-danger"
-        onClick={() => handleToggleStatus(q.id, "cancelled")}
-      >
-        🚫 เปลี่ยนเป็น Cancelled
-      </Dropdown.Item>
-    )}
-  </Dropdown.Menu>
-</Dropdown>
-
-        </td>
-        <td>
-          {q.receipt_ref ? (
-            <span
-              style={{ color: "blue", textDecoration: "underline", cursor: "pointer" }}
-              onClick={async () => {
-                try {
-                  const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`, { headers: { Authorization: `Bearer ${token}` } });
-                  setEditData(res.data);
-                  setMode("re-edit");
-                  setShowSidebar(true);
-                } catch (err) {
-                  console.error(err);
-                  Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดข้อมูลใบเสร็จได้", "error");
-                }
-              }}
-            >
-              {q.receipt_ref}
-            </span>
-          ) : (
-            <span className="text-secondary"><i className="bi bi-clock"></i> ยังไม่มีใบเสร็จ</span>
-          )}
-        </td>
-        <td>
-          <span className={`badge bg-${getInvoiceStatus(q) === 'cancelled' ? 'secondary' : (getQStatus(q) === "approved" ? "success" : "secondary")}`}>
-            {getInvoiceStatus(q) === 'cancelled' ? 'cancelled' : (getQStatus(q) || '-')}
-          </span>
-        </td>
-        <td>{new Date(q.invoice_date).toLocaleDateString("th-TH")}</td>
-        <td>
-          <span style={{ color: "blue", textDecoration: "underline", cursor: "pointer" }}
-                onClick={async () => {
-                  try {
-                    const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`, { headers: { Authorization: `Bearer ${token}` } });
-                    setEditData(res.data);
-                    setMode("iv-edit");
-                    setShowSidebar(true);
-                  } catch (err) {
-                    console.error(err);
-                    Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดข้อมูลใบแจ้งหนี้ได้", "error");
-                  }
-                }}>
-            {q.invoice_ref}
-          </span>
-        </td>
-        <td>{q.customer_name}</td>
-        <td>{q.payment_method || "-"}</td>
-        <td>{q.description}</td>
-        <td>{parseFloat(q.total || 0).toLocaleString()}</td>
-        <td>{parseFloat(q.subtotal || 0).toLocaleString()}</td>
-      </tr>
-    ))
-  )}
-      </tbody>
+                        <Dropdown.Menu>
+                          {getQStatus(q) !== "approved" && (
+                            <Dropdown.Item onClick={() => handleToggleStatus(q.id, "approved")}>
+                              ✅ เปลี่ยนเป็น Approved
+                            </Dropdown.Item>
+                          )}
+                          {getQStatus(q) !== "draft" && (
+                            <Dropdown.Item onClick={() => handleToggleStatus(q.id, "draft")}>
+                              ↩ เปลี่ยนเป็น Draft
+                            </Dropdown.Item>
+                          )}
+                          {getQStatus(q) !== "cancelled" && getInvoiceStatus(q) !== 'cancelled' && (
+                            <Dropdown.Item
+                              className="text-danger"
+                              onClick={() => handleToggleStatus(q.id, "cancelled")}
+                            >
+                              🚫 เปลี่ยนเป็น Cancelled
+                            </Dropdown.Item>
+                          )}
+                        </Dropdown.Menu>
+                      </Dropdown>
+                    </td>
+                    <td>
+                      {((q.receipt_refs && q.receipt_refs.length) || (q.receipt_ref && q.receipt_ref.length)) ? (
+                        <div className="row gap-1">
+                          {/* prefer receipt_refs (comma-separated string from API), otherwise fallback to receipt_ref which may also contain commas */}
+                          {( (q.receipt_refs && q.receipt_refs.split(',')) || (q.receipt_ref && q.receipt_ref.split(',')) ).map((r, idx) => (
+                            <span
+                              key={`${q.id}-r-${idx}`}
+                              style={{ color: 'blue', textDecoration: 'underline', cursor: 'pointer', fontSize: 16}}
+                              onClick={async () => {
+                                try {
+                                  const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`, { headers: { Authorization: `Bearer ${token}` } });
+                                  setEditData(res.data);
+                                  setMode("re-edit");
+                                  setShowSidebar(true);
+                                } catch (err) {
+                                  console.error(err);
+                                  Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดข้อมูลใบเสร็จได้", "error");
+                                }
+                              }}
+                            >
+                              {r.trim()}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-secondary"><i className="bi bi-clock"></i> ยังไม่มีใบเสร็จ</span>
+                      )}
+                    </td>
+                    <td>
+                      <span className={`badge bg-${getInvoiceStatus(q) === 'cancelled' ? 'secondary' : (getQStatus(q) === "approved" ? "success" : "secondary")}`}>
+                        {getInvoiceStatus(q) === 'cancelled' ? 'cancelled' : (getQStatus(q) || '-')}
+                      </span>
+                    </td>
+                    <td>{new Date(q.invoice_date).toLocaleDateString("th-TH")}</td>
+                    <td>
+                      <span style={{ color: "blue", textDecoration: "underline", cursor: "pointer" }}
+                            onClick={async () => {
+                              try {
+                                const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`, { headers: { Authorization: `Bearer ${token}` } });
+                                setEditData(res.data);
+                                setMode("iv-edit");
+                                setShowSidebar(true);
+                              } catch (err) {
+                                console.error(err);
+                                Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดข้อมูลใบแจ้งหนี้ได้", "error");
+                              }
+                            }}>
+                        {q.invoice_ref}
+                      </span>
+                    </td>
+                    <td>{q.customer_name}</td>
+                    <td>{q.payment_method || "-"}</td>
+                    <td>{q.description}</td>
+                    <td>{parseFloat(q.total || 0).toLocaleString()}</td>
+                    <td>{parseFloat(q.subtotal || 0).toLocaleString()}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
           </Table>
           <Row className="justify-content-center align-items-center mb-3 gap-2">
             <Col xs="auto" className="d-flex align-items-center gap-2">

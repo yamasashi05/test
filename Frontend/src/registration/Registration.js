@@ -19,6 +19,82 @@ const registrationItems = [
 ];
 
 export default function Registration() {
+  // Language support synced with Sidebar profile
+  const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
+  useEffect(() => {
+    const onLangEvt = (e) => setLanguage(e.detail || localStorage.getItem('language') || 'th');
+    const onStorage = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
+    window.addEventListener('language-changed', onLangEvt);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('language-changed', onLangEvt);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const STR = useMemo(() => ({
+    en: {
+      exportExcel: 'Export to Excel',
+      finished: 'Finished',
+      unfinished: 'Unfinished',
+      searchPlaceholder: 'Search by Company name or ID...',
+      totalFees: 'Total Fees',
+      totalTime: 'Total Time',
+      itemName: 'Item Name',
+      invoiceBy: 'Invoice by',
+      preparedBy: 'Prepared by',
+      reviewedBy: 'Reviewed by',
+      selectUsername: 'Select Username',
+      remarks: 'Remarks',
+      invoiceFee: 'Invoice Fee',
+      invoiceService: 'Invoice Service',
+      startTime: 'Start Time',
+      endTime: 'End Time',
+      current: 'Current',
+      notSet: 'Not set',
+      startBtn: 'Start',
+      endBtn: 'End',
+      timeGap: 'Time Gap',
+      calculate: 'Calculate',
+      delete: 'Delete',
+      save: 'Save',
+      selectCompanyPrompt: 'Select a company to view details.',
+      modalTitle: 'Select fields to export.',
+      cancel: 'Cancel',
+      export: 'Export',
+    },
+    th: {
+      exportExcel: 'ส่งออก Excel',
+      finished: 'เสร็จสิ้น',
+      unfinished: 'ยังไม่เสร็จ',
+      searchPlaceholder: 'ค้นหาด้วยชื่อบริษัทหรือรหัส...',
+      totalFees: 'ค่าบริการรวม',
+      totalTime: 'เวลารวม',
+      itemName: 'ชื่อรายการ',
+      invoiceBy: 'ผู้ออกใบแจ้งหนี้',
+      preparedBy: 'ผู้จัดเตรียม',
+      reviewedBy: 'ผู้ตรวจสอบ',
+      selectUsername: 'เลือกผู้ใช้',
+      remarks: 'หมายเหตุ',
+      invoiceFee: 'ค่าบริการ',
+      invoiceService: 'บริการ',
+      startTime: 'เวลาเริ่ม',
+      endTime: 'เวลาสิ้นสุด',
+      current: 'ปัจจุบัน',
+      notSet: 'ยังไม่ได้ตั้งค่า',
+      startBtn: 'เริ่ม',
+      endBtn: 'สิ้นสุด',
+      timeGap: 'ช่วงเวลา',
+      calculate: 'คำนวณ',
+      delete: 'ลบ',
+      save: 'บันทึก',
+      selectCompanyPrompt: 'เลือกบริษัทเพื่อดูรายละเอียด',
+      modalTitle: 'เลือกฟิลด์ที่จะส่งออก',
+      cancel: 'ยกเลิก',
+      export: 'ส่งออก',
+    }
+  }), []);
+  const L = STR[language] || STR.en;
   const [companies, setCompanies] = useState([]);
   const [dataByCompany, setDataByCompany] = useState({});
   const [activeCompany, setActiveCompany] = useState(null);
@@ -732,21 +808,21 @@ return (
           style={{ width: '100px', height: '60px' }}
           onClick={() => setFilterStatus(filterStatus === 'finished' ? null : 'finished')}
         >
-          Finished ({companyCounts.finished})
+          {L.finished} ({companyCounts.finished})
         </Button>
         <Button
           variant="warning"
           style={{ width: '120px', height: '60px' }}
           onClick={() => setFilterStatus(filterStatus === 'unfinished' ? null : 'unfinished')}
         >
-          Unfinished ({companyCounts.unfinished})
+          {L.unfinished} ({companyCounts.unfinished})
         </Button>
       </Col>
       
       <Col xs={12} md={6} className="d-flex justify-content-end gap-2">
         <Form.Control
           type="text"
-          placeholder="Search by Company name or ID..."
+          placeholder={L.searchPlaceholder}
           className="flex-grow-1"
           style={{  width: '800px', height: '50px'}}
           value={searchTerm}
@@ -832,16 +908,16 @@ return (
             <Card.Header style={{ backgroundColor: '#a5d8ff' }}>
               <Row>
                 <Col>
-                  <strong>Item Name</strong>
+                  <strong>{L.itemName}</strong>
                   <div>{selectedItem.name}</div>
                 </Col>
                 <Col>
-                  <Form.Label>Invoice by</Form.Label>
+                  <Form.Label>{L.invoiceBy}</Form.Label>
                   <Form.Select
                     value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.invoice_by || ''}
                     onChange={e => handleEditInputChange(selectedItem.type, 'invoice_by', e.target.value)}
                   >
-                    <option value="">Select Username</option>
+                    <option value="">{L.selectUsername}</option>
                     {usernames.map(user => (
                       <option
                         key={user.id || user.username}
@@ -858,12 +934,12 @@ return (
                   <Form.Group className="mb-3">
                     <Row>
                       <Col md={6}>
-                        <Form.Label>Prepared by</Form.Label>
+                        <Form.Label>{L.preparedBy}</Form.Label>
                         <Form.Select
                           value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.prepared_by || ''}
                           onChange={e => handleEditInputChange(selectedItem.type, 'prepared_by', e.target.value)}
                         >
-                          <option value="">Select Username</option>
+                          <option value="">{L.selectUsername}</option>
                           {usernames.map(user => (
                             <option key={user.id || user.username} value={user.username || user.name || user}>
                               {user.username || user.name || user.toString()}
@@ -872,12 +948,12 @@ return (
                         </Form.Select>
                       </Col>
                       <Col md={6}>
-                        <Form.Label>Reviewed by</Form.Label>
+                        <Form.Label>{L.reviewedBy}</Form.Label>
                         <Form.Select
                           value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.reviewed_by || ''}
                           onChange={e => handleEditInputChange(selectedItem.type, 'reviewed_by', e.target.value)}
                         >
-                          <option value="">Select Username</option>
+                          <option value="">{L.selectUsername}</option>
                           {usernames.map(user => (
                             <option key={user.id || user.username} value={user.username || user.name || user}>
                               {user.username || user.name || user.toString()}
@@ -888,7 +964,7 @@ return (
                     </Row>
                   </Form.Group>
                     <Form.Group className="mb-3">
-                      <Form.Label>Remarks</Form.Label>
+                       <Form.Label>{L.remarks}</Form.Label>
                       <Form.Control
                         as="textarea"
                         rows={3}
@@ -898,7 +974,7 @@ return (
                     </Form.Group>
                     <Row className="mb-3">
                       <Col md={6}>
-                        <Form.Label>Invoice Fee</Form.Label>
+                        <Form.Label>{L.invoiceFee}</Form.Label>
                         <Form.Control
                           type="number"
                           value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.invoice_fee || ''}
@@ -906,7 +982,7 @@ return (
                         />
                       </Col>
                       <Col md={6}>
-                        <Form.Label>Invoice Service</Form.Label>
+                        <Form.Label>{L.invoiceService}</Form.Label>
                         <Form.Control
                           type="text"
                           value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.invoice_service || ''}
@@ -916,7 +992,7 @@ return (
                     </Row>
                     <Row className="mb-3">
                       <Col xs={12} md={6}>
-                        <Form.Label>Start Time</Form.Label>
+                        <Form.Label>{L.startTime}</Form.Label>
                         <Col xs={12} md={9} className="mb-2 mb-md-0">
                           <Form.Control
                             type="time"
@@ -925,30 +1001,30 @@ return (
                             style={{ width: '100%' }}
                           />
                           <Form.Text className="text-muted">
-                            Current: {editingForm[`${activeCompany.id}_${selectedItem.type}`]?.start_time || 'Not set'}
+                            {L.current}: {editingForm[`${activeCompany.id}_${selectedItem.type}`]?.start_time || L.notSet}
                           </Form.Text>
                         </Col>
                         <Col xs={12} md={3}>
                           <Button variant="warning" onClick={() => handleStartTimeLocal(selectedItem.type)} className="w-150">
-                            Start
+                            {L.startBtn}
                           </Button>
                         </Col>
                       </Col>
                       <Col xs={12} md={6}>
-                        <Form.Label>Time Gap</Form.Label>
+                        <Form.Label>{L.timeGap}</Form.Label>
                         <Form.Control
                           plaintext
                           readOnly
                           value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.time_gap || '-'}
                         />
                         <Button variant="info" onClick={() => handleCalculate(selectedItem.type)} className="mt-2 w-100">
-                          Calculate
+                          {L.calculate}
                         </Button>
                       </Col>
                     </Row>
                     <Row className="mb-3">
                       <Col xs={12} md={6}>
-                        <Form.Label>End Time</Form.Label>
+                        <Form.Label>{L.endTime}</Form.Label>
                         <Col xs={12} md={9} className="mb-2 mb-md-0">
                           <Form.Control
                             type="time"
@@ -957,12 +1033,12 @@ return (
                             style={{ width: '100%' }}
                           />
                           <Form.Text className="text-muted">
-                            Current: {editingForm[`${activeCompany.id}_${selectedItem.type}`]?.end_time || 'Not set'}
+                            {L.current}: {editingForm[`${activeCompany.id}_${selectedItem.type}`]?.end_time || L.notSet}
                           </Form.Text>
                         </Col>
                         <Col xs={12} md={3}>
                           <Button variant="warning" onClick={() => handleEndTimeLocal(selectedItem.type)} className="w-150">
-                            End
+                            {L.endBtn}
                           </Button>
                         </Col>
                       </Col>
@@ -970,10 +1046,10 @@ return (
 
                     <div className="mt-3 d-flex justify-content-end">
                       <Button variant="danger" onClick={handleDelete} className="me-2">
-                        Delete
+                        {L.delete}
                       </Button>
                       <Button variant="primary" onClick={handleSaveAll}>
-                        Save
+                        {L.save}
                       </Button>             
                     </div>
                   </Card.Body>
@@ -984,7 +1060,7 @@ return (
         ) : (
           <div className="text-center text-muted">
             <i className="bi bi-journal-x display-1" />
-            <p>Select a company to view details.</p>
+            <p>{L.selectCompanyPrompt}</p>
           </div>
         )}
       </Col>
@@ -992,7 +1068,7 @@ return (
 
     <Modal show={showExportModal} onHide={() => setShowExportModal(false)} centered>
     <Modal.Header closeButton>
-      <Modal.Title>Select fields to export.</Modal.Title>
+      <Modal.Title>{L.modalTitle}</Modal.Title>
     </Modal.Header>
     <Modal.Body>
       {Object.keys(exportFields).map((field) => (
@@ -1007,10 +1083,10 @@ return (
     </Modal.Body>
     <Modal.Footer>
       <Button variant="secondary" onClick={() => setShowExportModal(false)}>
-        Cancel
+        {L.cancel}
       </Button>
       <Button variant="primary" onClick={handleExport}>
-        Export
+        {L.export}
       </Button>
     </Modal.Footer>
   </Modal>

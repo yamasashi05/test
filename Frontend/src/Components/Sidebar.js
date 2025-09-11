@@ -16,6 +16,7 @@ import {
   BsLine,
   BsChevronDown,
   BsFileEarmarkText,
+  BsSun,
 } from "react-icons/bs";
 import { MdAttachMoney, MdCalendarMonth} from "react-icons/md";
 import { AiOutlineReconciliation, AiOutlineTeam } from "react-icons/ai";
@@ -31,6 +32,8 @@ import {
 } from "react-icons/fa";
 
 import "./Sidebar.css";
+import SettingsSideNav from "../Setting/SettingsSideNav";
+import api from "../api";
 
 const MySwal = withReactContent(Swal);
 
@@ -74,7 +77,7 @@ const lang = {
           { icon: <FaChartBar />, label: "ผังบัญชีย่อย", path: "/ChartOfAccountSub" },
           { icon: <FaUserFriends />, label: "ลูกค้า", path: "/CustomerCRUD" },
           { icon: <FaClipboardList />, label: "Logs", path: "/logsviewer" },
-          { icon: <FaUsersCog />, label: "สิทธิ์ผู้ใช้", path: "/adminpage" },
+          { icon: <FaUsersCog />, label: "สิทธิ์ผู้ใช้", path: "/manage-users" },
         ],
       },
       { icon: <BsBoxArrowRight />, label: "ออกจากระบบ" },
@@ -112,13 +115,13 @@ const lang = {
         label: "Setting",
         isDropdown: true,
         subItems: [
-          { icon: <AiOutlineTeam />, label: "Team Management", path: "/dashboardsme" },
+          { icon: <AiOutlineTeam />, label: "Team Management", path: "/team-management" },
           { icon: <FaRegBuilding />, label: "Company Management", path: "/CRUDSMECompany" },
           { icon: <TbChartRadar />, label: "Chart of Accounts", path: "/ChartOfAccounts" },
           { icon: <FaChartBar />, label: "Chart of Account Sub", path: "/ChartOfAccountSub" },
           { icon: <FaUserFriends />, label: "Customer", path: "/CustomerCRUD" },
           { icon: <FaClipboardList />, label: "Logs", path: "/logsviewer" },
-          { icon: <FaUsersCog />, label: "Role Permission", path: "/adminpage" },
+          { icon: <FaUsersCog />, label: "Role Permission", path: "/manage-users" },
         ],
       },
       { icon: <BsBoxArrowRight />, label: "Log out" },
@@ -131,12 +134,16 @@ export default function Sidebar() {
     JSON.parse(localStorage.getItem("sidebarCollapsed") || "false")
   );
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [settingsNavOpen, setSettingsNavOpen] = useState(() =>
+    JSON.parse(localStorage.getItem("settingsNavOpen") || "false")
+  );
   const [language, setLanguage] = useState(() => localStorage.getItem("language") || "th");
   const [darkMode, setDarkMode] = useState(() =>
     JSON.parse(localStorage.getItem("darkMode") || "false")
   );
 
-  const [openDropdown, setOpenDropdown] = useState(null); // tracks which dropdown is open
+  const [openDropdown, setOpenDropdown] = useState(() => localStorage.getItem("openDropdown") || null); // tracks which dropdown is open
+  const [profileOpen, setProfileOpen] = useState(false); // profile panel open state
   const dropdownRef = useRef(null);
 
   const navigate = useNavigate();
@@ -146,6 +153,7 @@ export default function Sidebar() {
     const handleClickOutside = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setOpenDropdown(null);
+  setProfileOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -175,6 +183,26 @@ export default function Sidebar() {
     localStorage.setItem("sidebarCollapsed", JSON.stringify(isCollapsed));
   }, [isCollapsed]);
 
+  // Persist which dropdown is open so it stays open across navigation
+  useEffect(() => {
+    if (openDropdown) {
+      localStorage.setItem("openDropdown", openDropdown);
+    } else {
+      localStorage.removeItem("openDropdown");
+    }
+  }, [openDropdown]);
+
+  // Listen for requests from SettingsSideNav to close on small screens
+  useEffect(() => {
+    const closeHandler = () => setSettingsNavOpen(false);
+    window.addEventListener('settings-nav-close', closeHandler);
+    return () => window.removeEventListener('settings-nav-close', closeHandler);
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("settingsNavOpen", JSON.stringify(settingsNavOpen));
+  }, [settingsNavOpen]);
+
   useEffect(() => {
     if (isCollapsed) {
       document.body.classList.add("sidebar-collapsed");
@@ -187,6 +215,17 @@ export default function Sidebar() {
       document.body.classList.remove("sidebar-expanded", "sidebar-collapsed");
     };
   }, [isCollapsed]);
+
+  // Add/remove a body class while settings side nav is visible so we can push content right
+  useEffect(() => {
+    const isVisible = settingsNavOpen || location.pathname === "/settings";
+    if (isVisible) {
+      document.body.classList.add("settings-nav-open");
+    } else {
+      document.body.classList.remove("settings-nav-open");
+    }
+    return () => document.body.classList.remove("settings-nav-open");
+  }, [settingsNavOpen, location.pathname]);
 
   useEffect(() => {
     if (isMobileOpen) {
@@ -230,30 +269,128 @@ export default function Sidebar() {
     window.dispatchEvent(new CustomEvent("language-changed", { detail: newLang }));
   };
 
-  const { navItems, logoutItem } = useMemo(() => {
-    const allItems = lang[language].menuItems;
-    const logoutLabel = allItems[allItems.length - 1].label;
-    const nav = allItems.filter((item) => item.label !== logoutLabel);
+  // Try to read basic user info from localStorage. Fallback to placeholders.
+  const user = useMemo(() => {
+    // Preferred sources:
+    // 1) localStorage.username (set by AuthForm on login)
+    // 2) localStorage.email (if set elsewhere)
+    // 3) decode JWT token payload (localStorage.token) and read email/username
+    try {
+      const lsName = localStorage.getItem("username") || "";
+      const lsEmail = localStorage.getItem("email") || "";
+      const token = localStorage.getItem("token") || "";
+
+      const fromToken = (t) => {
+        try {
+          const parts = t.split('.');
+          if (parts.length < 2) return {};
+          const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+          return payload || {};
+        } catch (e) {
+          return {};
+        }
+      };
+
+      const payload = token ? fromToken(token) : {};
+
+      const name = lsName || payload.username || payload.name || payload.preferred_username || "";
+      const email = lsEmail || payload.email || "";
+      const avatar = null; // avatar not supplied by current login flow; keep null
+
+      return { name, email, avatar };
+    } catch (e) {
+      return { name: "", email: "", avatar: null };
+    }
+  }, []);
+
+  // Allow email to be updated after fetching from admin users endpoint
+  const [fetchedEmail, setFetchedEmail] = useState("");
+
+  useEffect(() => {
+    const username = user.name;
+    if (!username || user.email) return; // already have email
+
+    let cancelled = false;
+    (async () => {
+      try {
+        // try direct user lookup endpoint (if exists) else fetch /users and match
+        // Prefer /users?username=... if API supports query params
+        let res;
+        try {
+          res = await api.get(`/users`, { params: { username } });
+        } catch (e) {
+          res = await api.get(`/users`);
+        }
+        const list = res.data || [];
+        const found = Array.isArray(list)
+          ? list.find(u => (u.username || u.name) === username)
+          : list;
+        if (!cancelled && found) setFetchedEmail(found.email || "");
+      } catch (err) {
+        // ignore failures; leave email empty
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [user]);
+
+  const { navItems, logoutItem, settingsItem } = useMemo(() => {
+    const allItems = lang[language].menuItems || [];
+    const logoutLabel = allItems[allItems.length - 1]?.label;
+    const SETTINGS_PATHS = [
+      "/team-management",
+      "/CRUDSMECompany",
+      "/ChartOfAccounts",
+      "/ChartOfAccountSub",
+      "/CustomerCRUD",
+      "/logsviewer",
+      "/manage-users",
+    ];
+
+    const isSettings = (it) =>
+      (it?.isDropdown && Array.isArray(it.subItems) && it.subItems.some((si) => SETTINGS_PATHS.includes(si?.path))) ||
+      it?.label === "Setting";
+
+    const settings = allItems.find(isSettings);
+    const nav = allItems.filter((item) => item.label !== logoutLabel && item !== settings);
     const logout = {
       ...allItems.find((item) => item.label === logoutLabel),
       onClick: handleLogout,
     };
-    return { navItems: nav, logoutItem: logout };
+    return { navItems: nav, logoutItem: logout, settingsItem: settings };
   }, [language, handleLogout]);
 
   const isActive = (path) => path && location.pathname === path;
   const isDropdownActive = (subItems = []) => subItems.some((item) => isActive(item.path));
 
-  const handleNavigate = (path) => {
+  // Settings routes (show secondary nav here)
+  const settingsPaths = useMemo(() => [
+    "/team-management",
+    "/CRUDSMECompany",
+    "/ChartOfAccounts",
+    "/ChartOfAccountSub",
+    "/CustomerCRUD",
+    "/logsviewer",
+    "/manage-users",
+    "/user-profile",
+  ], []);
+
+  const handleNavigate = (path, opts = {}) => {
+    const { keepDropdownOpen = false } = opts || {};
     if (path) {
       navigate(path);
       setIsMobileOpen(false);
-      setOpenDropdown(null);
+      if (!keepDropdownOpen) setOpenDropdown(null);
     }
   };
 
   return (
     <>
+      {/* Render settings secondary sidebar when toggled or on /settings */}
+      {(settingsNavOpen || location.pathname === "/settings") && (
+        <SettingsSideNav />
+      )}
+
       <button
         type="button"
         className="mobile-sidebar-toggle"
@@ -275,31 +412,69 @@ export default function Sidebar() {
         ref={dropdownRef}
       >
         <div className="sidebar-header">
-          <button
-            type="button"
-            className="sidebar-toggle"
-            onClick={() => setIsCollapsed((prev) => !prev)}
-            aria-label="Toggle sidebar"
+          {/* Logo: click navigates to "/"; drag opens ornthai.com */}
+          <a
+            className="sidebar-brand"
+            href="https://ornthai.com"
+            rel="noopener noreferrer"
+            style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginLeft: 4 }}
+            onClick={(e) => {
+              e.preventDefault();
+              setSettingsNavOpen(false);
+              window.location.assign("https://ornthai.com");
+            }}
+            onDragStart={(e) => {
+              try {
+                e.dataTransfer.setData('text/uri-list', 'https://ornthai.com');
+                e.dataTransfer.setData('text/plain', 'https://ornthai.com');
+              } catch (_) { /* noop */ }
+            }}
           >
-            <BsList />
-          </button>
+            <img
+              src="/oaoffice.jpg"
+              alt="OA Office"
+              style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: '60%' }}
+            />
+          </a>
         </div>
 
         <div className="sidebar-menu-wrapper">
           <ul className="sidebar-menu">
-            {navItems.map((item, idx) =>
-              item.isDropdown ? (
+            {navItems.map((item, idx) => {
+              const isAccountingDropdown = (() => {
+                if (!item?.isDropdown) return false;
+                if (item?.label === 'Accounting') return true;
+                const accPaths = ['/registration', '/dashboardformonth'];
+                return Array.isArray(item?.subItems) && item.subItems.some(si => accPaths.includes(si?.path));
+              })();
+              const isSettingsDropdown = item.isDropdown && Array.isArray(item.subItems) && item.subItems.some((si) => settingsPaths.includes(si.path));
+              if (isSettingsDropdown) {
+                const isActiveSettings = settingsNavOpen || location.pathname === "/settings";
+                return (
+                  <li key={idx}>
+                    <button
+                      type="button"
+                      className={`menu-item ${isActiveSettings ? "active" : ""}`}
+                      onClick={() => { setSettingsNavOpen(true); navigate("/settings"); }}
+                      title={isCollapsed ? item.label : undefined}
+                    >
+                      <span className="menu-icon">{item.icon}</span>
+                      <span className="menu-label">{item.label}</span>
+                    </button>
+                  </li>
+                );
+              }
+              return item.isDropdown ? (
                 <li key={idx} className="dropdown-item">
                   <button
                     type="button"
                     className={`menu-item w-100 ${
                       isDropdownActive(item.subItems) ? "active" : ""
                     }`}
-                    onClick={() =>
-                      setOpenDropdown((prev) =>
-                        prev === item.label ? null : item.label
-                      )
-                    }
+                    onClick={() => {
+                      setSettingsNavOpen(false);
+                      setOpenDropdown((prev) => (prev === item.label ? null : item.label));
+                    }}
                     title={isCollapsed ? item.label : undefined}
                   >
                     <span className="menu-icon">{item.icon}</span>
@@ -323,7 +498,11 @@ export default function Sidebar() {
                             className={`menu-item w-100 ${
                               isActive(subItem.path) ? "active" : ""
                             }`}
-                            onClick={() => handleNavigate(subItem.path)}
+                            onClick={() =>
+                              handleNavigate(subItem.path, {
+                                keepDropdownOpen: isAccountingDropdown,
+                              })
+                            }
                           >
                             <span className="menu-icon">{subItem.icon}</span>
                             <span className="menu-label">{subItem.label}</span>
@@ -343,7 +522,11 @@ export default function Sidebar() {
                             className={`menu-item w-100 ${
                               isActive(subItem.path) ? "active" : ""
                             }`}
-                            onClick={() => handleNavigate(subItem.path)}
+                            onClick={() =>
+                              handleNavigate(subItem.path, {
+                                keepDropdownOpen: isAccountingDropdown,
+                              })
+                            }
                           >
                             <span className="menu-icon">{subItem.icon}</span>
                             <span className="menu-label">{subItem.label}</span>
@@ -358,64 +541,148 @@ export default function Sidebar() {
                   <button
                     type="button"
                     className={`menu-item ${isActive(item.path) ? "active" : ""}`}
-                    onClick={() => handleNavigate(item.path)}
+                    onClick={() => {
+                      setSettingsNavOpen(false);
+                      handleNavigate(item.path);
+                    }}
                     title={isCollapsed ? item.label : undefined}
                   >
                     <span className="menu-icon">{item.icon}</span>
                     <span className="menu-label">{item.label}</span>
                   </button>
                 </li>
-              )
-            )}
+              );
+            })}
           </ul>
         </div>
 
         <div className="sidebar-footer">
           <ul className="sidebar-menu">
-            <li>
-              <button
-                type="button"
-                className="menu-item"
-                onClick={toggleLanguage}
-                title={isCollapsed ? lang[language].toggleLanguage : undefined}
-              >
-                <span className="menu-icon">
-                  <BsGlobe />
-                </span>
-                <span className="menu-label">{lang[language].toggleLanguage}</span>
-              </button>
+            {settingsItem && (
+              <li>
+                <button
+                  type="button"
+                  className={`menu-item ${location.pathname === "/settings" || settingsNavOpen ? "active" : ""}`}
+                  onClick={() => {
+                    setSettingsNavOpen(true);
+                    setOpenDropdown(null);
+                    navigate("/settings");
+                  }}
+                  title={isCollapsed ? (settingsItem.label || "Setting") : undefined}
+                >
+                  <span className="menu-icon">{settingsItem.icon || <GrSettingsOption />}</span>
+                  <span className="menu-label">{settingsItem.label || "Setting"}</span>
+                </button>
+              </li>
+            )}
+            {/* Profile button that opens the combined panel */}
+            <li className="profile-footer-item">
+              <div className="profile-wrapper" style={{ position: "relative" }}>
+                <button
+                  type="button"
+                  className="menu-item profile-toggle"
+                  style={{ paddingRight: isCollapsed ? undefined : 48 }}
+                  onClick={() => setProfileOpen((v) => !v)}
+                  title={isCollapsed ? user.name : undefined}
+                >
+                  <span className="menu-icon" style={{ display: "flex", alignItems: "center" }}>
+                    {user.avatar ? (
+                      <img src={user.avatar} alt="avatar" className="avatar-img" />
+                    ) : (
+                      <div className="avatar-fallback">
+                        {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
+                      </div>
+                    )}
+                  </span>
+                  <span className="menu-label">{user.name}</span>
+                </button>
+
+                {/* Expand/Collapse control at right corner of the profile row (only when expanded) */}
+                {!isCollapsed && (
+                  <button
+                    type="button"
+                    className="profile-collapse-btn"
+                    onClick={() => setIsCollapsed((prev) => !prev)}
+                    title={'Collapse sidebar'}
+                    aria-label={'Collapse sidebar'}
+                  >
+                    {'<<'}
+                  </button>
+                )}
+
+                {profileOpen && (
+                  <div
+                    className="profile-panel"
+                    style={{
+                      position: "absolute",
+                      left: -13,
+                      bottom: 60,
+                      marginLeft: 0,
+                      width: 260,
+                      background: "var(--bs-body-bg, #ffffffff)",
+                      border: "1px solid rgba(0,0,0,0.08)",
+                      boxShadow: "0 6px 18px rgba(0,0,0,0.08)",
+                      borderRadius: 8,
+                      padding: 12,
+                      zIndex: 60,
+                    }}
+                  >
+                    <div style={{ display: "flex", gap: 12, alignItems: "center", paddingBottom: 8, borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
+                      {user.avatar ? (
+                        <img src={user.avatar} alt="avatar" style={{ width: 35, height: 35, borderRadius: "50%" }} />
+                      ) : (
+                        <div style={{ width: 35, height: 35, borderRadius: "50%", background: "#dee2e6", display: "flex", alignItems: "center", justifyContent: "center", color: "#495057", fontWeight: 600 }}>
+                          {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
+                        </div>
+                      )}
+                      <div style={{ overflow: "hidden" }}>
+                        <div style={{ fontWeight: 600, whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>{user.name}</div>
+                        <div style={{ fontSize: 12, color: "#6c757d", whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>{user.email || fetchedEmail}</div>
+                      </div>
+                    </div>
+
+                    <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+                      <button type="button" className="btn btn-sm btn-outline-secondary" onClick={toggleLanguage}>
+                        <BsGlobe style={{ marginRight: 8 }} /> {lang[language].toggleLanguage}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary"
+                        onClick={() => setDarkMode((v) => !v)}
+                        title={darkMode ? lang[language].lightMode : lang[language].darkMode}
+                      >
+                        {darkMode ? (
+                          <BsSun style={{ marginRight: 8 }} />
+                        ) : (
+                          <BsMoonStars style={{ marginRight: 8 }} />
+                        )}
+                        {darkMode ? lang[language].lightMode : lang[language].darkMode}
+                      </button>
+
+                      <button type="button" className="btn btn-sm btn-secondary" onClick={logoutItem ? logoutItem.onClick : handleLogout}>
+                        <BsBoxArrowRight style={{ marginRight: 8 }} /> {logoutItem ? logoutItem.label : lang[language].logoutButton}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </li>
-            <li>
-              <button
-                type="button"
-                className="menu-item"
-                onClick={() => setDarkMode((v) => !v)}
-                title={
-                  isCollapsed
-                    ? darkMode
-                      ? lang[language].lightMode
-                      : lang[language].darkMode
-                    : undefined
-                }
-              >
-                <span className="menu-icon">
-                  <BsMoonStars />
-                </span>
-                <span className="menu-label">
-                  {darkMode ? lang[language].lightMode : lang[language].darkMode}
-                </span>
-              </button>
-            </li>
-            {logoutItem && (
+
+            {/* When collapsed, render a dedicated toggle below the profile */}
+            {isCollapsed && (
               <li>
                 <button
                   type="button"
                   className="menu-item"
-                  onClick={logoutItem.onClick}
-                  title={isCollapsed ? logoutItem.label : undefined}
+                  onClick={() => setIsCollapsed((prev) => !prev)}
+                  title={'Expand sidebar'}
+                  aria-label={'Expand sidebar'}
                 >
-                  <span className="menu-icon">{logoutItem.icon}</span>
-                  <span className="menu-label">{logoutItem.label}</span>
+                  <span className="menu-icon" aria-hidden="true" style={{ fontWeight: 700, fontSize: 16 }}>
+                    {'>>'}
+                  </span>
+                  <span className="menu-label">Expand</span>
                 </button>
               </li>
             )}

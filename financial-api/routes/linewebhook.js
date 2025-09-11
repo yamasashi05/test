@@ -14,6 +14,7 @@ const db = require('../db').promise();
 
 const CHANNEL_ACCESS_TOKEN = (process.env.LINE_CHANNEL_ACCESS_TOKEN || '').trim();
 const CHANNEL_SECRET       = (process.env.LINE_CHANNEL_SECRET || '').trim();
+const REMINDER_HMAC_SECRET = (process.env.REMINDER_HMAC_SECRET || '').trim(); // ← ใช้ตรวจปุ่ม postback แบบปลอดภัย
 
 // ---------- Uploads ----------
 const UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'line');
@@ -51,12 +52,10 @@ const EXT_MAP = new Map(Object.entries({
 function guessExt(mime, fallbackName = '') {
   const m = (mime || '').toLowerCase();
   if (EXT_MAP.has(m)) return EXT_MAP.get(m);
-  // เดาจากชื่อไฟล์ ถ้า LINE ส่ง fileName มา
   const dot = fallbackName.lastIndexOf('.');
   if (dot > -1 && dot < fallbackName.length - 1) {
     return fallbackName.slice(dot + 1).toLowerCase();
   }
-  // บาง provider ใส่ ;charset=utf-8
   const semi = m.split(';')[0];
   if (EXT_MAP.has(semi)) return EXT_MAP.get(semi);
   return 'bin';
@@ -113,11 +112,28 @@ async function downloadLineContent(messageId) {
   const res = await axios.get(url, {
     headers: { Authorization: `Bearer ${CHANNEL_ACCESS_TOKEN}` },
     responseType: 'arraybuffer',
-    // บางโหนดหลัง proxy ต้องตั้ง timeout เผื่อ
     timeout: 30000,
   });
   const mime = res.headers['content-type'] || 'application/octet-stream';
   return { buffer: Buffer.from(res.data), mime };
+}
+
+async function replyMessage(replyToken, messages) {
+  try {
+    await axios.post('https://api.line.me/v2/bot/message/reply', {
+      replyToken,
+      messages,
+    }, {
+      headers: {
+        Authorization: `Bearer ${CHANNEL_ACCESS_TOKEN}`,
+        'Content-Type': 'application/json',
+      }
+    });
+    return true;
+  } catch (e) {
+    console.error('[LINE][reply] error:', e?.response?.status, e?.response?.data || e?.message);
+    return false;
+  }
 }
 
 async function saveBuffer(buf, mime, originalName = '') {
@@ -161,7 +177,6 @@ async function insertGroupMessage({
   );
 }
 
-// (ถ้าระบบเดิมยังใช้อยู่) เก็บซ้ำใน line_messages ไว้ด้วย
 async function insertLegacyMessage({
   userId, messageType, text, filePath, timestamp, direction, replyToken,
 }) {
@@ -173,9 +188,56 @@ async function insertLegacyMessage({
   );
 }
 
+// ---------- Reminder helpers ----------
+function parseKV(str='') {
+  // รองรับ a=done&id=123&days=1&h=...&exp=... แบบ querystring
+  const out = {};
+  String(str || '').split('&').forEach(p => {
+    const [k, v] = p.split('=');
+    if (!k) return;
+    out[decodeURIComponent(k)] = v != null ? decodeURIComponent(v) : '';
+  });
+  return out;
+}
+
+function safeJsonParse(s, fb=null) { try { return JSON.parse(s); } catch { return fb; } }
+
+function jsonIncludesPeer(jsonStr, peerId) {
+  const arr = safeJsonParse(jsonStr, []);
+  return Array.isArray(arr) && peerId ? arr.includes(peerId) : false;
+}
+
+function timingSafeEq(a, b) {
+  const A = Buffer.from(String(a || ''), 'utf8');
+  const B = Buffer.from(String(b || ''), 'utf8');
+  if (A.length !== B.length) return false;
+  return crypto.timingSafeEqual(A, B);
+}
+
+/**
+ * ตรวจ HMAC ของ postback (ถ้ามี)
+ * canonical = "a=<a>&id=<id>&peer=<peerId>&days=<days|0>&exp=<exp>"
+ * h = hex(HMAC-SHA256(canonical, REMINDER_HMAC_SECRET))
+ */
+function verifyPostbackSignature(obj, peerId) {
+  if (!REMINDER_HMAC_SECRET) return true; // dev mode: ยอมให้ผ่าน
+  const a   = String(obj.a || '');
+  const id  = String(obj.id || '');
+  const exp = Number(obj.exp || 0);
+  const days= Number(obj.days || 0);
+  const h   = String(obj.h || '');
+
+  if (!a || !id || !h || !exp) return false;
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (exp < nowSec - 60) return false; // กัน replay: หมดอายุแล้ว (เผื่อ clock skew 60s)
+
+  const canonical = `a=${a}&id=${id}&peer=${peerId || ''}&days=${Number.isFinite(days)?days:0}&exp=${exp}`;
+  const mac = crypto.createHmac('sha256', REMINDER_HMAC_SECRET).update(canonical).digest('hex');
+  return timingSafeEq(mac, h);
+}
+
 // ---------- Webhook ----------
 router.post('/', async (req, res) => {
-  // ตรวจลายเซ็นก่อน
   if (!verifySignature(req)) {
     return res.status(401).send('invalid signature');
   }
@@ -183,109 +245,193 @@ router.post('/', async (req, res) => {
   const events = Array.isArray(req.body?.events) ? req.body.events : [];
   if (!events.length) return res.sendStatus(200);
 
-  for (const ev of events) {
+  for (const ev of events) { 
     try {
-      if (ev.type !== 'message') continue;
-
-      const { source = {}, message = {}, replyToken, timestamp } = ev;
+      const { source = {}, replyToken, timestamp } = ev;
       const srcType = source.type;                   // 'user' | 'group' | 'room'
       const userId  = source.userId || null;
       const groupId = source.groupId || null;
+      const roomId  = source.roomId  || null;
 
-      // ระบุ peerId สำหรับระบบใหม่
       let peerId = null;
       let peerType = inferPeerType(srcType);
       if (srcType === 'user' && userId) peerId = userId;
       else if (srcType === 'group' && groupId) peerId = groupId;
-      else if (srcType === 'room' && source.roomId) peerId = source.roomId; // รองรับ room ด้วย
+      else if (srcType === 'room' && roomId) peerId = roomId;
       const atMs = Number(timestamp) || Date.now();
 
-      // ดึงชื่อ/รูปไว้ upsert peer
-      let peerLabel = null, peerPic = null, profile = null;
-      if (peerType === 'user' && userId) {
-        profile = await getUserProfile(userId);
-        peerLabel = profile?.displayName || null;
-        peerPic   = profile?.pictureUrl  || null;
+      // upsert peer name/picture (best-effort)
+      try {
+        let peerLabel = null, peerPic = null;
+        if (peerType === 'user' && userId) {
+          const p = await getUserProfile(userId);
+          peerLabel = p?.displayName || null;
+          peerPic   = p?.pictureUrl  || null;
+          await db.query(
+            `INSERT INTO line_users (user_id, display_name, picture_url, last_message_at, created_at)
+             VALUES (?, ?, ?, NOW(), NOW())
+             ON DUPLICATE KEY UPDATE display_name=VALUES(display_name), picture_url=VALUES(picture_url), last_message_at=NOW()`,
+            [userId, peerLabel, peerPic]
+          );
+        } else if (peerType === 'group' && groupId) {
+          const g = await getGroupSummary(groupId);
+          peerLabel = g?.groupName || null;
+          peerPic   = g?.pictureUrl || null;
+        }
+        if (peerId) await upsertLineGroupPeer(peerId, peerLabel, peerType, peerPic);
+      } catch {}
 
-        // legacy: line_users
-        await db.query(
-          `INSERT INTO line_users (user_id, display_name, picture_url, last_message_at, created_at)
-           VALUES (?, ?, ?, NOW(), NOW())
-           ON DUPLICATE KEY UPDATE
-             display_name = VALUES(display_name),
-             picture_url  = VALUES(picture_url),
-             last_message_at = NOW()`,
-          [userId, peerLabel, peerPic]
-        );
-      } else if (peerType === 'group' && groupId) {
-        const g = await getGroupSummary(groupId);
-        peerLabel = g?.groupName || null;
-        peerPic   = g?.pictureUrl || null;
+      // ====== MESSAGE EVENT (ของเดิม) ======
+      if (ev.type === 'message') {
+        const { message = {} } = ev;
+        const mType = message.type; // text | image | video | audio | file | sticker | location ...
+        let text = '';
+        let savedPath = null;
+        let savedKind = 'text';
+
+        if (mType === 'text') {
+          text = message.text || '';
+          savedKind = 'text';
+        } else if (['image', 'video', 'audio', 'file'].includes(mType)) {
+          const { buffer, mime } = await downloadLineContent(String(message.id));
+          const originalName = mType === 'file' ? (message.fileName || '') : '';
+          const { filePath } = await saveBuffer(buffer, mime, originalName);
+          savedPath = filePath;
+          savedKind = kindFromMime(mime);
+          text = (mType === 'file' && originalName) ? originalName : '';
+        } else {
+          text = `[${mType}]`;
+          savedKind = 'text';
+        }
+
+        if (peerId) {
+          await insertGroupMessage({
+            peerId, dir: 'in', text, status: 'received',
+            atMs, messageType: savedKind, filePath: savedPath
+          });
+        }
+        if (userId) {
+          await insertLegacyMessage({
+            userId, messageType: mType, text, filePath: savedPath,
+            timestamp: atMs, direction: 'in', replyToken: replyToken || null,
+          });
+        }
+
+        // realtime emit
+        const io = req.app.get('io');
+        if (io && peerId) {
+          io.emit('new_message', {
+            id: `in-${atMs}-${Math.random().toString(36).slice(2,8)}`,
+            user_id: peerId,
+            text,
+            file_path: savedPath,
+            message_type: savedKind,
+            direction: 'in',
+            timestamp: new Date(atMs).toISOString(),
+          });
+        }
+        continue;
       }
 
-      if (peerId) await upsertLineGroupPeer(peerId, peerLabel, peerType, peerPic);
+      // ====== POSTBACK EVENT (สำหรับ Reminder buttons) ======
+      if (ev.type === 'postback') {
+        const dataStr = String(ev.postback?.data || '');
+        const kv = parseKV(dataStr);     // a=done&id=123&days=1&h=...&exp=...
+        const action = String(kv.a || '');
+        const taskId = parseInt(kv.id, 10);
+        const days   = Number(kv.days || 1);
 
-      // จัดการ message type
-      const mType = message.type; // text | image | video | audio | file | sticker | location ...
-      let text = '';
-      let savedPath = null;
-      let savedKind = 'text';
+        if (!action || !Number.isFinite(taskId) || !peerId) {
+          // ignore silently
+          continue;
+        }
 
-      if (mType === 'text') {
-        text = message.text || '';
-        savedKind = 'text';
-      } else if (['image', 'video', 'audio', 'file'].includes(mType)) {
-        // ดาวน์โหลดจาก LINE
-        const { buffer, mime } = await downloadLineContent(String(message.id));
-        const originalName = mType === 'file' ? (message.fileName || '') : '';
-        const { filePath } = await saveBuffer(buffer, mime, originalName);
-        savedPath = filePath;
-        savedKind = kindFromMime(mime);
+        // ตรวจ HMAC ถ้าตั้ง REMINDER_HMAC_SECRET ไว้
+        const hmacOk = verifyPostbackSignature(kv, peerId);
+        if (!hmacOk) {
+          // ไม่ตอบ error to user (security) — แค่ log
+          console.warn('[Reminder][postback] HMAC invalid or expired', { taskId, peerId, action });
+          // ตอบกลับสั้น ๆ เพื่อให้ UX ไม่ค้าง (ไม่บอกเหตุผลเชิงเทคนิค)
+          if (replyToken) await replyMessage(replyToken, [{ type: 'text', text: 'ไม่สามารถดำเนินการได้ (ลิงก์หมดอายุ)' }]);
+          continue;
+        }
 
-        // เก็บชื่อไฟล์ไว้ที่ text เฉพาะกรณี "file" (ค้นหาง่าย)
-        text = (mType === 'file' && originalName) ? originalName : '';
-      } else {
-        // ประเภทอื่น ๆ
-        text = `[${mType}]`;
-        savedKind = 'text';
+        // ดึง task
+        const [[task]] = await db.query(`SELECT * FROM line_tasks WHERE id = ? LIMIT 1`, [taskId]);
+        if (!task) {
+          if (replyToken) await replyMessage(replyToken, [{ type: 'text', text: 'ไม่พบงานนี้แล้ว' }]);
+          continue;
+        }
+        // ตรวจสิทธิ์ peer: ต้องอยู่ใน target_peer_ids
+        const allowed = jsonIncludesPeer(task.target_peer_ids, peerId);
+        if (!allowed) {
+          if (replyToken) await replyMessage(replyToken, [{ type: 'text', text: 'คุณไม่ได้อยู่ในรายชื่อผู้รับแจ้งเตือนของงานนี้' }]);
+          continue;
+        }
+
+        // ดำเนินการ
+        let textConfirm = '';
+        if (action === 'done') {
+          if (task.status === 'done') {
+            textConfirm = 'งานนี้ถูกปิดไปก่อนแล้ว ✅';
+          } else {
+            await db.query(
+              `UPDATE line_tasks SET status='done', done_at=NOW(), updated_at=NOW() WHERE id=? LIMIT 1`,
+              [taskId]
+            );
+            await db.query(
+              `INSERT INTO line_task_events (task_id, event_type, actor, meta, created_at)
+               VALUES (?, 'complete', ?, ?, NOW())`,
+              [taskId, peerId, JSON.stringify({ via: 'postback' })]
+            );
+            textConfirm = 'บันทึกแล้ว: งานเสร็จสิ้น ✅';
+          }
+        } else if (action === 'snooze') {
+          const n = (Number.isFinite(days) && days >= 1 && days <= 365) ? days : 1;
+          await db.query(
+            `UPDATE line_tasks SET snooze_until = DATE_ADD(NOW(), INTERVAL ? DAY), updated_at=NOW() WHERE id=? LIMIT 1`,
+            [n, taskId]
+          );
+          await db.query(
+            `INSERT INTO line_task_events (task_id, event_type, actor, meta, created_at)
+             VALUES (?, 'snooze', ?, ?, NOW())`,
+            [taskId, peerId, JSON.stringify({ days: n, via: 'postback' })]
+          );
+          textConfirm = `เลื่อนแจ้งเตือนแล้ว ⏰ +${n} วัน`;
+        } else {
+          // ไม่รู้จัก action
+          if (replyToken) await replyMessage(replyToken, [{ type: 'text', text: 'คำสั่งไม่ถูกต้อง' }]);
+          continue;
+        }
+
+        // ตอบกลับผู้ใช้
+        if (replyToken) {
+          await replyMessage(replyToken, [{ type: 'text', text: textConfirm }]);
+        }
+
+        // บันทึกในกล่อง out (optional แต่ช่วยให้ FE เห็นทันที)
+        if (peerId && textConfirm) {
+          await insertGroupMessage({
+            peerId, dir: 'out', text: textConfirm, status: 'sent',
+            atMs: Date.now(), messageType: 'text', filePath: null
+          });
+          const io = req.app.get('io');
+          if (io) {
+            io.emit('new_message', {
+              id: `out-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,
+              user_id: peerId,
+              text: textConfirm,
+              file_path: null,
+              message_type: 'text',
+              direction: 'out',
+              timestamp: new Date().toISOString(),
+            });
+          }
+        }
+        continue;
       }
 
-      // บันทึกลง schema ใหม่ (group inbox)
-      if (peerId) {
-        await insertGroupMessage({
-          peerId, dir: 'in', text, status: 'received',
-          atMs, messageType: savedKind, filePath: savedPath
-        });
-      }
-
-      // legacy เก็บซ้ำ (ถ้าตารางนี้ยังใช้งาน)
-      if (userId) {
-        await insertLegacyMessage({
-          userId,
-          messageType: mType,
-          text,
-          filePath: savedPath,
-          timestamp: atMs,
-          direction: 'in',
-          replyToken: replyToken || null,
-        });
-      }
-
-      // realtime emit ไป FE
-      const io = req.app.get('io');
-      if (io && peerId) {
-        io.emit('new_message', {
-          id: `in-${atMs}-${Math.random().toString(36).slice(2,8)}`,
-          user_id: peerId,       // ใช้เป็นตัวเดียวกับ peerId
-          text,
-          file_path: savedPath,  // /uploads/line/xxxx.ext
-          message_type: savedKind, // image|audio|video|file|text
-          direction: 'in',
-          timestamp: new Date(atMs).toISOString(),
-        });
-      }
-
-      // (ถ้าจะ reply อัตโนมัติ ให้ใช้ reply API ที่นี่)
+      // (อื่น ๆ: follow, unfollow, join, leave ... ข้าม)
     } catch (err) {
       console.error('❌ webhook handler error:', err?.message || err);
       // อย่าตอบ 500 ทั้ง batch; เก็บ log แล้วไปอันถัดไป

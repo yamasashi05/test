@@ -4,6 +4,8 @@ import React, { useMemo, useState, useEffect, useCallback } from "react";
 import SendPanel from "../../Components/LineSend";
 import InboxPanel from "../../Components/LineInbox";
 import LineFlex from "../../Components/LineFlex"; // <<< เพิ่มแท็บ Flex
+import FlexDailyReportPanel from "../../Components/FlexDailyReportPanel";
+import LineFlexReminderManager from "../../Components/LineFlexReminderManager";
 import api from '../../api'; // axios instance กลาง
 
 /* ----------------------------------------------------------------
@@ -232,6 +234,7 @@ export default function LineGroupPage() {
 
   const [showSettings, setShowSettings] = useState(false);
   const oaConnected = !!botInfo && !botInfoErr;
+  const [subTab, setSubTab] = useState('holiday'); // 'holiday' | 'daily'
 
   return (
     <div className="bg-light min-vh-100">
@@ -303,7 +306,7 @@ export default function LineGroupPage() {
             </li>
             <li className="nav-item">
               <button className={`nav-link ${tab === 'flex' ? 'active' : ''}`} onClick={() => setTab('flex')}>
-                <i className="bi bi-ui-checks-grid me-1" />Line Flex แจ้งวันหยุด
+                <i className="bi bi-ui-checks-grid me-1" />Line Flex {/* เปลี่ยนชื่อแท็บ */}
               </button>
             </li>
           </ul>
@@ -311,35 +314,51 @@ export default function LineGroupPage() {
       </div>
 
       <main className="container-xxl py-5">
-        {tab === 'send' ? (
-          <SendPanel
-            token=""
-            groups={groups} setGroups={setGroups}
-            users={users} setUsers={setUsers}
-            avatarCache={avatarCache} setAvatarCache={setAvatarCache}
-            idType={idType}
-            syncDestinations={syncDestinations}
-            fetchAndApplyAvatar={fetchAndApplyAvatar}
-            utils={{ fmtBytes, useDebouncedValue, idType, humanizeResult }}
-          />
-        ) : tab === 'inbox' ? (
-          <div className="row g-3">
-            <section className="col-12">
-              <InboxPanel
-                token={token}
-                avatarCache={avatarCache}
-                setAvatarCache={setAvatarCache}
-                idType={idType}
-                bigList={bigList}
-                setGroups={setGroups}
-                setUsers={setUsers}
-              />
-            </section>
-          </div>
-        ) : (
-          // tab === 'flex'
-          <LineFlex />
-        )}
+        {
+
+          tab === 'send' ? (
+            <SendPanel
+              token=""
+              groups={groups} setGroups={setGroups}
+              users={users} setUsers={setUsers}
+              avatarCache={avatarCache} setAvatarCache={setAvatarCache}
+              idType={idType}
+              syncDestinations={syncDestinations}
+              fetchAndApplyAvatar={fetchAndApplyAvatar}
+              utils={{ fmtBytes, useDebouncedValue, idType, humanizeResult }}
+            />
+          ) : tab === 'inbox' ? (
+            <div className="row g-3">
+              <section className="col-12">
+                <InboxPanel
+                  token={token}
+                  avatarCache={avatarCache}
+                  setAvatarCache={setAvatarCache}
+                  idType={idType}
+                  bigList={bigList}
+                  setGroups={setGroups}
+                  setUsers={setUsers}
+                />
+              </section>
+            </div>
+          ) : (
+            // tab === 'flex'
+            <div className="mb-3">
+              <div className="btn-group">
+                <button className={`btn btn-sm ${subTab === 'holiday' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setSubTab('holiday')}>
+                  แจ้งวันหยุด
+                </button>
+                <button className={`btn btn-sm ${subTab === 'daily' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setSubTab('daily')}>
+                  รายงานรายวัน
+                </button>
+                <button className={`btn btn-sm ${subTab === 'reminder' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setSubTab('reminder')}>
+                  เตือนความจำ
+                </button>
+              </div>
+              <p></p>
+              {subTab === 'holiday' ? <LineFlex /> : subTab === 'daily' ? <FlexDailyReportPanel /> : <LineFlexReminderManager />}
+            </div>)}
+
       </main>
 
       {showSettings && (

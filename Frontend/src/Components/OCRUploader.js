@@ -1,11 +1,54 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Button, Collapse, Form, Spinner } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
+import TutorialOCR from './TutorialOCR';
+
+import kbankLogo from '../LogoBank/kbank.jpg';
+import bblLogo from '../LogoBank/bbl.jpg';
+import uobLogo from '../LogoBank/uob.jpg';
+import krungsriLogo from '../LogoBank/krungsri.png';
+
 
 const API_BASE = process.env.REACT_APP_API_URL;
+
+// Simple i18n map driven by Sidebar's localStorage "language"
+const i18n = {
+  th: {
+    pageTitle: 'ใบแจ้งยอดบัญชีธนาคาร',
+    tutorial: 'วิธีใช้งาน',
+    selectFiles: 'เลือกไฟล์อย่างน้อยหนึ่งไฟล์',
+    dataHistory: 'ประวัติข้อมูล',
+    uploadWarnSelect: 'กรุณาเลือกไฟล์อย่างน้อยหนึ่งไฟล์ก่อนอัปโหลด',
+    invalidBankType: 'ประเภทธนาคารไม่ถูกต้อง',
+    uploadSuccess: 'อัปโหลดไฟล์สำเร็จ!',
+    uploadFailed: 'อัปโหลดล้มเหลว',
+    needUploadBeforeExport: 'กรุณาอัปโหลดไฟล์ก่อนส่งออก',
+    uploadFirst: 'อัปโหลดไฟล์ก่อน',
+    titleKBank: 'OCR กสิกร',
+    titleBBL: 'OCR ธนาคารกรุงเทพ',
+    titleUOB: 'OCR UOB',
+    titleKrungsri: 'OCR กรุงศรี',
+  },
+  en: {
+    pageTitle: 'Bank Statement',
+    tutorial: 'Tutorial',
+    selectFiles: 'Select one or more files',
+    dataHistory: 'Data History',
+    uploadWarnSelect: 'Please select at least one file before uploading.',
+    invalidBankType: 'Invalid bank type.',
+    uploadSuccess: 'File upload successful!',
+    uploadFailed: 'Upload failed.',
+    needUploadBeforeExport: 'Please upload files before exporting.',
+    uploadFirst: 'Upload files first',
+    titleKBank: 'OCR KBank',
+    titleBBL: 'OCR BBL Bank',
+    titleUOB: 'OCR UOB Bank',
+    titleKrungsri: 'OCR Krungsri Bank',
+  },
+};
 
 const getUploadURL = (bankType) => {
   switch (bankType) {
@@ -37,13 +80,13 @@ const getExportURL = (bankType) => {
   }
 };
 
-const BankPanel = ({ title, bankType }) => {
-  const [open, setOpen] = useState(false);
+const BankPanel = ({ title, bankType, language }) => {
   const [files, setFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [uploadedFileIds, setUploadedFileIds] = useState([]);
   const token = localStorage.getItem('token');
   const navigate = useNavigate();
+  const L = i18n[language] || i18n.en;
 
   const handleFileChange = (e) => {
     const selectedFiles = Array.from(e.target.files);
@@ -52,7 +95,7 @@ const BankPanel = ({ title, bankType }) => {
 
   const handleUpload = async () => {
     if (files.length === 0) {
-      Swal.fire('Please select at least one file before uploading.', '', 'warning');
+      Swal.fire(L.uploadWarnSelect, '', 'warning');
       return;
     }
 
@@ -64,13 +107,14 @@ const BankPanel = ({ title, bankType }) => {
 
     const uploadURL = getUploadURL(bankType);
     if (!uploadURL) {
-      Swal.fire('Invalid bank type.', '', 'error');
+      Swal.fire(L.invalidBankType, '', 'error');
       setUploading(false);
       return;
     }
 
     try {
-      const res = await axios.post(`${uploadURL}?bankType=${bankType}`, formData, {
+      const uiLang = (language === 'th' ? 'tha' : 'eng');
+      const res = await axios.post(`${uploadURL}?bankType=${bankType}&lang=${uiLang}`, formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
           Authorization: `Bearer ${token}`,
@@ -87,11 +131,11 @@ const BankPanel = ({ title, bankType }) => {
         }
       }
 
-      Swal.fire('File upload successful!', '', 'success');
+      Swal.fire(L.uploadSuccess, '', 'success');
       setFiles([]);
     } catch (err) {
       console.error('Upload error:', err);
-      Swal.fire('Upload failed.', '', 'error');
+      Swal.fire(L.uploadFailed, '', 'error');
     } finally {
       setUploading(false);
     }
@@ -99,13 +143,13 @@ const BankPanel = ({ title, bankType }) => {
 
   const handleExportToExcel = async () => {
     if (uploadedFileIds.length === 0) {
-      Swal.fire('Please upload files before exporting.', '', 'warning');
+      Swal.fire(L.needUploadBeforeExport, '', 'warning');
       return;
     }
 
     const exportURL = getExportURL(bankType);
     if (!exportURL) {
-      Swal.fire('Invalid bank type.', '', 'error');
+      Swal.fire(L.invalidBankType, '', 'error');
       return;
     }
 
@@ -138,12 +182,19 @@ const BankPanel = ({ title, bankType }) => {
     navigate(`/history/${bankType}`);
   };
 
+  const bankLogos = {
+    kbank: kbankLogo,
+    bbl: bblLogo,
+    uob: uobLogo,
+    krungsri: krungsriLogo,
+  };
+
   const getButtonVariant = () => {
     switch (bankType) {
       case 'kbank':
         return 'success';
       case 'bbl':
-        return 'primary';
+        return 'primary'; // Keep the primary variant, but override with custom style
       case 'uob':
         return 'dark';
       case 'krungsri':
@@ -153,68 +204,131 @@ const BankPanel = ({ title, bankType }) => {
     }
   };
 
+  const getButtonStyle = (bankType) => {
+    if (bankType === 'bbl') {
+      return {
+        backgroundColor: '#012E70',
+        borderColor: '#012E70',
+        color: '#FFFFFF', // Ensure text is readable (white)
+      };
+    }
+    return {};
+  };
+
   return (
-    <div className="p-3 my-3 shadow rounded bg-white">
+    <div className="p-3 my-3 shadow rounded bg-white d-flex flex-column align-items-center">
       <Button
         variant={getButtonVariant()}
-        onClick={() => setOpen(!open)}
-        aria-controls={`collapse-${bankType}`}
-        aria-expanded={open}
-        className="w-100 mb-2"
+        style={{
+          height: "70px",
+          width: "900px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          borderRadius: "12px",
+          fontSize: "1.2rem",
+          pointerEvents: "none",
+          ...getButtonStyle(bankType), // Apply custom style for BBL
+        }}
       >
-        {title} ⏷
+        <div className="d-flex align-items-center">
+          <img
+            src={bankLogos[bankType]}
+            alt={`${bankType} logo`}
+            style={{ height: "32px", marginRight: "10px" }}
+          />
+          <span>{title}</span>
+        </div>
       </Button>
-
-      <Collapse in={open}>
-        <div id={`collapse-${bankType}`} className="p-3 bg-light rounded">
-          <Form.Group controlId={`file-upload-${bankType}`}>
-            <Form.Label>📁 Select one or more files</Form.Label>
-            <Form.Control type="file" accept="image/*" multiple onChange={handleFileChange} />
-          </Form.Group>
-
-          {files.length > 0 && (
-            <ul className="mt-2">
-              {files.map((file, idx) => (
-                <li key={idx}>
-                  {file.name} ({Math.round(file.size / 1024)} KB)
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className="d-flex gap-2 flex-wrap mt-3">
+      <div
+        className="p-3 bg-light rounded"
+        style={{ width: "900px", marginTop: "10px" }}
+      >
+        <div className="row align-items-center">
+          <div className="col-md-6">
+            <Form.Group controlId={`file-upload-${bankType}`}>
+              <Form.Label>📁 {L.selectFiles}</Form.Label>
+              <Form.Control
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleFileChange}
+              />
+            </Form.Group>
+            {files.length > 0 && (
+              <ul className="mt-2">
+                {files.map((file, idx) => (
+                  <li key={idx}>
+                    {file.name} ({Math.round(file.size / 1024)} KB)
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="col-md-6 d-flex justify-content-end gap-2 flex-wrap mt-3 mt-md-0">
             <Button variant="warning" onClick={handleUpload} disabled={uploading}>
-              {uploading ? <Spinner animation="border" size="sm" /> : '⬆️ Upload'}
+              {uploading ? <Spinner animation="border" size="sm" /> : "⬆️ Upload"}
             </Button>
-
             <Button
               variant="outline-success"
               onClick={handleExportToExcel}
               disabled={uploadedFileIds.length === 0}
-              title={uploadedFileIds.length === 0 ? 'Upload files first' : ''}
+              title={uploadedFileIds.length === 0 ? L.uploadFirst : ""}
             >
               📤 Export Files to Excel
             </Button>
-
             <Button variant="outline-secondary" onClick={handleHistory}>
-              📚 Data History
+              📚 {L.dataHistory}
             </Button>
           </div>
         </div>
-      </Collapse>
+      </div>
     </div>
   );
 };
 
 export default function BankStatement() {
+  const [showTooltip, setShowTooltip] = useState(false);
+
+  // Track UI language from Sidebar's setting
+  const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
+
+  useEffect(() => {
+    const handleLanguageChange = (e) => setLanguage(e.detail || localStorage.getItem('language') || 'th');
+    const handleStorageChange = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
+    window.addEventListener('language-changed', handleLanguageChange);
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('language-changed', handleLanguageChange);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, []);
+
+  const L = i18n[language] || i18n.en;
+
+  const toggleTooltip = () => {
+    setShowTooltip((prev) => !prev);
+  };
+
   return (
-    <div className="container py-4">
+    <div className="container py-4 relative">
       <Sidebar />
-      <h2 className="mb-4">📄 Bank Statement</h2>
-      <BankPanel title="KBank Progress" bankType="kbank" />
-      <BankPanel title="BBL Bank Progress" bankType="bbl" />
-      <BankPanel title="UOB Bank Progress" bankType="uob" />
-      <BankPanel title="Krungsri Bank Progress" bankType="krungsri" />
+      <h2 className="mb-4 cursor-pointer text-2xl font-bold inline-flex items-center">
+         📄{L.pageTitle}
+        <span
+          className="ml-4 text-blue-500 underline cursor-pointer text-base"
+          style={{ marginLeft: '1rem', textDecoration: 'underline', color: '#3b82f6', fontSize: '1.5rem' }}
+          onClick={toggleTooltip}
+        >
+          {L.tutorial}
+        </span>
+      </h2>
+      
+      {showTooltip && <TutorialOCR onClose={() => setShowTooltip(false)} />}
+      <BankPanel title={L.titleKBank} bankType="kbank" language={language} />
+      <BankPanel title={L.titleBBL} bankType="bbl" language={language} />
+      <BankPanel title={L.titleUOB} bankType="uob" language={language} />
+      <BankPanel title={L.titleKrungsri} bankType="krungsri" language={language} />
     </div>
   );
 }
