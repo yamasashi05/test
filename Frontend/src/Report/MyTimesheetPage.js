@@ -1717,10 +1717,12 @@ export default function MyTimesheetPage() {
         <div className="col-lg-7">
           <div className="card h-100 shadow-sm border-0">
             <div
-              className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 summary-card-header-green "
+              className="fw-semibold d-flex flex-wrap gap-2 justify-content-between align-items-center summary-card-header-green "
               style={{
-                background: "white", 
+                background: "#19875422", 
                 border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
+                padding: "8px 12px",
+                borderRadius: "6px",
               }}
             >
               <div
@@ -1952,8 +1954,7 @@ export default function MyTimesheetPage() {
                 </button>
               </div>
             </div>
-            <div style={{borderTop: "1px solid #e5e7eb", /* gray-200 */paddingTop: "1rem"}}></div>
-            <div className="card-body" style={{marginTop: "-28px"}}>
+            <div className="card-body" style={{marginTop: "0px"}}>
               {mode === "timer" && (
                 <>
                   {startPanelOpen && (
@@ -2190,27 +2191,28 @@ export default function MyTimesheetPage() {
         <div className="col-lg-5">
           <div className="card h-100 shadow-sm border-0">
             <div
-              className="card-header summary-card-header"
+              className="summary-card-header fw-semibold d-flex flex-wrap gap-2 justify-content-between align-items-center"
               style={{
-                background: "white", 
+                background: "#0d6efd22", 
                 borderLeft: "6px solid #0d6efd", border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
+                padding: "10px 12px",
+                borderRadius: "6px",
               }}
             >
-              <strong className="summary-title" style={{ fontSize: 22 }} >📜 Summary</strong>
+              <strong className="summary-title" style={{ fontSize: "1.2rem"}} >📜 Summary</strong>
             </div>
             <div className="card-body " style={{marginTop: "-10px"}}>
-              <div style={{borderTop: "1px solid #e5e7eb", /* gray-200 */paddingTop: "1rem"}}></div>
               <div className="d-flex flex-column h-100 justify-content-between" >
                 <div>
                   <div className="d-flex align-items-end justify-content-between">
                     <div>
-                      <div className="text-muted small" style={{marginBottom: "4px"}}>{STR[lang].totalTodayLive}</div>
+                      <div className="text-muted small" style={{marginBottom: "10px", marginTop: "40px"}}>{STR[lang].totalTodayLive}</div>
                       <div style={{ fontSize: "1.6rem", fontWeight: 700 }}>
                         {fmt(sumMinutes, lang)}
                       </div>
                     </div>
                     <div className="text-end">
-                      <div className="text-muted small" style={{marginBottom: "4px"}}>{STR[lang].runningSection}</div>
+                      <div className="text-muted small" style={{marginBottom: "10px", marginTop: "40px"}}>{STR[lang].runningSection}</div>
                       <div style={{ fontSize: "1.25rem", fontWeight: 600 }}>
                         {runningList.length}
                       </div>
@@ -2232,7 +2234,7 @@ export default function MyTimesheetPage() {
                   </div>
                 </div>
                 <div className="mt-3">
-                  <div className="d-flex gap-3 flex-wrap" style={{width: "200%", marginLeft: "-3%", marginBottom: "10%"}}>
+                  <div className="d-flex gap-3 flex-wrap" style={{width: "200%", marginLeft: "-3%", marginBottom: "0%"}}>
                     <StatChip label={STR[lang].netTime} value={fmt(netMinutes, lang)} />
                     <StatChip
                       label={STR[lang].totalClosed}
@@ -2252,13 +2254,15 @@ export default function MyTimesheetPage() {
      <div className="mb-4">
           <div className="card h-100 shadow-sm border-0">
             <div
-              className=" summary-card-header-purple d-flex align-items-center justify-content-between"
+              className=" summary-card-header-purple fw-semibold d-flex flex-wrap gap-2 justify-content-between align-items-center"
               style={{
-                background: "white", 
+                background: "#6610f222", 
                 borderLeft: "6px solid #6610f2", border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
+                padding: "10px 12px",
+                borderRadius: "6px",
               }}
             >
-          <strong className="summary-title" style={{ fontSize: 22 }}>📌 {STR[lang].assignments}</strong>
+          <strong className="summary-title" style={{ fontSize: "1.2rem" }}>📌 {STR[lang].assignments}</strong>
           <button
             className="btn btn-sm btn-outline-secondary"
             onClick={loadMyAssignments}
@@ -2367,18 +2371,49 @@ export default function MyTimesheetPage() {
       <div className="mb-4">
           <div className="card h-100 shadow-sm border-0">
             <div
-              className=" summary-card-header-yellow d-flex align-items-center justify-content-between"
+              className=" summary-card-header-yellow fw-semibold d-flex flex-wrap gap-2 justify-content-between align-items-center"
               style={{
-                background: "white", 
+                background:"#ffc10722", 
                 borderLeft: "6px solid #6610f2", border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
+                padding: "10px 12px",
+                borderRadius: "6px",
               }}
             >
           <div className="d-flex align-items-center gap-2">
-            <strong className="summary-title" style={{ fontSize: 22 }}>🧐 {STR[lang].reviewQueueTitle}</strong>
+            <strong className="summary-title" style={{ fontSize: "1.2rem" }}>🧐 {STR[lang].reviewQueueTitle}</strong>
             <span className="badge text-bg-dark">{reviewQueue.length}</span>
           </div>
           
+        <div className="d-flex align-items-center gap-2">
+            <label className="form-label m-0 small" style={{minWidth: "80px"}}>{STR[lang].reviewFilter}</label>
+            <select
+              className="form-select form-select-sm"
+              style={{ minWidth: 180 }}
+              value={reviewCat}
+              onChange={(e) => setReviewCat(e.target.value)}
+            >
+              <option  value="">{STR[lang].reviewAll}  </option>
+              {[...new Set(reviewQueue.map((x) => x.category_code || "-"))].map((code) => (
+                <option key={code} value={code} >
+                  {(
+                    categories.find((c) => c.code === code)?.name_th ||
+                    categories.find((c) => c.code === code)?.name_en ||
+                    code
+                  ) || code}
+                </option>
+              ))}
+            </select>
+            <button
+              className="btn btn-sm btn-outline-secondary"
+              onClick={loadReviewQueue}
+              disabled={reviewLoading}
+              title={STR[lang].refresh}
+            >
+              {reviewLoading ? "…" : "↻"}
+            </button>
+          </div>
         </div>
+        
 
         {/* Category summary chips */}
         <div className="px-3 pt-3">
