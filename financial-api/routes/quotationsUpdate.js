@@ -117,7 +117,7 @@ async function insertQuotationWithRetry(connection, data, maxRetries = 5) {
           data.sales_channel || '', data.sales_person || '',
           data.notes || '', data.discount || 0, data.subtotal || 0, data.vat_percent, data.vat || 0, data.total || 0,
           data.wht_mode || 'none', data.withholding_percent || 0, data.withholding_amount || 0,
-          data.quotation_status || 'draft', data.invoice_status || '', data.created_by || null
+          data.quotation_status || 'draft', data.invoice_status || null, data.created_by || null
         ]
       );
       return { quotation_id: result.insertId, quotation_no };
@@ -245,28 +245,37 @@ router.post('/', authenticateToken, async (req, res) => {
     withholding_amount, withholding_percent, vat_percent, wht_mode
   } = summarizeItems(items);
 
-  const connection = await db.promise().getConnection();
-  const created_by = req.user.id;
+    const connection = await db.promise().getConnection();
+    const created_by = req.user.id;
+
+    // Optional statuses from client; normalize and restrict for creation
+    const rawQ = String((req.body.quotation_status || '')).trim().toLowerCase();
+    const rawI = String((req.body.invoice_status || '')).trim().toLowerCase();
+    const allowQOnCreate = ['draft', 'sent']; // approved/cancelled handled by status endpoints
+    const quotation_status = allowQOnCreate.includes(rawQ) ? rawQ : 'draft';
+    const invoice_status = ['issued', 'cancelled'].includes(rawI) ? rawI : null; // usually null on create
 
   try {
     await connection.beginTransaction();
 
     // INSERT quotations
-    const { quotation_id, quotation_no } = await insertQuotationWithRetry(connection, {
-      company_id, team_id, quotation_date, expire_date,
-      customer_name, customer_tax_id, customer_address,
-      contact_name, contact_phone, project_name,
-      sales_channel, sales_person, notes,
-      subtotal,
-      discount: totalDiscount,
-      vat_percent,
-      vat,
-      total,
-      withholding_percent,
-      withholding_amount,
-      wht_mode,
-      created_by
-    });
+      const { quotation_id, quotation_no } = await insertQuotationWithRetry(connection, {
+        company_id, team_id, quotation_date, expire_date,
+        customer_name, customer_tax_id, customer_address,
+        contact_name, contact_phone, project_name,
+        sales_channel, sales_person, notes,
+        subtotal,
+        discount: totalDiscount,
+        vat_percent,
+        vat,
+        total,
+        withholding_percent,
+        withholding_amount,
+        wht_mode,
+        quotation_status,
+        invoice_status,
+        created_by
+      });
 
     // INSERT quotation_items (ฐานหลังส่วนลด)
     for (const item of items) {
