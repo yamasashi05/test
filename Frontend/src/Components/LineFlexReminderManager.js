@@ -403,6 +403,16 @@ export default function LineFlexReminderManager() {
     setCustomDay("");
   };
 
+  /* ---------- Small helpers for Mobile Card View ---------- */
+  const dMinusBadgeClass = (dMinus) => (
+    dMinus <= 0 ? "badge bg-danger" :
+    dMinus <= 3 ? "badge bg-warning text-dark" : "badge bg-info text-dark"
+  );
+  const cardAccent = (dMinus) => ({
+    borderLeft: `6px solid ${headerColorByDM(dMinus)}`,
+    borderRadius: 8
+  });
+
   return (
     <div className="container-xxl">
       {/* ===== Top actions ===== */}
@@ -441,8 +451,8 @@ export default function LineFlexReminderManager() {
               </div>
               <form onSubmit={onSubmit} className="needs-validation" noValidate>
                 <div className="mb-2">
-                  <label className="form-label">ชื่อเรื่องงาน<span className="text-danger">*</span></label>
-                  <input className="form-control" value={title} onChange={e => setTitle(e.target.value)} maxLength={200} placeholder="เช่น ส่งเอกสารงบฯ ลูกค้า A รอบ ส.ค." required />
+                    <label className="form-label">ชื่อเรื่องงาน<span className="text-danger">*</span></label>
+                    <input className="form-control" value={title} onChange={e => setTitle(e.target.value)} maxLength={200} placeholder="เช่น ส่งเอกสารงบฯ ลูกค้า A รอบ ส.ค." required />
                 </div>
 
                 <div className="mb-2">
@@ -594,10 +604,11 @@ export default function LineFlexReminderManager() {
         </div>
       </div>
 
-      {/* ===== Tasks Table ===== */}
+      {/* ===== Tasks: Desktop Table + Mobile Cards ===== */}
       <div className="card mt-3 border-0 shadow-sm">
         <div className="card-body">
-          <div className="table-responsive">
+          {/* Desktop Table (md up) */}
+          <div className="d-none d-md-block table-responsive">
             <table className="table align-middle">
               <thead>
                 <tr>
@@ -615,6 +626,8 @@ export default function LineFlexReminderManager() {
                 )}
                 {tasks.map(t => {
                   const dMinus = diffDays(toISODate(t.due_date), today());
+                  const remindList = Array.isArray(t.remind_days) ? t.remind_days : (t.remind_days_json || []);
+                  const targetList = Array.isArray(t.target_peer_ids) ? t.target_peer_ids : (t.target_peer_ids_json || []);
                   return (
                     <tr key={t.id}>
                       <td style={{ minWidth: 240 }}>
@@ -638,13 +651,13 @@ export default function LineFlexReminderManager() {
                         ) : <span className="text-muted">-</span>}
                       </td>
                       <td className="text-nowrap">
-                        {(Array.isArray(t.remind_days) ? t.remind_days : (t.remind_days_json || []))?.map((d, i) => (
+                        {remindList?.map((d, i) => (
                           <span key={i} className="badge text-bg-light border me-1">D-{d}</span>
                         ))}
                       </td>
                       <td style={{ minWidth: 220 }}>
                         <div className="small">
-                          {(Array.isArray(t.target_peer_ids) ? t.target_peer_ids : (t.target_peer_ids_json || []))?.map((id, i) => (
+                          {targetList?.map((id, i) => (
                             <span key={i} className="badge text-bg-primary-subtle border text-dark me-1">
                               {labelForDest(destinations.find(d => d.id === id)) || id}
                             </span>
@@ -653,16 +666,16 @@ export default function LineFlexReminderManager() {
                       </td>
                       <td className="text-end">
                         <div className="btn-group btn-group-sm">
-                          <button className="btn btn-outline-success" title="งานเสร็จแล้ว" onClick={() => onDone(t)} disabled={t.status === "done"}>
+                          <button className="btn btn-outline-success" title="งานเสร็จแล้ว" onClick={() => onDone(t)} disabled={t.status === "done"} aria-label="งานเสร็จแล้ว">
                             <i className="bi bi-check2-circle" />
                           </button>
-                          <button className="btn btn-outline-secondary" title="เลื่อน 1 วัน" onClick={() => onSnooze(t, 1)}>
+                          <button className="btn btn-outline-secondary" title="เลื่อน 1 วัน" onClick={() => onSnooze(t, 1)} aria-label="เลื่อน 1 วัน">
                             <i className="bi bi-alarm" />
                           </button>
-                          <button className="btn btn-outline-secondary" title={t.mute ? "ยกเลิก Mute" : "Mute งานนี้"} onClick={() => onMute(t, !t.mute)}>
+                          <button className="btn btn-outline-secondary" title={t.mute ? "ยกเลิก Mute" : "Mute งานนี้"} onClick={() => onMute(t, !t.mute)} aria-label="Mute/Unmute">
                             <i className={t.mute ? "bi bi-bell" : "bi bi-bell-slash"} />
                           </button>
-                          <button className="btn btn-outline-primary" title="แก้ไข" onClick={() => onEdit(t)}>
+                          <button className="btn btn-outline-primary" title="แก้ไข" onClick={() => onEdit(t)} aria-label="แก้ไข">
                             <i className="bi bi-pencil-square" />
                           </button>
                           <button className="btn btn-outline-dark" title="Preview Flex (D-3)" onClick={() => {
@@ -672,10 +685,10 @@ export default function LineFlexReminderManager() {
                               html: `<pre style="text-align:left;max-height:320px;overflow:auto">${escapeHtml(JSON.stringify(flex, null, 2))}</pre>`,
                               width: 700
                             });
-                          }}>
+                          }} aria-label="Preview Flex">
                             <i className="bi bi-ui-checks-grid" />
                           </button>
-                          <button className="btn btn-outline-warning" title="ส่งทดสอบ" onClick={() => onTestPush(t)}>
+                          <button className="btn btn-outline-warning" title="ส่งทดสอบ" onClick={() => onTestPush(t)} aria-label="ส่งทดสอบ">
                             <i className="bi bi-send-check" />
                           </button>
                         </div>
@@ -690,6 +703,126 @@ export default function LineFlexReminderManager() {
                 )}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile Cards (xs - sm) */}
+          <div className="d-block d-md-none">
+            {loading && (
+              <div className="text-center py-4">
+                <span className="spinner-border" role="status" aria-hidden="true"></span>
+              </div>
+            )}
+            {!loading && tasks.length === 0 && (
+              <div className="text-center text-muted py-4">— ไม่มีรายการ —</div>
+            )}
+
+            {!loading && tasks.map((t) => {
+              const dMinus = diffDays(toISODate(t.due_date), today());
+              const remindList = Array.isArray(t.remind_days) ? t.remind_days : (t.remind_days_json || []);
+              const targetList = Array.isArray(t.target_peer_ids) ? t.target_peer_ids : (t.target_peer_ids_json || []);
+              return (
+                <div key={t.id} className="card mb-2 shadow-sm" style={cardAccent(dMinus ?? 999)}>
+                  <div className="card-body">
+                    <div className="d-flex justify-content-between align-items-start">
+                      <h6 className="fw-bold mb-1 me-2" style={{ lineHeight: 1.3 }}>{t.title}</h6>
+                      {dMinus !== null ? (
+                        <span className={`${dMinusBadgeClass(dMinus)} ms-2`}>D-{dMinus}</span>
+                      ) : <span className="badge bg-secondary ms-2">D-?</span>}
+                    </div>
+
+                    {t.details && <div className="small text-muted mb-2">{t.details}</div>}
+
+                    <div className="mb-2">
+                      <span className="badge bg-light text-dark me-1">📅 {fmtThaiShort(toISODate(t.due_date))}</span>
+                      {t.status === "done" && <span className="badge bg-success ms-1">เสร็จสิ้น</span>}
+                      {t.mute && <span className="badge bg-secondary ms-1">Muted</span>}
+                      {t.snooze_until && (
+                        <span className="badge bg-warning text-dark ms-1">
+                          Snooze ถึง {new Date(t.snooze_until).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })}
+                        </span>
+                      )}
+                    </div>
+
+                    {remindList?.length > 0 && (
+                      <div className="mb-2">
+                        {remindList.map((d, i) => (
+                          <span key={i} className="badge bg-secondary me-1">D-{d}</span>
+                        ))}
+                      </div>
+                    )}
+
+                    {targetList?.length > 0 && (
+                      <div className="mb-2">
+                        {targetList.map((id, i) => (
+                          <span key={i} className="badge bg-primary-subtle text-dark border me-1">
+                            {labelForDest(destinations.find(d => d.id === id)) || id}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="btn-group btn-group-sm w-100">
+                      <button
+                        className="btn btn-outline-success"
+                        onClick={() => onDone(t)}
+                        disabled={t.status === "done"}
+                        aria-label="งานเสร็จแล้ว"
+                        title="งานเสร็จแล้ว"
+                      >
+                        ✓
+                      </button>
+                      <button
+                        className="btn btn-outline-secondary"
+                        onClick={() => onSnooze(t, 1)}
+                        aria-label="เลื่อน 1 วัน"
+                        title="เลื่อน 1 วัน"
+                      >
+                        ⏰
+                      </button>
+                      <button
+                        className="btn btn-outline-secondary"
+                        onClick={() => onMute(t, !t.mute)}
+                        aria-label="Mute/Unmute"
+                        title={t.mute ? "ยกเลิก Mute" : "Mute งานนี้"}
+                      >
+                        {t.mute ? "🔔" : "🔕"}
+                      </button>
+                      <button
+                        className="btn btn-outline-primary"
+                        onClick={() => onEdit(t)}
+                        aria-label="แก้ไข"
+                        title="แก้ไข"
+                      >
+                        ✎
+                      </button>
+                      <button
+                        className="btn btn-outline-dark"
+                        onClick={() => {
+                          const flex = buildReminderFlex(t, 3);
+                          MySwal.fire({
+                            title: "Preview Flex",
+                            html: `<pre style="text-align:left;max-height:320px;overflow:auto">${escapeHtml(JSON.stringify(flex, null, 2))}</pre>`,
+                            width: 700
+                          });
+                        }}
+                        aria-label="Preview Flex"
+                        title="Preview Flex (D-3)"
+                      >
+                        🧩
+                      </button>
+                      <button
+                        className="btn btn-outline-warning"
+                        onClick={() => onTestPush(t)}
+                        aria-label="ส่งทดสอบ"
+                        title="ส่งทดสอบ"
+                      >
+                        🚀
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
