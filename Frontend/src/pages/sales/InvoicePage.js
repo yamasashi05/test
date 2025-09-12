@@ -49,6 +49,8 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
   const [company, setCompany] = useState({});
   const [mode, setMode] = useState("iv-create"); // Correctly manage mode state
   const [tabFilter, setTabFilter] = useState("all");
+  // Local linkage map to show re-issue relations even if backend doesn't persist them
+  const [reissueMap, setReissueMap] = useState({}); // { oldRef: newRef, newRef: oldRef }
 
   const [quotationNoCount, setQuotationNoCount] = useState({
     with: 0,
@@ -157,6 +159,101 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleApproveInvoice = async (id) => {
+    try {
+      // 1) Load full invoice to clone
+      const detail = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/invoices/${id}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      const inv = detail.data || {};
+
+      // 2) Prepare minimal payload for a new invoice in issued state
+      const items = Array.isArray(inv.items)
+        ? inv.items.map((it) => ({
+            product_code: it.product_code || '',
+            description: it.description || '',
+            quantity: Number(it.quantity || 0),
+            unit_price: Number(it.unit_price || 0),
+            remark: it.remark || '',
+            item_discount: Number(it.item_discount || 0),
+            item_wht_mode: it.item_wht_mode || 'none',
+            item_wht_value: Number(it.item_wht_value || 0),
+            item_vat_percent: Number(it.item_vat_percent || 0),
+          }))
+        : [];
+
+      if (!items.length) {
+        toast.error('Cannot approve: invoice has no items');
+        return;
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      const payload = {
+        company_id: Number(inv.company_id),
+        team_id: Number(inv.team_id),
+        invoice_date: inv.invoice_date || today,
+        due_date: inv.due_date || null,
+        payment_method: inv.payment_method || '',
+        customer_name: inv.customer_name,
+        customer_tax_id: inv.customer_tax_id || '',
+        customer_address: inv.customer_address || '',
+        contact_name: inv.contact_name || '',
+        contact_phone: inv.contact_phone || '',
+        project_name: inv.project_name || '',
+        sales_channel: inv.sales_channel || '',
+        sales_person: inv.sales_person || '',
+        notes: inv.notes || '',
+        items,
+        invoice_status: 'issued',
+      };
+
+      // 3) Create new invoice
+      const createRes = await axios.post(
+        `${process.env.REACT_APP_API_URL}/api/invoices`,
+        payload,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      const newRef = createRes?.data?.invoice_ref;
+      toast.success(
+        newRef
+          ? `Created Approved invoice: ${newRef}`
+          : 'Created new Approved invoice from cancelled'
+      );
+      // Keep a local relation so UI can show linkage even if API doesn't persist it
+      if (inv.invoice_ref && newRef) {
+        setReissueMap((prev) => ({ ...prev, [inv.invoice_ref]: newRef, [newRef]: inv.invoice_ref }));
+      }
+      await fetchQuotations();
+    } catch (err) {
+      const msg = err?.response?.data?.error || err?.message || 'Failed to approve invoice';
+      toast.error(msg);
+    }
+  };
+
+  const openInvoiceByRef = async (ref) => {
+    if (!ref) return;
+    try {
+      const match = quotations.find(
+        (q) => (q.invoice_ref || '').toLowerCase() === String(ref).toLowerCase()
+      );
+      if (!match?.id) {
+        toast.error('Invoice not found in current list');
+        return;
+      }
+      const res = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/invoices/${match.id}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setEditData(res.data);
+      setMode('iv-edit');
+      setShowSidebar(true);
+    } catch (err) {
+      toast.error('Failed to open invoice');
     }
   };
 
@@ -533,28 +630,33 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                       </td>
                       <td className="text-center">
                         <Dropdown>
-  <Dropdown.Toggle
-    size="sm"
-    variant={
-      getInvoiceStatus(inv) === 'issued'
-        ? 'success'
-        : getInvoiceStatus(inv) === 'cancelled'
-          ? 'secondary'
-          : 'warning'
-    }
-    id={`dropdown-${inv.id}`}
-  >
-    {getInvoiceStatus(inv) === 'cancelled' ? '🚫 Cancelled' : '✅ Approved'}
-  </Dropdown.Toggle>
+                        <Dropdown.Toggle
+                          size="sm"
+                          variant={
+                            getInvoiceStatus(inv) === 'issued'
+                              ? 'success'
+                              : getInvoiceStatus(inv) === 'cancelled'
+                                ? 'secondary'
+                                : 'warning'
+                          }
+                          id={`dropdown-${inv.id}`}
+                        >
+                          {getInvoiceStatus(inv) === 'cancelled' ? '🚫 Cancelled' :'✅ Approved'}
+                        </Dropdown.Toggle>
 
-  <Dropdown.Menu>
-    {getInvoiceStatus(inv) !== 'cancelled' && (
-      <Dropdown.Item className="text-danger" onClick={() => handleToggleStatus(inv.id, 'cancelled')}>
-        🚫 ยกเลิกใบแจ้งหนี้
-      </Dropdown.Item>
-    )}
-  </Dropdown.Menu>
-</Dropdown>
+                        <Dropdown.Menu>
+                          {getInvoiceStatus(inv) !== 'cancelled' && (
+                            <Dropdown.Item className="text-danger" onClick={() => handleToggleStatus(inv.id, 'cancelled')}>
+                              🚫 ยกเลิกใบแจ้งหนี้
+                            </Dropdown.Item>
+                          )}
+                          {getInvoiceStatus(inv) === 'cancelled' && (
+                            <Dropdown.Item className="text-success" onClick={() => handleApproveInvoice(inv.id, 'approved')}>
+                              ✅ Approved
+                            </Dropdown.Item>
+                          )}
+                        </Dropdown.Menu>
+                      </Dropdown>
 
                       </td>
                       <td className="text-primary text-decoration-underline" style={{ cursor: "pointer" }}
@@ -573,6 +675,30 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                           }
                         }}>
                         {inv.invoice_ref}
+                        {getInvoiceStatus(inv) === 'cancelled' && ((inv.new_invoice_ref || inv.reissued_invoice_ref || reissueMap[inv.invoice_ref])) && (
+                          <div
+                            className="text-muted small text-decoration-underline"
+                            style={{ cursor: 'pointer' }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openInvoiceByRef(inv.new_invoice_ref || inv.reissued_invoice_ref || reissueMap[inv.invoice_ref]);
+                            }}
+                          >
+                            Approved as: <b>{inv.new_invoice_ref || inv.reissued_invoice_ref || reissueMap[inv.invoice_ref]}</b>
+                          </div>
+                        )}
+                        {getInvoiceStatus(inv) === 'issued' && ((inv.prev_invoice_ref || inv.previous_invoice_ref || reissueMap[inv.invoice_ref])) && (
+                          <div
+                            className="text-muted small text-decoration-underline"
+                            style={{ cursor: 'pointer' }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openInvoiceByRef(inv.prev_invoice_ref || inv.previous_invoice_ref || reissueMap[inv.invoice_ref]);
+                            }}
+                          >
+                            Reissued from: <b>{inv.prev_invoice_ref || inv.previous_invoice_ref || reissueMap[inv.invoice_ref]}</b>
+                          </div>
+                        )}
                       </td>
                       <td className="text-center">
                         {inv.invoice_date
