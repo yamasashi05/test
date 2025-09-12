@@ -973,7 +973,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
             </Field>
           </div>
           <div className="col-md-2">
-            <Field label="ผู้รับงาน">
+            <Field label="ผู้รีวิว">
               <Select
                 options={userOptions}
                 value={assigneeOpt}
