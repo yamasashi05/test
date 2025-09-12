@@ -345,6 +345,65 @@ router.delete('/:id', authenticateToken, ensureQuotationAccess, async (req, res)
     }
 
     await connection.beginTransaction();
+
+        // Load original quotation
+        const [[q]] = await connection.query('SELECT * FROM quotations WHERE id = ?', [quotationId]);
+        if (!q) {
+          await connection.rollback();
+          return res.status(404).json({ error: 'not found' });
+        }
+    
+        // Insert into cancelled_quotations
+        const cancelled_reason = (req.body && req.body.reason) ? String(req.body.reason).slice(0, 255) : null;
+        const cancelled_by = req.user && req.user.id ? req.user.id : null;
+    
+        const [insArch] = await connection.query(
+          `INSERT INTO cancelled_quotations (
+             orig_quotation_id, company_id, team_id,
+             quotation_no, quotation_date, expire_date,
+             customer_name, customer_tax_id, customer_address,
+             contact_name, contact_phone, project_name,
+             sales_channel, sales_person,
+             notes, subtotal, discount, vat_percent, vat, total,
+             wht_mode, withholding_percent, withholding_amount,
+             quotation_status, invoice_status, is_invoice, invoice_ref,
+             created_by, approveIVBy, original_created_at, original_updated_at,
+             cancelled_by, cancelled_reason
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            q.id, q.company_id, q.team_id,
+            q.quotation_no, q.quotation_date, q.expire_date,
+            q.customer_name, q.customer_tax_id || '', q.customer_address || '',
+            q.contact_name || '', q.contact_phone || '', q.project_name || '',
+            q.sales_channel || '', q.sales_person || '',
+            q.notes || '', q.subtotal || 0, q.discount || 0, q.vat_percent, q.vat || 0, q.total || 0,
+            q.wht_mode || 'none', q.withholding_percent || 0, q.withholding_amount || 0,
+            'cancelled', q.invoice_status || null, q.is_invoice || 0, q.invoice_ref || null,
+            q.created_by || null, q.approveIVBy || null, q.created_at || null, q.updated_at || null,
+            cancelled_by, cancelled_reason
+          ]
+        );
+    
+        const cancelled_quotation_id = insArch.insertId;
+    
+        // Copy items
+        const [items] = await connection.query('SELECT * FROM quotation_items WHERE quotation_id = ?', [quotationId]);
+        for (const it of items) {
+          await connection.query(
+            `INSERT INTO cancelled_quotation_items (
+               cancelled_quotation_id, product_code, description, quantity, unit_price, remark,
+               item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              cancelled_quotation_id, it.product_code || '', it.description || '',
+              it.quantity || 0, it.unit_price || 0, it.remark || '',
+              it.item_discount || 0, it.item_wht_mode || 'none', it.item_wht_value || 0,
+              it.item_vat_percent || 0, it.item_vat_amount || 0
+            ]
+          );
+        }
+    
+        // Update live quotation status
     await connection.query(
       `UPDATE quotations SET quotation_status = 'cancelled', updated_at = NOW() WHERE id = ?`,
       [quotationId]
@@ -639,13 +698,68 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
       next.approveIVBy = req.user.id;
     } else if (status === 'sent') {
       next.quotation_status = 'sent';
-    } else if (status === 'cancelled') {
-      // Cannot cancel approved quotation while invoice active
-      if (Number(row.is_invoice) === 1 && row.invoice_status !== 'cancelled') {
-        return res.status(400).json({ error: 'ยกเลิกไม่ได้: กรุณายกเลิกใบแจ้งหนี้ก่อน' });
+  } else if (status === 'cancelled') {
+    // Cannot cancel approved quotation while invoice active
+    if (Number(row.is_invoice) === 1 && row.invoice_status !== 'cancelled') {
+      return res.status(400).json({ error: 'ยกเลิกไม่ได้: กรุณายกเลิกใบแจ้งหนี้ก่อน' });
+    }
+    next.quotation_status = 'cancelled';
+
+    // Archive snapshot of this quotation before status change
+    try {
+      const connection = await db.promise().getConnection();
+      try {
+        await connection.beginTransaction();
+        const [[qrow]] = await connection.query('SELECT * FROM quotations WHERE id = ?', [id]);
+        if (qrow) {
+          const [archQ] = await connection.query(
+            `INSERT INTO cancelled_quotations (
+              orig_quotation_id, company_id, team_id, quotation_no, quotation_date, expire_date,
+              customer_name, customer_tax_id, customer_address, contact_name, contact_phone,
+              project_name, sales_channel, sales_person, notes,
+              subtotal, discount, vat_percent, vat, total,
+              wht_mode, withholding_percent, withholding_amount,
+              quotation_status, invoice_status, is_invoice, invoice_ref,
+              created_by, approveIVBy, original_created_at, original_updated_at,
+              cancelled_by, cancelled_reason
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              qrow.id, qrow.company_id, qrow.team_id, qrow.quotation_no, qrow.quotation_date, qrow.expire_date,
+              qrow.customer_name, qrow.customer_tax_id || '', qrow.customer_address || '', qrow.contact_name || '', qrow.contact_phone || '',
+              qrow.project_name || '', qrow.sales_channel || '', qrow.sales_person || '', qrow.notes || '',
+              qrow.subtotal || 0, qrow.discount || 0, qrow.vat_percent, qrow.vat || 0, qrow.total || 0,
+              qrow.wht_mode || 'none', qrow.withholding_percent || 0, qrow.withholding_amount || 0,
+              qrow.quotation_status || 'draft', qrow.invoice_status || null, qrow.is_invoice || 0, qrow.invoice_ref || null,
+              qrow.created_by || null, qrow.approveIVBy || null, qrow.created_at || null, qrow.updated_at || null,
+              req.user?.id || null, null
+            ]
+          );
+          const cancelledQuotationId = archQ.insertId;
+          const [items] = await connection.query('SELECT * FROM quotation_items WHERE quotation_id = ?', [id]);
+          for (const it of items) {
+            await connection.query(
+              `INSERT INTO cancelled_quotation_items (
+                cancelled_quotation_id, product_code, description, quantity, unit_price, remark,
+                item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              [
+                cancelledQuotationId, it.product_code || '', it.description || '', it.quantity || 0, it.unit_price || 0, it.remark || '',
+                it.item_discount || 0, it.item_wht_mode || 'none', it.item_wht_value || 0, it.item_vat_percent || 0, it.item_vat_amount || 0
+              ]
+            );
+          }
+        }
+        await connection.commit();
+      } catch (e) {
+        await connection.rollback();
+        console.error('Archive quotation on cancel failed:', e);
+      } finally {
+        connection.release();
       }
-      next.quotation_status = 'cancelled';
-    } else if (status === 'draft') {
+    } catch (e) {
+      console.error('Archive connection error:', e);
+    }
+  } else if (status === 'draft') {
       // Only back to draft if invoice not active
       if (Number(row.is_invoice) === 1 && row.invoice_status !== 'cancelled') {
         return res.status(400).json({ error: 'เปลี่ยนเป็นฉบับร่างไม่ได้: กรุณายกเลิกใบแจ้งหนี้ก่อน' });
