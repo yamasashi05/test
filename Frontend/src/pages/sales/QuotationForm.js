@@ -5,6 +5,7 @@ import {
 } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import axios from 'axios';
+import socket from '../../socket';
 import dayjs from 'dayjs';
 import ItemListModal from './ItemListModal'; // ต้องมีไฟล์นี้หรือแทนที่ตามโครงสร้างโปรเจกต์ของคุณ
 import Select from 'react-select';
@@ -140,6 +141,40 @@ export default function QuotationForm({
     if (field === 'wht') return wht.toFixed(2);
     if (field === 'total') return total.toFixed(2);
     return '';
+  };
+
+  // CANCEL quotation by setting status to 'cancelled'
+  const handleCancel = async () => {
+    if (!quotation?.id) return;
+    const result = await Swal.fire({
+      title: 'ยกเลิกใบเสนอราคา?',
+      text: 'ยืนยันเพื่อเปลี่ยนสถานะเป็น "cancelled"',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันยกเลิก',
+      cancelButtonText: 'ยกเลิก'
+    });
+    if (!result.isConfirmed) return;
+
+    setDeleting(true);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await axios.put(
+        `${process.env.REACT_APP_API_URL}/api/quotations/${quotation.id}/status`,
+        { status: 'cancelled' },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      try { socket.emit('quotationStatusUpdated', { id: quotation.id, newStatus: 'cancelled', invoice_ref: res?.data?.invoice_ref }); } catch (_) {}
+      Swal.fire('สำเร็จ', 'เปลี่ยนสถานะเป็น Cancelled แล้ว', 'success');
+      if (onClose) onClose();
+      // Ensure list reflects change even if server doesn't echo socket
+      setTimeout(() => { try { window.location(); } catch (_) {} }, 300);
+    } catch (err) {
+      const msg = err?.response?.data?.error || 'ไม่สามารถยกเลิกใบเสนอราคาได้';
+      Swal.fire('เกิดข้อผิดพลาด', msg, 'error');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   // Modal: แก้ไขรายการสินค้า
@@ -516,7 +551,7 @@ console.log('Payload:', payload);
         <div className="d-flex mt-3 justify-content-between">
           <div>
             {isEdit &&
-              <Button variant="danger" onClick={handleDelete} disabled={deleting}>
+              <Button variant="danger" onClick={handleCancel} disabled={deleting}>
                 {deleting ? <Spinner size="sm" /> : 'ยกเลิกใบเสนอราคา'}
               </Button>
             }
