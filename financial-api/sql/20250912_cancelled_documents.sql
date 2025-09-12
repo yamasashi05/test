@@ -115,4 +115,3 @@ CREATE TABLE IF NOT EXISTS cancelled_invoice_items (
   item_vat_amount DECIMAL(18,4) DEFAULT 0 NOT NULL,
   KEY idx_cii_cid (cancelled_invoice_id)
 );
-
