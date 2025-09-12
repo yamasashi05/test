@@ -463,6 +463,66 @@ router.delete('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) =
     }
 
     await connection.beginTransaction();
+
+    // Archive snapshot of invoice before cancellation
+    const [[inv]] = await connection.query(
+      'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+      [id]
+    );
+    if (!inv) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'ไม่พบใบแจ้งหนี้' });
+    }
+
+    // Insert archive header
+    const cancelled_reason = (req.body && req.body.reason) ? String(req.body.reason).slice(0, 255) : null;
+    const cancelled_by = req.user && req.user.id ? req.user.id : null;
+
+    const [insArch] = await connection.query(
+      `INSERT INTO cancelled_invoices (
+         orig_invoice_id, company_id, team_id,
+         invoice_ref, invoice_date, due_date, payment_method,
+         customer_name, customer_tax_id, customer_address,
+         contact_name, contact_phone, project_name,
+         sales_channel, sales_person,
+         notes, subtotal, discount, vat_percent, vat, total,
+         wht_mode, withholding_percent, withholding_amount,
+         quotation_status, invoice_status, is_invoice,
+         created_by, approveIVBy, original_created_at,
+         cancelled_by, cancelled_reason
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        inv.id, inv.company_id, inv.team_id,
+        inv.invoice_ref, inv.invoice_date, inv.due_date, inv.payment_method || '',
+        inv.customer_name, inv.customer_tax_id || '', inv.customer_address || '',
+        inv.contact_name || '', inv.contact_phone || '', inv.project_name || '',
+        inv.sales_channel || '', inv.sales_person || '',
+        inv.notes || '', inv.subtotal || 0, inv.discount || 0, inv.vat_percent, inv.vat || 0, inv.total || 0,
+        inv.wht_mode || 'none', inv.withholding_percent || 0, inv.withholding_amount || 0,
+        inv.quotation_status || 'approved', 'cancelled', 1,
+        inv.created_by || null, inv.approveIVBy || null, inv.created_at || null,
+        cancelled_by, cancelled_reason
+      ]
+    );
+
+    const cancelled_invoice_id = insArch.insertId;
+
+    // Copy items
+    const [items] = await connection.query('SELECT * FROM quotation_items WHERE quotation_id = ?', [id]);
+    for (const it of items) {
+      await connection.query(
+        `INSERT INTO cancelled_invoice_items (
+           cancelled_invoice_id, product_code, description, quantity, unit_price, remark,
+           item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          cancelled_invoice_id, it.product_code || '', it.description || '',
+          it.quantity || 0, it.unit_price || 0, it.remark || '',
+          it.item_discount || 0, it.item_wht_mode || 'none', it.item_wht_value || 0,
+          it.item_vat_percent || 0, it.item_vat_amount || 0
+        ]
+      );
+    }
     await connection.query('UPDATE quotations SET invoice_status = ? WHERE id = ? AND is_invoice = 1', ['cancelled', id]);
     await connection.commit();
     res.json({ success: true, message: '🚫 ยกเลิกใบแจ้งหนี้แล้ว' });
