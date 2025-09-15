@@ -162,7 +162,7 @@ export default function DashboardForMonth() {
         <div className="container mt-4">
             {/* <Calendar companies={companies} fetchCompanies={fetchCompanies} /> */}
             <Sidebar />
-            <h4 className="mb-3">📋 รายชื่อบริษัท</h4>
+            {/* <h4 className="mb-3">📋 รายชื่อบริษัท</h4>
 
             <Row className="mb-3 g-2">
                 <Col md={4}>
@@ -293,7 +293,7 @@ export default function DashboardForMonth() {
                         💾 บันทึก
                     </Button>
                 </Modal.Footer>
-            </Modal>
+            </Modal> */}
 
             <TaxMonthly />
 
