@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import OurServicesSection from "./Home-page/OurServicesSection";
 import logoImage from "../image/favicon.jpg";
 import "../components/css/Home-page.css";
-import about from "../image/front.jpg";
+import about from "../image/favicon1.png";
 import Main from "./Home-page/LandingPage";
 import Certificate from "./Home-page/Certificate";
 import Contact from "./Home-page/Contact";
@@ -282,7 +282,7 @@ function HomePage() {
             viewport={{ once: true }}
           >
             {/* Image Column */}
-            <div className="col-lg-5 mb-4 mb-lg-0">
+            <div className="col-lg-4 mb-4 mb-lg-0">
               <motion.div
 
                 className="position-relative h-100"
@@ -290,13 +290,12 @@ function HomePage() {
                 <img
                   src={about}
                   alt="เกี่ยวกับบริษัท สำนักงานอรอนงค์ การบัญชีและสอบบัญชี"
-                  className="img-fluid rounded-4 shadow-lg"
                   style={{
                     width: "100%",
                     height: "100%",
-                    minHeight: "450px",
-                    objectFit: "cover",
-                    border: "3px solid rgba(59, 130, 246, 0.1)",
+                    objectFit: "contain",
+                    opacity: 0.2,
+                    
                   }}
                 />
                 <div
@@ -315,7 +314,7 @@ function HomePage() {
             </div>
             
             {/* Content Column */}
-            <div className="col-lg-7">
+            <div className="col-lg-8">
               <motion.div
                 initial={{ opacity: 0, x: 50 }}
                 whileInView={{ opacity: 1, x: 0 }}
