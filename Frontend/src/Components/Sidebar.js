@@ -421,7 +421,7 @@ export default function Sidebar() {
             onClick={(e) => {
               e.preventDefault();
               setSettingsNavOpen(false);
-              navigate("/");
+              window.location.assign("https://ornthai.com");
             }}
             onDragStart={(e) => {
               try {

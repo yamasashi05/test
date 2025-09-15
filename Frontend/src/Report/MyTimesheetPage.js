@@ -2316,7 +2316,7 @@ export default function MyTimesheetPage() {
                           <div className="fw-semibold">{a.company_name || "-"}</div>
                         </td>
                         <td data-label={STR[lang].todo}>
-                          {/* <div className="fw-semibold assignment-title">{a.title}</div> */}
+                          <div className="fw-semibold assignment-title">{a.title}</div>
                           <div className="small assignment-title">{linkify(a.description)}</div>
                         </td>
                         <td data-label={STR[lang].priority} style={{textAlign: "center"}}>
