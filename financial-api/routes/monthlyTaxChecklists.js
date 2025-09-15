@@ -19,7 +19,7 @@ router.get('/', authenticateToken, async (req, res) => {
              cl.id as checklist_id, cl.item_type, cl.amount, cl.prepared_by, cl.prepared_date, 
              cl.reviewed_by, cl.reviewed_date, cl.payment_type
       FROM monthly_tax_headers h
-      JOIN companies c ON c.id = h.company_id
+      JOIN financialsubmission2024 c ON c.id = h.company_id
       LEFT JOIN monthly_tax_checklists cl ON cl.header_id = h.id
       WHERE h.year = ? AND h.month = ?
     `, [year, monthNum]);

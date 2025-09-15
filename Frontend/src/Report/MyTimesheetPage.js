@@ -324,9 +324,8 @@ const fmtLong = (mins, lang) => {
   const h = Math.floor((m % 1440) / 60);
   const mm = m % 60;
   if (d > 0)
-    return `${d}d ${h}:${String(mm).padStart(2, "0")} ${
-      lang === "th" ? "ชม." : "hrs"
-    }`;
+    return `${d}d ${h}:${String(mm).padStart(2, "0")} ${lang === "th" ? "ชม." : "hrs"
+      }`;
   return fmt(m, lang);
 };
 const genUid = () =>
@@ -369,8 +368,8 @@ function mergedMinutes(entries, isToday) {
       const eMs = e.end_time
         ? dayjs(e.end_time).valueOf()
         : isToday
-        ? dayjs().valueOf()
-        : s;
+          ? dayjs().valueOf()
+          : s;
       return { start: Math.min(s, eMs), end: Math.max(s, eMs) };
     })
     .filter((r) => r.end > r.start)
@@ -455,12 +454,12 @@ function ActionCell({
   const ckBadge = ckLoaded ? `(${ckDone}/${ckTotal})` : "";
   const ckTitle = ckLoaded
     ? `${t("เช็กลิสต์", "Checklist")} • ${t(
-        "ยังไม่ทำ",
-        "Pending"
-      )}: ${ckPending}, ${t("ทำแล้ว", "Done")}: ${ckDone}, ${t(
-        "ทั้งหมด",
-        "Total"
-      )}: ${ckTotal}`
+      "ยังไม่ทำ",
+      "Pending"
+    )}: ${ckPending}, ${t("ทำแล้ว", "Done")}: ${ckDone}, ${t(
+      "ทั้งหมด",
+      "Total"
+    )}: ${ckTotal}`
     : t("เช็กลิสต์", "Checklist");
 
   return (
@@ -714,7 +713,7 @@ export default function MyTimesheetPage() {
           try {
             const { data } = await api.get("/ts/summary/day", { params: { date } });
             sum = data || sum;
-          } catch {}
+          } catch { }
         }
         setSummary(sum);
       } catch (e) {
@@ -730,14 +729,14 @@ export default function MyTimesheetPage() {
     try {
       const { data } = await api.get("/assign/companies");
       setCompanies(Array.isArray(data) ? data : []);
-    } catch {}
+    } catch { }
   }, []);
   const loadCategories = useCallback(async () => {
     try {
       const { data } = await api.get("/assign/categories");
       const rows = Array.isArray(data) ? data : [];
       setCategories(rows);
-    } catch {}
+    } catch { }
   }, []);
 
   useEffect(() => {
@@ -935,7 +934,7 @@ export default function MyTimesheetPage() {
   const [startModalOpen, setStartModalOpen] = useState(false);
   const [startMode, setStartMode] = useState("timer"); // "timer" | "manual"
 
-    // ADD: submit from Quick Start Modal
+  // ADD: submit from Quick Start Modal
   const handleQuickSubmit = useCallback(async () => {
     // ใช้ค่าเดิมจาก state: todo, saOn, saCompany, saCategory, saPriority, saDue, manual
     const title = (todo || "").trim();
@@ -1231,7 +1230,7 @@ export default function MyTimesheetPage() {
         for (const e of runningList) await stopEntry(e);
         try {
           await api.patch(`/assign/assignments/${a.id}`, { status: "in_progress" });
-        } catch {}
+        } catch { }
         const desc = `${a.company_name ? `[${a.company_name}] ` : ""}${a.title}`.trim();
         await api.post("/ts/entries", {
           date: workDate,
@@ -1667,6 +1666,12 @@ export default function MyTimesheetPage() {
     }
   };
 
+const truncate = (str, n = 20) => {
+  if (!str) return "";
+  return str.length > n ? str.slice(0, n) + "…" : str;
+};
+
+
   return (
     <div className="container py-4 my-timesheet" style={{ maxWidth: 1100, marginTop: 80 }}>
       <Sidebar />
@@ -1719,7 +1724,7 @@ export default function MyTimesheetPage() {
             <div
               className="fw-semibold d-flex flex-wrap gap-2 justify-content-between align-items-center summary-card-header-green "
               style={{
-                background: "#19875422", 
+                background: "#19875422",
                 border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
                 padding: "8px 12px",
                 borderRadius: "6px",
@@ -1749,196 +1754,196 @@ export default function MyTimesheetPage() {
                 {/* Quick Start Modal */}
                 {startModalOpen && (
                   <PortalModal open={startModalOpen} onClose={() => setStartModalOpen(false)}>
-                      <div
-                        className="modal-header"
-                        style={{
-                          background:
-                            "white",
-                          
-                        }}
-                      >
-                        <h5 className="modal-title">▶︎ {STR[lang].quickStart}</h5>
-                        <button type="button" className="btn-close" onClick={() => setStartModalOpen(false)} />
+                    <div
+                      className="modal-header"
+                      style={{
+                        background:
+                          "white",
+
+                      }}
+                    >
+                      <h5 className="modal-title">▶︎ {STR[lang].quickStart}</h5>
+                      <button type="button" className="btn-close" onClick={() => setStartModalOpen(false)} />
+                    </div>
+                    <div className="small text-muted mt-2 " style={{ marginLeft: "1rem" }}>{STR[lang].oneRunningHint}</div>
+                    <div className="modal-body">
+                      {/* เลือกโหมด */}
+                      <div className="d-flex gap-2 mb-3">
+                        <div className="btn-group" role="group" aria-label="mode">
+                          <input
+                            type="radio"
+                            className="btn-check"
+                            id="qs-mode-timer"
+                            autoComplete="off"
+                            checked={startMode === "timer"}
+                            onChange={() => setStartMode("timer")}
+                          />
+                          <label className="btn btn-outline-primary" htmlFor="qs-mode-timer">
+                            {STR[lang].modeTimer}
+                          </label>
+
+                          <input
+                            type="radio"
+                            className="btn-check"
+                            id="qs-mode-manual"
+                            autoComplete="off"
+                            checked={startMode === "manual"}
+                            onChange={() => setStartMode("manual")}
+                          />
+                          <label className="btn btn-outline-primary" htmlFor="qs-mode-manual">
+                            {STR[lang].modeManual}
+                          </label>
+                        </div>
                       </div>
-                      <div className="small text-muted mt-2 " style={{marginLeft: "1rem"}}>{STR[lang].oneRunningHint}</div>
-                        <div className="modal-body">
-                          {/* เลือกโหมด */}
-                          <div className="d-flex gap-2 mb-3">
-                            <div className="btn-group" role="group" aria-label="mode">
-                              <input
-                                type="radio"
-                                className="btn-check"
-                                id="qs-mode-timer"
-                                autoComplete="off"
-                                checked={startMode === "timer"}
-                                onChange={() => setStartMode("timer")}
-                              />
-                              <label className="btn btn-outline-primary" htmlFor="qs-mode-timer">
-                                {STR[lang].modeTimer}
-                              </label>
 
-                              <input
-                                type="radio"
-                                className="btn-check"
-                                id="qs-mode-manual"
-                                autoComplete="off"
-                                checked={startMode === "manual"}
-                                onChange={() => setStartMode("manual")}
-                              />
-                              <label className="btn btn-outline-primary" htmlFor="qs-mode-manual">
-                                {STR[lang].modeManual}
-                              </label>
-                            </div>
-                          </div>
+                      {/* ฟอร์ม */}
+                      <div className="row g-2">
+                        <div className="col-12">
+                          <label className="form-label small">{STR[lang].todo}</label>
+                          <textarea
+                            className="form-control"
+                            rows={2}
+                            placeholder={STR[lang].saTitle}
+                            value={todo}
+                            onChange={(e) => setTodo(e.target.value)}
+                          />
+                        </div>
 
-                          {/* ฟอร์ม */}
-                          <div className="row g-2">
-                            <div className="col-12">
-                              <label className="form-label small">{STR[lang].todo}</label>
-                              <textarea
-                                className="form-control"
-                                rows={2}
-                                placeholder={STR[lang].saTitle}
-                                value={todo}
-                                onChange={(e) => setTodo(e.target.value)}
-                              />
-                            </div>
 
-                            
 
-                            {/* Assign to me */}
-                            <div className="col-12 d-flex align-items-center justify-content-between">
-                              <strong className="small">{STR[lang].startAssignTitle}</strong>
-                              <div className="form-check form-switch">
-                                <input
-                                  className="form-check-input"
-                                  type="checkbox"
-                                  id="qs-saOn"
-                                  checked={saOn}
-                                  onChange={(e) => setSaOn(e.target.checked)}
-                                />
-                                <label className="form-check-label small" htmlFor="qs-saOn">
-                                  {STR[lang].saOn}
-                                </label>
-                              </div>
-                            </div>
-
-                            <div className="col-12 col-sm-6 col-md-4">
-                              <label className="form-label small">{STR[lang].saCompany}</label>
-                              <select
-                                className="form-select"
-                                value={saCompany}
-                                onChange={(e) => setSaCompany(e.target.value)}
-                                disabled={!saOn}
-                              >
-                                <option value="">
-                                  {companies.length ? STR[lang].saPickCompany : STR[lang].saNoCompanies}
-                                </option>
-                                {companies.map((c) => (
-                                  <option key={c.company_id} value={c.company_id}>
-                                    {c.company_name}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-
-                            <div className="col-6 col-md-3">
-                              <label className="form-label small">{STR[lang].saCategory}</label>
-                              <select
-                                className="form-select"
-                                value={saCategory}
-                                onChange={(e) => setSaCategory(e.target.value)}
-                                disabled={!saOn}
-                              >
-                                <option value="">
-                                  {categories.length ? STR[lang].saPickCategory : STR[lang].saNoCategories}
-                                </option>
-                                {categories.map((c) => (
-                                  <option key={c.id} value={c.id}>
-                                    {c.code} — {c.name_th || c.name_en || c.code}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-
-                            <div className="col-6 col-md-2">
-                              <label className="form-label small">{STR[lang].saPriority}</label>
-                              <select
-                                className="form-select"
-                                value={saPriority}
-                                onChange={(e) => setSaPriority(e.target.value)}
-                                disabled={!saOn}
-                              >
-                                <option value="low">low</option>
-                                <option value="normal">normal</option>
-                                <option value="high">high</option>
-                                <option value="urgent">urgent</option>
-                              </select>
-                            </div>
-
-                            <div className="col-6 col-md-3 col-lg-3">
-                              <label className="form-label small">{STR[lang].saDue}</label>
-                              <input
-                                type="date"
-                                className="form-control"
-                                value={saDue}
-                                onChange={(e) => setSaDue(e.target.value)}
-                                disabled={!saOn}
-                              />
-                            </div>
-
-                            {/* เวลาเริ่ม/จบ แสดงเฉพาะโหมด manual */}
-                            {startMode === "manual" && (
-                              <>
-                                <div className="col-6 col-md-3">
-                                  <label className="form-label small">{STR[lang].startTime}</label>
-                                  <input
-                                    type="time"
-                                    className="form-control"
-                                    value={manual.startHHmm}
-                                    onChange={(e) =>
-                                      setManual((s) => ({ ...s, startHHmm: e.target.value }))
-                                    }
-                                  />
-                                </div>
-                                <div className="col-6 col-md-3">
-                                  <label className="form-label small">{lang === "th" ? "เวลาจบ" : "End time"}</label>
-                                  <div className="input-group">
-                                    <input
-                                      type="time"
-                                      className="form-control"
-                                      value={manual.endHHmm}
-                                      onChange={(e) =>
-                                        setManual((s) => ({ ...s, endHHmm: e.target.value }))
-                                      }
-                                    />
-                                    {workDate === today() && (
-                                      <button
-                                        type="button"
-                                        className="btn btn-outline-secondary"
-                                        onClick={() =>
-                                          setManual((s) => ({ ...s, endHHmm: dayjs().format("HH:mm") }))
-                                        }
-                                      >
-                                        {STR[lang].now}
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                              </>
-                            )}
+                        {/* Assign to me */}
+                        <div className="col-12 d-flex align-items-center justify-content-between">
+                          <strong className="small">{STR[lang].startAssignTitle}</strong>
+                          <div className="form-check form-switch">
+                            <input
+                              className="form-check-input"
+                              type="checkbox"
+                              id="qs-saOn"
+                              checked={saOn}
+                              onChange={(e) => setSaOn(e.target.checked)}
+                            />
+                            <label className="form-check-label small" htmlFor="qs-saOn">
+                              {STR[lang].saOn}
+                            </label>
                           </div>
                         </div>
 
-                        <div className="modal-footer">
-                        <button className="btn btn-success" onClick={handleQuickSubmit}>
-                          {startMode === "timer" ? `▶︎ ${STR[lang].start}` : STR[lang].add}
-                        </button>
-                        <button className="btn btn-secondary" onClick={() => setStartModalOpen(false)}>
-                          {STR[lang].cancel}
-                        </button>
+                        <div className="col-12 col-sm-6 col-md-4">
+                          <label className="form-label small">{STR[lang].saCompany}</label>
+                          <select
+                            className="form-select"
+                            value={saCompany}
+                            onChange={(e) => setSaCompany(e.target.value)}
+                            disabled={!saOn}
+                          >
+                            <option value="">
+                              {companies.length ? STR[lang].saPickCompany : STR[lang].saNoCompanies}
+                            </option>
+                            {companies.map((c) => (
+                              <option key={c.company_id} value={c.company_id}>
+                                {c.company_name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="col-6 col-md-3">
+                          <label className="form-label small">{STR[lang].saCategory}</label>
+                          <select
+                            className="form-select"
+                            value={saCategory}
+                            onChange={(e) => setSaCategory(e.target.value)}
+                            disabled={!saOn}
+                          >
+                            <option value="">
+                              {categories.length ? STR[lang].saPickCategory : STR[lang].saNoCategories}
+                            </option>
+                            {categories.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.code} — {c.name_th || c.name_en || c.code}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="col-6 col-md-2">
+                          <label className="form-label small">{STR[lang].saPriority}</label>
+                          <select
+                            className="form-select"
+                            value={saPriority}
+                            onChange={(e) => setSaPriority(e.target.value)}
+                            disabled={!saOn}
+                          >
+                            <option value="low">low</option>
+                            <option value="normal">normal</option>
+                            <option value="high">high</option>
+                            <option value="urgent">urgent</option>
+                          </select>
+                        </div>
+
+                        <div className="col-6 col-md-3 col-lg-3">
+                          <label className="form-label small">{STR[lang].saDue}</label>
+                          <input
+                            type="date"
+                            className="form-control"
+                            value={saDue}
+                            onChange={(e) => setSaDue(e.target.value)}
+                            disabled={!saOn}
+                          />
+                        </div>
+
+                        {/* เวลาเริ่ม/จบ แสดงเฉพาะโหมด manual */}
+                        {startMode === "manual" && (
+                          <>
+                            <div className="col-6 col-md-3">
+                              <label className="form-label small">{STR[lang].startTime}</label>
+                              <input
+                                type="time"
+                                className="form-control"
+                                value={manual.startHHmm}
+                                onChange={(e) =>
+                                  setManual((s) => ({ ...s, startHHmm: e.target.value }))
+                                }
+                              />
+                            </div>
+                            <div className="col-6 col-md-3">
+                              <label className="form-label small">{lang === "th" ? "เวลาจบ" : "End time"}</label>
+                              <div className="input-group">
+                                <input
+                                  type="time"
+                                  className="form-control"
+                                  value={manual.endHHmm}
+                                  onChange={(e) =>
+                                    setManual((s) => ({ ...s, endHHmm: e.target.value }))
+                                  }
+                                />
+                                {workDate === today() && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-outline-secondary"
+                                    onClick={() =>
+                                      setManual((s) => ({ ...s, endHHmm: dayjs().format("HH:mm") }))
+                                    }
+                                  >
+                                    {STR[lang].now}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </>
+                        )}
                       </div>
-                    </PortalModal>
+                    </div>
+
+                    <div className="modal-footer">
+                      <button className="btn btn-success" onClick={handleQuickSubmit}>
+                        {startMode === "timer" ? `▶︎ ${STR[lang].start}` : STR[lang].add}
+                      </button>
+                      <button className="btn btn-secondary" onClick={() => setStartModalOpen(false)}>
+                        {STR[lang].cancel}
+                      </button>
+                    </div>
+                  </PortalModal>
                 )}
 
                 {/* Quick Start → open modal */}
@@ -1954,7 +1959,7 @@ export default function MyTimesheetPage() {
                 </button>
               </div>
             </div>
-            <div className="card-body" style={{marginTop: "0px"}}>
+            <div className="card-body" style={{ marginTop: "0px" }}>
               {mode === "timer" && (
                 <>
                   {startPanelOpen && (
@@ -2193,26 +2198,26 @@ export default function MyTimesheetPage() {
             <div
               className="summary-card-header fw-semibold d-flex flex-wrap gap-2 justify-content-between align-items-center"
               style={{
-                background: "#0d6efd22", 
+                background: "#0d6efd22",
                 borderLeft: "6px solid #0d6efd", border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
                 padding: "10px 12px",
                 borderRadius: "6px",
               }}
             >
-              <strong className="summary-title" style={{ fontSize: "1.2rem"}} >📜 Summary</strong>
+              <strong className="summary-title" style={{ fontSize: "1.2rem" }} >📜 Summary</strong>
             </div>
-            <div className="card-body " style={{marginTop: "-10px"}}>
+            <div className="card-body " style={{ marginTop: "-10px" }}>
               <div className="d-flex flex-column h-100 justify-content-between" >
                 <div>
                   <div className="d-flex align-items-end justify-content-between">
                     <div>
-                      <div className="text-muted small" style={{marginBottom: "10px", marginTop: "40px"}}>{STR[lang].totalTodayLive}</div>
+                      <div className="text-muted small" style={{ marginBottom: "10px", marginTop: "40px" }}>{STR[lang].totalTodayLive}</div>
                       <div style={{ fontSize: "1.6rem", fontWeight: 700 }}>
                         {fmt(sumMinutes, lang)}
                       </div>
                     </div>
                     <div className="text-end">
-                      <div className="text-muted small" style={{marginBottom: "10px", marginTop: "40px"}}>{STR[lang].runningSection}</div>
+                      <div className="text-muted small" style={{ marginBottom: "10px", marginTop: "40px" }}>{STR[lang].runningSection}</div>
                       <div style={{ fontSize: "1.25rem", fontWeight: 600 }}>
                         {runningList.length}
                       </div>
@@ -2234,7 +2239,7 @@ export default function MyTimesheetPage() {
                   </div>
                 </div>
                 <div className="mt-3">
-                  <div className="d-flex gap-3 flex-wrap" style={{width: "200%", marginLeft: "-3%", marginBottom: "0%"}}>
+                  <div className="d-flex gap-3 flex-wrap" style={{ width: "200%", marginLeft: "-3%", marginBottom: "0%" }}>
                     <StatChip label={STR[lang].netTime} value={fmt(netMinutes, lang)} />
                     <StatChip
                       label={STR[lang].totalClosed}
@@ -2248,294 +2253,295 @@ export default function MyTimesheetPage() {
         </div>
       </div>
 
-      
+
 
       {/* ===== My Assignments (assignee = me) ===== */}
-     <div className="mb-4">
-          <div className="card h-100 shadow-sm border-0">
-            <div
-              className=" summary-card-header-purple fw-semibold d-flex flex-wrap gap-2 justify-content-between align-items-center"
-              style={{
-                background: "#6610f222", 
-                borderLeft: "6px solid #6610f2", border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
-                padding: "10px 12px",
-                borderRadius: "6px",
-              }}
-            >
-          <strong className="summary-title" style={{ fontSize: "1.2rem" }}>📌 {STR[lang].assignments}</strong>
-          <button
-            className="btn btn-sm btn-outline-secondary"
-            onClick={loadMyAssignments}
-            disabled={assignLoading}
+      <div className="mb-4">
+        <div className="card h-100 shadow-sm border-0">
+          <div
+            className=" summary-card-header-purple fw-semibold d-flex flex-wrap gap-2 justify-content-between align-items-center"
+            style={{
+              background: "#6610f222",
+              borderLeft: "6px solid #6610f2", border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
+              padding: "10px 12px",
+              borderRadius: "6px",
+            }}
           >
-            {assignLoading ? "…" : "↻"}
-          </button>
-        </div>
-
-        <div className="card-body">
-          <div className="table-responsive table-mobile">
-            <table className="table table-sm align-middle">
-              <thead className="table-light" style={{ borderBottom: "2px solid #e5e7eb" }}>
-                <tr>
-                  <th style={{ minWidth: 150 }}>{STR[lang].company}</th>
-                  <th style={{ minWidth: 400 }}>{STR[lang].todo}</th>
-                  <th style={{ minWidth: 120 }}>{STR[lang].priority}</th>
-                  <th style={{ minWidth: 100 }}>{STR[lang].due}</th>
-                  <th className="text-end" style={{ width: 360 }}>
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {assignLoading && (
-                  <tr>
-                    <td colSpan={5} className="text-center text-muted py-3">
-                      <span className="spinner-border spinner-border-sm me-2" role="status" />
-                      Loading…
-                    </td>
-                  </tr>
-                )}
-
-                {!assignLoading &&
-                  myAssigns.map((a) => {
-                    const overdue =
-                      a.due_date &&
-                      dayjs(a.due_date).isBefore(dayjs(), "day") &&
-                      !["done", "cancelled"].includes((a.status || "").toLowerCase());
-                    const prioCls =
-                      a.priority === "urgent"
-                        ? "text-bg-danger"
-                        : a.priority === "high"
-                        ? "text-bg-warning"
-                        : a.priority === "low"
-                        ? "text-bg-secondary"
-                        : "text-bg-primary";
-                    return (
-                      <tr key={a.id} className={overdue ? "table-warning" : ""}>
-                        <td data-label={STR[lang].company}>
-                          <div className="fw-semibold">{a.company_name || "-"}</div>
-                        </td>
-                        <td data-label={STR[lang].todo}>
-                          <div className="fw-semibold assignment-title">{a.title}</div>
-                          <div className="small assignment-title">{linkify(a.description)}</div>
-                        </td>
-                        <td data-label={STR[lang].priority} style={{textAlign: "center"}}>
-                          <span className={`badge ${prioCls}`}>{a.priority || "-"}</span>
-                        </td>
-                        <td data-label={STR[lang].due} className={overdue ? "text-danger fw-semibold" : ""} style={{textAlign: "center"}}>
-                          {a.due_date ? dayjs(a.due_date).format("DD MMM") : "-"}
-                        </td>
-                        <td className="text-end" data-label=" ">
-                          <div className="btn-group">
-                            <button
-                              className="btn btn-sm btn-outline-success"
-                              title={STR[lang].start}
-                              onClick={() => startFromAssignment(a)}
-                            >
-                              ▶︎ {STR[lang].start}
-                            </button>
-                            <button
-                              className="btn btn-sm btn-outline-secondary"
-                              onClick={() => openAssignmentModal(a.id)}
-                              title={STR[lang].goToAssignment}
-                            >
-                              {STR[lang].open} #{a.id}
-                            </button>
-                            <button
-                              className="btn btn-sm btn-outline-primary"
-                              onClick={() => submitAssignmentForReview(a)}
-                            >
-                              {STR[lang].submitForReview}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-
-                {!assignLoading && myAssigns.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="text-center text-muted py-3">
-                      — ไม่มีงานค้าง —
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+            <strong className="summary-title" style={{ fontSize: "1.2rem" }}>📌 {STR[lang].assignments}</strong>
+            <button
+              className="btn btn-sm btn-outline-secondary"
+              onClick={loadMyAssignments}
+              disabled={assignLoading}
+            >
+              {assignLoading ? "…" : "↻"}
+            </button>
           </div>
-        </div>
+
+          <div className="card-body">
+            <div className="table-responsive table-mobile">
+              <table className="table table-sm align-middle">
+                <thead className="table-light" style={{ borderBottom: "2px solid #e5e7eb" }}>
+                  <tr>
+                    <th style={{ minWidth: 150 }}>{STR[lang].company}</th>
+                    <th style={{ minWidth: 400 }}>{STR[lang].todo}</th>
+                    <th style={{ minWidth: 120 }}>{STR[lang].priority}</th>
+                    <th style={{ minWidth: 100 }}>{STR[lang].due}</th>
+                    <th className="text-end" style={{ width: 360 }}>
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {assignLoading && (
+                    <tr>
+                      <td colSpan={5} className="text-center text-muted py-3">
+                        <span className="spinner-border spinner-border-sm me-2" role="status" />
+                        Loading…
+                      </td>
+                    </tr>
+                  )}
+
+                  {!assignLoading &&
+                    myAssigns.map((a) => {
+                      const overdue =
+                        a.due_date &&
+                        dayjs(a.due_date).isBefore(dayjs(), "day") &&
+                        !["done", "cancelled"].includes((a.status || "").toLowerCase());
+                      const prioCls =
+                        a.priority === "urgent"
+                          ? "text-bg-danger"
+                          : a.priority === "high"
+                            ? "text-bg-warning"
+                            : a.priority === "low"
+                              ? "text-bg-secondary"
+                              : "text-bg-primary";
+                      return (
+                        <tr key={a.id} className={overdue ? "table-warning" : ""}>
+                          <td data-label={STR[lang].company}>
+                            <div className="fw-semibold">{a.company_name || "-"}</div>
+                          </td>
+                          <td data-label={STR[lang].todo}>
+                            <div className="fw-semibold assignment-title">{a.title}</div>
+                            <div className="small assignment-title">{linkify(a.description)}</div>
+                          </td>
+                          <td data-label={STR[lang].priority} style={{ textAlign: "center" }}>
+                            <span className={`badge ${prioCls}`}>{a.priority || "-"}</span>
+                          </td>
+                          <td data-label={STR[lang].due} className={overdue ? "text-danger fw-semibold" : ""} style={{ textAlign: "center" }}>
+                            {a.due_date ? dayjs(a.due_date).format("DD MMM") : "-"}
+                          </td>
+                          <td className="text-end" data-label=" ">
+                            <div className="btn-group">
+                              <button
+                                className="btn btn-sm btn-outline-success"
+                                title={STR[lang].start}
+                                onClick={() => startFromAssignment(a)}
+                              >
+                                ▶︎ {STR[lang].start}
+                              </button>
+                              <button
+                                className="btn btn-sm btn-outline-secondary"
+                                onClick={() => openAssignmentModal(a.id)}
+                                title={STR[lang].goToAssignment}
+                              >
+                                {STR[lang].open} #{a.id}
+                              </button>
+                              <button
+                                className="btn btn-sm btn-outline-primary"
+                                onClick={() => submitAssignmentForReview(a)}
+                              >
+                                {STR[lang].submitForReview}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+
+                  {!assignLoading && myAssigns.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="text-center text-muted py-3">
+                        — ไม่มีงานค้าง —
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
 
       {/* ===== Review Queue ===== */}
       <div className="mb-4">
-          <div className="card h-100 shadow-sm border-0">
-            <div
-              className=" summary-card-header-yellow fw-semibold d-flex flex-wrap gap-2 justify-content-between align-items-center"
-              style={{
-                background:"#ffc10722", 
-                borderLeft: "6px solid #6610f2", border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
-                padding: "10px 12px",
-                borderRadius: "6px",
-              }}
-            >
-          <div className="d-flex align-items-center gap-2">
-            <strong className="summary-title" style={{ fontSize: "1.2rem" }}>🧐 {STR[lang].reviewQueueTitle}</strong>
-            <span className="badge text-bg-dark">{reviewQueue.length}</span>
-          </div>
-          
-        <div className="d-flex align-items-center gap-2">
-            <label className="form-label m-0 small" style={{minWidth: "80px"}}>{STR[lang].reviewFilter}</label>
-            <select
-              className="form-select form-select-sm"
-              style={{ minWidth: 180 }}
-              value={reviewCat}
-              onChange={(e) => setReviewCat(e.target.value)}
-            >
-              <option  value="">{STR[lang].reviewAll}  </option>
-              {[...new Set(reviewQueue.map((x) => x.category_code || "-"))].map((code) => (
-                <option key={code} value={code} >
-                  {(
-                    categories.find((c) => c.code === code)?.name_th ||
-                    categories.find((c) => c.code === code)?.name_en ||
-                    code
-                  ) || code}
-                </option>
-              ))}
-            </select>
-            <button
-              className="btn btn-sm btn-outline-secondary"
-              onClick={loadReviewQueue}
-              disabled={reviewLoading}
-              title={STR[lang].refresh}
-            >
-              {reviewLoading ? "…" : "↻"}
-            </button>
-          </div>
-        </div>
-        
-
-        {/* Category summary chips */}
-        <div className="px-3 pt-3">
-          {reviewCatsAgg.length > 0 ? (
-            <div className="d-flex flex-wrap gap-2">
-              {reviewCatsAgg.map((g) => {
-                const label =
-                  categories.find((c) => c.code === g.code)?.name_th ||
-                  categories.find((c) => c.code === g.code)?.name_en ||
-                  g.code;
-                const avg = g.count ? Math.round(g.total / g.count) : 0;
-                return (
-                  <div
-                    key={g.code}
-                    className="d-inline-flex align-items-center gap-2 px-3 py-2 border rounded-3 bg-light"
-                  >
-                    <strong>{label}</strong>
-                    <span className="badge text-bg-primary">{g.count}</span>
-                    <span className="text-muted small">
-                      {fmtLong(avg, lang)} avg • {fmtLong(g.oldest, lang)} max
-                    </span>
-                  </div>
-                );
-              })}
+        <div className="card h-100 shadow-sm border-0">
+          <div
+            className=" summary-card-header-yellow fw-semibold d-flex flex-wrap gap-2 justify-content-between align-items-center"
+            style={{
+              background: "#ffc10722",
+              borderLeft: "6px solid #6610f2", border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
+              padding: "10px 12px",
+              borderRadius: "6px",
+            }}
+          >
+            <div className="d-flex align-items-center gap-2">
+              <strong className="summary-title" style={{ fontSize: "1.2rem" }}>🧐 {STR[lang].reviewQueueTitle}</strong>
+              <span className="badge text-bg-dark">{reviewQueue.length}</span>
             </div>
-          ) : (
-            <div className="text-muted small">{STR[lang].reviewQueueHint}</div>
-          )}
-        </div>
 
-        <div className="card-body">
-          {/* Desktop */}
-          <div className="table-responsive d-none d-lg-block">
-            <table className="table table-sm align-middle">
-              <thead className="table-light">
-                <tr>
-                  <th style={{ minWidth: 150 }}>{STR[lang].company}</th>
-                  <th style={{ minWidth: 350 }}>{STR[lang].todo}</th>
-                  <th style={{ minWidth: 100 }}>{STR[lang].category}</th>
-                  <th style={{ minWidth: 100, textAlign: "center" }}>{STR[lang].assignee}</th>
-                  <th style={{ minWidth: 150,  }}>{STR[lang].reviewAge}</th>
-                  <th className="text-end" style={{ width: 280 }}>
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {reviewLoading && (
+            <div className="d-flex align-items-center gap-2">
+              <label className="form-label m-0 small" style={{ minWidth: "80px" }}>{STR[lang].reviewFilter}</label>
+              <select
+                className="form-select form-select-sm"
+                style={{ minWidth: 180 }}
+                value={reviewCat}
+                onChange={(e) => setReviewCat(e.target.value)}
+              >
+                <option value="">{STR[lang].reviewAll}  </option>
+                {[...new Set(reviewQueue.map((x) => x.category_code || "-"))].map((code) => (
+                  <option key={code} value={code} >
+                    {(
+                      categories.find((c) => c.code === code)?.name_th ||
+                      categories.find((c) => c.code === code)?.name_en ||
+                      code
+                    ) || code}
+                  </option>
+                ))}
+              </select>
+              <button
+                className="btn btn-sm btn-outline-secondary"
+                onClick={loadReviewQueue}
+                disabled={reviewLoading}
+                title={STR[lang].refresh}
+              >
+                {reviewLoading ? "…" : "↻"}
+              </button>
+            </div>
+          </div>
+
+
+          {/* Category summary chips */}
+          <div className="px-3 pt-3">
+            {reviewCatsAgg.length > 0 ? (
+              <div className="d-flex flex-wrap gap-2">
+                {reviewCatsAgg.map((g) => {
+                  const label =
+                    categories.find((c) => c.code === g.code)?.name_th ||
+                    categories.find((c) => c.code === g.code)?.name_en ||
+                    g.code;
+                  const avg = g.count ? Math.round(g.total / g.count) : 0;
+                  return (
+                    <div
+                      key={g.code}
+                      className="d-inline-flex align-items-center gap-2 px-3 py-2 border rounded-3 bg-light"
+                    >
+                      <strong>{label}</strong>
+                      <span className="badge text-bg-primary">{g.count}</span>
+                      <span className="text-muted small">
+                        {fmtLong(avg, lang)} avg • {fmtLong(g.oldest, lang)} max
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-muted small">{STR[lang].reviewQueueHint}</div>
+            )}
+          </div>
+
+          <div className="card-body">
+            {/* Desktop */}
+            <div className="table-responsive d-none d-lg-block">
+              <table className="table table-sm align-middle">
+                <thead className="table-light">
                   <tr>
-                    <td colSpan={6} className="text-center text-muted py-3">
-                      <span className="spinner-border spinner-border-sm me-2" /> Loading…
-                    </td>
+                    <th style={{ minWidth: 150 }}>{STR[lang].company}</th>
+                    <th style={{ minWidth: 300 }}>{STR[lang].todo}</th>
+                    <th style={{ minWidth: 100 }}>{STR[lang].category}</th>
+                    <th style={{ minWidth: 100, textAlign: "center" }}>{STR[lang].assignee}</th>
+                    <th style={{ minWidth: 150, }}>{STR[lang].reviewAge}</th>
+                    <th className="text-end" style={{ width: 280 }}>
+                      Actions
+                    </th>
                   </tr>
-                )}
-                {!reviewLoading &&
-                  reviewFiltered.map((a) => {
-                    const catLabel =
-                      categories.find((c) => c.code === (a.category_code || "-"))?.name_th ||
-                      categories.find((c) => c.code === (a.category_code || "-"))?.name_en ||
-                      a.category_code ||
-                      "-";
-                    const w = waitMinutes(a);
-                    const readyAt = readyTs(a);
-                    return (
-                      <tr key={a.id}>
-                        <td className="fw-semibold">{a.company_name || "-"}</td>
-                        <td>
-                          {/* <div className="fw-semibold assignment-title" style={{minWidth: "400px"}}>{a.title}</div> */}
-                          <div
-                            className="small text-muted"
-                            style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
-                          >
-                            {linkify(a.description)}
-                          </div>
-                        </td>
-                        <td>
-                          <span className="badge text-bg-secondary" >{catLabel}</span>
-                        </td>
-                        <td style={{textAlign: "center"}}>{a.assignee_username || "-"}</td>
-                        <td>
-                          <div className="fw-semibold">{fmtLong(w, lang)}</div>
-                          <div className="small text-muted" style={{minWidth: "120px"}}>
-                            {STR[lang].reviewSince}:{" "}
-                            {readyAt ? dayjs(readyAt).format("DD MMM HH:mm") : "-"}
-                          </div>
-                        </td>
-                        <td className="text-end">
-                          <div className="btn-group">
-                            <button
-                              className="btn btn-sm btn-success"
-                              onClick={() => approveReview(a)}
-                              disabled={!!busy.reviewActIds[a.id]}
+                </thead>
+                <tbody>
+                  {reviewLoading && (
+                    <tr>
+                      <td colSpan={6} className="text-center text-muted py-3">
+                        <span className="spinner-border spinner-border-sm me-2" /> Loading…
+                      </td>
+                    </tr>
+                  )}
+                  {!reviewLoading &&
+                    reviewFiltered.map((a) => {
+                      const catLabel =
+                        categories.find((c) => c.code === (a.category_code || "-"))?.name_th ||
+                        categories.find((c) => c.code === (a.category_code || "-"))?.name_en ||
+                        a.category_code ||
+                        "-";
+                      const w = waitMinutes(a);
+                      const readyAt = readyTs(a);
+                      return (
+                        <tr key={a.id}>
+                          <td className="fw-semibold">{a.company_name || "-"}</td>
+                          <td>
+                            <div
+                              className="small text-muted"
+                              style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 350 }}
+                              title={a.description} // hover ดูเต็ม
                             >
-                              {busy.reviewActIds[a.id] ? "…" : STR[lang].reviewApprove}
-                            </button>
-                            <button
-                              className="btn btn-sm btn-outline-warning"
-                              onClick={() => sendBackReview(a)}
-                              disabled={!!busy.reviewActIds[a.id]}
-                            >
-                              {STR[lang].reviewSendBack}
-                            </button>
-                            <button
-                              className="btn btn-sm btn-outline-secondary"
-                              onClick={() => openAssignmentModal(a.id)}
-                            >
-                              {STR[lang].open} #{a.id}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                {!reviewLoading && reviewFiltered.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="text-center text-muted py-3">
-                      {STR[lang].reviewEmpty}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                              {truncate(a.description, 20)}
+                            </div>
+                          </td>
+
+                          <td>
+                            <span className="badge text-bg-secondary" >{catLabel}</span>
+                          </td>
+                          <td style={{ textAlign: "center" }}>{a.assignee_username || "-"}</td>
+                          <td>
+                            <div className="fw-semibold">{fmtLong(w, lang)}</div>
+                            <div className="small text-muted" style={{ minWidth: "120px" }}>
+                              {STR[lang].reviewSince}:{" "}
+                              {readyAt ? dayjs(readyAt).format("DD MMM HH:mm") : "-"}
+                            </div>
+                          </td>
+                          <td className="text-end">
+                            <div className="btn-group">
+                              <button
+                                className="btn btn-sm btn-success"
+                                onClick={() => approveReview(a)}
+                                disabled={!!busy.reviewActIds[a.id]}
+                              >
+                                {busy.reviewActIds[a.id] ? "…" : STR[lang].reviewApprove}
+                              </button>
+                              <button
+                                className="btn btn-sm btn-outline-warning"
+                                onClick={() => sendBackReview(a)}
+                                disabled={!!busy.reviewActIds[a.id]}
+                              >
+                                {STR[lang].reviewSendBack}
+                              </button>
+                              <button
+                                className="btn btn-sm btn-outline-secondary"
+                                onClick={() => openAssignmentModal(a.id)}
+                              >
+                                {STR[lang].open} #{a.id}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  {!reviewLoading && reviewFiltered.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="text-center text-muted py-3">
+                        {STR[lang].reviewEmpty}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
 
@@ -2920,7 +2926,7 @@ export default function MyTimesheetPage() {
                                       const canDone = !it.done && (it.time_spent_minutes || 0) >= 0;
                                       return (
                                         <tr key={it.id || `tmp-${i}`}>
-                                          <td data-label="#"> 
+                                          <td data-label="#">
                                             <div className="btn-group">
                                               <button
                                                 className="btn btn-sm btn-outline-secondary"
@@ -3067,173 +3073,173 @@ export default function MyTimesheetPage() {
       {/* Assignment View Modal */}
       {showAssignModal && (
         <PortalModal
-            open={showAssignModal}
-            onClose={() => setShowAssignModal(false)}
-            size="modal-lg"
+          open={showAssignModal}
+          onClose={() => setShowAssignModal(false)}
+          size="modal-lg"
+        >
+          <div
+            className="modal-header"
+            style={{
+              background:
+                "linear-gradient(90deg, rgba(102,16,242,0.12) 0%, rgba(102,16,242,0.06) 100%)",
+              borderLeft: "6px solid #6610f2",
+            }}
           >
-            <div
-              className="modal-header"
-              style={{
-                background:
-                  "linear-gradient(90deg, rgba(102,16,242,0.12) 0%, rgba(102,16,242,0.06) 100%)",
-                borderLeft: "6px solid #6610f2",
-              }}
-            >
-              <h5 className="modal-title">
-                Assignment <span className="badge text-bg-dark">#{modalAssignId}</span>
-              </h5>
-              <button type="button" className="btn-close" onClick={() => setShowAssignModal(false)} />
-            </div>
-              <div className="modal-body">
-                {modalLoading ? (
-                  <div className="text-center my-4">
-                    <div className="spinner-border" role="status" />
+            <h5 className="modal-title">
+              Assignment <span className="badge text-bg-dark">#{modalAssignId}</span>
+            </h5>
+            <button type="button" className="btn-close" onClick={() => setShowAssignModal(false)} />
+          </div>
+          <div className="modal-body">
+            {modalLoading ? (
+              <div className="text-center my-4">
+                <div className="spinner-border" role="status" />
+              </div>
+            ) : !modalAssign ? (
+              <div className="alert alert-warning mb-0">ไม่พบข้อมูล Assignment นี้</div>
+            ) : (
+              <>
+                <div className="d-flex justify-content-between flex-wrap mb-3">
+                  <div>
+                    <div className="fw-semibold" style={{ fontSize: "1.1rem" }}>
+                      {modalAssign.title}
+                    </div>
+                    <div className="text-muted small">
+                      {STR[lang].company}:{" "}
+                      <strong>{modalAssign.company_name || "-"}</strong>{" "}
+                      {modalAssign.tax_id && (
+                        <span className="ms-2">({modalAssign.tax_id})</span>
+                      )}
+                    </div>
                   </div>
-                ) : !modalAssign ? (
-                  <div className="alert alert-warning mb-0">ไม่พบข้อมูล Assignment นี้</div>
-                ) : (
-                  <>
-                    <div className="d-flex justify-content-between flex-wrap mb-3">
-                      <div>
-                        <div className="fw-semibold" style={{ fontSize: "1.1rem" }}>
-                          {modalAssign.title}
-                        </div>
-                        <div className="text-muted small">
-                          {STR[lang].company}:{" "}
-                          <strong>{modalAssign.company_name || "-"}</strong>{" "}
-                          {modalAssign.tax_id && (
-                            <span className="ms-2">({modalAssign.tax_id})</span>
-                          )}
-                        </div>
-                      </div>
-                      <div className="text-end">
-                        <span className="badge text-bg-info me-2">
-                          {STR[lang].status}: {modalAssign.status || "-"}
-                        </span>
-                        <span className="badge text-bg-secondary">
-                          {STR[lang].priority}: {modalAssign.priority || "-"}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="row g-2 mb-3">
-                      <div className="col-md-4">
-                        <div className="small text-muted">{STR[lang].category}</div>
-                        <div className="fw-semibold">{modalAssign.category_code || "-"}</div>
-                      </div>
-                      <div className="col-md-4">
-                        <div className="small text-muted">{STR[lang].assignee}</div>
-                        <div className="fw-semibold">{modalAssign.assignee_username || "-"}</div>
-                      </div>
-                      <div className="col-md-4">
-                        <div className="small text-muted">{STR[lang].reviewer}</div>
-                        <div className="fw-semibold">{modalAssign.reviewer_username || "-"}</div>
-                      </div>
-                      <div className="col-md-4">
-                        <div className="small text-muted">{STR[lang].due}</div>
-                        <div className="fw-semibold">
-                          {modalAssign.due_date
-                            ? dayjs(modalAssign.due_date).format("DD MMM YYYY")
-                            : "-"}
-                        </div>
-                      </div>
-                      <div className="col-md-4">
-                        <div className="small text-muted">{STR[lang].created}</div>
-                        <div className="fw-semibold">
-                          {modalAssign.created_at
-                            ? dayjs(modalAssign.created_at).format("DD MMM YYYY HH:mm")
-                            : "-"}
-                        </div>
-                      </div>
-                      <div className="col-md-4">
-                        <div className="small text-muted">{STR[lang].updated}</div>
-                        <div className="fw-semibold">
-                          {modalAssign.updated_at
-                            ? dayjs(modalAssign.updated_at).format("DD MMM YYYY HH:mm")
-                            : "-"}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-3 border bg-light">
-                      <div className="small text-muted mb-1">{STR[lang].detail}</div>
-                      <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-                        {linkify(modalAssign.description || "-")}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-              <div className="modal-footer d-flex justify-content-between">
-                <div className="text-muted small">
-                  {modalAssign?.category_code && (
-                    <span className="badge text-bg-light me-2">
-                      {modalAssign.category_code}
+                  <div className="text-end">
+                    <span className="badge text-bg-info me-2">
+                      {STR[lang].status}: {modalAssign.status || "-"}
                     </span>
-                  )}
-                  {modalAssign?.priority && (
-                    <span className="badge text-bg-light">
-                      {STR[lang].priority}: {modalAssign.priority}
+                    <span className="badge text-bg-secondary">
+                      {STR[lang].priority}: {modalAssign.priority || "-"}
                     </span>
-                  )}
+                  </div>
                 </div>
-                <div className="d-flex gap-2">
-                  {modalAssign && (
-                    <>
-                      <button
-                        className="btn btn-outline-success"
-                        onClick={async () => {
-                          if (workDate !== today()) {
-                            setWorkDate(today());
-                            Swal.fire("Info", STR[lang].startTodayOnly, "info");
-                            return;
-                          }
-                          for (const r of runningList) await stopEntry(r);
-                          await api.post("/ts/entries", {
-                            date: workDate,
-                            description: modalAssign.title,
-                            start_time: toSQL(new Date()),
-                            source: "timer",
-                            assignment_id: modalAssign.id,
-                          });
-                          await loadAll(workDate);
-                          setShowAssignModal(false);
-                        }}
-                      >
-                        ▶︎ {STR[lang].start}
-                      </button>
-                      <button
-                        className="btn btn-outline-primary"
-                        onClick={async () => {
-                          try {
-                            await api.patch(`/assign/assignments/${modalAssign.id}`, {
-                              status: "ready_for_review",
-                            });
-                            Swal.fire("✓", STR[lang].submittedForReview, "success");
-                            await loadReviewQueue();
-                            setShowAssignModal(false);
-                          } catch (ex) {
-                            Swal.fire(
-                              "Oops",
-                              ex?.response?.data?.error || "Update failed",
-                              "error"
-                            );
-                          }
-                        }}
-                      >
-                        {STR[lang].submitForReview}
-                      </button>
-                    </>
-                  )}
+
+                <div className="row g-2 mb-3">
+                  <div className="col-md-4">
+                    <div className="small text-muted">{STR[lang].category}</div>
+                    <div className="fw-semibold">{modalAssign.category_code || "-"}</div>
+                  </div>
+                  <div className="col-md-4">
+                    <div className="small text-muted">{STR[lang].assignee}</div>
+                    <div className="fw-semibold">{modalAssign.assignee_username || "-"}</div>
+                  </div>
+                  <div className="col-md-4">
+                    <div className="small text-muted">{STR[lang].reviewer}</div>
+                    <div className="fw-semibold">{modalAssign.reviewer_username || "-"}</div>
+                  </div>
+                  <div className="col-md-4">
+                    <div className="small text-muted">{STR[lang].due}</div>
+                    <div className="fw-semibold">
+                      {modalAssign.due_date
+                        ? dayjs(modalAssign.due_date).format("DD MMM YYYY")
+                        : "-"}
+                    </div>
+                  </div>
+                  <div className="col-md-4">
+                    <div className="small text-muted">{STR[lang].created}</div>
+                    <div className="fw-semibold">
+                      {modalAssign.created_at
+                        ? dayjs(modalAssign.created_at).format("DD MMM YYYY HH:mm")
+                        : "-"}
+                    </div>
+                  </div>
+                  <div className="col-md-4">
+                    <div className="small text-muted">{STR[lang].updated}</div>
+                    <div className="fw-semibold">
+                      {modalAssign.updated_at
+                        ? dayjs(modalAssign.updated_at).format("DD MMM YYYY HH:mm")
+                        : "-"}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-3 border bg-light">
+                  <div className="small text-muted mb-1">{STR[lang].detail}</div>
+                  <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                    {linkify(modalAssign.description || "-")}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+          <div className="modal-footer d-flex justify-content-between">
+            <div className="text-muted small">
+              {modalAssign?.category_code && (
+                <span className="badge text-bg-light me-2">
+                  {modalAssign.category_code}
+                </span>
+              )}
+              {modalAssign?.priority && (
+                <span className="badge text-bg-light">
+                  {STR[lang].priority}: {modalAssign.priority}
+                </span>
+              )}
+            </div>
+            <div className="d-flex gap-2">
+              {modalAssign && (
+                <>
                   <button
-                    className="btn btn-secondary"
-                    onClick={() => setShowAssignModal(false)}
+                    className="btn btn-outline-success"
+                    onClick={async () => {
+                      if (workDate !== today()) {
+                        setWorkDate(today());
+                        Swal.fire("Info", STR[lang].startTodayOnly, "info");
+                        return;
+                      }
+                      for (const r of runningList) await stopEntry(r);
+                      await api.post("/ts/entries", {
+                        date: workDate,
+                        description: modalAssign.title,
+                        start_time: toSQL(new Date()),
+                        source: "timer",
+                        assignment_id: modalAssign.id,
+                      });
+                      await loadAll(workDate);
+                      setShowAssignModal(false);
+                    }}
                   >
-                    {STR[lang].cancel}
+                    ▶︎ {STR[lang].start}
                   </button>
-                </div>
-              </div>
-            </PortalModal>
+                  <button
+                    className="btn btn-outline-primary"
+                    onClick={async () => {
+                      try {
+                        await api.patch(`/assign/assignments/${modalAssign.id}`, {
+                          status: "ready_for_review",
+                        });
+                        Swal.fire("✓", STR[lang].submittedForReview, "success");
+                        await loadReviewQueue();
+                        setShowAssignModal(false);
+                      } catch (ex) {
+                        Swal.fire(
+                          "Oops",
+                          ex?.response?.data?.error || "Update failed",
+                          "error"
+                        );
+                      }
+                    }}
+                  >
+                    {STR[lang].submitForReview}
+                  </button>
+                </>
+              )}
+              <button
+                className="btn btn-secondary"
+                onClick={() => setShowAssignModal(false)}
+              >
+                {STR[lang].cancel}
+              </button>
+            </div>
+          </div>
+        </PortalModal>
       )}
     </div>
   );
