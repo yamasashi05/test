@@ -15,14 +15,20 @@ const transporter = nodemailer.createTransport({
 
 // Generate email content via Gemini (if configured)
 async function generateWithGemini(payload) {
-  const apiKey = process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY2;
+  const apiKey = process.env.GEMINI_API_KEY2;
   if (!apiKey) return null;
   try {
     const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-1.5-flash' });
+    const model = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-2.0-flash' });
 
     const currency = (n) => Number(n || 0).toFixed(2);
-    const prompt = `You are an assistant that writes professional invoice emails.\nReturn strict JSON with keys: subject, html.\nTone: concise, friendly, professional. Use English if unsure.\nCompany: ${payload.companyName || ''}\nCustomer: ${payload.customerName || ''}\nInvoiceRef: ${payload.invoiceRef || ''}\nInvoiceDate: ${payload.invoiceDate || ''}\nDueDate: ${payload.dueDate || ''}\nTotal: ${currency(payload.total)}\nItems: ${JSON.stringify((payload.items || []).map(it => ({ description: String(it.description || ''), quantity: Number(it.quantity || 0), unit_price: Number(it.unit_price || 0), discount: Number(it.item_discount || 0) })))}\nConstraints:\n- The html must be a complete fragment suitable for email, minimal inline styles only.\n- Avoid external links and images.\n- Keep under 3000 characters.\nOutput only JSON.`;
+    const prompt = `You are an assistant that writes professional invoice emails in Thai.\nReturn strict JSON with keys: 
+    subject, html.\nTone: concise, friendly, professional. Use English if unsure.\nCompany: ${payload.companyName || ''}\n
+    Customer: ${payload.customerName || ''}\nInvoiceRef: ${payload.invoiceRef || ''}\nInvoiceDate: ${payload.invoiceDate || ''}\n
+    DueDate: ${payload.dueDate || ''}\nTotal: ${currency(payload.total)}\nItems: ${JSON.stringify((payload.items || []).map(it => ({
+       description: String(it.description || ''), quantity: Number(it.quantity || 0), unit_price: Number(it.unit_price || 0), 
+       discount: Number(it.item_discount || 0) })))}\nConstraints:\n- The html must be a complete fragment suitable for email, 
+       minimal inline styles only.\n- Avoid external links and images.\n- Keep under 3000 characters.\nOutput only JSON.`;
 
     const resp = await model.generateContent([{ text: prompt }]);
     const text = resp.response.text();
