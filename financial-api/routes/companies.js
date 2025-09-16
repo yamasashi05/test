@@ -10,7 +10,7 @@ router.post('/', async (req, res) => {
 
     try {
         const [result] = await db.promise().query(
-            `INSERT INTO companies (company_name, tax_id, created_at) VALUES (?, ?, NOW())`,
+            `INSERT INTO financialsubmission2024 (company_name, tax_id) VALUES (?, ?)`,
             [company_name, tax_id || null]
         );
         const io = req.app.get('io'); // ดึง io ที่ set ไว้
@@ -25,7 +25,7 @@ router.post('/', async (req, res) => {
 // 🔍 READ - ดูรายชื่อบริษัททั้งหมด
 router.get('/', async (req, res) => {
     try {
-        const [rows] = await db.promise().query('SELECT * FROM companies ORDER BY company_name');
+        const [rows] = await db.promise().query('SELECT * FROM customers ORDER BY name');
         res.json(rows);
     } catch (err) {
         console.error('❌ Failed to fetch companies:', err);

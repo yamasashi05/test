@@ -2,7 +2,7 @@ import React from 'react';
 import ExcelJS from 'exceljs';
 
 export default function ExportNewInvoiceButton({ selectedIds, invoices, items: itemsByInvoice, apiUrl, token }) {
-  const TEMPLATE_URL = 'https://jnbprozkciguaqlmsdgq.supabase.co/storage/v1/object/public/prod.ephemeral.user.uploads/5ebjxugpzjqcz9mgyowzg9.xlsx';
+  const TEMPLATE_URL = '/template/InvoiceTemplate.xlsx';
   const DATE_DEBUG = false;
 
   // ✅ ดึง items ของใบที่ยังไม่มีใน cache

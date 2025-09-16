@@ -8,7 +8,7 @@ const ExcelJS = require('exceljs');
 // ===== Guards & utils =====
 function requireManager(req, res, next) {
   const role = req.user?.role || 'user';
-  if (role === 'admin' || role === 'manager') return next();
+  if (role === 'admin' || role === 'manager' || role === 'system') return next();
   return res.status(403).json({ error: 'Forbidden' });
 }
 const pickDate = (s) => String(s || '').slice(0, 10);
@@ -175,6 +175,7 @@ router.get('/summary/day', authenticateToken, requireManager, async (req, res) =
 
     const byUserMap = new Map(); // username -> {...}
     const nowMs = Date.now();
+
     for (const r of rows) {
       const u = r.username;
       const s0 = toDate(r.start_time).getTime();
@@ -183,7 +184,7 @@ router.get('/summary/day', authenticateToken, requireManager, async (req, res) =
       const e = clampToDay(date, e0);
       if (e <= s) continue;
 
-      if (!byUserMap.has(u))
+      if (!byUserMap.has(u)) {
         byUserMap.set(u, {
           username: u,
           todos_count: 0,
@@ -191,9 +192,17 @@ router.get('/summary/day', authenticateToken, requireManager, async (req, res) =
           first_start: null,
           last_end: null,
           ranges: [],
+          desc_preview: [],   // ✅ เก็บ description preview
         });
+      }
+
       const obj = byUserMap.get(u);
       obj.todos_count += 1;
+
+      // เก็บ description ของ todo
+      if (r.description) {
+        obj.desc_preview.push(r.description);
+      }
 
       // Total (no-break)
       obj.total_minutes += ms2min(e - s);
@@ -217,6 +226,7 @@ router.get('/summary/day', authenticateToken, requireManager, async (req, res) =
           net_minutes: net,
           first_start: o.first_start ? new Date(o.first_start).toISOString() : null,
           last_end: o.last_end ? new Date(o.last_end).toISOString() : null,
+          desc_preview: o.desc_preview.slice(0, 5), // ✅ limit แค่ 5 รายการ
         };
       })
       .sort((a, b) => b.total_minutes - a.total_minutes);
@@ -233,6 +243,7 @@ router.get('/summary/day', authenticateToken, requireManager, async (req, res) =
     res.status(500).json({ error: 'Failed to get summary/day' });
   }
 });
+
 
 // ====== 2) รายการของผู้ใช้ในวันนั้น ======
 router.get('/entries', authenticateToken, requireManager, async (req, res) => {

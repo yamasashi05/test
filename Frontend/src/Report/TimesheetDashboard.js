@@ -365,7 +365,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
   const [status, setStatus] = useState("");
   const userOptions = useMemo(() => users.map(userToOption), [users]);
   const [assigneeOpt, setAssigneeOpt] = useState(null);
-  const [tag, setTag] = useState("");
+  const [reviewerOpt, setReviewerOpt] = useState(null);
   const [q, setQ] = useState("");
   const [startIds, setStartIds] = useState({}); // { [assignId]: true }
 
@@ -419,6 +419,16 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
         s === "Ready for Review" ? "#0d6efd" :
           s === "Cancelled" ? "#6c757d" :
             s === "In Progress" ? "#0d6efd" : "#20c997";
+
+  // ✅ Helper: format seconds → HH:MM:SS
+  const fmtDuration = (seconds) => {
+    if (!seconds || seconds <= 0) return "00:00:00";
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = seconds % 60;
+    return [h, m, s].map((v) => String(v).padStart(2, "0")).join(":");
+  };
+
 
   function TextEllipsis({ children, lines = 1, title, style }) {
     const base = { overflow: "hidden", wordBreak: "break-word", overflowWrap: "anywhere" };
@@ -502,6 +512,14 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
   const cardBorderColor = (r) =>
     isOverdue(r) ? "#dc3545" : isDueToday(r) ? "#fd7e14" : isDueSoon(r) ? "#ffc107" : r.status === "done" ? "#198754" : "#20c997";
 
+  const toSnakeCase = (title) => {
+    if (!title) return "";
+    return title
+      .toLowerCase()
+      .replace(/ /g, "_")
+      .replace(/[^a-z0-9_]/g, "");
+  };
+
   // close suggestion when clicking outside
   useEffect(() => {
     function handleClick(e) {
@@ -544,20 +562,55 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
         company_id: pickCompany?.value || undefined,
         category_id: pickCategory || undefined,
         status: status || undefined,
-        // onlyMine toggle (ถ้าเปิดจะ override assigneeOpt)
-        assignee: (onlyMine ? me?.username : assigneeOpt?.value) || undefined,
-        tag: tag || undefined,
         date_from: df || undefined,
         date_to: dt || undefined,
       };
       const { data } = await api.get(`${ASSIGN_BASE}/assignments`, { params });
-      setAssignments(data || []);
+      let filteredData = data || [];
 
-      // NEW: Toast แจ้งเตือน near due (ครั้งแรกหลังโหลด)
-      const near = (data || []).filter((r) => isDueToday(r) || isDueSoon(r) || isOverdue(r));
+      // Apply client-side filtering for assignee and reviewer
+      if (onlyMine && me?.username) {
+        filteredData = filteredData.filter(
+          (assignment) =>
+            (assignment.assignee_username || "") === me.username ||
+            (assignment.reviewer_username || "") === me.username
+        );
+      } else {
+        if (assigneeOpt?.value) {
+          filteredData = filteredData.filter(
+            (assignment) => (assignment.assignee_username || "") === assigneeOpt.value
+          );
+        }
+        if (reviewerOpt?.value) {
+          filteredData = filteredData.filter(
+            (assignment) => (assignment.reviewer_username || "") === reviewerOpt.value
+          );
+        }
+      }
+
+      setAssignments(filteredData);
+
+      // Show toast if no results match the filters
+      if (filteredData.length === 0 && (assigneeOpt?.value || reviewerOpt?.value)) {
+        Swal.fire({
+          toast: true,
+          position: "top-end",
+          icon: "info",
+          title: "ไม่พบงาน",
+          text: `ไม่มีงานที่ตรงกับตัวกรองผู้รับงาน${assigneeOpt?.label ? ` (${assigneeOpt.label})` : ""}${
+            reviewerOpt?.label ? ` และผู้รีวิว (${reviewerOpt.label})` : ""
+          }`,
+          showConfirmButton: false,
+          timer: 3000,
+        });
+      }
+
+      // Toast for near-due assignments
+      const near = filteredData.filter((r) => isDueToday(r) || isDueSoon(r) || isOverdue(r));
       if (!shownToastRef.current && near.length > 0) {
         shownToastRef.current = true;
-        const top3 = near.slice(0, 3)
+        const top3 = near
+          .slice(0, 3)
           .map(
             (r) =>
               `<div class="text-start"><strong>${escapeHtml(r.title || "-")}</strong><br/><span class="text-muted small">${escapeHtml(
@@ -582,6 +635,11 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+  reload();
+}, [q, pickCompany, pickCategory, status, assigneeOpt, reviewerOpt, df, dt, onlyMine]);
+
   // ===== Real-time (Socket) เฉพาะ Assignments =====
   useAssignmentsSocket({
     baseUrl: API_BASE,                             // ใช้ URL เดียวกับ REST
@@ -957,7 +1015,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
               <select className="form-select" value={status} onChange={(e) => setStatus(e.target.value)}>
                 <option value="">-- ทั้งหมด --</option>
                 {STATUS_OPTIONS.map((s) => (
-                  <option key={s} value={s}>
+                  <option key={s} value={toSnakeCase(s)}>
                     {statusLabel(s)}
                   </option>
                 ))}
@@ -980,13 +1038,18 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
             </Field>
           </div>
           <div className="col-md-2">
-            <Field label="แท็กบริษัท">
-              <input
-                className="form-control"
-                value={tag}
-                onChange={(e) => setTag(e.target.value)}
-                placeholder="เช่น VIP, GroupA"
+            <Field label="ผู้รีวิว">
+              <Select
+                options={userOptions}
+                value={reviewerOpt}
+                onChange={setReviewerOpt}
+                isClearable={!onlyMine}
+                isDisabled={onlyMine}
+                isLoading={usersBusy}
+                placeholder="เลือกผู้ใช้…"
+                styles={rsStyles}
               />
+              {usersBusy && <div className="form-text">กำลังโหลดรายชื่อผู้ใช้…</div>}
             </Field>
           </div>
           <div className="col-md-3">
@@ -1242,13 +1305,16 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
             {Array.from({ length: 6 }).map((_, i) => <CardSkeleton key={i} />)}
           </div>
         )}
-        {!loading && filteredAssignments.length === 0 && <div className="text-center text-muted py-4">ไม่พบข้อมูล</div>}
+        {!loading && filteredAssignments.length === 0 && (
+          <div className="text-center text-muted py-4">ไม่พบข้อมูล</div>
+        )}
 
         {!loading && filteredAssignments.length > 0 && (
           <div className="row g-4">
             {filteredAssignments.map((r) => {
               const pct = STATUS_PROGRESS[r.status] ?? 0;
               const barColor = statusColor(r.status);
+
               return (
                 <div key={r.id} className="col-12 col-md-6 col-lg-4">
                   <div
@@ -1305,11 +1371,13 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                     </div>
 
                     {/* Body */}
+                    {/* Body */}
                     <div className="card-body pt-2" style={{ flex: 1, minHeight: 120 }}>
                       {r.description && (
                         <HtmlClamp html={linkifyHtml(r.description)} lines={4} />
                       )}
 
+                      {/* Badges */}
                       <div className="ts-badges">
                         <span className="ts-chip">
                           🏷️ <strong className="ms-1">{catNameById(r.category_id)}</strong>
@@ -1320,23 +1388,25 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                           </span>
                           {r.assignee_username || "-"}
                         </span>
-                        {/* <span className="ts-chip">
-                          <span className="ts-avatar" style={{ background: colorFor(r.reviewer_username) }}>
-                            {initials(r.reviewer_username)}
-                          </span>
-                          {r.reviewer_username || "-"}
-                        </span> */}
                         <span className={`badge ${statusBadgeClass(r.status)}`}>{statusLabel(r.status)}</span>
                       </div>
 
                       {/* Progress */}
-                      <div className="mt-3 ts-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct}>
-                        <span style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${barColor}, ${barColor})` }} />
+                      <div className="mt-3 ts-progress" role="progressbar"
+                        aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct}>
+                        <span style={{ width: `${pct}%`, background: barColor }} />
                       </div>
                       <div className="d-flex justify-content-between align-items-center mt-1 small text-muted">
                         <span>Progress</span>
                         <span className="fw-semibold">{pct}%</span>
                       </div>
+
+                      {/* ✅ เวลา final_time_seconds */}
+                      {r.final_time_seconds !== undefined && (
+                        <div className="mt-2 small">
+                          ⏱ <strong>{fmtDuration(r.final_time_seconds)}</strong>
+                        </div>
+                      )}
 
                       <div className="ts-divider" />
                       <div className="d-flex justify-content-between align-items-center">
@@ -1344,8 +1414,10 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                           สร้างโดยรีวิว: <strong>{r.reviewer_username || "-"}</strong>
                         </div>
                         <div className="d-flex gap-2">
-                          <button className="btn btn-sm btn-outline-primary" onClick={() => fillForEdit(r)} title="แก้ไข">แก้ไข</button>
-                          <button className="btn btn-sm btn-outline-danger" onClick={() => doDelete(r)} title="ลบ">ลบ</button>
+                          <button className="btn btn-sm btn-outline-primary"
+                            onClick={() => fillForEdit(r)} title="แก้ไข">แก้ไข</button>
+                          <button className="btn btn-sm btn-outline-danger"
+                            onClick={() => doDelete(r)} title="ลบ">ลบ</button>
                         </div>
                       </div>
                     </div>
@@ -1369,7 +1441,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
 }
 
 /* =========================================
-   COMPANIES + TAGS (+ Add Company Modal)
+   COMPANIES + TAGS (+ Add/Edit Company Modal)
 ========================================= */
 function CompaniesPane() {
   const [q, setQ] = useState("");
@@ -1385,15 +1457,26 @@ function CompaniesPane() {
   // Modal: Add Company
   const [showAdd, setShowAdd] = useState(false);
   const [addBusy, setAddBusy] = useState(false);
-  const [addForm, setAddForm] = useState({
-    company_name: "",
-    tax_id: "",
-  });
+  const [addForm, setAddForm] = useState({ company_name: "", tax_id: "" });
+
+  // Modal: Edit Company
+  const [showEdit, setShowEdit] = useState(false);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editForm, setEditForm] = useState({ company_id: null, company_name: "", tax_id: "" });
 
   const openAdd = () => setShowAdd(true);
   const closeAdd = () => {
     setShowAdd(false);
     setAddForm({ company_name: "", tax_id: "" });
+  };
+
+  const openEdit = (company) => {
+    setEditForm({ ...company });
+    setShowEdit(true);
+  };
+  const closeEdit = () => {
+    setShowEdit(false);
+    setEditForm({ company_id: null, company_name: "", tax_id: "" });
   };
 
   const search = async () => {
@@ -1459,6 +1542,29 @@ function CompaniesPane() {
       Swal.fire("Oops", e?.response?.data?.error || "Add company failed", "error");
     } finally {
       setAddBusy(false);
+    }
+  };
+
+  // ✏️ แก้ไขบริษัท
+  const doUpdateCompany = async (e) => {
+    e?.preventDefault?.();
+    if (!editForm.company_name.trim()) {
+      Swal.fire("Oops", "กรอกชื่อบริษัท", "warning");
+      return;
+    }
+    try {
+      setEditBusy(true);
+      await api.put(`/assign/companies/${editForm.company_id}`, {
+        company_name: editForm.company_name.trim(),
+        ...(editForm.tax_id?.trim() ? { tax_id: editForm.tax_id.trim() } : {}),
+      });
+      Swal.fire("✓", "แก้ไขข้อมูลเรียบร้อย", "success");
+      closeEdit();
+      await search();
+    } catch (e) {
+      Swal.fire("Oops", e?.response?.data?.error || "Update company failed", "error");
+    } finally {
+      setEditBusy(false);
     }
   };
 
@@ -1534,7 +1640,7 @@ function CompaniesPane() {
               <tr>
                 <th>บริษัท</th>
                 <th>Tax ID</th>
-                <th style={{ width: 260 }} className="text-end">
+                <th style={{ width: 320 }} className="text-end">
                   Actions
                 </th>
               </tr>
@@ -1555,6 +1661,13 @@ function CompaniesPane() {
                         disabled={delBusyId === c.company_id}
                       >
                         จัดการแท็ก
+                      </button>
+                      <button
+                        className="btn btn-sm btn-outline-primary"
+                        onClick={() => openEdit(c)}
+                        disabled={delBusyId === c.company_id}
+                      >
+                        แก้ไข
                       </button>
                       <button
                         className="btn btn-sm btn-outline-danger"
@@ -1610,8 +1723,8 @@ function CompaniesPane() {
           }
         >
           <div className="mb-2">
-            {tags.map((t) => (
-              <span key={t} className="badge text-bg-light me-2">
+            {tags.map((t, i) => (
+              <span key={`${t}-${i}`} className="badge text-bg-light me-2">
                 {t}{" "}
                 <button
                   className="btn btn-sm btn-link text-danger p-0 ms-1"
@@ -1669,7 +1782,6 @@ function CompaniesPane() {
                       placeholder="เช่น เนส คอร์ปอเรชั่น (ประเทศไทย) จำกัด"
                       required
                     />
-                    <div className="form-text">* จำเป็นต้องกรอก</div>
                   </div>
                   <div className="mb-2">
                     <label className="form-label">Tax ID (ไม่บังคับ)</label>
@@ -1684,15 +1796,68 @@ function CompaniesPane() {
                   </div>
                 </div>
                 <div className="modal-footer">
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary"
-                    onClick={closeAdd}
-                  >
+                  <button type="button" className="btn btn-outline-secondary" onClick={closeAdd}>
                     ยกเลิก
                   </button>
                   <button type="submit" className="btn btn-dark" disabled={addBusy}>
                     บันทึก {addBusy && <SpinnerInline />}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Edit Company */}
+      {showEdit && (
+        <div
+          className="modal d-block"
+          tabIndex="-1"
+          onClick={closeEdit}
+          style={{ backgroundColor: "rgba(0,0,0,0.35)" }}
+        >
+          <div
+            className="modal-dialog modal-dialog-centered"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-content">
+              <div className="modal-header">
+                <h5 className="modal-title">แก้ไขข้อมูลบริษัท</h5>
+                <button type="button" className="btn-close" onClick={closeEdit} />
+              </div>
+              <form onSubmit={doUpdateCompany}>
+                <div className="modal-body">
+                  <div className="mb-3">
+                    <label className="form-label">
+                      ชื่อบริษัท <span className="text-danger">*</span>
+                    </label>
+                    <input
+                      className="form-control"
+                      value={editForm.company_name}
+                      onChange={(e) =>
+                        setEditForm((f) => ({ ...f, company_name: e.target.value }))
+                      }
+                      required
+                    />
+                  </div>
+                  <div className="mb-2">
+                    <label className="form-label">Tax ID (ไม่บังคับ)</label>
+                    <input
+                      className="form-control"
+                      value={editForm.tax_id || ""}
+                      onChange={(e) =>
+                        setEditForm((f) => ({ ...f, tax_id: e.target.value }))
+                      }
+                    />
+                  </div>
+                </div>
+                <div className="modal-footer">
+                  <button type="button" className="btn btn-outline-secondary" onClick={closeEdit}>
+                    ยกเลิก
+                  </button>
+                  <button type="submit" className="btn btn-primary" disabled={editBusy}>
+                    บันทึก {editBusy && <SpinnerInline />}
                   </button>
                 </div>
               </form>
@@ -2035,7 +2200,7 @@ function ReportsPane({ users = [], usersBusy = false }) {
 
   // presets (localStorage)
 
- 
+
 
   const loadDay = async () => {
     try {
@@ -2050,7 +2215,7 @@ function ReportsPane({ users = [], usersBusy = false }) {
   };
 
 
-  
+
 
   const openEntries = async (u, d) => {
     setEntriesUser(u);
