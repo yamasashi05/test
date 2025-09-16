@@ -17,7 +17,9 @@ function About() {
         </div>
       </header>
 
-      <section className="about-content" style={{background : `url(${backgroundImage}) center/cover no-repeat`,backgroundSize: "150px 150px",}}>
+      <section className="about-content" style={{
+        background: `linear-gradient(rgba(255,255,255,0.7), rgba(255,255,255,0.7)), url(${backgroundImage}) center/cover no-repeat`,
+        backgroundSize: "150px 150px",}}>
         <div className="container">
           <div className="about-grid">
             <aside className="about-left">

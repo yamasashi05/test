@@ -99,7 +99,8 @@ const NavbarMain = () => {
         : "none"
     }}
   >
-    <div className="nav-left">
+    
+    <div className="nav-left" style={{}}>
       <Navbar.Brand href="/home" className="d-flex align-items-center">
         {/* <img
           src={logoImage}
