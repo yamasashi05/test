@@ -365,7 +365,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
   const [status, setStatus] = useState("");
   const userOptions = useMemo(() => users.map(userToOption), [users]);
   const [assigneeOpt, setAssigneeOpt] = useState(null);
-  const [tag, setTag] = useState("");
+  const [reviewerOpt, setReviewerOpt] = useState(null);
   const [q, setQ] = useState("");
   const [startIds, setStartIds] = useState({}); // { [assignId]: true }
 
@@ -562,20 +562,55 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
         company_id: pickCompany?.value || undefined,
         category_id: pickCategory || undefined,
         status: status || undefined,
-        // onlyMine toggle (ถ้าเปิดจะ override assigneeOpt)
-        assignee: (onlyMine ? me?.username : assigneeOpt?.value) || undefined,
-        tag: tag || undefined,
         date_from: df || undefined,
         date_to: dt || undefined,
       };
       const { data } = await api.get(`${ASSIGN_BASE}/assignments`, { params });
-      setAssignments(data || []);
+      let filteredData = data || [];
 
-      // NEW: Toast แจ้งเตือน near due (ครั้งแรกหลังโหลด)
-      const near = (data || []).filter((r) => isDueToday(r) || isDueSoon(r) || isOverdue(r));
+      // Apply client-side filtering for assignee and reviewer
+      if (onlyMine && me?.username) {
+        filteredData = filteredData.filter(
+          (assignment) =>
+            (assignment.assignee_username || "") === me.username ||
+            (assignment.reviewer_username || "") === me.username
+        );
+      } else {
+        if (assigneeOpt?.value) {
+          filteredData = filteredData.filter(
+            (assignment) => (assignment.assignee_username || "") === assigneeOpt.value
+          );
+        }
+        if (reviewerOpt?.value) {
+          filteredData = filteredData.filter(
+            (assignment) => (assignment.reviewer_username || "") === reviewerOpt.value
+          );
+        }
+      }
+
+      setAssignments(filteredData);
+
+      // Show toast if no results match the filters
+      if (filteredData.length === 0 && (assigneeOpt?.value || reviewerOpt?.value)) {
+        Swal.fire({
+          toast: true,
+          position: "top-end",
+          icon: "info",
+          title: "ไม่พบงาน",
+          text: `ไม่มีงานที่ตรงกับตัวกรองผู้รับงาน${assigneeOpt?.label ? ` (${assigneeOpt.label})` : ""}${
+            reviewerOpt?.label ? ` และผู้รีวิว (${reviewerOpt.label})` : ""
+          }`,
+          showConfirmButton: false,
+          timer: 3000,
+        });
+      }
+
+      // Toast for near-due assignments
+      const near = filteredData.filter((r) => isDueToday(r) || isDueSoon(r) || isOverdue(r));
       if (!shownToastRef.current && near.length > 0) {
         shownToastRef.current = true;
-        const top3 = near.slice(0, 3)
+        const top3 = near
+          .slice(0, 3)
           .map(
             (r) =>
               `<div class="text-start"><strong>${escapeHtml(r.title || "-")}</strong><br/><span class="text-muted small">${escapeHtml(
@@ -600,6 +635,11 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+  reload();
+}, [q, pickCompany, pickCategory, status, assigneeOpt, reviewerOpt, df, dt, onlyMine]);
+
   // ===== Real-time (Socket) เฉพาะ Assignments =====
   useAssignmentsSocket({
     baseUrl: API_BASE,                             // ใช้ URL เดียวกับ REST
@@ -983,7 +1023,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
             </Field>
           </div>
           <div className="col-md-2">
-            <Field label="ผู้รีวิว">
+            <Field label="ผู้รับงาน">
               <Select
                 options={userOptions}
                 value={assigneeOpt}
@@ -998,13 +1038,18 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
             </Field>
           </div>
           <div className="col-md-2">
-            <Field label="แท็กบริษัท">
-              <input
-                className="form-control"
-                value={tag}
-                onChange={(e) => setTag(e.target.value)}
-                placeholder="เช่น VIP, GroupA"
+            <Field label="ผู้รีวิว">
+              <Select
+                options={userOptions}
+                value={reviewerOpt}
+                onChange={setReviewerOpt}
+                isClearable={!onlyMine}
+                isDisabled={onlyMine}
+                isLoading={usersBusy}
+                placeholder="เลือกผู้ใช้…"
+                styles={rsStyles}
               />
+              {usersBusy && <div className="form-text">กำลังโหลดรายชื่อผู้ใช้…</div>}
             </Field>
           </div>
           <div className="col-md-3">
