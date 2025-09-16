@@ -304,7 +304,7 @@ app.use('/api/notes', notesRoute);
 app.use('/api/excel-editor', excelEditorRoutes);
 app.use('/api/monthly-tax-checklists', monthlyTaxChecklists);
 app.use('/api/registration-checklists', registrationChecklists);
-
+app.use('/api', require('./routes/chartOfAccounts'))
 // Reconcile / Payment
 app.use('/api/reconcilepayment', reconcileUobRoute);
 app.use('/api/reconcilepayment', matchInvoiceRoute);

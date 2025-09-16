@@ -300,7 +300,7 @@ router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
         withholding_percent, withholding_amount, vat_percent, vat, totalDiscount,
         total, notes || '', customer_name, customer_address || '', customer_tax_id || '',
         contact_name || '', contact_phone || '', project_name || '', sales_channel || '', sales_person || '',
-        subtotal, id
+        subtotal, id 
       ]
     );
 
