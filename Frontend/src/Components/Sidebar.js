@@ -558,23 +558,6 @@ export default function Sidebar() {
 
         <div className="sidebar-footer">
           <ul className="sidebar-menu">
-            {settingsItem && (
-              <li>
-                <button
-                  type="button"
-                  className={`menu-item ${location.pathname === "/settings" || settingsNavOpen ? "active" : ""}`}
-                  onClick={() => {
-                    setSettingsNavOpen(true);
-                    setOpenDropdown(null);
-                    navigate("/settings");
-                  }}
-                  title={isCollapsed ? (settingsItem.label || "Setting") : undefined}
-                >
-                  <span className="menu-icon">{settingsItem.icon || <GrSettingsOption />}</span>
-                  <span className="menu-label">{settingsItem.label || "Setting"}</span>
-                </button>
-              </li>
-            )}
             {/* Profile button that opens the combined panel */}
             <li className="profile-footer-item">
               <div className="profile-wrapper" style={{ position: "relative" }}>
@@ -642,6 +625,21 @@ export default function Sidebar() {
                     </div>
 
                     <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+                      {settingsItem && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary"
+                          onClick={() => {
+                            setSettingsNavOpen(true);
+                            setOpenDropdown(null);
+                            setProfileOpen(false);
+                            navigate("/settings");
+                          }}
+                          title={settingsItem.label || "Setting"}
+                        >
+                          <GrSettingsOption style={{ marginRight: 8 }} /> {settingsItem.label || "Setting"}
+                        </button>
+                      )}
                       <button type="button" className="btn btn-sm btn-outline-secondary" onClick={toggleLanguage}>
                         <BsGlobe style={{ marginRight: 8 }} /> {lang[language].toggleLanguage}
                       </button>
