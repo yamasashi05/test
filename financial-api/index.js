@@ -207,6 +207,7 @@ const teamsRoutes = require('./routes/teams');
 const teamUsersRoutes = require('./routes/team_users');
 const creditNotesRoutes = require('./routes/creditnotesUpdate');
 const quotationItemsRoutes = require('./routes/quotation_items');
+const cancelledDocumentsRoutes = require('./routes/cancelledDocuments');
 const salesTasksRoutes = require('./routes/salesTasks');
 const smeCompanyRoutes = require('./routes/sme_company');
 const registrationChecklists = require('./routes/registrationChecklists');
@@ -279,6 +280,7 @@ app.use('/api/receipts', receiptRoutes);
 app.use('/api/invoices', invoiceRoutes);
 app.use('/api/quotations', quotationsRoute);
 app.use('/api', quotationItemsRoutes); // ระวัง path ย่อยซ้อนกับ '/api' อื่น ๆ
+app.use('/api/cancelled-documents', cancelledDocumentsRoutes); // combined + subroutes /quotations, /invoices
 
 // Profiles / Teams / Users
 app.use('/api/profile', profileRoutes);
