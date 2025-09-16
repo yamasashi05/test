@@ -120,7 +120,7 @@ const NavbarMain = () => {
             color: isScrolled ? "#1e293b" : "rgba(255, 255, 255, 1)",
             transition: "all 0.3s ease",
             whiteSpace: "nowrap",
-            marginLeft: "400px",   // ขยับไปทางขวา 400px
+            marginLeft: "200px",   // ขยับไปทางขวา 400px
             fontWeight: "300W"
           }}
         >
@@ -172,22 +172,7 @@ const NavbarMain = () => {
         backgroundColor: isScrolled ? "rgb(115, 118, 122)" : "rgba(255, 255, 255, 0.5)",
         transition: "all 0.3s ease"
       }} />
-      <a href="/home#getstart" style={{ textDecoration: "none" }}>
-        <span 
-          className="nav-item"
-          style={{
-            color: isScrolled ? " #1e293b" : "rgba(255, 255, 255, 1)",
-            fontSize: isScrolled ? "1.1rem" : "1.4rem",
-            transition: "all 0.3s ease",
-          }}
-        >
-          เกี่ยวกับเรา
-        </span>
-      </a>
-      <div className="divider" style={{
-        backgroundColor: isScrolled ? "rgb(115, 118, 122)" : "rgba(255, 255, 255, 0.5)",
-        transition: "all 0.3s ease"
-      }} />
+      
       
       <div 
         className="services-dropdown-container"
@@ -207,7 +192,7 @@ const NavbarMain = () => {
               gap: "6px"
             }}
           >
-            บริการของเรา
+            อีเว้นท์
             <span 
               style={{
                 display: "inline-block",
@@ -239,7 +224,7 @@ const NavbarMain = () => {
             transition: "all 0.3s ease",
           }}
         >
-          ฝึกงาน
+          บทความ
         </span>
       </a>
       <div className="divider" style={{
@@ -253,6 +238,7 @@ const NavbarMain = () => {
             color: isScrolled ? " #1e293b" : "rgba(255, 255, 255, 1)",
             fontSize: isScrolled ? "1.1rem" : "1.4rem",
             transition: "all 0.3s ease",
+            marginRight: "200px",  
           }}
         >
           ติดต่อเรา

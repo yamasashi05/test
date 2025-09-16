@@ -264,7 +264,7 @@ function LandingPage() {
           zIndex: 3,
         }}
       >
-        <div style={{ display: "flex", gap: 10, pointerEvents: "auto" }}>
+        <div style={{ display: "flex", gap: 30, pointerEvents: "auto" }}>
           {slides.map((_, i) => (
             <button
               key={i}
@@ -284,7 +284,7 @@ function LandingPage() {
           ))}
         </div>
 
-        <button
+        {/* <button
           onClick={togglePlay}
           aria-pressed={!isPlaying}
           style={{
@@ -298,7 +298,7 @@ function LandingPage() {
           }}
         >
           {isPlaying ? "Pause" : "Play"}
-        </button>
+        </button> */}
       </div>
 
       {/* ตัวอย่างการใช้งาน Helpers (ลบออกได้หลังทดสอบ) */}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import LandingPage from "./Home-page/Landing-page";
 import About from "./Home-page/About";
+import Blog from "./Home-page/Blog";
 
 function HomePage() {
   
@@ -9,6 +10,7 @@ function HomePage() {
     <>
       <LandingPage />
       <About />
+      <Blog />
     </>
   );
 }
