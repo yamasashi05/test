@@ -5,6 +5,7 @@ import {
 } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import axios from 'axios';
+import socket from '../../socket';
 import dayjs from 'dayjs';
 import ItemListModal from './ItemListModal'; // ต้องมีไฟล์นี้หรือแทนที่ตามโครงสร้างโปรเจกต์ของคุณ
 import Select from 'react-select';
@@ -142,6 +143,40 @@ export default function QuotationForm({
     return '';
   };
 
+  // CANCEL quotation by setting status to 'cancelled'
+  const handleCancel = async () => {
+    if (!quotation?.id) return;
+    const result = await Swal.fire({
+      title: 'ยกเลิกใบเสนอราคา?',
+      text: 'ยืนยันเพื่อเปลี่ยนสถานะเป็น "cancelled"',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันยกเลิก',
+      cancelButtonText: 'ยกเลิก'
+    });
+    if (!result.isConfirmed) return;
+
+    setDeleting(true);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await axios.put(
+        `${process.env.REACT_APP_API_URL}/api/quotations/${quotation.id}/status`,
+        { status: 'cancelled' },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      try { socket.emit('quotationStatusUpdated', { id: quotation.id, newStatus: 'cancelled', invoice_ref: res?.data?.invoice_ref }); } catch (_) {}
+      Swal.fire('สำเร็จ', 'เปลี่ยนสถานะเป็น Cancelled แล้ว', 'success');
+      if (onClose) onClose();
+      // Ensure list reflects change even if server doesn't echo socket
+      setTimeout(() => { try { window.location(); } catch (_) {} }, 300);
+    } catch (err) {
+      const msg = err?.response?.data?.error || 'ไม่สามารถยกเลิกใบเสนอราคาได้';
+      Swal.fire('เกิดข้อผิดพลาด', msg, 'error');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   // Modal: แก้ไขรายการสินค้า
   const handleEditItems = () => setShowEditItemsModal(true);
   const handleSaveItems = (items) => {
@@ -162,15 +197,15 @@ export default function QuotationForm({
     ...cust
   }));
 
-  // DELETE quotation
+  // CANCEL quotation (soft-cancel)
   const handleDelete = async () => {
     const result = await Swal.fire({
-      title: 'ลบใบเสนอราคา?',
-      text: 'คุณต้องการลบใบเสนอราคานี้ถาวรหรือไม่',
+      title: 'ยกเลิกใบเสนอราคา?',
+      text: 'การยกเลิกจะเปลี่ยนสถานะเป็น "cancelled" และยังคงอยู่ในระบบ',
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonText: 'ลบ',
-      cancelButtonText: 'ยกเลิก'
+      confirmButtonText: 'ยืนยันยกเลิก',
+      cancelButtonText: 'ปิด'
     });
     if (result.isConfirmed) {
       setDeleting(true);
@@ -180,10 +215,11 @@ export default function QuotationForm({
           `${process.env.REACT_APP_API_URL}/api/quotations/${quotation.id}`,
           { headers: { Authorization: `Bearer ${token}` } }
         );
-        Swal.fire('ลบสำเร็จ', '', 'success');
+        Swal.fire('ยกเลิกสำเร็จ', 'เอกสารถูกเปลี่ยนสถานะเป็นยกเลิก', 'success');
         if (onClose) onClose();
       } catch (err) {
-        Swal.fire('ลบไม่สำเร็จ', '', 'error');
+        const msg = err?.response?.data?.error || 'ยกเลิกไม่สำเร็จ';
+        Swal.fire('ไม่สามารถยกเลิกได้', msg, 'error');
       } finally {
         setDeleting(false);
       }
@@ -515,8 +551,8 @@ console.log('Payload:', payload);
         <div className="d-flex mt-3 justify-content-between">
           <div>
             {isEdit &&
-              <Button variant="danger" onClick={handleDelete} disabled={deleting}>
-                {deleting ? <Spinner size="sm" /> : 'ลบใบเสนอราคา'}
+              <Button variant="danger" onClick={handleCancel} disabled={deleting}>
+                {deleting ? <Spinner size="sm" /> : 'ยกเลิกใบเสนอราคา'}
               </Button>
             }
           </div>
