@@ -25,7 +25,7 @@ router.post('/', async (req, res) => {
 // 🔍 READ - ดูรายชื่อบริษัททั้งหมด
 router.get('/', async (req, res) => {
     try {
-        const [rows] = await db.promise().query('SELECT * FROM financialsubmission2024 ORDER BY company_name');
+        const [rows] = await db.promise().query('SELECT * FROM customers ORDER BY name');
         res.json(rows);
     } catch (err) {
         console.error('❌ Failed to fetch companies:', err);
