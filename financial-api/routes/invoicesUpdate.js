@@ -3,6 +3,7 @@ const router = express.Router();
 const db = require('../db');
 const authenticateToken = require('../middleware/authenticateToken');
 const { generateInvoiceNoPerCompanyTeam } = require('../utils/sequenceGenerator');
+const mailer = require('../utils/mailer');
 
 
 /* ────────────────────────────────────────────────────────────
@@ -250,6 +251,30 @@ router.post('/', authenticateToken, async (req, res) => {
     const [[newInvoice]] = await connection.query('SELECT * FROM quotations WHERE id = ?', [invoice_id]);
     const io = req.app.get('io');
     io.emit('invoiceCreated', newInvoice);
+
+    // Attempt to email the invoice to the customer's email from companies table
+    try {
+      const [[companyRow]] = await db.promise().query(
+        'SELECT company_name, email FROM companies WHERE id = ?',
+        [company_id]
+      );
+      const customerEmail = companyRow && companyRow.email ? String(companyRow.email).trim() : '';
+      if (customerEmail) {
+        await mailer.sendInvoiceEmail({
+          to: customerEmail,
+          companyName: companyRow.company_name || '',
+          customerName: customer_name || '',
+          invoiceRef: invoice_ref,
+          invoiceDate: toDateOnly(invoice_date),
+          dueDate: toDateOnly(due_date),
+          total,
+          items,
+        });
+      }
+    } catch (mailErr) {
+      console.error('⚠️ Failed to send invoice email:', mailErr);
+      // Do not fail the request if email fails
+    }
 
     res.json({ success: true, id: invoice_id, invoice_ref });
   } catch (err) {
