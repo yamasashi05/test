@@ -226,11 +226,11 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
       data = data.filter((q) => getInvoiceStatus(q) === statusFilter.toLowerCase());
     if (startDate)
       data = data.filter(
-        (q) => new Date(q.quotation_date) >= new Date(startDate)
+        (q) => new Date(q.invoice_date || q.quotation_date) >= new Date(startDate)
       );
     if (endDate)
       data = data.filter(
-        (q) => new Date(q.quotation_date) <= new Date(endDate)
+        (q) => new Date(q.invoice_date || q.quotation_date) <= new Date(endDate)
       );
     setFiltered(data);
     setCurrentPage(1);
@@ -594,6 +594,10 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                       <td className="text-primary text-decoration-underline" style={{ cursor: "pointer" }}
                         onClick={async (e) => {
                           e.stopPropagation();
+                          if (inv._archived) {
+                            Swal.fire("ใบแจ้งหนี้ยกเลิกแล้ว", "รายการนี้ถูกยกเลิกและเก็บในประวัติ ไม่สามารถเปิดแก้ไขได้", "info");
+                            return;
+                          }
                           try {
                             const res = await axios.get(
                               `${process.env.REACT_APP_API_URL}/api/invoices/${inv.id}`,
