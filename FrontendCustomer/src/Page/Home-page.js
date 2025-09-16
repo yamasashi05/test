@@ -331,7 +331,7 @@ function HomePage() {
                       <p className="card-text fs-5 mb-4" style={{ fontFamily: "Prompt, sans-serif", lineHeight: "1.8" }}>
                         <strong className="text-danger">บริษัท สำนักงานอรอนงค์การบัญชีและสอบบัญชี จำกัด</strong> 
                         องค์กรที่มีประวัติศาสตร์ยาวนานกว่า <strong className="text-success">50 ปี</strong> ตั้งแต่ปี 2517 
-                        โดยคุณอรอนงค์ <br /> สหเกียรติมนตรี และต่อเนื่องมาถึงทายาทรุ่นที่ 2 ในปัจจุบัน
+                        โดยคุณอรอนงค์ สหเกียรติมนตรี sและต่อเนื่องมาถึงทายาทรุ่นที่ 2 ในปัจจุบัน
                       </p>
                       <p className="card-text fs-6 mb-4" style={{ fontFamily: "Prompt, sans-serif", lineHeight: "1.7", color: "#6b7280" }}>
                         เราเชี่ยวชาญด้านการทำบัญชี การสอบบัญชี การให้คำปรึกษาทางกฎหมายและภาษีอากร 

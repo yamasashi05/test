@@ -1,160 +1,52 @@
+import React from "react";
+import './About.css';
+import backgroundImage from '../../image/favicon1.png';
+
 function About() {
-  const styles = {
-    container: {
-      backgroundColor: '#ffffff',
-      minHeight: '100vh',
-      padding: '80px 20px',
-      fontFamily: '"Segoe UI", Tahoma, Geneva, Verdana, sans-serif'
-    },
-    maxWidth: {
-      maxWidth: '1200px',
-      margin: '0 auto'
-    },
-    header: {
-      textAlign: 'center',
-      marginBottom: '80px'
-    },
-    mainTitle: {
-      fontSize: '3rem',
-      fontWeight: '700',
-      color: '#333',
-      marginBottom: '20px',
-      lineHeight: '1.2'
-    },
-    subtitle: {
-      fontSize: '1.3rem',
-      color: '#666',
-      lineHeight: '1.6',
-      maxWidth: '800px',
-      margin: '0 auto'
-    },
-    highlight: {
-      color: '#dc2626',
-      fontWeight: '600'
-    },
-    content: {
-      display: 'grid',
-      gridTemplateColumns: '1fr',
-      gap: '60px',
-      marginBottom: '80px'
-    },
-    section: {
-      textAlign: 'center'
-    },
-    sectionTitle: {
-      fontSize: '2.2rem',
-      fontWeight: '600',
-      color: '#333',
-      marginBottom: '30px',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: '10px'
-    },
-    sectionContent: {
-      fontSize: '1.1rem',
-      color: '#555',
-      lineHeight: '1.8',
-      maxWidth: '900px',
-      margin: '0 auto'
-    },
-    companyName: {
-      color: '#dc2626',
-      fontWeight: '600'
-    },
-    statsContainer: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-      gap: '40px',
-      marginTop: '60px'
-    },
-    statItem: {
-      textAlign: 'center',
-      padding: '40px 20px'
-    },
-    statNumber: {
-      fontSize: '4rem',
-      fontWeight: '700',
-      color: '#dc2626',
-      marginBottom: '10px',
-      display: 'block'
-    },
-    statLabel: {
-      fontSize: '1.2rem',
-      color: '#333',
-      fontWeight: '500',
-      lineHeight: '1.4'
-    },
-    divider: {
-      width: '100px',
-      height: '4px',
-      backgroundColor: '#dc2626',
-      margin: '40px auto',
-      borderRadius: '2px'
-    }
-  };
-
   return (
-    <div style={styles.container}>
-      <div style={styles.maxWidth}>
-        {/* Header Section */}
-        <div style={styles.header}>
-          <h1 style={styles.mainTitle}>
-            เกี่ยวกับเรา
-          </h1>
-          <p style={styles.subtitle}>
-            มากกว่า <span style={styles.highlight}>50 ปี</span>แห่งประสบการณ์ในการให้บริการด้านบัญชี 
-            การสอบบัญชี และให้คำปรึกษาทางการเงิน
-          </p>
+    <div className="about-page" style={{marginTop: "70px"}}>
+      <header className="about-hero">
+        <div className="about-hero-inner">
+          <h1 className="about-title">About Us</h1>
+
+          <button className="lang-btn" aria-haspopup="listbox" aria-label="Choose language">
+            <span className="lang-icon">🌐</span>
+            <span className="lang-text">ENGLISH</span>
+            <span className="lang-caret">▾</span>
+          </button>
         </div>
+      </header>
 
-        <div style={styles.divider}></div>
+      <section className="about-content" style={{background : `url(${backgroundImage}) center/cover no-repeat`,backgroundSize: "150px 150px",}}>
+        <div className="container">
+          <div className="about-grid">
+            <aside className="about-left">
+              <h2>Overview</h2>
+              <span className="left-underline" aria-hidden="true"></span>
+            </aside>
 
-        {/* Main Content */}
-        <div style={styles.content}>
-          <div style={styles.section}>
-            <h2 style={styles.sectionTitle}>
-              🏢 เราคือใคร?
-            </h2>
-            <div style={styles.sectionContent}>
+            <div className="about-right" >
               <p>
-                <span style={styles.companyName}>บริษัท สำนักงานอรอนงค์การบัญชีและสอบบัญชี จำกัด</span> 
-                องค์กรที่มีประวัติศาสตร์ยาวนานกว่า 50 ปี ตั้งแต่ปี 2517 โดยคุณอรอนงค์ สหเกียรติมนตรี 
-                และต่อเนื่องมาถึงทายาทรุ่นที่ 2 ในปัจจุบัน
-              </p>
-              <br />
-              <p>
-                เราเชี่ยวชาญด้านการทำบัญชี การสอบบัญชี การให้คำปรึกษาทางกฎหมายและภาษีอากร 
-                พร้อมทีมงานมืออาชีพที่มีใบอนุญาตครบถ้วน มีสำนักงานตั้งอยู่ที่กรุงเทพมหานคร 
-                และบริษัทในเครือ <span style={styles.companyName}>ไทย แทคซ์ แอนด์ ลอว์ จำกัด</span> 
-                เพื่อให้บริการที่ครอบคลุมทุกด้าน
+                We are an international law firm that serves a broad range of clients around the world in private
+                equity, M&A and other complex corporate transactions; investment fund formation and alternative
+                asset management; restructurings; high-stakes commercial and intellectual property litigation; and
+                white collar and government disputes. We offer the highest quality legal advice coupled with
+                extraordinary, tailored service to deliver exceptional results to our clients and help their businesses
+                succeed. We invest in the brightest legal talent and build dynamic teams that operate at the
+                pinnacle of their respective areas. And we believe in empowering our lawyers, encouraging
+                entrepreneurialism, operating ethically and with integrity, and collaborating to bring our best to
+                every engagement. These principles have guided us in building successful long-term partnerships
+                with clients since our founding in 1909.
               </p>
             </div>
           </div>
         </div>
-
-        <div style={styles.divider}></div>
-
-        {/* Stats Section */}
-        <div style={styles.statsContainer}>
-          <div style={styles.statItem}>
-            <span style={styles.statNumber}>50+</span>
-            <div style={styles.statLabel}>
-              ปีประสบการณ์<br />
-              ในวงการบัญชี
-            </div>
-          </div>
-          <div style={styles.statItem}>
-            <span style={styles.statNumber}>CPA</span>
-            <div style={styles.statLabel}>
-              ทีมผู้เชี่ยวชาญ<br />
-              ใบอนุญาตครบถ้วน
-            </div>
-          </div>
-        </div>
-      </div>
+      </section>
     </div>
   );
 }
 
 export default About;
+
+
+    
