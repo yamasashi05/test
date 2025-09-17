@@ -88,7 +88,7 @@ const NavbarMain = () => {
       zIndex: 1000,
       padding: isScrolled ? "10px 20px" : "20px 20px",
       background: isScrolled 
-        ? "rgba(255, 255, 255, 0.9)" 
+        ? "rgba(255, 255, 255, 1)" 
         : "transparent",
       borderBottom: isScrolled 
         ? "1px solid rgba(0, 0, 0, 0.1)" 

@@ -140,6 +140,7 @@ function LandingPage() {
         minHeight: 420,
         overflow: "hidden",
         background: "#000",
+        fontFamily: "Prompt, sans-serif",
       }}
     >
       {/* รูปภาพทุกสไลด์ */}

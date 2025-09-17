@@ -21,7 +21,7 @@ function Infographic() {
   ];
 
   return (
-    <section className="infographic-root">
+    <section className="infographic-root" style={{fontFamily: "Prompt, sans-serif"}}>
       <div className="infographic-overlay" />
       <div className="infographic-content container">
         <h2 className="infographic-heading">By the Numbers</h2>
