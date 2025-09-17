@@ -67,6 +67,49 @@ export default function InvoicePaperPage() {
             .save();
     };
 
+    const handleSendEmail = async () => {
+    // Check for default email
+    const defaultEmail = quotation?.contact_email || quotation?.customer_email || '';
+    let to = defaultEmail;
+
+    // If no default email, prompt the user
+    if (!to) {
+        to = window.prompt('กรุณากรอกอีเมลผู้รับ (Recipient Email)', '');
+        if (!to) return; // Exit if user cancels prompt
+    }
+
+    // Construct email content
+    const amount = Number(quotation?.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
+    const subject = `Invoice ${quotation?.invoice_ref || quotation?.quotation_no || ''}`.trim();
+    const bodyLines = [
+        `สวัสดี ${quotation?.contact_name || quotation?.customer_name || ''}`,
+        '',
+        'แนบใบแจ้งหนี้ของคุณไว้ให้เรียบร้อยแล้ว.',
+        `เลขที่: ${quotation?.invoice_ref || quotation?.quotation_no || '-'}`,
+        `ยอดเงิน: ${amount}`,
+        `กำหนดชำระ: ${quotation?.due_date || ''}`,
+        '',
+        'ดู/ดาวน์โหลดเอกสารได้ที่ลิงก์นี้:',
+        window.location.href,
+        '',
+        `${company?.company_name || ''}`,
+    ];
+    const body = bodyLines.join('\n');
+
+    // Send email via API
+    try {
+        await axios.post(
+            `${process.env.REACT_APP_API_URL}/api/invoices/${id}/send`,
+            { to, subject, body },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        alert('ส่งอีเมลสำเร็จ');
+    } catch (err) {
+        console.error('Error sending email:', err);
+        alert('เกิดข้อผิดพลาดในการส่งอีเมล: ' + (err.response?.data?.message || err.message));
+    }
+};
+
     if (loading) {
         return (
             <div className="p-5 text-center">
@@ -89,6 +132,9 @@ export default function InvoicePaperPage() {
                 <ButtonGroup>
                     <Button variant="success" onClick={handleDownloadPDF}>
                         <i className="bi bi-file-earmark-arrow-down"></i> ดาวน์โหลด PDF
+                    </Button>
+                    <Button variant="warning" onClick={handleSendEmail}>
+                        <i className="bi bi-envelope"></i> ส่งอีเมล
                     </Button>
                     <Button variant="primary" onClick={handlePrint}>
                         <i className="bi bi-printer"></i> พิมพ์
