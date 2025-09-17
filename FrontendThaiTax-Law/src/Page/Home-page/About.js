@@ -1,51 +1,66 @@
 import React from "react";
-import './About.css';
-import backgroundImage from '../../image/favicon1.png';
+import "./About.css";
 
 function About() {
   return (
-    <div className="about-page" style={{marginTop: "70px"}}>
-      <header className="about-hero">
-        <div className="about-hero-inner">
-          <h1 className="about-title">About Us</h1>
+    <div className="about-container">
+      <section className="company-overview">
+        <h1>ภาพรวมบริษัท <span className="highlight">Thai Tax & Law</span></h1>
+        <p className="intro-text">
+          <strong>Thai Tax & Law</strong> คือสำนักงานกฎหมายที่มุ่งเน้นการให้บริการด้าน
+          <strong>ทวงถามและติดตามหนี้</strong> โดยมีทีมทนายความและผู้เชี่ยวชาญเฉพาะด้านครบวงจร 
+          เพื่อให้ลูกค้าสามารถปกป้องสิทธิ์และประโยชน์ของตนได้อย่างถูกต้องตามกฎหมายและมีประสิทธิภาพ
+        </p>
+      </section>
 
-          <button className="lang-btn" aria-haspopup="listbox" aria-label="Choose language">
-            <span className="lang-icon">🌐</span>
-            <span className="lang-text">ENGLISH</span>
-            <span className="lang-caret">▾</span>
-          </button>
-        </div>
-      </header>
-
-      <section className="about-content" style={{
-        background: `linear-gradient(rgba(255,255,255,0.7), rgba(255,255,255,0.7)), url(${backgroundImage}) center/cover no-repeat`,
-        backgroundSize: "150px 150px",}}>
-        <div className="container">
-          <div className="about-grid">
-            <aside className="about-left">
-              <h2>ภาพรวม</h2>
-              <span className="left-underline" aria-hidden="true"></span>
-            </aside>
-
-            <div className="about-right" >
-              <p>
-                We are an international law firm that serves a broad range of clients around the world in private
-                equity, M&A and other complex corporate transactions; investment fund formation and alternative
-                asset management; restructurings; high-stakes commercial and intellectual property litigation; and
-                white collar and government disputes. We offer the highest quality legal advice coupled with
-                extraordinary, tailored service to deliver exceptional results to our clients and help their businesses
-                succeed. We invest in the brightest legal talent and build dynamic teams that operate at the
-                pinnacle of their respective areas. And we believe in empowering our lawyers, encouraging
-                entrepreneurialism, operating ethically and with integrity, and collaborating to bring our best to
-                every engagement. These principles have guided us in building successful long-term partnerships
-                with clients since our founding in 1909.
-              </p>
-            </div>
+      <section className="strengths">
+        <h2>จุดแข็งและความเชี่ยวชาญ</h2>
+        <div className="strengths-grid">
+          <div className="strength-item">
+            <h3>ทนายทวงหนี้</h3>
+            <p>ทีมทนายความผู้เชี่ยวชาญด้านการติดตามหนี้และบังคับคดี</p>
+          </div>
+          <div className="strength-item">
+            <h3>CPA ทำสำนวนคดี</h3>
+            <p>จัดทำสำนวนเพื่อรองรับการใช้สิทธิทางภาษี สามารถบันทึกหนี้สูญได้ตามกฎหมาย</p>
+          </div>
+          <div className="strength-item">
+            <h3>ทีมผู้เชี่ยวชาญหลากหลายสาขา</h3>
+            <p>ประกอบด้วย <strong>ทนายความ, ผู้สอบบัญชี (CPA), ทีมนักสืบ และทีมนักข่าว</strong> ทำงานร่วมกันอย่างเป็นระบบ</p>
           </div>
         </div>
+      </section>
+
+      <section className="services">
+        <h2>บริการเฉพาะทาง</h2>
+        <div className="services-grid">
+          <div className="service-item">
+            <h3>Legal Due Diligence</h3>
+            <p>ตรวจสอบเอกสารและความเสี่ยงทางกฎหมายอย่างรอบด้าน</p>
+          </div>
+          <div className="service-item">
+            <h3>คดีครอบครัว</h3>
+            <ul>
+              <li><strong>การสมรส</strong> – ที่ปรึกษาด้านเอกสารและการจดทะเบียน</li>
+              <li><strong>การหย่า</strong> – ให้คำแนะนำและดำเนินการด้านกฎหมายอย่างถูกต้องและรอบคอบ</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section className="mission">
+        <h2>พันธกิจของเรา</h2>
+        <p>
+          Thai Tax & Law มุ่งมั่นที่จะเป็นที่พึ่งให้กับลูกค้าในทุกปัญหาด้านกฎหมาย โดยเน้น 
+          <strong>ความถูกต้อง โปร่งใส และประสิทธิภาพ</strong> เพื่อช่วยให้การจัดการหนี้สินและปัญหาทางกฎหมายต่าง ๆ 
+          เป็นไปอย่างราบรื่น พร้อมทั้งคำนึงถึงผลประโยชน์สูงสุดของลูกค้า
+        </p>
       </section>
     </div>
   );
 }
 
 export default About;
+
+
+    

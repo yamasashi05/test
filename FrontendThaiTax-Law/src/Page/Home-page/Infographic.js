@@ -17,7 +17,7 @@ function Infographic() {
     { number: "95%", title: "LATHAM LAWYERS PARTICIPATE\nIN PRO BONO WORK" },
     { number: "60+", title: "LANGUAGES SPOKEN" },
     { number: "270,400+", title: "PRO BONO HOURS IN 2024" },
-    { number: "14", title: "COUNTRIES IN WHICH THE FIRM\nIS LOCATED" },
+    { number: "CPA", title: "COUNTRIES IN WHICH THE FIRM\nIS LOCATED" },
   ];
 
   return (
