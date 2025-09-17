@@ -23,7 +23,7 @@ function About() {
         <div className="container">
           <div className="about-grid">
             <aside className="about-left">
-              <h2>Overview</h2>
+              <h2>ภาพรวม</h2>
               <span className="left-underline" aria-hidden="true"></span>
             </aside>
 

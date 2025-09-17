@@ -131,12 +131,13 @@ function LandingPage() {
   const active = slides[index] || {};
 
   return (
+    <div>
     <section
       aria-label="Hero carousel"
       style={{
         position: "relative",
         width: "100%",
-        height: "100vh",
+        height: "85vh",
         minHeight: 420,
         overflow: "hidden",
         background: "#000",
@@ -250,20 +251,40 @@ function LandingPage() {
       </div>
 
       {/* Controls */}
-      <div
+      
+
+      
+    </section>
+    <div
         style={{
           position: "absolute",
           left: 0,
-          right: 0,
-          bottom: 18,
+          right: 1500,
+          bottom: 110,
           display: "flex",
           justifyContent: "center",
           alignItems: "center",
           gap: 16,
           pointerEvents: "none",
           zIndex: 3,
+          
         }}
       >
+        {/* <button
+          onClick={togglePlay}
+          aria-pressed={!isPlaying}
+          style={{
+            pointerEvents: "auto",
+            background: "rgba(0,0,0,0.55)",
+            color: "#fff",
+            border: "1px solid rgba(255,255,255,0.12)",
+            padding: "0px 12px",
+            borderRadius: 100,
+            cursor: "pointer",
+          }}
+        >
+          {isPlaying ? "=" : "<"}
+        </button>  */}
         <div style={{ display: "flex", gap: 30, pointerEvents: "auto" }}>
           {slides.map((_, i) => (
             <button
@@ -274,58 +295,19 @@ function LandingPage() {
                 width: 12,
                 height: 12,
                 borderRadius: "50%",
-                background: i === index ? "#fff" : "rgba(255,255,255,0.45)",
+                background: i === index ? "#000000ff" : "rgba(78, 78, 78, 0.45)",
                 border: "none",
                 cursor: "pointer",
                 transition: "transform 200ms, background 200ms",
-                transform: i === index ? "scale(1.15)" : "scale(1)",
+                transform: i === index ? "scale(1)" : "scale(0.9)",
               }}
             />
           ))}
         </div>
 
-        {/* <button
-          onClick={togglePlay}
-          aria-pressed={!isPlaying}
-          style={{
-            pointerEvents: "auto",
-            background: "rgba(0,0,0,0.55)",
-            color: "#fff",
-            border: "1px solid rgba(255,255,255,0.12)",
-            padding: "8px 12px",
-            borderRadius: 20,
-            cursor: "pointer",
-          }}
-        >
-          {isPlaying ? "Pause" : "Play"}
-        </button> */}
+         
       </div>
-
-      {/* ตัวอย่างการใช้งาน Helpers (ลบออกได้หลังทดสอบ) */}
-      {/* 
-        useEffect(() => {
-          // เพิ่มสไลด์ใหม่หลัง 2 วิ (เดโม)
-          const t = setTimeout(() => {
-            addSlide({
-              src: "https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?q=80&w=2000&auto=format&fit=crop",
-              tag: "NEW",
-              title: "Add slide by code",
-              description: "This slide was appended using addSlide(...)",
-              ctaText: "Nice!",
-              hAlign: "center",
-              vAlign: "bottom",
-              overlay: 0.3,
-              textColor: "#fff",
-            });
-          }, 2000);
-
-          // แก้ข้อความสไลด์ที่ 0
-          updateSlideText(0, { title: "Updated Title ✨" });
-
-          return () => clearTimeout(t);
-        }, []);
-      */}
-    </section>
+    </div>
   );
 }
 

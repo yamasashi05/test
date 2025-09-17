@@ -1,4 +1,8 @@
 /* Navigation Bar Responsive Styles */
+.about-page {
+  font-family: 'Georgia', 'Times New Roman', serif;
+  color: #3b3b3b;
+}
 
 .custom-navbar {
   display: flex;

@@ -4,7 +4,6 @@ import { createBrowserRouter, RouterProvider, Navigate } from "react-router-dom"
 // Components
 import NavbarMain from "./components/Navigation-Bar";
 import Footer from "./components/Footer";
-import ContactWidget from "./components/ContactWidget";
 
 // Pages
 import HomePage from "./Page/Home-page";
@@ -46,7 +45,6 @@ function App() {
         <RouterProvider router={router} />
       </header>
       <Footer />
-      <ContactWidget />
     </div>
   );
 }
