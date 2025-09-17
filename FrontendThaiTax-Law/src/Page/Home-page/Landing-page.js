@@ -5,10 +5,10 @@ function LandingPage() {
   const [slides, setSlides] = useState([
     {
       src: "https://scontent.fbkk12-6.fna.fbcdn.net/v/t39.30808-6/542756458_1406780907752134_8418352458254662707_n.jpg?_nc_cat=109&ccb=1-7&_nc_sid=833d8c&_nc_eui2=AeGJsrtQDakjo0INnJmiIT7Vqg8A7s9DIJeqDwDuz0Mgl_jsXbHb3p4hXl2dVUIApdkZkYDTG5_bsGMGS8T9ld4t&_nc_ohc=MNy15OpPYLsQ7kNvwERStA3&_nc_oc=Adlp66iz2QYZIYSOlArJ0tZ3cskz2FevAOqIQBFiCd0GnM3OxYHHoLMPO5S4yudTDFc&_nc_zt=23&_nc_ht=scontent.fbkk12-6.fna&_nc_gid=1AE0PDoe4BHQ5ObPjs1Cgg&oh=00_Afa-GjgEs_fuOWMU_QNwYKl1y-xPZ-EDFAtM1N0o4bKTeg&oe=68CECF15",
-      tag: "ON-DEMAND WEBCAST",
-      title: "A “Golden Age” of AI and Data Center Dominance",
+      tag: "บริการทวงหนี้",
+      title: "ทนายความทวงหนี้โดยเฉพาะ",
       description:
-        "Latham’s Artificial Intelligence and Data Center leaders analyze potential implications of the recent guidance.",
+        "ดำเนินการติดตามและทวงถามหนี้อย่างถูกต้องตามกฎหมาย ปกป้องสิทธิและผลประโยชน์ของคุณ",
       ctaText: "VIEW NOW",
       ctaHref: "#",
       hAlign: "left", // left | center | right
@@ -18,9 +18,9 @@ function LandingPage() {
     },
     {
       src: "https://scontent.fbkk13-1.fna.fbcdn.net/v/t39.30808-6/532381812_1391915742571984_5097868938586017047_n.jpg?_nc_cat=108&ccb=1-7&_nc_sid=833d8c&_nc_eui2=AeFr0embhNT4JmiYIifmDYMy412fZXpPV4DjXZ9lek9XgDikRHMGm989VVqPgM5jzmWg8w2YiBkjeHypWhcCWtJ5&_nc_ohc=wxNDeuFWeEUQ7kNvwEg5IZX&_nc_oc=Admj_3wNEBhIhbgpNHeKngmQ_jz-73Neq9lASD0mfehoaT8dIGBA6LG8wdVSmfCkipE&_nc_zt=23&_nc_ht=scontent.fbkk13-1.fna&_nc_gid=EXS4ur7z0MVmLBh-r2_v4w&oh=00_AfYSqnN91LSeZYlS11oGCi6aPU7n0Db3KvOik4FXpxU72A&oe=68CEF2A1",
-      tag: "INSIGHTS",
-      title: "Design Systems for Modern Web",
-      description: "Scale your UI with tokens, theming, and accessibility first.",
+      tag: "กฎหมายหนี้สิน",
+      title: "การทวงหนี้อย่างมืออาชีพ",
+      description: "ทีมทนายความผู้เชี่ยวชาญช่วยบริหารจัดการหนี้ ทั้งในและนอกศาล เพื่อเพิ่มโอกาสในการได้รับชำระหนี้คืน",
       ctaText: "Read Guide",
       ctaHref: "#",
       hAlign: "center",
@@ -30,9 +30,9 @@ function LandingPage() {
     },
     {
       src: "https://scontent.fbkk9-3.fna.fbcdn.net/v/t39.30808-6/492554793_1298012765295616_4828764475061325651_n.jpg?stp=cp6_dst-jpg_tt6&_nc_cat=105&ccb=1-7&_nc_sid=833d8c&_nc_eui2=AeEHae0Vsc-At07VrxI7obtajDhVFqhs2GOMOFUWqGzYY7sS123qZ94lYW778RfpMjSzecra9QvPs5f3C36n2xe8&_nc_ohc=u00xE3ttLUoQ7kNvwEVvxuL&_nc_oc=Adl-mPWBaYPtFOxMT-F0ky4iwynPTec47C8fAwVKWCO0gKzZB39HuWTqKc4MaD26UIg&_nc_zt=23&_nc_ht=scontent.fbkk9-3.fna&_nc_gid=iXrlCZk0t5mw4vyPX9-4AA&oh=00_AfaRGwNQUkX2ClmC_WJaj2NYEOmU-Tx0xpDAqZOaRce5FA&oe=68CED614",
-      tag: "CASE STUDY",
-      title: "From Sketch to Production",
-      description: "See how we cut build time by 40% using a modular architecture.",
+      tag: "ที่ปรึกษาทางกฎหมาย",
+      title: "วางกลยุทธ์ติดตามหนี้",
+      description: "ให้คำแนะนำทางกฎหมายและแนวทางทวงหนี้ที่เหมาะสมกับแต่ละกรณี เพื่อให้การทวงหนี้มีประสิทธิภาพและประหยัดเวลา",
       ctaText: "Explore",
       ctaHref: "#",
       hAlign: "right",
@@ -131,13 +131,12 @@ function LandingPage() {
   const active = slides[index] || {};
 
   return (
-    <div>
     <section
       aria-label="Hero carousel"
       style={{
         position: "relative",
         width: "100%",
-        height: "85vh",
+        height: "100vh",
         minHeight: 420,
         overflow: "hidden",
         background: "#000",
@@ -251,40 +250,20 @@ function LandingPage() {
       </div>
 
       {/* Controls */}
-      
-
-      
-    </section>
-    <div
+      <div
         style={{
           position: "absolute",
           left: 0,
-          right: 1500,
-          bottom: 110,
+          right: 0,
+          bottom: 18,
           display: "flex",
           justifyContent: "center",
           alignItems: "center",
           gap: 16,
           pointerEvents: "none",
           zIndex: 3,
-          
         }}
       >
-        {/* <button
-          onClick={togglePlay}
-          aria-pressed={!isPlaying}
-          style={{
-            pointerEvents: "auto",
-            background: "rgba(0,0,0,0.55)",
-            color: "#fff",
-            border: "1px solid rgba(255,255,255,0.12)",
-            padding: "0px 12px",
-            borderRadius: 100,
-            cursor: "pointer",
-          }}
-        >
-          {isPlaying ? "=" : "<"}
-        </button>  */}
         <div style={{ display: "flex", gap: 30, pointerEvents: "auto" }}>
           {slides.map((_, i) => (
             <button
@@ -295,19 +274,58 @@ function LandingPage() {
                 width: 12,
                 height: 12,
                 borderRadius: "50%",
-                background: i === index ? "#000000ff" : "rgba(78, 78, 78, 0.45)",
+                background: i === index ? "#fff" : "rgba(255,255,255,0.45)",
                 border: "none",
                 cursor: "pointer",
                 transition: "transform 200ms, background 200ms",
-                transform: i === index ? "scale(1)" : "scale(0.9)",
+                transform: i === index ? "scale(1.15)" : "scale(1)",
               }}
             />
           ))}
         </div>
 
-         
+        {/* <button
+          onClick={togglePlay}
+          aria-pressed={!isPlaying}
+          style={{
+            pointerEvents: "auto",
+            background: "rgba(0,0,0,0.55)",
+            color: "#fff",
+            border: "1px solid rgba(255,255,255,0.12)",
+            padding: "8px 12px",
+            borderRadius: 20,
+            cursor: "pointer",
+          }}
+        >
+          {isPlaying ? "Pause" : "Play"}
+        </button> */}
       </div>
-    </div>
+
+      {/* ตัวอย่างการใช้งาน Helpers (ลบออกได้หลังทดสอบ) */}
+      {/* 
+        useEffect(() => {
+          // เพิ่มสไลด์ใหม่หลัง 2 วิ (เดโม)
+          const t = setTimeout(() => {
+            addSlide({
+              src: "https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?q=80&w=2000&auto=format&fit=crop",
+              tag: "NEW",
+              title: "Add slide by code",
+              description: "This slide was appended using addSlide(...)",
+              ctaText: "Nice!",
+              hAlign: "center",
+              vAlign: "bottom",
+              overlay: 0.3,
+              textColor: "#fff",
+            });
+          }, 2000);
+
+          // แก้ข้อความสไลด์ที่ 0
+          updateSlideText(0, { title: "Updated Title ✨" });
+
+          return () => clearTimeout(t);
+        }, []);
+      */}
+    </section>
   );
 }
 
