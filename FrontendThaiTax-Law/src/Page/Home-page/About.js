@@ -1,170 +1,118 @@
-// About.jsx (ไฟล์เดียวจบ)
-import React from "react";
+// ThaiTaxLawPage.jsx
+import React, { useState, useEffect } from "react";
+import "bootstrap/dist/css/bootstrap.min.css";
+import {
+  Navbar,
+  Nav,
+  Container,
+  Button,
+  Row,
+  Col,
+  Card,
+} from "react-bootstrap";
 
-export default function About() {
+export default function ThaiTaxLawPage() {
+  // ใช้ data-bs-theme ของ Bootstrap 5.3 เพื่อสลับโหมด
+  const [theme, setTheme] = useState("light");
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-bs-theme", theme);
+  }, [theme]);
+
   return (
-    <>
-      <style>{`
-        .about-container {
-          max-width: 1200px;
-          margin: 100px auto 0; /* เดิมมี marginTop 100px */
-          padding: 40px 20px;
-          font-family: "Prompt", sans-serif;
-        }
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", fontFamily: "Prompt, sans-serif", marginTop: "50px" }}>
+      
 
-        section { margin-bottom: 60px; }
+      {/* --- Main --- */}
+      <main style={{ flexGrow: 1 }}>
+        <Container className="py-5 py-md-6">
+          {/* Hero */}
+          <section className="text-center mx-auto" style={{ maxWidth: 860 }}>
+            <h1 className="fw-black lh-sm" style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}>
+              Thai Tax &amp; Law <br /> พันธมิตรทางกฎหมายที่คุณวางใจได้
+            </h1>
+            <p className="mt-3 text-secondary fs-5">
+              Thai Tax &amp; Law เป็นบริษัทกฎหมายชั้นนำที่เชี่ยวชาญด้านการติดตามทวงหนี้และบริการทางกฎหมายที่ครอบคลุม ทีมงานผู้เชี่ยวชาญมากประสบการณ์ของเรามุ่งมั่นที่จะนำเสนอโซลูชั่นที่มีประสิทธิภาพและประสิทธิผลแก่ลูกค้าของเรา
+            </p>
+          </section>
 
-        h1 {
-          font-size: 2.5em;
-          color: #5a5a5aff; /* คงค่าสีหัวข้อหลักตามไฟล์เดิม */
-          margin-bottom: 30px;
-          text-align: center;
-        }
+          {/* Strengths */}
+          <section className="mt-5 mt-lg-6">
+            <h2 className="text-center fw-bold" style={{ fontSize: "clamp(1.5rem, 2.5vw, 2rem)" }}>
+              จุดเด่นของเรา
+            </h2>
+            <p className="text-center text-secondary mx-auto" style={{ maxWidth: 760 }}>
+              ราผสานความเชี่ยวชาญทางกฎหมายเข้ากับความเฉียบแหลมทางการเงิน <br />เพื่อมอบผลลัพธ์ที่ยอดเยี่ยม จุดแข็งของเราประกอบด้วย
+            </p>
 
-        h2 {
-          font-size: 2em;
-          color: #444;
-          margin-bottom: 25px;
-          position: relative;
-          padding-bottom: 10px;
-        }
-        h2::after {
-          content: '';
-          position: absolute;
-          bottom: 0;
-          left: 0;
-          width: 60px;
-          height: 3px;
-          background-color: #007bff;
-        }
+            <Row className="g-4 mt-2">
+              {[
+                "Debt Collection Lawyers",
+                "CPAs for Case Files",
+                "Multidisciplinary Expert Team",
+              ].map((title) => (
+                <Col key={title} md={4}>
+                  <Card className="h-100 shadow-sm">
+                    <Card.Body className="text-center">
+                      <Card.Title className="fw-semibold">{title}</Card.Title>
+                    </Card.Body>
+                  </Card>
+                </Col>
+              ))}
+            </Row>
 
-        h3 {
-          font-size: 1.5em;
-          color: #555;
-          margin-bottom: 15px;
-        }
+            <p className="text-center text-secondary mx-auto mt-4" style={{ maxWidth: 760 }}>
+              Our team comprises skilled lawyers, certified public accountants (CPAs), experienced investigators,
+              and seasoned journalists, ensuring a comprehensive approach to every case.
+            </p>
+          </section>
 
-        .highlight { color: #007bff; }
+          {/* Specialized Services */}
+          <section className="mt-5 mt-lg-6">
+            <h2 className="text-center fw-bold" style={{ fontSize: "clamp(1.5rem, 2.5vw, 2rem)" }}>
+              Specialized Services
+            </h2>
 
-        .intro-text {
-          font-size: 1.2em;
-          line-height: 1.6;
-          color: #666;
-          text-align: justify;
-        }
+            <Row className="g-4 mt-2">
+              <Col md={6}>
+                <Card className="h-100 shadow-sm">
+                  <Card.Body>
+                    <Card.Title className="fs-4 fw-semibold">Legal Due Diligence</Card.Title>
+                    <Card.Text className="text-secondary">
+                      We provide thorough legal due diligence services to help you make informed business decisions.
+                    </Card.Text>
+                  </Card.Body>
+                </Card>
+              </Col>
+              <Col md={6}>
+                <Card className="h-100 shadow-sm">
+                  <Card.Body>
+                    <Card.Title className="fs-4 fw-semibold">Family Law Cases</Card.Title>
+                    <Card.Text className="text-secondary">
+                      Expert handling of sensitive family law cases, including marriage and divorce matters,
+                      with discretion and professionalism.
+                    </Card.Text>
+                  </Card.Body>
+                </Card>
+              </Col>
+            </Row>
+          </section>
 
-        .strengths-grid, .services-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-          gap: 30px;
-          margin-top: 30px;
-        }
-
-        .strength-item, .service-item {
-          background: #f8f9fa;
-          padding: 25px;
-          border-radius: 8px;
-          box-shadow: 0 2px 15px rgba(0, 0, 0, 0.1);
-          transition: transform 0.3s ease;
-        }
-        .strength-item:hover, .service-item:hover { transform: translateY(-5px); }
-
-        .service-item ul { list-style: none; padding-left: 0; }
-        .service-item li {
-          margin-bottom: 10px;
-          padding-left: 20px;
-          position: relative;
-        }
-        .service-item li::before {
-          content: "•";
-          color: #007bff;
-          font-weight: bold;
-          position: absolute;
-          left: 0;
-        }
-
-        .mission {
-          background: #f8f9fa;
-          padding: 40px;
-          border-radius: 8px;
-          text-align: center;
-        }
-        .mission p {
-          font-size: 1.2em;
-          line-height: 1.8;
-          color: #555;
-        }
-
-        strong { color: #007bff; }
-
-        @media (max-width: 768px) {
-          .about-container { padding: 20px; }
-          h1 { font-size: 2em; }
-          h2 { font-size: 1.8em; }
-          h3 { font-size: 1.3em; }
-          .strengths-grid, .services-grid { grid-template-columns: 1fr; }
-          .mission { padding: 20px; }
-        }
-      `}</style>
-
-      <div className="about-container">
-        <section className="company-overview">
-          <h1>
-            ภาพรวมบริษัท <span className="highlight">Thai Tax & Law</span>
-          </h1>
-          <p className="intro-text">
-            <strong>Thai Tax & Law</strong> คือสำนักงานกฎหมายที่มุ่งเน้นการให้บริการด้าน
-            <strong>ทวงถามและติดตามหนี้</strong> โดยมีทีมทนายความและผู้เชี่ยวชาญเฉพาะด้านครบวงจร
-            เพื่อให้ลูกค้าสามารถปกป้องสิทธิ์และประโยชน์ของตนได้อย่างถูกต้องตามกฎหมายและมีประสิทธิภาพ
-          </p>
-        </section>
-
-        <section className="strengths">
-          <h2>จุดแข็งและความเชี่ยวชาญ</h2>
-          <div className="strengths-grid">
-            <div className="strength-item">
-              <h3>ทนายทวงหนี้</h3>
-              <p>ทีมทนายความผู้เชี่ยวชาญด้านการติดตามหนี้และบังคับคดี</p>
-            </div>
-            <div className="strength-item">
-              <h3>CPA ทำสำนวนคดี</h3>
-              <p>จัดทำสำนวนเพื่อรองรับการใช้สิทธิทางภาษี สามารถบันทึกหนี้สูญได้ตามกฎหมาย</p>
-            </div>
-            <div className="strength-item">
-              <h3>ทีมผู้เชี่ยวชาญหลากหลายสาขา</h3>
-              <p>
-                ประกอบด้วย <strong>ทนายความ, ผู้สอบบัญชี (CPA), ทีมนักสืบ และทีมนักข่าว</strong> ทำงานร่วมกันอย่างเป็นระบบ
+          {/* Mission */}
+          <section className="mt-5 mt-lg-6">
+            <div className="p-4 p-md-5 rounded-4 bg-primary-subtle text-center">
+              <h2 className="fw-bold">Our Mission</h2>
+              <p className="mt-3 fs-5 text-secondary mx-auto" style={{ maxWidth: 760 }}>
+                Our mission is to provide reliable, professional, and effective legal solutions tailored to meet
+                the unique needs of each client. We are committed to upholding the highest standards of integrity
+                and client satisfaction.
               </p>
             </div>
-          </div>
-        </section>
+          </section>
+        </Container>
+      </main>
 
-        <section className="services">
-          <h2>บริการเฉพาะทาง</h2>
-          <div className="services-grid">
-            <div className="service-item">
-              <h3>Legal Due Diligence</h3>
-              <p>ตรวจสอบเอกสารและความเสี่ยงทางกฎหมายอย่างรอบด้าน</p>
-            </div>
-            <div className="service-item">
-              <h3>คดีครอบครัว</h3>
-              <ul>
-                <li><strong>การสมรส</strong> – ที่ปรึกษาด้านเอกสารและการจดทะเบียน</li>
-                <li><strong>การหย่า</strong> – ให้คำแนะนำและดำเนินการด้านกฎหมายอย่างถูกต้องและรอบคอบ</li>
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        <section className="mission">
-          <h2>พันธกิจของเรา</h2>
-          <p>
-            Thai Tax & Law มุ่งมั่นที่จะเป็นที่พึ่งให้กับลูกค้าในทุกปัญหาด้านกฎหมาย โดยเน้น
-            <strong>ความถูกต้อง โปร่งใส และประสิทธิภาพ</strong> เพื่อช่วยให้การจัดการหนี้สินและปัญหาทางกฎหมายต่าง ๆ
-            เป็นไปอย่างราบรื่น พร้อมทั้งคำนึงถึงผลประโยชน์สูงสุดของลูกค้า
-          </p>
-        </section>
-      </div>
-    </>
+      
+    </div>
   );
 }

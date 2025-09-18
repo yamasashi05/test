@@ -12,12 +12,14 @@ function Metric({ number, title }) {
 
 function Infographic() {
   const metrics = [
-    { number: "3,500+", title: "LAWYERS ACROSS OUR GLOBAL PLATFORM" },
-    { number: "100%", title: "ON HUMAN RIGHTS CAMPAIGN\nFOUNDATION'S 2022\nCORPORATE EQUITY INDEX" },
-    { number: "95%", title: "LATHAM LAWYERS PARTICIPATE\nIN PRO BONO WORK" },
-    { number: "60+", title: "LANGUAGES SPOKEN" },
-    { number: "270,400+", title: "PRO BONO HOURS IN 2024" },
-    { number: "CPA", title: "COUNTRIES IN WHICH THE FIRM\nIS LOCATED" },
+{ number: "LDD", title: "ผู้เชี่ยวชาญด้าน Legal Due Diligence ตรวจสอบเชิงลึก" },
+
+    { number: "CPA", title: "ใบอนุญาตผู้สอบบัญชีรับอนุญาต \n (Certified Public Accountant)" },
+{ number: "5 ปี", title: "ประสบการณ์จริงในวงการกฎหมาย\nและการทวงหนี้" },
+{ number: "ทนาย", title: "ทีมทนายผู้เชี่ยวชาญคดีทวงหนี้ ครอบครัว และธุรกิจ" },
+{ number: "นักสืบ", title: "ทีมสืบมืออาชีพ สนับสนุนการหาข้อมูล\nและหลักฐานในคดี" },
+{ number: "นักข่าว", title: "ทีมข่าวคอยช่วยวิเคราะห์และเผยแพร่ข้อมูลอย่างโปร่งใส" },
+
   ];
 
   return (
@@ -26,10 +28,7 @@ function Infographic() {
       <div className="infographic-content container">
         <h2 className="infographic-heading">By the Numbers</h2>
         <p className="infographic-subtext">
-          At Latham, we leverage our vast global resources to work relentlessly and efficiently to accomplish
-          client goals. Additionally, we embrace our responsibility to act as a good corporate citizen. We value
-          our people and our communities, drawing strength from the vibrant places in which we live and
-          work, and giving back.
+          “Thai Tax & Law ให้บริการโดยทีมทนายผู้เชี่ยวชาญด้านทวงหนี้ สมรส และหย่า พร้อมความน่าเชื่อถือจากการมีใบอนุญาต CPA เพื่อจัดทำสำนวนคดีและใช้สิทธิ์ทางภาษีหนี้สูญได้อย่างถูกต้อง เสริมด้วยทีมสืบมือโปรและทีมข่าวที่ช่วยตรวจสอบเชิงลึกและสื่อสารอย่างโปร่งใส ทำให้เราเป็นสำนักงานกฎหมายครบวงจรที่พร้อมปกป้องสิทธิ์ของคุณทุกมิติ”
         </p>
 
         <div className="infographic-grid">

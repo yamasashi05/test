@@ -121,7 +121,7 @@ const NavbarMain = () => {
             color: isScrolled ? "#1e293b" : "rgba(255, 255, 255, 1)",
             transition: "all 0.3s ease",
             whiteSpace: "nowrap",
-            marginLeft: "200px",   // ขยับไปทางขวา 400px
+            marginLeft: "50px",   // ขยับไปทางขวา 400px
             fontWeight: "300W"
           }}
         >
@@ -155,8 +155,8 @@ const NavbarMain = () => {
         {isMobileMenuOpen ? "✕" : "☰"}
       </button>
     </div>
-    
-    <div className="nav-right">
+
+    <div className="nav-right" >
       <a href="/home" style={{ textDecoration: "none" }}>
         <span 
           className="nav-item"
@@ -181,7 +181,7 @@ const NavbarMain = () => {
         onMouseLeave={handleServicesMouseLeave}
         style={{ position: "relative", display: "inline-block" }}
       >
-        <a href="/home#our-services" style={{ textDecoration: "none" }}>
+        <a href="/event" style={{ textDecoration: "none" }}>
           <span 
             className="nav-item"
             style={{
@@ -216,7 +216,7 @@ const NavbarMain = () => {
         backgroundColor: isScrolled ? " rgb(115, 118, 122)" : "rgba(255, 255, 255, 0.5)",
         transition: "all 0.3s ease"
       }} />
-      <a href="/careers" style={{ textDecoration: "none" }}>
+      <a href="/blog" style={{ textDecoration: "none" }}>
         <span 
           className="nav-item"
           style={{
@@ -238,8 +238,7 @@ const NavbarMain = () => {
           style={{
             color: isScrolled ? " #1e293b" : "rgba(255, 255, 255, 1)",
             fontSize: isScrolled ? "1.1rem" : "1.4rem",
-            transition: "all 0.3s ease",
-            marginRight: "200px",  
+            transition: "all 0.3s ease", 
           }}
         >
           ติดต่อเรา

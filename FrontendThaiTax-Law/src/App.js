@@ -11,11 +11,6 @@ import NotFoundPage from "./Page/NotFoundPage";
 import History from "./Page/History";
 import Form from "./Page/Form";
 
-// Career Pages
-import ITSupport from "./Page/Career-page/IT-Support";
-import DataEngineering from "./Page/Career-page/Data-Engineering";
-import SoftwareDeveloper from "./Page/Career-page/Software-Developer";
-import Accountant from "./Page/Career-page/Accountant";
 
 // Router Configuration
 const router = createBrowserRouter([
@@ -23,11 +18,6 @@ const router = createBrowserRouter([
   { path: "/", element: <Navigate to="/home" replace /> },
   { path: "/home", element: <HomePage /> },
 
-  // Career Pages
-  { path: "/careers/it-support", element: <ITSupport /> },
-  { path: "/careers/data-engineering", element: <DataEngineering /> },
-  { path: "/careers/software-developer", element: <SoftwareDeveloper /> },
-  { path: "/careers/accountant", element: <Accountant /> },
 
   // Other Pages
   { path: "/form", element: <Form /> },

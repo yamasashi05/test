@@ -44,7 +44,7 @@
   margin: 0 auto 40px auto;
   color: var(--muted);
   line-height: 1.6;
-  font-size: 15px;
+  font-size: 18px;
 }
 
 .infographic-grid{
@@ -108,7 +108,7 @@
 }
 
 .metric-title{
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   text-transform: uppercase;
   color: rgba(255,255,255,0.9);

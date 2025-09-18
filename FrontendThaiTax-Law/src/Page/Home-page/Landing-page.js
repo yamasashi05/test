@@ -136,7 +136,7 @@ function LandingPage() {
       style={{
         position: "relative",
         width: "100%",
-        height: "100vh",
+        height: "80vh",
         minHeight: 420,
         overflow: "hidden",
         background: "#000",
