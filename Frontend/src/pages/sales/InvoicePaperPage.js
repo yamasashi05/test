@@ -21,6 +21,7 @@ export default function InvoicePaperPage() {
         subject: '',
         message: '',
     });
+    const [attachedFiles, setAttachedFiles] = useState([]); // New state for attached files
 
     useEffect(() => {
         setLoading(true);
@@ -87,6 +88,7 @@ export default function InvoicePaperPage() {
 
     const handleCloseEmailModal = () => {
         setShowEmailModal(false);
+        setAttachedFiles([]); // Reset attached files when closing modal
     };
 
     const handleSendEmail = async () => {
@@ -112,12 +114,19 @@ export default function InvoicePaperPage() {
             `${company?.company_name || ''}`,
         ];
         const body = bodyLines.join('\n');
-        console.log('Sending email:', { to, subject, invoiceId: quotation?.invoice_ref });
+        const formData = new FormData();
+        formData.append('to', to);
+        formData.append('subject', subject);
+        formData.append('body', body);
+        attachedFiles.forEach((file, index) => {
+            formData.append(`attachments[${index}]`, file);
+        });
+
         try {
             await axios.post(
-                `${process.env.REACT_APP_API_URL}/api/invoices/56/send-email`,
-                { to, subject, body },
-                { headers: { Authorization: `Bearer ${token}` } }
+                `${process.env.REACT_APP_API_URL}/api/invoices/${id}/send-email`,
+                formData,
+                { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' } }
             );
             alert('ส่งอีเมลสำเร็จ');
             setShowEmailModal(false);
@@ -136,6 +145,10 @@ export default function InvoicePaperPage() {
     const handleInputChange = (e) => {
         const { name, value } = e.target;
         setEmailData(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handleFileChange = (e) => {
+        setAttachedFiles([...e.target.files]);
     };
 
     if (loading) {
@@ -230,6 +243,22 @@ export default function InvoicePaperPage() {
                                 <span>{`IN-${quotation.quotation_no}_both.pdf (0.02 MB)`}</span>
                             )}
                         </div>
+                        <div>
+                            <span>Attach more files</span>
+                            <input
+                                type="file"
+                                multiple
+                                onChange={handleFileChange}
+                                className="form-control mb-2"
+                            />
+                        </div>
+                        {attachedFiles.length > 0 && (
+                            <ul>
+                                {Array.from(attachedFiles).map((file, index) => (
+                                    <li key={index}>{file.name}</li>
+                                ))}
+                            </ul>
+                        )}
                     </div>
                     <div>
                         <label>Add message that want to send...</label>
@@ -243,7 +272,7 @@ export default function InvoicePaperPage() {
                         ></textarea>
                     </div>
                 </Modal.Body>
-                <Modal.Footer>
+                <Modal.Footer style={{ display: 'flex', justifyContent: 'flex-end' }}>
                     <Button variant="secondary" onClick={handleCloseEmailModal}>
                         Cancel
                     </Button>
