@@ -1,0 +1,161 @@
+// routes/companyContracts.js
+const express = require('express');
+const router = express.Router();
+const db = require('../db');
+const authenticateToken = require('../middleware/authenticateToken');
+
+/* ------------ Helper: sanitize + normalize URL (optional server-side) ------------ */
+function normalizeUrl(s) {
+  if (!s) return null;
+  const str = String(s).trim();
+  if (!str) return null;
+  // ถ้าเริ่มด้วย www. ให้เติมโปรโตคอล
+  if (/^www\./i.test(str)) return `https://${str}`;
+  // ถ้าเป็น http/https อยู่แล้ว ปล่อยผ่าน
+  if (/^https?:\/\//i.test(str)) return str;
+  // พยายาม parse ถ้าไม่ใช่รูปแบบที่ปลอดภัย ให้ null
+  try {
+    const u = new URL(str);
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
+/* ===========================
+ * GET: รายการที่ผูกไว้ (รวม source_url)
+ * =========================== */
+router.get('/company-contracts/:companyId', authenticateToken, async (req, res) => {
+  const companyId = Number(req.params.companyId || 0);
+  if (!companyId) return res.status(400).json({ error: 'invalid companyId' });
+
+  try {
+    // ดึงรายการหัวข้อที่ active + ชื่อจาก COA
+    const [rows] = await db.promise().query(
+      `
+      SELECT cci.product_code, cci.amount, cci.sub_account_id,
+             s.product_name
+      FROM company_contract_items cci
+      LEFT JOIN chart_of_accounts_sub s
+             ON s.product_code = cci.product_code
+      WHERE cci.company_id = ? AND cci.is_active = 1
+      ORDER BY s.product_name, cci.product_code
+      `,
+      [companyId]
+    );
+
+    // ดึง source_url ระดับหัว
+    const [[head]] = await db.promise().query(
+      `SELECT source_url FROM company_contracts WHERE company_id = ?`,
+      [companyId]
+    );
+
+    res.json({
+      company_id: companyId,
+      source_url: head?.source_url || null,
+      items: rows.map(r => ({
+        product_code: r.product_code,
+        amount: Number(r.amount || 0),
+        sub_account_id: r.sub_account_id,
+        product_name: r.product_name || r.product_code
+      }))
+    });
+  } catch (err) {
+    console.error('GET company-contracts error:', err);
+    res.status(500).json({ error: 'Database error' });
+  }
+});
+
+/* ===============================================
+ * PUT: แทนที่ทั้งชุด + อัปเดต source_url ระดับหัว
+ * Validate: รับเฉพาะ G1/G2
+ * =============================================== */
+router.put('/company-contracts/:companyId', authenticateToken, async (req, res) => {
+  const companyId = Number(req.params.companyId || 0);
+  const userId = req.user?.id || null;
+
+  // body: { source_url?: string, items: [{product_code, amount}] }
+  const items = Array.isArray(req.body.items) ? req.body.items : [];
+  const sourceUrlRaw = req.body.source_url;
+  const sourceUrl = normalizeUrl(sourceUrlRaw); // normalize ให้ปลอดภัย (null ถ้าไม่ใช่ลิงก์)
+
+  if (!companyId) return res.status(400).json({ error: 'invalid companyId' });
+
+  // เตรียม list code
+  const codes = [...new Set(items.map(it => String(it.product_code || '').trim()).filter(Boolean))];
+
+  const conn = await db.promise().getConnection();
+  try {
+    await conn.beginTransaction();
+
+    /* 1) อัปเดตหัว: UPSERT source_url */
+    // ถ้ายังไม่มีแถวใน company_contracts ให้สร้าง, ถ้ามีให้ UPDATE
+    await conn.query(
+      `
+      INSERT INTO company_contracts (company_id, source_url, created_by, updated_by)
+      VALUES (?, ?, ?, ?)
+      ON DUPLICATE KEY UPDATE
+        source_url = VALUES(source_url),
+        updated_by = VALUES(updated_by)
+      `,
+      [companyId, sourceUrl, userId, userId]
+    );
+
+    /* 2) กรณีไม่มี items (ผู้ใช้ล้างรายการทั้งหมด) */
+    if (codes.length === 0) {
+      await conn.query(
+        `UPDATE company_contract_items SET is_active = 0, updated_by = ? WHERE company_id = ?`,
+        [userId, companyId]
+      );
+      await conn.commit();
+      return res.json({ success: true, source_url: sourceUrl, items: [] });
+    }
+
+    /* 3) ตรวจสิทธิ์ code ต้องอยู่ใน G1/G2 เท่านั้น */
+    const [valid] = await conn.query(
+      `
+      SELECT product_code, sub_account_id
+      FROM chart_of_accounts_sub
+      WHERE product_code IN (?) AND sub_account_id IN ('G1','G2')
+      `,
+      [codes]
+    );
+    const allow = new Map(valid.map(v => [v.product_code, v.sub_account_id]));
+    const filtered = items
+      .map(it => ({ code: String(it.product_code).trim(), amount: Number(it.amount || 0) }))
+      .filter(it => allow.has(it.code) && it.amount >= 0);
+
+    /* 4) disable ทั้งหมดก่อน แล้ว upsert เฉพาะที่ส่งมา */
+    await conn.query(
+      `UPDATE company_contract_items SET is_active = 0, updated_by = ? WHERE company_id = ?`,
+      [userId, companyId]
+    );
+
+    for (const it of filtered) {
+      const sub = allow.get(it.code);
+      await conn.query(
+        `
+        INSERT INTO company_contract_items
+          (company_id, sub_account_id, product_code, amount, is_active, created_by, updated_by)
+        VALUES (?, ?, ?, ?, 1, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          amount     = VALUES(amount),
+          is_active  = 1,
+          updated_by = VALUES(updated_by)
+        `,
+        [companyId, sub, it.code, it.amount, userId, userId]
+      );
+    }
+
+    await conn.commit();
+    res.json({ success: true, source_url: sourceUrl, items: filtered });
+  } catch (err) {
+    await conn.rollback();
+    console.error('PUT company-contracts error:', err);
+    res.status(500).json({ error: 'Database error' });
+  } finally {
+    conn.release();
+  }
+});
+
+module.exports = router;
