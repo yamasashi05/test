@@ -106,7 +106,7 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
           subtotal, discount, vat, vat_percent, total,
           withholding_percent, withholding_amount, wht_mode,
           notes, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           data.company_id,
           data.team_id,
@@ -118,6 +118,7 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
           'approved',                // quotation_status
           'issued',                  // invoice_status
           1,                         // is_invoice = 1
+          data.customer_id || null,
           data.customer_name,
           data.customer_tax_id || '',
           data.customer_address || '',
@@ -160,18 +161,27 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
 router.post('/', authenticateToken, async (req, res) => {
   const {
     company_id, team_id, invoice_date, due_date,
-    customer_name, customer_tax_id, customer_address,
+    customer_id,   // ✅ new field
     contact_name, contact_phone, project_name, payment_method,
     sales_channel, sales_person,
     wht_mode, notes,
     items = []
   } = req.body;
 
-  if (!company_id || !team_id || !invoice_date || !customer_name) {
+  if (!company_id || !team_id || !invoice_date || !customer_id) {
     return res.status(400).json({ error: 'Missing required fields' });
   }
   if (!Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'Items are required' });
+  }
+
+  // Look up customer info
+  const [[cust]] = await db.promise().query(
+    'SELECT name, tax_id, address FROM customers WHERE id = ?',
+    [customer_id]
+  );
+  if (!cust) {
+    return res.status(400).json({ error: 'Customer not found' });
   }
 
   // คำนวณยอด
@@ -198,7 +208,10 @@ router.post('/', authenticateToken, async (req, res) => {
     // INSERT หัว invoice
     const { invoice_id, invoice_ref } = await insertInvoiceWithRetry(connection, {
       company_id, team_id, invoice_date, due_date,
-      customer_name, customer_tax_id, customer_address,
+      customer_id,                  // ✅
+      customer_name: cust.name,     // snapshot
+      customer_tax_id: cust.tax_id, // snapshot
+      customer_address: cust.address, // snapshot
       contact_name, contact_phone, project_name, payment_method,
       sales_channel, sales_person,
       subtotal,
@@ -212,7 +225,6 @@ router.post('/', authenticateToken, async (req, res) => {
       notes,
       created_by
     });
-
     // INSERT รายการสินค้าตาม base หลังหักส่วนลดต่อรายการ
     for (const item of items) {
       const {
@@ -251,31 +263,6 @@ router.post('/', authenticateToken, async (req, res) => {
     const [[newInvoice]] = await connection.query('SELECT * FROM quotations WHERE id = ?', [invoice_id]);
     const io = req.app.get('io');
     io.emit('invoiceCreated', newInvoice);
-
-    // Attempt to email the invoice to the customer's email from companies table
-    try {
-      const [[companyRow]] = await db.promise().query(
-        'SELECT company_name, email FROM companies WHERE id = ?',
-        [company_id]
-      );
-      const customerEmail = companyRow && companyRow.email ? String(companyRow.email).trim() : '';
-      if (customerEmail) {
-        await mailer.sendInvoiceEmail({
-          to: customerEmail,
-          companyName: companyRow.company_name || '',
-          customerName: customer_name || '',
-          invoiceRef: invoice_ref,
-          invoiceDate: toDateOnly(invoice_date),
-          dueDate: toDateOnly(due_date),
-          total,
-          items,
-        });
-      }
-    } catch (mailErr) {
-      console.error('⚠️ Failed to send invoice email:', mailErr);
-      // Do not fail the request if email fails
-    }
-
     res.json({ success: true, id: invoice_id, invoice_ref });
   } catch (err) {
     await connection.rollback();
@@ -286,6 +273,67 @@ router.post('/', authenticateToken, async (req, res) => {
   }
 });
 
+// POST /api/invoices/:id/send-email
+router.post('/:id/send-email', authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const connection = await db.promise().getConnection();
+
+  try {
+    // ✅ get invoice
+    const [[invoice]] = await connection.query(
+      'SELECT * FROM quotations WHERE id = ?',
+      [id]
+    );
+    if (!invoice) {
+      return res.status(404).json({ error: 'Invoice not found' });
+    }
+
+    // get customer by id
+    const [[customerRow]] = await connection.query(
+      'SELECT id, name, email, tax_id, address FROM customers WHERE id = ?',
+      [invoice.customer_id]
+    );
+    // Allow FE to provide an override recipient via body.to when not on file
+    const bodyTo = (req.body && req.body.to) ? String(req.body.to).trim() : '';
+    const customerEmail = customerRow?.email?.trim();
+
+    // ✅ get company info
+    const [[companyRow]] = await connection.query(
+      'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
+       FROM sme_company WHERE id = ?',
+      [invoice.company_id]
+    );
+
+    // ✅ get items
+    const [itemsRows] = await connection.query(
+      'SELECT * FROM quotation_items WHERE quotation_id = ?',
+      [id]
+    );
+
+    // Determine final recipient: prefer FE-supplied 'to', then customer email, then company email
+    const targetEmail = bodyTo || customerEmail || (companyRow?.email?.trim() || '');
+    if (!targetEmail) {
+      return res.status(400).json({ error: 'No recipient email', code: 'NO_EMAIL', hint: 'Provide "to" in request body.' });
+    }
+
+    // ✅ send email
+    await mailer.sendInvoiceEmail({
+      to: targetEmail,
+      quotation: invoice,
+      company: companyRow,
+      items: itemsRows,
+      copyType: 'ต้นฉบับ',
+    });
+
+    res.json({ success: true, message: 'Invoice email sent' });
+  } catch (err) {
+    console.error('❌ Send invoice email error:', err.message);
+    res.status(500).json({ error: 'Failed to send invoice email', details: err.message });
+  }
+});
+
+
+
 // ✏️ PUT /api/invoices/:id — อัปเดตใบแจ้งหนี้ + รายการ (กันสิทธิ์)
 router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   const { id } = req.params;
@@ -293,13 +341,18 @@ router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
     invoice_date, due_date, payment_method, wht_mode,
     notes, customer_name, customer_address, customer_tax_id,
     contact_name, contact_phone, project_name,
-    sales_channel, sales_person,
+    sales_channel, sales_person, customer_id,
     items = []
   } = req.body;
 
   if (!invoice_date || !customer_name || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'ข้อมูลไม่ครบ' });
   }
+
+  const [[cust]] = await db.promise().query(
+    'SELECT name, tax_id, address FROM customers WHERE id = ?',
+    [customer_id]
+  );
 
   // คำนวณยอดใหม่
   const {
@@ -316,19 +369,20 @@ router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
       `UPDATE quotations SET 
         invoice_date=?, due_date=?, payment_method=?, wht_mode=?,
         withholding_percent=?, withholding_amount=?, vat_percent=?, vat=?, discount=?,
-        total=?, notes=?, customer_name=?, customer_address=?, customer_tax_id=?,
+        total=?, notes=?,
+        customer_id=?, customer_name=?, customer_address=?, customer_tax_id=?,
         contact_name=?, contact_phone=?, project_name=?, sales_channel=?, sales_person=?,
         subtotal=?, updated_at=CURRENT_TIMESTAMP
-       WHERE id=? AND is_invoice=1`,
+      WHERE id=? AND is_invoice=1`,
       [
         toDateOnly(invoice_date), toDateOnly(due_date), payment_method || '', wht_mode || 'none',
         withholding_percent, withholding_amount, vat_percent, vat, totalDiscount,
-        total, notes || '', customer_name, customer_address || '', customer_tax_id || '',
+        total, notes || '',
+        customer_id, cust?.name || '', cust?.address || '', cust?.tax_id || '',
         contact_name || '', contact_phone || '', project_name || '', sales_channel || '', sales_person || '',
         subtotal, id
       ]
     );
-
     // ลบ items เดิม
     await connection.query('DELETE FROM quotation_items WHERE quotation_id = ?', [id]);
 

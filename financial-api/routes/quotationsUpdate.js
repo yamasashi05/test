@@ -100,20 +100,20 @@ async function insertQuotationWithRetry(connection, data, maxRetries = 5) {
         `INSERT INTO quotations (
           company_id, team_id,
           quotation_no, quotation_date, expire_date,
-          customer_name, customer_tax_id, customer_address,
+          customer_id, customer_name, customer_tax_id, customer_address,
           contact_name, contact_phone,
-          project_name, 
+          project_name,
           sales_channel, sales_person,
           notes, discount, subtotal, vat_percent, vat, total,
           wht_mode, withholding_percent, withholding_amount,
           quotation_status, invoice_status, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           data.company_id, data.team_id,
           quotation_no, data.quotation_date, data.expire_date || null,
-          data.customer_name, data.customer_tax_id || '', data.customer_address || '',
+          data.customer_id || null, data.customer_name, data.customer_tax_id || '', data.customer_address || '',
           data.contact_name || '', data.contact_phone || '',
-          data.project_name || '', 
+          data.project_name || '',
           data.sales_channel || '', data.sales_person || '',
           data.notes || '', data.discount || 0, data.subtotal || 0, data.vat_percent, data.vat || 0, data.total || 0,
           data.wht_mode || 'none', data.withholding_percent || 0, data.withholding_amount || 0,
@@ -227,13 +227,13 @@ router.get('/', authenticateToken, async (req, res) => {
 router.post('/', authenticateToken, async (req, res) => {
   const {
     company_id, team_id, quotation_date, expire_date,
-    customer_name, customer_tax_id, customer_address,
+    customer_id,
     contact_name, contact_phone, project_name,
     sales_channel, sales_person, notes,
     items = []
   } = req.body;
 
-  if (!company_id || !team_id || !quotation_date || !customer_name) {
+  if (!company_id || !team_id || !quotation_date || !customer_id) {
     return res.status(400).json({ error: 'Missing required fields' });
   }
   if (!Array.isArray(items) || items.length === 0) {
@@ -259,9 +259,22 @@ router.post('/', authenticateToken, async (req, res) => {
     await connection.beginTransaction();
 
     // INSERT quotations
+      // Snapshot customer data by id
+      const [[cust]] = await connection.query(
+        'SELECT name, tax_id, address FROM customers WHERE id = ?',
+        [customer_id]
+      );
+      if (!cust) {
+        await connection.rollback();
+        return res.status(400).json({ error: 'Customer not found' });
+      }
+
       const { quotation_id, quotation_no } = await insertQuotationWithRetry(connection, {
         company_id, team_id, quotation_date, expire_date,
-        customer_name, customer_tax_id, customer_address,
+        customer_id,
+        customer_name: cust.name,
+        customer_tax_id: cust.tax_id,
+        customer_address: cust.address,
         contact_name, contact_phone, project_name,
         sales_channel, sales_person, notes,
         subtotal,
@@ -570,7 +583,7 @@ router.put('/:id', authenticateToken, ensureQuotationAccess, async (req, res) =>
   const {
     quotation_date, expire_date,
     /* invoice_ref, */ // ❌ ห้ามแก้ทางนี้
-    customer_name, customer_tax_id, customer_address,
+    customer_id, customer_name, customer_tax_id, customer_address,
     contact_name, contact_phone, project_name,
     sales_channel, sales_person, notes,
     items = []
@@ -590,18 +603,25 @@ router.put('/:id', authenticateToken, ensureQuotationAccess, async (req, res) =>
     await connection.beginTransaction();
 
     // อัปเดตใบเสนอราคาหลัก (ไม่มี invoice_ref)
+    // If customer_id provided, refresh snapshot from customers table
+    let snap = { name: customer_name, tax_id: customer_tax_id, address: customer_address };
+    if (customer_id) {
+      const [[c]] = await connection.query('SELECT name, tax_id, address FROM customers WHERE id = ?', [customer_id]);
+      if (c) snap = { name: c.name, tax_id: c.tax_id, address: c.address };
+    }
+
     await connection.query(`
       UPDATE quotations SET 
         quotation_date = ?, 
         expire_date = ?, 
-        customer_name = ?, customer_tax_id = ?, customer_address = ?,
+        customer_id = ?, customer_name = ?, customer_tax_id = ?, customer_address = ?,
         contact_name = ?, contact_phone = ?, project_name = ?,
         sales_channel = ?, sales_person = ?, subtotal = ?, discount = ?, vat_percent = ?, vat = ?, total = ?,
         withholding_percent = ?, withholding_amount = ?, wht_mode = ?, notes = ?, updated_at = NOW()
       WHERE id = ?
     `, [
       quotation_date, expire_date,
-      customer_name, customer_tax_id, customer_address,
+      customer_id || null, snap.name || '', snap.tax_id || '', snap.address || '',
       contact_name, contact_phone, project_name,
       sales_channel, sales_person,
       subtotal, totalDiscount, vat_percent, vat, total,
