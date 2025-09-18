@@ -83,7 +83,7 @@ function HomePage() {
           color: #222;
           border: none;
           border-radius: 30px;
-          padding: 16px 32px;
+          padding: 6px 32px;
           font-size: 1.15rem;
           font-weight: 500;
           cursor: pointer;
@@ -173,7 +173,7 @@ function HomePage() {
               ให้บริการโดยทีมทนายผู้เชี่ยวชาญ<br />— ทวงหนี้ สมรส และหย่า
             </div>
             <button className="hero-btn">
-              Join the Waitlist <span className="arrow">↗</span>
+              ติดต่อเรา <span className="arrow">↗</span>
             </button>
           </div>
         </div>
