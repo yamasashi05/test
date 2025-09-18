@@ -68,17 +68,21 @@ export default function InvoicePaperPage() {
     };
 
     const handleSendEmail = async () => {
-    // Check for default email
-    const defaultEmail = quotation?.contact_email || quotation?.customer_email || '';
-    let to = defaultEmail;
-
-    // If no default email, prompt the user
-    if (!to) {
-        to = window.prompt('กรุณากรอกอีเมลผู้รับ (Recipient Email)', '');
-        if (!to) return; // Exit if user cancels prompt
+    if (!quotation?.invoice_ref) {
+        alert('ไม่สามารถส่งอีเมลได้ เนื่องจากใบแจ้งหนี้ยังไม่ถูกสร้าง');
+        return;
     }
 
-    // Construct email content
+    let to = quotation?.contact_email || quotation?.customer_email || '';
+    if (!to) {
+        to = window.prompt('กรุณากรอกอีเมลผู้รับ (Recipient Email)', '');
+        if (!to) return; // User canceled the prompt
+    } else {
+        // Show a confirmation popup with prefilled email
+        to = window.prompt('กรุณาตรวจสอบหรือแก้ไขอีเมลผู้รับ (Recipient Email)', to);
+        if (!to) return; // User canceled the prompt
+    }
+
     const amount = Number(quotation?.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
     const subject = `Invoice ${quotation?.invoice_ref || quotation?.quotation_no || ''}`.trim();
     const bodyLines = [
@@ -95,18 +99,23 @@ export default function InvoicePaperPage() {
         `${company?.company_name || ''}`,
     ];
     const body = bodyLines.join('\n');
-
-    // Send email via API
+    console.log('Sending email:', { to, subject, invoiceId: quotation?.invoice_ref });
     try {
         await axios.post(
-            `${process.env.REACT_APP_API_URL}/api/invoices/${id}/send`,
+            `${process.env.REACT_APP_API_URL}/api/invoices/56/send-email`,
             { to, subject, body },
             { headers: { Authorization: `Bearer ${token}` } }
         );
         alert('ส่งอีเมลสำเร็จ');
     } catch (err) {
-        console.error('Error sending email:', err);
-        alert('เกิดข้อผิดพลาดในการส่งอีเมล: ' + (err.response?.data?.message || err.message));
+        console.error('Email error:', err.response?.data || err.message);
+        alert(
+            err.response?.status === 404
+                ? 'ไม่พบใบแจ้งหนี้หรือบริการส่งอีเมลไม่พร้อมใช้งาน'
+                : err.response?.status === 401
+                ? 'ไม่ได้รับอนุญาต กรุณา login ใหม่'
+                : `เกิดข้อผิดพลาดในการส่งอีเมล: ${err.response?.data?.message || err.message}`
+        );
     }
 };
 
@@ -133,7 +142,7 @@ export default function InvoicePaperPage() {
                     <Button variant="success" onClick={handleDownloadPDF}>
                         <i className="bi bi-file-earmark-arrow-down"></i> ดาวน์โหลด PDF
                     </Button>
-                    <Button variant="warning" onClick={handleSendEmail}>
+                    <Button variant="warning" onClick={handleSendEmail} disabled={!quotation?.invoice_ref}>
                         <i className="bi bi-envelope"></i> ส่งอีเมล
                     </Button>
                     <Button variant="primary" onClick={handlePrint}>
