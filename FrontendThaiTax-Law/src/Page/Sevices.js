@@ -19,7 +19,7 @@ const HERO_MEDIA = {
   video:
     "https://cdn.coverr.co/videos/coverr-reading-a-book-1261/1080p.mp4",
   image:
-    "https://images.unsplash.com/photo-1534131707746-25d604851a1f?q=80&w=2000&auto=format&fit=crop",
+    "https://images.unsplash.com/photo-1450101499163-c8848c66ca85?q=80&w=2070&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
 };
 
 /* ============ SERVICES DATA (แก้ไขตามจริงได้เลย) ============ */
@@ -303,7 +303,7 @@ export default function ServicesPage() {
         <p>นัดคุยเบื้องต้นฟรี 15 นาที เพื่อประเมินทางเลือกและค่าใช้จ่ายที่เหมาะสม</p>
         <div className="cta-row">
           <a className="btn big" href="/contact">ติดต่อทีมงาน</a>
-          <a className="btn ghost big" href="/event">ดูอีเวนต์/สัมมนา</a>
+          <a className="btn ghost big" href="/events">ดูอีเวนต์/สัมมนา</a>
         </div>
       </section>
     </div>
@@ -457,7 +457,7 @@ function QuickEstimate() {
 
         <div className="actions">
           <a className="btn" href="/contact">ขอประเมินอย่างละเอียด</a>
-          <a className="btn ghost" href="/event">ดูคอร์ส/สัมมนา</a>
+          <a className="btn ghost" href="/events">ดูคอร์ส/สัมมนา</a>
         </div>
       </div>
     </section>

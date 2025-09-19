@@ -18,6 +18,7 @@ export default function NavbarMain() {
       window.location.pathname === "/home" ||
       window.location.pathname === "/contact" ||
       window.location.pathname === "/events" ||
+      window.location.pathname === "/service" ||
       window.location.pathname === "/articles";
     if (!isHomePage) {
       setIsScrolled(true);
@@ -49,7 +50,7 @@ export default function NavbarMain() {
         </nav>
 
         {/* Right: CTA */}
-        <a href="/waitlist" className="mhp-cta" aria-label="Join waitlist" style={{marginRight: "30px", marginLeft: "30px"}}>
+        <a href="/contact" className="mhp-cta" aria-label="Join waitlist" style={{marginRight: "30px", marginLeft: "30px"}}>
           ปรึกษาทนาย
           <span className="mhp-cta__icon" aria-hidden="true">↗</span>
         </a>
