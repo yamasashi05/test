@@ -100,7 +100,7 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
         `INSERT INTO quotations (
           company_id, team_id, quotation_no, quotation_date,
           invoice_date, due_date, invoice_ref, quotation_status, invoice_status, is_invoice,
-          customer_name, customer_tax_id, customer_address,
+          customer_id, customer_name, customer_tax_id, customer_address,
           contact_name, contact_phone, project_name, payment_method,
           sales_channel, sales_person,
           subtotal, discount, vat, vat_percent, total,
