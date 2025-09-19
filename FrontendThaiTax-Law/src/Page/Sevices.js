@@ -213,7 +213,7 @@ export default function ServicesPage() {
   }, []);
 
   return (
-    <div className="services-page" style={{ fontFamily: THEME.fontFamily }}>
+    <div className="services-page" style={{ fontFamily: THEME.fontFamily, marginBottom: "-60px" }}>
       <Style />
 
       {/* HERO */}

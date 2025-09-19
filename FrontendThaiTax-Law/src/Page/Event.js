@@ -60,8 +60,8 @@ const EVENTS = [
     id: "e3",
     title: "Live Q&A: หนี้สูญทำอย่างไรกับภาษี?",
     category: "Live Q&A",
-    startISO: nextDate(3, 19),
-    endISO: nextDate(3, 20),
+    startISO: nextDate(5, 19),
+    endISO: nextDate(5, 20),
     image:
       "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?q=80&w=1600&auto=format&fit=crop",
     location: { type: "online", url: "https://zoom.example.com/abc" },
@@ -161,11 +161,11 @@ export default function EventsPage() {
   }, []);
 
   return (
-    <div className="events-page" style={{ fontFamily: THEME.fontFamily }}>
+    <div className="events-page" style={{ fontFamily: THEME.fontFamily, marginBottom: "-60px" }}>
       <Style />
 
       {/* HERO */}
-      <header className="hero" ref={heroRef}>
+      <header className="hero" ref={heroRef} >
         {HERO_MEDIA.video ? (
           <video className="hero-media" autoPlay muted loop playsInline poster={HERO_MEDIA.image}>
             <source src={HERO_MEDIA.video} type="video/mp4" />
@@ -362,7 +362,7 @@ function EventCard({ ev, onRegister }) {
         <p className="desc">{ev.description}</p>
         <div className="footer">
           <div className="speakers">{ev.speakers.join(" • ")}</div>
-          <div className="cta">
+          <div className="">
             <button
               className="btn small"
               onClick={(e) => {
@@ -371,7 +371,7 @@ function EventCard({ ev, onRegister }) {
               }}
               disabled={st !== "upcoming" || ev.seatsLeft === 0}
             >
-              {ev.seatsLeft === 0 ? "เต็มแล้ว" : "ลงทะเบียน"}
+              {ev.seatsLeft === 0 ? "จบแล้ว" : "ลงทะเบียน"}
             </button>
           </div>
         </div>

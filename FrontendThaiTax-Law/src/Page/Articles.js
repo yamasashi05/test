@@ -243,7 +243,7 @@ export default function ArticlesPage() {
   }, [loading, limit, tag, q, sort]);
 
   return (
-    <div className="articles-page" style={{ fontFamily: THEME.fontFamily }}>
+    <div className="articles-page" style={{ fontFamily: THEME.fontFamily, marginBottom: "-30px" }}>
       <Style />
 
       {/* ===== HERO ===== */}
@@ -297,7 +297,7 @@ export default function ArticlesPage() {
       </section>
 
       {/* ===== TOOLBAR ===== */}
-      <section className="toolbar reveal">
+      <section className="toolbar reveal" > 
         <div className="toolbar-inner">
           <div className="search">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -341,7 +341,7 @@ export default function ArticlesPage() {
       </section>
 
       {/* ===== FEATURED ===== */}
-      <section className="featured">
+      <section className="featured" >
         {loading ? (
           <div className="skeleton featured-skeleton" />
         ) : (
@@ -389,7 +389,7 @@ export default function ArticlesPage() {
       )}
 
       {/* ===== FLOATING CTA ===== */}
-      <a className="floating-cta" href="/contact" aria-label="ปรึกษาทนาย">
+      <a className="floating-cta" href="/contact" aria-label="ปรึกษาทนาย" >
         ปรึกษาทนาย
         <svg viewBox="0 0 24 24" width="18" height="18">
           <path
@@ -411,7 +411,7 @@ export default function ArticlesPage() {
 ------------------------------------------------------- */
 function ArticleCard({ id, title, category, date, readMins, image, excerpt }) {
   return (
-    <a href={`/articles/${id}`} className="card reveal">
+    <a href={`/articles/${id}`} className="card reveal"  >
       <div className="cover">
         <img src={image} alt="" loading="lazy" />
         <div className="overlay" />
