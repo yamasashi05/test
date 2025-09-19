@@ -799,4 +799,58 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
   }
 });
 
+
+// 🔎 GET /api/quotations/by-ref/:ref  → หาใบเสนอราคา/ใบแจ้งหนี้จากเลขเอกสาร (invoice_ref หรือ quotation_no)
+// ใช้ใน FE: เปิด ReceiptForm ด้วยเลข IV
+router.get('/by-ref/:ref', authenticateToken, async (req, res) => {
+  try {
+    const ref = String(req.params.ref || '').trim();
+    if (!ref) return res.status(400).json({ error: 'missing ref' });
+
+    // หาให้ครอบคลุม: ก่อนอื่นลอง invoice_ref (เลข IV), ถ้าไม่เจอลอง quotation_no
+    const [rows] = await db.promise().query(
+      `
+      SELECT 
+        q.id, q.company_id, q.team_id,
+        q.is_invoice, q.invoice_ref, q.invoice_status,
+        q.quotation_no, q.quotation_status
+      FROM quotations q
+      WHERE q.invoice_ref = ? OR q.quotation_no = ?
+      ORDER BY 
+        (q.invoice_ref = ?) DESC,        -- ให้ match invoice_ref สำคัญกว่า
+        q.updated_at DESC
+      LIMIT 1
+      `,
+      [ref, ref, ref]
+    );
+
+    const q = rows[0];
+    if (!q) return res.status(404).json({ error: 'not found' });
+
+    // ตรวจสิทธิ์ทีม (user ต้องอยู่ทีมของเอกสารนี้)
+    const [[tu]] = await db.promise().query(
+      'SELECT 1 FROM teams_users WHERE user_id = ? AND team_id = ?',
+      [req.user.id, q.team_id]
+    );
+    if (!tu) return res.status(403).json({ error: 'forbidden' });
+
+    // รูปแบบผลลัพธ์ให้ FE ใช้ setReceiptInvoiceId()
+    // (FE ต้องการอย่างน้อย id; ที่เหลือส่งเผื่อ debug/UI)
+    res.json({
+      id: q.id,
+      invoice_ref: q.invoice_ref,
+      is_invoice: !!q.is_invoice,
+      invoice_status: q.invoice_status,
+      quotation_no: q.quotation_no,
+      quotation_status: q.quotation_status,
+      company_id: q.company_id,
+      team_id: q.team_id
+    });
+  } catch (e) {
+    console.error('GET /api/quotations/by-ref error:', e);
+    res.status(500).json({ error: 'internal error' });
+  }
+});
+
+
 module.exports = router;

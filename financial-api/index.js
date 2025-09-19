@@ -111,22 +111,60 @@ app.use('/uploads', express.static(uploadsDir, staticOpts)); // legacy path
 app.use('/media', express.static(uploadsDir, staticOpts)); // ใช้เป็น public base ของไฟล์รูป
 
 // -------------------------------
-// Logging (ไว้ต้น ๆ จะได้ log ครบ)
+// Logging (สีเฉพาะ console, ไฟล์เป็น plain)
 // -------------------------------
+const color = {
+  reset: '\x1b[0m',
+  fg: {
+    red: '\x1b[31m',
+    yellow: '\x1b[33m',
+    green: '\x1b[32m',
+    cyan: '\x1b[36m',
+    gray: '\x1b[90m',
+    magenta: '\x1b[35m',
+  },
+};
+
+// เวลา/ผู้ใช้/บทบาท
 morgan.token('thaidate', () => new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }));
 morgan.token('user', (req) => req.user?.username || 'anonymous');
 morgan.token('role', (req) => req.user?.role || 'guest');
-const format = ':thaidate :remote-addr - :user [:role] ":method :url" :status :response-time ms';
 
+// สีตามรหัสสถานะ
+morgan.token('statusColored', (_req, res) => {
+  const s = res.statusCode;
+  let c = color.fg.green;      // 2xx
+  if (s >= 500) c = color.fg.red;        // 5xx
+  else if (s >= 400) c = color.fg.yellow; // 4xx
+  else if (s >= 300) c = color.fg.cyan;   // 3xx
+  return `${c}${s}${color.reset}`;
+});
+
+// (ออปชัน) ใส่สีให้ method ให้อ่านง่ายขึ้น
+morgan.token('methodColored', (req) => {
+  const m = req.method || '';
+  const map = { GET: color.fg.cyan, POST: color.fg.green, PUT: color.fg.yellow, PATCH: color.fg.magenta, DELETE: color.fg.red };
+  const c = map[m] || color.fg.gray;
+  return `${c}${m}${color.reset}`;
+});
+
+// ฟอร์แมตสำหรับ console (มีสี)
+const consoleFormat = ':thaidate :remote-addr - :user [:role] ":methodColored :url" :statusColored :response-time ms';
+
+// ฟอร์แมตสำหรับไฟล์ (ไม่มีสี)
+const fileFormat = ':thaidate :remote-addr - :user [:role] ":method :url" :status :response-time ms';
+
+// สร้าง stream สำหรับไฟล์
 const logFile = path.join(__dirname, 'logs.txt');
 const accessLogStream = fs.createWriteStream(logFile, { flags: 'a' });
-app.use(morgan(format, {
-  stream: {
-    write: (message) => {
-      process.stdout.write(message);
-      accessLogStream.write(message);
-    },
-  },
+
+// ใช้งาน morgan: แยกคนละตัวคนละ stream
+app.use(morgan(consoleFormat, {
+  stream: { write: (msg) => process.stdout.write(msg) },
+}));
+
+app.use(morgan(fileFormat, {
+  stream: accessLogStream,
 }));
 
 // -------------------------------

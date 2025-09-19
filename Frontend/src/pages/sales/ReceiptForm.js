@@ -7,7 +7,7 @@ import Swal from 'sweetalert2';
 import axios from 'axios';
 import Select from 'react-select';
 
-function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, teamId , initialReceiptRef = null}) {
+function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, teamId, initialReceiptRef = null }) {
     const [invoiceId, setInvoiceId] = useState(propInvoiceId);
     const [allInvoices, setAllInvoices] = useState([]);
     const [invoice, setInvoice] = useState(null);
@@ -34,7 +34,7 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
             fetchInvoices();
         }
     }, [propInvoiceId, companyId, teamId, token]);
-    
+
     useEffect(() => {
         setInvoiceId(propInvoiceId);
     }, [propInvoiceId]);
@@ -100,13 +100,13 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                 } catch (err) {
                     // ignore, fall back to current defaults
                 }
-                        // If caller requested a specific receipt_ref, find and select it
-                        if (initialReceiptRef) {
-                            const idx = transformed.findIndex(r => r.receipt_ref === initialReceiptRef);
-                            setActiveReceiptIndex(idx >= 0 ? idx : 0);
-                        } else {
-                            setActiveReceiptIndex(0);
-                        }
+                // If caller requested a specific receipt_ref, find and select it
+                if (initialReceiptRef) {
+                    const idx = transformed.findIndex(r => r.receipt_ref === initialReceiptRef);
+                    setActiveReceiptIndex(idx >= 0 ? idx : 0);
+                } else {
+                    setActiveReceiptIndex(0);
+                }
             } catch (err) {
                 setError('เกิดข้อผิดพลาดในการโหลดข้อมูล');
                 Swal.fire('เกิดข้อผิดพลาดในการโหลดข้อมูล', '', 'error');
@@ -123,14 +123,24 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
             payment_method: 'โอน',
             bank_account: '',
             amount: remainingAmount,
-            payment_date: '',
+            payment_date: new Date().toISOString().slice(0, 10),
             receipt_note: '',
             attachment: null,
         };
-        
+
         setReceipts([...receipts, newReceipt]);
         setActiveReceiptIndex(receipts.length);
 
+    };
+
+    // แสดงค่า WHT ในคอลัมน์ (ทั้งรูปแบบและจำนวนเงิน)
+    const renderWhtCell = (it) => {
+        const mode = String(it.item_wht_mode || 'none');
+        const v = num(it.item_wht_value);
+        const amt = calcItemWhtAmt(it).toLocaleString();
+        if (mode === 'percent') return `${v}% (${amt})`;
+        if (mode === 'amount') return amt;
+        return '-';
     };
 
     const updateActiveReceipt = (field, value) => {
@@ -269,6 +279,31 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
             </Card>
         );
     }
+
+    // --- helpers สำหรับคำนวณยอดต่อบรรทัด ---
+    const num = (x) => Number(x || 0);
+
+    const calcItemBase = (it) => Math.max(0, num(it.quantity) * num(it.unit_price) - num(it.item_discount));
+
+    const calcItemVatAmt = (it) => {
+        const base = calcItemBase(it);
+        const vatP = num(it.item_vat_percent);
+        return base * (vatP / 100);
+    };
+
+    const calcItemWhtAmt = (it) => {
+        const base = calcItemBase(it);
+        const mode = String(it.item_wht_mode || 'none');
+        const v = num(it.item_wht_value);
+        if (mode === 'percent') return base * (v / 100);
+        if (mode === 'amount') return v;
+        return 0;
+    };
+
+    const calcItemTotal = (it) => calcItemBase(it) + calcItemVatAmt(it) - calcItemWhtAmt(it);
+
+
+
 
     return (
         <Card className="p-4 shadow-lg border-0 rounded-4" style={{ background: 'linear-gradient(135deg, #f8fafc 0%, #e0e7ff 100%)' }}>
@@ -431,7 +466,7 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                                                 <th>รหัสสินค้า</th>
                                                 <th>รายละเอียด</th>
                                                 <th className="text-end">จำนวน</th>
-                                                <th className="text-end">หน่วย</th>
+                                                <th className="text-end">WHT</th>
                                                 <th className="text-end">ราคาต่อหน่วย</th>
                                                 <th className="text-end">ส่วนลด</th>
                                                 <th className="text-end">VAT</th>
@@ -445,17 +480,16 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                                                     <td>{it.product_code}</td>
                                                     <td>{it.description}</td>
                                                     <td className="text-end">{it.quantity}</td>
-                                                    <td className="text-end">{it.unit_name || '-'}</td>
+                                                    <td className="text-end">{renderWhtCell(it)}</td>
                                                     <td className="text-end">{parseFloat(it.unit_price).toLocaleString()}</td>
                                                     <td className="text-end">{parseFloat(it.item_discount || 0).toLocaleString()}</td>
                                                     <td className="text-end">
-                                                        {Number(it.item_vat_percent || 0) > 0 ? `${it.item_vat_percent}%` : '-'}
+                                                        {num(it.item_vat_percent) > 0
+                                                            ? `${num(it.item_vat_percent)}% (${calcItemVatAmt(it).toLocaleString()})`
+                                                            : '-'}
                                                     </td>
                                                     <td className="text-end">
-                                                        {(
-                                                            it.quantity * it.unit_price -
-                                                            (it.item_discount || 0)
-                                                        ).toLocaleString()}
+                                                        {calcItemTotal(it).toLocaleString()}
                                                     </td>
                                                 </tr>
                                             ))}
