@@ -11,7 +11,7 @@
       margin: 0 auto !important;
       box-shadow: none !important;
       border-radius: 0 !important;
-      padding: 10mm 10mm 10mm 10mm;
+      padding: 10mm 5mm 10mm 5mm;
       /* จะเปลี่ยน padding ซ้ายขวาเท่านั้น */
       font-size: 13px !important;
       /* display, flex, ฯลฯ ไม่จำเป็นต้องใส่ซ้ำ */
@@ -276,7 +276,7 @@
     border-left: 1.5px solid #f0f1f4;
     border-bottom: none;
     border-top: none;
-    padding: 8px 7px;
+    padding: 4px 7px;
     word-break: break-word;
     font-size: 1em;
     font-family: inherit;
@@ -329,6 +329,7 @@
   .idoc-table tr:last-child td {
     border-top: none;
     border-bottom: 2px solid #e0e6ef;
+    padding-bottom: 4px;
   }
 
   /* Print support: ให้ header กับแนวตั้งชัด */
@@ -365,7 +366,7 @@
     align-items: stretch;
     /* <-- เปลี่ยนจาก flex-start เป็น stretch */
     margin-top: 12px;
-    gap: 0;
+    gap: 10px;
   }
 
   /* ปรับกล่อง BahtText ให้สูงเท่ากล่อง summary */
@@ -373,7 +374,7 @@
     /* min-width: 220px; */
     /* max-width: 340px; */
     flex: 0 0 467px;
-    height: 100%;
+    height: auto;
     /* min-height: 41px; */
     font-size: 1.01em;
     color: #3e4a59;
@@ -481,7 +482,7 @@
     width: 100%;
     display: flex;
     flex-wrap: nowrap;
-    justify-content: space-evenly;
+    justify-content: space-around;
     /* gap: 40px; */
     /* margin-top: 40px; */
     /* margin-bottom: auto; */
@@ -490,8 +491,9 @@
     /* margin-bottom: 20px; */
     /* หรือเพิ่ม/ลดตามต้องการ */
     position: absolute;
-    bottom: 30px;
-    left: -10px;
+    bottom: 50px;
+    left: 0px;
+    padding: 0 10mm;
   }
 
   .idoc-sign {
@@ -503,6 +505,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    margin: 0 15px;
   }
 
   .idoc-signline {
@@ -549,9 +552,9 @@
   .idoc-payment {
     display: flex;
     align-items: flex-start;
-    gap: 28px;
+    gap: 40px;
     /* ระยะห่างแนวนอน */
-    margin: 60px 0 10px 0;
+    margin: 20px 0 10px 0;
   }
 
   .idoc-bank-info {
@@ -577,7 +580,7 @@
     align-items: flex-start;
     min-width: 95px;
     max-width: 120px;
-    margin-top: -59px;
+    margin-top: 0px;
   }
 
 
@@ -588,6 +591,7 @@
     /* border: 1.5px solid #f1f1f1; */
     border-radius: 8px;
     background: #fff;
+    margin-bottom: 15px;
   }
 
   .idoc-qr-caption {
@@ -603,7 +607,9 @@
     /* margin-top: -20%; */
 
     position: absolute;
-    top: 800px;
+    top: 780px;
+    left: 0;
+    margin-top: 20px;
     /* right: -39px; */
   }
 
@@ -643,7 +649,7 @@
       margin: 0 auto !important;
       box-shadow: none !important;
       border-radius: 0 !important;
-      padding: 0mm 10mm 10mm 10mm;
+      padding: 10mm 5mm 20mm 5mm;
       /* จะเปลี่ยน padding ซ้ายขวาเท่านั้น */
       font-size: 13px !important;
       /* display, flex, ฯลฯ ไม่จำเป็นต้องใส่ซ้ำ */
