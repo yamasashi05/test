@@ -15,16 +15,9 @@ const Footer = () => (
         <div className="row">
           <div className="col-lg-4 col-md-6 mb-4" style={{ width: "380px" }}>
             <div className="d-flex align-items-center mb-3">
-              <img
-                src={logoImage}
-                alt="Logo"
-                width="50"
-                height="50"
-                className="me-3"
-                style={{ borderRadius: "50%" }}
-              />
+              
               <h5 style={{ fontFamily: "Prompt, sans-serif", margin: 0 }}>
-                ORNANONG ACCOUNTING
+                Thai Tax & Law
               </h5>
             </div>
             <p
@@ -34,8 +27,7 @@ const Footer = () => (
                 width: "350px"
               }}
             >
-              ผู้เชี่ยวชาญด้านบัญชี การสอบบัญชี และการให้คำปรึกษาทางการเงิน
-              ด้วยทีมงานมืออาชีพและประสบการณ์จริง
+              บริษัทกฎหมายชั้นนำที่เชี่ยวชาญด้านการติดตามทวงหนี้
             </p>
             <div style={{ display: "flex", justifyContent: "left", alignItems: "left", gap: "18px" }}>
                 <a

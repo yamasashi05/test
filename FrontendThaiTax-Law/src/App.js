@@ -8,8 +8,10 @@ import Footer from "./components/Footer";
 // Pages
 import HomePage from "./Page/Home-page";
 import NotFoundPage from "./Page/NotFoundPage";
-import History from "./Page/History";
-import Form from "./Page/Form";
+import Articles from "./Page/Articles";
+
+// Archive Articles
+import ArticleA1 from "./Page/Articles/a1";
 
 
 // Router Configuration
@@ -20,9 +22,12 @@ const router = createBrowserRouter([
 
 
   // Other Pages
-  { path: "/form", element: <Form /> },
-  { path: "/history", element: <History /> },
+
   { path: "/*", element: <NotFoundPage /> },
+  { path: "/articles", element: <Articles /> },
+
+  // Articles
+  { path: "/articles/a1", element: <ArticleA1 /> },
 ]);
 
 

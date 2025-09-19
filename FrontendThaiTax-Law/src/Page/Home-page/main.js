@@ -234,7 +234,7 @@ function HomePage() {
                 <div>
                   <strong>CPA</strong>
                   <div className="feature-desc">
-                    ทำสำนวนคดี เพื่อให้สามารถใช้สิทธิ์ทางภาษี&nbsp;หนี้สูญได้
+                    ทำสำนวนคดี เพื่อให้สามารถใช้สิทธิ์ทางภาษี&nbsp;กรณีหนี้สูญได้
                   </div>
                 </div>
               </div>
