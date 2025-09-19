@@ -1,180 +1,56 @@
 import React, { useState, useRef } from "react";
-import { Navbar } from "react-bootstrap";
-import logoImage from "../image/favicon.jpg";
 import "./css/Navigation-Bar.css";
 
-const NavbarMain = () => {
-  const [showServicesDropdown, setShowServicesDropdown] = useState(false);
-  const [hoveredCategory, setHoveredCategory] = useState(null);
-  const hideDropdownTimeout = useRef(null);
-  const [isScrolled, setIsScrolled] = useState(false); // state scroll
+const LINKS = [
+  { label: "บริการของเรา", href: "/service" },
+  { label: "อีเว้นท์", href: "/events" },
+  { label: "บทความ", href: "/articles" },
+  { label: "ติดต่อเรา", href: "/contact" },
+];
 
-  // ตรวจจับการ scroll
+export default function NavbarMain() {
+  const [isScrolled, setIsScrolled] = useState(false);
+  const hideDropdownTimeout = useRef(null);
+
   React.useEffect(() => {
-    const isHomePage = window.location.pathname === "/" || window.location.pathname === "/home";
+    const isHomePage =
+      window.location.pathname === "/" ||
+      window.location.pathname === "/home";
     if (!isHomePage) {
       setIsScrolled(true);
       return;
     }
-    const handleScroll = () => {
-      const scrollTop = window.scrollY;
-      setIsScrolled(scrollTop > 100);
-    };
-    window.addEventListener("scroll", handleScroll);
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-    };
+    const onScroll = () => setIsScrolled(window.scrollY > 80);
+    window.addEventListener("scroll", onScroll);
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // dropdown event
-  const handleServicesMouseEnter = () => {
-    if (hideDropdownTimeout.current) {
-      clearTimeout(hideDropdownTimeout.current);
-      hideDropdownTimeout.current = null;
-    }
-    setShowServicesDropdown(true);
-  };
-
-  const handleServicesMouseLeave = () => {
-    hideDropdownTimeout.current = setTimeout(() => {
-      setShowServicesDropdown(false);
-      setHoveredCategory(null);
-    }, 250);
-  };
-
-  const handleCategoryMouseEnter = (category) => {
-    if (hideDropdownTimeout.current) {
-      clearTimeout(hideDropdownTimeout.current);
-      hideDropdownTimeout.current = null;
-    }
-    setHoveredCategory(category);
-  };
-
-  const handleCategoryMouseLeave = () => {
-    hideDropdownTimeout.current = setTimeout(() => {
-      setHoveredCategory(null);
-    }, 250);
-  };
-
   return (
-    <div
-      className="custom-navbar"
-      style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        right: 0,
-        zIndex: 1000,
-        padding: isScrolled ? "10px 20px" : "20px 20px",
-        background: isScrolled ? "rgba(255, 255, 255, 1)" : "transparent",
-        borderBottom: isScrolled ? "1px solid rgba(0, 0, 0, 0.1)" : "none",
-        transition: "all 0.5s ease",
-        boxShadow: isScrolled ? "0 2px 20px rgba(0, 0, 0, 0.1)" : "none",
-      }}
+    <header style={{fontFamily: "Prompt, sans-serif"}}
+      className={`mhp-nav ${isScrolled ? "mhp-nav--solid" : "mhp-nav--glass"}`}
     >
-      <div className="nav-left">
-        <Navbar.Brand href="/home" className="d-flex align-items-center">
-          <span
-            style={{
-              fontFamily: "Prompt, sans-serif",
-              fontSize: isScrolled ? "1.4rem" : "2.2rem",
-              fontWeight: "600",
-              color: isScrolled ? "#1e293b" : "rgba(255, 255, 255, 1)",
-              transition: "all 0.3s ease",
-              whiteSpace: "nowrap",
-              marginLeft: "50px",
-            }}
-          >
-            Thai Tax &amp; Law
-          </span>
-        </Navbar.Brand>
-      </div>
-
-      <div className="nav-right">
-        <a href="/home" style={{ textDecoration: "none" }}>
-          <span
-            className="nav-item"
-            style={{
-              color: isScrolled ? "#1e293b" : "rgba(255, 255, 255, 1)",
-              fontSize: isScrolled ? "1.1rem" : "1.4rem",
-              transition: "all 0.3s ease",
-            }}
-          >
-            บริการของเรา
-          </span>
+      <div className="mhp-nav__inner">
+        {/* Left: Brand */}
+        <a href="/home" className="mhp-brand" style={{marginRight: "30px", marginLeft: "30px"}}>
+          Thai Tax &amp; Law
         </a>
-        <div
-          className="divider"
-          style={{
-            backgroundColor: isScrolled ? "rgb(115, 118, 122)" : "rgba(255, 255, 255, 0.5)",
-            transition: "all 0.3s ease",
-          }}
-        />
 
-        <div
-          className="services-dropdown-container"
-          onMouseEnter={handleServicesMouseEnter}
-          onMouseLeave={handleServicesMouseLeave}
-          style={{ position: "relative", display: "inline-block" }}
-        >
-          <a href="/event" style={{ textDecoration: "none" }}>
-            <span
-              className="nav-item"
-              style={{
-                color: isScrolled ? "#1e293b" : "rgba(255, 255, 255, 1)",
-                fontSize: isScrolled ? "1.1rem" : "1.4rem",
-                transition: "all 0.3s ease",
-                display: "flex",
-                alignItems: "center",
-                gap: "6px",
-              }}
-            >
-              อีเว้นท์
-            </span>
-          </a>
-        </div>
+        {/* Center: Links with bullets */}
+        <nav className="mhp-links" aria-label="Primary" style={{fontSize  : "20px"}}>
+          {LINKS.map((item, i) => (
+            <a key={item.href} href={item.href} className="mhp-link">
+              {item.label}
+              {i < LINKS.length - 1 && <span className="mhp-bullet">•</span>}
+            </a>
+          ))}
+        </nav>
 
-        <div
-          className="divider"
-          style={{
-            backgroundColor: isScrolled ? "rgb(115, 118, 122)" : "rgba(255, 255, 255, 0.5)",
-            transition: "all 0.3s ease",
-          }}
-        />
-        <a href="/blog" style={{ textDecoration: "none" }}>
-          <span
-            className="nav-item"
-            style={{
-              color: isScrolled ? "#1e293b" : "rgba(255, 255, 255, 1)",
-              fontSize: isScrolled ? "1.1rem" : "1.4rem",
-              transition: "all 0.3s ease",
-            }}
-          >
-            บทความ
-          </span>
-        </a>
-        <div
-          className="divider"
-          style={{
-            backgroundColor: isScrolled ? "rgb(115, 118, 122)" : "rgba(255, 255, 255, 0.5)",
-            transition: "all 0.3s ease",
-          }}
-        />
-        <a href="/home#contact" style={{ textDecoration: "none" }}>
-          <span
-            className="nav-item"
-            style={{
-              color: isScrolled ? "#1e293b" : "rgba(255, 255, 255, 1)",
-              fontSize: isScrolled ? "1.1rem" : "1.4rem",
-              transition: "all 0.3s ease",
-            }}
-          >
-            ติดต่อเรา
-          </span>
+        {/* Right: CTA */}
+        <a href="/waitlist" className="mhp-cta" aria-label="Join waitlist" style={{marginRight: "30px", marginLeft: "30px"}}>
+          ปรึกษาทนาย
+          <span className="mhp-cta__icon" aria-hidden="true">↗</span>
         </a>
       </div>
-    </div>
+    </header>
   );
-};
-
-export default NavbarMain;
+}

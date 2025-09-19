@@ -1,257 +1,175 @@
-/* Navigation Bar Responsive Styles */
-.about-page {
-  font-family: 'Georgia', 'Times New Roman', serif;
-  color: #3b3b3b;
+/* ============ Tokens ============ */
+:root{
+  --mhp-pad-x: 28px;
+
+  /* default (จะถูก override โดย state) */
+  --mhp-text: #ffffff;
+  --mhp-text-dim: rgba(255,255,255,.85);
+  --mhp-border: rgba(255,255,255,.12);
+
+  --mhp-glass-bg: rgba(0,0,0,0);   /* โปร่งใสด้านบนสุด */
+  --mhp-solid-bg: rgba(255,255,255,.92); /* ขาวโปร่งนิดๆตอนเลื่อน */
 }
 
-.custom-navbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+/* ============ Wrapper ============ */
+.mhp-nav{
+  position: fixed; inset: 0 0 auto 0; z-index: 1000;
+  height: 72px;
+  display: flex; align-items: center;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition:
+    color .25s ease,
+    background .35s ease,
+    -webkit-backdrop-filter .35s ease,
+    backdrop-filter .35s ease,
+    border-color .35s ease;
+  color: var(--mhp-text);
+  border-bottom: 1px solid transparent;
+}
+
+/* บนสุด: โปร่ง/ตัวอักษรขาว */
+.mhp-nav--glass{
+  background: var(--mhp-glass-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+
+  --mhp-text: #ffffff;
+  --mhp-text-dim: rgba(255,255,255,.85);
+  --mhp-border: rgba(255,255,255,.12);
+}
+
+/* เลื่อนลงมา: พื้นหลังขาว ตัวหนังสือดำ */
+.mhp-nav--solid{
+  background: var(--mhp-solid-bg);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  backdrop-filter: blur(10px) saturate(120%);
+  border-bottom: 1px solid var(--mhp-border);
+
+  --mhp-text: #0b1220;             /* ดำเข้ม */
+  --mhp-text-dim: #334155;         /* เทาเข้ม */
+  --mhp-border: rgba(2,6,23,.08);  /* เส้นคั่นล่างบางๆ */
+}
+
+/* ถ้าอยาก “ขาวทึบ” ไม่เบลอ ให้ใช้บล็อกนี้แทนในโปรเจ็กต์ของคุณ
+.mhp-nav--solid{
+  background: #ffffff;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom: 1px solid rgba(2,6,23,.08);
+
+  --mhp-text: #0b1220;
+  --mhp-text-dim: #334155;
+  --mhp-border: rgba(2,6,23,.08);
+}
+*/
+
+.mhp-nav__inner{
   width: 100%;
-}
-
-.nav-left {
-  display: flex;
+  margin: 0;
+  padding: 0 20px;
+  display: grid;
+  grid-template-columns: 1fr auto auto; /* brand | links | cta */
   align-items: center;
-  flex: 1;
+  gap: 20px;
 }
 
-.nav-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 0 0 auto;
-}
-
-.nav-item {
-  padding: 4px 8px;
-  border-radius: 8px;
-  transition: all 0.3s ease;
-  cursor: pointer;
+/* ============ Brand ============ */
+.mhp-brand{
+  font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Prompt", sans-serif;
+  font-weight: 700;
+  letter-spacing: .2px;
+  font-size: 30px;
+  color: var(--mhp-text);
+  text-decoration: none;
   white-space: nowrap;
+  line-height: 1;
 }
 
-/* .nav-item:hover {
-  background-color: rgba(246, 59, 59, 0.1);
-  color: #f63b3b !important;
-  transform: translateY(-1px);
-} */
-
-.divider {
-  width: 1px;
-  height: 20px;
-  margin: 0 0px;
-  flex-shrink: 0;
+/* ============ Links ============ */
+.mhp-links{
+  display: flex; align-items: center; justify-content: center;
+  gap: 0; /* ระยะเว้นใช้ bullet แทน */
 }
 
-.services-dropdown-container {
+.mhp-link{
   position: relative;
+  display: inline-flex; align-items: center;
+  padding: 8px 12px;
+  color: var(--mhp-text-dim);
+  text-decoration: none;
+  font-weight: 500;
+  line-height: 1;
+  transition: color .2s ease, transform .2s ease, opacity .2s ease;
+  white-space: nowrap;
+  opacity: .98;
+}
+.mhp-link:hover{
+  color: var(--mhp-text);
+  transform: translateY(-1px);
+  opacity: 1;
 }
 
-.services-dropdown {
-  animation: slideDown 0.3s ease-out;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+.mhp-bullet{
+  display: inline-block;
+  margin: 0 6px 0 10px;
+  opacity: .8;
+  pointer-events: none;
 }
 
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* ============ CTA ============ */
+.mhp-cta{
+  justify-self: end;
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 10px 16px 10px 18px;
+  background: #0b0b0b; /* ใช้กับ state บนสุด */
+  border: 1px solid rgba(255,255,255,.08);
+  color: #fff; text-decoration: none; font-weight: 600;
+  border-radius: 999px;
+  line-height: 1;
+  transition: transform .2s ease, box-shadow .2s ease, background .2s ease, border-color .2s ease, color .2s ease;
+}
+.mhp-cta:hover{
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(0,0,0,.25);
 }
 
-/* Mobile Menu Button - Hidden by default */
-.mobile-menu-btn {
-  display: none;
+.mhp-cta__icon{
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 999px;
+  background: #fff; color: #000; font-size: 14px; font-weight: 700;
 }
 
-/* Mobile Menu - Hidden by default */
-.mobile-menu {
-  display: none;
+/* เมื่อพื้นหลังกลายเป็นขาว ให้ปุ่มยังคอนทราสต์ดี */
+.mhp-nav--solid .mhp-cta{
+  background: #111827;
+  border-color: rgba(2,6,23,.12);
+  color: #fff;
+}
+.mhp-nav--solid .mhp-cta__icon{
+  background: #fff; color: #000;
 }
 
-/* Mobile Styles */
-@media (max-width: 768px) {
-  .nav-right {
-    display: none !important;
-  }
-  
-  .mobile-menu-btn {
-    display: flex !important;
-    align-items: center;
-    justify-content: center;
-  }
-  
-  .mobile-menu {
-    display: block !important;
-  }
-  
-  .custom-navbar {
-    padding: 12px 15px !important;
-    min-height: 60px;
-  }
-  
-  .nav-left .fw-bold {
-    font-size: 1rem !important;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: calc(100vw - 100px);
-  }
-  
-  .nav-left img {
-    width: 40px !important;
-    height: 40px !important;
-    margin-right: 8px !important;
-  }
-  
-  /* Mobile menu animations */
-  .mobile-menu {
-    animation: slideInFromTop 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-  }
-  
-  @keyframes slideInFromTop {
-    from {
-      transform: translateY(-100%);
-      opacity: 0;
-    }
-    to {
-      transform: translateY(0);
-      opacity: 1;
-    }
-  }
-  
-  /* Ensure mobile menu is above other content */
-  .mobile-menu {
-    z-index: 1001 !important;
-  }
+/* ============ Focus states (a11y) ============ */
+.mhp-link:focus-visible,
+.mhp-brand:focus-visible,
+.mhp-cta:focus-visible{
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 8px;
 }
 
-/* Small Mobile Screens */
-@media (max-width: 480px) {
-  .custom-navbar {
-    padding: 10px 12px !important;
-    min-height: 55px;
-  }
-  
-  .nav-left .fw-bold {
-    font-size: 0.9rem !important;
-    max-width: calc(100vw - 80px);
-  }
-  
-  .nav-left img {
-    width: 35px !important;
-    height: 35px !important;
-  }
-  
-  .mobile-menu {
-    padding: 20px 15px !important;
-    top: 55px !important;
-  }
-  
-  .mobile-menu-btn button {
-    font-size: 1.3rem !important;
-    padding: 6px !important;
-  }
+/* ============ Responsive ============ */
+@media (max-width: 1100px){
+  .mhp-link{ padding: 8px 8px; font-size: 0.95rem; }
+  .mhp-bullet{ margin: 0 6px; }
+}
+@media (max-width: 900px){
+  .mhp-links{ display: none; }              /* ยุบเมนูกลางบนมือถือ */
+  .mhp-nav__inner{ grid-template-columns: 1fr auto; }
 }
 
-/* Tablet Styles */
-@media (max-width: 1024px) and (min-width: 769px) {
-  .nav-right {
-    gap: 15px;
-  }
-  
-  .nav-item {
-    font-size: 1.1rem !important;
-    padding: 6px 12px;
-  }
-  
-  .services-dropdown {
-    right: -30px !important;
-    min-width: 280px !important;
-  }
-  
-  .services-dropdown > div > div:hover > div {
-    right: 100% !important;
-    min-width: 320px !important;
-    margin-right: -10px !important;
-  }
+/* ============ Motion reduce ============ */
+@media (prefers-reduced-motion: reduce){
+  .mhp-nav, .mhp-link, .mhp-cta{ transition: none; }
 }
-
-/* Large Screen Optimizations */
-@media (min-width: 1200px) {
-  .nav-right {
-    gap: 10px;
-  }
-  
-  .services-dropdown {
-    min-width: 350px;
-  }
-  
-  .services-dropdown > div > div:hover > div {
-    min-width: 400px;
-  }
-}
-
-/* Ensure proper stacking order */
-.custom-navbar {
-  z-index: 1000;
-}
-
-.mobile-menu {
-  z-index: 999;
-}
-
-/* Smooth transitions for all interactive elements */
-* {
-  box-sizing: border-box;
-}
-
-.nav-item,
-.mobile-menu-btn button,
-.mobile-menu a > div {
-  transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-}
-
-
-
-/* Active states */
-.nav-item:active,
-.mobile-menu-btn button:active {
-  transform: scale(0.98);
-}
-
-/* High contrast mode support */
-@media (prefers-contrast: high) {
-  .nav-item {
-    border: 1px solid currentColor;
-  }
-  
-  .mobile-menu {
-    border: 2px solid #000;
-    background: #ffffff !important;
-  }
-  
-  .mobile-menu a > div {
-    border: 1px solid #000 !important;
-  }
-}
-
-/* Reduced motion support */
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-  
-  .mobile-menu {
-    animation: none !important;
-  }
-}
-

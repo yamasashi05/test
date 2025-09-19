@@ -5,31 +5,22 @@ import { BsGeoAlt, BsTelephone, BsEnvelope, BsClock, BsCopy, BsArrowRight } from
 
 export default function ContactSection({
   company = "Thai Tax & Law",
-  address = "123 ถนนสุขุมวิท แขวงคลองตัน เขตวัฒนา กรุงเทพมหานคร 10110",
-  phone = "+66 2 123 4567",
-  email = "contact@thaitaxlaw.co.th",
+  address = "677/5 ซอย ลาดพร้าว 48 แขวงสามเสนนอก เขตห้วยขวาง กรุงเทพมหานคร 10310",
+  phone = "02-276-9968",
+  email = "oaoffice@ornthai.com",
   hours = [
-    { day: "จันทร์–ศุกร์", time: "09:00–18:00" },
-    { day: "เสาร์", time: "10:00–16:00" },
+    { day: "จันทร์–เสาร์", time: "8:30-17:30" },
     { day: "อาทิตย์/นักขัตฤกษ์", time: "ปิดทำการ" },
   ],
   // ใส่ URL แผนที่ของคุณได้เลย (แชร์จาก Google Maps → Embed a map → คัดลอก src)
   mapSrc = "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3875.731...ใส่ลิงก์ของคุณเอง..."
 }) {
-  const copy = async (text) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      alert("คัดลอกแล้วค่ะ");
-    } catch {
-      // fallback เงียบ ๆ
-    }
-  };
 
   const telHref = `tel:${phone.replace(/\s+/g, "")}`;
   const mailHref = `mailto:${email}`;
 
   return (
-    <section style={{ padding: "64px 0", fontFamily: "Prompt, sans-serif" }}>
+    <section style={{ padding: "64px 0", fontFamily: "Prompt, sans-serif", backgroundColor: "#f8f9fa" }}>
       <Container>
         <Row className="align-items-stretch g-4">
           {/* Left: Contact details */}
@@ -41,7 +32,7 @@ export default function ContactSection({
                 </Badge>
                 <h2 className="mb-3" style={{ fontWeight: 800 }}>{company}</h2>
                 <p className="text-muted mb-4">
-                  ยินดีให้คำปรึกษา เบื้องต้นไม่มีค่าใช้จ่าย นัดหมายล่วงหน้าเพื่อความสะดวกค่ะ
+                  ยินดีให้คำปรึกษา เบื้องต้นไม่มีค่าใช้จ่าย 
                 </p>
 
                 <ListGroup variant="flush" className="mb-4">
@@ -64,14 +55,7 @@ export default function ContactSection({
                           <a href={telHref} className="text-decoration-none">{phone}</a>
                         </div>
                       </div>
-                      <div className="d-flex gap-2">
-                        <Button size="sm" variant="outline-primary" onClick={() => copy(phone)}>
-                          <BsCopy className="me-2" />คัดลอก
-                        </Button>
-                        <Button size="sm" variant="primary" href={telHref}>
-                          โทรเลย <BsArrowRight className="ms-2" />
-                        </Button>
-                      </div>
+                     
                     </div>
                   </ListGroup.Item>
 
@@ -84,14 +68,7 @@ export default function ContactSection({
                           <a href={mailHref} className="text-decoration-none">{email}</a>
                         </div>
                       </div>
-                      <div className="d-flex gap-2">
-                        <Button size="sm" variant="outline-primary" onClick={() => copy(email)}>
-                          <BsCopy className="me-2" />คัดลอก
-                        </Button>
-                        <Button size="sm" variant="primary" href={mailHref}>
-                          เขียนอีเมล <BsArrowRight className="ms-2" />
-                        </Button>
-                      </div>
+                      
                     </div>
                   </ListGroup.Item>
 
@@ -113,14 +90,7 @@ export default function ContactSection({
                   </ListGroup.Item>
                 </ListGroup>
 
-                <div className="d-flex gap-2">
-                  <Button variant="primary" href={telHref}>
-                    นัดหมายผ่านโทรศัพท์
-                  </Button>
-                  <Button variant="outline-secondary" href={mailHref}>
-                    ส่งอีเมลสอบถาม
-                  </Button>
-                </div>
+                
               </Card.Body>
             </Card>
           </Col>
