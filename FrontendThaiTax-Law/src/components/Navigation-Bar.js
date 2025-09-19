@@ -15,7 +15,10 @@ export default function NavbarMain() {
   React.useEffect(() => {
     const isHomePage =
       window.location.pathname === "/" ||
-      window.location.pathname === "/home";
+      window.location.pathname === "/home" ||
+      window.location.pathname === "/contact" ||
+      window.location.pathname === "/events" ||
+      window.location.pathname === "/articles";
     if (!isHomePage) {
       setIsScrolled(true);
       return;

@@ -44,7 +44,7 @@ const ARTICLES = [
     date: "2025-07-12",
     readMins: 6,
     image:
-      "https://images.unsplash.com/photo-1523246199-9f4142de0d04?q=80&w=1600&auto=format&fit=crop",
+      "https://www.lawdepot.com/images/lawLibrary/Articles/are-divorce-records-public.jpg",
     excerpt:
       "ทำความเข้าใจสินสมรส สินส่วนตัว และแนวทางไกล่เกลี่ยเพื่อลดความขัดแย้ง",
     featured: true,

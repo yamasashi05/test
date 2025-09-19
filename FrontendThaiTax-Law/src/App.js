@@ -9,6 +9,9 @@ import Footer from "./components/Footer";
 import HomePage from "./Page/Home-page";
 import NotFoundPage from "./Page/NotFoundPage";
 import Articles from "./Page/Articles";
+import Contact from "./Page/Contact";
+import Event from "./Page/Event";
+import ServicesPage from "./Page/Sevices";
 
 // Archive Articles
 import ArticleA1 from "./Page/Articles/a1";
@@ -25,6 +28,9 @@ const router = createBrowserRouter([
 
   { path: "/*", element: <NotFoundPage /> },
   { path: "/articles", element: <Articles /> },
+  { path: "/contact", element: <Contact /> },
+  { path: "/events", element: <Event /> },
+  { path: "/service", element: <ServicesPage /> },
 
   // Articles
   { path: "/articles/a1", element: <ArticleA1 /> },
