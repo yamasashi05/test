@@ -16,6 +16,7 @@ import ServicesPage from "./Page/Sevices";
 // Archive Articles
 import ArticleA1 from "./Page/Articles/a1";
 import ArticleA2 from "./Page/Articles/a2";
+import ArticleA3 from "./Page/Articles/a3";
 
 
 // Router Configuration
@@ -36,6 +37,7 @@ const router = createBrowserRouter([
   // Articles
   { path: "/articles/a1", element: <ArticleA1 /> },
   { path: "/articles/a2", element: <ArticleA2 /> },
+  { path: "/articles/a3", element: <ArticleA3 /> },
 ]);
 
 
