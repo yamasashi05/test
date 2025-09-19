@@ -6,6 +6,8 @@ const fs = require('fs');
 const db = require('../db');
 const authenticateToken = require('../middleware/authenticateToken');
 const { generateReceiptNo } = require('../utils/sequenceGenerator');
+const { ensureReceiptsForInvoice } = require('../services/receiptsService');
+
 // 🔸 Multer สำหรับแนบไฟล์
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
@@ -38,120 +40,39 @@ const generateReceiptRef = async (receipt_type, companyId, teamId) => {
 
 
 // 📥 POST: สร้างใบเสร็จ
+
 router.post('/', authenticateToken, upload.single('attachment'), async (req, res) => {
+  try {
     const {
-        invoice_id,
-        receipt_date,
-        payment_method,
-        bank_account,
-        amount,
-        payment_date,
-        receipt_note,
-        receipt_type   // <---- รับค่ามาจาก client
+      invoice_id,
+      receipt_date,
+      payment_method,
+      bank_account,
+      amount,
+      payment_date,
+      receipt_note
     } = req.body;
 
-    const created_by = req.user.id;
-
-    try {
-        if (!invoice_id) {
-            return res.status(400).json({ error: 'invoice_id is required' });
-        }
-        // Get company_id from the invoice/quotation
-        const [invoiceRows] = await db.promise().query(
-            'SELECT id, company_id, team_id, vat, vat_percent FROM quotations WHERE id = ? LIMIT 1',
-            [invoice_id]
-        );
-
-        if (invoiceRows.length === 0) {
-            return res.status(404).json({ error: 'ไม่พบใบแจ้งหนี้ที่ระบุ' });
-        }
-
-        const {company_id, team_id} = invoiceRows[0];
-
-        // Determine whether invoice has VAT (fallback to items if needed)
-        let hasVat = Number(invoiceRows[0].vat || 0) > 0 || Number(invoiceRows[0].vat_percent || 0) > 0;
-        // Also detect mixed VAT status at item level (some items with VAT, some without)
-        let isMixedVatItems = false;
-        {
-            const [mixRows] = await db.promise().query(
-                `SELECT 
-                    COUNT(*) AS cnt_all,
-                    SUM(CASE WHEN COALESCE(item_vat_percent,0) > 0 THEN 1 ELSE 0 END) AS cnt_vat,
-                    SUM(CASE WHEN COALESCE(item_vat_percent,0) = 0 THEN 1 ELSE 0 END) AS cnt_no_vat
-                 FROM quotation_items WHERE quotation_id = ?`,
-                [invoice_id]
-            );
-            const mr = mixRows && mixRows[0] ? mixRows[0] : { cnt_all: 0, cnt_vat: 0, cnt_no_vat: 0 };
-            if (!hasVat) {
-                hasVat = Number(mr.cnt_vat || 0) > 0; // fallback to item-level VAT presence
-            }
-            isMixedVatItems = Number(mr.cnt_all || 0) >= 2 && Number(mr.cnt_vat || 0) > 0 && Number(mr.cnt_no_vat || 0) > 0;
-        }
-
-        // Always auto-select and ensure creation of the correct pair based on VAT
-        // If mixed VAT across items (>=2 items with both VAT and non-VAT), create all three
-        const baseTypes = isMixedVatItems ? ['RI', 'RE', 'TAX'] : (hasVat ? ['RI', 'TAX'] : ['RI', 'RE']);
-        // Skip types already created for this invoice
-        const [existing] = await db.promise().query(
-            'SELECT DISTINCT receipt_type FROM receipts WHERE invoice_id = ?',
-            [invoice_id]
-        );
-        const existingSet = new Set(existing.map(r => r.receipt_type));
-        const typesToCreate = baseTypes.filter(t => !existingSet.has(t));
-
-        if (typesToCreate.length === 0) {
-            return res.json({ success: true, created: [] });
-        }
-
-        const connection = await db.promise().getConnection();
-        try {
-            await connection.beginTransaction();
-            const created = [];
-            for (const t of typesToCreate) {
-                const receipt_ref = await generateReceiptRef(t, company_id, team_id);
-                const sql = `
-                    INSERT INTO receipts
-                    (invoice_id, company_id, team_id, receipt_ref, receipt_type, receipt_date, payment_method, bank_account, amount, payment_date, attachment, receipt_note, created_by)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                `;
-                const [result] = await connection.query(sql, [
-                    invoice_id,
-                    company_id,
-                    team_id,
-                    receipt_ref,
-                    t,
-                    toThaiDateOnly(receipt_date),
-                    payment_method,
-                    bank_account,
-                    amount,
-                    toThaiDateOnly(payment_date),
-                    req.file ? req.file.path : null,
-                    receipt_note,
-                    created_by
-                ]);
-                created.push({ id: result.insertId, receipt_ref, receipt_type: t });
-            }
-            await connection.commit();
-            connection.release();
-            return res.json({ success: true, created });
-        } catch (e) {
-            // rollback and rethrow
-            try { await connection.rollback(); } catch(_) {}
-            try { connection.release(); } catch(_) {}
-            throw e;
-        }
-        // Manual single-type creation path is no longer used because we always auto-create the correct pair above.
-        // Keeping old logic removed to enforce consistent RI+TAX or RI+RE behavior.
-    } catch (err) {
-        console.error('Insert receipt error:', err);  // already here
-        res.status(500).json({
-            error: 'ไม่สามารถบันทึกใบเสร็จได้',
-            detail: err.message,
-            stack: err.stack,  // <---- add this temporarily
-            body: req.body,    // <---- log input
-            file: req.file     // <---- log file info
-        });
+    if (!invoice_id) {
+      return res.status(400).json({ error: 'invoice_id is required' });
     }
+
+    const result = await ensureReceiptsForInvoice(Number(invoice_id), {
+      userId: req.user.id,
+      receiptDate: receipt_date,
+      paymentDate: payment_date,
+      amount: amount,
+      paymentMethod: payment_method,
+      bankAccount: bank_account,
+      note: receipt_note,
+      attachmentPath: req.file ? req.file.path : null
+    });
+
+    return res.json({ success: true, created: result.created });
+  } catch (err) {
+    console.error('Insert receipt error:', err);
+    res.status(500).json({ error: 'ไม่สามารถบันทึกใบเสร็จได้', detail: err.message });
+  }
 });
 
 
