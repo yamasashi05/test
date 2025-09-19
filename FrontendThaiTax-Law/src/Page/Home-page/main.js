@@ -229,7 +229,7 @@ function HomePage() {
         <div className="hero-overlay" />
         <div className="hero-content">
           <div className="hero-left">
-            <h1 style={{marginBottom: "300px"}}>บริษัทกฎหมายชั้นนำที่เชี่ยวชาญด้านการติดตามทวงหนี้</h1>
+            <h1 style={{marginBottom: "300px"}}>สำนักงานกฎหมายชั้นนำที่เชี่ยวชาญด้านการติดตามทวงหนี้</h1>
             <div className="hero-features">
               <div className="feature">
                 <span className="feature-icon"><BsBriefcase /></span>
