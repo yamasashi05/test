@@ -158,7 +158,7 @@ export default function ArticleA6() {
       </header>
 
       {/* LAYOUT */}
-      <div className="container">
+      <div className="containerr">
         {/* SIDE */}
         <aside className="side tools">
           <div className="tool-card">
@@ -391,7 +391,7 @@ export default function ArticleA6() {
             <h3>อ่านต่อ</h3>
             <div className="rel-grid">
               <a className="rel-card" href="/articles/a2">
-                <img src="https://images.unsplash.com/photo-1523246199-9f4142de0d04?q=80&w=1200&auto=format&fit=crop" alt="" />
+                <img src="https://www.lawdepot.com/images/lawLibrary/Articles/are-divorce-records-public.jpg" alt="" />
                 <div className="meta">
                   <span className="cat">ครอบครัว</span>
                   <div className="title">วางแผนทรัพย์สินก่อนหย่า: ปกป้องสิทธิ</div>
@@ -474,7 +474,7 @@ function Style() {
 .hero-meta .cat{margin-left:8px;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2)}
 
 /* layout */
-.container{display:grid;grid-template-columns: 300px 1fr;gap:24px;max-width:1200px;margin:0 auto;padding: 0 clamp(16px,4vw,24px)}
+.containerr{display:grid;grid-template-columns: 300px 1fr;gap:24px;max-width:1200px;margin:0 auto;padding: 0 clamp(16px,4vw,24px)}
 .side{padding-top:28px}
 main{padding-top:28px}
 
@@ -536,7 +536,7 @@ ol{padding-left:18px}
 
 /* responsive */
 @media (max-width: 1024px){
-  .container{grid-template-columns:1fr}
+  .containerr{grid-template-columns:1fr}
   .side{order:2}
   article{max-width:680px}
 }

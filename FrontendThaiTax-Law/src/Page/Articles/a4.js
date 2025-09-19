@@ -149,7 +149,7 @@ export default function ArticleA4() {
         <div className="hero-bottom-fade" />
       </header>
 
-      <div className="container">
+      <div className="containerr">
         <aside className="side tools">
           <div className="tool-card">
             <div className="tool-title">สารบัญ</div>
@@ -412,7 +412,7 @@ function Style() {
 .hero-excerpt{max-width:60ch;opacity:.98}
 .hero-meta{display:flex;gap:8px;align-items:center;opacity:.9}
 .hero-meta .cat{margin-left:8px;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2)}
-.container{display:grid;grid-template-columns:300px 1fr;gap:24px;max-width:1200px;margin:0 auto;padding:0 clamp(16px,4vw,24px)}
+.containerr{display:grid;grid-template-columns:300px 1fr;gap:24px;max-width:1200px;margin:0 auto;padding:0 clamp(16px,4vw,24px)}
 .side{padding-top:28px}
 main{padding-top:28px}
 .tool-card{position:sticky;top:84px;background:var(--glass);border:1px solid var(--glass-stroke);backdrop-filter: blur(8px);border-radius:16px;padding:14px 14px 12px;margin-bottom:14px}
@@ -458,7 +458,7 @@ ol{padding-left:18px}
 .rel-card .meta{position:relative;padding:12px;background:linear-gradient(180deg, rgba(0,0,0,.0), rgba(0,0,0,.75));margin-top:110px}
 .rel-card .cat{display:inline-block;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);margin-bottom:6px}
 .rel-card .title{font-weight:800}
-@media (max-width:1024px){.container{grid-template-columns:1fr}.side{order:2}article{max-width:680px}}
+@media (max-width:1024px){.containerr{grid-template-columns:1fr}.side{order:2}article{max-width:680px}}
 @media (max-width:640px){.hero{height:54vh}.grid-2{grid-template-columns:1fr}.rel-grid{grid-template-columns:1fr}}
     `}</style>
   );

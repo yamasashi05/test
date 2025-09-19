@@ -27,7 +27,7 @@ const Footer = () => (
                 width: "350px"
               }}
             >
-              บริษัทกฎหมายชั้นนำที่เชี่ยวชาญด้านการติดตามทวงหนี้
+              พันธมิตรทางกฎหมายที่ผสาน ทนาย + บัญชี/ภาษี เพื่อผลลัพธ์ที่ตรวจสอบได้
             </p>
             <div style={{ display: "flex", justifyContent: "left", alignItems: "left", gap: "18px" }}>
                 <a
@@ -66,19 +66,19 @@ const Footer = () => (
             </h6>
             <div className="footer-links">
               <p>
-                <a href="#our-services">ด้านกฎหมาย</a>
+                <a href="/service">กฎหมาย & ภาษี</a>
               </p>
               <p>
-                <a href="#our-services">จัดทำบัญชีและเงินเดือน</a>
+                <a href="/events">อีเว้นท์</a>
               </p>
               <p>
-                <a href="#our-services">ตรวจสอบบัญชี</a>
+                <a href="/articles">บทความ</a>
               </p>
               <p>
-                <a href="#our-services">ตรวจสอบภายใน</a>
+                <a href="/contact">ติดต่อเรา</a>
               </p>
               <p>
-                <a href="#our-services">ออกแบบพัฒนาเว็บไซต์และไอที</a>
+                <a href="/contact">ปรึกษาทนาย</a>
               </p>
             </div>
           </div>
