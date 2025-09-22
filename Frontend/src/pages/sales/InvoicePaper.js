@@ -277,8 +277,8 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                 {company.qr_code && quotation.total > 0 && (
                                     <div className="idoc-bank-qr" style={{marginTop: -10}}>
                                         <PromptPayQR
-                                            account={company.qr_code}
-                                            amount={quotation.total}
+                                            baseEmv={company.qr_code}
+                                            amount={quotation.total > 0 ? quotation.total : null}
                                             size={100}
                                         />
                                         <div className="idoc-qr-caption">สแกนเพื่อชำระเงิน</div>
