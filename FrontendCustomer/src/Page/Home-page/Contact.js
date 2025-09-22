@@ -6,7 +6,7 @@ import { FaMapMarkerAlt, FaPhoneAlt, FaEnvelope, FaClock } from 'react-icons/fa'
 
 function Contact() {
   return (
-    <div className="contact-page py-5" style={{ fontFamily: "Prompt, sans-serif", background: '#fff', marginTop: "50px",  }}>
+    <div className="contact-page py-5" style={{ fontFamily: "Prompt, sans-serif", background: '#fff', marginTop: "50px",marginBottom: "-50px" }}>
       
       <div className="container">
         <div className="row mb-5">
