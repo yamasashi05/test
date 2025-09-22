@@ -305,43 +305,44 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
   }, [search, statusFilter, startDate, endDate, quotations, tabFilter]);
 
   const handleToggleStatus = async (id, targetStatus) => {
-    const statusText =
-      targetStatus === "approved"
-        ? "อนุมัติ (Approve)"
-        : targetStatus === "draft"
-          ? "กลับเป็นฉบับร่าง (Draft)"
-          : "ยกเลิก (Cancelled)";
+  const statusText =
+    targetStatus === "approved"
+      ? "อนุมัติ (Approve)"
+      : targetStatus === "draft"
+        ? "กลับเป็นฉบับร่าง (Draft)"
+        : "ยกเลิก (Cancelled)";
 
-    const result = await Swal.fire({
-      title: "ยืนยันการเปลี่ยนสถานะ?",
-      text: `คุณต้องการเปลี่ยนสถานะเป็น "${statusText}" หรือไม่`,
-      icon: "question",
-      showCancelButton: true,
-      confirmButtonText: "ใช่, เปลี่ยนสถานะ",
-      cancelButtonText: "ยกเลิก",
-    });
+  const result = await Swal.fire({
+    title: "ยืนยันการเปลี่ยนสถานะ?",
+    text: `คุณต้องการเปลี่ยนสถานะเป็น "${statusText}" หรือไม่`,
+    icon: "question",
+    showCancelButton: true,
+    confirmButtonText: "ใช่, เปลี่ยนสถานะ",
+    cancelButtonText: "ยกเลิก",
+  });
 
-    if (!result.isConfirmed) return;
+  if (!result.isConfirmed) return;
 
-    try {
-      if (targetStatus === 'cancelled') {
-        await axios.delete(`${process.env.REACT_APP_API_URL}/api/invoices/${id}`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-        toast.success('ยกเลิกใบแจ้งหนี้แล้ว');
-      } else if (targetStatus === 'approved') {
-        toast('ใบแจ้งหนี้ถูกออกแล้ว');
-      } else if (targetStatus === 'draft') {
-        toast('ไม่สามารถกลับเป็น Draft ได้บนใบแจ้งหนี้');
-      }
-      await fetchQuotations();
-    } catch (err) {
-      toast.error("อัปเดตสถานะล้มเหลว");
+  try {
+    if (targetStatus === 'cancelled') {
+      await axios.put(`${process.env.REACT_APP_API_URL}/api/invoices/${id}/status`,
+        { status: 'cancelled' },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      toast.success('ยกเลิกใบแจ้งหนี้แล้ว');
+    } else if (targetStatus === 'approved') {
+      toast('ใบแจ้งหนี้ถูกออกแล้ว');
+    } else if (targetStatus === 'draft') {
+      toast('ไม่สามารถกลับเป็น Draft ได้บนใบแจ้งหนี้');
     }
-  };
+    await fetchQuotations();
+  } catch (err) {
+    toast.error("อัปเดตสถานะล้มเหลว");
+  }
+};
 
   useEffect(() => {
-    const refresh = () => fetchQuotations();
+ const refresh = () => fetchQuotations();
     socket.on("invoiceCreated", refresh);
     socket.on("quotationUpdated", refresh);
     socket.on("quotationStatusUpdated", refresh);

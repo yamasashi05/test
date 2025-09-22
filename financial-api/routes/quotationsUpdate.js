@@ -133,6 +133,152 @@ async function insertQuotationWithRetry(connection, data, maxRetries = 5) {
   throw new Error('Exceeded retry limit for generating unique (company_id, team_id, quotation_no)');
 }
 
+
+
+
+
+
+async function ensureCancelledInvoiceSnapshot(connection, invoiceId, invoiceRef, cancelledBy) {
+  if (!invoiceId || !invoiceRef) return null;
+
+  const [[existing]] = await connection.query(
+    'SELECT id FROM cancelled_invoices WHERE (orig_invoice_id = ? OR invoice_ref = ?) LIMIT 1',
+    [invoiceId, invoiceRef]
+  );
+  if (existing) {
+    return existing.id;
+  }
+
+  const [[invoiceRow]] = await connection.query(
+    'SELECT * FROM quotations WHERE id = ?',
+    [invoiceId]
+  );
+  if (!invoiceRow) {
+    return null;
+  }
+
+  const [insArch] = await connection.query(
+    `INSERT INTO cancelled_invoices (
+       orig_invoice_id, company_id, team_id,
+       invoice_ref, invoice_date, due_date, payment_method,
+       customer_name, customer_tax_id, customer_address,
+       contact_name, contact_phone, project_name,
+       sales_channel, sales_person,
+       notes, subtotal, discount, vat_percent, vat, total,
+       wht_mode, withholding_percent, withholding_amount,
+       quotation_status, invoice_status, is_invoice,
+       created_by, approveIVBy, original_created_at,
+       cancelled_by, cancelled_reason
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    [
+      invoiceRow.id, invoiceRow.company_id, invoiceRow.team_id,
+      invoiceRow.invoice_ref, invoiceRow.invoice_date, invoiceRow.due_date, invoiceRow.payment_method || '',
+      invoiceRow.customer_name, invoiceRow.customer_tax_id || '', invoiceRow.customer_address || '',
+      invoiceRow.contact_name || '', invoiceRow.contact_phone || '', invoiceRow.project_name || '',
+      invoiceRow.sales_channel || '', invoiceRow.sales_person || '',
+      invoiceRow.notes || '', invoiceRow.subtotal || 0, invoiceRow.discount || 0, invoiceRow.vat_percent, invoiceRow.vat || 0, invoiceRow.total || 0,
+      invoiceRow.wht_mode || 'none', invoiceRow.withholding_percent || 0, invoiceRow.withholding_amount || 0,
+      invoiceRow.quotation_status || 'approved', invoiceRow.invoice_status || 'cancelled', invoiceRow.is_invoice || 1,
+      invoiceRow.created_by || null, invoiceRow.approveIVBy || null, invoiceRow.created_at || null,
+      cancelledBy || null, 'Reissued from quotation approval'
+    ]
+  );
+  const cancelledInvoiceId = insArch.insertId;
+
+  const [items] = await connection.query(
+    'SELECT * FROM quotation_items WHERE quotation_id = ?',
+    [invoiceId]
+  );
+  for (const item of items) {
+    await connection.query(
+      `INSERT INTO cancelled_invoice_items (
+         cancelled_invoice_id, product_code, description, quantity, unit_price, remark,
+         item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      [
+        cancelledInvoiceId,
+        item.product_code || '', item.description || '', item.quantity || 0, item.unit_price || 0, item.remark || '',
+        item.item_discount || 0, item.item_wht_mode || 'none', item.item_wht_value || 0,
+        item.item_vat_percent || 0, item.item_vat_amount || 0
+      ]
+    );
+  }
+
+  return cancelledInvoiceId;
+}
+
+
+
+async function ensureCancelledInvoiceSnapshot(connection, invoiceId, invoiceRef, cancelledBy) {
+  if (!invoiceId || !invoiceRef) return null;
+
+  const [[existing]] = await connection.query(
+    'SELECT id FROM cancelled_invoices WHERE (orig_invoice_id = ? OR invoice_ref = ?) LIMIT 1',
+    [invoiceId, invoiceRef]
+  );
+  if (existing) {
+    return existing.id;
+  }
+
+  const [[invoiceRow]] = await connection.query(
+    'SELECT * FROM quotations WHERE id = ?',
+    [invoiceId]
+  );
+  if (!invoiceRow) {
+    return null;
+  }
+
+  const [insArch] = await connection.query(
+    `INSERT INTO cancelled_invoices (
+       orig_invoice_id, company_id, team_id,
+       invoice_ref, invoice_date, due_date, payment_method,
+       customer_name, customer_tax_id, customer_address,
+       contact_name, contact_phone, project_name,
+       sales_channel, sales_person,
+       notes, subtotal, discount, vat_percent, vat, total,
+       wht_mode, withholding_percent, withholding_amount,
+       quotation_status, invoice_status, is_invoice,
+       created_by, approveIVBy, original_created_at,
+       cancelled_by, cancelled_reason
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      invoiceRow.id, invoiceRow.company_id, invoiceRow.team_id,
+      invoiceRow.invoice_ref, invoiceRow.invoice_date, invoiceRow.due_date, invoiceRow.payment_method || '',
+      invoiceRow.customer_name, invoiceRow.customer_tax_id || '', invoiceRow.customer_address || '',
+      invoiceRow.contact_name || '', invoiceRow.contact_phone || '', invoiceRow.project_name || '',
+      invoiceRow.sales_channel || '', invoiceRow.sales_person || '',
+      invoiceRow.notes || '', invoiceRow.subtotal || 0, invoiceRow.discount || 0, invoiceRow.vat_percent, invoiceRow.vat || 0, invoiceRow.total || 0,
+      invoiceRow.wht_mode || 'none', invoiceRow.withholding_percent || 0, invoiceRow.withholding_amount || 0,
+      invoiceRow.quotation_status || 'approved', invoiceRow.invoice_status || 'cancelled', invoiceRow.is_invoice || 1,
+      invoiceRow.created_by || null, invoiceRow.approveIVBy || null, invoiceRow.created_at || null,
+      cancelledBy || null, 'Reissued from quotation approval'
+    ]
+  );
+  const cancelledInvoiceId = insArch.insertId;
+
+  const [items] = await connection.query(
+    'SELECT * FROM quotation_items WHERE quotation_id = ?',
+    [invoiceId]
+  );
+  for (const item of items) {
+    await connection.query(
+      `INSERT INTO cancelled_invoice_items (
+         cancelled_invoice_id, product_code, description, quantity, unit_price, remark,
+         item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        cancelledInvoiceId,
+        item.product_code || '', item.description || '', item.quantity || 0, item.unit_price || 0, item.remark || '',
+        item.item_discount || 0, item.item_wht_mode || 'none', item.item_wht_value || 0,
+        item.item_vat_percent || 0, item.item_vat_amount || 0
+      ]
+    );
+  }
+
+  return cancelledInvoiceId;
+}
+
+
 /* ────────────────────────────────────────────────────────────
  * Routes
  * ──────────────────────────────────────────────────────────── */
