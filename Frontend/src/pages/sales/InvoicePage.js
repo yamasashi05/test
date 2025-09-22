@@ -135,35 +135,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
         headers: { Authorization: `Bearer ${token}` },
       });
       let data = res.data?.data || [];
-
-      // Fetch archived cancelled invoices and merge for All/Cancelled tabs visibility
-      try {
-        const arch = await axios.get(`${process.env.REACT_APP_API_URL}/api/cancelled-documents/invoices`, {
-          headers: { Authorization: `Bearer ${token}` },
-          params: { company_id: companyId, team_id: teamId, page: 1, limit: 500 },
-        });
-        const archived = (arch.data?.data || []).map((ci) => ({
-          // mark archived items to prevent editing fetch
-          _archived: true,
-          // map fields to align with live invoice rows shape used in table
-          id: -Number(ci.id || ci.cancelled_id || 0),
-          company_id: ci.company_id,
-          team_id: ci.team_id,
-          invoice_ref: ci.invoice_ref,
-          invoice_date: ci.invoice_date,
-          due_date: ci.due_date,
-          customer_name: ci.customer_name,
-          subtotal: ci.subtotal,
-          vat: ci.vat,
-          total: ci.total,
-          quotation_status: ci.quotation_status || 'approved',
-          invoice_status: 'cancelled',
-          receipt_refs: null,
-        }));
-        data = [...data, ...archived];
-      } catch (e) {
-        // Non-fatal; just proceed with live invoices
-      }
       const uniqueData = Object.values(
         data.reduce((acc, cur) => {
           acc[cur.id] = cur;
@@ -696,10 +667,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                       <td className="text-primary text-decoration-underline" style={{ cursor: "pointer" }}
                         onClick={async (e) => {
                           e.stopPropagation();
-                          if (inv._archived) {
-                            Swal.fire("ใบแจ้งหนี้ยกเลิกแล้ว", "รายการนี้ถูกยกเลิกและเก็บในประวัติ ไม่สามารถเปิดแก้ไขได้", "info");
-                            return;
-                          }
                           try {
                             const res = await axios.get(
                               `${process.env.REACT_APP_API_URL}/api/invoices/${inv.id}`,

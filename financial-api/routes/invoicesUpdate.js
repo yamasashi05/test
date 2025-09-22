@@ -106,7 +106,7 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
           subtotal, discount, vat, vat_percent, total,
           withholding_percent, withholding_amount, wht_mode,
           notes, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           data.company_id,
           data.team_id,
@@ -251,30 +251,6 @@ router.post('/', authenticateToken, async (req, res) => {
     const [[newInvoice]] = await connection.query('SELECT * FROM quotations WHERE id = ?', [invoice_id]);
     const io = req.app.get('io');
     io.emit('invoiceCreated', newInvoice);
-
-    // Attempt to email the invoice to the customer's email from companies table
-    try {
-      const [[companyRow]] = await db.promise().query(
-        'SELECT company_name, email FROM companies WHERE id = ?',
-        [company_id]
-      );
-      const customerEmail = companyRow && companyRow.email ? String(companyRow.email).trim() : '';
-      if (customerEmail) {
-        await mailer.sendInvoiceEmail({
-          to: customerEmail,
-          companyName: companyRow.company_name || '',
-          customerName: customer_name || '',
-          invoiceRef: invoice_ref,
-          invoiceDate: toDateOnly(invoice_date),
-          dueDate: toDateOnly(due_date),
-          total,
-          items,
-        });
-      }
-    } catch (mailErr) {
-      console.error('⚠️ Failed to send invoice email:', mailErr);
-      // Do not fail the request if email fails
-    }
 
     res.json({ success: true, id: invoice_id, invoice_ref });
   } catch (err) {
