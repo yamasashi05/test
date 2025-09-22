@@ -1306,7 +1306,7 @@ export default function TaxMonthlyCards() {
           </Col>
         ))}
       </Row>
-
+ 
       {/* ตัวเลือกเดือนแบบกลางหน้า */}
       <Row className="mb-3">
         <Col xs={12} className="d-flex justify-content-center">
@@ -1315,7 +1315,7 @@ export default function TaxMonthlyCards() {
               <Form.Label className="fw-bold text-primary text-center d-block" style={{ fontSize: '1.25rem' }}>
                 📆 เลือกเดือน
               </Form.Label>
-              <Form.Control
+              <Form.Control 
                 type="month"
                 className="text-center fw-bold"
                 style={{ fontSize: '1.25rem', padding: '10px', borderColor: '#0d6efd', boxShadow: '0 0 5px rgba(13,110,253,0.5)' }}
