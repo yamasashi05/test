@@ -2,7 +2,7 @@ import React from "react";
 // import "./InvoicePaper.css";
 import logo from "./favicon.jpg";
 import thaiBahtText from "thai-baht-text";
-import PromptPayQRComponent from './PromptpayQR';
+import PromptPayQR from './PromptpayQR';
 export default function InvoicePaper({ quotation = {}, items = [], company = {}, copyType = {} }) {
     const fmt = n => (+n || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
     const bahtTxt = v => { try { return thaiBahtText(Number(v)); } catch { return ""; } };
@@ -276,7 +276,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
 
                                 {company.qr_code && quotation.total > 0 && (
                                     <div className="idoc-bank-qr" style={{marginTop: -10}}>
-                                        <PromptPayQRComponent
+                                        <PromptPayQR
                                             baseEmv={company.qr_code}
                                             amount={quotation.total > 0 ? quotation.total : null}
                                             size={100}
