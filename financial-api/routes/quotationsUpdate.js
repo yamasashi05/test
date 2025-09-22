@@ -369,7 +369,7 @@ router.delete('/:id', authenticateToken, ensureQuotationAccess, async (req, res)
              quotation_status, invoice_status, is_invoice, invoice_ref,
              created_by, approveIVBy, original_created_at, original_updated_at,
              cancelled_by, cancelled_reason
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             q.id, q.company_id, q.team_id,
             q.quotation_no, q.quotation_date, q.expire_date,
@@ -704,12 +704,26 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
       return res.status(400).json({ error: 'ยกเลิกไม่ได้: กรุณายกเลิกใบแจ้งหนี้ก่อน' });
     }
     next.quotation_status = 'cancelled';
+  } else if (status === 'draft') {
+      // Only back to draft if invoice not active
+      if (Number(row.is_invoice) === 1 && row.invoice_status !== 'cancelled') {
+        return res.status(400).json({ error: 'เปลี่ยนเป็นฉบับร่างไม่ได้: กรุณายกเลิกใบแจ้งหนี้ก่อน' });
+      }
+      next.quotation_status = 'draft';
+      // Optionally clear invoice info if was cancelled
+      next.is_invoice = 0;
+      next.invoice_status = null;
+      next.invoice_ref = null;
+      next.approveIVBy = null;
+    }
 
-    // Archive snapshot of this quotation before status change
+    // Start transaction for status update and archiving
+    const connection = await db.promise().getConnection();
     try {
-      const connection = await db.promise().getConnection();
-      try {
-        await connection.beginTransaction();
+      await connection.beginTransaction();
+
+      // Archive quotation data if cancelling
+      if (next.quotation_status === 'cancelled') {
         const [[qrow]] = await connection.query('SELECT * FROM quotations WHERE id = ?', [id]);
         if (qrow) {
           const [archQ] = await connection.query(
@@ -722,7 +736,7 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
               quotation_status, invoice_status, is_invoice, invoice_ref,
               created_by, approveIVBy, original_created_at, original_updated_at,
               cancelled_by, cancelled_reason
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               qrow.id, qrow.company_id, qrow.team_id, qrow.quotation_no, qrow.quotation_date, qrow.expire_date,
               qrow.customer_name, qrow.customer_tax_id || '', qrow.customer_address || '', qrow.contact_name || '', qrow.contact_phone || '',
@@ -735,6 +749,8 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
             ]
           );
           const cancelledQuotationId = archQ.insertId;
+          
+          // Archive quotation items
           const [items] = await connection.query('SELECT * FROM quotation_items WHERE quotation_id = ?', [id]);
           for (const it of items) {
             await connection.query(
@@ -749,35 +765,23 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
             );
           }
         }
-        await connection.commit();
-      } catch (e) {
-        await connection.rollback();
-        console.error('Archive quotation on cancel failed:', e);
-      } finally {
-        connection.release();
       }
-    } catch (e) {
-      console.error('Archive connection error:', e);
-    }
-  } else if (status === 'draft') {
-      // Only back to draft if invoice not active
-      if (Number(row.is_invoice) === 1 && row.invoice_status !== 'cancelled') {
-        return res.status(400).json({ error: 'เปลี่ยนเป็นฉบับร่างไม่ได้: กรุณายกเลิกใบแจ้งหนี้ก่อน' });
-      }
-      next.quotation_status = 'draft';
-      // Optionally clear invoice info if was cancelled
-      next.is_invoice = 0;
-      next.invoice_status = null;
-      next.invoice_ref = null;
-      next.approveIVBy = null;
-    }
 
-    await db.promise().query(
-      `UPDATE quotations 
-         SET quotation_status = ?, invoice_status = ?, is_invoice = ?, invoice_ref = ?, approveIVBy = ?, updated_at = NOW()
-       WHERE id = ?`,
-      [next.quotation_status, next.invoice_status, next.is_invoice, next.invoice_ref, next.approveIVBy, id]
-    );
+      // Update quotation status
+      await connection.query(
+        `UPDATE quotations 
+           SET quotation_status = ?, invoice_status = ?, is_invoice = ?, invoice_ref = ?, approveIVBy = ?, updated_at = NOW()
+         WHERE id = ?`,
+        [next.quotation_status, next.invoice_status, next.is_invoice, next.invoice_ref, next.approveIVBy, id]
+      );
+
+      await connection.commit();
+    } catch (err) {
+      await connection.rollback();
+      throw err;
+    } finally {
+      connection.release();
+    }
 
     res.json({ success: true, invoice_ref: next.invoice_ref, is_invoice: next.is_invoice });
 

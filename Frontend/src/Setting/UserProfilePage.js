@@ -106,18 +106,19 @@ export default function UserProfilePage() {
     }
   };
 
-  const onUploadAvatar = async () => {
-    if (!avatarFile) return;
-    const fd = new FormData();
-    fd.append('avatar', avatarFile);
-    try {
-      const res = await axios.post(`${API}/api/me/avatar`, fd, { headers: { ...headers, 'Content-Type': 'multipart/form-data' } });
-      if (res.data?.avatar_url) setUser((u) => ({ ...u, avatar_url: res.data.avatar_url }));
-      alert(L.avatarSaved);
-    } catch (e2) {
-      alert(L.avatarFailed);
-    }
-  };
+const onUploadAvatar = async () => {
+  if (!avatarFile) return;
+  const fd = new FormData();
+  fd.append('avatar', avatarFile);
+  try {
+    const res = await axios.post(`${API}/api/me/avatar`, fd, { headers });
+    if (res.data?.avatar_url) setUser((u) => ({ ...u, avatar_url: res.data.avatar_url }));
+    alert(L.avatarSaved);
+  } catch (e2) {
+    alert(L.avatarFailed);
+  }
+};
+
 
   return (
     <div className="container py-4" style={{ maxWidth: 900, marginTop: 80 }}>

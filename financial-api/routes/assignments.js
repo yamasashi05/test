@@ -28,7 +28,7 @@ const emitSafe = (req, event, payload) => {
     const io = req.app.get('io');
     if (!io) return;
     io.emit(event, payload);
-  } catch {}
+  } catch { }
 };
 const emitUserRoom = (req, username, event, payload) => {
   try {
@@ -36,7 +36,7 @@ const emitUserRoom = (req, username, event, payload) => {
     const io = req.app.get('io');
     if (!io) return;
     io.to(`user:${username}`).emit(event, payload);
-  } catch {}
+  } catch { }
 };
 
 // ดึง Assignment แบบ join พร้อมข้อมูลบริษัท/หมวด + waiting_minutes
@@ -137,6 +137,74 @@ router.post('/companies', requireManager, async (req, res) => {
       return res.status(409).json({ error: 'Company already exists (unique constraint)' });
     }
     res.status(500).json({ error: 'Failed to create company' });
+  }
+});
+
+// PUT /api/assign/companies/:company_id  { company_name?, tax_id? }
+router.put('/companies/:company_id', requireManager, async (req, res) => {
+  const company_id = Number(req.params.company_id || 0);
+  if (!company_id) return res.status(400).json({ error: 'invalid company_id' });
+
+  const company_name = sanitizeName(req.body?.company_name || "");
+  const tax_id = sanitizeTaxId(req.body?.tax_id || "");
+
+  if (!company_name) {
+    return res.status(400).json({ error: 'company_name is required' });
+  }
+  if (company_name.length > 255) {
+    return res.status(400).json({ error: 'company_name too long (max 255)' });
+  }
+  if (tax_id && tax_id.length > 64) {
+    return res.status(400).json({ error: 'tax_id too long (max 64)' });
+  }
+
+  try {
+    // ตรวจสอบว่ามีอยู่จริง
+    const [exist] = await db
+      .promise()
+      .query(`SELECT id FROM financialsubmission2024 WHERE id=?`, [company_id]);
+    if (exist.length === 0) {
+      return res.status(404).json({ error: 'Company not found' });
+    }
+
+    // ตรวจสอบ duplicate
+    const [dups] = await db
+      .promise()
+      .query(
+        `SELECT id FROM financialsubmission2024
+          WHERE LOWER(company_name)=LOWER(?) 
+            AND COALESCE(tax_id,'') = COALESCE(?, '')
+            AND id<>? 
+          LIMIT 1`,
+        [company_name, tax_id, company_id]
+      );
+    if (dups.length) {
+      return res.status(409).json({ error: 'Company already exists' });
+    }
+
+    await db
+      .promise()
+      .query(
+        `UPDATE financialsubmission2024 
+           SET company_name=?, tax_id=? 
+         WHERE id=?`,
+        [company_name, tax_id || null, company_id]
+      );
+
+    const [[row]] = await db
+      .promise()
+      .query(
+        `SELECT id AS company_id, company_name, tax_id 
+           FROM financialsubmission2024 
+          WHERE id=?`,
+        [company_id]
+      );
+
+    res.json(row);
+    emitSafe(req, 'company:updated', row);
+  } catch (err) {
+    console.error('PUT /assign/companies/:company_id error:', err);
+    res.status(500).json({ error: 'Failed to update company' });
   }
 });
 
@@ -262,7 +330,7 @@ router.delete('/companies/:company_id', requireManager, async (req, res) => {
     res.json({ ok: true, company_id });
     emitSafe(req, 'company:deleted', { company_id });
   } catch (err) {
-    if (conn) try { await conn.rollback(); } catch {}
+    if (conn) try { await conn.rollback(); } catch { }
     console.error('DELETE /assign/companies/:company_id error:', err);
     res.status(500).json({ error: 'Failed to delete company' });
   } finally {
@@ -709,7 +777,7 @@ router.patch('/assignments/:id', requireManager, async (req, res) => {
     emitSafe(req, 'assign:updated', joined);
     emitUserRoom(req, joined.assignee_username, 'assign:mine', { action: 'updated', row: joined });
   } catch (err) {
-    try { await conn.rollback(); } catch {}
+    try { await conn.rollback(); } catch { }
     console.error('PATCH /assign/assignments error:', err);
     res.status(400).json({ error: err?.sqlMessage || err?.message || 'Failed to update assignment' });
   } finally {
@@ -789,8 +857,8 @@ router.get('/dashboard/summary', requireUser, async (req, res) => {
 
   const groupExpr =
     G === 'day' ? `DATE_FORMAT(a.reviewed_at,'%Y-%m-%d')` :
-    G === 'week' ? `DATE_FORMAT(a.reviewed_at,'%x-W%v')` :
-                   `DATE_FORMAT(a.reviewed_at,'%Y-%m')`;
+      G === 'week' ? `DATE_FORMAT(a.reviewed_at,'%x-W%v')` :
+        `DATE_FORMAT(a.reviewed_at,'%Y-%m')`;
 
   const [tsRows] = await db.promise().query(
     `SELECT ${groupExpr} AS bucket,

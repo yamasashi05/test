@@ -937,37 +937,7 @@ function timeHHmm(s) {
   } catch { return "-"; }
 }
 
-/**
- * สร้าง bubble nano ต่อผู้ใช้
- * rows: [{ username, todos_count, total_minutes, net_minutes, first_start, last_end, desc_preview? }, ...]
- * opts: { maxPerCarousel=10, limit, sortKey='net_minutes'|'total_minutes'|'todos_count', sortDir='desc' }
- */
-// --- แทนที่ ---
-function normalizePreviewLines(r, maxPreviewLines = 'all') {
-  // รองรับหลายชื่อฟิลด์จาก BE/FE
-  let raw = r?.desc_preview ?? r?.todo_titles ?? r?.todos_preview ?? r?.activities ?? [];
-  if (!Array.isArray(raw)) {
-    raw = String(raw || '')
-      .split(/\r?\n|[,/]|;|•/g) // แยกด้วย newline/จุลภาค/สแลช/เซมิโคลอน/บูลเล็ต
-      .map(s => s.trim())
-      .filter(Boolean);
-  }
-
-  // ตัดความยาวแต่ละรายการให้เหลือ 20 ตัวอักษร (grapheme-safe) โดย "ไม่ลบซ้ำ"
-  const trimmed = raw.map(s => truncateGrapheme(s, PREVIEW_MAX_CHARS)).filter(Boolean);
-
-  // เป้าจำนวนบรรทัด = จำนวน todos ที่มี (ถ้า FE ส่ง todos_count มาก็ใช้ แต่เอา “ค่าจริง” เป็นหลัก)
-  const targetN = trimmed.length;
-
-  // ถ้า maxPreviewLines = 'all' => แสดงครบทุกอัน
-  if (maxPreviewLines === 'all' || maxPreviewLines === Infinity) return trimmed;
-
-  // กรณีอยากจำกัดบรรทัดสูงสุด (ไว้ใช้ภายหลัง)
-  const limitN = Math.max(1, Math.min(Number(maxPreviewLines) || MAX_PREVIEW_LINES_DEFAULT, targetN));
-  return trimmed.slice(0, limitN);
-}
-
-// --- เพิ่ม ---
+// --- config ---
 const PREVIEW_MAX_CHARS = 20;        // จำกัดตัวอักษรต่อ 1 todo
 const MAX_PREVIEW_LINES_DEFAULT = 8; // ไว้เป็น fallback เฉยๆ
 
@@ -987,11 +957,82 @@ function truncateGrapheme(str = "", max = PREVIEW_MAX_CHARS) {
   return g.slice(0, max).join('') + '…';
 }
 
+/** แปลงข้อมูล preview lines จาก row */
+function normalizePreviewLines(r, maxPreviewLines = 'all') {
+  // รองรับหลายชื่อฟิลด์จาก BE/FE
+  let raw = r?.desc_preview ?? r?.todo_titles ?? r?.todos_preview ?? r?.activities ?? [];
+  if (!Array.isArray(raw)) {
+    raw = String(raw || '')
+      .split(/\r?\n|[,/]|;|•/g) // แยกด้วย newline/จุลภาค/สแลช/เซมิโคลอน/บูลเล็ต
+      .map(s => s.trim())
+      .filter(Boolean);
+  }
+
+  // ตัดความยาวแต่ละรายการให้เหลือ 20 ตัวอักษร (grapheme-safe) โดย "ไม่ลบซ้ำ"
+  const trimmed = raw.map(s => truncateGrapheme(s, PREVIEW_MAX_CHARS)).filter(Boolean);
+
+  // ถ้า maxPreviewLines = 'all' => แสดงครบทุกอัน
+  if (maxPreviewLines === 'all' || maxPreviewLines === Infinity) return trimmed;
+
+  // กรณีอยากจำกัดบรรทัดสูงสุด
+  const targetN = trimmed.length;
+  const limitN = Math.max(1, Math.min(Number(maxPreviewLines) || MAX_PREVIEW_LINES_DEFAULT, targetN));
+  return trimmed.slice(0, limitN);
+}
+
+/* ==== เพิ่ม: บับเบิลสรุปหัวคารูเซล ==== */
+function makeSummaryBubble({ date = null, totalUsers = 0, sumNetHHmm = "00:00" }) {
+  const title = date ? `สรุปรายวัน (${date})` : `สรุปรายวัน`;
+  return {
+    type: "bubble",
+    size: "mega",
+    header: {
+      type: "box",
+      layout: "vertical",
+      contents: [
+        { type: "text", text: title, color: "#ffffff", size: "md", weight: "bold" },
+        { type: "text", text: `รวม ${totalUsers} คน • net ${sumNetHHmm}`, color: "#ffffff", size: "xs", margin: "md" }
+      ],
+      backgroundColor: "#111827",
+      paddingTop: "16px", paddingAll: "12px", paddingBottom: "16px"
+    },
+    body: {
+      type: "box",
+      layout: "vertical",
+      contents: [
+        {
+          type: "box",
+          layout: "horizontal",
+          contents: [
+            { type: "box", layout: "vertical", contents: [
+              { type: "text", text: "รวมผู้ใช้", size: "xs", color: "#6B7280" },
+              { type: "text", text: String(totalUsers), size: "xl", weight: "bold" }
+            ], flex: 1 },
+            { type: "box", layout: "vertical", contents: [
+              { type: "text", text: "Net (ชั่วโมง:นาที)", size: "xs", color: "#6B7280" },
+              { type: "text", text: sumNetHHmm, size: "xl", weight: "bold" }
+            ], flex: 1 }
+          ],
+          spacing: "lg"
+        }
+      ],
+      spacing: "md", paddingAll: "12px"
+    },
+    styles: { footer: { separator: false } }
+  };
+}
+
+/**
+ * สร้าง Flex carousel รายงานต่อผู้ใช้
+ * opts: { maxPerCarousel=10, limit, sortKey, sortDir, date, includeHeader=true }
+ */
 function makeDailyReportCarousels(rows = [], opts = {}) {
   const maxPerCarousel = Math.max(1, Math.min(12, opts.maxPerCarousel || 10));
   const sortKey = opts.sortKey || "net_minutes";
   const sortDir = (opts.sortDir || "desc").toLowerCase() === "asc" ? "asc" : "desc";
   const limit = Number.isFinite(+opts.limit) ? Math.max(1, +opts.limit) : null;
+  const includeHeader = opts.includeHeader !== false; // default true
+  const date = opts.date || null;
 
   const safe = Array.isArray(rows) ? rows.slice() : [];
   safe.sort((a, b) => {
@@ -1000,16 +1041,24 @@ function makeDailyReportCarousels(rows = [], opts = {}) {
     return sortDir === "asc" ? (av - bv) : (bv - av);
   });
   const list = limit ? safe.slice(0, limit) : safe;
+
+  // --- summary ---
+  const totalUsers = list.length;
+  const sumNetMinutes = list.reduce((s, r) => s + (Number(r?.net_minutes || 0)), 0);
+  const sumNetHHmm = mmToHHmm(sumNetMinutes);
+
   const maxNet = Math.max(1, ...list.map(r => Number(r?.net_minutes || 0)));
 
-  const bubbles = list.map((r) => {
-    // --- ตัดชื่อผู้ใช้ให้ 20 ตัวอักษร (grapheme-safe) ---
+  // --- user bubbles ---
+  const userBubbles = list.map((r) => {
     const username = truncateGrapheme(String(r.username || "-"), 20);
 
-    // --- ดึง todos “ทั้งหมด” แต่ละอันยาวสุด 20 ตัวอักษร ---
-    const lines = normalizePreviewLines(r, 'all');
+    let lines = normalizePreviewLines(r, 'all');
+    if ((!lines || !lines.length) && (r.todos_count ?? 0) > 0) {
+      lines = Array.from({ length: r.todos_count }, (_, i) => `งาน #${i + 1}`);
+    }
 
-    const todosShown = lines.length;                 // โชว์ครบตามจริง
+    const todosShown = r.todos_count ?? r.todos ?? lines.length;
     const net = Number(r.net_minutes || 0);
     const pct = Math.max(0, Math.min(100, Math.round((net * 100) / maxNet)));
     const widthPct = Math.max(6, pct);
@@ -1023,8 +1072,7 @@ function makeDailyReportCarousels(rows = [], opts = {}) {
 
     return {
       type: "bubble",
-
-      size: "mega", // เผื่อข้อความยาว ๆ
+      size: "mega",
       header: {
         type: "box",
         layout: "vertical",
@@ -1055,19 +1103,26 @@ function makeDailyReportCarousels(rows = [], opts = {}) {
     };
   });
 
+  const bubbles = includeHeader
+    ? [ makeSummaryBubble({ date, totalUsers, sumNetHHmm }), ...userBubbles ]
+    : userBubbles;
+
   const carousels = [];
   for (let i = 0; i < bubbles.length; i += maxPerCarousel) {
     carousels.push({ type: "carousel", contents: bubbles.slice(i, i + maxPerCarousel) });
   }
-  return { carousels, bubblesCount: bubbles.length };
+
+  // bubblesCount = เฉพาะรายผู้ใช้ (คงพฤติกรรมเดิม)
+  return {
+    carousels,
+    bubblesCount: userBubbles.length,
+    header: { totalUsers, sumNetMinutes, sumNetHHmm, date }
+  };
 }
-
-
-
 
 /** POST /api/linegroup/flex/daily-report/build
  * Body: { date:"YYYY-MM-DD", rows:[{...}], limit?, sortKey?, sortDir? }
- * คืน { ok, date, bubbles, carousels:[...] }
+ * คืน { ok, date, bubbles, summary, carousels:[...] }
  */
 router.post('/flex/daily-report/build', async (req, res) => {
   try {
@@ -1075,10 +1130,17 @@ router.post('/flex/daily-report/build', async (req, res) => {
     if (!Array.isArray(rows) || rows.length === 0) {
       return res.status(400).json({ ok: false, error: 'rows required' });
     }
-    const { carousels, bubblesCount } = makeDailyReportCarousels(
+    const { carousels, bubblesCount, header } = makeDailyReportCarousels(
       rows,
-      { limit, sortKey, sortDir, maxPreviewLines: 'all' }  // << แสดงครบ
-    ); return res.json({ ok: true, date: date || null, bubbles: bubblesCount, carousels });
+      { limit, sortKey, sortDir, maxPreviewLines: 'all', date, includeHeader: true }
+    );
+    return res.json({
+      ok: true,
+      date: date || null,
+      bubbles: bubblesCount,   // เฉพาะบับเบิลรายผู้ใช้
+      summary: header,         // รวมคน/นาทีรวม/HH:mm
+      carousels
+    });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
@@ -1096,10 +1158,17 @@ router.post('/flex/daily-report/push', async (req, res) => {
     if (!ids.length) return res.status(400).json({ ok: false, error: 'groupIds required' });
     if (!Array.isArray(rows) || rows.length === 0) return res.status(400).json({ ok: false, error: 'rows required' });
 
-    const { carousels, bubblesCount } = makeDailyReportCarousels(
+    const { carousels, bubblesCount, header } = makeDailyReportCarousels(
       rows,
-      { maxPreviewLines: 'all' } // << แสดงครบ
-    ); const alt = String(altText || `สรุปรายวัน (${date || ''})`).slice(0, 400) || 'Daily Report';
+      { maxPreviewLines: 'all', date, includeHeader: true }
+    );
+
+    const alt = String(
+      altText || (header
+        ? `สรุปรายวัน (${header.date || ''}) รวม ${header.totalUsers} คน — net ${header.sumNetHHmm}`
+        : `สรุปรายวัน (${date || ''})`
+      )
+    ).slice(0, 400) || 'Daily Report';
 
     const results = [];
     for (const id of ids) {
@@ -1124,13 +1193,14 @@ router.post('/flex/daily-report/push', async (req, res) => {
       await query(
         `INSERT INTO line_group_messages (peer_id, dir, text, status, created_at_ms, created_at, message_type, file_path)
          VALUES (?, 'out', ?, ?, ?, FROM_UNIXTIME(?/1000), 'flex', NULL)`,
-        [String(id), `[flex] Daily Report ${date || ''} (${bubblesCount} users / ${carousels.length} carousels)`,
-        allOk ? 'sent' : `err:${lastStatus}`, nowMs, nowMs]
+        [String(id),
+         `[flex] Daily Report ${header?.date || date || ''} (${bubblesCount} users / ${carousels.length} carousels, net ${header?.sumNetHHmm || '00:00'})`,
+         allOk ? 'sent' : `err:${lastStatus}`, nowMs, nowMs]
       );
       emitNewMessage(req, {
         id: `out-flex-${nowMs}-${Math.random().toString(36).slice(2, 8)}`,
         user_id: String(id),
-        text: `[flex] Daily Report ${date || ''} (${bubblesCount} users / ${carousels.length} carousels)`,
+        text: `[flex] Daily Report ${header?.date || date || ''} (${bubblesCount} users / ${carousels.length} carousels, net ${header?.sumNetHHmm || '00:00'})`,
         file_path: null,
         message_type: 'flex',
         direction: 'out',
@@ -1140,7 +1210,14 @@ router.post('/flex/daily-report/push', async (req, res) => {
       results.push({ id: String(id), ok: allOk, status: lastStatus, body: typeof lastBody === 'string' ? lastBody : JSON.stringify(lastBody || {}) });
     }
 
-    res.json({ ok: true, date: date || null, bubbles: bubblesCount, carousels: carousels.length, results });
+    res.json({
+      ok: true,
+      date: header?.date || date || null,
+      bubbles: bubblesCount,
+      carousels: carousels.length,
+      summary: header,
+      results
+    });
   } catch (e) {
     console.error('daily-report/push error:', e);
     res.status(500).json({ ok: false, error: e.message });

@@ -32,7 +32,7 @@ function query(sql, params = []) {
 const isNonEmptyStr = (s) => typeof s === 'string' && s.trim().length > 0;
 const asStrOrNull = (s) => isNonEmptyStr(s) ? String(s).trim() : null;
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-const nowSec = () => Math.floor(Date.now()/1000);
+const nowSec = () => Math.floor(Date.now() / 1000);
 
 function toISODate(d) {
   try {
@@ -154,30 +154,12 @@ function isHttpsUrl(u) {
 
 /* ===== ปรับฟังก์ชัน Flex ===== */
 function buildReminderBubble(task, d_minus, secret) {
-  const exp = Math.floor(Date.now() / 1000) + 3600; // 1h
-  const baseDone   = `a=done&id=${task.id}&exp=${exp}`;
-  const sigDone    = signPostback(baseDone, secret);
-
   const headerBg = headerColorByDM(d_minus);
-
-  // ใช้รูปแบบไทย "10 ก.ย. 68"
   const dueDisp = fmtDue_TH_D_MMM_YY(task.due_date);
+  const todayDisp = fmtDue_TH_D_MMM_YY(new Date());
 
   const title = clampStr(task.title || '(ไม่มีชื่อเรื่อง)', 200);
-  const details = clampStr(task.details || '', 1000); // กันเกิน
-
-  const btns = [
-    {
-      type: 'button', style: 'primary', height: 'sm',
-      action: { type: 'postback', label: '✅ งานเสร็จแล้ว', data: `${baseDone}&sig=${sigDone}` }
-    }
-  ];
-  if (task.dashboard_url && isHttpsUrl(task.dashboard_url)) {
-    btns.push({
-      type: 'button', style: 'link', height: 'sm',
-      action: { type: 'uri', label: '🔗 เปิดในแดชบอร์ด', uri: task.dashboard_url }
-    });
-  }
+  const details = clampStr(task.details || '-', 300);
 
   return {
     type: 'bubble',
@@ -188,9 +170,39 @@ function buildReminderBubble(task, d_minus, secret) {
       backgroundColor: headerBg,
       paddingAll: '12px',
       contents: [
-        { type: 'text', text: '📌 Reminder', weight: 'bold', size: 'sm', color: '#FFFFFF' },
-        { type: 'text', text: title, weight: 'bold', size: 'md', color: '#FFFFFF', wrap: true },
-        { type: 'text', text: `Due: ${dueDisp}  •  D-${Math.max(0, d_minus)}`, size: 'xs', color: '#FFFFFF', margin: 'sm' }
+        {
+          type: 'text',
+          text: '⚠️ Notification⚠️ ',
+          weight: 'bold',
+          size: 'lg',
+          color: '#FFFFFF',
+          align: 'center'
+        },
+        {
+          type: 'text',
+          text: title,
+          weight: 'bold',
+          size: 'lg',
+          color: '#FFFFFF',
+          wrap: true,
+          align: 'center'
+        },
+        {
+          type: 'box',
+          layout: 'vertical',
+          backgroundColor: '#FFFFFF33',
+          cornerRadius: 'md',
+          paddingAll: '8px',
+          contents: [
+            {
+              type: 'text',
+              text: `🗓️ ${dueDisp} • D-${Math.max(0, d_minus)}`,
+              size: 'lg',
+              weight: 'bold',
+              color: '#FFFFFF'
+            }
+          ]
+        }
       ]
     },
     body: {
@@ -199,16 +211,55 @@ function buildReminderBubble(task, d_minus, secret) {
       spacing: 'sm',
       paddingAll: '12px',
       contents: [
-        ...(details ? [{ type: 'text', text: details, size: 'sm', color: '#333333', wrap: true }] : []),
+        {
+          type: 'box',
+          layout: 'vertical',
+          backgroundColor: '#11111110',
+          cornerRadius: 'md',
+          paddingAll: '8px',
+          contents: [
+            {
+              type: 'text',
+              text: `รายละเอียด: ${details}`,
+              size: 'sm',
+              weight: 'bold',
+              color: '#000000',
+              wrap: true
+            }
+          ]
+        },
         { type: 'separator', margin: 'md' },
         {
-          type: 'box', layout: 'vertical', spacing: 'sm', margin: 'sm',
-          contents: btns
+          type: 'box',
+          layout: 'vertical',
+          spacing: 'sm',
+          margin: 'sm',
+          contents: [
+            {
+              type: 'button',
+              style: 'primary',
+              height: 'sm',
+              action: {
+                type: 'uri',
+                label: '🌐 Go on Website',
+                uri: 'https://ornthai.com/linegroup'
+              }
+            },
+            {
+              type: 'text',
+              text: `🤖ระบบแจ้งเตือนอัตโนมัติ ณ วันที่ ${todayDisp}`,
+              size: 'xxs',
+              margin: 'none',
+              align: 'end'
+            }
+          ]
         }
       ]
     }
   };
 }
+
+
 
 function altTextFor(task, dMinus) {
   const dueDisp = fmtDue_TH_D_MMM_YY(task.due_date);
@@ -217,7 +268,7 @@ function altTextFor(task, dMinus) {
 
 /* ===== LINE HTTP helpers ===== */
 function uuid() {
-  return crypto.randomUUID ? crypto.randomUUID() : ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c =>
+  return crypto.randomUUID ? crypto.randomUUID() : ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, c =>
     (c ^ crypto.randomBytes(1)[0] & 15 >> c / 4).toString(16)
   );
 }
@@ -612,7 +663,7 @@ router.post('/webhook', express.json({ type: '*/*' }), async (req, res) => {
   }
 });
 
-function parseQS(s='') {
+function parseQS(s = '') {
   const out = {};
   String(s).split('&').forEach(pair => {
     const [k, v] = pair.split('=');
@@ -659,7 +710,7 @@ async function runReminderSweep() {
     const bubble = buildReminderBubble(task, d, REMINDER_HMAC_SECRET);
     const carousel = { type: 'carousel', contents: [bubble] };
 
-    for (const to of peers) { 
+    for (const to of peers) {
       // กันส่งซ้ำในวันเดียวกัน (ใช้ช่วงเวลา SARGable)
       const [exists] = await query(
         `SELECT id FROM line_task_reminder_logs
@@ -716,10 +767,10 @@ function startScheduler() {
       const hh = now.getHours();
       const mm = now.getMinutes();
       const todayISO = toISODate(now);
-      if (hh === HH && mm === MM) { 
+      if (hh === HH && mm === MM) {
         if (_lastSweepDate !== todayISO) {
           _lastSweepDate = todayISO;
-          await runReminderSweep(); 
+          await runReminderSweep();
         }
       }
     } catch (e) {

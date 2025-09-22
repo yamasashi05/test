@@ -108,7 +108,7 @@ const staticOpts = {
   fallthrough: true,
 };
 app.use('/uploads', express.static(uploadsDir, staticOpts)); // legacy path
-app.use('/media',   express.static(uploadsDir, staticOpts)); // ใช้เป็น public base ของไฟล์รูป
+app.use('/media', express.static(uploadsDir, staticOpts)); // ใช้เป็น public base ของไฟล์รูป
 
 // -------------------------------
 // Logging (ไว้ต้น ๆ จะได้ log ครบ)
@@ -207,6 +207,7 @@ const teamsRoutes = require('./routes/teams');
 const teamUsersRoutes = require('./routes/team_users');
 const creditNotesRoutes = require('./routes/creditnotesUpdate');
 const quotationItemsRoutes = require('./routes/quotation_items');
+const cancelledDocumentsRoutes = require('./routes/cancelledDocuments');
 const salesTasksRoutes = require('./routes/salesTasks');
 const smeCompanyRoutes = require('./routes/sme_company');
 const registrationChecklists = require('./routes/registrationChecklists');
@@ -221,7 +222,7 @@ const linegroupRoutes = require('./routes/linegroup');
 app.use('/api/auth', authRoutes);
 app.use('/api/internship-applicants', internshipApplicants);
 app.use('/api/webhook', lineWebhook); // LINE webhook เก่า (public)
-app.use('/api', require('./routes/schedulerlineflex'));
+app.use('/api/scheduler', require('./routes/schedulerlineflex'));
 // LINE Group Sender (prefix ใหม่ /api/linegroup)
 app.use('/api/linegroup', linegroupRoutes);
 app.use('/api/linegroup', require('./routes/linereminder'));
@@ -237,7 +238,7 @@ app.use('/api/linegroup', require('./routes/linereminder'));
 // -------------------------------
 app.use((req, res, next) => {
   // ให้ตรงกับฝั่ง FE: มี manager/employee ด้วย
-  const allowedRoles = ['admin', 'manager', 'head', 'member', 'employee'];
+  const allowedRoles = ['admin', 'manager', 'head', 'member', 'employee', 'system'];
 
   // อนุญาต path ที่เป็น public
   const p = req.path || '';
@@ -246,7 +247,7 @@ app.use((req, res, next) => {
     p.startsWith('/api/auth/register') ||
     p.startsWith('/api/internship-applicants') ||
     p.startsWith('/api/webhook') ||              // เดิม
-    p.startsWith('/api/linegroup/webhook')       // ✅ เพิ่ม webhook ใหม่ให้ข้าม Gate
+    p.startsWith('/api/linegroup/webhook')       // ✅ เพิ่ม webhook ใหม่ให้ข้าม Gate 
   ) {
     return next();
   }
@@ -279,6 +280,7 @@ app.use('/api/receipts', receiptRoutes);
 app.use('/api/invoices', invoiceRoutes);
 app.use('/api/quotations', quotationsRoute);
 app.use('/api', quotationItemsRoutes); // ระวัง path ย่อยซ้อนกับ '/api' อื่น ๆ
+app.use('/api/cancelled-documents', cancelledDocumentsRoutes); // combined + subroutes /quotations, /invoices
 
 // Profiles / Teams / Users
 app.use('/api/profile', profileRoutes);
@@ -366,17 +368,17 @@ const PORT = process.env.PORT || 3000;
 
 const clr = {
   reset: '\x1b[0m',
-  bold : '\x1b[1m',
-  dim  : '\x1b[2m',
+  bold: '\x1b[1m',
+  dim: '\x1b[2m',
   fg: {
-    blue  : '\x1b[34m',
-    cyan  : '\x1b[36m',
-    green : '\x1b[32m',
+    blue: '\x1b[34m',
+    cyan: '\x1b[36m',
+    green: '\x1b[32m',
     magenta: '\x1b[35m',
     yellow: '\x1b[33m',
-    red   : '\x1b[31m',
-    gray  : '\x1b[90m',
-    white : '\x1b[37m',
+    red: '\x1b[31m',
+    gray: '\x1b[90m',
+    white: '\x1b[37m',
   },
   bg: {
     blue: '\x1b[44m',
@@ -411,13 +413,13 @@ function printBanner({ port, allowOrigins, hasSocket = true }) {
   const line = '─'.repeat(w - 2);
   const title = `${clr.bg.magenta}${clr.bold}  API SERVER  ${clr.reset}`;
   const name = process.env.npm_package_name || 'app';
-  const ver  = process.env.npm_package_version ? `v${process.env.npm_package_version}` : '';
+  const ver = process.env.npm_package_version ? `v${process.env.npm_package_version}` : '';
   const node = process.version;
   const mode = process.env.NODE_ENV || 'development';
   const origins = (allowOrigins && allowOrigins.length) ? allowOrigins.join(', ') : '*';
   const ips = getLocalIPv4();
 
-  const row = (left, right='') => {
+  const row = (left, right = '') => {
     const text = `${left}${right ? '  ' + right : ''}`;
     const content = pad(text, w - 4);
     console.log(`┇ ${content} ┇`);
@@ -428,12 +430,12 @@ function printBanner({ port, allowOrigins, hasSocket = true }) {
   row(`${clr.fg.cyan}Node${clr.reset}: ${node}   ${clr.fg.cyan}Mode${clr.reset}: ${mode}`);
   row(`${clr.fg.cyan}Time${clr.reset}: ${thaiNow()}`);
   row(`${clr.fg.cyan}CORS${clr.reset}: ${origins}`);
-  row(`${clr.fg.cyan}Socket.IO${clr.reset}: ${hasSocket ? clr.fg.green+'enabled (JWT-aware)'+clr.reset : 'disabled'}`);
+  row(`${clr.fg.cyan}Socket.IO${clr.reset}: ${hasSocket ? clr.fg.green + 'enabled (JWT-aware)' + clr.reset : 'disabled'}`);
   console.log(`┣${'━'.repeat(w - 2)}┫`);
 
   // URLs
   row(`${clr.fg.green}Local${clr.reset}:   http://localhost:${port}`);
-  getLocalIPv4().forEach((ip, i) => row(`${i === 0 ? clr.fg.green+'Network'+clr.reset+':' : '         '} http://${ip}:${port}`));
+  getLocalIPv4().forEach((ip, i) => row(`${i === 0 ? clr.fg.green + 'Network' + clr.reset + ':' : '         '} http://${ip}:${port}`));
 
   console.log(`┣${'━'.repeat(w - 2)}┫`);
   row(`${clr.fg.gray}PID${clr.reset}: ${process.pid}   ${clr.fg.gray}Workdir${clr.reset}: ${process.cwd()}`);
