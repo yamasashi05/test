@@ -351,6 +351,76 @@ router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   }
 });
 
+// PUT /api/invoices/:id/status -- restore a cancelled invoice without cloning
+router.put('/:id/status', authenticateToken, ensureInvoiceAccess, async (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body || {};
+
+  const targetStatus = String(status || '').toLowerCase();
+  if (targetStatus !== 'issued') {
+    return res.status(400).json({ error: 'Invalid status' });
+  }
+
+  const connection = await db.promise().getConnection();
+  try {
+    await connection.beginTransaction();
+
+    const [[invoice]] = await connection.query(
+      'SELECT id, invoice_status FROM quotations WHERE id = ? AND is_invoice = 1',
+      [id]
+    );
+    if (!invoice) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Invoice not found' });
+    }
+
+    if (invoice.invoice_status === 'issued') {
+      await connection.rollback();
+      return res.json({ success: true });
+    }
+
+    await connection.query(
+      'UPDATE quotations SET invoice_status = ?, quotation_status = ?, approveIVBy = ?, updated_at = NOW() WHERE id = ? AND is_invoice = 1',
+      ['issued', 'approved', req.user.id || null, id]
+    );
+
+    const [archived] = await connection.query(
+      'SELECT id FROM cancelled_invoices WHERE orig_invoice_id = ?',
+      [id]
+    );
+    if (archived.length) {
+      const ids = archived.map((row) => row.id);
+      await connection.query(
+        'DELETE FROM cancelled_invoice_items WHERE cancelled_invoice_id IN (?)',
+        [ids]
+      );
+      await connection.query(
+        'DELETE FROM cancelled_invoices WHERE id IN (?)',
+        [ids]
+      );
+    }
+
+    await connection.commit();
+
+    const [[updated]] = await db.promise().query(
+      'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+      [id]
+    );
+
+    const io = req.app.get('io');
+    io.emit('invoiceStatusUpdated', { id: Number(id), status: 'issued' });
+
+    return res.json({ success: true, data: updated });
+  } catch (err) {
+    await connection.rollback();
+    console.error('PUT /api/invoices/:id/status error:', err);
+    return res.status(500).json({ error: 'Failed to change invoice status' });
+  } finally {
+    connection.release();
+  }
+});
+
+
 // 📄 GET /api/invoices — รายการใบแจ้งหนี้ของทีม (aggregate receipts กันซ้ำแถว)
 router.get('/', authenticateToken, async (req, res) => {
   const { company_id, team_id, page = 1, limit = 25 } = req.query;
