@@ -57,6 +57,7 @@ export default function InvoiceFormCreate({
     due_date: '',
     payment_method: '',
     customer_name: '',
+    customer_id: null,
     customer_tax_id: '',
     customer_address: '',
     project_name: '',
@@ -113,6 +114,7 @@ export default function InvoiceFormCreate({
         ...quotation,
         invoice_date: quotation.invoice_date ? dayjs(quotation.invoice_date).format('YYYY-MM-DD') : '',
         due_date: quotation.due_date ? dayjs(quotation.due_date).format('YYYY-MM-DD') : '',
+        customer_id: quotation.customer_id || null, // Add customer_id
         items: (quotation.items && quotation.items.length > 0)
           ? quotation.items.map(item => ({ ...blankItem, ...item }))
           : [{ ...blankItem }],
@@ -233,6 +235,7 @@ export default function InvoiceFormCreate({
       company_id: companyId,
       team_id: teamId,
       created_by_username,
+      customer_id: form.customer_id,
       subtotal,
       vat,
       discount: Number(form.discount) || 0,
@@ -339,6 +342,7 @@ export default function InvoiceFormCreate({
                     setForm(f => ({
                       ...f,
                       customer_name: opt.label,
+                      customer_id: opt.value,
                       customer_tax_id: opt.tax_id || '',
                       customer_address: fullAddress,
                     }));
@@ -347,6 +351,7 @@ export default function InvoiceFormCreate({
                     setForm(f => ({
                       ...f,
                       customer_name: opt.label,
+                      customer_id: null,
                       customer_tax_id: '',
                       customer_address: '',
                     }));
@@ -355,6 +360,7 @@ export default function InvoiceFormCreate({
                     setForm(f => ({
                       ...f,
                       customer_name: '',
+                      customer_id: null,
                       customer_tax_id: '',
                       customer_address: '',
                     }));
@@ -364,6 +370,7 @@ export default function InvoiceFormCreate({
                   setForm(f => ({
                     ...f,
                     customer_name: inputValue,
+                    customer_id: null,
                     customer_tax_id: '',
                     customer_address: '',
                   }));

@@ -57,6 +57,7 @@ export default function QuotationForm({
     quotation_date: '',
     expire_date: '',
     customer_name: '',
+    customer_id: null,
     customer_tax_id: '',
     customer_address: '',
     project_name: '',
@@ -113,6 +114,7 @@ export default function QuotationForm({
         ...quotation,
         quotation_date: quotation.quotation_date ? dayjs(quotation.quotation_date).format('YYYY-MM-DD') : '',
         expire_date: quotation.expire_date ? dayjs(quotation.expire_date).format('YYYY-MM-DD') : '',
+        customer_id: quotation.customer_id || null,
         items: (quotation.items && quotation.items.length > 0)
           ? quotation.items.map(item => ({ ...blankItem, ...item }))
           : [{ ...blankItem }],
@@ -256,6 +258,7 @@ export default function QuotationForm({
       company_id: companyId,
       team_id: teamId,
       created_by_username,
+      customer_id: form.customer_id,
       subtotal,
       vat,
       discount: Number(form.discount) || 0,
@@ -348,6 +351,7 @@ console.log('Payload:', payload);
                     setForm(f => ({
                       ...f,
                       customer_name: opt.label,
+                      customer_id: opt.value,
                       customer_tax_id: opt.tax_id || '',
                       customer_address: fullAddress,
                     }));
@@ -356,6 +360,7 @@ console.log('Payload:', payload);
                     setForm(f => ({
                       ...f,
                       customer_name: opt.label,
+                      customer_id: null,
                       customer_tax_id: '',
                       customer_address: '',
                     }));
@@ -364,6 +369,7 @@ console.log('Payload:', payload);
                     setForm(f => ({
                       ...f,
                       customer_name: '',
+                      customer_id: null,
                       customer_tax_id: '',
                       customer_address: '',
                     }));
@@ -373,6 +379,7 @@ console.log('Payload:', payload);
                   setForm(f => ({
                     ...f,
                     customer_name: inputValue,
+                    customer_id: null,
                     customer_tax_id: '',
                     customer_address: '',
                   }));
