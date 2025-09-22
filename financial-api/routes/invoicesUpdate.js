@@ -4,6 +4,8 @@ const db = require('../db');
 const authenticateToken = require('../middleware/authenticateToken');
 const { generateInvoiceNoPerCompanyTeam } = require('../utils/sequenceGenerator');
 const mailer = require('../utils/mailer');
+const multer = require('multer');
+const upload = multer({ dest: 'uploads/' });
 
 
 /* ────────────────────────────────────────────────────────────
@@ -274,62 +276,69 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // POST /api/invoices/:id/send-email
-router.post('/:id/send-email', authenticateToken, async (req, res) => {
-  const { id } = req.params;
-  const connection = await db.promise().getConnection();
+router.post('/:id/send-email', authenticateToken, upload.array('attachments'), async (req, res) => {
+    const { id } = req.params;
+    const connection = await db.promise().getConnection();
 
-  try {
-    // ✅ get invoice
-    const [[invoice]] = await connection.query(
-      'SELECT * FROM quotations WHERE id = ?',
-      [id]
-    );
-    if (!invoice) {
-      return res.status(404).json({ error: 'Invoice not found' });
+    try {
+        console.log('Request body:', req.body);
+        console.log('Uploaded files:', req.files);
+
+        const [[invoice]] = await connection.query(
+            'SELECT * FROM quotations WHERE id = ?',
+            [id]
+        );
+        if (!invoice) {
+            return res.status(404).json({ error: 'Invoice not found' });
+        }
+
+        const [[customerRow]] = await connection.query(
+            'SELECT id, name, email, tax_id, address FROM customers WHERE id = ?',
+            [invoice.customer_id]
+        );
+
+        const bodyTo = (req.body && req.body.to) ? String(req.body.to).trim() : '';
+        const customerEmail = customerRow?.email?.trim();
+        const targetEmail = bodyTo || customerEmail;
+
+        console.log('Received to:', req.body.to);
+        console.log('Selected targetEmail:', targetEmail);
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!targetEmail || !emailRegex.test(targetEmail)) {
+            return res.status(400).json({ error: 'Invalid or missing recipient email', code: 'INVALID_EMAIL' });
+        }
+
+        const [[companyRow]] = await connection.query(
+            'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
+             FROM sme_company WHERE id = ?',
+            [invoice.company_id]
+        );
+
+        const [itemsRows] = await connection.query(
+            'SELECT * FROM quotation_items WHERE quotation_id = ?',
+            [id]
+        );
+        if (!req.files || req.files.length === 0) {
+        return res.status(400).json({ error: 'Missing invoice PDF attachment' });
+      }
+
+        await mailer.sendInvoiceEmail({
+            to: targetEmail,
+            quotation: invoice,
+            company: companyRow,
+            items: itemsRows,
+            copyType: 'ต้นฉบับ',
+            attachments: req.files || [],
+        });
+
+        res.json({ success: true, message: 'Invoice email sent' });
+    } catch (err) {
+        console.error('❌ Send invoice email error:', err.message);
+        res.status(500).json({ error: 'Failed to send invoice email', details: err.message });
+    } finally {
+        connection.release();
     }
-
-    // get customer by id
-    const [[customerRow]] = await connection.query(
-      'SELECT id, name, email, tax_id, address FROM customers WHERE id = ?',
-      [invoice.customer_id]
-    );
-    // Allow FE to provide an override recipient via body.to when not on file
-    const bodyTo = (req.body && req.body.to) ? String(req.body.to).trim() : '';
-    const customerEmail = customerRow?.email?.trim();
-
-    // ✅ get company info
-    const [[companyRow]] = await connection.query(
-      'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
-       FROM sme_company WHERE id = ?',
-      [invoice.company_id]
-    );
-
-    // ✅ get items
-    const [itemsRows] = await connection.query(
-      'SELECT * FROM quotation_items WHERE quotation_id = ?',
-      [id]
-    );
-
-    // Determine final recipient: prefer FE-supplied 'to', then customer email, then company email
-    const targetEmail = bodyTo || customerEmail || (companyRow?.email?.trim() || '');
-    if (!targetEmail) {
-      return res.status(400).json({ error: 'No recipient email', code: 'NO_EMAIL', hint: 'Provide "to" in request body.' });
-    }
-
-    // ✅ send email
-    await mailer.sendInvoiceEmail({
-      to: targetEmail,
-      quotation: invoice,
-      company: companyRow,
-      items: itemsRows,
-      copyType: 'ต้นฉบับ',
-    });
-
-    res.json({ success: true, message: 'Invoice email sent' });
-  } catch (err) {
-    console.error('❌ Send invoice email error:', err.message);
-    res.status(500).json({ error: 'Failed to send invoice email', details: err.message });
-  }
 });
 
 
