@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import InvoicePaper from './InvoicePaper';
 import axios from 'axios';
-import { Spinner, Alert, Button, ButtonGroup, Modal } from 'react-bootstrap';
+import { Spinner, Alert, Button, ButtonGroup } from 'react-bootstrap';
 import html2pdf from 'html2pdf.js';
 import "./InvoicePaper.css";
 
@@ -14,15 +14,9 @@ export default function InvoicePaperPage() {
     const [error, setError] = useState('');
     const printRef = useRef();
     const token = localStorage.getItem('token');
-    const [copyType, setCopyType] = useState('original');
-    const [showEmailModal, setShowEmailModal] = useState(false);
-    const [emailData, setEmailData] = useState({
-        to: '',
-        subject: '',
-        message: '',
-    });
-    const [attachedFiles, setAttachedFiles] = useState([]); // New state for attached files
+    const [copyType, setCopyType] = useState('original'); // 'original' หรือ 'sao-nao'
 
+    // 1. โหลด Quotation ก่อน
     useEffect(() => {
         setLoading(true);
         setError('');
@@ -35,12 +29,7 @@ export default function InvoicePaperPage() {
                 setQuotation(q);
                 setLoading(false);
 
-                setEmailData({
-                    to: q.contact_email || q.customer_email || '',
-                    subject: `Invoice ${q.invoice_ref || q.quotation_no || ''}`.trim(),
-                    message: '',
-                });
-
+                // 2. ถ้ามี company_id ให้โหลด company ต่อ
                 if (q.company_id) {
                     axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${q.company_id}`, {
                         headers: { Authorization: `Bearer ${token}` }
@@ -78,79 +67,6 @@ export default function InvoicePaperPage() {
             .save();
     };
 
-    const handleShowEmailModal = () => {
-        if (!quotation?.invoice_ref) {
-            alert('ไม่สามารถส่งอีเมลได้ เนื่องจากใบแจ้งหนี้ยังไม่ถูกสร้าง');
-            return;
-        }
-        setShowEmailModal(true);
-    };
-
-    const handleCloseEmailModal = () => {
-        setShowEmailModal(false);
-        setAttachedFiles([]); // Reset attached files when closing modal
-    };
-
-    const handleSendEmail = async () => {
-        const { to, subject, message } = emailData;
-        if (!to) {
-            alert('กรุณากรอกอีเมลผู้รับ');
-            return;
-        }
-
-        const amount = Number(quotation?.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
-        const bodyLines = [
-            `สวัสดี ${quotation?.contact_name || quotation?.customer_name || ''}`,
-            '',
-            'แนบใบแจ้งหนี้ของคุณไว้ให้เรียบร้อยแล้ว.',
-            `เลขที่: ${quotation?.invoice_ref || quotation?.quotation_no || '-'}`,
-            `ยอดเงิน: ${amount}`,
-            `กำหนดชำระ: ${quotation?.due_date || ''}`,
-            '',
-            message || '', // Include user-entered message if any
-            'ดู/ดาวน์โหลดเอกสารได้ที่ลิงก์นี้:',
-            window.location.href,
-            '',
-            `${company?.company_name || ''}`,
-        ];
-        const body = bodyLines.join('\n');
-        const formData = new FormData();
-        formData.append('to', to);
-        formData.append('subject', subject);
-        formData.append('body', body);
-        attachedFiles.forEach((file, index) => {
-            formData.append(`attachments[${index}]`, file);
-        });
-
-        try {
-            await axios.post(
-                `${process.env.REACT_APP_API_URL}/api/invoices/${id}/send-email`,
-                formData,
-                { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' } }
-            );
-            alert('ส่งอีเมลสำเร็จ');
-            setShowEmailModal(false);
-        } catch (err) {
-            console.error('Email error:', err.response?.data || err.message);
-            alert(
-                err.response?.status === 404
-                    ? 'ไม่พบใบแจ้งหนี้หรือบริการส่งอีเมลไม่พร้อมใช้งาน'
-                    : err.response?.status === 401
-                    ? 'ไม่ได้รับอนุญาต กรุณา login ใหม่'
-                    : `เกิดข้อผิดพลาดในการส่งอีเมล: ${err.response?.data?.message || err.message}`
-            );
-        }
-    };
-
-    const handleInputChange = (e) => {
-        const { name, value } = e.target;
-        setEmailData(prev => ({ ...prev, [name]: value }));
-    };
-
-    const handleFileChange = (e) => {
-        setAttachedFiles([...e.target.files]);
-    };
-
     if (loading) {
         return (
             <div className="p-5 text-center">
@@ -173,9 +89,6 @@ export default function InvoicePaperPage() {
                 <ButtonGroup>
                     <Button variant="success" onClick={handleDownloadPDF}>
                         <i className="bi bi-file-earmark-arrow-down"></i> ดาวน์โหลด PDF
-                    </Button>
-                    <Button variant="warning" onClick={handleShowEmailModal} disabled={!quotation?.invoice_ref}>
-                        <i className="bi bi-envelope"></i> ส่งอีเมล
                     </Button>
                     <Button variant="primary" onClick={handlePrint}>
                         <i className="bi bi-printer"></i> พิมพ์
@@ -207,80 +120,6 @@ export default function InvoicePaperPage() {
                     copyType={copyType}
                 />
             </div>
-
-            {/* Email Modal */}
-            <Modal show={showEmailModal} onHide={handleCloseEmailModal}>
-                <Modal.Header closeButton>
-                    <Modal.Title>Send</Modal.Title>
-                </Modal.Header>
-                <Modal.Body>
-                    <div>
-                        <label>To:</label>
-                        <input
-                            type="email"
-                            name="to"
-                            value={emailData.to}
-                            onChange={handleInputChange}
-                            className="form-control mb-2"
-                            placeholder="Set email"
-                        />
-                    </div>
-                    <div>
-                        <label>Subject:</label>
-                        <input
-                            type="text"
-                            name="subject"
-                            value={emailData.subject}
-                            onChange={handleInputChange}
-                            className="form-control mb-2"
-                            placeholder="Set subject"
-                        />
-                    </div>
-                    <div>
-                        <label>Attached files:</label>
-                        <div className="mb-2">
-                            {quotation?.quotation_no && (
-                                <span>{`IN-${quotation.quotation_no}_both.pdf (0.02 MB)`}</span>
-                            )}
-                        </div>
-                        <div>
-                            <span>Attach more files</span>
-                            <input
-                                type="file"
-                                multiple
-                                onChange={handleFileChange}
-                                className="form-control mb-2"
-                            />
-                        </div>
-                        {attachedFiles.length > 0 && (
-                            <ul>
-                                {Array.from(attachedFiles).map((file, index) => (
-                                    <li key={index}>{file.name}</li>
-                                ))}
-                            </ul>
-                        )}
-                    </div>
-                    <div>
-                        <label>Add message that want to send...</label>
-                        <textarea
-                            name="message"
-                            value={emailData.message}
-                            onChange={handleInputChange}
-                            className="form-control mb-2"
-                            rows="3"
-                            placeholder="Add message here..."
-                        ></textarea>
-                    </div>
-                </Modal.Body>
-                <Modal.Footer style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <Button variant="secondary" onClick={handleCloseEmailModal}>
-                        Cancel
-                    </Button>
-                    <Button variant="primary" onClick={handleSendEmail}>
-                        Send
-                    </Button>
-                </Modal.Footer>
-            </Modal>
         </>
     );
 }
