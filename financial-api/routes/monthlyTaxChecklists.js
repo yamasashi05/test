@@ -8,6 +8,21 @@ const authenticateToken = require('../middleware/authenticateToken');
  * NOTE (แนะนำให้มี unique key สำหรับ upsert):
  * ALTER TABLE monthly_tax_checklists ADD UNIQUE KEY uq_header_item (header_id, item_type);
  */
+// หา header ล่าสุดก่อนหน้า (company_id เดิม, น้อยกว่า year-month เป้าหมาย)
+async function findPrevHeader(db, companyId, year, month) {
+  const [rows] = await db.promise().query(
+    `
+    SELECT id, sme_company_id, invoice_by, year, month
+    FROM monthly_tax_headers
+    WHERE company_id = ?
+      AND (year < ? OR (year = ? AND month < ?))
+    ORDER BY year DESC, month DESC
+    LIMIT 1
+    `,
+    [companyId, year, year, month]
+  );
+  return rows?.[0] || null;
+}
 
 // 📌 GET: ดึงข้อมูล checklist แบบรวมตามเดือน (YYYY-MM)
 // 📌 GET: ดึงข้อมูล checklist แบบรวมตามเดือน (YYYY-MM)
@@ -117,12 +132,27 @@ router.post('/', authenticateToken, async (req, res) => {
       [company_id, year, month]
     );
     let header_id;
+    // 1) เตรียมค่า sme จาก payload (ถ้ามี)
+    let smeToUse = sme_company_id ?? null;
+    let invoiceByToUse = invoice_by || '';
     if (!header) {
+      // 2) ถ้า payload ไม่ได้ส่ง sme มา → ลองคัดลอกจากเดือนก่อน
+      if (smeToUse == null) {
+        const prev = await findPrevHeader(db, company_id, year, month);
+        if (prev?.sme_company_id != null) {
+          smeToUse = prev.sme_company_id;
+        }
+        // (ไม่บังคับคัดลอก invoice_by แต่ถ้าอยากให้สอดคล้อง สามารถเติมได้แบบนี้)
+        if (!invoiceByToUse && prev?.invoice_by) {
+          invoiceByToUse = prev.invoice_by;
+        }
+      }
+
       const [result] = await db.promise().query(
         `INSERT INTO monthly_tax_headers
-           (company_id, year, month, invoice_by, sme_company_id, created_by, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [company_id, year, month, invoice_by || '', sme_company_id || null, userId || null, userId || null]
+          (company_id, year, month, invoice_by, sme_company_id, created_by, updated_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [company_id, year, month, invoiceByToUse, smeToUse, userId || null, userId || null]
       );
       header_id = result.insertId;
     } else {
@@ -287,12 +317,20 @@ router.post('/headers/ensure', authenticateToken, async (req, res) => {
 
     if (!found) {
       // สร้างใหม่
+      // 1) เตรียมค่าเริ่มต้น
+      let smeToUse = sme_company_id ?? null;
+      let invoiceByToUse = invoice_by || '';
+      // 2) ถ้าไม่ระบุ sme มา → ลองคัดลอกจากเดือนก่อน
+      if (smeToUse == null) {
+        const prev = await findPrevHeader(db, company_id, year, month);
+        if (prev?.sme_company_id != null) smeToUse = prev.sme_company_id;
+        if (!invoiceByToUse && prev?.invoice_by) invoiceByToUse = prev.invoice_by;
+      }
       const [ins] = await db.promise().query(
         `INSERT INTO monthly_tax_headers
-          (company_id, year, month, invoice_by, sme_company_id, created_by, updated_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [company_id, year, month, invoice_by || '', sme_company_id || null, userId || null, userId || null]
-
+         (company_id, year, month, invoice_by, sme_company_id, created_by, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [company_id, year, month, invoiceByToUse, smeToUse, userId || null, userId || null]
       );
       header_id = ins.insertId;
     } else {
@@ -306,6 +344,16 @@ router.post('/headers/ensure', authenticateToken, async (req, res) => {
       }
       if (typeof sme_company_id !== 'undefined' && sme_company_id !== found.sme_company_id) {
         sets.push('sme_company_id = ?'); vals.push(sme_company_id || null);
+      }
+      // ถ้า header เดิมยังไม่มี sme และ payload ก็ไม่ส่ง sme → เติมจากเดือนก่อน
+      if (typeof sme_company_id === 'undefined' && found.sme_company_id == null) {
+        const prev = await findPrevHeader(db, company_id, year, month);
+        if (prev?.sme_company_id != null) {
+          sets.push('sme_company_id = ?'); vals.push(prev.sme_company_id);
+        }
+        if (typeof invoice_by === 'undefined' && !found.invoice_by && prev?.invoice_by) {
+          sets.push('invoice_by = ?'); vals.push(prev.invoice_by);
+        }
       }
       if (sets.length) { sets.push('updated_by = ?'); vals.push(userId || null); }
       if (sets.length) {
