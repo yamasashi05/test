@@ -74,6 +74,8 @@ export default function TaxMonthlyCards() {
   const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [receiptCompany, setReceiptCompany] = useState(null);
   const [receiptInvoiceId, setReceiptInvoiceId] = useState(null); // ส่งให้ ReceiptForm ถ้ามี
+  // ใกล้ๆ บรรทัด state อื่นๆ
+  const [receivedByCompany, setReceivedByCompany] = useState({}); // { company_id: paid_all_time_of_IV_this_month }
 
   // ====== รายการ Checklist (Dynamic จาก COA) ======
   const [accountItems, setAccountItems] = useState([]);           // [{ code, name, sub_account_id }]
@@ -130,6 +132,10 @@ export default function TaxMonthlyCards() {
 
   // ====== รับชำระเงิน (KPI จากสรุป) ======
   const [paymentsReceived, setPaymentsReceived] = useState({});   // { company_id: amount_received_sum }
+  // ====== ยอดค้างจากฝั่งเอกสารใบแจ้งหนี้ (quotations - receipts) ======
+  const [outstandingByCompany, setOutstandingByCompany] = useState({}); // { company_id: outstanding }
+
+  const [invoiceTotalByCompany, setInvoiceTotalByCompany] = useState({}); // { company_id: total_of_IV_this_month }
 
   // ====== เดือน/ปี global บนหน้า (type="month") ======
   const [globalHeaderData, setGlobalHeaderData] = useState({
@@ -456,6 +462,91 @@ export default function TaxMonthlyCards() {
     localStorage.setItem('taxBoardSelectedItems', JSON.stringify(boardSelectedItems));
   }, [boardSelectedItems]);
 
+
+  // แทนที่ fetchOutstandingByInvoiceId เดิมทั้งหมดด้วยเวอร์ชันนี้
+  const fetchOutstandingByInvoiceId = async (invoiceId) => {
+    if (!invoiceId) return { total: 0, paid: 0, outstanding: 0 };
+    const headers = { Authorization: `Bearer ${token}` };
+
+    // 1) total ของใบแจ้งหนี้
+    const ivRes = await axios.get(
+      `${process.env.REACT_APP_API_URL}/api/quotations/${invoiceId}`,
+      { headers }
+    );
+    const total = Number(ivRes.data?.total || 0);
+
+    // 2) รวมยอดใบเสร็จของใบนี้ (ทุกประเภทที่เป็นเงินเข้า)
+    const rRes = await axios.get(
+      `${process.env.REACT_APP_API_URL}/api/receipts/invoice/${invoiceId}`,
+      { headers }
+    );
+    const rows = Array.isArray(rRes.data) ? rRes.data : [];
+    const paidAll = rows.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+    const paidRI = rows
+      .filter(r => String(r.receipt_type || '').toUpperCase() === 'RI')
+      .reduce((sum, r) => sum + Number(r.amount || 0), 0);
+    // 3) ยอดค้าง
+    const outstanding = Math.max(total - paidAll, 0);
+    return { total, paidRI, paidAll, outstanding };
+  };
+
+
+
+  // แทนที่ fetchOutstandingAll เดิมทั้งหมดด้วยเวอร์ชันนี้
+  const fetchOutstandingAll = useCallback(async (companiesList = [], groupedMap = dataByCompany) => {
+    if (!companiesList.length) {
+      setOutstandingByCompany({});
+      setReceivedByCompany({});
+      setInvoiceTotalByCompany({});
+      return;
+    }
+    try {
+      const results = await Promise.all(
+        companiesList.map(async (c) => {
+          const hdr = groupedMap?.[c.id]?.header || {};
+          let invoiceId = hdr.invoice_id || null;
+
+          // map ref -> id หากยังไม่มี id
+          if (!invoiceId && hdr.invoice_ref) {
+            try {
+              const mapRes = await axios.get(
+                `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(hdr.invoice_ref)}`,
+                { headers: { Authorization: `Bearer ${token}` } }
+              );
+              invoiceId = mapRes?.data?.id || null;
+            } catch { /* noop */ }
+          }
+
+          if (!invoiceId) return [c.id, { total: 0, paid: 0, outstanding: 0 }];
+
+          try {
+            const { total, paidRI, paidAll, outstanding } = await fetchOutstandingByInvoiceId(invoiceId);
+            return [c.id, { total, paidRI, paidAll, outstanding }];
+          } catch {
+            return [c.id, { total: 0, paidRI: 0, paidAll: 0, outstanding: 0 }];
+          }
+        })
+      );
+
+      const paidMap = {};
+      const outMap = {};
+      const totalMap = {};
+      results.forEach(([cid, obj]) => {
+        // ✅ “ยอดรับชำระแล้ว” = เฉพาะ RI
+        paidMap[cid] = Number(obj.paidRI || 0);
+        outMap[cid] = Number(obj.outstanding || 0);
+        totalMap[cid] = Number(obj.total || 0);
+      });
+      setReceivedByCompany(paidMap);
+      setOutstandingByCompany(outMap);
+      setInvoiceTotalByCompany(totalMap);
+    } catch {
+      setReceivedByCompany({});
+      setOutstandingByCompany({});
+      setInvoiceTotalByCompany({});
+    }
+  }, [dataByCompany, token]);
+
   // --------------------------------------------
   // โหลดข้อมูลบริษัท + checklist ทั้งหมดของเดือนที่เลือก
   // --------------------------------------------
@@ -472,8 +563,8 @@ export default function TaxMonthlyCards() {
       })
     ]);
 
-    setCompanies(companiesRes.data);
-
+    const companyList = Array.isArray(companiesRes.data) ? companiesRes.data : [];
+    setCompanies(companyList);
     const grouped = {};
     const form = {};
     const totals = {};
@@ -487,6 +578,7 @@ export default function TaxMonthlyCards() {
             invoice_by: row.invoice_by,
             header_id: row.header_id,
             sme_company_id: row.sme_company_id ?? null,
+            invoice_id: row.invoice_id ?? null,          // ✅ ดึง id ใบแจ้งหนี้มาเก็บ
             invoice_ref: row.invoice_ref ?? null,          // ✅ ดึงเลข IV
             invoice_date: row.invoice_date ?? null,
             due_date: row.due_date ?? null,
@@ -535,6 +627,8 @@ export default function TaxMonthlyCards() {
 
     // สรุป “มีสัญญาจ้างไหม”
     await loadContractSummary(year, month, companiesRes.data);
+    // ดึงยอดค้างจากฝั่งเอกสาร (IV/RE) ของแต่ละบริษัท
+    await fetchOutstandingAll(companyList, grouped);
   }, [headerData.year, headerData.month, token, loadContractSummary]);
 
   useEffect(() => {
@@ -547,6 +641,9 @@ export default function TaxMonthlyCards() {
   const handlePaymentTypeClick = (type) => {
     setFilterPaymentType(filterPaymentType === type ? null : type);
   };
+
+
+
 
   // --------------------------------------------
   // Socket: checklist update
@@ -605,6 +702,14 @@ export default function TaxMonthlyCards() {
   // KPI helpers
   // --------------------------------------------
   const getTotalDueByCompany = (companyId) => {
+    const hasInvoice = !!(dataByCompany[companyId]?.header?.invoice_ref);
+    if (hasInvoice) {
+      // ✅ ถ้ามีใบแจ้งหนี้ของเดือนนี้ → ใช้ total จาก IV
+      const t = Number(invoiceTotalByCompany[companyId] ?? 0);
+      return Math.max(t, 0);
+    }
+
+    // 🔁 ถ้ายังไม่มี IV → fallback: รวมเฉพาะรายการ 'ฝากจ่าย' ใน checklist
     const checklist = dataByCompany[companyId]?.checklists || {};
     return Object.values(checklist).reduce((sum, item) => {
       const amt = parseFloat(item.amount || 0);
@@ -612,14 +717,18 @@ export default function TaxMonthlyCards() {
     }, 0);
   };
 
+
   const getOutstandingByCompany = (companyId) => {
     const due = getTotalDueByCompany(companyId);
     const received = paymentsReceived[companyId] || 0;
     return Math.max(due - received, 0);
   };
 
+  // แทนที่ getTotalOutstanding เดิม
   const getTotalOutstanding = () =>
-    companies.reduce((sum, c) => sum + getOutstandingByCompany(c.id), 0);
+    Object.values(outstandingByCompany)
+      .reduce((sum, v) => sum + Number(v || 0), 0);
+
 
   // --------------------------------------------
   // คลิก tile บนการ์ด → ลบ checklist รายการนั้น
@@ -981,7 +1090,7 @@ export default function TaxMonthlyCards() {
       if (filterPaymentType === 'ยอดค้าง') {
         if (!(nameMatch && getOutstandingByCompany(c.id) > 0)) return false;
       } else if (filterPaymentType === 'ยอดรับ') {
-        if (!(nameMatch && (paymentsReceived[c.id] || 0) > 0)) return false;
+        if (!(nameMatch && (receivedByCompany[c.id] || 0) > 0)) return false;
       } else {
         const checklist = dataByCompany[c.id]?.checklists || {};
         const matchPT = Object.values(checklist).some(item =>
@@ -1009,24 +1118,19 @@ export default function TaxMonthlyCards() {
   // --------------------------------------------
   // KPI: ผลรวมแยกตามประเภทการจ่าย
   // --------------------------------------------
+  // แทน getTotalByPaymentType สำหรับเคส 'ยอดรับ'
   const getTotalByPaymentType = (type) => {
     if (type === 'ยอดรับ') {
-      return Object.values(paymentsReceived).reduce((sum, amount) => sum + parseFloat(amount || 0), 0);
+      // รวมยอดที่ "รับแล้ว" ของ IV เดือนนี้ (ทุกใบเสร็จ ไม่จำกัดวัน)
+      return Object.values(receivedByCompany)
+        .reduce((sum, v) => sum + Number(v || 0), 0);
     }
     if (type === 'ยอดค้าง') {
-      let sum = 0;
-      Object.entries(dataByCompany).forEach(([companyId, company]) => {
-        const checklists = company.checklists || {};
-        let companyDue = 0;
-        Object.values(checklists).forEach(item => {
-          const amt = parseFloat(item.amount || 0);
-          if (item.payment_type === 'ฝากจ่าย' && !isNaN(amt)) companyDue += amt;
-        });
-        const received = paymentsReceived[companyId] || 0;
-        sum += Math.max(companyDue - received, 0);
-      });
-      return sum;
+      // ไม่ใช้แล้วในที่นี้ (มีฟังก์ชันด้านล่าง) — คงไว้เผื่อเรียกที่อื่น
+      return Object.values(outstandingByCompany)
+        .reduce((sum, v) => sum + Number(v || 0), 0);
     }
+    // เคสอื่นคงเดิม
     let sum = 0;
     Object.values(dataByCompany).forEach(company => {
       const checklists = company.checklists || {};
@@ -1037,6 +1141,7 @@ export default function TaxMonthlyCards() {
     });
     return sum;
   };
+
 
   // --------------------------------------------
   // รวมยอดภาษีของบริษัท
@@ -1198,8 +1303,16 @@ export default function TaxMonthlyCards() {
           { title: 'ลูกค้าจ่าย', key: 'ลูกค้าจ่าย', color: 'success', icon: 'wallet2', amount: () => getTotalByPaymentType('ลูกค้าจ่าย') },
           { title: 'จ่ายแทน', key: 'จ่ายแทน', color: 'primary', icon: 'person-check', amount: () => getTotalByPaymentType('จ่ายแทน') },
           { title: 'ฝากจ่าย (ต้องเรียกเก็บ)', key: 'ฝากจ่าย', color: 'warning', icon: 'arrow-repeat', amount: () => getTotalByPaymentType('ฝากจ่าย') },
-          { title: 'ยอดรับชำระแล้ว', key: 'ยอดรับ', color: '#bfff00', icon: 'arrow-repeat', amount: () => getTotalByPaymentType('ยอดรับ') },
-          { title: 'ยอดค้างชำระ', key: 'ยอดค้าง', color: 'danger', icon: 'exclamation-circle', amount: () => getTotalOutstanding() }
+          {
+            title: 'ยอดรับชำระแล้ว', key: 'ยอดรับ', color: '#bfff00', icon: 'arrow-repeat',
+            amount: () => getTotalByPaymentType('ยอดรับ')
+          },
+
+          {
+            title: 'ยอดค้างชำระ', key: 'ยอดค้าง', color: 'danger', icon: 'exclamation-circle',
+            amount: () => getTotalOutstanding()
+          }
+
         ].map(({ title, key, color, icon, amount }) => {
           const isHex = typeof color === 'string' && color.startsWith('#');
           const isActive = filterPaymentType === key;
@@ -1306,7 +1419,7 @@ export default function TaxMonthlyCards() {
           </Col>
         ))}
       </Row>
- 
+
       {/* ตัวเลือกเดือนแบบกลางหน้า */}
       <Row className="mb-3">
         <Col xs={12} className="d-flex justify-content-center">
@@ -1315,7 +1428,7 @@ export default function TaxMonthlyCards() {
               <Form.Label className="fw-bold text-primary text-center d-block" style={{ fontSize: '1.25rem' }}>
                 📆 เลือกเดือน
               </Form.Label>
-              <Form.Control 
+              <Form.Control
                 type="month"
                 className="text-center fw-bold"
                 style={{ fontSize: '1.25rem', padding: '10px', borderColor: '#0d6efd', boxShadow: '0 0 5px rgba(13,110,253,0.5)' }}
@@ -1396,8 +1509,10 @@ export default function TaxMonthlyCards() {
 
             const hdr = dataByCompany[company.id]?.header || {};
             const hasInvoice = !!hdr.invoice_ref;
-            const isFullyPaid = getTotalDueByCompany(company.id) > 0 &&
-              (getTotalDueByCompany(company.id) - (paymentsReceived[company.id] || 0)) <= 0;
+            // เดิม: isFullyPaid = getTotalDueByCompany(company.id) > 0 && (getTotalDueByCompany(company.id) - (paymentsReceived[company.id] || 0)) <= 0;
+            // ใหม่: อิง outstandingByCompany โดยตรง (ตาม invoice)
+            const isFullyPaid = (Number(outstandingByCompany[company.id] || 0) <= 0) && (dataByCompany[company.id]?.header?.invoice_ref);
+
 
             const cardGreen = hasInvoice || isFullyPaid;
 
@@ -1583,7 +1698,8 @@ export default function TaxMonthlyCards() {
                         <Col md={4}>
                           <Alert variant="danger" className="py-2 mb-0 shadow-sm">
                             <i className="bi bi-exclamation-circle-fill me-1" />
-                            <strong>ยอดค้าง:</strong> {Math.max(getTotalDueByCompany(company.id) - (paymentsReceived[company.id] || 0), 0).toLocaleString()} บาท
+                            <strong>ยอดค้าง:</strong>{' '}
+                            {Number(outstandingByCompany[company.id] ?? 0).toLocaleString()} บาท
                           </Alert>
                         </Col>
                       </Row>

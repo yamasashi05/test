@@ -734,6 +734,58 @@ router.get('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   }
 });
 
+// 📊 GET /api/invoices/outstanding — ดึงยอดค้างต่อบริษัท
+router.get('/outstanding', authenticateToken, async (req, res) => {
+  const { company_id, team_id } = req.query;
+  const userId = req.user.id;
+
+  if (!company_id) return res.status(400).json({ error: 'company_id is required' });
+  if (!team_id) return res.status(400).json({ error: 'team_id is required' });
+
+  try {
+    // ✅ ตรวจสอบสิทธิ์ทีม
+    const [check] = await db.promise().query(
+      'SELECT 1 FROM teams_users WHERE user_id = ? AND team_id = ?',
+      [userId, team_id]
+    );
+    if (check.length === 0) {
+      return res.status(403).json({ error: 'คุณไม่มีสิทธิ์ดูทีมนี้' });
+    }
+
+    // ✅ Query ยอดค้าง
+    const sql = `
+      SELECT 
+        q.company_id,
+        SUM(q.total) AS total_invoices,
+        COALESCE(SUM(r.amount),0) AS total_paid,
+        GREATEST(SUM(q.total) - COALESCE(SUM(r.amount),0), 0) AS outstanding
+      FROM quotations q
+      LEFT JOIN receipts r ON r.invoice_id = q.id
+      WHERE q.company_id = ?
+        AND q.team_id = ?
+        AND q.is_invoice = 1
+        AND q.invoice_ref IS NOT NULL
+      GROUP BY q.company_id
+    `;
+    const [rows] = await db.promise().query(sql, [company_id, team_id]);
+
+    if (rows.length === 0) {
+      return res.json({
+        company_id,
+        total_invoices: 0,
+        total_paid: 0,
+        outstanding: 0
+      });
+    }
+
+    res.json(rows[0]);
+  } catch (err) {
+    console.error('❌ GET invoices/outstanding error:', err);
+    res.status(500).json({ error: 'Failed to fetch outstanding' });
+  }
+});
+
+
 // 🗑️ DELETE /api/invoices/:id — ยกเลิกใบแจ้งหนี้ (Soft-cancel)
 router.delete('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   const { id } = req.params;
