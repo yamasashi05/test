@@ -13,9 +13,12 @@ import "dayjs/locale/th";
 import Swal from "sweetalert2";
 import Sidebar from "../Components/Sidebar";
 import { createPortal } from "react-dom";
+import Select from "react-select";
+
 
 const API_BASE = process.env.REACT_APP_API_URL || "http://localhost:3000";
 const api = axios.create({ baseURL: `${API_BASE}/api` });
+
 
 api.interceptors.request.use((cfg) => {
   const t = localStorage.getItem("token");
@@ -30,6 +33,8 @@ api.interceptors.response.use(
     return Promise.reject(err);
   }
 );
+
+
 
 const STR = {
   th: {
@@ -1192,6 +1197,11 @@ export default function MyTimesheetPage() {
     }
   };
 
+  const companyOptions = companies.map(c => ({
+    value: String(c.company_id),
+    label: c.company_name,
+  }));
+
   const handleStop = async (id) => {
     const entry = entries.find((x) => x.id === id);
     const pendingBreak = pausedDeltaMinutes(id);
@@ -1666,10 +1676,10 @@ export default function MyTimesheetPage() {
     }
   };
 
-const truncate = (str, n = 20) => {
-  if (!str) return "";
-  return str.length > n ? str.slice(0, n) + "…" : str;
-};
+  const truncate = (str, n = 20) => {
+    if (!str) return "";
+    return str.length > n ? str.slice(0, n) + "…" : str;
+  };
 
 
   return (
@@ -1830,21 +1840,14 @@ const truncate = (str, n = 20) => {
 
                         <div className="col-12 col-sm-6 col-md-4">
                           <label className="form-label small">{STR[lang].saCompany}</label>
-                          <select
-                            className="form-select"
-                            value={saCompany}
-                            onChange={(e) => setSaCompany(e.target.value)}
-                            disabled={!saOn}
-                          >
-                            <option value="">
-                              {companies.length ? STR[lang].saPickCompany : STR[lang].saNoCompanies}
-                            </option>
-                            {companies.map((c) => (
-                              <option key={c.company_id} value={c.company_id}>
-                                {c.company_name}
-                              </option>
-                            ))}
-                          </select>
+                          <Select
+                            options={companyOptions}
+                            value={companyOptions.find(o => o.value === String(saCompany || "")) || null}
+                            onChange={(opt) => setSaCompany(opt ? opt.value : "")}
+                            isDisabled={!saOn}
+                            isClearable
+                            placeholder={companies.length ? STR[lang].saPickCompany : STR[lang].saNoCompanies}
+                          />
                         </div>
 
                         <div className="col-6 col-md-3">

@@ -57,6 +57,8 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
 
   // ฟังก์ชันนับจำนวนแต่ละสถานะ
   const getQStatus = (q) => (q.quotation_status || q.status || "").toLowerCase();
+  // Invoice status helper (use only invoice status, not quotation status)
+  const getInvoiceStatus = (q) => (q.invoice_status || "").toLowerCase();
   const countDraft = quotations.filter((q) => q.quotation_status === "draft").length;
   const countApproved = quotations.filter((q) => q.quotation_status === "approved").length;
   const countCancelled = quotations.filter((q) => q.quotation_status === "cancelled").length;
@@ -721,7 +723,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
                       <td className="text-center">
                         {q.invoice_ref ? (
                           <span
-                            className="badge bg-success"
+                            className={`badge bg-${getInvoiceStatus(q) === 'cancelled' ? 'secondary' : 'success'}`}
                             title="เชื่อมกับ Invoice แล้ว"
                           >
                             {q.invoice_ref}

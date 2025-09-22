@@ -1,7 +1,10 @@
 'use strict';
 
 const nodemailer = require('nodemailer');
+<<<<<<< HEAD
 const { GoogleGenerativeAI } = require('@google/generative-ai');
+=======
+>>>>>>> 1ee2e80701f6115049c974406c0ec7f5fde67650
 
 // Create a reusable transporter using Gmail (or env-provided SMTP)
 // Requires EMAIL_USER and EMAIL_PASS in environment.
@@ -13,6 +16,7 @@ const transporter = nodemailer.createTransport({
   },
 });
 
+<<<<<<< HEAD
 // Generate email content via Gemini (if configured)
 async function generateWithGemini(payload) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY2;
@@ -36,6 +40,11 @@ async function generateWithGemini(payload) {
 }
 
 function buildFallbackHtml({ companyName, customerName, invoiceRef, invoiceDate, dueDate, total, items = [] }) {
+=======
+async function sendInvoiceEmail({ to, companyName, customerName, invoiceRef, invoiceDate, dueDate, total, items = [] }) {
+  if (!to) return;
+
+>>>>>>> 1ee2e80701f6115049c974406c0ec7f5fde67650
   const currency = (n) => {
     const num = Number(n || 0);
     return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -90,6 +99,7 @@ function buildFallbackHtml({ companyName, customerName, invoiceRef, invoiceDate,
       <p style="margin-top:20px;color:#6b7280;font-size:12px;">This is an automated message. Please do not reply.</p>
     </div>
   `;
+<<<<<<< HEAD
   return html;
 }
 
@@ -111,3 +121,18 @@ async function sendInvoiceEmail({ to, companyName, customerName, invoiceRef, inv
 }
 
 module.exports = { sendInvoiceEmail };
+=======
+
+  const fromAddr = process.env.EMAIL_FROM || process.env.EMAIL_USER;
+
+  await transporter.sendMail({
+    from: fromAddr,
+    to,
+    subject: `Invoice ${invoiceRef || ''}`.trim(),
+    html,
+  });
+}
+
+module.exports = { sendInvoiceEmail };
+
+>>>>>>> 1ee2e80701f6115049c974406c0ec7f5fde67650
