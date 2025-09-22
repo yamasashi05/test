@@ -129,25 +129,61 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
     if (!teamId || !companyId) return;
     setLoading(true);
     try {
-      let params = { company_id: companyId, team_id: teamId, limit: 100 };
-      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/invoices`, {
+      const params = { company_id: companyId, team_id: teamId, limit: 100 };
+      const headers = { Authorization: `Bearer ${token}` };
+
+      const activeRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/invoices`, {
         params,
-        headers: { Authorization: `Bearer ${token}` },
+        headers,
       });
-      let data = res.data?.data || [];
+      const activeRows = activeRes.data?.data || [];
       const uniqueData = Object.values(
-        data.reduce((acc, cur) => {
+        activeRows.reduce((acc, cur) => {
           acc[cur.id] = cur;
           return acc;
         }, {})
       );
-      setQuotations(uniqueData);
-      const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
-      const withoutQuotationNo = uniqueData.filter((q) => !q.quotation_no).length;
-      const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
-      const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
-      const withReceiptRef = uniqueData.filter((q) => q.receipt_ref).length;
-      const withoutReceiptRef = uniqueData.filter((q) => !q.receipt_ref).length;
+
+      let archivedData = [];
+      try {
+        const cancelledRes = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/cancelled-documents/invoices`,
+          {
+            params: { company_id: companyId, team_id: teamId, page: 1, limit: 100 },
+            headers,
+          }
+        );
+        archivedData = (cancelledRes.data?.data || []).map((row) => ({
+          ...row,
+          id: `arch-${row.id}`,
+          invoice_ref: row.invoice_ref,
+          quotation_no: row.quotation_no || row.ref || null,
+          quotation_status: row.quotation_status || 'cancelled',
+          invoice_status: row.invoice_status || 'cancelled',
+          customer_name: row.customer_name,
+          subtotal: row.subtotal,
+          total: row.total,
+          invoice_date: row.invoice_date,
+          due_date: row.due_date,
+          receipt_ref: row.receipt_refs,
+          _archived: true,
+          orig_invoice_id: row.orig_invoice_id,
+          cancelled_at: row.cancelled_at,
+        }));
+      } catch (err) {
+        console.warn('Failed to fetch cancelled invoices', err);
+      }
+
+      const combined = [...uniqueData, ...archivedData];
+      setQuotations(combined);
+
+      const withQuotationNo = combined.filter((q) => q.quotation_no).length;
+      const withoutQuotationNo = combined.filter((q) => !q.quotation_no).length;
+      const withInvoiceRef = combined.filter((q) => q.invoice_ref).length;
+      const withoutInvoiceRef = combined.filter((q) => !q.invoice_ref).length;
+      const withReceiptRef = combined.filter((q) => q.receipt_ref).length;
+      const withoutReceiptRef = combined.filter((q) => !q.receipt_ref).length;
+
       setQuotationNoCount({
         with: withQuotationNo,
         without: withoutQuotationNo,
@@ -162,80 +198,20 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
       setLoading(false);
     }
   };
-
   const handleApproveInvoice = async (id) => {
     try {
-      // 1) Load full invoice to clone
-      const detail = await axios.get(
-        `${process.env.REACT_APP_API_URL}/api/invoices/${id}`,
+      await axios.put(
+        `${process.env.REACT_APP_API_URL}/api/invoices/${id}/status`,
+        { status: 'issued' },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      const inv = detail.data || {};
-
-      // 2) Prepare minimal payload for a new invoice in issued state
-      const items = Array.isArray(inv.items)
-        ? inv.items.map((it) => ({
-            product_code: it.product_code || '',
-            description: it.description || '',
-            quantity: Number(it.quantity || 0),
-            unit_price: Number(it.unit_price || 0),
-            remark: it.remark || '',
-            item_discount: Number(it.item_discount || 0),
-            item_wht_mode: it.item_wht_mode || 'none',
-            item_wht_value: Number(it.item_wht_value || 0),
-            item_vat_percent: Number(it.item_vat_percent || 0),
-          }))
-        : [];
-
-      if (!items.length) {
-        toast.error('Cannot approve: invoice has no items');
-        return;
-      }
-
-      const today = new Date().toISOString().slice(0, 10);
-      const payload = {
-        company_id: Number(inv.company_id),
-        team_id: Number(inv.team_id),
-        invoice_date: inv.invoice_date || today,
-        due_date: inv.due_date || null,
-        payment_method: inv.payment_method || '',
-        customer_name: inv.customer_name,
-        customer_tax_id: inv.customer_tax_id || '',
-        customer_address: inv.customer_address || '',
-        contact_name: inv.contact_name || '',
-        contact_phone: inv.contact_phone || '',
-        project_name: inv.project_name || '',
-        sales_channel: inv.sales_channel || '',
-        sales_person: inv.sales_person || '',
-        notes: inv.notes || '',
-        items,
-        invoice_status: 'issued',
-      };
-
-      // 3) Create new invoice
-      const createRes = await axios.post(
-        `${process.env.REACT_APP_API_URL}/api/invoices`,
-        payload,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-
-      const newRef = createRes?.data?.invoice_ref;
-      toast.success(
-        newRef
-          ? `Created Approved invoice: ${newRef}`
-          : 'Created new Approved invoice from cancelled'
-      );
-      // Keep a local relation so UI can show linkage even if API doesn't persist it
-      if (inv.invoice_ref && newRef) {
-        setReissueMap((prev) => ({ ...prev, [inv.invoice_ref]: newRef, [newRef]: inv.invoice_ref }));
-      }
+      toast.success('Invoice status set to Approved');
       await fetchQuotations();
     } catch (err) {
-      const msg = err?.response?.data?.error || err?.message || 'Failed to approve invoice';
+      const msg = err?.response?.data?.error || err?.message || 'Failed to change invoice status';
       toast.error(msg);
     }
   };
-
   const openInvoiceByRef = async (ref) => {
     if (!ref) return;
     try {
@@ -305,44 +281,49 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
   }, [search, statusFilter, startDate, endDate, quotations, tabFilter]);
 
   const handleToggleStatus = async (id, targetStatus) => {
-  const statusText =
-    targetStatus === "approved"
-      ? "อนุมัติ (Approve)"
-      : targetStatus === "draft"
-        ? "กลับเป็นฉบับร่าง (Draft)"
-        : "ยกเลิก (Cancelled)";
+    const statusText =
+      targetStatus === 'approved'
+        ? '"อนุมัติ (Approve)'
+        : targetStatus === 'draft'
+          ? 'กลับเป็นฉบับร่าง (Draft)'
+          : 'ยกเลิก (Cancelled)';
 
-  const result = await Swal.fire({
-    title: "ยืนยันการเปลี่ยนสถานะ?",
-    text: `คุณต้องการเปลี่ยนสถานะเป็น "${statusText}" หรือไม่`,
-    icon: "question",
-    showCancelButton: true,
-    confirmButtonText: "ใช่, เปลี่ยนสถานะ",
-    cancelButtonText: "ยกเลิก",
-  });
-
-  if (!result.isConfirmed) return;
-
-  try {
-    if (targetStatus === 'cancelled') {
-      await axios.put(`${process.env.REACT_APP_API_URL}/api/invoices/${id}/status`,
-        { status: 'cancelled' },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      toast.success('ยกเลิกใบแจ้งหนี้แล้ว');
-    } else if (targetStatus === 'approved') {
-      toast('ใบแจ้งหนี้ถูกออกแล้ว');
-    } else if (targetStatus === 'draft') {
-      toast('ไม่สามารถกลับเป็น Draft ได้บนใบแจ้งหนี้');
+    const invoice = quotations.find((q) => String(q.id) === String(id));
+    if (invoice?._archived) {
+      toast.error('Archived invoices cannot be modified');
+      return;
     }
-    await fetchQuotations();
-  } catch (err) {
-    toast.error("อัปเดตสถานะล้มเหลว");
-  }
-};
 
+    const result = await Swal.fire({
+      title: 'ยืนยันการเปลี่ยนสถานะ?',
+      text: `คุณต้องการเปลี่ยนสถานะเป็น "${statusText}" หรือไม่?`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'ใช่, เปลี่ยนสถานะ',
+      cancelButtonText: 'ยกเลิก',
+    });
+
+    if (!result.isConfirmed) return;
+
+    try {
+      if (targetStatus === 'cancelled') {
+        await axios.delete(
+          `${process.env.REACT_APP_API_URL}/api/invoices/${id}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        toast.success('Invoice cancelled');
+        await fetchQuotations();
+      } else if (targetStatus === 'approved') {
+        await handleApproveInvoice(id);
+      } else if (targetStatus === 'draft') {
+        toast('Invoices cannot be reverted to Draft');
+      }
+    } catch (err) {
+      toast.error('Failed to update status');
+    }
+  };
   useEffect(() => {
- const refresh = () => fetchQuotations();
+    const refresh = () => fetchQuotations();
     socket.on("invoiceCreated", refresh);
     socket.on("quotationUpdated", refresh);
     socket.on("quotationStatusUpdated", refresh);
@@ -624,6 +605,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                       <td className="text-center">
                         <Form.Check
                           checked={selectedIds.includes(inv.id)}
+                          disabled={inv._archived}
                           onChange={(e) =>
                             setSelectedIds((prev) =>
                               e.target.checked
@@ -645,21 +627,34 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                                 ? 'secondary'
                                 : 'warning'
                           }
+                          disabled={inv._archived}
                           id={`dropdown-${inv.id}`}
                         >
-                          {getInvoiceStatus(inv) === 'cancelled' ? '🚫 Cancelled' :'✅ Approved'}
+                          {getInvoiceStatus(inv) === 'cancelled' ? '🚫 Cancelled' : '✅ Approved'}
                         </Dropdown.Toggle>
 
                         <Dropdown.Menu>
-                          {getInvoiceStatus(inv) !== 'cancelled' && (
-                            <Dropdown.Item className="text-danger" onClick={() => handleToggleStatus(inv.id, 'cancelled')}>
-                              🚫 ยกเลิกใบแจ้งหนี้
-                            </Dropdown.Item>
-                          )}
-                          {getInvoiceStatus(inv) === 'cancelled' && (
-                            <Dropdown.Item className="text-success" onClick={() => handleApproveInvoice(inv.id, 'approved')}>
-                              ✅ Approved
-                            </Dropdown.Item>
+                          {inv._archived ? (
+                            <Dropdown.Item disabled>Archived</Dropdown.Item>
+                          ) : (
+                            <>
+                              {getInvoiceStatus(inv) !== 'cancelled' && (
+                                <Dropdown.Item
+                                  className="text-danger"
+                                  onClick={() => handleToggleStatus(inv.id, 'cancelled')}
+                                >
+                                  🚫 ยกเลิกใบแจ้งหนี้
+                                </Dropdown.Item>
+                              )}
+                              {getInvoiceStatus(inv) === 'cancelled' && (
+                                <Dropdown.Item
+                                  className="text-success"
+                                  onClick={() => handleToggleStatus(inv.id, 'approved')}
+                                >
+                                 ✅ Approved
+                                </Dropdown.Item>
+                              )}
+                            </>
                           )}
                         </Dropdown.Menu>
                       </Dropdown>
@@ -668,6 +663,10 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                       <td className="text-primary text-decoration-underline" style={{ cursor: "pointer" }}
                         onClick={async (e) => {
                           e.stopPropagation();
+                          if (inv._archived) {
+                            toast.error('Archived invoices cannot be opened');
+                            return;
+                          }
                           try {
                             const res = await axios.get(
                               `${process.env.REACT_APP_API_URL}/api/invoices/${inv.id}`,
