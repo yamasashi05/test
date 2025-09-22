@@ -195,7 +195,7 @@ const transporter = nodemailer.createTransport({
 });
 
 // ---------- Send Invoice Email ----------
-async function sendInvoiceEmail({ to, quotation, items = [], company, copyType }) {
+async function sendInvoiceEmail({ to, quotation, company, attachments = [] }) {
   if (!to) return;
   const fromAddr = process.env.EMAIL_FROM || process.env.EMAIL_USER;
 
@@ -221,9 +221,7 @@ async function sendInvoiceEmail({ to, quotation, items = [], company, copyType }
     }
   } catch (_) {}
 
-  // Generate PDF
-  const pdfBytes = await buildInvoicePdf(quotation, items, company, copyType);
-
+  // Send email with provided attachments (PDF from your invoice form)
   await transporter.sendMail({
     from: fromAddr,
     to,
@@ -236,13 +234,10 @@ async function sendInvoiceEmail({ to, quotation, items = [], company, copyType }
         </body>
       </html>
     `,
-    attachments: [
-      {
-        filename: `Invoice-${quotation.invoice_ref || 'invoice'}.pdf`,
-        content: pdfBytes,
-        contentType: 'application/pdf',
-      },
-    ],
+    attachments: attachments.map(file => ({
+      filename: file.originalname || `Invoice-${quotation.invoice_ref || 'invoice'}.pdf`,
+      path: file.path, // Path on server (uploaded PDF)
+    })),
   });
 }
 
