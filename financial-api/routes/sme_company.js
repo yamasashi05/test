@@ -25,11 +25,11 @@ router.post('/', async (req, res) => {
   try {
     const [result] = await db.promise().query(
       `INSERT INTO sme_company 
-        (company_name, tax_id, name_en, address, branch, tel, email, 
+        (company_name, prefix, tax_id, name_en, address, branch, tel, email, 
          account_name, bank, account_id, qr_code, website)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        company_name, tax_id, name_en, address, branch, tel, email,
+        company_name, prefix, tax_id, name_en, address, branch, tel, email,
         account_name, bank, account_id, qr_code, website
       ]
     );
@@ -49,11 +49,11 @@ router.put('/:id', async (req, res) => {
   try {
     await db.promise().query(
       `UPDATE sme_company SET 
-        company_name = ?, tax_id = ?, name_en = ?, address = ?, branch = ?, tel = ?, email = ?,
+        company_name = ?, prefix = ?, tax_id = ?, name_en = ?, address = ?, branch = ?, tel = ?, email = ?,
         account_name = ?, bank = ?, account_id = ?, qr_code = ?, website = ?
        WHERE id = ?`,
       [
-        company_name, tax_id, name_en, address, branch, tel, email,
+        company_name, prefix, tax_id, name_en, address, branch, tel, email,
         account_name, bank, account_id, qr_code, website, req.params.id
       ]
     );
