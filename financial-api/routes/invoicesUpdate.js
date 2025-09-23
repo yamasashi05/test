@@ -473,6 +473,143 @@ router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   }
 });
 
+// PUT /api/invoices/:id/status -- restore a cancelled invoice without cloning
+router.put('/:id/status', authenticateToken, ensureInvoiceAccess, async (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body || {};
+  const targetStatus = String(status || '').toLowerCase();
+
+  if (!['issued', 'cancelled'].includes(targetStatus)) {
+    return res.status(400).json({ error: 'Invalid status' });
+  }
+
+  const connection = await db.promise().getConnection();
+  try {
+    await connection.beginTransaction();
+
+    const [[invoice]] = await connection.query(
+      'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+      [id]
+    );
+    if (!invoice) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Invoice not found' });
+    }
+
+    // Already issued? short-circuit
+    if (targetStatus === 'issued' && invoice.invoice_status === 'issued') {
+      await connection.rollback();
+      return res.json({ success: true });
+    }
+
+    if (targetStatus === 'issued') {
+      // ✅ Approve/issue invoice
+      await connection.query(
+        `UPDATE quotations
+           SET invoice_status = 'issued',
+               quotation_status = 'approved',
+               approveIVBy = ?,
+               updated_at = NOW()
+         WHERE id = ? AND is_invoice = 1`,
+        [req.user.id || null, id]
+      );
+
+      // Clean up any previously archived cancelled invoices by matching cancelled invoice_ref (not orig_invoice_id)
+      if (invoice.invoice_ref) {
+        const [archived] = await connection.query(
+          'SELECT id FROM cancelled_invoices WHERE invoice_ref = ?',
+          [invoice.invoice_ref]
+        );
+        if (archived.length) {
+          const ids = archived.map(r => r.id);
+          await connection.query('DELETE FROM cancelled_invoice_items WHERE cancelled_invoice_id IN (?)', [ids]);
+          await connection.query('DELETE FROM cancelled_invoices WHERE id IN (?)', [ids]);
+        }
+      }
+    }
+
+    if (targetStatus === 'cancelled') {
+      // ✅ Archive invoice first
+      const [arch] = await connection.query(
+        `INSERT INTO cancelled_invoices (
+           orig_invoice_id, company_id, team_id, invoice_ref,
+           invoice_date, due_date, payment_method,
+           customer_name, customer_tax_id, customer_address,
+           contact_name, contact_phone, project_name,
+           sales_channel, sales_person,
+           notes, subtotal, discount, vat_percent, vat, total,
+           wht_mode, withholding_percent, withholding_amount,
+           quotation_status, invoice_status, is_invoice,
+           created_by, approveIVBy, original_created_at,
+           cancelled_by, cancelled_reason
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+
+        [
+          invoice.id, invoice.company_id, invoice.team_id, invoice.invoice_ref,
+          invoice.invoice_date, invoice.due_date, invoice.payment_method || '',
+          invoice.customer_name, invoice.customer_tax_id || '', invoice.customer_address || '',
+          invoice.contact_name || '', invoice.contact_phone || '', invoice.project_name || '',
+          invoice.sales_channel || '', invoice.sales_person || '',
+          invoice.notes || '', invoice.subtotal || 0, invoice.discount || 0, invoice.vat_percent, invoice.vat || 0, invoice.total || 0,
+          invoice.wht_mode || 'none', invoice.withholding_percent || 0, invoice.withholding_amount || 0,
+          invoice.quotation_status || 'approved', 'cancelled', 1,
+          invoice.created_by || null, invoice.approveIVBy || null, invoice.created_at || null,
+          req.user?.id || null, 'Cancelled via API'
+        ]
+      );
+      const cancelledInvoiceId = arch.insertId;
+
+      const [items] = await connection.query(
+        'SELECT * FROM quotation_items WHERE quotation_id = ?',
+        [id]
+      );
+      for (const it of items) {
+        await connection.query(
+          `INSERT INTO cancelled_invoice_items (
+             cancelled_invoice_id, product_code, description, quantity, unit_price, remark,
+             item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            cancelledInvoiceId,
+            it.product_code || '', it.description || '', it.quantity || 0, it.unit_price || 0, it.remark || '',
+            it.item_discount || 0, it.item_wht_mode || 'none', it.item_wht_value || 0,
+            it.item_vat_percent || 0, it.item_vat_amount || 0
+          ]
+        );
+      }
+
+      // Update original invoice
+      await connection.query(
+        `UPDATE quotations
+           SET invoice_status = 'cancelled',
+               quotation_status = 'approved',
+               updated_at = NOW()
+         WHERE id = ? AND is_invoice = 1`,
+        [id]
+      );
+    }
+
+    await connection.commit();
+
+    const [[updated]] = await db.promise().query(
+      'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+      [id]
+    );
+
+    const io = req.app.get('io');
+    io.emit('invoiceStatusUpdated', { id: Number(id), status: targetStatus });
+
+    return res.json({ success: true, data: updated });
+  } catch (err) {
+    await connection.rollback();
+    console.error('PUT /api/invoices/:id/status error:', err);
+    return res.status(500).json({ error: 'Failed to change invoice status' });
+  } finally {
+    connection.release();
+  }
+});
+
+
 // 📄 GET /api/invoices — รายการใบแจ้งหนี้ของทีม (aggregate receipts กันซ้ำแถว)
 router.get('/', authenticateToken, async (req, res) => {
   const { company_id, team_id, page = 1, limit = 25 } = req.query;
