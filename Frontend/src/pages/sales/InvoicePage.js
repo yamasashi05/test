@@ -606,7 +606,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                       <td className="text-center">
                         <Form.Check
                           checked={selectedIds.includes(inv.id)}
-                          disabled={inv._archived}
+                          
                           onChange={(e) =>
                             setSelectedIds((prev) =>
                               e.target.checked
