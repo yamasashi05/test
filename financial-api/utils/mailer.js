@@ -121,10 +121,11 @@ async function sendInvoiceEmail({ to, quotation, company, attachments = [] }) {
         </body>
       </html>
     `,
-    attachments: attachments.map(file => ({
-      filename: file.originalname || `Invoice-${quotation.invoice_ref || 'invoice'}.pdf`,
-      path: file.path, // Path on server (uploaded PDF)
-    })),
+    attachments: attachments.map(attachment => ({
+            filename: attachment.filename,
+            content: attachment.content, // Buffer
+            contentType: attachment.contentType
+        })),
   });
 }
 
