@@ -1081,7 +1081,7 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
              subtotal, discount, vat, vat_percent, total,
              withholding_percent, withholding_amount, wht_mode,
              notes, created_by, approveIVBy
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)` ,
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)` ,
           [
             cancelledInvoiceSnapshot.company_id,
             cancelledInvoiceSnapshot.team_id,
