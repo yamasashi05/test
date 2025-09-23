@@ -4,7 +4,7 @@
   width: 210mm;
   min-height: auto !important;
   max-height: none !important;
-  background-color: white;
+  background: #fff !important;
   margin: 0 auto !important;
   box-shadow: none !important;
   border-radius: 0 !important;
@@ -24,6 +24,10 @@
   break-before: auto;
 }
 
+.quotation-a4-paper {
+  background: #fff !important;
+}  
+
 /* --- HEADER LOGO+COMPANY --- */
 .idoc-header {
   display: flex;
@@ -35,7 +39,7 @@
 }
 
 .idoc-row-company {
-  margin-top: -75px;
+  margin-top: 0;
   display: flex;
   flex-direction: row;
   align-items: flex-start;
@@ -97,7 +101,7 @@
   align-items: center;
   gap: 13px;
   min-width: 0;
-  margin-top: -9px
+  margin-top: 0;
 }
 
 .idoc-col-logo-company {
@@ -564,6 +568,29 @@ b { font-size: 12px; }
     print-color-adjust: exact !important;
   }
 
+  .modal,
+  .modal-backdrop,
+  .fade.modal,
+  .show.modal,
+  [role="dialog"] {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+  }
+
+  /* Safety: remove heavy shadows that can print as dark slabs */
+  .idoc-summary-block,
+  .idoc-bahttext-block-outside,
+  * {
+    box-shadow: none !important;
+  }
+
+  /* Keep the paper bright white (no gray overlay surprises) */
+  html, body, .quotation-a4-paper, .idoc-a4-paper {
+    background: #fff !important;
+  }
+
+
   /* Tell the printer: exactly one A4 page, no margins */
   @page {
     size: A4 portrait;
@@ -584,7 +611,7 @@ b { font-size: 12px; }
     width: 210mm !important;
     min-height: 297mm !important;
     height: auto !important;
-    padding: 6mm 6mm 8mm 6mm !important;
+    padding: 8mm !important;
     overflow: visible !important;
     page-break-inside: avoid !important;
     break-inside: avoid-page !important;
@@ -596,8 +623,8 @@ b { font-size: 12px; }
   }
 
   .quotation-a4-paper > .idoc-a4-paper:first-child {
-    page-break-before: auto !important;
-    break-before: auto !important;
+    page-break-before: avoid !important;
+    break-before: avoid !important;
   }
 
   /* Never split key blocks */
@@ -609,6 +636,13 @@ b { font-size: 12px; }
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }
+
+  .idoc-row-company,
+  .idoc-row-logo-company,
+  .idoc-header {
+    margin-top: 0 !important;
+  }
+
 
   /* Trim tall gaps in print to prevent overflow */
   .idoc-header { margin-bottom: 8px !important; }

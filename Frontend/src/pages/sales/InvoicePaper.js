@@ -45,7 +45,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                     </div>
 
                     {/* Company Info */}
-                    <div className="idoc-row-company" style={{ marginTop: -50 }}>
+                    <div className="idoc-row-company" >
                         <div>
                             <div className="idoc-company-th">{company.company_name}</div>
                             <div className="idoc-address">{company.address}</div>
