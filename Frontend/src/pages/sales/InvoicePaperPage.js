@@ -61,6 +61,7 @@ export default function InvoicePaperPage() {
             });
     }, [id, token]);
 
+
     const handlePrint = () => {
         window.print();
     };
@@ -92,56 +93,81 @@ export default function InvoicePaperPage() {
     };
 
     const handleSendEmail = async () => {
-        const { to, subject, message } = emailData;
-        if (!to) {
-            alert('กรุณากรอกอีเมลผู้รับ');
+    const { to, subject, message } = emailData;
+    if (!to) {
+        alert('กรุณากรอกอีเมลผู้รับ');
+        return;
+    }
+
+    const amount = Number(quotation?.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
+    const bodyLines = [
+        `สวัสดี ${quotation?.contact_name || quotation?.customer_name || ''}`,
+        '',
+        'แนบใบแจ้งหนี้ของคุณไว้ให้เรียบร้อยแล้ว.',
+        `เลขที่: ${quotation?.invoice_ref || quotation?.quotation_no || '-'}`,
+        `ยอดเงิน: ${amount}`,
+        `กำหนดชำระ: ${quotation?.due_date || ''}`,
+        '',
+        message || '',
+        'ดู/ดาวน์โหลดเอกสารได้ที่ลิงก์นี้:',
+        window.location.href,
+        '',
+        `${company?.company_name || ''}`,
+    ];
+    const body = bodyLines.join('\n');
+    const formData = new FormData();
+    formData.append('to', to);
+    formData.append('subject', subject);
+    formData.append('body', body);
+
+    if (printRef.current) {
+        try {
+            const pdfBlob = await html2pdf()
+                .from(printRef.current)
+                .set({
+                    margin: [0, 0, 0, 0],
+                    filename: `${quotation?.quotation_no || 'quotation'}.pdf`,
+                    html2canvas: { scale: 2 },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                })
+                .output('blob');
+
+            const pdfFile = new File(
+                [pdfBlob],
+                `${quotation?.quotation_no || 'quotation'}.pdf`,
+                { type: 'application/pdf' }
+            );
+            formData.append('attachments', pdfFile); // Changed to 'attachments' without index
+        } catch (err) {
+            console.error('PDF generation error:', err);
+            alert('เกิดข้อผิดพลาดในการสร้าง PDF');
             return;
         }
+    }
 
-        const amount = Number(quotation?.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
-        const bodyLines = [
-            `สวัสดี ${quotation?.contact_name || quotation?.customer_name || ''}`,
-            '',
-            'แนบใบแจ้งหนี้ของคุณไว้ให้เรียบร้อยแล้ว.',
-            `เลขที่: ${quotation?.invoice_ref || quotation?.quotation_no || '-'}`,
-            `ยอดเงิน: ${amount}`,
-            `กำหนดชำระ: ${quotation?.due_date || ''}`,
-            '',
-            message || '', // Include user-entered message if any
-            'ดู/ดาวน์โหลดเอกสารได้ที่ลิงก์นี้:',
-            window.location.href,
-            '',
-            `${company?.company_name || ''}`,
-        ];
-        const body = bodyLines.join('\n');
-        const formData = new FormData();
-        formData.append('to', to);
-        formData.append('subject', subject);
-        formData.append('body', body);
-        attachedFiles.forEach((file, index) => {
-            formData.append(`attachments[${index}]`, file);
-        });
+    attachedFiles.forEach((file) => {
+        formData.append('attachments', file); // Changed to 'attachments' without index
+    });
 
-        try {
-            await axios.post(
-                `${process.env.REACT_APP_API_URL}/api/invoices/${id}/send-email`,
-                formData,
-                { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' } }
-            );
-            alert('ส่งอีเมลสำเร็จ');
-            setShowEmailModal(false);
-        } catch (err) {
-            console.error('Email error:', err.response?.data || err.message);
-            alert(
-                err.response?.status === 404
-                    ? 'ไม่พบใบแจ้งหนี้หรือบริการส่งอีเมลไม่พร้อมใช้งาน'
-                    : err.response?.status === 401
-                    ? 'ไม่ได้รับอนุญาต กรุณา login ใหม่'
-                    : `เกิดข้อผิดพลาดในการส่งอีเมล: ${err.response?.data?.message || err.message}`
-            );
-        }
-    };
-
+    try {
+        await axios.post(
+            `${process.env.REACT_APP_API_URL}/api/invoices/${id}/send-email`,
+            formData,
+            { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' } }
+        );
+        alert('ส่งอีเมลสำเร็จ');
+        setShowEmailModal(false);
+    } catch (err) {
+        console.error('Email error:', err.response?.data || err.message);
+        alert(
+            err.response?.status === 404
+                ? 'ไม่พบใบแจ้งหนี้หรือบริการส่งอีเมลไม่พร้อมใช้งาน'
+                : err.response?.status === 401
+                ? 'ไม่ได้รับอนุญาต กรุณา login ใหม่'
+                : `เกิดข้อผิดพลาดในการส่งอีเมล: ${err.response?.data?.message || err.message}`
+        );
+    }
+};
     const handleInputChange = (e) => {
         const { name, value } = e.target;
         setEmailData(prev => ({ ...prev, [name]: value }));
@@ -240,7 +266,7 @@ export default function InvoicePaperPage() {
                         <label>Attached files:</label>
                         <div className="mb-2">
                             {quotation?.quotation_no && (
-                                <span>{`IN-${quotation.quotation_no}_both.pdf (0.02 MB)`}</span>
+                                <span style={{ color: '#007bff' }}>{`IN-${quotation.quotation_no}.pdf`}</span>
                             )}
                         </div>
                         <div>
