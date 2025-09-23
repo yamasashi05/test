@@ -9,6 +9,7 @@
   box-shadow: none !important;
   border-radius: 0 !important;
   padding: 10mm 5mm 10mm 5mm;
+  box-sizing: border-box;
   font-size: 13px !important;
   page-break-inside: avoid;
   break-inside: avoid-page;
@@ -609,9 +610,10 @@ b { font-size: 12px; }
   /* The main paper component */
   .idoc-a4-paper {
     width: 210mm !important;
-    min-height: 297mm !important;
+    min-height: calc(297mm - 16mm) !important;
     height: auto !important;
     padding: 8mm !important;
+    box-sizing: border-box !important;
     overflow: visible !important;
     page-break-inside: avoid !important;
     break-inside: avoid-page !important;
@@ -654,3 +656,4 @@ b { font-size: 12px; }
   /* Hide on-screen controls */
   .no-print { display: none !important; }
 }
+
