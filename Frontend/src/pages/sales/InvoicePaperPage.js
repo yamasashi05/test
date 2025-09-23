@@ -73,7 +73,7 @@ export default function InvoicePaperPage() {
             .from(node)
             .set({
                 margin: [0, 0, 0, 0],
-                filename: `${quotation?.quotation_no || 'quotation'}.pdf`,
+                filename: `${quotation?.invoice_ref || 'quotation'}.pdf`,
                 html2canvas: { scale: 2 },
                 jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
                 pagebreak: { mode: ['css', 'legacy'] }
