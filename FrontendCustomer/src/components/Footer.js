@@ -1,6 +1,6 @@
 import React from "react";
 import { FaFacebookSquare, FaLine, FaEnvelope } from "react-icons/fa";
-import logoImage from "../image/favicon.jpg";
+import logoImage from "../image/favicon.png";
 
 const Footer = () => (
   <footer

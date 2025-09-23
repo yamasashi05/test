@@ -101,7 +101,7 @@ const NavbarMain = () => {
   >
     <div className="nav-left">
       <Navbar.Brand href="/home" className="d-flex align-items-center">
-        <img
+        {/* <img
           src={logoImage}
           alt="Logo"
           width={isScrolled ? "50" : "75"}
@@ -111,7 +111,7 @@ const NavbarMain = () => {
             borderRadius: "50%",
             transition: "all 0.3s ease"
           }}
-        />
+        /> */}
         <span
           className="fw-bold"
           style={{ 

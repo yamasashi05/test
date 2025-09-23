@@ -50,22 +50,44 @@ router.post('/', authenticateToken, async (req, res) => {
   }
 });
 
-// PUT (แก้ไข)
 router.put('/:customer_code', authenticateToken, async (req, res) => {
   try {
     const { customer_code } = req.params;
     const fields = req.body;
-    const keys = Object.keys(fields);
-    const values = Object.values(fields);
-    if (keys.length === 0) return res.status(400).json({ error: 'No fields to update' });
+
+    // ✅ whitelist columns ที่มีในตาราง customers
+    const allowed = [
+      'nationality', 'tax_id', 'branch', 'entity_type', 'business_type',
+      'prefix', 'name', 'surname', 'contact_name', 'address', 'subdistrict',
+      'district', 'province', 'country', 'zipcode'
+    ];
+
+    const keys = Object.keys(fields).filter(k => allowed.includes(k));
+    if (keys.length === 0) {
+      return res.status(400).json({ error: 'No valid fields to update' });
+    }
+
+    const values = keys.map(k => fields[k] ?? null); // undefined → null
     const setClause = keys.map(k => `${k} = ?`).join(', ');
+
     const sql = `UPDATE customers SET ${setClause} WHERE customer_code = ?`;
-    await db.promise().query(sql, [...values, customer_code]);
+
+    console.log("Executing SQL:", sql, [...values, customer_code]);
+
+    const [result] = await db.promise().query(sql, [...values, customer_code]);
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
     res.json({ success: true });
   } catch (err) {
+    console.error('PUT /customers error:', err);
     res.status(500).json({ error: 'Update error', details: err.message });
   }
 });
+
+
 
 // DELETE
 router.delete('/:customer_code', authenticateToken, async (req, res) => {

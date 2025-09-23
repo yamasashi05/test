@@ -3,8 +3,7 @@ const router = express.Router();
 const db = require('../db');
 const authenticateToken = require('../middleware/authenticateToken');
 const { generateInvoiceNoPerCompanyTeam } = require('../utils/sequenceGenerator');
-const mailer = require('../utils/mailer');
-
+const { formatCustomerName } = require('../utils/customerName');
 
 /* ────────────────────────────────────────────────────────────
  * Utils & Helpers
@@ -15,6 +14,26 @@ const toDateOnly = (dateStr) => {
   if (!dateStr) return null;
   return String(dateStr).slice(0, 10);
 };
+
+// จัดรูปแบบที่อยู่ภาษาไทย
+function formatThaiAddress({ address, subdistrict, district, province, country, zipcode } = {}) {
+  const isBKK = String(province || '').trim().match(/^(กรุงเทพมหานคร|Bangkok|กทม\.?)$/i);
+  const parts = [];
+
+  if (address) parts.push(String(address).trim());
+  if (subdistrict) parts.push(`${isBKK ? 'แขวง' : 'ตำบล'} ${String(subdistrict).trim()}`);
+  if (district) parts.push(`${isBKK ? 'เขต' : 'อำเภอ'} ${String(district).trim()}`);
+  if (province) parts.push(`จังหวัด ${String(province).trim()}`);
+  if (zipcode) parts.push(String(zipcode).trim());
+
+  // ถ้ามีประเทศและไม่ใช่ไทย ค่อยต่อท้าย
+  if (country && !/ไทย|Thailand/i.test(String(country))) {
+    parts.push(String(country).trim());
+  }
+
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
 
 // คำนวณยอดจากรายการ: ส่วนลดต่อรายการก่อน VAT/WHT
 function summarizeItems(items = []) {
@@ -100,25 +119,24 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
         `INSERT INTO quotations (
           company_id, team_id, quotation_no, quotation_date,
           invoice_date, due_date, invoice_ref, quotation_status, invoice_status, is_invoice,
-          customer_id, customer_name, customer_tax_id, customer_address,
+          customer_name, customer_tax_id, customer_address,
           contact_name, contact_phone, project_name, payment_method,
           sales_channel, sales_person,
           subtotal, discount, vat, vat_percent, total,
           withholding_percent, withholding_amount, wht_mode,
           notes, created_by
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           data.company_id,
           data.team_id,
-          null,                      // quotation_no (ไม่ใช้สำหรับ invoice ตรง)
-          toDateOnly(data.invoice_date),
+          null,                               // quotation_no (ไม่ใช้สำหรับ invoice ตรง)
+          toDateOnly(data.invoice_date),      // quotation_date = invoice_date
           toDateOnly(data.invoice_date),
           toDateOnly(data.due_date),
           invoiceRef,
-          'approved',                // quotation_status
-          'issued',                  // invoice_status
-          1,                         // is_invoice = 1
-          data.customer_id || null,
+          'approved',                         // quotation_status
+          'issued',                           // invoice_status
+          1,                                  // is_invoice = 1
           data.customer_name,
           data.customer_tax_id || '',
           data.customer_address || '',
@@ -131,13 +149,13 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
           data.subtotal || 0,
           data.discount || 0,
           data.vat || 0,
-          data.vat_percent,          // อนุญาต null ถ้า multi-rate
+          data.vat_percent,                   // อนุญาต null ถ้า multi-rate
           data.total || 0,
           data.withholding_percent || 0,
           data.withholding_amount || 0,
           data.wht_mode || 'none',
           data.notes || '',
-          data.created_by
+          data.created_by                     // <-- ตัวนี้จะ bind กับ ? ตัวสุดท้าย
         ]
       );
       return { invoice_id: result.insertId, invoice_ref: invoiceRef };
@@ -153,6 +171,7 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
   throw new Error('Exceeded retry limit for generating unique (company_id, team_id, invoice_ref)');
 }
 
+
 /* ────────────────────────────────────────────────────────────
  * Routes
  * ──────────────────────────────────────────────────────────── */
@@ -161,27 +180,18 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
 router.post('/', authenticateToken, async (req, res) => {
   const {
     company_id, team_id, invoice_date, due_date,
-    customer_id,   // ✅ new field
+    customer_name, customer_tax_id, customer_address,
     contact_name, contact_phone, project_name, payment_method,
     sales_channel, sales_person,
     wht_mode, notes,
     items = []
   } = req.body;
 
-  if (!company_id || !team_id || !invoice_date || !customer_id) {
+  if (!company_id || !team_id || !invoice_date || !customer_name) {
     return res.status(400).json({ error: 'Missing required fields' });
   }
   if (!Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'Items are required' });
-  }
-
-  // Look up customer info
-  const [[cust]] = await db.promise().query(
-    'SELECT name, tax_id, address FROM customers WHERE id = ?',
-    [customer_id]
-  );
-  if (!cust) {
-    return res.status(400).json({ error: 'Customer not found' });
   }
 
   // คำนวณยอด
@@ -208,10 +218,7 @@ router.post('/', authenticateToken, async (req, res) => {
     // INSERT หัว invoice
     const { invoice_id, invoice_ref } = await insertInvoiceWithRetry(connection, {
       company_id, team_id, invoice_date, due_date,
-      customer_id,                  // ✅
-      customer_name: cust.name,     // snapshot
-      customer_tax_id: cust.tax_id, // snapshot
-      customer_address: cust.address, // snapshot
+      customer_name, customer_tax_id, customer_address,
       contact_name, contact_phone, project_name, payment_method,
       sales_channel, sales_person,
       subtotal,
@@ -225,6 +232,7 @@ router.post('/', authenticateToken, async (req, res) => {
       notes,
       created_by
     });
+
     // INSERT รายการสินค้าตาม base หลังหักส่วนลดต่อรายการ
     for (const item of items) {
       const {
@@ -263,6 +271,7 @@ router.post('/', authenticateToken, async (req, res) => {
     const [[newInvoice]] = await connection.query('SELECT * FROM quotations WHERE id = ?', [invoice_id]);
     const io = req.app.get('io');
     io.emit('invoiceCreated', newInvoice);
+
     res.json({ success: true, id: invoice_id, invoice_ref });
   } catch (err) {
     await connection.rollback();
@@ -273,67 +282,6 @@ router.post('/', authenticateToken, async (req, res) => {
   }
 });
 
-// POST /api/invoices/:id/send-email
-router.post('/:id/send-email', authenticateToken, async (req, res) => {
-  const { id } = req.params;
-  const connection = await db.promise().getConnection();
-
-  try {
-    // ✅ get invoice
-    const [[invoice]] = await connection.query(
-      'SELECT * FROM quotations WHERE id = ?',
-      [id]
-    );
-    if (!invoice) {
-      return res.status(404).json({ error: 'Invoice not found' });
-    }
-
-    // get customer by id
-    const [[customerRow]] = await connection.query(
-      'SELECT id, name, email, tax_id, address FROM customers WHERE id = ?',
-      [invoice.customer_id]
-    );
-    // Allow FE to provide an override recipient via body.to when not on file
-    const bodyTo = (req.body && req.body.to) ? String(req.body.to).trim() : '';
-    const customerEmail = customerRow?.email?.trim();
-
-    // ✅ get company info
-    const [[companyRow]] = await connection.query(
-      'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
-       FROM sme_company WHERE id = ?',
-      [invoice.company_id]
-    );
-
-    // ✅ get items
-    const [itemsRows] = await connection.query(
-      'SELECT * FROM quotation_items WHERE quotation_id = ?',
-      [id]
-    );
-
-    // Determine final recipient: prefer FE-supplied 'to', then customer email, then company email
-    const targetEmail = bodyTo || customerEmail || (companyRow?.email?.trim() || '');
-    if (!targetEmail) {
-      return res.status(400).json({ error: 'No recipient email', code: 'NO_EMAIL', hint: 'Provide "to" in request body.' });
-    }
-
-    // ✅ send email
-    await mailer.sendInvoiceEmail({
-      to: targetEmail,
-      quotation: invoice,
-      company: companyRow,
-      items: itemsRows,
-      copyType: 'ต้นฉบับ',
-    });
-
-    res.json({ success: true, message: 'Invoice email sent' });
-  } catch (err) {
-    console.error('❌ Send invoice email error:', err.message);
-    res.status(500).json({ error: 'Failed to send invoice email', details: err.message });
-  }
-});
-
-
-
 // ✏️ PUT /api/invoices/:id — อัปเดตใบแจ้งหนี้ + รายการ (กันสิทธิ์)
 router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   const { id } = req.params;
@@ -341,18 +289,13 @@ router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
     invoice_date, due_date, payment_method, wht_mode,
     notes, customer_name, customer_address, customer_tax_id,
     contact_name, contact_phone, project_name,
-    sales_channel, sales_person, customer_id,
+    sales_channel, sales_person,
     items = []
   } = req.body;
 
   if (!invoice_date || !customer_name || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'ข้อมูลไม่ครบ' });
   }
-
-  const [[cust]] = await db.promise().query(
-    'SELECT name, tax_id, address FROM customers WHERE id = ?',
-    [customer_id]
-  );
 
   // คำนวณยอดใหม่
   const {
@@ -369,20 +312,19 @@ router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
       `UPDATE quotations SET 
         invoice_date=?, due_date=?, payment_method=?, wht_mode=?,
         withholding_percent=?, withholding_amount=?, vat_percent=?, vat=?, discount=?,
-        total=?, notes=?,
-        customer_id=?, customer_name=?, customer_address=?, customer_tax_id=?,
+        total=?, notes=?, customer_name=?, customer_address=?, customer_tax_id=?,
         contact_name=?, contact_phone=?, project_name=?, sales_channel=?, sales_person=?,
         subtotal=?, updated_at=CURRENT_TIMESTAMP
-      WHERE id=? AND is_invoice=1`,
+       WHERE id=? AND is_invoice=1`,
       [
         toDateOnly(invoice_date), toDateOnly(due_date), payment_method || '', wht_mode || 'none',
         withholding_percent, withholding_amount, vat_percent, vat, totalDiscount,
-        total, notes || '',
-        customer_id, cust?.name || '', cust?.address || '', cust?.tax_id || '',
+        total, notes || '', customer_name, customer_address || '', customer_tax_id || '',
         contact_name || '', contact_phone || '', project_name || '', sales_channel || '', sales_person || '',
         subtotal, id
       ]
     );
+
     // ลบ items เดิม
     await connection.query('DELETE FROM quotation_items WHERE quotation_id = ?', [id]);
 
@@ -428,6 +370,274 @@ router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
     connection.release();
   }
 });
+
+// ➕ POST /api/invoices/from-monthly-tax — สร้างใบแจ้งหนี้จาก Monthly Tax รวม "ฝากจ่าย (G3)" + "สัญญาจ้าง (G1/G2)"
+router.post('/from-monthly-tax', authenticateToken, async (req, res) => {
+  const { header_id, team_id, invoice_date, due_date } = req.body;
+  const created_by = req.user.id;
+
+  // ✅ บังคับ WHT ทุกบรรทัด 3%
+  const WHT_MODE = 'percent';
+  const WHT_RATE = 3; // 3%
+
+  if (!header_id || !invoice_date) {
+    return res.status(400).json({ error: 'header_id และ invoice_date จำเป็น' });
+  }
+
+  const conn = await db.promise().getConnection();
+  try {
+    await conn.beginTransaction(); // ✅ เริ่มทรานแซกชันตั้งแต่ต้น
+
+    // 1) โหลด header + ลูกค้า (ล็อกแถวเพื่อกันแข่งกดพร้อมกัน)
+    const [[hdr]] = await conn.query(
+      `SELECT
+         h.*,
+         c.name                  AS raw_name,
+         c.business_type         AS business_type,
+         c.prefix                AS prefix,
+         c.surname               AS surname,
+         COALESCE(c.tax_id, '')  AS customer_tax_id,
+         /* address components */
+         COALESCE(c.address, '') AS addr_line,
+         c.subdistrict,
+         c.district,
+         c.province,
+         c.country,
+         c.zipcode
+       FROM monthly_tax_headers h
+       JOIN customers c ON c.id = h.company_id
+      WHERE h.id = ?
+      FOR UPDATE`,
+      [header_id]
+    );
+    if (!hdr) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'ไม่พบ monthly tax header' });
+    }
+    if (!hdr.sme_company_id) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'ยังไม่ได้เชื่อมบริษัท SME ผู้ออกบิล' });
+    }
+
+    // ✅ ถ้ามี IV อยู่แล้ว → คืนค่าเดิม (idempotent)
+    if (hdr.invoice_ref) {
+      await conn.commit();
+      return res.json({ success: true, id: hdr.invoice_id || null, invoice_ref: hdr.invoice_ref, already_exists: true });
+    }
+
+    // 2) ตรวจสิทธิ์ทีม (เดาถ้าไม่ส่ง team_id)
+    let teamId = team_id;
+    if (!teamId) {
+      const [tu] = await conn.query(`SELECT team_id FROM teams_users WHERE user_id = ?`, [created_by]);
+      if (tu.length === 0) {
+        await conn.rollback();
+        return res.status(403).json({ error: 'ไม่มีสิทธิ์ทีม' });
+      }
+      if (tu.length > 1) {
+        await conn.rollback();
+        return res.status(400).json({ error: 'พบหลายทีม โปรดระบุ team_id' });
+      }
+      teamId = tu[0].team_id;
+    } else {
+      const [[ok]] = await conn.query(
+        `SELECT 1 FROM teams_users WHERE user_id = ? AND team_id = ?`,
+        [created_by, teamId]
+      );
+      if (!ok) {
+        await conn.rollback();
+        return res.status(403).json({ error: 'ไม่มีสิทธิ์ในทีมนี้' });
+      }
+    }
+
+    // 3) ดึง "ฝากจ่าย" (G3) สำหรับเดือนนี้
+    const [depositRows] = await conn.query(
+      `SELECT cl.item_type, cl.amount, s.product_name
+         FROM monthly_tax_checklists cl
+    LEFT JOIN chart_of_accounts_sub s
+           ON s.product_code = cl.item_type AND s.sub_account_id = 'G3'
+        WHERE cl.header_id = ? AND cl.payment_type = 'ฝากจ่าย' AND cl.amount > 0`,
+      [header_id]
+    );
+
+    // 4) ดึง "สัญญาจ้าง" (G1/G2) ของบริษัทนี้ (ใช้เป็นค่ารายเดือน)
+    const [contractRows] = await conn.query(
+      `SELECT cc.product_code, cc.amount, s.product_name, s.sub_account_id
+         FROM company_contract_items cc
+    LEFT JOIN chart_of_accounts_sub s ON s.product_code = cc.product_code
+        WHERE cc.company_id = ?
+          AND cc.amount > 0
+          AND s.sub_account_id IN ('G1','G2')
+      ORDER BY s.sub_account_id, COALESCE(s.product_name, s.product_code)`,
+      [hdr.company_id]
+    );
+
+    // 5) map → items (ใส่ WHT 3% ทุกบรรทัด)
+    const ym = `${hdr.year}-${String(hdr.month).padStart(2, '0')}`;
+
+    const depositItems = (depositRows || []).map(r => ({
+      product_code: r.item_type,
+      description: `${r.product_name || r.item_type} (${ym})`,
+      quantity: 1,
+      unit_price: Number(r.amount || 0),
+      remark: 'จาก Monthly Tax (ฝากจ่าย)',
+      item_discount: 0,
+      item_wht_mode: WHT_MODE,    // ✅ WHT ต่อบรรทัด
+      item_wht_value: WHT_RATE,   // ✅ 3%
+      item_vat_percent: 0,
+    }));
+
+    const contractItems = (contractRows || []).map(r => ({
+      product_code: r.product_code,
+      description: `${r.product_name || r.product_code} (สัญญาจ้าง ${ym})`,
+      quantity: 1,
+      unit_price: Number(r.amount || 0),
+      remark: 'สัญญาจ้าง',
+      item_discount: 0,
+      item_wht_mode: WHT_MODE,    // ✅ WHT ต่อบรรทัด
+      item_wht_value: WHT_RATE,   // ✅ 3%
+      item_vat_percent: 0,
+    }));
+
+    const items = [...contractItems, ...depositItems];
+    if (items.length === 0) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'ไม่มีรายการสัญญาจ้าง/ฝากจ่ายที่เป็นจำนวนเงิน' });
+    }
+
+    // 6) จัดชื่อ + ที่อยู่ลูกค้า
+    const displayName = formatCustomerName({
+      business_type: hdr.business_type,
+      name: hdr.raw_name,
+      prefix: hdr.prefix,
+      surname: hdr.surname
+    });
+    const customerAddress = formatThaiAddress({
+      address: hdr.addr_line,
+      subdistrict: hdr.subdistrict,
+      district: hdr.district,
+      province: hdr.province,
+      country: hdr.country,
+      zipcode: hdr.zipcode
+    });
+
+    // 7) สรุปยอดรวม (subtotal/discount/vat/total ฯลฯ)
+    const summary = summarizeItems(items);
+
+    // ✅ คำนวณ WHT รวมของหัวบิลจากฐานก่อน VAT ของแต่ละบรรทัด
+    const totalWithholding = items.reduce((sum, it) => {
+      const qty = Number(it.quantity || 0);
+      const price = Number(it.unit_price || 0);
+      const base = Math.max(0, (qty * price) - Number(it.item_discount || 0));
+      return sum + (base * (WHT_RATE / 100));
+    }, 0);
+
+    // 8) ระบุชื่อโปรเจกต์/บันทึก
+    const hasContract = contractItems.length > 0;
+    const hasDeposit = depositItems.length > 0;
+    const projectLabel = [hasContract ? 'สัญญาจ้างรายเดือน' : null, hasDeposit ? 'ภาษีฝากจ่าย' : null]
+      .filter(Boolean).join(' & ');
+
+    // ✅ กันแข่งอีกชั้น (เผื่อ process อื่นอัปเดต header ระหว่างทำ)
+    const [[hdrCheck]] = await conn.query(
+      `SELECT invoice_ref FROM monthly_tax_headers WHERE id = ? FOR UPDATE`,
+      [header_id]
+    );
+    if (hdrCheck?.invoice_ref) {
+      await conn.commit();
+      return res.json({ success: true, id: hdr.invoice_id || null, invoice_ref: hdrCheck.invoice_ref, already_exists: true });
+    }
+
+    // 9) สร้างหัว invoice (issuer = SME company)
+    const { invoice_id, invoice_ref } = await insertInvoiceWithRetry(conn, {
+      company_id: hdr.sme_company_id,
+      team_id: teamId,
+      invoice_date,
+      due_date: due_date || null,
+      customer_name: displayName,
+      customer_tax_id: hdr.customer_tax_id || '',
+      customer_address: customerAddress,
+      contact_name: '',
+      contact_phone: '',
+      project_name: `${projectLabel} ${ym}`,
+      payment_method: 'เต็มจำนวน',
+      sales_channel: '',
+      sales_person: '',
+      subtotal: summary.subtotal,
+      discount: summary.totalDiscount,
+      vat_percent: summary.vat_percent,
+      vat: summary.vat,
+      total: summary.total,
+      // ✅ หัวบิล WHT 3%
+      withholding_percent: WHT_RATE,
+      withholding_amount: totalWithholding,
+      wht_mode: WHT_MODE,
+      notes: `สร้างจาก Monthly Tax (header_id=${header_id}); Invoice By: ${hdr.invoice_by || ''}; รวม: ${projectLabel}`,
+      created_by
+    });
+
+    // 10) เพิ่มรายการ (แน่ใจว่า column รองรับ item_wht_mode/item_wht_value)
+    for (const it of items) {
+      const qty = Number(it.quantity || 0);
+      const price = Number(it.unit_price || 0);
+      const base = Math.max(0, (qty * price) - Number(it.item_discount || 0));
+      const item_vat_amount = base * (Number(it.item_vat_percent || 0) / 100);
+
+      await conn.query(
+        `INSERT INTO quotation_items (
+          quotation_id, product_code, description, quantity, unit_price, remark,
+          item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          invoice_id, it.product_code || '', it.description || '', qty, price, it.remark || '',
+          it.item_discount || 0, it.item_wht_mode || WHT_MODE, it.item_wht_value ?? WHT_RATE,
+          it.item_vat_percent || 0, item_vat_amount
+        ]
+      );
+    }
+
+    // 11) ผูก IV กลับไปที่ header (กันกดซ้ำครั้งต่อไป)
+    // ❗ ตัด updated_at ออกเพื่อเลี่ยง error คอลัมน์ไม่อยู่ (ใส่กลับได้ถ้าคอลัมน์มีใน DB)
+    await conn.query(
+      `UPDATE monthly_tax_headers
+      SET invoice_id = ?, invoice_ref = ?, invoice_date = ?, due_date = ?, updated_by = ?
+    WHERE id = ?`,
+      [invoice_id || null, invoice_ref || null, invoice_date, (due_date || null), req.user?.id || null, header_id]
+    );
+
+    await conn.commit();
+
+    // 12) broadcast
+    const io = req.app.get('io');
+    io?.emit('invoiceCreated', { id: invoice_id, invoice_ref });
+
+    res.json({ success: true, id: invoice_id, invoice_ref, already_exists: false });
+  } catch (err) {
+    // rollback ถ้าเริ่ม transaction แล้ว
+    try { await conn.rollback(); } catch (_) { }
+
+    // ✅ ถ้าเจอ duplicate (กรณีระบบปลายทาง/insert ซ้ำ)
+    if (err?.code === 'ER_DUP_ENTRY') {
+      try {
+        const [[h2]] = await conn.query(
+          `SELECT invoice_id, invoice_ref FROM monthly_tax_headers WHERE id = ?`,
+          [header_id]
+        );
+        if (h2?.invoice_ref) {
+          return res.json({ success: true, id: h2.invoice_id || null, invoice_ref: h2.invoice_ref, already_exists: true });
+        }
+      } catch { /* no-op */ }
+    }
+
+    console.error('❌ from-monthly-tax error:', err);
+    res.status(500).json({ error: 'Failed to create invoice' });
+  } finally {
+    conn.release();
+  }
+});
+
+
+
+
 
 // 📄 GET /api/invoices — รายการใบแจ้งหนี้ของทีม (aggregate receipts กันซ้ำแถว)
 router.get('/', authenticateToken, async (req, res) => {
@@ -524,6 +734,58 @@ router.get('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   }
 });
 
+// 📊 GET /api/invoices/outstanding — ดึงยอดค้างต่อบริษัท
+router.get('/outstanding', authenticateToken, async (req, res) => {
+  const { company_id, team_id } = req.query;
+  const userId = req.user.id;
+
+  if (!company_id) return res.status(400).json({ error: 'company_id is required' });
+  if (!team_id) return res.status(400).json({ error: 'team_id is required' });
+
+  try {
+    // ✅ ตรวจสอบสิทธิ์ทีม
+    const [check] = await db.promise().query(
+      'SELECT 1 FROM teams_users WHERE user_id = ? AND team_id = ?',
+      [userId, team_id]
+    );
+    if (check.length === 0) {
+      return res.status(403).json({ error: 'คุณไม่มีสิทธิ์ดูทีมนี้' });
+    }
+
+    // ✅ Query ยอดค้าง
+    const sql = `
+      SELECT 
+        q.company_id,
+        SUM(q.total) AS total_invoices,
+        COALESCE(SUM(r.amount),0) AS total_paid,
+        GREATEST(SUM(q.total) - COALESCE(SUM(r.amount),0), 0) AS outstanding
+      FROM quotations q
+      LEFT JOIN receipts r ON r.invoice_id = q.id
+      WHERE q.company_id = ?
+        AND q.team_id = ?
+        AND q.is_invoice = 1
+        AND q.invoice_ref IS NOT NULL
+      GROUP BY q.company_id
+    `;
+    const [rows] = await db.promise().query(sql, [company_id, team_id]);
+
+    if (rows.length === 0) {
+      return res.json({
+        company_id,
+        total_invoices: 0,
+        total_paid: 0,
+        outstanding: 0
+      });
+    }
+
+    res.json(rows[0]);
+  } catch (err) {
+    console.error('❌ GET invoices/outstanding error:', err);
+    res.status(500).json({ error: 'Failed to fetch outstanding' });
+  }
+});
+
+
 // 🗑️ DELETE /api/invoices/:id — ยกเลิกใบแจ้งหนี้ (Soft-cancel)
 router.delete('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   const { id } = req.params;
@@ -542,6 +804,66 @@ router.delete('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) =
     }
 
     await connection.beginTransaction();
+
+    // Archive snapshot of invoice before cancellation
+    const [[inv]] = await connection.query(
+      'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+      [id]
+    );
+    if (!inv) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'ไม่พบใบแจ้งหนี้' });
+    }
+
+    // Insert archive header
+    const cancelled_reason = (req.body && req.body.reason) ? String(req.body.reason).slice(0, 255) : null;
+    const cancelled_by = req.user && req.user.id ? req.user.id : null;
+
+    const [insArch] = await connection.query(
+      `INSERT INTO cancelled_invoices (
+         orig_invoice_id, company_id, team_id,
+         invoice_ref, invoice_date, due_date, payment_method,
+         customer_name, customer_tax_id, customer_address,
+         contact_name, contact_phone, project_name,
+         sales_channel, sales_person,
+         notes, subtotal, discount, vat_percent, vat, total,
+         wht_mode, withholding_percent, withholding_amount,
+         quotation_status, invoice_status, is_invoice,
+         created_by, approveIVBy, original_created_at,
+         cancelled_by, cancelled_reason
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        inv.id, inv.company_id, inv.team_id,
+        inv.invoice_ref, inv.invoice_date, inv.due_date, inv.payment_method || '',
+        inv.customer_name, inv.customer_tax_id || '', inv.customer_address || '',
+        inv.contact_name || '', inv.contact_phone || '', inv.project_name || '',
+        inv.sales_channel || '', inv.sales_person || '',
+        inv.notes || '', inv.subtotal || 0, inv.discount || 0, inv.vat_percent, inv.vat || 0, inv.total || 0,
+        inv.wht_mode || 'none', inv.withholding_percent || 0, inv.withholding_amount || 0,
+        inv.quotation_status || 'approved', 'cancelled', 1,
+        inv.created_by || null, inv.approveIVBy || null, inv.created_at || null,
+        cancelled_by, cancelled_reason
+      ]
+    );
+
+    const cancelled_invoice_id = insArch.insertId;
+
+    // Copy items
+    const [items] = await connection.query('SELECT * FROM quotation_items WHERE quotation_id = ?', [id]);
+    for (const it of items) {
+      await connection.query(
+        `INSERT INTO cancelled_invoice_items (
+           cancelled_invoice_id, product_code, description, quantity, unit_price, remark,
+           item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          cancelled_invoice_id, it.product_code || '', it.description || '',
+          it.quantity || 0, it.unit_price || 0, it.remark || '',
+          it.item_discount || 0, it.item_wht_mode || 'none', it.item_wht_value || 0,
+          it.item_vat_percent || 0, it.item_vat_amount || 0
+        ]
+      );
+    }
     await connection.query('UPDATE quotations SET invoice_status = ? WHERE id = ? AND is_invoice = 1', ['cancelled', id]);
     await connection.commit();
     res.json({ success: true, message: '🚫 ยกเลิกใบแจ้งหนี้แล้ว' });

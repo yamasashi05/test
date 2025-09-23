@@ -2,6 +2,40 @@ import React, { useEffect, useState } from "react";
 import PromptPayQR from "promptpay-qr"; // default import
 import QRCode from "qrcode";
 
+// ──────────────── React Component ────────────────
+
+export default function PromptPayQRComponent({ baseEmv, amount, size}) {
+  const [qr, setQR] = useState("");
+
+  useEffect(() => {
+    if (!baseEmv) {
+      setQR("");
+      return;
+    }
+
+    try {
+      const payload = buildEmvPayload(baseEmv, { amount });
+      console.log("Final QR Payload:", payload);
+      QRCode.toDataURL(payload, { width: size }, (err, url) => {
+        if (err) {
+          console.error("QR generation failed:", err);
+          setQR("");
+        } else {
+          setQR(url);
+        }
+    });
+    } catch (e) {
+      console.error("QR build failed:", e.message);
+      setQR("");
+    }
+  }, [baseEmv, amount, size]);
+
+  if (!qr) return null;
+
+  return <img src={qr} width={size} alt="PromptPay QR" />;
+}
+
+
 // ──────────────── Utilities ────────────────
 
 // CRC16-CCITT (X25)
@@ -19,6 +53,9 @@ function crc16ccitt(str) {
 
 // ensure payload ends with "6304"
 function ensureEndsWith6304(emv) {
+  if (typeof emv !== "string") {
+    throw new Error("Invalid EMV: must be string, got " + typeof emv);
+  }
   return emv
     .replace(/6304[0-9A-F]{4}$/i, "6304")
     .replace(/6304$/i, "6304");
@@ -71,35 +108,4 @@ function buildEmvPayload(baseEmv, {
 
   const crc = crc16ccitt(emv);
   return emv + crc;
-}
-
-// ──────────────── React Component ────────────────
-
-export default function PromptPayQRComponent({ baseEmv, amount, size = 100 }) {
-  const [qr, setQR] = useState("");
-
-  useEffect(() => {
-    if (!baseEmv) {
-      setQR("");
-      return;
-    }
-
-    try {
-      const payload = buildEmvPayload(baseEmv, { amount });
-      console.log("Final QR Payload:", payload);
-      QRCode.toDataURL(payload, { width: size })
-      .then(url => setQR(url))
-      .catch(err => {
-        console.error("QR generation failed:", err);
-        setQR("");
-      });
-    } catch (e) {
-      console.error("QR build failed:", e);
-      setQR("");
-    }
-  }, [baseEmv, amount, size]);
-
-  if (!qr) return null;
-
-  return <img src={qr} width={size} alt="PromptPay QR" />;
 }

@@ -133,6 +133,152 @@ async function insertQuotationWithRetry(connection, data, maxRetries = 5) {
   throw new Error('Exceeded retry limit for generating unique (company_id, team_id, quotation_no)');
 }
 
+
+
+
+
+
+async function ensureCancelledInvoiceSnapshot(connection, invoiceId, invoiceRef, cancelledBy) {
+  if (!invoiceId || !invoiceRef) return null;
+
+  const [[existing]] = await connection.query(
+    'SELECT id FROM cancelled_invoices WHERE (orig_invoice_id = ? OR invoice_ref = ?) LIMIT 1',
+    [invoiceId, invoiceRef]
+  );
+  if (existing) {
+    return existing.id;
+  }
+
+  const [[invoiceRow]] = await connection.query(
+    'SELECT * FROM quotations WHERE id = ?',
+    [invoiceId]
+  );
+  if (!invoiceRow) {
+    return null;
+  }
+
+  const [insArch] = await connection.query(
+    `INSERT INTO cancelled_invoices (
+       orig_invoice_id, company_id, team_id,
+       invoice_ref, invoice_date, due_date, payment_method,
+       customer_name, customer_tax_id, customer_address,
+       contact_name, contact_phone, project_name,
+       sales_channel, sales_person,
+       notes, subtotal, discount, vat_percent, vat, total,
+       wht_mode, withholding_percent, withholding_amount,
+       quotation_status, invoice_status, is_invoice,
+       created_by, approveIVBy, original_created_at,
+       cancelled_by, cancelled_reason
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    [
+      invoiceRow.id, invoiceRow.company_id, invoiceRow.team_id,
+      invoiceRow.invoice_ref, invoiceRow.invoice_date, invoiceRow.due_date, invoiceRow.payment_method || '',
+      invoiceRow.customer_name, invoiceRow.customer_tax_id || '', invoiceRow.customer_address || '',
+      invoiceRow.contact_name || '', invoiceRow.contact_phone || '', invoiceRow.project_name || '',
+      invoiceRow.sales_channel || '', invoiceRow.sales_person || '',
+      invoiceRow.notes || '', invoiceRow.subtotal || 0, invoiceRow.discount || 0, invoiceRow.vat_percent, invoiceRow.vat || 0, invoiceRow.total || 0,
+      invoiceRow.wht_mode || 'none', invoiceRow.withholding_percent || 0, invoiceRow.withholding_amount || 0,
+      invoiceRow.quotation_status || 'approved', invoiceRow.invoice_status || 'cancelled', invoiceRow.is_invoice || 1,
+      invoiceRow.created_by || null, invoiceRow.approveIVBy || null, invoiceRow.created_at || null,
+      cancelledBy || null, 'Reissued from quotation approval'
+    ]
+  );
+  const cancelledInvoiceId = insArch.insertId;
+
+  const [items] = await connection.query(
+    'SELECT * FROM quotation_items WHERE quotation_id = ?',
+    [invoiceId]
+  );
+  for (const item of items) {
+    await connection.query(
+      `INSERT INTO cancelled_invoice_items (
+         cancelled_invoice_id, product_code, description, quantity, unit_price, remark,
+         item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      [
+        cancelledInvoiceId,
+        item.product_code || '', item.description || '', item.quantity || 0, item.unit_price || 0, item.remark || '',
+        item.item_discount || 0, item.item_wht_mode || 'none', item.item_wht_value || 0,
+        item.item_vat_percent || 0, item.item_vat_amount || 0
+      ]
+    );
+  }
+
+  return cancelledInvoiceId;
+}
+
+
+
+async function ensureCancelledInvoiceSnapshot(connection, invoiceId, invoiceRef, cancelledBy) {
+  if (!invoiceId || !invoiceRef) return null;
+
+  const [[existing]] = await connection.query(
+    'SELECT id FROM cancelled_invoices WHERE (orig_invoice_id = ? OR invoice_ref = ?) LIMIT 1',
+    [invoiceId, invoiceRef]
+  );
+  if (existing) {
+    return existing.id;
+  }
+
+  const [[invoiceRow]] = await connection.query(
+    'SELECT * FROM quotations WHERE id = ?',
+    [invoiceId]
+  );
+  if (!invoiceRow) {
+    return null;
+  }
+
+  const [insArch] = await connection.query(
+    `INSERT INTO cancelled_invoices (
+       orig_invoice_id, company_id, team_id,
+       invoice_ref, invoice_date, due_date, payment_method,
+       customer_name, customer_tax_id, customer_address,
+       contact_name, contact_phone, project_name,
+       sales_channel, sales_person,
+       notes, subtotal, discount, vat_percent, vat, total,
+       wht_mode, withholding_percent, withholding_amount,
+       quotation_status, invoice_status, is_invoice,
+       created_by, approveIVBy, original_created_at,
+       cancelled_by, cancelled_reason
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      invoiceRow.id, invoiceRow.company_id, invoiceRow.team_id,
+      invoiceRow.invoice_ref, invoiceRow.invoice_date, invoiceRow.due_date, invoiceRow.payment_method || '',
+      invoiceRow.customer_name, invoiceRow.customer_tax_id || '', invoiceRow.customer_address || '',
+      invoiceRow.contact_name || '', invoiceRow.contact_phone || '', invoiceRow.project_name || '',
+      invoiceRow.sales_channel || '', invoiceRow.sales_person || '',
+      invoiceRow.notes || '', invoiceRow.subtotal || 0, invoiceRow.discount || 0, invoiceRow.vat_percent, invoiceRow.vat || 0, invoiceRow.total || 0,
+      invoiceRow.wht_mode || 'none', invoiceRow.withholding_percent || 0, invoiceRow.withholding_amount || 0,
+      invoiceRow.quotation_status || 'approved', invoiceRow.invoice_status || 'cancelled', invoiceRow.is_invoice || 1,
+      invoiceRow.created_by || null, invoiceRow.approveIVBy || null, invoiceRow.created_at || null,
+      cancelledBy || null, 'Reissued from quotation approval'
+    ]
+  );
+  const cancelledInvoiceId = insArch.insertId;
+
+  const [items] = await connection.query(
+    'SELECT * FROM quotation_items WHERE quotation_id = ?',
+    [invoiceId]
+  );
+  for (const item of items) {
+    await connection.query(
+      `INSERT INTO cancelled_invoice_items (
+         cancelled_invoice_id, product_code, description, quantity, unit_price, remark,
+         item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        cancelledInvoiceId,
+        item.product_code || '', item.description || '', item.quantity || 0, item.unit_price || 0, item.remark || '',
+        item.item_discount || 0, item.item_wht_mode || 'none', item.item_wht_value || 0,
+        item.item_vat_percent || 0, item.item_vat_amount || 0
+      ]
+    );
+  }
+
+  return cancelledInvoiceId;
+}
+
+
 /* ────────────────────────────────────────────────────────────
  * Routes
  * ──────────────────────────────────────────────────────────── */
@@ -742,6 +888,135 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
     try {
       await connection.beginTransaction();
 
+      // Preserve cancelled invoice before regenerating a new one
+      const reissuingCancelledInvoice =
+        next.quotation_status === 'approved' &&
+        Number(row.is_invoice) === 1 &&
+        row.invoice_status === 'cancelled' &&
+        row.invoice_ref;
+
+      let cancelledInvoiceSnapshot = null;
+      let cancelledInvoiceItems = [];
+      let shouldCloneCancelledRow = false;
+
+      if (reissuingCancelledInvoice) {
+        const [[snapshot]] = await connection.query('SELECT * FROM quotations WHERE id = ?', [id]);
+        if (snapshot) {
+          cancelledInvoiceSnapshot = snapshot;
+          const [itemsSnapshot] = await connection.query('SELECT * FROM quotation_items WHERE quotation_id = ?', [id]);
+          cancelledInvoiceItems = itemsSnapshot;
+
+          const [[existingClone]] = await connection.query(
+            'SELECT id FROM quotations WHERE company_id = ? AND team_id = ? AND invoice_ref = ? AND is_invoice = 1 AND id <> ? LIMIT 1',
+            [snapshot.company_id, snapshot.team_id, snapshot.invoice_ref, id]
+          );
+          shouldCloneCancelledRow = !existingClone;
+
+          const [[existsInv]] = await connection.query(
+            'SELECT id FROM cancelled_invoices WHERE orig_invoice_id = ? AND invoice_ref = ? LIMIT 1',
+            [id, snapshot.invoice_ref]
+          );
+          if (!existsInv) {
+            const [insArch] = await connection.query(
+              `INSERT INTO cancelled_invoices (
+                 orig_invoice_id, company_id, team_id,
+                 invoice_ref, invoice_date, due_date, payment_method,
+                 customer_name, customer_tax_id, customer_address,
+                 contact_name, contact_phone, project_name,
+                 sales_channel, sales_person,
+                 notes, subtotal, discount, vat_percent, vat, total,
+                 wht_mode, withholding_percent, withholding_amount,
+                 quotation_status, invoice_status, is_invoice,
+                 created_by, approveIVBy, original_created_at,
+                 cancelled_by, cancelled_reason
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)` ,
+              [
+                snapshot.id, snapshot.company_id, snapshot.team_id,
+                snapshot.invoice_ref, snapshot.invoice_date, snapshot.due_date, snapshot.payment_method || '',
+                snapshot.customer_name, snapshot.customer_tax_id || '', snapshot.customer_address || '',
+                snapshot.contact_name || '', snapshot.contact_phone || '', snapshot.project_name || '',
+                snapshot.sales_channel || '', snapshot.sales_person || '',
+                snapshot.notes || '', snapshot.subtotal || 0, snapshot.discount || 0, snapshot.vat_percent, snapshot.vat || 0, snapshot.total || 0,
+                snapshot.wht_mode || 'none', snapshot.withholding_percent || 0, snapshot.withholding_amount || 0,
+                snapshot.quotation_status || 'approved', 'cancelled', 1,
+                snapshot.created_by || null, snapshot.approveIVBy || null, snapshot.created_at || null,
+                req.user?.id || null, 'Re-approve quotation: preserve old cancelled invoice'
+              ]
+            );
+            const cancelled_invoice_id = insArch.insertId;
+            for (const it of cancelledInvoiceItems) {
+              await connection.query(
+                `INSERT INTO cancelled_invoice_items (
+                   cancelled_invoice_id, product_code, description, quantity, unit_price, remark,
+                   item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)` ,
+                [
+                  cancelled_invoice_id,
+                  it.product_code || '', it.description || '', it.quantity || 0, it.unit_price || 0, it.remark || '',
+                  it.item_discount || 0, it.item_wht_mode || 'none', it.item_wht_value || 0,
+                  it.item_vat_percent || 0, it.item_vat_amount || 0
+                ]
+              );
+            }
+          }
+        }
+      }
+      // If moving back to draft and there is a cancelled invoice present, archive a snapshot
+      // before clearing invoice fields (in case it was never archived via the invoice route).
+      if (next.quotation_status === 'draft' && Number(row.is_invoice) === 1 && row.invoice_status === 'cancelled' && row.invoice_ref) {
+        const [[existsInv2]] = await connection.query(
+          'SELECT id FROM cancelled_invoices WHERE orig_invoice_id = ? AND invoice_ref = ? LIMIT 1',
+          [id, row.invoice_ref]
+        );
+        if (!existsInv2) {
+          const [[inv2]] = await connection.query('SELECT * FROM quotations WHERE id = ?', [id]);
+          if (inv2) {
+            const [insArch2] = await connection.query(
+              `INSERT INTO cancelled_invoices (
+                 orig_invoice_id, company_id, team_id,
+                 invoice_ref, invoice_date, due_date, payment_method,
+                 customer_name, customer_tax_id, customer_address,
+                 contact_name, contact_phone, project_name,
+                 sales_channel, sales_person,
+                 notes, subtotal, discount, vat_percent, vat, total,
+                 wht_mode, withholding_percent, withholding_amount,
+                 quotation_status, invoice_status, is_invoice,
+                 created_by, approveIVBy, original_created_at,
+                 cancelled_by, cancelled_reason
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                inv2.id, inv2.company_id, inv2.team_id,
+                inv2.invoice_ref, inv2.invoice_date, inv2.due_date, inv2.payment_method || '',
+                inv2.customer_name, inv2.customer_tax_id || '', inv2.customer_address || '',
+                inv2.contact_name || '', inv2.contact_phone || '', inv2.project_name || '',
+                inv2.sales_channel || '', inv2.sales_person || '',
+                inv2.notes || '', inv2.subtotal || 0, inv2.discount || 0, inv2.vat_percent, inv2.vat || 0, inv2.total || 0,
+                inv2.wht_mode || 'none', inv2.withholding_percent || 0, inv2.withholding_amount || 0,
+                inv2.quotation_status || 'approved', 'cancelled', 1,
+                inv2.created_by || null, inv2.approveIVBy || null, inv2.created_at || null,
+                req.user?.id || null, 'Revert quotation to draft: preserve cancelled invoice'
+              ]
+            );
+            const cancelled_invoice_id2 = insArch2.insertId;
+            const [itemsInv2] = await connection.query('SELECT * FROM quotation_items WHERE quotation_id = ?', [id]);
+            for (const it2 of itemsInv2) {
+              await connection.query(
+                `INSERT INTO cancelled_invoice_items (
+                   cancelled_invoice_id, product_code, description, quantity, unit_price, remark,
+                   item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                  cancelled_invoice_id2,
+                  it2.product_code || '', it2.description || '', it2.quantity || 0, it2.unit_price || 0, it2.remark || '',
+                  it2.item_discount || 0, it2.item_wht_mode || 'none', it2.item_wht_value || 0,
+                  it2.item_vat_percent || 0, it2.item_vat_amount || 0
+                ]
+              );
+            }
+          }
+        }
+      }
+
       // Archive quotation data if cancelling
       if (next.quotation_status === 'cancelled') {
         const [[qrow]] = await connection.query('SELECT * FROM quotations WHERE id = ?', [id]);
@@ -795,6 +1070,75 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
         [next.quotation_status, next.invoice_status, next.is_invoice, next.invoice_ref, next.approveIVBy, id]
       );
 
+      if (reissuingCancelledInvoice && shouldCloneCancelledRow && cancelledInvoiceSnapshot) {
+        const [cloneRes] = await connection.query(
+          `INSERT INTO quotations (
+             company_id, team_id, quotation_no, quotation_date,
+             invoice_date, due_date, invoice_ref, quotation_status, invoice_status, is_invoice,
+             customer_name, customer_tax_id, customer_address,
+             contact_name, contact_phone, project_name, payment_method,
+             sales_channel, sales_person,
+             subtotal, discount, vat, vat_percent, total,
+             withholding_percent, withholding_amount, wht_mode,
+             notes, created_by, approveIVBy
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)` ,
+          [
+            cancelledInvoiceSnapshot.company_id,
+            cancelledInvoiceSnapshot.team_id,
+            cancelledInvoiceSnapshot.quotation_no,
+            cancelledInvoiceSnapshot.quotation_date,
+            cancelledInvoiceSnapshot.invoice_date,
+            cancelledInvoiceSnapshot.due_date,
+            cancelledInvoiceSnapshot.invoice_ref,
+            cancelledInvoiceSnapshot.quotation_status || 'approved',
+            'cancelled',
+            1,
+            cancelledInvoiceSnapshot.customer_name,
+            cancelledInvoiceSnapshot.customer_tax_id || '',
+            cancelledInvoiceSnapshot.customer_address || '',
+            cancelledInvoiceSnapshot.contact_name || '',
+            cancelledInvoiceSnapshot.contact_phone || '',
+            cancelledInvoiceSnapshot.project_name || '',
+            cancelledInvoiceSnapshot.payment_method || '',
+            cancelledInvoiceSnapshot.sales_channel || '',
+            cancelledInvoiceSnapshot.sales_person || '',
+            cancelledInvoiceSnapshot.subtotal || 0,
+            cancelledInvoiceSnapshot.discount || 0,
+            cancelledInvoiceSnapshot.vat || 0,
+            cancelledInvoiceSnapshot.vat_percent,
+            cancelledInvoiceSnapshot.total || 0,
+            cancelledInvoiceSnapshot.withholding_percent || 0,
+            cancelledInvoiceSnapshot.withholding_amount || 0,
+            cancelledInvoiceSnapshot.wht_mode || 'none',
+            cancelledInvoiceSnapshot.notes || '',
+            cancelledInvoiceSnapshot.created_by || null,
+            cancelledInvoiceSnapshot.approveIVBy || null
+          ]
+        );
+        const cancelledCloneId = cloneRes.insertId;
+        for (const item of cancelledInvoiceItems) {
+          await connection.query(
+            `INSERT INTO quotation_items (
+               quotation_id, product_code, description, quantity, unit_price, remark,
+               item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)` ,
+            [
+              cancelledCloneId,
+              item.product_code || '',
+              item.description || '',
+              item.quantity || 0,
+              item.unit_price || 0,
+              item.remark || '',
+              item.item_discount || 0,
+              item.item_wht_mode || 'none',
+              item.item_wht_value || 0,
+              item.item_vat_percent || 0,
+              item.item_vat_amount || 0
+            ]
+          );
+        }
+      }
+
       await connection.commit();
     } catch (err) {
       await connection.rollback();
@@ -818,5 +1162,59 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
     res.status(500).json({ error: 'เปลี่ยนสถานะไม่สำเร็จ' });
   }
 });
+
+
+// 🔎 GET /api/quotations/by-ref/:ref  → หาใบเสนอราคา/ใบแจ้งหนี้จากเลขเอกสาร (invoice_ref หรือ quotation_no)
+// ใช้ใน FE: เปิด ReceiptForm ด้วยเลข IV
+router.get('/by-ref/:ref', authenticateToken, async (req, res) => {
+  try {
+    const ref = String(req.params.ref || '').trim();
+    if (!ref) return res.status(400).json({ error: 'missing ref' });
+
+    // หาให้ครอบคลุม: ก่อนอื่นลอง invoice_ref (เลข IV), ถ้าไม่เจอลอง quotation_no
+    const [rows] = await db.promise().query(
+      `
+      SELECT 
+        q.id, q.company_id, q.team_id,
+        q.is_invoice, q.invoice_ref, q.invoice_status,
+        q.quotation_no, q.quotation_status
+      FROM quotations q
+      WHERE q.invoice_ref = ? OR q.quotation_no = ?
+      ORDER BY 
+        (q.invoice_ref = ?) DESC,        -- ให้ match invoice_ref สำคัญกว่า
+        q.updated_at DESC
+      LIMIT 1
+      `,
+      [ref, ref, ref]
+    );
+
+    const q = rows[0];
+    if (!q) return res.status(404).json({ error: 'not found' });
+
+    // ตรวจสิทธิ์ทีม (user ต้องอยู่ทีมของเอกสารนี้)
+    const [[tu]] = await db.promise().query(
+      'SELECT 1 FROM teams_users WHERE user_id = ? AND team_id = ?',
+      [req.user.id, q.team_id]
+    );
+    if (!tu) return res.status(403).json({ error: 'forbidden' });
+
+    // รูปแบบผลลัพธ์ให้ FE ใช้ setReceiptInvoiceId()
+    // (FE ต้องการอย่างน้อย id; ที่เหลือส่งเผื่อ debug/UI)
+    res.json({
+      id: q.id,
+      invoice_ref: q.invoice_ref,
+      is_invoice: !!q.is_invoice,
+      invoice_status: q.invoice_status,
+      quotation_no: q.quotation_no,
+      quotation_status: q.quotation_status,
+      company_id: q.company_id,
+      team_id: q.team_id
+    });
+  } catch (e) {
+    console.error('GET /api/quotations/by-ref error:', e);
+    res.status(500).json({ error: 'internal error' });
+  }
+});
+
 
 module.exports = router;

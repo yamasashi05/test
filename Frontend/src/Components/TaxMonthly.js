@@ -1,20 +1,27 @@
 // TaxMonthlyCards.js
 // ==================
 // หน้านี้ใช้จัดการ "Checklist ภาษีรายเดือน" ต่อบริษัท มี Dashboard/KPI, ตัวกรอง, การ์ดบริษัท, Modal กรอก และรับชำระเงิน
-// ปรับปรุงครั้งนี้:
-// 1) เพิ่มปุ่ม "เลือกหัวข้อที่แสดง" (SweetAlert2 + checkbox) เพื่อกำหนดว่า การ์ดบริษัทจะแสดงเฉพาะหัวข้อที่เลือก (แบบ global filter)
-//    - เก็บค่าเลือกไว้ใน localStorage ให้จำได้ข้ามรอบ
-// 2) เมื่อเข้า Modal ของบริษัท ให้ดึง "หัวข้อที่เคยบันทึกไว้" มาเลือกโชว์ให้อัตโนมัติ + โหลดค่าที่เคยกรอกไว้ลงฟอร์ม
-// 3) บันทึก (Save All) จะส่งเฉพาะหัวข้อที่เลือกใน Modal (ลด API call ที่ไม่จำเป็น)
-// 4) การ์ดบริษัทจะแสดง "เฉพาะหัวข้อที่ถูกเลือก/บันทึกไว้จริงของบริษัทนั้น" เท่านั้น
-//    - ถ้าบริษัทนั้นยังไม่มีหัวข้อที่ถูกเลือกเลย จะไม่แสดง grid ของ checklistItems บนการ์ด
+// ปรับปรุงครั้งนี้ (เวอร์ชันปรับให้ใช้ COA จริง + เสถียรภาพ/ความปลอดภัย):
+// 1) ดึงรายการ checklistItems แบบ Dynamic จากตาราง chart_of_accounts_sub (เฉพาะ sub_account_id=G3)
+//    - ใช้ product_code เป็น key เก็บ/ส่งให้ BE
+//    - ใช้ product_name เป็นชื่อที่แสดงบน UI
+// 2) ปรับการแสดงผล/ตัวกรอง/Export-Import ให้ใช้ code เป็นแกน (โชว์ชื่อจาก name)
+// 3) ปรับ Socket ให้สร้าง connection ใน useEffect + cleanup (กันเปิดหลายเส้น)
+// 4) ปิดช่อง XSS ใน toast ด้วยการ escape ค่าที่มาจากผู้ใช้
+// 5) แก้ฟังก์ชันตรวจ "ครบถ้วน" ให้จำนวนเงิน = 0 ยังถือว่าครบได้ หากฟิลด์อื่นครบ
+// 6) ยกเลิกการ "เพิ่มรายการ" จากการ์ด (กดที่ tile = ลบเท่านั้น ตาม requirement)
+// 7) แก้ stale state ตอนเปลี่ยนเดือน: fetchAll(year, month)
+// 8) ยอดค้างชำระไม่ให้ติดลบในการ์ด
+// 9) Export header เป็น "ชื่อ [code] - ฟิลด์" และ Import อ่านจาก header ตามนี้
+// 10) ✅ เพิ่ม logic สร้าง Invoice ได้ครั้งเดียว/เดือน/บริษัท, การ์ดเป็นพื้นหลังเขียวเมื่อมี IV หรือจ่ายครบ, และแสดงเลข IV มุมขวาบน
+// 11) ✅ เปลี่ยน “รับชำระเงิน” ให้เปิด ReceiptForm (RI/RE/TAX) แทน payment-receipts modal เก่า
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CreatableSelect from 'react-select/creatable';
 import axios from 'axios';
 import {
   Card, Button, Form, Modal, Row, Col, Container,
-  OverlayTrigger, Tooltip, Alert, ListGroup
+  OverlayTrigger, Tooltip, Alert
 } from 'react-bootstrap';
 import io from 'socket.io-client';
 import Swal from 'sweetalert2';
@@ -22,17 +29,12 @@ import withReactContent from 'sweetalert2-react-content';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import * as XLSX from 'xlsx';
 
-// ===== SweetAlert2 + Socket =====
-const MySwal = withReactContent(Swal);
-const socket = io(`${process.env.REACT_APP_API_URL}`);
+// ✅ ใช้ ReceiptForm แบบ popup
+import ReceiptForm from '../pages/sales/ReceiptForm';
+const BILLING_BASE = process.env.REACT_APP_BILLING_BASE_URL || window.location.origin;
 
-// ===== รายการหัวข้อ checklist ทั้งระบบ =====
-const checklistItems = [
-  'ภงด.1', 'ภงด.2', 'SSO', 'กยศ.', 'ภงด.53', 'ภงด.3',
-  'ภพ.30', 'ภธ.40', 'ภพ.36', 'ภงด.54', 'ภาษีอื่นๆ',
-  'รายงานภาษีขาย', 'รายงานภาษีซื้อ',
-  'Invoice By', 'Invoice Tax'
-];
+// ===== SweetAlert2 =====
+const MySwal = withReactContent(Swal);
 
 // ===== รายชื่อผู้จัดทำ/ผู้ตรวจทาน แบบเลือกหรือพิมพ์เพิ่มได้ =====
 const preparedByOptions = [
@@ -49,20 +51,44 @@ const preparedByOptions = [
   { value: 'Piii Mai', label: 'Piii Mai' },
 ];
 
+// ทำให้ข้อมูลจาก BE อยู่ในรูปแบบเดียวกันเสมอ
+const normalizeCoa = (raw = []) =>
+  (Array.isArray(raw) ? raw : []).map(r => ({
+    sub_account_id: r.sub_account_id ?? r.sub ?? '',
+    code: r.code ?? r.product_code ?? '',
+    name: r.name ?? r.product_name ?? r.product_code ?? ''
+  })).filter(i => i.sub_account_id && i.code);
+
 export default function TaxMonthlyCards() {
   // ====== State หลัก ======
   const [companies, setCompanies] = useState([]);                 // รายชื่อบริษัททั้งหมด
-  const [dataByCompany, setDataByCompany] = useState({});         // { company_id: { header, checklists } }
-  const [formData, setFormData] = useState({});                   // ข้อมูลที่ดึงมาแล้ว ใช้โชว์ใน "การ์ดบริษัท"
+  const [dataByCompany, setDataByCompany] = useState({});         // { company_id: { header, checklists: { [code]: {...} } } }
+  const [formData, setFormData] = useState({});                   // ใช้โชว์ใน "การ์ดบริษัท"
   const [editingForm, setEditingForm] = useState({});             // ข้อมูลใน Modal ที่กำลังแก้ไข
-  const [showModal, setShowModal] = useState(false);              // เปิด/ปิด Modal แก้ไข checklist ของบริษัท
+  const [showModal, setShowModal] = useState(false);              // Modal แก้ไข checklist ของบริษัท
   const [activeCompany, setActiveCompany] = useState(null);       // บริษัทที่กำลังแก้ไขใน Modal
+  // ใบเสร็จที่ผูกกับ IV ของแต่ละบริษัท: { [company_id]: { RI: rec|undefined, RE: rec|undefined, TAX: rec|undefined } }
+  const [receiptsByCompany, setReceiptsByCompany] = useState({});
+
+  // ✅ Modal ใบเสร็จ (ReceiptForm)
+  const [showReceiptModal, setShowReceiptModal] = useState(false);
+  const [receiptCompany, setReceiptCompany] = useState(null);
+  const [receiptInvoiceId, setReceiptInvoiceId] = useState(null); // ส่งให้ ReceiptForm ถ้ามี
+  // ใกล้ๆ บรรทัด state อื่นๆ
+  const [receivedByCompany, setReceivedByCompany] = useState({}); // { company_id: paid_all_time_of_IV_this_month }
+
+  // ====== รายการ Checklist (Dynamic จาก COA) ======
+  const [accountItems, setAccountItems] = useState([]);           // [{ code, name, sub_account_id }]
+  const itemMap = useMemo(
+    () => Object.fromEntries(accountItems.map(i => [i.code, i.name])),
+    [accountItems]
+  );
 
   // ====== หัวข้อที่เลือกใน "โมดอล" (เฉพาะบริษัทที่เปิดอยู่) ======
-  const [modalSelectedItems, setModalSelectedItems] = useState([]);
+  const [modalSelectedItems, setModalSelectedItems] = useState([]); // array of code
 
   // ====== หัวข้อที่เลือกให้ "การ์ดบริษัท" แสดง (global) ======
-  const [boardSelectedItems, setBoardSelectedItems] = useState([]); // เก็บใน localStorage ให้จำได้
+  const [boardSelectedItems, setBoardSelectedItems] = useState([]); // array of code (เก็บใน localStorage)
 
   // ====== Header ต่อหน้าจอ/เดือนที่ดู ======
   const [headerData, setHeaderData] = useState({
@@ -72,10 +98,16 @@ export default function TaxMonthlyCards() {
   });
 
   // ====== KPI & Filter อื่น ๆ ======
-  const [totalsByItem, setTotalsByItem] = useState({});           // ผลรวมรายหัวข้อข้ามบริษัท
-  const [filterItem, setFilterItem] = useState(null);             // ฟิลเตอร์ให้โชว์เฉพาะบริษัทที่มีหัวข้อ X
-  const [filterPaymentType, setFilterPaymentType] = useState(null);// ฟิลเตอร์ตามประเภทการจ่าย
-  const [searchTerm, setSearchTerm] = useState('');               // ค้นหาชื่อบริษัท
+  const [totalsByItem, setTotalsByItem] = useState({});           // { [code]: sum }
+  const [filterItem, setFilterItem] = useState(null);             // code ของหัวข้อที่จะฟิลเตอร์
+  const [filterPaymentType, setFilterPaymentType] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // 🔽 NEW: ฟิลเตอร์ระดับรายการการ์ด
+  const [listFilter, setListFilter] = useState('ALL'); // ALL | CONTRACT | HAS_IV | NO_IV
+
+  // 🔽 NEW: แผนที่บอกว่าบริษัทไหน “มีสัญญาจ้าง” (true/false)
+  const [contractsByCompany, setContractsByCompany] = useState({}); // { [company_id]: boolean }
 
   // ====== Export / Import ======
   const [showExportModal, setShowExportModal] = useState(false);
@@ -88,16 +120,22 @@ export default function TaxMonthlyCards() {
     payment_type: true,
   });
 
-  // ====== รับชำระเงิน ======
+  // ====== สัญญาจ้าง ======
+  const [contractModalCompany, setContractModalCompany] = useState(null);
+  const [contractBusy, setContractBusy] = useState(false);
+  const [contractItems, setContractItems] = useState([]);           // COA G1+G2 [{code,name,sub_account_id}]
+  const [contractSelected, setContractSelected] = useState([]);     // array<string> of code
+  const [contractAmount, setContractAmount] = useState({});         // { [code]: number }
+  const [contractSourceUrl, setContractSourceUrl] = useState('');  // ✅ ลิงก์เดียวของทั้งหมด
+  const [contractSearch, setContractSearch] = useState('');
+  const [showContractPicker, setShowContractPicker] = useState(false); // 👈 เปิด modal “เพิ่มสัญญา”
+
+  // ====== รับชำระเงิน (KPI จากสรุป) ======
   const [paymentsReceived, setPaymentsReceived] = useState({});   // { company_id: amount_received_sum }
-  const [receiveAmount, setReceiveAmount] = useState('');
-  const [receiveDate, setReceiveDate] = useState('');
-  const [receiveNote, setReceiveNote] = useState('');
-  const [receiveFiles, setReceiveFiles] = useState([]);           // File[]
-  const [receiveModalCompany, setReceiveModalCompany] = useState(null);
-  const [paymentHistory, setPaymentHistory] = useState([]);       // ประวัติรับเงินของบริษัทใน header เดียวกัน
-  const companyId = receiveModalCompany?.id;
-  const alreadyReceived = paymentsReceived?.[companyId] || 0;     // ยอดรับแล้วของบริษัทในเดือนที่ดู
+  // ====== ยอดค้างจากฝั่งเอกสารใบแจ้งหนี้ (quotations - receipts) ======
+  const [outstandingByCompany, setOutstandingByCompany] = useState({}); // { company_id: outstanding }
+
+  const [invoiceTotalByCompany, setInvoiceTotalByCompany] = useState({}); // { company_id: total_of_IV_this_month }
 
   // ====== เดือน/ปี global บนหน้า (type="month") ======
   const [globalHeaderData, setGlobalHeaderData] = useState({
@@ -106,21 +144,112 @@ export default function TaxMonthlyCards() {
   });
 
   // ====== UX flags ======
-  const [triedSubmit, setTriedSubmit] = useState(false);          // เคยกดบันทึกแล้วแต่ไม่ได้เลือก payment_type
+  const [triedSubmit, setTriedSubmit] = useState(false);
 
   // ====== Utils ======
-  const currentMonth = new Date().toISOString().slice(0, 7); // "YYYY-MM"
   const token = localStorage.getItem('token');
 
+  // ====== Socket (สร้าง connection แบบปลอดภัย) ======
+  const socketRef = useRef(null);
+  useEffect(() => {
+    const base = process.env.REACT_APP_API_URL || window.location.origin;
+    const s = io(base, { transports: ['websocket'] });
+    socketRef.current = s;
+    return () => s.close();
+  }, []);
+
+  // 🔽 NEW: โหลดสรุปสัญญาจ้างครั้งเดียว/เดือน แล้ว cache ไว้
+  const loadContractSummary = useCallback(async (year, month, companyList = []) => {
+    try {
+      const res = await axios.get('/api/company-contracts/summary', {
+        params: { year, month },
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const map = {};
+      const rows = Array.isArray(res.data) ? res.data : [];
+      rows.forEach(r => { map[r.company_id] = !!(r.has_contract ?? r.count); });
+      setContractsByCompany(map);
+      return;
+    } catch (e) {
+      const results = await Promise.all(
+        companyList.map(async (c) => {
+          try {
+            const r = await axios.get(`/api/company-contracts/${c.id}`, {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            const items = Array.isArray(r.data?.items) ? r.data.items : [];
+            return [c.id, items.length > 0];
+          } catch {
+            return [c.id, false];
+          }
+        })
+      );
+      const map = Object.fromEntries(results);
+      setContractsByCompany(map);
+    }
+  }, [token]);
+
+
+  const openInvoicePrintByRef = async (ivRef) => {
+    if (!ivRef) return;
+    try {
+      const token = localStorage.getItem('token');
+      const res = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      const id = res?.data?.id;
+      if (!id) throw new Error('not_found');
+      // เปิดแท็บใหม่ไปหน้า print
+      const url = `${BILLING_BASE}/invoice/${id}/print`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (e) {
+      // เผื่อ BE ไม่มี by-ref หรือหาไม่เจอ
+      Swal.fire('ไม่พบใบแจ้งหนี้', ivRef, 'info');
+    }
+  };
+
+  const openReceiptPrint = async (receiptObj) => {
+    if (!receiptObj) return;
+
+    // ถ้ามี id แล้ว เปิดเลย
+    if (receiptObj.id) {
+      window.open(`${BILLING_BASE}/receipt/${receiptObj.id}/print`, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    // ถ้าไม่มี id แต่มี ref → ลอง map ด้วย API by-ref
+    if (receiptObj.ref) {
+      try {
+        const token = localStorage.getItem('token');
+        const res = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/receipts/by-ref/${encodeURIComponent(receiptObj.ref)}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        const id = res?.data?.id;
+        if (id) {
+          window.open(`${BILLING_BASE}/receipt/${id}/print`, '_blank', 'noopener,noreferrer');
+          return;
+        }
+      } catch { }
+    }
+
+    Swal.fire('ไม่พบใบเสร็จ', receiptObj.ref || '', 'info');
+  };
+
+
   // --------------------------------------------
-  // helper: toast มุมขวาบน
+  // helper: escape HTML (กัน XSS) + toast
   // --------------------------------------------
+  const esc = (s = '') =>
+    String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
   const showToast = ({ icon = 'info', title = 'แจ้งเตือน', html = '', timer = 5000 }) => {
     MySwal.fire({
       toast: true,
       icon,
       position: 'top-end',
-      title,
+      title: esc(title),
       html: `<div class="text-start">${html}</div>`,
       showConfirmButton: false,
       timer,
@@ -128,27 +257,303 @@ export default function TaxMonthlyCards() {
     });
   };
 
+  // ✅ เปิด ReceiptForm (พยายาม map IV → invoice_id ก่อน)
+  const openReceiptForm = async (company) => {
+    try {
+      setReceiptCompany(company);
+      setReceiptInvoiceId(null);
+
+      const hdr = dataByCompany[company.id]?.header;
+      const ivRef = hdr?.invoice_ref;
+      const token = localStorage.getItem('token');
+
+      if (ivRef) {
+        try {
+          const res = await axios.get(
+            `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          if (res.data?.id) {
+            setReceiptInvoiceId(res.data.id);
+          }
+        } catch { /* ไม่มี/by-ref หรือหาไม่เจอ → ให้เลือกเองในฟอร์ม */ }
+      }
+
+      setShowReceiptModal(true);
+    } catch (e) {
+      console.error(e);
+      MySwal.fire('ไม่สามารถเปิดฟอร์มใบเสร็จได้', '', 'error');
+    }
+  };
+
+
+  const loadReceiptsForCompanies = useCallback(async (grouped) => {
+    const token = localStorage.getItem('token');
+    const out = {};
+    const companiesToFetch = Object.entries(grouped)
+      .filter(([, v]) => v?.header?.invoice_ref)
+      .map(([cid, v]) => ({ company_id: Number(cid), iv: v.header.invoice_ref }));
+
+    // ยิงทีละตัว (จำนวนบริษัทต่อเดือนไม่เยอะ ถ้าอยากเร็วขึ้นค่อยทำ parallel+Promise.all)
+    for (const { company_id, iv } of companiesToFetch) {
+      try {
+        // 1) map IV → invoice_id
+        const ivRes = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(iv)}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        const invoiceId = ivRes.data?.id;
+        if (!invoiceId) continue;
+
+        // 2) ดึงใบเสร็จทั้งหมดของ invoice นี้
+        const rRes = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/receipts/invoice/${invoiceId}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        const rows = Array.isArray(rRes.data) ? rRes.data : [];
+
+        // 3) เก็บแยกชนิด (เอาใบล่าสุดของแต่ละชนิด ถ้ามีหลายใบ)
+        const pickLatestByType = {};
+        rows.sort((a, b) => new Date(b.created_at || b.receipt_date || 0) - new Date(a.created_at || a.receipt_date || 0));
+        for (const r of rows) {
+          const t = (r.receipt_type || '').toUpperCase();  // RI/RE/TAX
+          if (!pickLatestByType[t]) {
+            pickLatestByType[t] = {
+              type: t,
+              id: r.id || 0,
+              ref: r.receipt_ref || '',
+              by: r.created_by_name || r.created_by || '', // ถ้า BE ส่งชื่อมา ก็จะโชว์ by; ถ้าไม่มีจะเว้นว่าง
+              date: r.receipt_date || '',
+              amount: r.amount || 0
+            };
+          }
+        }
+
+        out[company_id] = { RI: pickLatestByType.RI, RE: pickLatestByType.RE, TAX: pickLatestByType.TAX };
+      } catch (e) {
+        // ไม่ต้องล้มทั้งหน้า ถ้าอันไหนพังให้ข้ามไป
+        // console.warn('load receipt failed', company_id, iv, e);
+      }
+    }
+
+    setReceiptsByCompany(out);
+  }, []);
+
   // --------------------------------------------
-  // ดึงค่า boardSelectedItems จาก localStorage (จำรายการที่เลือกของหน้าการ์ด)
+  // โหลดรายการบัญชี (COA: G3) และปรับเป็น {code, name}
+  // --------------------------------------------
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await axios.get('/api/chart-of-accounts-sub', {
+          params: { sub: 'G3' },
+          headers: { Authorization: `Bearer ${token}` }
+        });
+
+        const raw = Array.isArray(res.data) ? res.data : [];
+        const normalized = raw.map(r => ({
+          sub_account_id: r.sub_account_id ?? r.sub ?? '',
+          code: r.code ?? r.product_code ?? '',
+          name: r.name ?? r.product_name ?? r.product_code ?? ''
+        }));
+        const onlyG3 = normalized.filter(i => i.sub_account_id === 'G3' && i.code);
+
+        setAccountItems(onlyG3);
+        const saved = localStorage.getItem('taxBoardSelectedItems');
+        if (saved) {
+          try {
+            const parsed = JSON.parse(saved);
+            const codes = new Set(onlyG3.map(x => x.code));
+            const valid = Array.isArray(parsed) ? parsed.filter(v => codes.has(v)) : [];
+            setBoardSelectedItems(valid);
+          } catch {
+            setBoardSelectedItems([]);
+          }
+        }
+      } catch (err) {
+        console.error('Load COA error:', err);
+      }
+    })();
+  }, [token]);
+
+  // --------------------------------------------
+  // ดึงค่า boardSelectedItems จาก localStorage
   // --------------------------------------------
   useEffect(() => {
     const saved = localStorage.getItem('taxBoardSelectedItems');
     if (saved) {
-      try { setBoardSelectedItems(JSON.parse(saved)); } catch {}
+      try {
+        const arr = JSON.parse(saved);
+        setBoardSelectedItems(Array.isArray(arr) ? arr : []);
+      } catch { }
     }
   }, []);
+
+  // ===== SME Link state =====
+  const [smeOptions, setSmeOptions] = useState([]);
+  const [smeSelected, setSmeSelected] = useState(null);
+  const [smeBusy, setSmeBusy] = useState(false);
+
+  const fetchSmeCompanies = useCallback(async (q = '') => {
+    setSmeBusy(true);
+    try {
+      const res = await axios.get('/api/sme_company', {
+        params: { q, limit: 50 },
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const opts = (Array.isArray(res.data) ? res.data : []).map(r => ({
+        value: String(r.id),
+        label: String(`${r.company_name}${r.tax_id ? ` (${r.tax_id})` : ''}`)
+      }));
+      setSmeOptions(opts);
+      return opts;
+    } finally {
+      setSmeBusy(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (!activeCompany) return;
+    (async () => {
+      const opts = await fetchSmeCompanies();
+      const hdr = dataByCompany[activeCompany.id]?.header;
+      const linkId = hdr?.sme_company_id != null ? String(hdr.sme_company_id) : null;
+      if (!linkId) return setSmeSelected(null);
+      const found = opts.find(o => o.value === linkId);
+      setSmeSelected(found || { value: linkId, label: `#${linkId}` });
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCompany]);
+
+  const handleSaveSmeLink = async () => {
+    if (!activeCompany) return;
+    const y = headerData.year || globalHeaderData.year;
+    const m = headerData.month || globalHeaderData.month;
+
+    const smeId = smeSelected?.value ? Number(smeSelected.value) : null;
+
+    try {
+      const ensureRes = await axios.post('/api/monthly-tax-checklists/headers/ensure', {
+        company_id: activeCompany.id,
+        year: y,
+        month: m,
+        invoice_by: headerData.invoice_by || '',
+        sme_company_id: smeId
+      }, { headers: { Authorization: `Bearer ${token}` } });
+
+      const ensuredHeaderId = ensureRes.data?.header?.header_id;
+      // (หากต้องยิง PUT ต่อไปก็ทำได้ แต่ไม่จำเป็นเมื่อ ensure เก็บ sme_company_id แล้ว)
+
+      showToast({
+        icon: 'success',
+        title: 'เชื่อมบริษัทสำเร็จ',
+        html: esc(smeSelected?.label || 'ลบการเชื่อมแล้ว')
+      });
+
+      await fetchAll();
+    } catch (e) {
+      console.error('handleSaveSmeLink error:', e);
+      MySwal.fire('เกิดข้อผิดพลาดในการเชื่อมบริษัท', e?.response?.data?.error || '', 'error');
+    }
+  };
 
   // บันทึกลง localStorage เมื่อเปลี่ยน
   useEffect(() => {
     localStorage.setItem('taxBoardSelectedItems', JSON.stringify(boardSelectedItems));
   }, [boardSelectedItems]);
 
+
+  // แทนที่ fetchOutstandingByInvoiceId เดิมทั้งหมดด้วยเวอร์ชันนี้
+  const fetchOutstandingByInvoiceId = async (invoiceId) => {
+    if (!invoiceId) return { total: 0, paid: 0, outstanding: 0 };
+    const headers = { Authorization: `Bearer ${token}` };
+
+    // 1) total ของใบแจ้งหนี้
+    const ivRes = await axios.get(
+      `${process.env.REACT_APP_API_URL}/api/quotations/${invoiceId}`,
+      { headers }
+    );
+    const total = Number(ivRes.data?.total || 0);
+
+    // 2) รวมยอดใบเสร็จของใบนี้ (ทุกประเภทที่เป็นเงินเข้า)
+    const rRes = await axios.get(
+      `${process.env.REACT_APP_API_URL}/api/receipts/invoice/${invoiceId}`,
+      { headers }
+    );
+    const rows = Array.isArray(rRes.data) ? rRes.data : [];
+    const paidAll = rows.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+    const paidRI = rows
+      .filter(r => String(r.receipt_type || '').toUpperCase() === 'RI')
+      .reduce((sum, r) => sum + Number(r.amount || 0), 0);
+    // 3) ยอดค้าง
+    const outstanding = Math.max(total - paidAll, 0);
+    return { total, paidRI, paidAll, outstanding };
+  };
+
+
+
+  // แทนที่ fetchOutstandingAll เดิมทั้งหมดด้วยเวอร์ชันนี้
+  const fetchOutstandingAll = useCallback(async (companiesList = [], groupedMap = dataByCompany) => {
+    if (!companiesList.length) {
+      setOutstandingByCompany({});
+      setReceivedByCompany({});
+      setInvoiceTotalByCompany({});
+      return;
+    }
+    try {
+      const results = await Promise.all(
+        companiesList.map(async (c) => {
+          const hdr = groupedMap?.[c.id]?.header || {};
+          let invoiceId = hdr.invoice_id || null;
+
+          // map ref -> id หากยังไม่มี id
+          if (!invoiceId && hdr.invoice_ref) {
+            try {
+              const mapRes = await axios.get(
+                `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(hdr.invoice_ref)}`,
+                { headers: { Authorization: `Bearer ${token}` } }
+              );
+              invoiceId = mapRes?.data?.id || null;
+            } catch { /* noop */ }
+          }
+
+          if (!invoiceId) return [c.id, { total: 0, paid: 0, outstanding: 0 }];
+
+          try {
+            const { total, paidRI, paidAll, outstanding } = await fetchOutstandingByInvoiceId(invoiceId);
+            return [c.id, { total, paidRI, paidAll, outstanding }];
+          } catch {
+            return [c.id, { total: 0, paidRI: 0, paidAll: 0, outstanding: 0 }];
+          }
+        })
+      );
+
+      const paidMap = {};
+      const outMap = {};
+      const totalMap = {};
+      results.forEach(([cid, obj]) => {
+        // ✅ “ยอดรับชำระแล้ว” = เฉพาะ RI
+        paidMap[cid] = Number(obj.paidRI || 0);
+        outMap[cid] = Number(obj.outstanding || 0);
+        totalMap[cid] = Number(obj.total || 0);
+      });
+      setReceivedByCompany(paidMap);
+      setOutstandingByCompany(outMap);
+      setInvoiceTotalByCompany(totalMap);
+    } catch {
+      setReceivedByCompany({});
+      setOutstandingByCompany({});
+      setInvoiceTotalByCompany({});
+    }
+  }, [dataByCompany, token]);
+
   // --------------------------------------------
   // โหลดข้อมูลบริษัท + checklist ทั้งหมดของเดือนที่เลือก
-  // - สร้าง dataByCompany, formData, totalsByItem, paymentsReceived
   // --------------------------------------------
-  const fetchAll = useCallback(async () => {
-    const monthStr = `${headerData.year}-${String(headerData.month).padStart(2, '0')}`; // ex: 2025-09
+  const fetchAll = useCallback(async (y, m) => {
+    const year = y ?? headerData.year;
+    const month = m ?? headerData.month;
+    const monthStr = `${year}-${String(month).padStart(2, '0')}`;
 
     const [companiesRes, checklistRes] = await Promise.all([
       axios.get('/api/companies', { headers: { Authorization: `Bearer ${token}` } }),
@@ -158,13 +563,11 @@ export default function TaxMonthlyCards() {
       })
     ]);
 
-    setCompanies(companiesRes.data);
-
-    // จัดกลุ่มข้อมูล checklist ตามบริษัท + สรุปยอดรายหัวข้อ
+    const companyList = Array.isArray(companiesRes.data) ? companiesRes.data : [];
+    setCompanies(companyList);
     const grouped = {};
     const form = {};
     const totals = {};
-    let header_id = null;
 
     checklistRes.data.forEach(row => {
       if (!grouped[row.company_id]) {
@@ -173,15 +576,24 @@ export default function TaxMonthlyCards() {
             year: row.year,
             month: row.month,
             invoice_by: row.invoice_by,
-            header_id: row.header_id
+            header_id: row.header_id,
+            sme_company_id: row.sme_company_id ?? null,
+            invoice_id: row.invoice_id ?? null,          // ✅ ดึง id ใบแจ้งหนี้มาเก็บ
+            invoice_ref: row.invoice_ref ?? null,          // ✅ ดึงเลข IV
+            invoice_date: row.invoice_date ?? null,
+            due_date: row.due_date ?? null,
+            created_by: row.created_by ?? null,
+            updated_by: row.updated_by ?? null,
+            header_by_name: row.header_by_name ?? null,
+            created_by_name: row.created_by_name ?? null,
+            updated_by_name: row.updated_by_name ?? null,
           },
           checklists: {}
         };
       }
-      if (!header_id && row.header_id) header_id = row.header_id;
 
       if (row.item_type) {
-        const formatDate = (str) => (str ? str.slice(0, 10) : '');
+        const formatDate = (str) => (str ? String(str).slice(0, 10) : '');
         grouped[row.company_id].checklists[row.item_type] = {
           amount: row.amount || '',
           prepared_by: row.prepared_by || '',
@@ -196,8 +608,7 @@ export default function TaxMonthlyCards() {
 
         const amt = parseFloat(row.amount || 0);
         if (!isNaN(amt)) {
-          if (!totals[row.item_type]) totals[row.item_type] = 0;
-          totals[row.item_type] += amt;
+          totals[row.item_type] = (totals[row.item_type] || 0) + amt;
         }
       }
     });
@@ -205,14 +616,24 @@ export default function TaxMonthlyCards() {
     setTotalsByItem(totals);
     setDataByCompany(grouped);
     setFormData(form);
+    loadReceiptsForCompanies(grouped);
 
-    // สรุปยอดรับชำระทั้งเดือน (ปี/เดือนที่ดู)
+    // KPI: สรุปยอดรับแล้วต่อบริษัท (ยังใช้ summary เดิมได้)
     const receivedRes = await axios.get('/api/payment-receipts/summary', {
-      params: { year: headerData.year, month: headerData.month },
+      params: { year, month },
       headers: { Authorization: `Bearer ${token}` }
     });
     setPaymentsReceived(receivedRes.data);
-  }, [headerData.year, headerData.month, token]);
+
+    // สรุป “มีสัญญาจ้างไหม”
+    await loadContractSummary(year, month, companiesRes.data);
+    // ดึงยอดค้างจากฝั่งเอกสาร (IV/RE) ของแต่ละบริษัท
+    await fetchOutstandingAll(companyList, grouped);
+  }, [headerData.year, headerData.month, token, loadContractSummary]);
+
+  useEffect(() => {
+    fetchAll();
+  }, [headerData.year, headerData.month, fetchAll]);
 
   // --------------------------------------------
   // toggle ฟิลเตอร์ประเภทการจ่าย (KPI การ์ด)
@@ -221,51 +642,56 @@ export default function TaxMonthlyCards() {
     setFilterPaymentType(filterPaymentType === type ? null : type);
   };
 
+
+
+
   // --------------------------------------------
-  // Socket: เมื่อ checklist มีการอัปเดตให้ reload (ถ้าไม่ได้เปิด Modal)
+  // Socket: checklist update
   // --------------------------------------------
   useEffect(() => {
-    fetchAll();
-
     const handler = async (data) => {
-      if (showModal) return; // กำลังกรอกอยู่ หลีกเลี่ยงรีโหลดเพื่อไม่ขัดจังหวะ
-      const html = data.items?.length > 0 ? data.items.join('') : 'รายการอัปเดตใหม่';
-      const companyName = data.name || 'ไม่ทราบชื่อบริษัท';
+      if (showModal) return;
+      const html = data.items?.length > 0 ? data.items.join('') : esc('รายการอัปเดตใหม่');
+      const companyName = esc(data.name || 'ไม่ทราบชื่อบริษัท');
       showToast({ icon: 'info', title: `บริษัท ${companyName}`, html });
       await fetchAll();
     };
 
-    socket.on('checklistUpdated', handler);
-    return () => socket.off('checklistUpdated', handler);
+    socketRef.current?.on('checklistUpdated', handler);
+    return () => socketRef.current?.off('checklistUpdated', handler);
   }, [fetchAll, showModal]);
 
   // --------------------------------------------
-  // Socket: แจ้งเตือนเมื่อมีการรับเงินใหม่
+  // Socket: payment received (ยังคงแจ้งเตือนเมื่อมีการบันทึก)
   // --------------------------------------------
   useEffect(() => {
     const handlePayment = (data) => {
       showToast({
         icon: 'success',
-        title: `💰 รับเงินใหม่: ${data.name || 'ไม่ทราบชื่อ'}`,
-        html: `จำนวน: ${parseFloat(data.amount_received).toLocaleString()} บาท`
+        title: `💰 รับเงินใหม่: ${esc(data.name || 'ไม่ทราบชื่อ')}`,
+        html: esc(`จำนวน: ${parseFloat(data.amount_received).toLocaleString()} บาท`)
       });
       fetchAll();
     };
-    socket.on('paymentReceived', handlePayment);
-    return () => socket.off('paymentReceived', handlePayment);
+    socketRef.current?.on('paymentReceived', handlePayment);
+    return () => socketRef.current?.off('paymentReceived', handlePayment);
   }, [fetchAll]);
 
   // --------------------------------------------
-  // helper: checklist ครบฟิลด์สำคัญหรือยัง (แสดงสีเขียว/เหลืองในการ์ด)
+  // helper: checklist ครบฟิลด์สำคัญหรือยัง
   // --------------------------------------------
-  const isChecklistComplete = (data) =>
-    data.amount && data.prepared_by && data.prepared_date && data.reviewed_by && data.reviewed_date;
+  const isChecklistComplete = (d = {}) =>
+    Number.isFinite(parseFloat(d.amount)) &&
+    !!d.prepared_by?.trim() &&
+    !!d.prepared_date &&
+    !!d.reviewed_by?.trim() &&
+    !!d.reviewed_date;
 
   // --------------------------------------------
   // อัปเดตค่าในฟอร์มแก้ไข (Modal) แบบ field level
   // --------------------------------------------
-  const handleEditInputChange = (companyId, item, field, value) => {
-    const key = `${companyId}_${item}`;
+  const handleEditInputChange = (companyId, code, field, value) => {
+    const key = `${companyId}_${code}`;
     setEditingForm(prev => ({
       ...prev,
       [key]: { ...prev[key], [field]: value }
@@ -273,9 +699,17 @@ export default function TaxMonthlyCards() {
   };
 
   // --------------------------------------------
-  // KPI: ยอดที่ต้องเรียกเก็บของบริษัท (รวมเฉพาะหัวข้อที่ payment_type = 'ฝากจ่าย')
+  // KPI helpers
   // --------------------------------------------
   const getTotalDueByCompany = (companyId) => {
+    const hasInvoice = !!(dataByCompany[companyId]?.header?.invoice_ref);
+    if (hasInvoice) {
+      // ✅ ถ้ามีใบแจ้งหนี้ของเดือนนี้ → ใช้ total จาก IV
+      const t = Number(invoiceTotalByCompany[companyId] ?? 0);
+      return Math.max(t, 0);
+    }
+
+    // 🔁 ถ้ายังไม่มี IV → fallback: รวมเฉพาะรายการ 'ฝากจ่าย' ใน checklist
     const checklist = dataByCompany[companyId]?.checklists || {};
     return Object.values(checklist).reduce((sum, item) => {
       const amt = parseFloat(item.amount || 0);
@@ -283,34 +717,28 @@ export default function TaxMonthlyCards() {
     }, 0);
   };
 
-  // --------------------------------------------
-  // KPI: ค้างชำระ = ต้องชำระ - รับแล้ว (ไม่ให้ติดลบ)
-  // --------------------------------------------
+
   const getOutstandingByCompany = (companyId) => {
     const due = getTotalDueByCompany(companyId);
     const received = paymentsReceived[companyId] || 0;
     return Math.max(due - received, 0);
   };
 
-  // --------------------------------------------
-  // KPI: ยอดค้างชำระรวมทุกบริษัท
-  // --------------------------------------------
+  // แทนที่ getTotalOutstanding เดิม
   const getTotalOutstanding = () =>
-    companies.reduce((sum, c) => sum + getOutstandingByCompany(c.id), 0);
+    Object.values(outstandingByCompany)
+      .reduce((sum, v) => sum + Number(v || 0), 0);
 
-  // ใช้ใน Receive Modal
-  const totalDue = companyId ? getTotalDueByCompany(companyId) : 0;
 
   // --------------------------------------------
-  // คลิก tile ในการ์ดบริษัท → ใช้ลบ checklist รายการนั้น (เฉพาะรายการที่มีอยู่จริง)
+  // คลิก tile บนการ์ด → ลบ checklist รายการนั้น
   // --------------------------------------------
-  const handleChecklistClick = async (companyId, item) => {
-    const key = `${companyId}_${item}`;
+  const handleChecklistClick = async (companyId, code) => {
+    const key = `${companyId}_${code}`;
     const header = dataByCompany[companyId]?.header || {};
     const isSelected = !!formData[key] && Object.keys(formData[key]).length > 0;
-    const itemName = item || 'รายการ';
+    const itemName = itemMap[code] || code;
     const monthStr = `${header.year || headerData.year}-${String(header.month || headerData.month).padStart(2, '0')}`;
-    const invoice_by = header.invoice_by || headerData.invoice_by;
     const company = companies.find(c => c.id === companyId);
     const companyName = company?.name || 'ไม่ทราบชื่อบริษัท';
 
@@ -319,7 +747,7 @@ export default function TaxMonthlyCards() {
         const confirm = await MySwal.fire({
           icon: 'warning',
           title: 'ยืนยันการลบรายการ',
-          html: `คุณแน่ใจหรือไม่ว่าต้องการลบ <strong>${itemName}</strong>?<br><span class="text-danger">ข้อมูลทั้งหมดของรายการนี้จะหายไป</span>`,
+          html: `คุณแน่ใจหรือไม่ว่าต้องการลบ <strong>${esc(itemName)}</strong>?<br><span class="text-danger">ข้อมูลทั้งหมดของรายการนี้จะหายไป</span>`,
           showCancelButton: true,
           confirmButtonText: 'ลบ',
           cancelButtonText: 'ยกเลิก',
@@ -328,50 +756,25 @@ export default function TaxMonthlyCards() {
         if (!confirm.isConfirmed) return;
 
         await axios.delete('/api/monthly-tax-checklists', {
-          data: { company_id: companyId, item_type: item, month: monthStr },
+          data: { company_id: companyId, item_type: code, month: monthStr },
           headers: { Authorization: `Bearer ${token}` }
         });
-        showToast({ icon: 'success', title: companyName, html: `${itemName}<br>ลบรายการสำเร็จ` });
-      } else {
-        // ในการ์ดเราไม่แสดงปุ่มเพิ่มรายการที่ยังไม่มี (ตาม requirement ให้เพิ่มจาก Modal เท่านั้น)
-        await axios.post('/api/monthly-tax-checklists', {
-          company_id: companyId,
-          item_type: item,
-          month: monthStr,
-          invoice_by: invoice_by || null
-        }, { headers: { Authorization: `Bearer ${token}` } });
-        showToast({ icon: 'success', title: companyName, html: `${itemName}<br>เพิ่มรายการสำเร็จ` });
+        showToast({ icon: 'success', title: companyName, html: `${esc(itemName)}<br>ลบรายการสำเร็จ` });
       }
       await fetchAll();
     } catch {
-      showToast({ icon: 'error', title: companyName, html: `${itemName}<br>ไม่สามารถอัปเดตได้` });
+      showToast({ icon: 'error', title: companyName, html: `${esc(itemName)}<br>ไม่สามารถอัปเดตได้` });
     }
   };
 
   // --------------------------------------------
-  // เปลี่ยนเดือน/ปีทั้งหน้า → โหลดข้อมูลใหม่ของเดือนนั้น
+  // เปลี่ยนเดือน/ปีทั้งหน้า
   // --------------------------------------------
   const handleGlobalMonthYearChange = (newYear, newMonth) => {
     setHeaderData(prev => ({ ...prev, year: newYear, month: newMonth }));
     setGlobalHeaderData({ year: newYear, month: newMonth });
-    fetchAll();
+    fetchAll(newYear, newMonth);
   };
-
-  // --------------------------------------------
-  // เมื่อเปิด Receive Modal → โหลดประวัติการรับเงินตาม header_id
-  // --------------------------------------------
-  useEffect(() => {
-    if (receiveModalCompany) {
-      const headerId = dataByCompany[receiveModalCompany.id]?.header?.header_id;
-      if (!headerId) return;
-      axios.get(`/api/payment-receipts/company/${receiveModalCompany.id}`, {
-        params: { header_id: headerId },
-        headers: { Authorization: `Bearer ${token}` }
-      })
-        .then(res => setPaymentHistory(res.data))
-        .catch(err => console.error('❌ Load history error:', err));
-    }
-  }, [receiveModalCompany, dataByCompany, token]);
 
   // --------------------------------------------
   // เปิด Modal บริษัท: preload หัวข้อที่บริษัทนี้ "มีบันทึกไว้จริง"
@@ -386,15 +789,13 @@ export default function TaxMonthlyCards() {
       invoice_by: header.invoice_by || ''
     });
 
-    // เลือกหัวข้อที่ "มีข้อมูลอยู่แล้ว" ให้โดยอัตโนมัติ
-    const existingItems = Object.keys(dataByCompany[company.id]?.checklists || {});
-    setModalSelectedItems(existingItems);
+    const existingCodes = Object.keys(dataByCompany[company.id]?.checklists || {});
+    setModalSelectedItems(existingCodes);
 
-    // เตรียมฟอร์มเฉพาะรายการที่มีข้อมูล (หรือ default ถ้าไม่มี)
     const subset = {};
     const def = { amount: '', prepared_by: '', prepared_date: '', reviewed_by: '', reviewed_date: '', payment_type: '' };
-    existingItems.forEach(item => {
-      const key = `${company.id}_${item}`;
+    existingCodes.forEach(code => {
+      const key = `${company.id}_${code}`;
       subset[key] = formData[key] ? { ...formData[key] } : { ...def };
     });
     setEditingForm(subset);
@@ -403,21 +804,22 @@ export default function TaxMonthlyCards() {
   };
 
   // --------------------------------------------
-  // เปิด popup เลือกหัวข้อสำหรับ "โมดอลของบริษัท" (เพิ่ม/ลดรายการที่จะกรอก)
+  // เลือกหัวข้อสำหรับ "โมดอลของบริษัท"
   // --------------------------------------------
   const openChecklistPicker = async () => {
     if (!activeCompany) return;
     const html = `
       <div class="text-start" style="max-height:50vh;overflow:auto">
-        ${checklistItems.map(item => {
-          const id = `chk_modal_${item.replace(/\s|\./g,'_')}`;
-          const checked = modalSelectedItems.includes(item) ? 'checked' : '';
-          return `
+        ${accountItems.map(({ code, name }) => {
+      const safeCode = String(code ?? '');
+      const id = `chk_modal_${safeCode.replace(/\s|\./g, '_')}`;
+      const checked = modalSelectedItems.includes(code) ? 'checked' : '';
+      return `
             <div class="form-check mb-1">
-              <input class="form-check-input" type="checkbox" value="${item}" id="${id}" name="itemPickModal" ${checked} />
-              <label class="form-check-label" for="${id}">${item}</label>
+              <input class="form-check-input" type="checkbox" value="${esc(code)}" id="${id}" name="itemPickModal" ${checked} />
+              <label class="form-check-label" for="${id}">${esc(name)} <small class="text-muted">[${esc(code)}]</small></label>
             </div>`;
-        }).join('')}
+    }).join('')}
       </div>
     `;
 
@@ -441,29 +843,29 @@ export default function TaxMonthlyCards() {
 
     const subset = {};
     const def = { amount: '', prepared_by: '', prepared_date: '', reviewed_by: '', reviewed_date: '', payment_type: '' };
-    selected.forEach(item => {
-      const key = `${activeCompany.id}_${item}`;
+    selected.forEach(code => {
+      const key = `${activeCompany.id}_${code}`;
       subset[key] = formData[key] ? { ...formData[key] } : { ...def };
     });
     setEditingForm(subset);
   };
 
   // --------------------------------------------
-  // เปิด popup เลือกหัวข้อสำหรับ "การ์ดบริษัททั้งหน้า" (กำหนดว่าจะโชว์หัวข้อใดบ้าง)
-  // - เก็บผลไว้ใน state + localStorage
+  // เลือกหัวข้อสำหรับ "การ์ดบริษัททั้งหน้า" (global)
   // --------------------------------------------
   const openBoardChecklistPicker = async () => {
     const html = `
       <div class="text-start" style="max-height:50vh;overflow:auto">
-        ${checklistItems.map(item => {
-          const id = `chk_board_${item.replace(/\s|\./g,'_')}`;
-          const checked = boardSelectedItems.includes(item) ? 'checked' : '';
-          return `
+        ${accountItems.map(({ code, name }) => {
+      const safeCode = String(code ?? '');
+      const id = `chk_board_${safeCode.replace(/\s|\./g, '_')}`;
+      const checked = boardSelectedItems.includes(code) ? 'checked' : '';
+      return `
             <div class="form-check mb-1">
-              <input class="form-check-input" type="checkbox" value="${item}" id="${id}" name="itemPickBoard" ${checked} />
-              <label class="form-check-label" for="${id}">${item}</label>
+              <input class="form-check-input" type="checkbox" value="${esc(code)}" id="${id}" name="itemPickBoard" ${checked} />
+              <label class="form-check-label" for="${id}">${esc(name)} <small class="text-muted">[${esc(code)}]</small></label>
             </div>`;
-        }).join('')}
+    }).join('')}
       </div>
     `;
     const res = await MySwal.fire({
@@ -482,12 +884,10 @@ export default function TaxMonthlyCards() {
       }
     });
 
-    // ถ้ากด "ล้างเลือก" (ปุ่ม Cancel) → ล้างหมด
     if (res.isDismissed && res.dismiss === Swal.DismissReason.cancel) {
       setBoardSelectedItems([]);
       return;
     }
-    // ถ้ากด "ยกเลิก" (deny) → ไม่เปลี่ยนแปลง
     if (res.isDenied) return;
 
     if (res.isConfirmed) {
@@ -496,7 +896,7 @@ export default function TaxMonthlyCards() {
   };
 
   // --------------------------------------------
-  // บันทึก checklist ทั้งหมดของบริษัทจาก Modal (เฉพาะหัวข้อที่เลือกในโมดอล)
+  // บันทึก checklist จาก Modal (เฉพาะหัวข้อที่เลือก)
   // --------------------------------------------
   const handleSaveAll = async () => {
     if (!activeCompany) return;
@@ -504,8 +904,8 @@ export default function TaxMonthlyCards() {
     const monthStr = `${year}-${String(month).padStart(2, '0')}`;
 
     try {
-      for (const item of modalSelectedItems) {
-        const key = `${activeCompany.id}_${item}`;
+      for (const code of modalSelectedItems) {
+        const key = `${activeCompany.id}_${code}`;
         const data = editingForm[key];
         if (!data) continue;
 
@@ -515,23 +915,22 @@ export default function TaxMonthlyCards() {
           return MySwal.fire({
             icon: 'warning',
             title: 'กรุณาเลือกประเภทการจ่ายเงิน',
-            html: `ยังไม่ได้เลือกประเภทการจ่ายเงินสำหรับรายการ <strong>${item}</strong>`,
+            html: `ยังไม่ได้เลือกประเภทการจ่ายเงินสำหรับรายการ <strong>${esc(itemMap[code] || code)}</strong>`,
           });
         }
 
         await axios.post('/api/monthly-tax-checklists', {
           company_id: activeCompany.id,
-          item_type: item,
+          item_type: code,            // ส่ง product_code
           month: monthStr,
           invoice_by: invoice_by || null,
           ...data
         }, { headers: { Authorization: `Bearer ${token}` } });
       }
 
-      // สร้างข้อความสรุปการเปลี่ยนแปลง (เทียบ old vs new เฉพาะ modalSelectedItems)
-      const updatedItems = modalSelectedItems.flatMap(item => {
-        const key = `${activeCompany.id}_${item}`;
-        const oldData = dataByCompany[activeCompany.id]?.checklists?.[item] || {};
+      const updatedItems = modalSelectedItems.flatMap(code => {
+        const key = `${activeCompany.id}_${code}`;
+        const oldData = dataByCompany[activeCompany.id]?.checklists?.[code] || {};
         const newData = editingForm[key] || {};
         const changes = [];
         const fields = {
@@ -546,10 +945,10 @@ export default function TaxMonthlyCards() {
           const oldValue = oldData[field] ?? '-';
           const newValue = newData[field] ?? '-';
           if (oldValue !== newValue) {
-            changes.push(`<div><small>└ ${fields[field]}: ${oldValue} → ${newValue}</small></div>`);
+            changes.push(`<div><small>└ ${esc(fields[field])}: ${esc(oldValue)} → ${esc(newValue)}</small></div>`);
           }
         }
-        return changes.length ? [`<div><strong>• ${item}</strong></div>`, ...changes] : [];
+        return changes.length ? [`<div><strong>• ${esc(itemMap[code] || code)}</strong></div>`, ...changes] : [];
       });
 
       const company = companies.find(c => c.id === activeCompany.id);
@@ -557,11 +956,11 @@ export default function TaxMonthlyCards() {
 
       showToast({
         icon: 'success',
-        title: `บันทึก: ${companyName}`,
+        title: `บันทึก: ${esc(companyName)}`,
         html: updatedItems.length > 0 ? updatedItems.join('') : '<div class="text-muted">ไม่มีการเปลี่ยนแปลง</div>'
       });
 
-      socket.emit('checklistUpdated', {
+      socketRef.current?.emit('checklistUpdated', {
         company_id: activeCompany.id,
         items: updatedItems,
         name: companyName
@@ -575,116 +974,163 @@ export default function TaxMonthlyCards() {
     }
   };
 
-  // --------------------------------------------
-  // บันทึกรับชำระเงิน (แนบไฟล์ได้)
-  // --------------------------------------------
-  const handleReceiveSubmit = async () => {
-    if (!receiveModalCompany || !receiveAmount || parseFloat(receiveAmount) <= 0) {
-      return MySwal.fire('กรุณากรอกจำนวนเงินที่ได้รับ', '', 'warning');
-    }
-    const header_id = dataByCompany[receiveModalCompany.id]?.header?.header_id;
-    if (!header_id) return MySwal.fire('ไม่พบข้อมูล header_id ของบริษัทนี้', '', 'error');
+  // ✅ ใช้วันที่ "ปัจจุบัน (โซนเวลา กทม.)" เป็นค่า default
+  const lastDayOfMonth = (y, m) => {
+    const now = new Date();
+    const bangkok = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Bangkok' }));
+    const pad = n => String(n).padStart(2, '0');
+    return `${bangkok.getFullYear()}-${pad(bangkok.getMonth() + 1)}-${pad(bangkok.getDate())}`;
+  };
 
-    const fd = new FormData();
-    fd.append('company_id', receiveModalCompany.id);
-    fd.append('header_id', header_id);
-    fd.append('amount_received', receiveAmount);
-    fd.append('received_at', receiveDate);
-    fd.append('note', receiveNote);
-    receiveFiles.forEach(file => fd.append('files', file));
+  const addDays = (iso, days) => {
+    const d = new Date(iso);
+    d.setDate(d.getDate() + days);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  };
+
+  // ✅ สร้างใบแจ้งหนี้: สร้างได้ครั้งเดียว/เดือน/หัวตาราง
+  const handleCreateInvoice = async (company) => {
+    const header = dataByCompany[company.id]?.header;
+    const list = dataByCompany[company.id]?.checklists || {};
+    if (!header?.header_id) return MySwal.fire('ไม่พบ header ของบริษัทนี้', '', 'error');
+    if (!header?.sme_company_id) return MySwal.fire('โปรดเชื่อมบริษัท SME ผู้ออกบิลก่อน', '', 'warning');
+
+    if (header?.invoice_ref) {
+      return MySwal.fire('สร้างใบแจ้งหนี้แล้ว', `เลขที่: ${esc(header.invoice_ref)}`, 'info');
+    }
+
+    const year = header.year || headerData.year;
+    const month = header.month || headerData.month;
+    const defInvoiceDate = lastDayOfMonth(year, month);
+    const defDueDate = addDays(defInvoiceDate, 0);
+
+    const deposit = Object.entries(list)
+      .filter(([, it]) => it.payment_type === 'ฝากจ่าย' && parseFloat(it.amount || 0) > 0)
+      .map(([code, it]) => ({
+        code,
+        name: itemMap[code] || code,
+        amount: parseFloat(it.amount || 0)
+      }));
+
+    const html = `
+    <div class="text-start">
+      <div class="mb-2"><strong>บริษัทลูกค้า:</strong> ${esc(company.name)}</div>
+      <div class="mb-2"><strong>ผู้ออกบิล (SME ID):</strong> ${esc(header.sme_company_id)}</div>
+      <div class="mb-2"><strong>Invoice By:</strong> ${esc(header.invoice_by || headerData.invoice_by || '-')}</div>
+      <div class="mb-2"><strong>เดือน:</strong> ${year}-${String(month).padStart(2, '0')}</div>
+      <div class="mb-2"><strong>รายการฝากจ่าย:</strong></div>
+      <ul class="mb-3">
+        ${deposit.map(d => `<li>${esc(d.name)} <small class="text-muted">[${esc(d.code)}]</small> — ${d.amount.toLocaleString()} บาท</li>`).join('')}
+      </ul>
+      <div class="row g-2">
+        <div class="col-6">
+          <label class="form-label">Invoice Date</label>
+          <input id="iv_date" type="date" class="form-control" value="${defInvoiceDate}">
+        </div>
+        <div class="col-6">
+          <label class="form-label">Due Date</label>
+          <input id="iv_due" type="date" class="form-control" value="${defDueDate}">
+        </div>
+      </div>
+      <div class="form-text mt-2">* จะสร้างเฉพาะรายการ “ฝากจ่าย” เท่านั้น (ถ้า BE รวมสัญญาจ้างจะนำมาด้วย)</div>
+    </div>
+  `;
+
+    const res = await MySwal.fire({
+      title: 'สร้างใบแจ้งหนี้จากรายการฝากจ่าย',
+      html,
+      width: 650,
+      showCancelButton: true,
+      confirmButtonText: 'สร้างใบแจ้งหนี้',
+      cancelButtonText: 'ยกเลิก',
+      focusConfirm: false,
+      preConfirm: () => {
+        const iv = document.getElementById('iv_date')?.value;
+        const due = document.getElementById('iv_due')?.value;
+        if (!iv || !due) {
+          MySwal.showValidationMessage('กรุณากรอกวันที่ให้ครบ');
+          return false;
+        }
+        return { invoice_date: iv, due_date: due };
+      }
+    });
+
+    if (!res.isConfirmed) return;
+    const { invoice_date, due_date } = res.value;
 
     try {
-      await axios.post('/api/payment-receipts', fd, {
-        headers: { 'Content-Type': 'multipart/form-data', Authorization: `Bearer ${token}` }
+      const payload = { header_id: header.header_id, invoice_date, due_date };
+      const r = await axios.post('/api/invoices/from-monthly-tax', payload, {
+        headers: { Authorization: `Bearer ${token}` }
       });
+      const ivRef = r?.data?.invoice_ref || '';
+      const already = r?.data?.already_exists;
+      MySwal.fire(
+        already ? 'มีใบแจ้งหนี้อยู่แล้ว' : '✅ สร้างใบแจ้งหนี้สำเร็จ',
+        `เลขที่: ${esc(ivRef)}`,
+        already ? 'info' : 'success'
+      );
       await fetchAll();
-      MySwal.fire('✅ บันทึกสำเร็จ', '', 'success');
-      setReceiveModalCompany(null);
-      setReceiveAmount('');
-      setReceiveNote('');
-      setReceiveDate('');
-      setReceiveFiles([]);
-    } catch (err) {
-      console.error(err);
-      MySwal.fire('❌ ไม่สามารถบันทึกได้', '', 'error');
+    } catch (e) {
+      console.error(e);
+      MySwal.fire('❌ สร้างใบแจ้งหนี้ไม่สำเร็จ', e?.response?.data?.error || '', 'error');
     }
   };
 
   // --------------------------------------------
-  // รายชื่อบริษัทที่ผ่านตัวกรองชื่อ + ประเภทการจ่าย + ยอดรับ/ค้าง
+  // รายชื่อบริษัทที่ผ่านตัวกรอง
   // --------------------------------------------
   const filteredCompanies = companies.filter(c => {
     const nameMatch = c.name.toLowerCase().includes(searchTerm.toLowerCase());
-    if (!filterPaymentType) return nameMatch;
 
-    if (filterPaymentType === 'ยอดค้าง') return nameMatch && getOutstandingByCompany(c.id) > 0;
-    if (filterPaymentType === 'ยอดรับ') return nameMatch && (paymentsReceived[c.id] || 0) > 0;
+    if (!filterPaymentType) {
+      // ผ่านไปเช็คเงื่อนไขปุ่มใหม่ + filterItem
+    } else {
+      if (filterPaymentType === 'ยอดค้าง') {
+        if (!(nameMatch && getOutstandingByCompany(c.id) > 0)) return false;
+      } else if (filterPaymentType === 'ยอดรับ') {
+        if (!(nameMatch && (receivedByCompany[c.id] || 0) > 0)) return false;
+      } else {
+        const checklist = dataByCompany[c.id]?.checklists || {};
+        const matchPT = Object.values(checklist).some(item =>
+          item.payment_type?.trim() === filterPaymentType && parseFloat(item.amount || 0) > 0
+        );
+        if (!(nameMatch && matchPT)) return false;
+      }
+    }
+
+    const hdr = dataByCompany[c.id]?.header || {};
+    if (listFilter === 'HAS_IV' && !hdr.invoice_ref) return false;
+    if (listFilter === 'NO_IV' && !!hdr.invoice_ref) return false;
+    if (listFilter === 'CONTRACT') {
+      const hasContract = !!contractsByCompany[c.id];
+      if (!hasContract) return false;
+    }
+
+    if (!filterItem) return nameMatch;
 
     const checklist = dataByCompany[c.id]?.checklists || {};
-    const match = Object.values(checklist).some(item =>
-      item.payment_type?.trim() === filterPaymentType && parseFloat(item.amount || 0) > 0
-    );
-    return nameMatch && match;
+    const hasThisItem = !!checklist[filterItem];
+    return nameMatch && hasThisItem;
   });
-
-  // --------------------------------------------
-  // ลบรายการรับเงิน + reload ประวัติ/สรุปให้ตรง header และเดือน
-  // --------------------------------------------
-  const handleDeletePayment = async (id) => {
-    const confirm = await MySwal.fire({
-      title: 'ยืนยันลบรายการ?',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'ลบ',
-      cancelButtonText: 'ยกเลิก'
-    });
-    if (!confirm.isConfirmed) return;
-
-    try {
-      await axios.delete(`/api/payment-receipts/${id}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      MySwal.fire('✅ ลบสำเร็จ', '', 'success');
-
-      const headerId = dataByCompany[receiveModalCompany.id]?.header?.header_id;
-      const res = await axios.get(`/api/payment-receipts/company/${receiveModalCompany.id}`, {
-        params: { header_id: headerId },
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setPaymentHistory(res.data);
-
-      const summaryRes = await axios.get('/api/payment-receipts/summary', {
-        params: { year: headerData.year, month: headerData.month },
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setPaymentsReceived(summaryRes.data);
-    } catch (err) {
-      console.error(err);
-      MySwal.fire('❌ เกิดข้อผิดพลาด', '', 'error');
-    }
-  };
 
   // --------------------------------------------
   // KPI: ผลรวมแยกตามประเภทการจ่าย
   // --------------------------------------------
+  // แทน getTotalByPaymentType สำหรับเคส 'ยอดรับ'
   const getTotalByPaymentType = (type) => {
     if (type === 'ยอดรับ') {
-      return Object.values(paymentsReceived).reduce((sum, amount) => sum + parseFloat(amount || 0), 0);
+      // รวมยอดที่ "รับแล้ว" ของ IV เดือนนี้ (ทุกใบเสร็จ ไม่จำกัดวัน)
+      return Object.values(receivedByCompany)
+        .reduce((sum, v) => sum + Number(v || 0), 0);
     }
     if (type === 'ยอดค้าง') {
-      let sum = 0;
-      Object.entries(dataByCompany).forEach(([companyId, company]) => {
-        const checklists = company.checklists || {};
-        let companyDue = 0;
-        Object.values(checklists).forEach(item => {
-          const amt = parseFloat(item.amount || 0);
-          if (item.payment_type === 'ฝากจ่าย' && !isNaN(amt)) companyDue += amt;
-        });
-        const received = paymentsReceived[companyId] || 0;
-        sum += (companyDue - received);
-      });
-      return sum;
+      // ไม่ใช้แล้วในที่นี้ (มีฟังก์ชันด้านล่าง) — คงไว้เผื่อเรียกที่อื่น
+      return Object.values(outstandingByCompany)
+        .reduce((sum, v) => sum + Number(v || 0), 0);
     }
+    // เคสอื่นคงเดิม
     let sum = 0;
     Object.values(dataByCompany).forEach(company => {
       const checklists = company.checklists || {};
@@ -696,8 +1142,9 @@ export default function TaxMonthlyCards() {
     return sum;
   };
 
+
   // --------------------------------------------
-  // รวมยอดภาษีของบริษัท (เฉพาะหัวข้อที่มีอยู่จริง)
+  // รวมยอดภาษีของบริษัท
   // --------------------------------------------
   const formatTotalAmount = (companyId) => {
     const list = dataByCompany[companyId]?.checklists || {};
@@ -708,12 +1155,125 @@ export default function TaxMonthlyCards() {
     return total.toLocaleString();
   };
 
+
+  // --------------------------------------------
+  // สร้างรายการ COA ให้เลือก (G1/G2) — helpers
+  // --------------------------------------------
+  const visibleContractItems = useMemo(() => {
+    const q = contractSearch.trim().toLowerCase();
+    const allowed = new Set(['G1', 'G2']);
+    const base = (contractItems || []).filter(it => allowed.has(String(it.sub_account_id || '').toUpperCase()));
+    const filtered = q
+      ? base.filter(it =>
+        String(it.name || '').toLowerCase().includes(q) ||
+        String(it.code || '').toLowerCase().includes(q))
+      : base;
+    const order = { G1: 0, G2: 1 };
+    return filtered.sort((a, b) =>
+      (order[String(a.sub_account_id).toUpperCase()] ?? 99) - (order[String(b.sub_account_id).toUpperCase()] ?? 99) ||
+      String(a.name || '').localeCompare(String(b.name || '')) ||
+      String(a.code || '').localeCompare(String(b.code || ''))
+    );
+  }, [contractItems, contractSearch]);
+
+  const toSafeUrl = (s) => {
+    let u = String(s || '').trim();
+    if (!u) return '';
+    if (/^https?:\/\//i.test(u)) return u;
+    if (/^www\./i.test(u)) return 'https://' + u;
+    try { return new URL(u).href; } catch { return ''; }
+  };
+
+  const openContractModal = async (company) => {
+    setContractModalCompany(company);
+    setContractBusy(true);
+    try {
+      const [g1, g2, existing] = await Promise.all([
+        axios.get('/api/chart-of-accounts-sub', { params: { sub: 'G1' }, headers: { Authorization: `Bearer ${token}` } }),
+        axios.get('/api/chart-of-accounts-sub', { params: { sub: 'G2' }, headers: { Authorization: `Bearer ${token}` } }),
+        axios.get(`/api/company-contracts/${company.id}`, { headers: { Authorization: `Bearer ${token}` } })
+      ]);
+
+      const merged = [...normalizeCoa(g1.data), ...normalizeCoa(g2.data)];
+      const items = [];
+      const seen = new Set();
+      for (const it of merged) if (!seen.has(it.code)) { seen.add(it.code); items.push(it); }
+      items.sort((a, b) =>
+        a.sub_account_id.localeCompare(b.sub_account_id) ||
+        String(a.name || '').localeCompare(String(b.name || ''))
+      );
+      setContractItems(items);
+
+      const sel = (existing.data?.items || []).map(it => it.product_code);
+      setContractSelected(sel);
+
+      const amt = {};
+      (existing.data?.items || []).forEach(it => { amt[it.product_code] = Number(it.amount || 0); });
+      setContractAmount(amt);
+
+      const headerUrl =
+        existing.data?.source_url ||
+        (existing.data?.items || []).find(x => x.url)?.url ||
+        '';
+      setContractSourceUrl(headerUrl);
+
+    } catch (e) {
+      console.error('load contract modal error:', e);
+      MySwal.fire('โหลดข้อมูลสัญญาจ้างไม่สำเร็จ', '', 'error');
+    } finally {
+      setContractBusy(false);
+    }
+  };
+
+  const closeContractModal = () => {
+    setContractModalCompany(null);
+    setContractItems([]);
+    setContractSelected([]);
+    setContractAmount({});
+  };
+
+  const toggleContractCode = (code, checked) => {
+    setContractSelected(prev => {
+      const set = new Set(prev);
+      if (checked) set.add(code); else set.delete(code);
+      return [...set];
+    });
+    if (checked && contractAmount[code] == null) {
+      setContractAmount(prev => ({ ...prev, [code]: 0 }));
+    }
+  };
+
+  const saveContracts = async () => {
+    if (!contractModalCompany) return;
+    const items = contractSelected.map(code => ({
+      product_code: code,
+      amount: Number(contractAmount[code] || 0)
+    }));
+
+    try {
+      setContractBusy(true);
+      await axios.put(
+        `/api/company-contracts/${contractModalCompany.id}`,
+        { source_url: String(contractSourceUrl || '').trim(), items },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      MySwal.fire('✅ บันทึกสัญญาจ้างสำเร็จ', '', 'success');
+      closeContractModal();
+    } catch (e) {
+      console.error(e);
+      MySwal.fire('❌ บันทึกไม่สำเร็จ', e?.response?.data?.error || '', 'error');
+    } finally {
+      setContractBusy(false);
+    }
+  };
+
+
+
   // ============================
   // ========= Render ===========
   // ============================
   return (
     <Container className="mt-4">
-
       {/* ปุ่มล้างฟิลเตอร์หัวข้อเดิม (single filter) */}
       {filterItem && (
         <div className="mb-3 text-end">
@@ -743,8 +1303,16 @@ export default function TaxMonthlyCards() {
           { title: 'ลูกค้าจ่าย', key: 'ลูกค้าจ่าย', color: 'success', icon: 'wallet2', amount: () => getTotalByPaymentType('ลูกค้าจ่าย') },
           { title: 'จ่ายแทน', key: 'จ่ายแทน', color: 'primary', icon: 'person-check', amount: () => getTotalByPaymentType('จ่ายแทน') },
           { title: 'ฝากจ่าย (ต้องเรียกเก็บ)', key: 'ฝากจ่าย', color: 'warning', icon: 'arrow-repeat', amount: () => getTotalByPaymentType('ฝากจ่าย') },
-          { title: 'ยอดรับชำระแล้ว', key: 'ยอดรับ', color: '#bfff00', icon: 'arrow-repeat', amount: () => getTotalByPaymentType('ยอดรับ') },
-          { title: 'ยอดค้างชำระ', key: 'ยอดค้าง', color: 'danger', icon: 'exclamation-circle', amount: () => getTotalOutstanding() }
+          {
+            title: 'ยอดรับชำระแล้ว', key: 'ยอดรับ', color: '#bfff00', icon: 'arrow-repeat',
+            amount: () => getTotalByPaymentType('ยอดรับ')
+          },
+
+          {
+            title: 'ยอดค้างชำระ', key: 'ยอดค้าง', color: 'danger', icon: 'exclamation-circle',
+            amount: () => getTotalOutstanding()
+          }
+
         ].map(({ title, key, color, icon, amount }) => {
           const isHex = typeof color === 'string' && color.startsWith('#');
           const isActive = filterPaymentType === key;
@@ -772,41 +1340,80 @@ export default function TaxMonthlyCards() {
         })}
       </Row>
 
-      {/* ปุ่ม "เลือกหัวข้อที่แสดง" สำหรับการ์ดบริษัท (checkbox popup) */}
+      {/* ปุ่ม "เลือกหัวข้อที่แสดง" + ตัวกรองการ์ด */}
       <Row className="mb-3">
-        <Col xs={12} className="d-flex flex-wrap gap-2 align-items-center">
-          <Button variant="outline-primary" size="sm" className="rounded-pill" onClick={openBoardChecklistPicker}>
-            <i className="bi bi-ui-checks-grid me-1" /> เลือกหัวข้อที่แสดง
-          </Button>
-          {boardSelectedItems.length > 0 && (
-            <div className="d-flex flex-wrap gap-1">
-              {boardSelectedItems.map(item => (
-                <span key={item} className="badge text-bg-primary">{item}</span>
-              ))}
+        <Row className="mb-3">
+          <Col xs={12} className="d-flex flex-wrap gap-2 align-items-center">
+            <Button variant="outline-primary" size="sm" className="rounded-pill" onClick={openBoardChecklistPicker}>
+              <i className="bi bi-ui-checks-grid me-1" /> เลือกหัวข้อที่แสดง
+            </Button>
+
+            {boardSelectedItems.length > 0 && (
+              <div className="d-flex flex-wrap gap-1">
+                {boardSelectedItems.map(code => (
+                  <span key={code} className="badge text-bg-primary">{itemMap[code] || code}</span>
+                ))}
+              </div>
+            )}
+
+            <span className="ms-auto small text-muted me-2">
+              {boardSelectedItems.length > 0 ? `แสดงเฉพาะ ${boardSelectedItems.length} หัวข้อที่เลือก` : 'แสดงทุกหัวข้อ (ที่บริษัทนั้นมีอยู่จริง)'}
+            </span>
+
+            <div className="btn-group" role="group" aria-label="ตัวกรองรายการการ์ด">
+              <OverlayTrigger placement="top" overlay={<Tooltip>แสดงเฉพาะบริษัทที่ “มีสัญญาจ้าง” ผูกไว้</Tooltip>}>
+                <Button
+                  size="sm"
+                  variant={listFilter === 'CONTRACT' ? 'primary' : 'outline-primary'}
+                  onClick={() => setListFilter(listFilter === 'CONTRACT' ? 'ALL' : 'CONTRACT')}
+                  className="rounded-pill"
+                >
+                  <i className="bi bi-file-earmark-text me-1" /> มีสัญญาจ้าง
+                </Button>
+              </OverlayTrigger>
+
+              <OverlayTrigger placement="top" overlay={<Tooltip>แสดงเฉพาะบริษัทที่ “มีใบแจ้งหนี้ (IV)” ในเดือนนี้</Tooltip>}>
+                <Button
+                  size="sm"
+                  variant={listFilter === 'HAS_IV' ? 'success' : 'outline-success'}
+                  onClick={() => setListFilter(listFilter === 'HAS_IV' ? 'ALL' : 'HAS_IV')}
+                  className="rounded-pill"
+                >
+                  <i className="bi bi-receipt me-1" /> มี IV
+                </Button>
+              </OverlayTrigger>
+
+              <OverlayTrigger placement="top" overlay={<Tooltip>แสดงเฉพาะบริษัทที่ “ยังไม่มีใบแจ้งหนี้ (IV)”</Tooltip>}>
+                <Button
+                  size="sm"
+                  variant={listFilter === 'NO_IV' ? 'warning' : 'outline-warning'}
+                  onClick={() => setListFilter(listFilter === 'NO_IV' ? 'ALL' : 'NO_IV')}
+                  className="rounded-pill"
+                >
+                  <i className="bi bi-receipt-cutoff me-1" /> ไม่มี IV
+                </Button>
+              </OverlayTrigger>
             </div>
-          )}
-          <span className="ms-auto small text-muted">
-            {boardSelectedItems.length > 0 ? `แสดงเฉพาะ ${boardSelectedItems.length} หัวข้อที่เลือก` : 'แสดงทุกหัวข้อ (ที่บริษัทนั้นมีอยู่จริง)'}
-          </span>
-        </Col>
+          </Col>
+        </Row>
       </Row>
 
-      {/* สรุปยอดรายหัวข้อ (cards ย่อย) */}
+      {/* สรุปยอดรายหัวข้อ */}
       <Row xs={2} md={5} className="g-3 mb-4">
-        {checklistItems.map(item => (
-          <Col key={item}>
+        {accountItems.map(({ code, name }) => (
+          <Col key={code}>
             <Card
-              className={`text-center shadow-sm rounded-3 ${item === filterItem ? 'border border-primary border-2 bg-white' : 'bg-light'}`}
-              onClick={() => setFilterItem(item === filterItem ? null : item)}
+              className={`text-center shadow-sm rounded-3 ${code === filterItem ? 'border border-primary border-2 bg-white' : 'bg-light'}`}
+              onClick={() => setFilterItem(code === filterItem ? null : code)}
               style={{ cursor: 'pointer' }}
-              aria-pressed={item === filterItem}
-              aria-label={`กรองบริษัทที่มีหัวข้อ ${item}`}
+              aria-pressed={code === filterItem}
+              aria-label={`กรองบริษัทที่มีหัวข้อ ${name}`}
             >
               <Card.Body>
                 <Card.Title className="small text-primary">
-                  <i className="bi bi-calculator me-1" />{item}
+                  <i className="bi bi-calculator me-1" />{name}
                 </Card.Title>
-                <div className="fw-bold">{(totalsByItem[item] || 0).toLocaleString()} บาท</div>
+                <div className="fw-bold">{(totalsByItem[code] || 0).toLocaleString()} บาท</div>
               </Card.Body>
             </Card>
           </Col>
@@ -853,7 +1460,7 @@ export default function TaxMonthlyCards() {
       <div className="d-flex justify-content-between align-items-center mb-3">
         <h4 className="fw-bold text-primary mb-0">
           <i className="bi bi-journal-check me-2" />รายการภาษีรายเดือน
-          <Button variant="outline-secondary" onClick={fetchAll} className="ms-2" title="Reload">
+          <Button variant="outline-secondary" onClick={() => fetchAll()} className="ms-2" title="Reload">
             🔄
           </Button>
         </h4>
@@ -895,36 +1502,146 @@ export default function TaxMonthlyCards() {
           })
           .map(company => {
             const list = dataByCompany[company.id]?.checklists || {};
-            const existingItems = Object.keys(list); // ✅ หัวข้อที่ "มีอยู่จริง" ของบริษัทนี้
-            // ถ้าเลือกหัวข้อบนกระดานไว้ → แสดงเฉพาะที่ตัดกับ existingItems
+            const existingCodes = Object.keys(list);
             const itemsToShow = boardSelectedItems.length
-              ? existingItems.filter(i => boardSelectedItems.includes(i))
-              : existingItems;
+              ? existingCodes.filter(i => boardSelectedItems.includes(i))
+              : existingCodes;
 
-            const isFullyPaid = getTotalDueByCompany(company.id) > 0 &&
-              (getTotalDueByCompany(company.id) - (paymentsReceived[company.id] || 0)) <= 0;
+            const hdr = dataByCompany[company.id]?.header || {};
+            const hasInvoice = !!hdr.invoice_ref;
+            // เดิม: isFullyPaid = getTotalDueByCompany(company.id) > 0 && (getTotalDueByCompany(company.id) - (paymentsReceived[company.id] || 0)) <= 0;
+            // ใหม่: อิง outstandingByCompany โดยตรง (ตาม invoice)
+            const isFullyPaid = (Number(outstandingByCompany[company.id] || 0) <= 0) && (dataByCompany[company.id]?.header?.invoice_ref);
+
+
+            const cardGreen = hasInvoice || isFullyPaid;
 
             return (
               <Col key={company.id}>
                 <OverlayTrigger placement="top" overlay={<Tooltip>คลิกการ์ดเพื่อเลือก/แก้ไขหัวข้อในโมดอล</Tooltip>}>
                   <Card
-                    className={`position-relative shadow-sm rounded-4 border-0 mb-3 ${isFullyPaid ? 'bg-success bg-opacity-10' : 'bg-light'}`}
+                    className={`position-relative shadow-sm rounded-4 border-0 mb-3 ${cardGreen ? 'bg-success bg-opacity-10' : 'bg-light'}`}
                     onClick={() => openModal(company)}
                     style={{ cursor: 'pointer', transition: 'transform 0.2s ease', animation: isFullyPaid ? 'pulse 1.5s ease-in-out infinite' : 'none' }}
                   >
-                    {/* Ribbon: ชำระครบแล้ว */}
-                    {isFullyPaid && (
+                    {/* Badge แสดงเลข IV */}
+                    {/* Badge มุมขวาบน: กล่องรวม (วางเป็นคอลัมน์) */}
+                    {hasInvoice && (
                       <div
                         style={{
-                          position: 'absolute', top: '0.5rem', right: '0.5rem',
-                          backgroundColor: '#28a745', color: '#fff',
-                          padding: '0.25rem 0.75rem', fontSize: '0.75rem',
-                          borderRadius: '1rem', boxShadow: '0 0 4px rgba(0,0,0,0.2)', zIndex: 10
+                          position: 'absolute',
+                          top: '0.5rem',
+                          right: '0.5rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'flex-end',
+                          gap: '6px',
+                          zIndex: 10,
                         }}
                       >
-                        <i className="bi bi-check-circle me-1 spin" /> ชำระครบแล้ว
+                        {/* div #1: ป้าย IV (คลิกได้ แยก handler ได้) */}
+                        <div
+                          style={{
+                            backgroundColor: '#198754',
+                            color: '#fff',
+                            padding: '0.25rem 0.6rem',
+                            fontSize: '0.75rem',
+                            borderRadius: '1rem',
+                            boxShadow: '0 0 4px rgba(0,0,0,0.2)',
+                            cursor: 'pointer',
+                            userSelect: 'none',
+                          }}
+                          title={`เลขที่ใบแจ้งหนี้: ${hdr.invoice_ref}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openInvoicePrintByRef(hdr.invoice_ref);
+                            // TODO: ใส่ลิงก์หรือ navigate ไปหน้า IV
+                            // เช่น navigate(`/invoices/${hdr.invoice_ref}`)
+                            // หรือ window.open(..., '_blank')
+                          }}
+                          role="button"
+                          aria-label={`เปิดใบแจ้งหนี้ ${hdr.invoice_ref}`}
+                        >
+                          <i className="bi bi-receipt me-1" />
+                          IV: {hdr.invoice_ref}
+                          {(() => {
+                            const byName =
+                              hdr?.updated_by_name?.trim() ||
+                              hdr?.created_by_name?.trim() ||
+                              hdr?.header_by_name?.trim() ||
+                              '';
+                            if (!byName) return null;
+                            return (
+                              <div className="mt-1" style={{ opacity: 0.9 }}>
+                                by {byName}
+                              </div>
+                            );
+                          })()}
+                        </div>
+
+                        {/* div #2: แถบชิป RE/RI/TAX (แต่ละชิปคลิกได้แยกกัน) */}
+                        {(() => {
+                          const rec = receiptsByCompany[company.id] || {};
+                          const types = ['RI', 'RE', 'TAX'];
+                          const chips = types
+                            .map((t) => {
+                              const r = rec[t];
+                              if (!r) return null;
+                              const tooltip = `${t}: ${r.ref || '-'}${r.by ? ' — by ' + r.by : ''
+                                }${r.date ? ' (' + r.date + ')' : ''}${r.amount ? ' • ' + Number(r.amount).toLocaleString() + ' บาท' : ''
+                                }`;
+                              return (
+                                <div
+                                  key={t}
+                                  style={{
+                                    background: '#0d6efd',
+                                    color: '#fff',
+                                    borderRadius: '999px',
+                                    padding: '2px 8px',
+                                    display: 'inline-block',
+                                    marginLeft: '6px',
+                                    boxShadow: '0 0 3px rgba(0,0,0,0.15)',
+                                    cursor: 'pointer',
+                                    userSelect: 'none',
+                                    fontSize: '0.72rem',
+                                  }}
+                                  title={tooltip}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openReceiptPrint(r);
+
+                                    // TODO: ใส่ลิงก์หรือ navigate ไปหน้า RE/RI/TAX ตาม r.ref
+                                    // เช่น navigate(`/receipts/${encodeURIComponent(r.ref)}`)
+                                    // หรือ window.open(..., '_blank')
+                                  }}
+                                  role="button"
+                                  aria-label={`เปิดเอกสาร ${t} ${r.ref || ''}`}
+                                >
+                                  {t}: {r.ref || '-'}
+                                  {/* {r.by ? ` · by ${r.by}` : ''} */}
+                                </div>
+                              );
+                            })
+                            .filter(Boolean);
+
+                          if (!chips.length) return null;
+
+                          return (
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                flexWrap: 'wrap',
+                                justifyContent: 'flex-end',
+                              }}
+                            >
+                              {chips}
+                            </div>
+                          );
+                        })()}
                       </div>
                     )}
+
 
                     <Card.Body>
                       <Card.Title className="fw-bold fs-5 text-dark mb-3">
@@ -937,26 +1654,24 @@ export default function TaxMonthlyCards() {
                         คลิกการ์ดเพื่อเลือก/แก้ไขหัวข้อและข้อมูลภาษี
                       </div>
 
-                      {/* ✅ แสดงเฉพาะรายการที่ "มีอยู่จริง" และอยู่ในตัวกรองกระดาน (ถ้ามี) 
-                          ❗ ถ้าไม่มีรายการที่เลือกไว้เลย → ไม่ render grid นี้ */}
                       {itemsToShow.length > 0 && (
                         <Row className="g-2 mb-3">
-                          {itemsToShow.map(item => {
-                            const data = list[item];
+                          {itemsToShow.map(code => {
+                            const data = list[code];
                             const complete = data && isChecklistComplete(data);
                             const color = complete ? 'bg-success text-white' : 'bg-warning text-dark';
 
                             return (
-                              <Col key={item} xs={6} md={4} lg={3}>
+                              <Col key={code} xs={6} md={4} lg={3}>
                                 <div
                                   className={`p-2 rounded text-center small fw-semibold ${color}`}
                                   style={{ minHeight: '100px', height: '100%', cursor: 'pointer', transition: 'all 0.2s ease-in-out' }}
-                                  onClick={(e) => { e.stopPropagation(); handleChecklistClick(company.id, item); }} // ลบรายการ
+                                  onClick={(e) => { e.stopPropagation(); handleChecklistClick(company.id, code); }}
                                   title="กดเพื่อลบรายการออก"
                                 >
                                   <div className="mb-2">
                                     <i className="bi bi-card-checklist me-1" />
-                                    {item}
+                                    {itemMap[code] || code}
                                   </div>
                                   <div><i className="bi bi-person me-1" />{data?.prepared_by || '-'}</div>
                                   <div><i className="bi bi-cash-coin me-1" />{parseFloat(data?.amount || 0).toLocaleString()} บาท</div>
@@ -967,7 +1682,6 @@ export default function TaxMonthlyCards() {
                         </Row>
                       )}
 
-                      {/* Summary ต่อบริษัท */}
                       <Row className="text-center g-2 mb-2">
                         <Col md={4}>
                           <Alert variant="info" className="py-2 mb-0 shadow-sm">
@@ -984,52 +1698,101 @@ export default function TaxMonthlyCards() {
                         <Col md={4}>
                           <Alert variant="danger" className="py-2 mb-0 shadow-sm">
                             <i className="bi bi-exclamation-circle-fill me-1" />
-                            <strong>ยอดค้าง:</strong> {(getTotalDueByCompany(company.id) - (paymentsReceived[company.id] || 0)).toLocaleString()} บาท
+                            <strong>ยอดค้าง:</strong>{' '}
+                            {Number(outstandingByCompany[company.id] ?? 0).toLocaleString()} บาท
                           </Alert>
                         </Col>
                       </Row>
 
-                      {/* ปุ่มรับชำระ */}
-                      <Button
-                        variant="outline-success"
-                        size="sm"
-                        className="position-absolute end-0 bottom-0 m-2"
-                        onClick={e => { e.stopPropagation(); setReceiveModalCompany(company); setReceiveAmount(''); setReceiveFiles([]); }}
-                      >
-                        <i className="bi bi-cash-coin me-1" /> รับชำระเงิน
-                      </Button>
+                      <div className="position-absolute end-0 bottom-0 m-2 d-flex gap-2">
+                        {/* สัญญาจ้าง */}
+                        <Button
+                          variant="outline-dark"
+                          size="sm"
+                          onClick={(e) => { e.stopPropagation(); openContractModal(company); }}
+                        >
+                          <i className="bi bi-file-earmark-text me-1" /> สัญญาจ้าง
+                        </Button>
+
+                        {/* ปุ่มสร้าง Invoice */}
+                        <OverlayTrigger
+                          placement="top"
+                          overlay={
+                            <Tooltip>
+                              {(() => {
+                                const hasSME = !!(dataByCompany[company.id]?.header?.sme_company_id);
+                                if (!hasSME) return 'โปรดเชื่อมบริษัท SME ผู้ออกบิลก่อน';
+                                if (dataByCompany[company.id]?.header?.invoice_ref) return `สร้างแล้ว (IV: ${dataByCompany[company.id]?.header?.invoice_ref})`;
+                                const hasDeposit = Object.values(list).some(it => it.payment_type === 'ฝากจ่าย' && parseFloat(it.amount || 0) > 0);
+                                if (!hasDeposit) return 'ไม่มีรายการ “ฝากจ่าย” ที่มีจำนวนเงิน';
+                                return 'สร้างใบแจ้งหนี้จากรายการฝากจ่ายของเดือนนี้';
+                              })()}
+                            </Tooltip>
+                          }
+                        >
+                          <span>
+                            <Button
+                              variant="outline-primary"
+                              size="sm"
+                              disabled={!(!!dataByCompany[company.id]?.header?.sme_company_id) || !!dataByCompany[company.id]?.header?.invoice_ref}
+                              onClick={(e) => { e.stopPropagation(); handleCreateInvoice(company); }}
+                            >
+                              <i className="bi bi-receipt-cutoff me-1" /> {dataByCompany[company.id]?.header?.invoice_ref ? 'สร้างแล้ว' : 'สร้าง Invoice'}
+                            </Button>
+                          </span>
+                        </OverlayTrigger>
+
+                        {/* ✅ ปุ่ม “รับชำระเงิน” → เปิด ReceiptForm */}
+                        <Button
+                          variant="outline-success"
+                          size="sm"
+                          onClick={(e) => { e.stopPropagation(); openReceiptForm(company); }}
+                        >
+                          <i className="bi bi-cash-coin me-1" /> รับชำระเงิน
+                        </Button>
+                      </div>
                     </Card.Body>
                   </Card>
                 </OverlayTrigger>
               </Col>
             );
           })}
-      </Row>
+      </Row >
 
       {/* Modal กรอก/แก้ไข Checklist ต่อบริษัท */}
-      <Modal show={showModal} onHide={() => setShowModal(false)} size="lg">
+      < Modal show={showModal} onHide={() => setShowModal(false)} size="lg" >
         <Modal.Header closeButton className="bg-primary text-white">
           <Modal.Title className="w-100">
             🧾 ข้อมูล {activeCompany?.name}
             <div className="mt-2">
               <Row className="g-2 align-items-end">
-                {/* เดือน/ปีที่ใช้บันทึก (type=month) */}
-                <Col md={6}>
+                <Col md={4}>
                   <Form.Group>
-                    <Form.Label className="text-white fw-bold">เดือน</Form.Label>
-                    <Form.Control
-                      type="month"
-                      className="form-control"
-                      value={`${headerData.year}-${String(headerData.month).padStart(2, '0')}`}
-                      onChange={e => {
-                        const [year, month] = e.target.value.split('-');
-                        setHeaderData(prev => ({ ...prev, year: parseInt(year), month: parseInt(month) }));
-                      }}
+                    <Form.Label className="text-white fw-bold">เชื่อมบริษัท (SME - ผู้ออกบิล IV)</Form.Label>
+                    <CreatableSelect
+                      isClearable
+                      isLoading={smeBusy}
+                      options={smeOptions}
+                      value={smeSelected}
+                      onMenuOpen={() => fetchSmeCompanies()}
+                      onInputChange={(input) => { fetchSmeCompanies(input); return input; }}
+                      getOptionValue={(opt) => String(opt?.value ?? '')}
+                      getOptionLabel={(opt) => String(opt?.label ?? '')}
+                      onChange={(opt) => setSmeSelected(opt)}
+                      placeholder="ค้นหา/เลือกบริษัท SME..."
+                      menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
+                      menuPosition="fixed"
+                      styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
                     />
                   </Form.Group>
                 </Col>
 
-                {/* ผู้วางบิล */}
+                <Col md={2} className="text-md-end">
+                  <Button variant="light" className="w-100" onClick={handleSaveSmeLink}>
+                    <i className="bi bi-link-45deg me-1" /> เชื่อมบริษัท
+                  </Button>
+                </Col>
+
                 <Col md={4}>
                   <Form.Group>
                     <Form.Label className="text-white fw-bold">Invoice By</Form.Label>
@@ -1041,7 +1804,6 @@ export default function TaxMonthlyCards() {
                   </Form.Group>
                 </Col>
 
-                {/* ปุ่มเลือก/สร้าง checklist (เปิด popup checkbox) */}
                 <Col md={2} className="text-md-end">
                   <Button variant="light" className="w-100" onClick={openChecklistPicker}>
                     <i className="bi bi-plus-square me-1" />
@@ -1055,7 +1817,6 @@ export default function TaxMonthlyCards() {
 
         <Modal.Body className="bg-light px-4 pt-3" style={{ maxHeight: '70vh', overflowY: 'hidden' }}>
           <Row>
-            {/* Sidebar Bookmark: แสดงเฉพาะรายการที่เลือก */}
             <Col md={3} className="border-end pe-2" style={{ overflowY: 'auto', maxHeight: '65vh' }}>
               <div className="fw-bold mb-2">
                 <i className="bi bi-bookmarks me-1" /> รายการที่เลือก
@@ -1067,23 +1828,22 @@ export default function TaxMonthlyCards() {
                 </Alert>
               )}
 
-              {modalSelectedItems.map(item => (
+              {modalSelectedItems.map(code => (
                 <Button
-                  key={item}
+                  key={code}
                   variant="outline-primary"
                   size="sm"
                   className="w-100 mb-2 text-start"
                   onClick={() => {
-                    const el = document.getElementById(`checklist-${item}`);
+                    const el = document.getElementById(`checklist-${code}`);
                     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}
                 >
-                  <i className="bi bi-dot me-1" />{item}
+                  <i className="bi bi-dot me-1" />{itemMap[code] || code}
                 </Button>
               ))}
             </Col>
 
-            {/* Checklist Content: แสดงเฉพาะรายการที่เลือก */}
             <Col md={9} style={{ overflowY: 'auto', maxHeight: '65vh' }}>
               {modalSelectedItems.length === 0 && (
                 <div className="d-flex flex-column align-items-center justify-content-center text-muted" style={{ minHeight: 240 }}>
@@ -1095,15 +1855,15 @@ export default function TaxMonthlyCards() {
                 </div>
               )}
 
-              {activeCompany && modalSelectedItems.map(item => {
-                const key = `${activeCompany.id}_${item}`;
+              {activeCompany && modalSelectedItems.map(code => {
+                const key = `${activeCompany.id}_${code}`;
                 const data = editingForm[key];
                 if (!data) return null;
 
                 return (
-                  <div key={item} id={`checklist-${item}`} className="border rounded-3 p-3 mb-4 bg-white shadow-sm">
+                  <div key={code} id={`checklist-${code}`} className="border rounded-3 p-3 mb-4 bg-white shadow-sm">
                     <h5 className="fw-bold text-primary border-bottom pb-2 mb-3">
-                      <i className="bi bi-card-checklist me-1" />{item}
+                      <i className="bi bi-card-checklist me-1" />{itemMap[code] || code}
                     </h5>
 
                     <Row className="g-3">
@@ -1112,9 +1872,11 @@ export default function TaxMonthlyCards() {
                         <CreatableSelect
                           options={preparedByOptions}
                           value={data.prepared_by ? (preparedByOptions.find(o => o.value === data.prepared_by) || { value: data.prepared_by, label: data.prepared_by }) : null}
-                          onChange={selected => handleEditInputChange(activeCompany.id, item, 'prepared_by', selected ? selected.value : '')}
+                          onChange={selected => handleEditInputChange(activeCompany.id, code, 'prepared_by', selected ? selected.value : '')}
                           placeholder="เลือกหรือพิมพ์ชื่อ"
                           isClearable
+                          getOptionValue={(opt) => String(opt?.value ?? '')}
+                          getOptionLabel={(opt) => String(opt?.label ?? '')}
                           menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
                           menuPosition="fixed"
                           styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
@@ -1126,9 +1888,11 @@ export default function TaxMonthlyCards() {
                         <CreatableSelect
                           options={preparedByOptions}
                           value={data.reviewed_by ? (preparedByOptions.find(o => o.value === data.reviewed_by) || { value: data.reviewed_by, label: data.reviewed_by }) : null}
-                          onChange={selected => handleEditInputChange(activeCompany.id, item, 'reviewed_by', selected ? selected.value : '')}
+                          onChange={selected => handleEditInputChange(activeCompany.id, code, 'reviewed_by', selected ? selected.value : '')}
                           placeholder="เลือกหรือพิมพ์ชื่อ"
                           isClearable
+                          getOptionValue={(opt) => String(opt?.value ?? '')}
+                          getOptionLabel={(opt) => String(opt?.label ?? '')}
                           menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
                           menuPosition="fixed"
                           styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
@@ -1140,7 +1904,7 @@ export default function TaxMonthlyCards() {
                         <Form.Control
                           type="date"
                           value={data.prepared_date}
-                          onChange={e => handleEditInputChange(activeCompany.id, item, 'prepared_date', e.target.value)}
+                          onChange={e => handleEditInputChange(activeCompany.id, code, 'prepared_date', e.target.value)}
                         />
                       </Col>
 
@@ -1149,7 +1913,7 @@ export default function TaxMonthlyCards() {
                         <Form.Control
                           type="date"
                           value={data.reviewed_date}
-                          onChange={e => handleEditInputChange(activeCompany.id, item, 'reviewed_date', e.target.value)}
+                          onChange={e => handleEditInputChange(activeCompany.id, code, 'reviewed_date', e.target.value)}
                         />
                       </Col>
 
@@ -1160,7 +1924,7 @@ export default function TaxMonthlyCards() {
                           step="0.01"
                           min="0"
                           value={data.amount}
-                          onChange={e => handleEditInputChange(activeCompany.id, item, 'amount', e.target.value)}
+                          onChange={e => handleEditInputChange(activeCompany.id, code, 'amount', e.target.value)}
                         />
                       </Col>
 
@@ -1173,7 +1937,7 @@ export default function TaxMonthlyCards() {
                               type="button"
                               className={`btn btn-outline-primary ${data.payment_type === type ? 'active' : ''} ${!data.payment_type && triedSubmit ? 'border-danger' : ''}`}
                               value={type}
-                              onClick={() => handleEditInputChange(activeCompany.id, item, 'payment_type', type)}
+                              onClick={() => handleEditInputChange(activeCompany.id, code, 'payment_type', type)}
                             />
                           ))}
                         </div>
@@ -1194,111 +1958,190 @@ export default function TaxMonthlyCards() {
             <i className="bi bi-save me-1" />บันทึกทั้งหมด
           </Button>
         </Modal.Footer>
-      </Modal>
+      </Modal >
 
-      {/* Modal รับชำระเงิน + พรีวิวไฟล์แนบ */}
-      <Modal show={!!receiveModalCompany} onHide={() => setReceiveModalCompany(null)} centered>
+      {/* ✅ Modal ใบเสร็จ (แทนที่ modal รับชำระเงินเดิมทั้งหมด) */}
+      <Modal show={showReceiptModal} onHide={() => setShowReceiptModal(false)} size="xl" centered>
         <Modal.Header closeButton>
-          <Modal.Title>📥 รับชำระเงินจาก: {receiveModalCompany?.name}</Modal.Title>
+          <Modal.Title>🧾 บันทึกใบเสร็จ — {receiptCompany?.name || '-'}</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          {receiveModalCompany && (
-            <Alert variant="warning" className="small">
-              ยอดที่ต้องชำระทั้งหมด: <strong>{totalDue.toLocaleString()}</strong> บาท<br />
-              ค้างชำระปัจจุบัน: <strong>{(totalDue - alreadyReceived).toLocaleString()}</strong> บาท
-            </Alert>
-          )}
+          <ReceiptForm
+            invoiceId={receiptInvoiceId}                           // map แล้วจะ preselect
+            companyId={receiptCompany?.id || null}                 // ให้เลือก invoice ได้เมื่อไม่มี invoiceId
+            teamId={localStorage.getItem('team_id') || undefined}  // ถ้าจำเป็น
+            onSuccess={() => {
+              fetchAll();  // refresh KPI / badge IV / outstanding
+              setShowReceiptModal(false);
+            }}
+            onClose={() => setShowReceiptModal(false)}
+          />
+        </Modal.Body>
+      </Modal>
 
-          <Form.Group className="mb-3">
-            <Form.Label>จำนวนเงินที่ได้รับ (บาท)</Form.Label>
-            <Form.Control type="number" min="0" value={receiveAmount} onChange={(e) => setReceiveAmount(e.target.value)} />
-          </Form.Group>
+      {/* Modal สัญญาจ้าง */}
+      <Modal show={!!contractModalCompany} onHide={closeContractModal} size="lg" centered>
+        <Modal.Header closeButton>
+          <Modal.Title>
+            สัญญาจ้าง — {contractModalCompany?.name}
+          </Modal.Title>
+        </Modal.Header>
 
-          <Form.Group className="mb-3">
-            <Form.Label>วันที่รับเงิน</Form.Label>
-            <Form.Control type="date" value={receiveDate} onChange={(e) => setReceiveDate(e.target.value)} />
-          </Form.Group>
+        <Modal.Body>
+          <div className="d-flex align-items-center justify-content-between mb-3">
+            <div className="fw-bold">
+              <i className="bi bi-file-earmark-text me-1" />
+              รายการสัญญาที่ผูกไว้ (เฉพาะที่ถูกเลือก)
+            </div>
+            <div className="small text-muted">{contractBusy ? 'กำลังโหลด...' : ''}</div>
+          </div>
 
-          <Form.Group className="mb-3">
-            <Form.Label>หมายเหตุ (ถ้ามี)</Form.Label>
-            <Form.Control as="textarea" rows={2} value={receiveNote} onChange={(e) => setReceiveNote(e.target.value)} />
-          </Form.Group>
-
-          <Form.Group>
-            <Form.Label>แนบหลักฐาน (PDF, รูปภาพ)</Form.Label>
+          {/* ลิงก์ที่มา (ลิงก์เดียวของทั้งหมด) */}
+          <div className="mb-3">
+            <Form.Label className="fw-semibold">ลิงก์ที่มาของสัญญา (ทั้งชุด)</Form.Label>
             <Form.Control
-              type="file" multiple accept=".pdf,image/*"
-              onChange={(e) => setReceiveFiles([...e.target.files])}
+              type="text"
+              placeholder="เช่น www.example.com/contract หรือ https://…"
+              value={contractSourceUrl}
+              onChange={(e) => setContractSourceUrl(e.target.value)}
             />
-            {receiveFiles.length > 0 && (
-              <div className="mt-2 d-flex flex-wrap gap-2">
-                {receiveFiles.map((file, idx) =>
-                  file.type.startsWith('image/')
-                    ? (
-                      <img
-                        key={idx}
-                        src={URL.createObjectURL(file)}
-                        onLoad={(e) => URL.revokeObjectURL(e.currentTarget.src)}
-                        alt={`แนบไฟล์ ${file.name}`}
-                        className="img-thumbnail"
-                        style={{ maxWidth: '100px' }}
-                      />
-                    )
-                    : (
-                      <div key={idx} className="text-muted small">📄 {file.name}</div>
-                    )
-                )}
+            {toSafeUrl(contractSourceUrl) && (
+              <div className="mt-1 small">
+                🔗 <a href={toSafeUrl(contractSourceUrl)} target="_blank" rel="noopener noreferrer">
+                  {toSafeUrl(contractSourceUrl)}
+                </a>
               </div>
             )}
-          </Form.Group>
+            <div className="form-text">* ระบุ 1 ลิงก์สำหรับเอกสาร/ที่มาของสัญญาชุดนี้</div>
+          </div>
+
+          {/* ปุ่มเปิดตัวเลือก G1/G2 */}
+          <div className="mb-3 d-flex gap-2">
+            <Button variant="outline-primary" size="sm" onClick={() => setShowContractPicker(true)}>
+              <i className="bi bi-plus-square me-1" /> เพิ่มสัญญา (เลือก G1/G2)
+            </Button>
+            <div className="text-muted small ms-auto">เลือกเฉพาะที่จำเป็น เพื่อลดความหนาแน่นของข้อมูล</div>
+          </div>
+
+          {/* ตารางเฉพาะรายการที่ถูกเลือกแล้ว */}
+          {contractSelected.length === 0 && (
+            <Alert variant="secondary" className="py-2">ยังไม่มีรายการที่ถูกเลือก</Alert>
+          )}
+
+          {contractSelected.length > 0 && (
+            <div className="border rounded">
+              <div className="row g-0 bg-light fw-semibold small text-muted">
+                <div className="col-12 col-md-6 p-2">หัวข้อ</div>
+                <div className="col-12 col-md-6 p-2">จำนวนเงิน/เดือน (บาท)</div>
+              </div>
+
+              {contractSelected.map(code => {
+                const meta = contractItems.find(x => x.code === code);
+                return (
+                  <div key={code} className="row g-0 align-items-center border-top">
+                    <div className="col-12 col-md-6 p-2">
+                      <div className="fw-semibold">{meta?.name || code}</div>
+                      <div className="small text-muted">[{code}] · {meta?.sub_account_id}</div>
+                    </div>
+                    <div className="col-12 col-md-6 p-2">
+                      <Form.Control
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={contractAmount[code] ?? ''}
+                        placeholder="0.00"
+                        onChange={(e) => setContractAmount(prev => ({ ...prev, [code]: e.target.value }))}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="form-text mt-2">
+            * ระบบจะบันทึกเฉพาะรายการที่ “ถูกเลือกไว้” พร้อมจำนวนเงิน และลิงก์ที่มาระดับสัญญา (ทั้งชุด)
+          </div>
         </Modal.Body>
 
-        {/* ประวัติการรับเงิน */}
-        {paymentHistory.map(entry => (
-          <div key={entry.id} className="border rounded p-3 mb-3 shadow-sm bg-light">
-            <Row>
-              <Col xs={12} md={9}>
-                <div className="mb-1"><i className="bi bi-calendar-event"></i> <strong>{entry.received_at?.slice(0, 10)}</strong></div>
-                <div className="mb-1"><i className="bi bi-cash-coin text-success"></i> <span className="fw-bold text-success">{parseFloat(entry.amount_received).toLocaleString()} บาท</span></div>
-                {entry.note && (<div className="mb-1"><i className="bi bi-sticky"></i> <span className="text-muted">{entry.note}</span></div>)}
-                {entry.file_path && (
-                  <div className="mt-2">
-                    <i className="bi bi-paperclip"></i> <span className="text-muted">ไฟล์แนบ:</span>
-                    <ListGroup variant="flush" className="mt-1">
-                      {entry.file_path.split(',').map((file, index) => {
-                        const fileName = file.split('/').pop();
-                        return (
-                          <ListGroup.Item key={index} className="px-0">
-                            <a href={`${process.env.REACT_APP_API_URL || ''}${file}`} target="_blank" rel="noopener noreferrer" className="text-decoration-none">
-                              <i className="bi bi-paperclip me-1"></i>{fileName}
-                            </a>
-                          </ListGroup.Item>
-                        );
-                      })}
-                    </ListGroup>
-                  </div>
-                )}
-              </Col>
-              <Col xs={12} md={3} className="text-md-end mt-2 mt-md-0 d-flex align-items-start justify-content-end">
-                <Button variant="outline-danger" size="sm" onClick={() => handleDeletePayment(entry.id)}>
-                  <i className="bi bi-trash"></i> ลบ
-                </Button>
-              </Col>
-            </Row>
-          </div>
-        ))}
-
         <Modal.Footer>
-          <Button variant="secondary" onClick={() => setReceiveModalCompany(null)}>ยกเลิก</Button>
-          <Button variant="success" onClick={handleReceiveSubmit}>บันทึกการรับเงิน</Button>
+          <Button variant="secondary" onClick={closeContractModal}>ปิด</Button>
+          <Button variant="primary" onClick={saveContracts} disabled={contractBusy}>
+            <i className="bi bi-save me-1" /> บันทึก
+          </Button>
         </Modal.Footer>
       </Modal>
 
-    </Container>
+      {/* Modal เลือกสัญญา (G1/G2) */}
+      <Modal show={showContractPicker} onHide={() => setShowContractPicker(false)} size="lg" centered>
+        <Modal.Header closeButton>
+          <Modal.Title>
+            เลือกสัญญา (COA กลุ่ม G1/G2)
+          </Modal.Title>
+        </Modal.Header>
+
+        <Modal.Body>
+          <div className="mb-3">
+            <Form.Control
+              type="text"
+              placeholder="พิมพ์ชื่อหรือรหัส (เช่น ค่าบริการ… / G101)…"
+              value={contractSearch}
+              onChange={(e) => setContractSearch(e.target.value)}
+            />
+            <div className="small text-muted mt-1">
+              แสดงเฉพาะ COA กลุ่ม G1/G2 — พบ {visibleContractItems.length.toLocaleString()} รายการ
+            </div>
+          </div>
+
+          <div style={{ maxHeight: '50vh', overflow: 'auto' }}>
+            {visibleContractItems.length === 0 && (
+              <Alert variant="secondary" className="py-2">ไม่พบรายการ COA (G1/G2)</Alert>
+            )}
+
+            <Row className="g-2">
+              {visibleContractItems.map(it => {
+                const checked = contractSelected.includes(it.code);
+                return (
+                  <Col md={6} key={`${it.sub_account_id}_${it.code}`}>
+                    <div className="border rounded p-2">
+                      <div className="form-check">
+                        <input
+                          className="form-check-input"
+                          type="checkbox"
+                          id={`co_${it.sub_account_id}_${it.code}`}
+                          checked={checked}
+                          onChange={(e) => toggleContractCode(it.code, e.target.checked)}
+                        />
+                        <label className="form-check-label" htmlFor={`co_${it.sub_account_id}_${it.code}`}>
+                          <strong>{it.name || it.code}</strong>
+                          <small className="text-muted"> [{it.code}] · {it.sub_account_id}</small>
+                        </label>
+                      </div>
+                    </div>
+                  </Col>
+                );
+              })}
+            </Row>
+          </div>
+
+          <div className="form-text mt-2">
+            * กดติ๊กเพื่อเพิ่ม/เอาออกจากรายการที่ผูกไว้ จากนั้น “ตกลง”
+          </div>
+        </Modal.Body>
+
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowContractPicker(false)}>ยกเลิก</Button>
+          <Button variant="primary" onClick={() => setShowContractPicker(false)}>
+            ตกลง
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+    </Container >
   );
 
   // --------------------------------------------
-  // ส่งออก Excel (รองรับเลือก field + payment_type)
+  // ส่งออก Excel
   // --------------------------------------------
   function handleExportToExcel() {
     setShowExportModal(false);
@@ -1313,13 +2156,14 @@ export default function TaxMonthlyCards() {
       if (!result.isConfirmed) return;
 
       const headers = ['ชื่อบริษัท'];
-      checklistItems.forEach(item => {
-        if (exportFields.amount) headers.push(`${item} - จำนวนเงิน`);
-        if (exportFields.prepared_by) headers.push(`${item} - ผู้จัดทำ`);
-        if (exportFields.prepared_date) headers.push(`${item} - วันที่จัดทำ`);
-        if (exportFields.reviewed_by) headers.push(`${item} - ผู้ตรวจ`);
-        if (exportFields.reviewed_date) headers.push(`${item} - วันที่ตรวจ`);
-        if (exportFields.payment_type) headers.push(`${item} - ประเภทการจ่ายเงิน`);
+      accountItems.forEach(({ code, name }) => {
+        const prefix = `${name} [${code}]`;
+        if (exportFields.amount) headers.push(`${prefix} - จำนวนเงิน`);
+        if (exportFields.prepared_by) headers.push(`${prefix} - ผู้จัดทำ`);
+        if (exportFields.prepared_date) headers.push(`${prefix} - วันที่จัดทำ`);
+        if (exportFields.reviewed_by) headers.push(`${prefix} - ผู้ตรวจ`);
+        if (exportFields.reviewed_date) headers.push(`${prefix} - วันที่ตรวจ`);
+        if (exportFields.payment_type) headers.push(`${prefix} - ประเภทการจ่ายเงิน`);
       });
       if (exportFields.amount) headers.push('รวมภาษี&SSO');
 
@@ -1329,8 +2173,8 @@ export default function TaxMonthlyCards() {
         const row = [company.name];
         let total = 0;
 
-        checklistItems.forEach(item => {
-          const entry = checklist[item] || {};
+        accountItems.forEach(({ code }) => {
+          const entry = checklist[code] || {};
           const amount = parseFloat(entry.amount);
           if (exportFields.amount) {
             row.push(!isNaN(amount) ? amount : '');
@@ -1355,11 +2199,36 @@ export default function TaxMonthlyCards() {
   }
 
   // --------------------------------------------
-  // นำเข้า Excel (แม็พคอลัมน์ตามลำดับ 5 ฟิลด์/หัวข้อ)
+  // นำเข้า Excel (อ่านตาม header: "ชื่อ [code] - field")
   // --------------------------------------------
   function handleImportFromExcel(e) {
     const file = e.target.files[0];
     if (!file) return;
+
+    const fieldMapTh = {
+      'จำนวนเงิน': 'amount',
+      'ผู้จัดทำ': 'prepared_by',
+      'วันที่จัดทำ': 'prepared_date',
+      'ผู้ตรวจ': 'reviewed_by',
+      'วันที่ตรวจ': 'reviewed_date',
+      'ประเภทการจ่ายเงิน': 'payment_type'
+    };
+
+    const parseHeaderMapping = (headerRow) => {
+      const mapping = [];
+      headerRow.forEach((h, i) => {
+        if (i === 0) return; // ชื่อบริษัท
+        const text = String(h || '').trim();
+        const m = text.match(/^(.+)\s+\[([^\]]+)\]\s+-\s+(.+)$/);
+        if (m) {
+          const code = m[2];
+          const fieldTh = m[3].trim();
+          const fieldKey = fieldMapTh[fieldTh];
+          if (fieldKey) mapping.push({ code, fieldKey, index: i });
+        }
+      });
+      return mapping;
+    };
 
     const reader = new FileReader();
     reader.onload = (evt) => {
@@ -1370,6 +2239,9 @@ export default function TaxMonthlyCards() {
       const data = XLSX.utils.sheet_to_json(ws, { header: 1 });
 
       const [headerRow, ...rows] = data;
+      if (!headerRow) return;
+
+      const mapping = parseHeaderMapping(headerRow);
       const imported = {};
 
       rows.forEach(row => {
@@ -1378,15 +2250,19 @@ export default function TaxMonthlyCards() {
         if (!company) return;
 
         const checklists = {};
-        checklistItems.forEach((item, index) => {
-          const baseIndex = index * 5 + 1;
-          const amount = parseFloat(row[baseIndex]);
-          const prepared_by = row[baseIndex + 1] || '';
-          const prepared_date = row[baseIndex + 2] || '';
-          const reviewed_by = row[baseIndex + 3] || '';
-          const reviewed_date = row[baseIndex + 4] || '';
-          if (!isNaN(amount)) {
-            checklists[item] = { amount, prepared_by, prepared_date, reviewed_by, reviewed_date };
+        mapping.forEach(({ code, fieldKey, index }) => {
+          const v = row[index];
+          if (!checklists[code]) {
+            checklists[code] = {
+              amount: '', prepared_by: '', prepared_date: '',
+              reviewed_by: '', reviewed_date: '', payment_type: ''
+            };
+          }
+          if (fieldKey === 'amount') {
+            const num = parseFloat(v);
+            if (!isNaN(num)) checklists[code].amount = num;
+          } else {
+            checklists[code][fieldKey] = v || '';
           }
         });
 
@@ -1397,8 +2273,8 @@ export default function TaxMonthlyCards() {
 
       const newFormData = {};
       Object.entries(imported).forEach(([companyId, value]) => {
-        Object.entries(value.checklists).forEach(([item, itemData]) => {
-          const key = `${companyId}_${item}`;
+        Object.entries(value.checklists).forEach(([code, itemData]) => {
+          const key = `${companyId}_${code}`;
           newFormData[key] = itemData;
         });
       });
