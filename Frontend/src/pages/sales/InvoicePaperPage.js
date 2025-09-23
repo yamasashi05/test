@@ -132,7 +132,7 @@ export default function InvoicePaperPage() {
                     .from(printRef.current)
                     .set({
                         margin: [0, 0, 0, 0],
-                        filename: `${quotation?.quotation_no || 'quotation'}.pdf`,
+                        filename: `${emailData.subject || 'invoice'}.pdf`,
                         html2canvas: { scale: 2 },
                         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
                     })
@@ -140,7 +140,7 @@ export default function InvoicePaperPage() {
 
                 const pdfFile = new File(
                     [pdfBlob],
-                    `${quotation?.quotation_no || 'quotation'}.pdf`,
+                    `${emailData.subject || 'invoice'}.pdf`,
                     { type: 'application/pdf' }
                 );
                 formData.append('attachments', pdfFile);
@@ -281,7 +281,7 @@ export default function InvoicePaperPage() {
                         <label>Attached files:</label>
                         <div className="mb-2">
                             {quotation?.quotation_no && (
-                                <span style={{ color: '#007bff' }}>{`IN-${quotation.quotation_no}.pdf`}</span>
+                                <span style={{ color: '#007bff' }}>{`${emailData.subject}.pdf`}</span>
                             )}
                         </div>
                         <div>
