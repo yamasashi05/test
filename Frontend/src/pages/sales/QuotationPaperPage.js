@@ -5,6 +5,8 @@ import axios from 'axios';
 import { Spinner, Alert, Button, ButtonGroup } from 'react-bootstrap';
 import html2pdf from 'html2pdf.js';
 import "./QuotationPaper.css";
+// Reuse shared A4/page-break styles used by invoices
+import "./InvoicePaper.css";
 
 export default function QuotationPaperPage() {
     const { id } = useParams();
@@ -55,14 +57,21 @@ export default function QuotationPaperPage() {
     };
 
     const handleDownloadPDF = () => {
-        if (!printRef.current) return;
+        const node = printRef.current;
+        if (!node) return;
         html2pdf()
-            .from(printRef.current)
+            .from(node)
             .set({
                 margin: [0, 0, 0, 0],
                 filename: `${quotation?.quotation_no || 'quotation'}.pdf`,
-                html2canvas: { scale: 2 },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                html2canvas: {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff',
+                    letterRendering: true,
+                },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                pagebreak: { mode: ['css', 'legacy'] },
             })
             .save();
     };

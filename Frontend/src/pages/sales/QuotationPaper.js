@@ -8,23 +8,19 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
   const bahtTxt = v => { try { return thaiBahtText(Number(v)); } catch { return ""; } };
   const fmtDate = d => d ? new Date(d).toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) : "-";
 
-  console.log("company:", company)
-  // Limit items to max 10, but reduce maxRows by 1 for each item with remark
-    const baseMaxRows = 10;
-    const remarkCount = items.filter(item => !!item.remark).length;
-    // Count every 3 items with description longer than 2 lines
-    const longDescCount = items.filter(item => {
-        if (!item.description) return false;
-        const lines = item.description.split('\n').length;
-        return lines > 2 || item.description.length > 40;
-    }).length;
-    const longDescPenalty = Math.floor(longDescCount / 4);
-    const maxRows = Math.max(0, baseMaxRows - remarkCount - longDescPenalty);
-    const limitedItems = items.slice(0, maxRows);
+  // Paginate items into chunks of 8 per page (like invoice)
+  const chunkSize = 8;
+  const pages = [];
+  for (let i = 0; i < (items?.length || 0); i += chunkSize) {
+    pages.push(items.slice(i, i + chunkSize));
+  }
+  if (pages.length === 0) pages.push([]);
 
 
   return (
-    <div className="qdoc-a4-paper">
+    <>
+    {pages.map((pageItems, pageIndex) => (
+    <div key={pageIndex} className="idoc-a4-paper">
       {/* Header */}
       <div className="qdoc-row qdoc-header">
         <div className="qdoc-row-logo-company">
@@ -128,7 +124,7 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
         </thead>
 
         <tbody>
-          {limitedItems.map((item, i) => {
+          {pageItems.map((item, i) => {
             const qty = Number(item.quantity) || 0;
             const price = Number(item.unit_price) || 0;
             const discount = Number(item.item_discount) || 0;
@@ -152,7 +148,7 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
 
             return (
               <tr key={i}>
-                <td>{i + 1}</td>
+                <td>{(pageIndex * 8) + i + 1}</td>
                 <td className="qdoc-td-desc">
                   <div className="qdoc-bold">{item.description}</div>
                   {item.remark && (
@@ -179,24 +175,14 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
             );
           })}
           {/* Fill empty rows if space left */}
-          {Array.from({ length: maxRows - limitedItems.length - 1 }).map((_, i) => (
-            <tr key={`empty-${i}`}>
-                            <td className="text-center align-middle">&nbsp;</td>
-              <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
-              <td></td>
-            </tr>
-          ))}
+          {/* removed filler rows */}
         </tbody>
       </table>
 
 
 
-      {/* Summary + Baht Text (Custom as requested) */}
+      {/* Summary + Baht Text (Custom as requested) - only on last page */}
+      {pageIndex === pages.length - 1 && (
       <div className="idoc-row idoc-summary">
         <div className="idoc-bahttext-block-outside">
           <b>จำนวนเงิน:</b>
@@ -253,6 +239,7 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
           </div>
         </div>
       </div>
+      )}
 
 
       {/* Remark */}
@@ -289,11 +276,12 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
       {/* </div> */}
       {/* )} */}
 
-      {/* Signature */}
+      {/* Signature - only on last page */}
+      {pageIndex === pages.length - 1 && (
       <div className="qdoc-row qdoc-signature" style={{ marginTop: 70 }}>
         <div className="qdoc-sign">
           <div className="qdoc-signline" />
-          <div>ผู้อนุมติสั่งซื้อ / Custumer Signature</div>
+          <div>ผู้อนุมติสั่งซื้อ / Customer Signature</div>
           <div>วันที่ _____________________</div>
         </div>
         <div className="qdoc-sign">
@@ -302,10 +290,13 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
           <div>วันที่ _____________________</div>
         </div>
       </div>
+      )}
       {/* Footer */}
       {/* <div className="qdoc-footer">
         {company.name} • โทร. {company.tel} • {company.address}
       </div> */}
     </div>
+    ))}
+    </>
   );
 }
