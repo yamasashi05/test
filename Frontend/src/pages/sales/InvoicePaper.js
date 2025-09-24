@@ -17,8 +17,18 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
 
     return (
         <>
-            {pages.map((pageItems, pageIndex) => (
-                <div key={pageIndex} className="idoc-a4-paper">
+            {pages.map((pageItems, pageIndex) => {
+                const pageNumberStyle = {
+                    position: "absolute",
+                    right: 24,
+                    bottom: 5,
+                    fontSize: 12,
+                    opacity: 0.85,
+                    zIndex: 9999,
+                    pointerEvents: "none",
+                };
+                return (
+                <div key={pageIndex} className="idoc-a4-paper" style={{ position: "relative" }}>
                     {/* Header */}
                     <div className="idoc-row idoc-header">
                         <div className="idoc-row-logo-company">
@@ -195,8 +205,10 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                             </div>
                         </>
                     )}
+                    {/* Page number */}
+                    <div style={pageNumberStyle}>หน้า {pageIndex + 1}/{pages.length}</div>
                 </div>
-            ))}
+            )})}
         </>
     );
 }

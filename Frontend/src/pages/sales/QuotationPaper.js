@@ -19,8 +19,18 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
 
   return (
     <>
-    {pages.map((pageItems, pageIndex) => (
-    <div key={pageIndex} className="idoc-a4-paper">
+    {pages.map((pageItems, pageIndex) => {
+      const pageNumberStyle = {
+        position: "absolute",
+        right: 24,
+        bottom: 5,
+        fontSize: 12,
+        opacity: 0.85,
+        zIndex: 9999,
+        pointerEvents: "none",
+      };
+      return (
+    <div key={pageIndex} className="idoc-a4-paper" style={{ position: "relative" }}>
       {/* Header */}
       <div className="qdoc-row qdoc-header">
         <div className="qdoc-row-logo-company">
@@ -295,8 +305,10 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
       {/* <div className="qdoc-footer">
         {company.name} • โทร. {company.tel} • {company.address}
       </div> */}
+      {/* Page number */}
+      <div style={pageNumberStyle}>หน้า {pageIndex + 1}/{pages.length}</div>
     </div>
-    ))}
+    )})}
     </>
   );
 }
