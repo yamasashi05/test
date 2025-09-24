@@ -116,10 +116,40 @@ export default function InvoicePaperPage() {
             .save();
     };
 
-    const handleShowEmailModal = () => {
+    const handleShowEmailModal = async () => {
         if (!quotation?.invoice_ref) {
             alert('ไม่สามารถส่งอีเมลได้ เนื่องจากใบแจ้งหนี้ยังไม่ถูกสร้าง');
             return;
+        }
+        try {
+            const response = await axios.post(
+                `${process.env.REACT_APP_API_URL}/api/invoices/${id}/email-preview`,
+                {
+                    quotation: {
+                        invoice_ref: quotation.invoice_ref,
+                        quotation_no: quotation.quotation_no,
+                        customer_name: quotation.customer_name || quotation.contact_name || '',
+                        total: quotation.total,
+                        due_date: quotation.due_date,
+                    },
+                    company: company || {},
+                },
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+            console.log('Email preview response:', response.data);
+            // Optional: Strip HTML tags for plain text (uncomment if needed)
+            // const plainText = response.data.body.replace(/<[^>]+>/g, '').replace(/\n/g, ' ').trim();
+            setEmailData((prev) => ({
+                ...prev,
+                message: response.data.body || '', // Use body instead of message
+            }));
+        } catch (err) {
+            console.error('Email preview error:', {
+                status: err.response?.status,
+                data: err.response?.data,
+                message: err.message,
+            });
+            setEmailData((prev) => ({ ...prev, message: '' }));
         }
         setShowEmailModal(true);
     };
@@ -130,87 +160,78 @@ export default function InvoicePaperPage() {
     };
 
     const handleSendEmail = async () => {
-        const { to, subject, message } = emailData;
-        if (!to) {
-            alert('Please enter recipient email');
-            return;
-        }
+  const { to, subject, message } = emailData;
 
-        setSending(true); // Start sending process
+  if (!to) {
+    alert('Please enter recipient email');
+    return;
+  }
 
-        const amount = Number(quotation?.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
-        const bodyLines = [
-            `สวัสดี ${quotation?.contact_name || quotation?.customer_name || ''}`,
-            '',
-            'แนบใบแจ้งหนี้ของคุณไว้ให้เรียบร้อยแล้ว.',
-            `เลขที่: ${quotation?.invoice_ref || quotation?.quotation_no || '-'}`,
-            `ยอดเงิน: ${amount}`,
-            `กำหนดชำระ: ${quotation?.due_date || ''}`,
-            '',
-            message || '',
-            'ดู/ดาวน์โหลดเอกสารได้ที่ลิงก์นี้:',
-            window.location.href,
-            '',
-            `${company?.company_name || ''}`,
-        ];
-        const body = bodyLines.join('\n');
-        const formData = new FormData();
-        formData.append('to', to);
-        formData.append('subject', subject);
-        formData.append('body', body);
+  setSending(true);
 
-        if (printRef.current) {
-            try {
-                const pdfBlob = await html2pdf()
-                    .from(printRef.current)
-                    .set({
-                        margin: [0, 0, 0, 0],
-                        filename: `${emailData.subject || 'invoice'}.pdf`,
-                        html2canvas: { scale: 2 },
-                        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-                    })
-                    .output('blob');
+  const formData = new FormData();
+  formData.append('to', to);
+  formData.append('subject', subject);
+  formData.append('body', message); // 👈 send Gemini preview (or edited) body directly
 
-                const pdfFile = new File(
-                    [pdfBlob],
-                    `${emailData.subject || 'invoice'}.pdf`,
-                    { type: 'application/pdf' }
-                );
-                formData.append('attachments', pdfFile);
-            } catch (err) {
-                console.error('PDF generation error:', err);
-                alert('เกิดข้อผิดพลาดในการสร้าง PDF');
-                setSending(false); // Stop sending on error
-                return;
-            }
-        }
+  // Generate PDF attachment from invoice
+  if (printRef.current) {
+    try {
+      const pdfBlob = await html2pdf()
+        .from(printRef.current)
+        .set({
+          margin: [0, 0, 0, 0],
+          filename: `${subject || 'invoice'}.pdf`,
+          html2canvas: { scale: 2 },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        })
+        .output('blob');
 
-        attachedFiles.forEach((file) => {
-            formData.append('attachments', file);
-        });
+      const pdfFile = new File(
+        [pdfBlob],
+        `${subject || 'invoice'}.pdf`,
+        { type: 'application/pdf' }
+      );
+      formData.append('attachments', pdfFile);
+    } catch (err) {
+      console.error('PDF generation error:', err);
+      alert('เกิดข้อผิดพลาดในการสร้าง PDF');
+      setSending(false);
+      return;
+    }
+  }
 
-        try {
-            await axios.post(
-                `${process.env.REACT_APP_API_URL}/api/invoices/${id}/send-email`,
-                formData,
-                { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' } }
-            );
-            alert('Email sent successfully');
-            setShowEmailModal(false);
-        } catch (err) {
-            console.error('Email error:', err.response?.data || err.message);
-            alert(
-                err.response?.status === 404
-                    ? 'ไม่พบใบแจ้งหนี้หรือบริการส่งอีเมลไม่พร้อมใช้งาน'
-                    : err.response?.status === 401
-                    ? 'ไม่ได้รับอนุญาต กรุณา login ใหม่'
-                    : `เกิดข้อผิดพลาดในการส่งอีเมล: ${err.response?.data?.message || err.message}`
-            );
-        } finally {
-            setSending(false); // Stop sending after completion
-        }
-    };
+  // Add any manually attached files
+  attachedFiles.forEach((file) => {
+    formData.append('attachments', file);
+  });
 
+  try {
+    await axios.post(
+      `${process.env.REACT_APP_API_URL}/api/invoices/${id}/send-email`,
+      formData,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+    alert('Email sent successfully');
+    setShowEmailModal(false);
+  } catch (err) {
+    console.error('Email error:', err.response?.data || err.message);
+    alert(
+      err.response?.status === 404
+        ? 'ไม่พบใบแจ้งหนี้หรือบริการส่งอีเมลไม่พร้อมใช้งาน'
+        : err.response?.status === 401
+        ? 'ไม่ได้รับอนุญาต กรุณา login ใหม่'
+        : `เกิดข้อผิดพลาดในการส่งอีเมล: ${err.response?.data?.message || err.message}`
+    );
+  } finally {
+    setSending(false);
+  }
+};
     const handleInputChange = (e) => {
         const { name, value } = e.target;
         setEmailData(prev => ({ ...prev, [name]: value }));
@@ -223,7 +244,7 @@ export default function InvoicePaperPage() {
     if (loading) {
         return (
             <div className="p-5 text-center">
-                <Spinner animation="border" /> <span className="ms-2">กำลังโหลดใบเสนอราคา...</span>
+                <Spinner animation="border" /> <span className="ms-2">Loading...</span>
             </div>
         );
     }
