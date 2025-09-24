@@ -13,13 +13,28 @@ router.get('/', authenticateToken, async (req, res) => {
   }
 });
 
-// GET รายเดียว
+// GET รายเดียวโดยรหัสลูกค้า (customer_code)
 router.get('/:customer_code', authenticateToken, async (req, res) => {
   try {
     const { customer_code } = req.params;
     const [rows] = await db.promise().query(
       'SELECT * FROM customers WHERE customer_code = ? LIMIT 1',
       [customer_code]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
+    res.json(rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: 'Database error', details: err.message });
+  }
+});
+
+// GET รายเดียวโดย id (primary key)
+router.get('/:id', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const [rows] = await db.promise().query(
+      'SELECT email FROM customers WHERE id = ? LIMIT 1',
+      [id]
     );
     if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
     res.json(rows[0]);
@@ -38,10 +53,10 @@ router.post('/', authenticateToken, async (req, res) => {
     } = req.body;
     const [result] = await db.promise().query(
       `INSERT INTO customers
-      (customer_code, nationality, tax_id, branch, entity_type, business_type, prefix, name, surname, contact_name, address, subdistrict, district, province, country, zipcode)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (customer_code, nationality, tax_id, branch, entity_type, business_type, prefix, name, surname, contact_name, email, address, subdistrict, district, province, country, zipcode)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [customer_code, nationality, tax_id, branch, entity_type, business_type,
-        prefix, name, surname, contact_name, address,
+        prefix, name, surname, contact_name, email, address,
         subdistrict, district, province, country, zipcode]
     );
     res.json({ id: result.insertId, customer_code });
