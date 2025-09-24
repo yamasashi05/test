@@ -25,42 +25,75 @@ export default function InvoicePaperPage() {
     const [sending, setSending] = useState(false);
 
     useEffect(() => {
-        setLoading(true);
-        setError('');
-        axios
-            .get(`${process.env.REACT_APP_API_URL}/api/quotations/${id}`, {
-                headers: { Authorization: `Bearer ${token}` }
-            })
-            .then((res) => {
-                const q = { ...res.data, items: res.data.items || [] };
-                setQuotation(q);
-                setLoading(false);
+    setLoading(true);
+    setError('');
+    axios
+        .get(`${process.env.REACT_APP_API_URL}/api/quotations/${id}`, {
+            headers: { Authorization: `Bearer ${token}` }
+        })
+        .then((res) => {
+            const q = { ...res.data, items: res.data.items || [] };
+            console.log('Quotation data:', q); // Log quotation data
+            setQuotation(q);
+            setLoading(false);
 
-                setEmailData({
-                    to: q.contact_email || q.customer_email || '',
-                    subject: `Invoice ${q.invoice_ref || q.quotation_no || ''}`.trim(),
-                    message: '',
-                });
+            // Initialize emailData with empty to field
+            const initialEmailData = {
+                to: '',
+                subject: `Invoice ${q.invoice_ref || q.quotation_no || ''}`.trim(),
+                message: '',
+            };
+            setEmailData(initialEmailData);
 
-                if (q.company_id) {
-                    axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${q.company_id}`, {
+            // Fetch customer email if customer_id exists
+            if (q.customer_id) {
+                console.log('Fetching customer with ID:', q.customer_id); // Log customer_id
+                axios
+                    .get(`${process.env.REACT_APP_API_URL}/api/customers/id/${q.customer_id}`, {
                         headers: { Authorization: `Bearer ${token}` }
                     })
-                        .then(res2 => setCompany(res2.data))
-                        .catch(() => setCompany(null));
-                }
-            })
-            .catch((err) => {
-                if (err.response && err.response.status === 404) {
-                    setError('ไม่พบข้อมูลใบเสนอราคา');
-                } else if (err.response && err.response.status === 401) {
-                    setError('ไม่ได้รับอนุญาต กรุณา login ใหม่');
-                } else {
-                    setError('เกิดข้อผิดพลาดในการโหลดข้อมูล');
-                }
-                setLoading(false);
-            });
-    }, [id, token]);
+                    .then((customerRes) => {
+                        console.log('Customer API response:', customerRes.data); // Log API response
+                        const customerEmail = customerRes.data.email || '';
+                        setEmailData((prev) => {
+                            const updated = { ...prev, to: customerEmail };
+                            console.log('Updated emailData:', updated); // Log updated emailData
+                            return updated;
+                        });
+                    })
+                    .catch((err) => {
+                        console.error('Customer fetch error:', err.response?.data || err.message);
+                        // Keep to field empty for manual input
+                    });
+            } else {
+                console.log('No customer_id found in quotation');
+            }
+
+            // Fetch company data if company_id exists
+            if (q.company_id) {
+                axios
+                    .get(`${process.env.REACT_APP_API_URL}/api/sme_company/${q.company_id}`, {
+                        headers: { Authorization: `Bearer ${token}` }
+                    })
+                    .then((res2) => setCompany(res2.data))
+                    .catch((err) => {
+                        console.error('Company fetch error:', err);
+                        setCompany(null);
+                    });
+            }
+        })
+        .catch((err) => {
+            console.error('Quotation fetch error:', err.response?.data || err.message);
+            if (err.response && err.response.status === 404) {
+                setError('ไม่พบข้อมูลใบเสนอราคา');
+            } else if (err.response && err.response.status === 401) {
+                setError('ไม่ได้รับอนุญาต กรุณา login ใหม่');
+            } else {
+                setError('เกิดข้อผิดพลาดในการโหลดข้อมูล');
+            }
+            setLoading(false);
+        });
+}, [id, token]);
 
 
     const handlePrint = () => {
