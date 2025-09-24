@@ -275,6 +275,66 @@ router.post('/', authenticateToken, async (req, res) => {
   }
 });
 
+router.post('/:id/email-preview', authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const connection = await db.promise().getConnection();
+
+  try {
+    // Load invoice
+    const [[invoice]] = await connection.query(
+      'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+      [id]
+    );
+    if (!invoice) {
+      return res.status(404).json({ error: 'Invoice not found' });
+    }
+
+    // Load customer
+    const [[customerRow]] = await connection.query(
+      'SELECT id, name, email FROM customers WHERE id = ?',
+      [invoice.customer_id]
+    );
+    if (!customerRow) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    // Load company
+    const [[companyRow]] = await connection.query(
+      'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
+       FROM sme_company WHERE id = ?',
+      [invoice.company_id]
+    );
+    if (!companyRow) {
+      return res.status(404).json({ error: 'Company not found' });
+    }
+
+    // Ask Gemini to generate subject + body
+    const gen = await mailer.generateWithGemini({
+      companyName: companyRow.company_name,
+      customerName: customerRow.name,
+      invoiceRef: invoice.invoice_ref,
+      invoiceDate: invoice.invoice_date,
+      dueDate: invoice.due_date,
+      total: invoice.total,
+      company: companyRow,
+    });
+
+    if (!gen) {
+      return res.status(500).json({ error: 'Failed to generate email preview' });
+    }
+
+    res.json({
+      subject: gen.subject,
+      body: gen.body,
+    });
+  } catch (err) {
+    console.error('❌ Email preview error:', err.message);
+    res.status(500).json({ error: 'Failed to generate preview', details: err.message });
+  } finally {
+    connection.release();
+  }
+});
+
 // POST /api/invoices/:id/send-email
 router.post(
     '/:id/send-email',
@@ -353,12 +413,13 @@ router.post(
 
             // Prepare email body (use body from frontend)
             const emailBody = req.body.body || '';
+            console.log('email body: ',emailBody);
 
             // Send email
             await mailer.sendInvoiceEmail({
                 to: targetEmail,
                 subject: req.body.subject || `Invoice ${invoice.invoice_ref || invoice.quotation_no || ''}`,
-                text: emailBody,
+                body: emailBody,
                 quotation: invoice,
                 company: companyRow,
                 items: itemsRows,

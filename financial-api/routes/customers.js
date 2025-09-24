@@ -29,7 +29,7 @@ router.get('/:customer_code', authenticateToken, async (req, res) => {
 });
 
 // GET รายเดียวโดย id (primary key)
-router.get('/:id', authenticateToken, async (req, res) => {
+router.get('/id/:id', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
     const [rows] = await db.promise().query(
