@@ -373,7 +373,7 @@ router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
 
 // ➕ POST /api/invoices/from-monthly-tax — สร้างใบแจ้งหนี้จาก Monthly Tax รวม "ฝากจ่าย (G3)" + "สัญญาจ้าง (G1/G2)"
 router.post('/from-monthly-tax', authenticateToken, async (req, res) => {
-  const { header_id, team_id, invoice_date, due_date } = req.body;
+  const { header_id, team_id, invoice_date, due_date, include_contracts = false, contract_codes } = req.body;
   const created_by = req.user.id;
 
   // ✅ บังคับ WHT ทุกบรรทัด 3%
@@ -459,17 +459,46 @@ router.post('/from-monthly-tax', authenticateToken, async (req, res) => {
       [header_id]
     );
 
-    // 4) ดึง "สัญญาจ้าง" (G1/G2) ของบริษัทนี้ (ใช้เป็นค่ารายเดือน)
-    const [contractRows] = await conn.query(
-      `SELECT cc.product_code, cc.amount, s.product_name, s.sub_account_id
+    // 4) ดึง "สัญญาจ้าง" (G1/G2) ตามที่ผู้ใช้เลือก
+    let contractRows = [];
+    if (include_contracts) {
+      // ทำความสะอาดรายการรหัสจาก FE (ถ้ามี)
+      const codes = Array.isArray(contract_codes)
+        ? [...new Set(contract_codes.map(c => String(c || '').trim()).filter(Boolean))]
+        : null;
+
+      if (codes && codes.length === 0) {
+        // ส่ง list ว่าง = ไม่เอาสัญญา
+        contractRows = [];
+      } else if (codes && codes.length > 0) {
+        // ดึงเฉพาะรหัสที่เลือก
+        const [rows] = await conn.query(
+          `SELECT cc.product_code, cc.amount, s.product_name, s.sub_account_id
+         FROM company_contract_items cc
+    LEFT JOIN chart_of_accounts_sub s ON s.product_code = cc.product_code
+        WHERE cc.company_id = ?
+          AND cc.amount > 0
+          AND s.sub_account_id IN ('G1','G2')
+          AND cc.product_code IN (?)
+      ORDER BY s.sub_account_id, COALESCE(s.product_name, s.product_code)`,
+          [hdr.company_id, codes]
+        );
+        contractRows = rows;
+      } else {
+        // ไม่ได้ส่ง codes มา ⇒ เอาทุกสัญญาของบริษัทนี้ (ตามเดิม)
+        const [rows] = await conn.query(
+          `SELECT cc.product_code, cc.amount, s.product_name, s.sub_account_id
          FROM company_contract_items cc
     LEFT JOIN chart_of_accounts_sub s ON s.product_code = cc.product_code
         WHERE cc.company_id = ?
           AND cc.amount > 0
           AND s.sub_account_id IN ('G1','G2')
       ORDER BY s.sub_account_id, COALESCE(s.product_name, s.product_code)`,
-      [hdr.company_id]
-    );
+          [hdr.company_id]
+        );
+        contractRows = rows;
+      }
+    }
 
     // 5) map → items (ใส่ WHT 3% ทุกบรรทัด)
     const ym = `${hdr.year}-${String(hdr.month).padStart(2, '0')}`;

@@ -15,6 +15,7 @@
 // 9) Export header เป็น "ชื่อ [code] - ฟิลด์" และ Import อ่านจาก header ตามนี้
 // 10) ✅ เพิ่ม logic สร้าง Invoice ได้ครั้งเดียว/เดือน/บริษัท, การ์ดเป็นพื้นหลังเขียวเมื่อมี IV หรือจ่ายครบ, และแสดงเลข IV มุมขวาบน
 // 11) ✅ เปลี่ยน “รับชำระเงิน” ให้เปิด ReceiptForm (RI/RE/TAX) แทน payment-receipts modal เก่า
+// 12) ✅ (ใหม่) เมื่อเกิน Due Date และยังค้างชำระ → การ์ดเป็นพื้นหลังแดง + แสดง “เกินกำหนด X วัน”
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CreatableSelect from 'react-select/creatable';
@@ -642,9 +643,6 @@ export default function TaxMonthlyCards() {
     setFilterPaymentType(filterPaymentType === type ? null : type);
   };
 
-
-
-
   // --------------------------------------------
   // Socket: checklist update
   // --------------------------------------------
@@ -728,6 +726,26 @@ export default function TaxMonthlyCards() {
   const getTotalOutstanding = () =>
     Object.values(outstandingByCompany)
       .reduce((sum, v) => sum + Number(v || 0), 0);
+
+  // --------------------------------------------
+  // (ใหม่) Helpers: วันปัจจุบัน (โซนเวลา กทม.) + คำนวณ “เกินกำหนดกี่วัน”
+  // --------------------------------------------
+  const bangkokToday = () =>
+    new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Bangkok' }));
+
+  const calcOverdueDays = (dueISO) => {
+    if (!dueISO) return 0;
+    const due = new Date(String(dueISO).slice(0, 10) + 'T00:00:00');
+    const today = bangkokToday();
+    // ปัดลงเป็นจำนวนวันเต็ม ๆ
+    const diffMs = today - due;
+    const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    return days > 0 ? days : 0;
+  };
+
+  // (ใหม่) ตรวจว่าคือวันเดียวกันไหม (เทียบแบบ YYYY-MM-DD)
+  const isSameDay = (a, b) =>
+    !!a && !!b && String(a).slice(0, 10) === String(b).slice(0, 10);
 
 
   // --------------------------------------------
@@ -990,6 +1008,7 @@ export default function TaxMonthlyCards() {
   };
 
   // ✅ สร้างใบแจ้งหนี้: สร้างได้ครั้งเดียว/เดือน/หัวตาราง
+  // ✅ สร้างใบแจ้งหนี้: แสดงทั้ง "ฝากจ่าย" + "สัญญาจ้าง" และให้ติ๊กเลือกว่าจะรวมสัญญาด้วยไหม
   const handleCreateInvoice = async (company) => {
     const header = dataByCompany[company.id]?.header;
     const list = dataByCompany[company.id]?.checklists || {};
@@ -1005,6 +1024,7 @@ export default function TaxMonthlyCards() {
     const defInvoiceDate = lastDayOfMonth(year, month);
     const defDueDate = addDays(defInvoiceDate, 0);
 
+    // 1) รวบรวมรายการ "ฝากจ่าย" จาก checklist เดือนนี้
     const deposit = Object.entries(list)
       .filter(([, it]) => it.payment_type === 'ฝากจ่าย' && parseFloat(it.amount || 0) > 0)
       .map(([code, it]) => ({
@@ -1013,16 +1033,64 @@ export default function TaxMonthlyCards() {
         amount: parseFloat(it.amount || 0)
       }));
 
+    // 2) ดึง "สัญญาจ้าง" ของบริษัทนี้ (G1/G2) แล้วเลือกเฉพาะที่ amount > 0
+    let contractItems = [];
+    try {
+      const token = localStorage.getItem('token');
+      const conRes = await axios.get(`/api/company-contracts/${company.id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const rows = Array.isArray(conRes.data?.items) ? conRes.data.items : [];
+      contractItems = rows
+        .filter(it => Number(it.amount) > 0)
+        .map(it => ({
+          code: it.product_code,
+          name: itemMap[it.product_code] || it.product_code,
+          amount: Number(it.amount || 0)
+        }));
+    } catch (e) {
+      // เงียบไว้ (ถ้าดึงไม่ได้ก็แค่ไม่แสดง/ไม่รวม)
+    }
+
+    // รวมยอดไว้โชว์
+    const sum = (arr) => arr.reduce((s, x) => s + Number(x.amount || 0), 0);
+    const depTotal = sum(deposit);
+    const conTotal = sum(contractItems);
+    const defaultIncludeContracts = contractItems.length > 0; // มีสัญญา → ติ๊กไว้
+
+    // HTML ใน SweetAlert
     const html = `
     <div class="text-start">
       <div class="mb-2"><strong>บริษัทลูกค้า:</strong> ${esc(company.name)}</div>
       <div class="mb-2"><strong>ผู้ออกบิล (SME ID):</strong> ${esc(header.sme_company_id)}</div>
       <div class="mb-2"><strong>Invoice By:</strong> ${esc(header.invoice_by || headerData.invoice_by || '-')}</div>
       <div class="mb-2"><strong>เดือน:</strong> ${year}-${String(month).padStart(2, '0')}</div>
+
       <div class="mb-2"><strong>รายการฝากจ่าย:</strong></div>
-      <ul class="mb-3">
-        ${deposit.map(d => `<li>${esc(d.name)} <small class="text-muted">[${esc(d.code)}]</small> — ${d.amount.toLocaleString()} บาท</li>`).join('')}
-      </ul>
+      ${deposit.length
+        ? `<ul class="mb-3">${deposit
+          .map(d => `<li>${esc(d.name)} <small class="text-muted">[${esc(d.code)}]</small> — ${d.amount.toLocaleString()} บาท</li>`)
+          .join('')}</ul>
+             <div class="mb-3"><strong>รวมฝากจ่าย:</strong> ${depTotal.toLocaleString()} บาท</div>`
+        : `<div class="text-muted mb-3">— ไม่มีรายการฝากจ่าย —</div>`
+      }
+
+      <div class="mb-2"><strong>รายการสัญญาจ้าง (G1/G2):</strong></div>
+      ${contractItems.length
+        ? `<ul class="mb-3">${contractItems
+          .map(d => `<li>${esc(d.name)} <small class="text-muted">[${esc(d.code)}]</small> — ${d.amount.toLocaleString()} บาท</li>`)
+          .join('')}</ul>
+             <div class="mb-2"><strong>รวมสัญญาจ้าง:</strong> ${conTotal.toLocaleString()} บาท</div>
+             <div class="form-check mb-3">
+              <input class="form-check-input" type="checkbox" id="include_contracts"
+           ${defaultIncludeContracts ? 'checked' : ''} />               
+            <label class="form-check-label" for="include_contracts">
+                 รวมสัญญาจ้างเข้าในใบแจ้งหนี้ครั้งนี้ด้วย
+               </label>
+             </div>`
+        : `<div class="text-muted mb-3">— ไม่มีรายการสัญญาจ้าง —</div>`
+      }
+
       <div class="row g-2">
         <div class="col-6">
           <label class="form-label">Invoice Date</label>
@@ -1033,14 +1101,17 @@ export default function TaxMonthlyCards() {
           <input id="iv_due" type="date" class="form-control" value="${defDueDate}">
         </div>
       </div>
-      <div class="form-text mt-2">* จะสร้างเฉพาะรายการ “ฝากจ่าย” เท่านั้น (ถ้า BE รวมสัญญาจ้างจะนำมาด้วย)</div>
+      <div class="form-text mt-2">
+        * สร้างจาก “ฝากจ่าย” เสมอ
+        ${contractItems.length ? ' + (เลือกได้ว่าจะรวมสัญญาจ้างหรือไม่)' : ''}
+      </div>
     </div>
   `;
 
     const res = await MySwal.fire({
       title: 'สร้างใบแจ้งหนี้จากรายการฝากจ่าย',
       html,
-      width: 650,
+      width: 680,
       showCancelButton: true,
       confirmButtonText: 'สร้างใบแจ้งหนี้',
       cancelButtonText: 'ยกเลิก',
@@ -1048,19 +1119,27 @@ export default function TaxMonthlyCards() {
       preConfirm: () => {
         const iv = document.getElementById('iv_date')?.value;
         const due = document.getElementById('iv_due')?.value;
+        const includeContracts = document.getElementById('include_contracts')?.checked || false;
         if (!iv || !due) {
           MySwal.showValidationMessage('กรุณากรอกวันที่ให้ครบ');
           return false;
         }
-        return { invoice_date: iv, due_date: due };
+        return { invoice_date: iv, due_date: due, includeContracts };
       }
     });
 
     if (!res.isConfirmed) return;
-    const { invoice_date, due_date } = res.value;
+    const { invoice_date, due_date, includeContracts } = res.value;
 
     try {
-      const payload = { header_id: header.header_id, invoice_date, due_date };
+      const payload = {
+        header_id: header.header_id,
+        invoice_date,
+        due_date,
+        // ส่ง flag/รหัสสัญญาไปให้ BE (ถ้า BE รองรับ)
+        include_contracts: !!includeContracts,
+        contract_codes: includeContracts ? contractItems.map(i => i.code) : []
+      };
       const r = await axios.post('/api/invoices/from-monthly-tax', payload, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -1077,6 +1156,153 @@ export default function TaxMonthlyCards() {
       MySwal.fire('❌ สร้างใบแจ้งหนี้ไม่สำเร็จ', e?.response?.data?.error || '', 'error');
     }
   };
+
+
+  // --------------------------------------------
+  // ส่งออก Excel
+  // --------------------------------------------
+  function handleExportToExcel() {
+    setShowExportModal(false);
+    MySwal.fire({
+      title: 'ยืนยันการดาวน์โหลด?',
+      text: 'คุณต้องการส่งออกไฟล์ Excel หรือไม่?',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'ใช่, ดาวน์โหลดเลย',
+      cancelButtonText: 'ยกเลิก'
+    }).then(result => {
+      if (!result.isConfirmed) return;
+
+      const headers = ['ชื่อบริษัท'];
+      accountItems.forEach(({ code, name }) => {
+        const prefix = `${name} [${code}]`;
+        if (exportFields.amount) headers.push(`${prefix} - จำนวนเงิน`);
+        if (exportFields.prepared_by) headers.push(`${prefix} - ผู้จัดทำ`);
+        if (exportFields.prepared_date) headers.push(`${prefix} - วันที่จัดทำ`);
+        if (exportFields.reviewed_by) headers.push(`${prefix} - ผู้ตรวจ`);
+        if (exportFields.reviewed_date) headers.push(`${prefix} - วันที่ตรวจ`);
+        if (exportFields.payment_type) headers.push(`${prefix} - ประเภทการจ่ายเงิน`);
+      });
+      if (exportFields.amount) headers.push('รวมภาษี&SSO');
+
+      const rows = [];
+      filteredCompanies.forEach(company => {
+        const checklist = dataByCompany[company.id]?.checklists || {};
+        const row = [company.name];
+        let total = 0;
+
+        accountItems.forEach(({ code }) => {
+          const entry = checklist[code] || {};
+          const amount = parseFloat(entry.amount);
+          if (exportFields.amount) {
+            row.push(!isNaN(amount) ? amount : '');
+            if (!isNaN(amount)) total += amount;
+          }
+          if (exportFields.prepared_by) row.push(entry.prepared_by || '');
+          if (exportFields.prepared_date) row.push(entry.prepared_date || '');
+          if (exportFields.reviewed_by) row.push(entry.reviewed_by || '');
+          if (exportFields.reviewed_date) row.push(entry.reviewed_date || '');
+          if (exportFields.payment_type) row.push(entry.payment_type || '');
+        });
+
+        if (exportFields.amount) row.push(total);
+        rows.push(row);
+      });
+
+      const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Checklist Summary');
+      XLSX.writeFile(workbook, 'tax_monthly_summary.xlsx');
+    });
+  }
+
+  // --------------------------------------------
+  // นำเข้า Excel (อ่านตาม header: "ชื่อ [code] - field")
+  // --------------------------------------------
+  function handleImportFromExcel(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const fieldMapTh = {
+      'จำนวนเงิน': 'amount',
+      'ผู้จัดทำ': 'prepared_by',
+      'วันที่จัดทำ': 'prepared_date',
+      'ผู้ตรวจ': 'reviewed_by',
+      'วันที่ตรวจ': 'reviewed_date',
+      'ประเภทการจ่ายเงิน': 'payment_type'
+    };
+
+    const parseHeaderMapping = (headerRow) => {
+      const mapping = [];
+      headerRow.forEach((h, i) => {
+        if (i === 0) return; // ชื่อบริษัท
+        const text = String(h || '').trim();
+        const m = text.match(/^(.+)\s+\[([^\]]+)\]\s+-\s+(.+)$/);
+        if (m) {
+          const code = m[2];
+          const fieldTh = m[3].trim();
+          const fieldKey = fieldMapTh[fieldTh];
+          if (fieldKey) mapping.push({ code, fieldKey, index: i });
+        }
+      });
+      return mapping;
+    };
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const bstr = evt.target.result;
+      const wb = XLSX.read(bstr, { type: 'binary' });
+      const wsname = wb.SheetNames[0];
+      const ws = wb.Sheets[wsname];
+      const data = XLSX.utils.sheet_to_json(ws, { header: 1 });
+
+      const [headerRow, ...rows] = data;
+      if (!headerRow) return;
+
+      const mapping = parseHeaderMapping(headerRow);
+      const imported = {};
+
+      rows.forEach(row => {
+        const companyName = row[0];
+        const company = companies.find(c => c.name === companyName);
+        if (!company) return;
+
+        const checklists = {};
+        mapping.forEach(({ code, fieldKey, index }) => {
+          const v = row[index];
+          if (!checklists[code]) {
+            checklists[code] = {
+              amount: '', prepared_by: '', prepared_date: '',
+              reviewed_by: '', reviewed_date: '', payment_type: ''
+            };
+          }
+          if (fieldKey === 'amount') {
+            const num = parseFloat(v);
+            if (!isNaN(num)) checklists[code].amount = num;
+          } else {
+            checklists[code][fieldKey] = v || '';
+          }
+        });
+
+        imported[company.id] = { header: {}, checklists };
+      });
+
+      setDataByCompany(imported);
+
+      const newFormData = {};
+      Object.entries(imported).forEach(([companyId, value]) => {
+        Object.entries(value.checklists).forEach(([code, itemData]) => {
+          const key = `${companyId}_${code}`;
+          newFormData[key] = itemData;
+        });
+      });
+      setFormData(newFormData);
+
+      MySwal.fire('✅ นำเข้าข้อมูลสำเร็จ', '', 'success');
+    };
+    reader.readAsBinaryString(file);
+  }
+
 
   // --------------------------------------------
   // รายชื่อบริษัทที่ผ่านตัวกรอง
@@ -1509,23 +1735,76 @@ export default function TaxMonthlyCards() {
 
             const hdr = dataByCompany[company.id]?.header || {};
             const hasInvoice = !!hdr.invoice_ref;
-            // เดิม: isFullyPaid = getTotalDueByCompany(company.id) > 0 && (getTotalDueByCompany(company.id) - (paymentsReceived[company.id] || 0)) <= 0;
+
             // ใหม่: อิง outstandingByCompany โดยตรง (ตาม invoice)
-            const isFullyPaid = (Number(outstandingByCompany[company.id] || 0) <= 0) && (dataByCompany[company.id]?.header?.invoice_ref);
+            const outstanding = Number(outstandingByCompany[company.id] || 0);
+            const isFullyPaid = outstanding <= 0 && hasInvoice;
+
+            // (ใหม่) สถานะ Due ภายในวันนี้ (เมื่อ invoice_date == due_date)
+            const dueToday = isSameDay(hdr?.invoice_date, hdr?.due_date);
+
+            // (อัปเดต) คำนวณ OverdueDays — แต่ไม่นับเป็น Overdue หากเป็น “ภายในวันนี้”
+            const overdueDays = hdr?.due_date ? calcOverdueDays(hdr.due_date) : 0;
+            const isOverdue = outstanding > 0 && !dueToday && overdueDays > 0;
+
+            // สีการ์ด: ถ้า Overdue → แดง, รองลงมา ถ้ามี IV หรือจ่ายครบ → เขียว, ไม่งั้นเทาอ่อน
+            const cardVariantClass = isOverdue
+              ? 'bg-danger bg-opacity-10'
+              : (hasInvoice || isFullyPaid) ? 'bg-success bg-opacity-10' : 'bg-light';
 
 
-            const cardGreen = hasInvoice || isFullyPaid;
 
             return (
               <Col key={company.id}>
                 <OverlayTrigger placement="top" overlay={<Tooltip>คลิกการ์ดเพื่อเลือก/แก้ไขหัวข้อในโมดอล</Tooltip>}>
                   <Card
-                    className={`position-relative shadow-sm rounded-4 border-0 mb-3 ${cardGreen ? 'bg-success bg-opacity-10' : 'bg-light'}`}
+                    className={`position-relative shadow-sm rounded-4 border-0 mb-3 ${cardVariantClass}`}
                     onClick={() => openModal(company)}
-                    style={{ cursor: 'pointer', transition: 'transform 0.2s ease', animation: isFullyPaid ? 'pulse 1.5s ease-in-out infinite' : 'none' }}
+                    style={{
+                      cursor: 'pointer',
+                      transition: 'transform 0.2s ease',
+                      animation: isFullyPaid ? 'pulse 1.5s ease-in-out infinite' : 'none'
+                    }}
                   >
-                    {/* Badge แสดงเลข IV */}
-                    {/* Badge มุมขวาบน: กล่องรวม (วางเป็นคอลัมน์) */}
+                    {/* Badge มุมซ้ายบน: ภายในวันนี้ / เกินกำหนด X วัน */}
+                    {(outstanding > 0) && (
+                      <div style={{ position: 'absolute', top: '0.5rem', left: '0.5rem', zIndex: 11 }}>
+                        {dueToday ? (
+                          <div
+                            style={{
+                              backgroundColor: '#ffc107',
+                              color: '#212529',
+                              padding: '0.25rem 0.6rem',
+                              fontSize: '0.8rem',
+                              borderRadius: '1rem',
+                              boxShadow: '0 0 4px rgba(0,0,0,0.2)',
+                              userSelect: 'none'
+                            }}
+                            title={`ครบกำหนด: วันนี้ (${hdr?.due_date || '-'})`}
+                          >
+                            ⏳ ภายในวันนี้
+                          </div>
+                        ) : isOverdue ? (
+                          <div
+                            style={{
+                              backgroundColor: '#dc3545',
+                              color: '#fff',
+                              padding: '0.25rem 0.6rem',
+                              fontSize: '0.8rem',
+                              borderRadius: '1rem',
+                              boxShadow: '0 0 4px rgba(0,0,0,0.2)',
+                              userSelect: 'none'
+                            }}
+                            title={`ครบกำหนดเมื่อ: ${hdr?.due_date || '-'}`}
+                          >
+                            ⏰ เกินกำหนด {overdueDays} วัน
+                          </div>
+                        ) : null}
+                      </div>
+                    )}
+
+
+                    {/* Badge มุมขวาบน: IV + Chips ใบเสร็จ */}
                     {hasInvoice && (
                       <div
                         style={{
@@ -1555,9 +1834,6 @@ export default function TaxMonthlyCards() {
                           onClick={(e) => {
                             e.stopPropagation();
                             openInvoicePrintByRef(hdr.invoice_ref);
-                            // TODO: ใส่ลิงก์หรือ navigate ไปหน้า IV
-                            // เช่น navigate(`/invoices/${hdr.invoice_ref}`)
-                            // หรือ window.open(..., '_blank')
                           }}
                           role="button"
                           aria-label={`เปิดใบแจ้งหนี้ ${hdr.invoice_ref}`}
@@ -1609,16 +1885,11 @@ export default function TaxMonthlyCards() {
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     openReceiptPrint(r);
-
-                                    // TODO: ใส่ลิงก์หรือ navigate ไปหน้า RE/RI/TAX ตาม r.ref
-                                    // เช่น navigate(`/receipts/${encodeURIComponent(r.ref)}`)
-                                    // หรือ window.open(..., '_blank')
                                   }}
                                   role="button"
                                   aria-label={`เปิดเอกสาร ${t} ${r.ref || ''}`}
                                 >
                                   {t}: {r.ref || '-'}
-                                  {/* {r.by ? ` · by ${r.by}` : ''} */}
                                 </div>
                               );
                             })
@@ -1696,11 +1967,17 @@ export default function TaxMonthlyCards() {
                           </Alert>
                         </Col>
                         <Col md={4}>
-                          <Alert variant="danger" className="py-2 mb-0 shadow-sm">
+                          <Alert variant={isOverdue ? 'danger' : dueToday ? 'warning' : 'secondary'} className="py-2 mb-0 shadow-sm">
                             <i className="bi bi-exclamation-circle-fill me-1" />
                             <strong>ยอดค้าง:</strong>{' '}
                             {Number(outstandingByCompany[company.id] ?? 0).toLocaleString()} บาท
+                            {dueToday ? (
+                              <span className="ms-2">(ภายในวันนี้)</span>
+                            ) : isOverdue ? (
+                              <span className="ms-2">(เกินกำหนด {overdueDays} วัน)</span>
+                            ) : null}
                           </Alert>
+
                         </Col>
                       </Row>
 
@@ -2137,151 +2414,6 @@ export default function TaxMonthlyCards() {
         </Modal.Footer>
       </Modal>
 
-    </Container >
+    </Container>
   );
-
-  // --------------------------------------------
-  // ส่งออก Excel
-  // --------------------------------------------
-  function handleExportToExcel() {
-    setShowExportModal(false);
-    MySwal.fire({
-      title: 'ยืนยันการดาวน์โหลด?',
-      text: 'คุณต้องการส่งออกไฟล์ Excel หรือไม่?',
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'ใช่, ดาวน์โหลดเลย',
-      cancelButtonText: 'ยกเลิก'
-    }).then(result => {
-      if (!result.isConfirmed) return;
-
-      const headers = ['ชื่อบริษัท'];
-      accountItems.forEach(({ code, name }) => {
-        const prefix = `${name} [${code}]`;
-        if (exportFields.amount) headers.push(`${prefix} - จำนวนเงิน`);
-        if (exportFields.prepared_by) headers.push(`${prefix} - ผู้จัดทำ`);
-        if (exportFields.prepared_date) headers.push(`${prefix} - วันที่จัดทำ`);
-        if (exportFields.reviewed_by) headers.push(`${prefix} - ผู้ตรวจ`);
-        if (exportFields.reviewed_date) headers.push(`${prefix} - วันที่ตรวจ`);
-        if (exportFields.payment_type) headers.push(`${prefix} - ประเภทการจ่ายเงิน`);
-      });
-      if (exportFields.amount) headers.push('รวมภาษี&SSO');
-
-      const rows = [];
-      filteredCompanies.forEach(company => {
-        const checklist = dataByCompany[company.id]?.checklists || {};
-        const row = [company.name];
-        let total = 0;
-
-        accountItems.forEach(({ code }) => {
-          const entry = checklist[code] || {};
-          const amount = parseFloat(entry.amount);
-          if (exportFields.amount) {
-            row.push(!isNaN(amount) ? amount : '');
-            if (!isNaN(amount)) total += amount;
-          }
-          if (exportFields.prepared_by) row.push(entry.prepared_by || '');
-          if (exportFields.prepared_date) row.push(entry.prepared_date || '');
-          if (exportFields.reviewed_by) row.push(entry.reviewed_by || '');
-          if (exportFields.reviewed_date) row.push(entry.reviewed_date || '');
-          if (exportFields.payment_type) row.push(entry.payment_type || '');
-        });
-
-        if (exportFields.amount) row.push(total);
-        rows.push(row);
-      });
-
-      const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'Checklist Summary');
-      XLSX.writeFile(workbook, 'tax_monthly_summary.xlsx');
-    });
-  }
-
-  // --------------------------------------------
-  // นำเข้า Excel (อ่านตาม header: "ชื่อ [code] - field")
-  // --------------------------------------------
-  function handleImportFromExcel(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    const fieldMapTh = {
-      'จำนวนเงิน': 'amount',
-      'ผู้จัดทำ': 'prepared_by',
-      'วันที่จัดทำ': 'prepared_date',
-      'ผู้ตรวจ': 'reviewed_by',
-      'วันที่ตรวจ': 'reviewed_date',
-      'ประเภทการจ่ายเงิน': 'payment_type'
-    };
-
-    const parseHeaderMapping = (headerRow) => {
-      const mapping = [];
-      headerRow.forEach((h, i) => {
-        if (i === 0) return; // ชื่อบริษัท
-        const text = String(h || '').trim();
-        const m = text.match(/^(.+)\s+\[([^\]]+)\]\s+-\s+(.+)$/);
-        if (m) {
-          const code = m[2];
-          const fieldTh = m[3].trim();
-          const fieldKey = fieldMapTh[fieldTh];
-          if (fieldKey) mapping.push({ code, fieldKey, index: i });
-        }
-      });
-      return mapping;
-    };
-
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      const bstr = evt.target.result;
-      const wb = XLSX.read(bstr, { type: 'binary' });
-      const wsname = wb.SheetNames[0];
-      const ws = wb.Sheets[wsname];
-      const data = XLSX.utils.sheet_to_json(ws, { header: 1 });
-
-      const [headerRow, ...rows] = data;
-      if (!headerRow) return;
-
-      const mapping = parseHeaderMapping(headerRow);
-      const imported = {};
-
-      rows.forEach(row => {
-        const companyName = row[0];
-        const company = companies.find(c => c.name === companyName);
-        if (!company) return;
-
-        const checklists = {};
-        mapping.forEach(({ code, fieldKey, index }) => {
-          const v = row[index];
-          if (!checklists[code]) {
-            checklists[code] = {
-              amount: '', prepared_by: '', prepared_date: '',
-              reviewed_by: '', reviewed_date: '', payment_type: ''
-            };
-          }
-          if (fieldKey === 'amount') {
-            const num = parseFloat(v);
-            if (!isNaN(num)) checklists[code].amount = num;
-          } else {
-            checklists[code][fieldKey] = v || '';
-          }
-        });
-
-        imported[company.id] = { header: {}, checklists };
-      });
-
-      setDataByCompany(imported);
-
-      const newFormData = {};
-      Object.entries(imported).forEach(([companyId, value]) => {
-        Object.entries(value.checklists).forEach(([code, itemData]) => {
-          const key = `${companyId}_${code}`;
-          newFormData[key] = itemData;
-        });
-      });
-      setFormData(newFormData);
-
-      MySwal.fire('✅ นำเข้าข้อมูลสำเร็จ', '', 'success');
-    };
-    reader.readAsBinaryString(file);
-  }
 }
