@@ -4,6 +4,28 @@ const db = require('../db');
 const authenticateToken = require('../middleware/authenticateToken');
 const { generateInvoiceNoPerCompanyTeam } = require('../utils/sequenceGenerator');
 const { formatCustomerName } = require('../utils/customerName');
+// ⬇️ เพิ่ม import และ config สำหรับอีเมล + multer
+const mailer = require('../utils/mailer'); // ปรับ path ให้ตรงโปรเจคคุณ
+
+const multer = require('multer');
+
+// เก็บไฟล์ไว้ในหน่วยความจำ (เหมาะกับการแนบไฟล์ส่งอีเมล)
+const storage = multer.memoryStorage();
+
+// กรองชนิดไฟล์แบบเบื้องต้น (อนุญาต pdf, รูป, และไฟล์ทั่วไป)
+function fileFilter(req, file, cb) {
+  // ถ้าอยากเข้มงวดกว่านี้ ให้จำกัด mimetype/นามสกุล
+  cb(null, true);
+}
+
+const upload = multer({
+  storage,
+  fileFilter,
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10 MB ต่อไฟล์
+    files: 12                    // รวมได้มากสุด 12 ไฟล์
+  }
+});
 
 /* ────────────────────────────────────────────────────────────
  * Utils & Helpers
@@ -281,6 +303,170 @@ router.post('/', authenticateToken, async (req, res) => {
     connection.release();
   }
 });
+
+router.post('/:id/email-preview', authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const connection = await db.promise().getConnection();
+
+  try {
+    // Load invoice
+    const [[invoice]] = await connection.query(
+      'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+      [id]
+    );
+    if (!invoice) {
+      return res.status(404).json({ error: 'Invoice not found' });
+    }
+
+    // Load customer
+    const [[customerRow]] = await connection.query(
+      'SELECT id, name, email FROM customers WHERE id = ?',
+      [invoice.customer_id]
+    );
+    if (!customerRow) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    // Load company
+    const [[companyRow]] = await connection.query(
+      'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
+       FROM sme_company WHERE id = ?',
+      [invoice.company_id]
+    );
+    if (!companyRow) {
+      return res.status(404).json({ error: 'Company not found' });
+    }
+
+    // Ask Gemini to generate subject + body
+    const gen = await mailer.generateWithGemini({
+      companyName: companyRow.company_name,
+      customerName: customerRow.name,
+      invoiceRef: invoice.invoice_ref,
+      invoiceDate: invoice.invoice_date,
+      dueDate: invoice.due_date,
+      total: invoice.total,
+      company: companyRow,
+    });
+
+    if (!gen) {
+      return res.status(500).json({ error: 'Failed to generate email preview' });
+    }
+
+    res.json({
+      subject: gen.subject,
+      body: gen.body,
+    });
+  } catch (err) {
+    console.error('❌ Email preview error:', err.message);
+    res.status(500).json({ error: 'Failed to generate preview', details: err.message });
+  } finally {
+    connection.release();
+  }
+});
+
+// POST /api/invoices/:id/send-email
+router.post(
+    '/:id/send-email',
+    authenticateToken,
+    upload.fields([
+        { name: 'invoice_pdf', maxCount: 1 }, // Expect one invoice_pdf file
+        { name: 'attachments', maxCount: 10 } // Allow up to 10 additional attachments
+    ]),
+    async (req, res) => {
+        const { id } = req.params;
+        const connection = await db.promise().getConnection();
+
+        try {
+            // Get invoice
+            const [[invoice]] = await connection.query(
+                'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+                [id]
+            );
+            if (!invoice) {
+                return res.status(404).json({ error: 'Invoice not found' });
+            }
+
+            // Get customer by id
+            const [[customerRow]] = await connection.query(
+                'SELECT id, name, email, tax_id, address FROM customers WHERE id = ?',
+                [invoice.customer_id]
+            );
+            if (!customerRow) {
+                return res.status(404).json({ error: 'Customer not found' });
+            }
+
+            // Allow FE to provide an override recipient via body.to
+            const bodyTo = (req.body.to) ? String(req.body.to).trim() : '';
+            const customerEmail = customerRow.email ? String(customerRow.email).trim() : '';
+
+            // Get company info
+            const [[companyRow]] = await connection.query(
+                'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
+                 FROM sme_company WHERE id = ?',
+                [invoice.company_id]
+            );
+            if (!companyRow) {
+                return res.status(404).json({ error: 'Company not found' });
+            }
+
+            // Get items
+            const [itemsRows] = await connection.query(
+                'SELECT * FROM quotation_items WHERE quotation_id = ?',
+                [id]
+            );
+
+            // Determine final recipient: prefer FE-supplied 'to', then customer email
+            const targetEmail = bodyTo || customerEmail;
+            if (!targetEmail) {
+                return res.status(400).json({ error: 'No recipient email', code: 'NO_EMAIL', hint: 'Provide "to" in request body.' });
+            }
+
+            // Prepare email attachments
+            const attachments = [];
+            if (req.files['invoice_pdf'] && req.files['invoice_pdf'].length > 0) {
+                attachments.push({
+                    filename: `${invoice.invoice_ref || invoice.quotation_no || 'invoice'}.pdf`,
+                    content: req.files['invoice_pdf'][0].buffer, // Raw buffer from multer
+                    contentType: 'application/pdf'
+                });
+            }
+            if (req.files['attachments']) {
+                req.files['attachments'].forEach((file) => {
+                    attachments.push({
+                        filename: file.originalname || `attachment_${attachments.length + 1}`,
+                        content: file.buffer,
+                        contentType: file.mimetype || 'application/octet-stream'
+                    });
+                });
+            }
+
+            // Prepare email body (use body from frontend)
+            const emailBody = req.body.body || '';
+            console.log('email body: ',emailBody);
+
+            // Send email
+            await mailer.sendInvoiceEmail({
+                to: targetEmail,
+                subject: req.body.subject || `Invoice ${invoice.invoice_ref || invoice.quotation_no || ''}`,
+                body: emailBody,
+                quotation: invoice,
+                company: companyRow,
+                items: itemsRows,
+                copyType: 'ต้นฉบับ',
+                attachments: attachments // Pass attachments to mailer
+            });
+
+            res.json({ success: true, message: 'Invoice email sent' });
+        } catch (err) {
+            console.error('❌ Send invoice email error:', err.message);
+            res.status(500).json({ error: 'Failed to send invoice email', details: err.message });
+        } finally {
+            connection.release();
+        }
+    }
+);
+
+
 
 // ✏️ PUT /api/invoices/:id — อัปเดตใบแจ้งหนี้ + รายการ (กันสิทธิ์)
 router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {

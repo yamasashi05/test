@@ -3,13 +3,32 @@
 const nodemailer = require('nodemailer');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 
-// ---------- Gemini email body ----------
-async function generateWithGemini({ companyName, customerName, invoiceRef, invoiceDate, dueDate, total, company = {} }) {
+function stripHtml(html) {
+  return html.replace(/<\/p>\s*<p>/gi, '\n\n') // convert paragraph breaks
+             .replace(/<[^>]*>/g, '')          // remove tags
+             .trim();
+}
+
+/* ──────────────────────────────────────────────
+ * Gemini Email Generator
+ * ────────────────────────────────────────────── */
+async function generateWithGemini({
+  companyName,
+  customerName,
+  invoiceRef,
+  invoiceDate,
+  dueDate,
+  total,
+  company = {},
+}) {
   const apiKey = process.env.GEMINI_API_KEY2;
   if (!apiKey) return null;
+
   try {
     const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-2.0-flash' });
+    const model = genAI.getGenerativeModel({
+      model: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+    });
 
     const currency = (n) => Number(n || 0).toFixed(2);
     const bank = company?.bank || '';
@@ -51,13 +70,21 @@ CompanyWebsite: ${website}
 
     const resp = await model.generateContent([{ text: prompt }]);
     const text = resp.response.text();
-    // Safety: some models may add code fences; strip them
-    const jsonText = text.replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim();
+
+    // Safety: strip code fences if added
+    const jsonText = text
+      .replace(/^```(?:json)?/i, '')
+      .replace(/```$/i, '')
+      .trim();
+
     const data = JSON.parse(jsonText);
+
     if (data && data.subject && (data.body || data.body_html)) {
-      // Normalize possible body_html key to body
       if (!data.body && data.body_html) data.body = data.body_html;
-      return data;
+      return {
+        subject: String(data.subject).slice(0, 140),
+        body: stripHtml(String(data.body || ''  )),
+      };
     }
   } catch (e) {
     console.error('[mailer.gemini] generation failed:', e.message || e);
@@ -65,7 +92,9 @@ CompanyWebsite: ${website}
   return null;
 }
 
-// ---------- Nodemailer transporter ----------
+/* ──────────────────────────────────────────────
+ * Nodemailer Transporter
+ * ────────────────────────────────────────────── */
 const transporter = nodemailer.createTransport({
   service: process.env.EMAIL_SERVICE || 'gmail',
   auth: {
@@ -74,45 +103,22 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-// ---------- Send Invoice Email ----------
-async function sendInvoiceEmail({ to, quotation, company, attachments = [] }) {
+/* ──────────────────────────────────────────────
+ * Send Invoice Email
+ * ────────────────────────────────────────────── */
+async function sendInvoiceEmail({ to, subject, body, attachments = [] }) {
   if (!to) return;
+
   const fromAddr = process.env.EMAIL_FROM || process.env.EMAIL_USER;
+  const htmlBody = body
+  .replace(/\n/g, '<br>') // convert line breaks
+  .replace(/\s\s+/g, ' '); // optional: collapse extra spaces
 
-  let subject = `Invoice ${quotation?.invoice_ref || ''}`.trim();
-  let htmlBody = `
-    <p>เรียนคุณ ${quotation?.customer_name || ''},</p>
-    <p>กรุณาพบใบแจ้งหนี้แนบมาพร้อมนี้</p>
-  `;
-
-  // Try Gemini AI for subject + body
-  try {
-    const gen = await generateWithGemini({
-      companyName: company?.company_name,
-      customerName: quotation?.customer_name,
-      invoiceRef: quotation?.invoice_ref,
-      invoiceDate: quotation?.invoice_date,
-      dueDate: quotation?.due_date,
-      total: quotation?.total,
-      company,
-    });
-    if (gen) {
-      subject = String(gen.subject || '').slice(0, 140) || subject;
-      const body = String(gen.body || '').trim();
-      // Use AI-produced HTML body if it looks like HTML; otherwise wrap in <p>
-      if (body && /<\w+[^>]*>/.test(body)) {
-        htmlBody = body;
-      } else if (body) {
-        htmlBody = `<p>${body}</p>`;
-      }
-    }
-  } catch (_) {}
-
-  // Send email with provided attachments (PDF from your invoice form)
   await transporter.sendMail({
     from: fromAddr,
     to,
     subject,
+    body: body,
     html: `
       <html>
         <body>
@@ -129,4 +135,10 @@ async function sendInvoiceEmail({ to, quotation, company, attachments = [] }) {
   });
 }
 
-module.exports = { sendInvoiceEmail };
+/* ──────────────────────────────────────────────
+ * Exports
+ * ────────────────────────────────────────────── */
+module.exports = {
+  generateWithGemini,
+  sendInvoiceEmail,
+};

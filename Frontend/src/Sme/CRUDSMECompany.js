@@ -4,48 +4,74 @@ import axios from 'axios';
 import Swal from 'sweetalert2';
 import Sidebar from '../Components/Sidebar';
 
+// ✅ สร้าง axios instance ผูก baseURL + token อัตโนมัติ
+const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:3000';
+const api = axios.create({ baseURL: `${API_BASE}/api` });
+api.interceptors.request.use((cfg) => {
+  const t = localStorage.getItem('token');
+  if (t) cfg.headers.Authorization = `Bearer ${t}`;
+  return cfg;
+});
+
 function CRUDSMECompany() {
   const [companies, setCompanies] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editingCompany, setEditingCompany] = useState(null);
+
+  // ✅ เพิ่ม prefix ใน initialForm
   const initialForm = {
-    company_name: '', tax_id: '', name_en: '', address: '', branch: '',
-    tel: '', email: '', account_name: '', bank: '', account_id: '', qr_code: '', website: ''
+    company_name: '',
+    prefix: '',            // ⬅️ สำคัญ
+    tax_id: '',
+    name_en: '',
+    address: '',
+    branch: '',
+    tel: '',
+    email: '',
+    account_name: '',
+    bank: '',
+    account_id: '',
+    qr_code: '',
+    website: ''
   };
   const [formData, setFormData] = useState(initialForm);
 
-  const token = localStorage.getItem('token');
-  const headers = { Authorization: `Bearer ${token}` };
-
   useEffect(() => { fetchCompanies(); }, []);
+
+  const toastErr = (title, err) => {
+    const msg = err?.response?.data?.error || err?.message || 'Unknown error';
+    Swal.fire(title, msg, 'error');
+  };
 
   const fetchCompanies = async () => {
     try {
-      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, { headers });
+      const res = await api.get('/sme_company'); // ถ้า backend เปิด public GET จะผ่านได้, ถ้าต้อง auth ก็ได้อยู่เพราะ interceptor ใส่ token
       setCompanies(res.data || []);
-    } catch {
-      Swal.fire('ผิดพลาด', 'โหลดข้อมูลบริษัทไม่สำเร็จ', 'error');
+    } catch (err) {
+      toastErr('โหลดข้อมูลบริษัทไม่สำเร็จ', err);
     }
   };
 
   const handleSave = async () => {
+    if (!String(formData.company_name || '').trim()) {
+      Swal.fire('กรอกไม่ครบ', 'กรุณากรอกชื่อบริษัท', 'warning');
+      return;
+    }
     try {
       if (editingCompany) {
-        await axios.put(
-          `${process.env.REACT_APP_API_URL}/api/sme_company/${editingCompany.id}`,
-          formData, { headers }
-        );
+        await api.put(`/sme_company/${editingCompany.id}`, formData);
         Swal.fire('สำเร็จ', 'แก้ไขข้อมูลบริษัทเรียบร้อยแล้ว', 'success');
       } else {
-        await axios.post(`${process.env.REACT_APP_API_URL}/api/sme_company`, formData, { headers });
+        await api.post('/sme_company', formData);
         Swal.fire('สำเร็จ', 'เพิ่มบริษัทใหม่เรียบร้อย', 'success');
       }
       setShowModal(false);
       setEditingCompany(null);
       setFormData(initialForm);
       fetchCompanies();
-    } catch {
-      Swal.fire('ผิดพลาด', 'บันทึกข้อมูลบริษัทไม่สำเร็จ', 'error');
+    } catch (err) {
+      // โชว์รายละเอียด error จาก backend (เช่น 401/403/duplicate ฯลฯ)
+      toastErr('บันทึกข้อมูลบริษัทไม่สำเร็จ', err);
     }
   };
 
@@ -60,11 +86,11 @@ function CRUDSMECompany() {
     });
     if (confirm.isConfirmed) {
       try {
-        await axios.delete(`${process.env.REACT_APP_API_URL}/api/sme_company/${id}`, { headers });
+        await api.delete(`/sme_company/${id}`);
         Swal.fire('ลบแล้ว', 'ลบบริษัทเรียบร้อย', 'success');
         fetchCompanies();
-      } catch {
-        Swal.fire('ผิดพลาด', 'ไม่สามารถลบบริษัทได้', 'error');
+      } catch (err) {
+        toastErr('ไม่สามารถลบบริษัทได้', err);
       }
     }
   };
@@ -111,11 +137,12 @@ function CRUDSMECompany() {
                 <th>Email</th>
                 <th>เว็บไซต์</th>
                 <th>คำนำหน้า</th>
+                <th>จัดการ</th>{/* ⬅️ เพิ่มหัวคอลัมน์ให้ตรงกับปุ่ม */}
               </tr>
             </thead>
             <tbody>
               {companies.length === 0 ? (
-                <tr><td colSpan="8" className="text-center">ไม่มีข้อมูล</td></tr>
+                <tr><td colSpan="9" className="text-center">ไม่มีข้อมูล</td></tr>
               ) : (
                 companies.map((c, idx) => (
                   <tr key={c.id}>
@@ -127,13 +154,14 @@ function CRUDSMECompany() {
                     <td>{c.email}</td>
                     <td>{c.website}</td>
                     <td>{c.prefix}</td>
-                    <td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
                       <Button
                         variant="outline-primary" size="sm"
                         onClick={() => {
                           setEditingCompany(c);
                           setFormData({
                             company_name: c.company_name || '',
+                            prefix: c.prefix || '',             // ✅ ensure bind
                             tax_id: c.tax_id || '',
                             name_en: c.name_en || '',
                             address: c.address || '',
@@ -144,8 +172,7 @@ function CRUDSMECompany() {
                             bank: c.bank || '',
                             account_id: c.account_id || '',
                             qr_code: c.qr_code || '',
-                            website: c.website || '',
-                            prefix: c.prefix || ''
+                            website: c.website || ''
                           });
                           setShowModal(true);
                         }}
@@ -169,6 +196,7 @@ function CRUDSMECompany() {
         </Modal.Header>
         <Modal.Body>
           {renderInput('ชื่อบริษัท', 'company_name', 'text', true)}
+          {renderInput('คำนำหน้า', 'prefix')} {/* ⬅️ ย้ายขึ้นมาใกล้ชื่อบริษัทก็ได้ */}
           {renderInput('ชื่ออังกฤษ', 'name_en')}
           {renderInput('เลขผู้เสียภาษี', 'tax_id')}
           {renderInput('ที่อยู่', 'address')}
@@ -180,7 +208,6 @@ function CRUDSMECompany() {
           {renderInput('เลขที่บัญชี', 'account_id')}
           {renderInput('QR Code (URL/Path)', 'qr_code')}
           {renderInput('เว็บไซต์', 'website')}
-          {renderInput('คำนำหน้า', 'prefix')}
         </Modal.Body>
         <Modal.Footer>
           <Button variant="secondary" onClick={() => setShowModal(false)}>ยกเลิก</Button>
