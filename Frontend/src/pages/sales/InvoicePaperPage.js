@@ -232,15 +232,29 @@ export default function InvoicePaperPage() {
     setSending(false);
   }
 };
-    const handleInputChange = (e) => {
-        const { name, value } = e.target;
-        setEmailData(prev => ({ ...prev, [name]: value }));
-    };
+    const [showToolbar, setShowToolbar] = useState(false);
+const messageRef = useRef(null);
 
-    const handleFileChange = (e) => {
-        setAttachedFiles([...e.target.files]);
-    };
+const applyCommand = (command, value = null) => {
+  if (messageRef.current) {
+    messageRef.current.focus();
+    document.execCommand(command, false, value);
+    setEmailData((prev) => ({ ...prev, message: messageRef.current.innerHTML }));
+  }
+};
 
+const handleInputChange = (e) => {
+  const { name } = e.target;
+  let value = e.target.innerHTML;
+  if (name === 'message') {
+    value = value.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
+    setEmailData((prev) => ({ ...prev, [name]: value }));
+  }
+};
+
+const handleFileChange = (e) => {
+  setAttachedFiles([...e.target.files]);
+};
     if (loading) {
         return (
             <div className="p-5 text-center">
@@ -356,16 +370,49 @@ export default function InvoicePaperPage() {
                         )}
                     </div>
                     <div>
-                        <label>Add message that want to send...</label>
-                        <textarea
-                            name="message"
-                            value={emailData.message}
-                            onChange={handleInputChange}
-                            className="form-control mb-2"
-                            rows="3"
-                            placeholder="Add message here..."
-                        ></textarea>
-                    </div>
+  <label>Add message that want to send...</label>
+  {/* Contenteditable Div */}
+  <div
+    contentEditable
+    name="message"
+    onInput={handleInputChange}
+    className="form-control mb-2"
+    style={{ minHeight: '100px', border: '1px solid #ced4da', padding: '8px' }}
+    placeholder="Add message here..."
+    ref={messageRef}
+    dangerouslySetInnerHTML={{ __html: emailData.message || '' }}
+  ></div>
+  {/* Toggle Formatting Button and Toolbar */}
+  <div className="mb-2">
+    <button
+      onClick={() => {
+        setShowToolbar(!showToolbar);
+        if (messageRef.current) messageRef.current.focus();
+      }}
+      style={{ fontSize: '16px', textDecoration: 'underline', padding: '2px 8px' }}
+    >
+      A
+    </button>
+    {showToolbar && (
+      <div className="editor-toolbar" style={{ display: 'flex', gap: '5px', padding: '5px', background: '#f8f9fa', border: '1px solid #ced4da', borderRadius: '4px', marginTop: '5px' }}>
+        <button onClick={() => applyCommand('bold')} style={{ fontWeight: 'bold' }}>B</button>
+        <button onClick={() => applyCommand('italic')} style={{ fontStyle: 'italic' }}>I</button>
+        <button onClick={() => applyCommand('underline')} style={{ textDecoration: 'underline' }}>U</button>
+        <button onClick={() => applyCommand('insertUnorderedList')}>•</button>
+        <select onChange={(e) => applyCommand('fontSize', e.target.value)}>
+          <option value="1">Small</option>
+          <option value="3">Normal</option>
+          <option value="5">Large</option>
+        </select>
+        <select onChange={(e) => applyCommand('fontName', e.target.value)}>
+          <option value="Arial">Arial</option>
+          <option value="Times New Roman">Times New Roman</option>
+          <option value="Courier New">Courier New</option>
+        </select>
+      </div>
+    )}
+  </div>
+</div>
                 </Modal.Body>
                 <Modal.Footer style={{ display: 'flex', justifyContent: 'flex-end' }}>
                     <Button variant="secondary" onClick={handleCloseEmailModal}>
