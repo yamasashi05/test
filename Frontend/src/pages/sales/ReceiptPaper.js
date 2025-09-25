@@ -169,10 +169,11 @@ export default function ReceiptPaper({
     const pageNumberStyle = {
       position: "absolute",
       right: 24,
-      bottom: isLast ? 18 : 42,
+      bottom: -10, // safely above page cut line
       fontSize: 12,
       opacity: 0.85,
-      zIndex: 20,
+      zIndex: 9999,
+      pointerEvents: "none",
     };
 
     return (
@@ -464,13 +465,7 @@ export default function ReceiptPaper({
             {/* การชำระเงิน */}
             <div
               className="rdoc-row-remark rdoc-remark"
-              style={{
-                position: "absolute",
-                bottom: 130,
-                left: 45,
-                width: "100%",
-                zIndex: 10,
-              }}
+              style={{ marginTop: 10, minHeight: 60 }}
             >
               <b>การชำระเงิน (Conditions of Payments):</b>
               <div
@@ -535,7 +530,7 @@ export default function ReceiptPaper({
           <div
             style={{
               position: "absolute",
-              bottom: 20,
+              bottom: -25,
               right: 30,
               fontSize: 12,
               opacity: 0.75,

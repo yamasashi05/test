@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import InvoicePaper from './InvoicePaper';
 import axios from 'axios';
@@ -67,13 +67,16 @@ export default function InvoicePaperPage() {
 
     const handleDownloadPDF = () => {
         if (!printRef.current) return;
+        const node = printRef.current;
+
         html2pdf()
-            .from(printRef.current)
+            .from(node)
             .set({
                 margin: [0, 0, 0, 0],
-                filename: `${quotation?.quotation_no || 'quotation'}.pdf`,
+                filename: `${quotation?.invoice_ref || 'quotation'}.pdf`,
                 html2canvas: { scale: 2 },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                pagebreak: { mode: ['css', 'legacy'] }
             })
             .save();
     };

@@ -52,14 +52,21 @@ export default function ReceiptPrintPage() {
     };
 
     const handleDownloadPDF = () => {
-        if (!printRef.current) return;
+        const node = printRef.current;
+        if (!node) return;
         html2pdf()
-            .from(printRef.current)
+            .from(node)
             .set({
                 margin: [0, 0, 0, 0],
                 filename: `${receipt?.receipt_ref || 'receipt'}.pdf`,
-                html2canvas: { scale: 2 },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                html2canvas: {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff',
+                    letterRendering: true,
+                },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                pagebreak: { mode: ['css', 'legacy'] },
             })
             .save();
     };
