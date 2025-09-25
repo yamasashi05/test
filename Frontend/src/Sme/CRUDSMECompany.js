@@ -110,7 +110,7 @@ function CRUDSMECompany() {
                 <th>เบอร์โทร</th>
                 <th>Email</th>
                 <th>เว็บไซต์</th>
-                <th>จัดการ</th>
+                <th>คำนำหน้า</th>
               </tr>
             </thead>
             <tbody>
@@ -126,6 +126,7 @@ function CRUDSMECompany() {
                     <td>{c.tel}</td>
                     <td>{c.email}</td>
                     <td>{c.website}</td>
+                    <td>{c.prefix}</td>
                     <td>
                       <Button
                         variant="outline-primary" size="sm"
@@ -143,7 +144,8 @@ function CRUDSMECompany() {
                             bank: c.bank || '',
                             account_id: c.account_id || '',
                             qr_code: c.qr_code || '',
-                            website: c.website || ''
+                            website: c.website || '',
+                            prefix: c.prefix || ''
                           });
                           setShowModal(true);
                         }}
@@ -178,6 +180,7 @@ function CRUDSMECompany() {
           {renderInput('เลขที่บัญชี', 'account_id')}
           {renderInput('QR Code (URL/Path)', 'qr_code')}
           {renderInput('เว็บไซต์', 'website')}
+          {renderInput('คำนำหน้า', 'prefix')}
         </Modal.Body>
         <Modal.Footer>
           <Button variant="secondary" onClick={() => setShowModal(false)}>ยกเลิก</Button>
