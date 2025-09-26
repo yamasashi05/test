@@ -237,56 +237,41 @@ const [showToolbar, setShowToolbar] = useState(false);
 const messageRef = useRef(null);
 
 const applyCommand = (command, value = null) => {
-  if (!messageRef.current) return;
+    if (!messageRef.current) return;
 
-  messageRef.current.focus();
-  const selection = window.getSelection();
+    messageRef.current.focus();
+    const selection = window.getSelection();
 
-  // Ensure a valid selection or create one
-  if (!selection.rangeCount || selection.toString().length === 0) {
-    const range = document.createRange();
-    const textNode = document.createTextNode('\u00A0');
-    messageRef.current.appendChild(textNode);
-    range.selectNodeContents(textNode);
-    selection.removeAllRanges();
-    selection.addRange(range);
-  }
-
-  try {
-    if (command === 'fontName') {
-      document.execCommand('styleWithCSS', false, true);
-      document.execCommand('fontName', false, value);
-      messageRef.current.querySelectorAll('font').forEach((fontEl) => {
-        if (fontEl.innerText.trim()) {
-          const span = document.createElement('span');
-          span.style.fontFamily = value;
-          span.innerHTML = fontEl.innerHTML;
-          fontEl.replaceWith(span);
-        } else {
-          fontEl.remove();
-        }
-      });
-    } else {
-      document.execCommand(command, false, value);
+    // Ensure a valid selection or create one
+    if (!selection.rangeCount || selection.toString().length === 0) {
+        const range = document.createRange();
+        const textNode = document.createTextNode('\u00A0');
+        messageRef.current.appendChild(textNode);
+        range.selectNodeContents(textNode);
+        selection.removeAllRanges();
+        selection.addRange(range);
     }
 
-    // Normalize bold tags
-    messageRef.current.querySelectorAll('b, strong').forEach((el) => {
-      el.style.fontSize = 'inherit';
-    });
-  } catch (err) {
-    console.error(`Error applying command ${command}:`, err);
-  }
+    try {
+        document.execCommand(command, false, value);
 
-  // Update emailData
-  const sanitizedContent = messageRef.current.innerHTML.replace(
-    /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
-    ''
-  );
-  setEmailData((prev) => ({
-    ...prev,
-    message: sanitizedContent,
-  }));
+        // Normalize bold tags
+        messageRef.current.querySelectorAll('b, strong').forEach((el) => {
+            el.style.fontSize = 'inherit';
+        });
+    } catch (err) {
+        console.error(`Error applying command ${command}:`, err);
+    }
+
+    // Update emailData
+    const sanitizedContent = messageRef.current.innerHTML.replace(
+        /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
+        ''
+    );
+    setEmailData((prev) => ({
+        ...prev,
+        message: sanitizedContent,
+    }));
 };
 
 const handleInputChange = (e) => {
@@ -531,17 +516,6 @@ const handleFileChange = (e) => {
                     <option value="5">24px</option>
                     <option value="6">32px</option>
                     <option value="7">36px</option>
-                    </select>
-                    <select
-                    onChange={(e) => applyCommand('fontName', e.target.value)}
-                    style={{ padding: '5px', borderRadius: '4px' }}
-                    defaultValue="Arial, sans-serif"
-                    >
-                    <option value="Arial, sans-serif">Arial</option>
-                    <option value="'Times New Roman', serif">Times New Roman</option>
-                    <option value="'Courier New', monospace">Courier New</option>
-                    <option value="Verdana, sans-serif">Verdana</option>
-                    <option value="Georgia, serif">Georgia</option>
                     </select>
                 </div>
                 )}
