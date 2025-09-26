@@ -29,6 +29,7 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
         zIndex: 9999,
         pointerEvents: "none",
       };
+      const emptyRowCount = Math.max(0, chunkSize - pageItems.length);
       return (
     <div key={pageIndex} className="idoc-a4-paper" style={{ position: "relative" }}>
       {/* Header */}
@@ -158,7 +159,7 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
 
             return (
               <tr key={i}>
-                <td>{(pageIndex * 8) + i + 1}</td>
+                <td>{(pageIndex * chunkSize) + i + 1}</td>
                 <td className="qdoc-td-desc">
                   <div className="qdoc-bold">{item.description}</div>
                   {item.remark && (
@@ -184,8 +185,18 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
               </tr>
             );
           })}
-          {/* Fill empty rows if space left */}
-          {/* removed filler rows */}
+          {Array.from({ length: emptyRowCount }).map((_, fillerIndex) => (
+            <tr key={`empty-${pageIndex}-${fillerIndex}`}>
+              <td>&nbsp;</td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+            </tr>
+          ))}
         </tbody>
       </table>
 
@@ -312,3 +323,4 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
     </>
   );
 }
+
