@@ -104,13 +104,14 @@ function CRUDSMECompany() {
             <thead>
               <tr>
                 <th>#</th>
+                <th>คำนำหน้า</th>
                 <th>ชื่อบริษัท</th>
                 <th>ชื่ออังกฤษ</th>
                 <th>เลขผู้เสียภาษี</th>
                 <th>เบอร์โทร</th>
                 <th>Email</th>
                 <th>เว็บไซต์</th>
-                <th>คำนำหน้า</th>
+                
               </tr>
             </thead>
             <tbody>
@@ -120,19 +121,21 @@ function CRUDSMECompany() {
                 companies.map((c, idx) => (
                   <tr key={c.id}>
                     <td>{idx + 1}</td>
+                    <td>{c.prefix}</td>
                     <td>{c.company_name}</td>
                     <td>{c.name_en}</td>
                     <td>{c.tax_id}</td>
                     <td>{c.tel}</td>
                     <td>{c.email}</td>
                     <td>{c.website}</td>
-                    <td>{c.prefix}</td>
+                    
                     <td>
                       <Button
                         variant="outline-primary" size="sm"
                         onClick={() => {
                           setEditingCompany(c);
                           setFormData({
+                            prefix: c.prefix || '',
                             company_name: c.company_name || '',
                             tax_id: c.tax_id || '',
                             name_en: c.name_en || '',
@@ -145,7 +148,7 @@ function CRUDSMECompany() {
                             account_id: c.account_id || '',
                             qr_code: c.qr_code || '',
                             website: c.website || '',
-                            prefix: c.prefix || ''
+                            
                           });
                           setShowModal(true);
                         }}
@@ -168,6 +171,7 @@ function CRUDSMECompany() {
           <Modal.Title>{editingCompany ? '✏️ แก้ไขบริษัท' : '➕ เพิ่มบริษัทใหม่'}</Modal.Title>
         </Modal.Header>
         <Modal.Body>
+          {renderInput('คำนำหน้า', 'prefix')}
           {renderInput('ชื่อบริษัท', 'company_name', 'text', true)}
           {renderInput('ชื่ออังกฤษ', 'name_en')}
           {renderInput('เลขผู้เสียภาษี', 'tax_id')}
@@ -180,7 +184,7 @@ function CRUDSMECompany() {
           {renderInput('เลขที่บัญชี', 'account_id')}
           {renderInput('QR Code (URL/Path)', 'qr_code')}
           {renderInput('เว็บไซต์', 'website')}
-          {renderInput('คำนำหน้า', 'prefix')}
+          
         </Modal.Body>
         <Modal.Footer>
           <Button variant="secondary" onClick={() => setShowModal(false)}>ยกเลิก</Button>
