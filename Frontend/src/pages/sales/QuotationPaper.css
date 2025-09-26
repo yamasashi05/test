@@ -1,15 +1,17 @@
 .qdoc-a4-paper {
   position: relative;
   width: 210mm;
-  min-height: 297mm;
-  max-height: 297mm;
+  /* Allow content to define height to avoid phantom extra page in html2pdf */
+  min-height: auto;
+  max-height: none;
   margin: 0 auto 20px auto;
   background: #fff;
   font-family: 'Prompt', Arial, sans-serif;
   font-size: 13px;
   color: #232323;
-  box-shadow: 0 6px 24px #bbb;
-  border-radius: 12px;
+  /* Avoid heavy shadows and rounded corners to prevent dark/blank extra page in PDF */
+  box-shadow: none;
+  border-radius: 0;
   padding: 14mm 10mm 10mm 10mm;
   display: flex;
   flex-direction: column;
@@ -579,24 +581,29 @@ b {
 
 /* --- PRINT --- */
 @media print {
+  html, body, .quotation-a4-paper, .qdoc-a4-paper {
+    background: #fff !important;
+  }
+
   body {
     background: #fff !important;
     position: relative;
   }
 
   .qdoc-a4-paper {
-    /* เฉพาะที่ต้อง override */
     width: 210mm !important;
-    min-height: unset !important;
-    max-height: unset !important;
+    min-height: calc(297mm - 16mm) !important;
+    max-height: none !important;
     height: auto !important;
     margin: 0 auto !important;
     box-shadow: none !important;
     border-radius: 0 !important;
-    padding: 0mm 10mm 10mm 5mm !important;
-    /* จะเปลี่ยน padding ซ้ายขวาเท่านั้น */
+    padding: 8mm !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid-page !important;
     font-size: 13px !important;
-    /* display, flex, ฯลฯ ไม่จำเป็นต้องใส่ซ้ำ */
   }
 
   .qdoc-table thead th {
@@ -617,4 +624,12 @@ b {
   .no-print {
     display: none !important;
   }
+}
+
+/* When rendered inside the download/print wrapper, ensure safe PDF rendering */
+.quotation-a4-paper .qdoc-a4-paper {
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  min-height: auto !important;
+  max-height: none !important;
 }
