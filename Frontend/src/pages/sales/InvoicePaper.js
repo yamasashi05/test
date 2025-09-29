@@ -20,7 +20,6 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
     return (
         <>
             {pages.map((pageItems, pageIndex) => {
-                const isLast = pageIndex === pages.length - 1;
                 const pageNumberStyle = {
                     position: "absolute",
                     right: 24,
@@ -30,11 +29,8 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                     zIndex: 9999,
                     pointerEvents: "none",
                 };
-                const LAST_PAGE_CAP = 5; // leave room for summary/signature
-                const emptyRowCount = isLast
-                    ? Math.max(0, LAST_PAGE_CAP - pageItems.length)
-                    : Math.max(0, chunkSize - pageItems.length);
-                
+                const fillerRowTarget = Math.max(chunkSize, 10);
+                const emptyRowCount = Math.max(0, fillerRowTarget - pageItems.length);
                 return (
                 <div key={pageIndex} className="idoc-a4-paper" style={{ position: "relative" }}>
                     {/* Header */}
@@ -133,6 +129,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                             whtText = Number(item.item_wht_value).toLocaleString(undefined, { minimumFractionDigits: 2 });
                             }
 
+<<<<<<< HEAD
                             // VAT Logic
                             let vatText = "-";
                             if (Number(item.item_vat_percent) > 0) {
@@ -180,6 +177,41 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                             <td></td>
                             </tr>
                         ))}
+=======
+                                let vatText = "-";
+                                if (Number(item.item_vat_percent) > 0) {
+                                    vatText = `${Number(item.item_vat_percent)}%`;
+                                }
+
+                                return (
+                                    <tr key={i}>
+                                        <td>{pageIndex * chunkSize + i + 1}</td>
+                                        <td className="idoc-td-desc">
+                                            <div className="idoc-bold">{item.description}</div>
+                                            {item.remark && <div className="idoc-details">: {item.remark}</div>}
+                                        </td>
+                                        <td className="idoc-text-right text-center">{Math.floor(qty)}</td>
+                                        <td className="idoc-text-right">{price.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                                        <td className="idoc-text-right">{discount ? discount.toLocaleString(undefined, { minimumFractionDigits: 2 }) : "-"}</td>
+                                        <td className="idoc-text-right">{whtText}</td>
+                                        <td className="idoc-text-right">{vatText}</td>
+                                        <td className="idoc-text-right">{amt.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                                    </tr>
+                                );
+                            })}
+                            {Array.from({ length: emptyRowCount }).map((_, fillerIndex) => (
+                                <tr key={`empty-${pageIndex}-${fillerIndex}`}>
+                                    <td>&nbsp;</td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                </tr>
+                            ))}
+>>>>>>> parent of f4614ab (Merge branch 'feature/prefix-frontend' into feature/prefix)
                         </tbody>
                     </table>
 
