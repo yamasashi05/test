@@ -1,5 +1,6 @@
 import React from "react";
 import logo from "./favicon.jpg";
+import "./InvoicePaper.css";
 import thaiBahtText from "thai-baht-text";
 import PromptPayQR from './PromptpayQR';
 

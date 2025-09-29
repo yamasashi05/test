@@ -396,6 +396,29 @@ b {
   margin-left: auto;
 }
 
+.qdoc-bahttext-block-outside {
+  /* min-width: 220px; */
+  /* max-width: 340px; */
+  flex: 0 0 467px;
+  height: 100%;
+  /* min-height: 41px; */
+  font-size: 1.01em;
+  color: #3e4a59;
+  background: #f8fafc;
+  border-radius: 10px;
+  padding: 8px 18px 10px 18px;
+  border: 1.5px solid #e5e9ef;
+  box-shadow: 0 2px 10px #e8edf6a1;
+  /* font-style: italic; */
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  white-space: normal;
+  padding-top: 10px;
+  padding-right: 0;
+  box-sizing: border-box;
+}
+
 .qdoc-bahttext-block {
   color: #3e4a59;
   font-size: 0.99em;

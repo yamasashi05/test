@@ -1,5 +1,6 @@
 import React from "react";
-// import "./QuotationPaper.css";
+import "./QuotationPaper.css";
+import "./InvoicePaper.css";
 import logo from "./favicon.jpg";
 import thaiBahtText from "thai-baht-text";
 
@@ -205,7 +206,7 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
       {/* Summary + Baht Text (Custom as requested) - only on last page */}
       {pageIndex === pages.length - 1 && (
       <div className="idoc-row idoc-summary">
-        <div className="idoc-bahttext-block-outside">
+        <div className="qdoc-bahttext-block-outside">
           <b>จำนวนเงิน:</b>
           <span className="idoc-bahttext">
             {bahtTxt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}
