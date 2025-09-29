@@ -743,9 +743,16 @@ export default function TaxMonthlyCards() {
     return days > 0 ? days : 0;
   };
 
-  // (ใหม่) ตรวจว่าคือวันเดียวกันไหม (เทียบแบบ YYYY-MM-DD)
-  const isSameDay = (a, b) =>
-    !!a && !!b && String(a).slice(0, 10) === String(b).slice(0, 10);
+  // ใหม่
+  const toYMD = (d) => {
+    if (!d) return '';
+    if (d instanceof Date) {
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+    return String(d).slice(0, 10);
+  };
+  const isSameDay = (a, b) => !!a && !!b && toYMD(a) === toYMD(b);
 
 
   // --------------------------------------------
@@ -993,11 +1000,11 @@ export default function TaxMonthlyCards() {
   };
 
   // ✅ ใช้วันที่ "ปัจจุบัน (โซนเวลา กทม.)" เป็นค่า default
+  // แทนที่ของเดิมทั้งหมด
   const lastDayOfMonth = (y, m) => {
-    const now = new Date();
-    const bangkok = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Bangkok' }));
+    const d = new Date(Date.UTC(y, m, 0)); // m = 1..12? คุณส่งมาจาก (month) แบบ 1-based
     const pad = n => String(n).padStart(2, '0');
-    return `${bangkok.getFullYear()}-${pad(bangkok.getMonth() + 1)}-${pad(bangkok.getDate())}`;
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
   };
 
   const addDays = (iso, days) => {
@@ -1741,7 +1748,7 @@ export default function TaxMonthlyCards() {
             const isFullyPaid = outstanding <= 0 && hasInvoice;
 
             // (ใหม่) สถานะ Due ภายในวันนี้ (เมื่อ invoice_date == due_date)
-            const dueToday = isSameDay(hdr?.invoice_date, hdr?.due_date);
+            const dueToday = hdr?.due_date ? isSameDay(hdr.due_date, bangkokToday()) : false;
 
             // (อัปเดต) คำนวณ OverdueDays — แต่ไม่นับเป็น Overdue หากเป็น “ภายในวันนี้”
             const overdueDays = hdr?.due_date ? calcOverdueDays(hdr.due_date) : 0;
