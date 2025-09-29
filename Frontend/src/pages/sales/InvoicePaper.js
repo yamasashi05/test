@@ -27,8 +27,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                     zIndex: 9999,
                     pointerEvents: "none",
                 };
-                const fillerRowTarget = Math.max(chunkSize, 10);
-                const emptyRowCount = Math.max(0, fillerRowTarget - pageItems.length);
+                
                 return (
                 <div key={pageIndex} className="idoc-a4-paper" style={{ position: "relative" }}>
                     {/* Header */}
@@ -145,18 +144,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                     </tr>
                                 );
                             })}
-                            {Array.from({ length: emptyRowCount }).map((_, fillerIndex) => (
-                                <tr key={`empty-${pageIndex}-${fillerIndex}`}>
-                                    <td>&nbsp;</td>
-                                    <td></td>
-                                    <td></td>
-                                    <td></td>
-                                    <td></td>
-                                    <td></td>
-                                    <td></td>
-                                    <td></td>
-                                </tr>
-                            ))}
+                    
                         </tbody>
                     </table>
 
