@@ -13,9 +13,12 @@ function buildFilters({ year, company_id, team_id }, dateCol = null, alias = '')
   const a = alias || '';
   const wh = [`${a}status <> "cancelled"`];
   const params = [];
-  if (year && dateCol) { wh.push(`YEAR(${a}${dateCol}) = ?`); params.push(Number(year)); }
-  if (company_id)     { wh.push(`${a}company_id = ?`);        params.push(Number(company_id)); }
-  if (team_id)        { wh.push(`${a}team_id = ?`);           params.push(Number(team_id)); }
+  const _y = Number(year);
+  const _cid = Number(company_id);
+  const _tid = Number(team_id);
+  if (dateCol && Number.isFinite(_y)) { wh.push(`YEAR(${a}${dateCol}) = ?`); params.push(_y); }
+  if (Number.isFinite(_cid))          { wh.push(`${a}company_id = ?`);        params.push(_cid); }
+  if (Number.isFinite(_tid))          { wh.push(`${a}team_id = ?`);           params.push(_tid); }
   return { whereSql: wh.length ? `WHERE ${wh.join(' AND ')}` : '', params };
 }
 
@@ -229,8 +232,9 @@ router.get('/receipts/summary', async (req, res) => {
   try {
     const { year, company_id, team_id, receipt_type } = req.query;
 
-    const yearSql = year ? ' AND YEAR(r.receipt_date) = ?' : '';
-    const yearParam = year ? [Number(year)] : [];
+    const _y = Number(year);
+    const yearSql = Number.isFinite(_y) ? ' AND YEAR(r.receipt_date) = ?' : '';
+    const yearParam = Number.isFinite(_y) ? [_y] : [];
 
     // filter receipt_type (default: RE/NULL)
     const rtSql = receipt_type
@@ -241,8 +245,10 @@ router.get('/receipts/summary', async (req, res) => {
     if (company_id || team_id) {
       const wh = ['q.status <> "cancelled"'];
       const params = [];
-      if (company_id) { wh.push('q.company_id = ?'); params.push(Number(company_id)); }
-      if (team_id)    { wh.push('q.team_id = ?');    params.push(Number(team_id)); }
+      const _cid = Number(company_id);
+      const _tid = Number(team_id);
+      if (Number.isFinite(_cid)) { wh.push('q.company_id = ?'); params.push(_cid); }
+      if (Number.isFinite(_tid)) { wh.push('q.team_id = ?');    params.push(_tid); }
 
       const [rows] = await db.promise().query(
         `
@@ -458,7 +464,8 @@ router.get('/receipts', async (req, res) => {
     // where (receipts)
     const whR = ['1=1'];
     const pR = [];
-    if (year)        { whR.push('YEAR(r.receipt_date) = ?'); pR.push(Number(year)); }
+    const __year = Number(year);
+    if (Number.isFinite(__year)) { whR.push('YEAR(r.receipt_date) = ?'); pR.push(__year); }
     if (date_from)   { whR.push('r.receipt_date >= ?');      pR.push(date_from); }
     if (date_to)     { whR.push('r.receipt_date <= ?');      pR.push(date_to); }
     if (payment_method) { whR.push('r.payment_method = ?');  pR.push(payment_method); }
@@ -467,14 +474,18 @@ router.get('/receipts', async (req, res) => {
     if (receipt_type) { whR.push('r.receipt_type = ?'); pR.push(receipt_type); }
     else { whR.push("(r.receipt_type = 'RE' OR r.receipt_type IS NULL)"); }
 
-    if (min_amount)  { whR.push('r.amount >= ?');            pR.push(Number(min_amount)); }
-    if (max_amount)  { whR.push('r.amount <= ?');            pR.push(Number(max_amount)); }
+    const __min = Number(min_amount);
+    const __max = Number(max_amount);
+    if (Number.isFinite(__min))  { whR.push('r.amount >= ?'); pR.push(__min); }
+    if (Number.isFinite(__max))  { whR.push('r.amount <= ?'); pR.push(__max); }
 
     // where (quotations) สำหรับกรองบริษัท/ทีม + ตัด cancelled
     const whQ = ['q.status <> "cancelled"'];
     const pQ = [];
-    if (company_id) { whQ.push('q.company_id = ?'); pQ.push(Number(company_id)); }
-    if (team_id)    { whQ.push('q.team_id = ?');    pQ.push(Number(team_id)); }
+    const __cid = Number(company_id);
+    const __tid = Number(team_id);
+    if (Number.isFinite(__cid)) { whQ.push('q.company_id = ?'); pQ.push(__cid); }
+    if (Number.isFinite(__tid)) { whQ.push('q.team_id = ?');    pQ.push(__tid); }
 
     // search fields
     const whS = [];
@@ -550,7 +561,8 @@ router.get('/receipts/monthly', async (req, res) => {
     // base filter receipts
     const whR = ['1=1'];
     const pR = [];
-    if (year) { whR.push('YEAR(r.receipt_date) = ?'); pR.push(Number(year)); }
+    const _y_m = Number(year);
+    if (Number.isFinite(_y_m)) { whR.push('YEAR(r.receipt_date) = ?'); pR.push(_y_m); }
     // default RE/NULL
     if (receipt_type) { whR.push('r.receipt_type = ?'); pR.push(receipt_type); }
     else { whR.push("(r.receipt_type = 'RE' OR r.receipt_type IS NULL)"); }
@@ -558,8 +570,10 @@ router.get('/receipts/monthly', async (req, res) => {
     // company/team via quotations
     const whQ = ['q.status <> "cancelled"'];
     const pQ = [];
-    if (company_id) { whQ.push('q.company_id = ?'); pQ.push(Number(company_id)); }
-    if (team_id)    { whQ.push('q.team_id = ?');    pQ.push(Number(team_id)); }
+    const _cid_m = Number(company_id);
+    const _tid_m = Number(team_id);
+    if (Number.isFinite(_cid_m)) { whQ.push('q.company_id = ?'); pQ.push(_cid_m); }
+    if (Number.isFinite(_tid_m)) { whQ.push('q.team_id = ?');    pQ.push(_tid_m); }
 
     const whereSql = [
       whR.join(' AND '),
