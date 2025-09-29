@@ -232,15 +232,62 @@ export default function InvoicePaperPage() {
     setSending(false);
   }
 };
-    const handleInputChange = (e) => {
-        const { name, value } = e.target;
-        setEmailData(prev => ({ ...prev, [name]: value }));
-    };
 
-    const handleFileChange = (e) => {
-        setAttachedFiles([...e.target.files]);
-    };
+const [showToolbar, setShowToolbar] = useState(false);
+const messageRef = useRef(null);
 
+const applyCommand = (command, value = null) => {
+    if (!messageRef.current) return;
+
+    messageRef.current.focus();
+    const selection = window.getSelection();
+
+    // Ensure a valid selection or create one
+    if (!selection.rangeCount || selection.toString().length === 0) {
+        const range = document.createRange();
+        const textNode = document.createTextNode('\u00A0');
+        messageRef.current.appendChild(textNode);
+        range.selectNodeContents(textNode);
+        selection.removeAllRanges();
+        selection.addRange(range);
+    }
+
+    try {
+        document.execCommand(command, false, value);
+
+        // Normalize bold tags
+        messageRef.current.querySelectorAll('b, strong').forEach((el) => {
+            el.style.fontSize = 'inherit';
+        });
+    } catch (err) {
+        console.error(`Error applying command ${command}:`, err);
+    }
+
+    // Update emailData
+    const sanitizedContent = messageRef.current.innerHTML.replace(
+        /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
+        ''
+    );
+    setEmailData((prev) => ({
+        ...prev,
+        message: sanitizedContent,
+    }));
+};
+
+const handleInputChange = (e) => {
+  const { name } = e.target;
+  if (name === 'message') {
+    const value = messageRef.current.innerHTML.replace(
+      /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
+      ''
+    );
+    setEmailData((prev) => ({ ...prev, message: value }));
+  }
+};
+
+const handleFileChange = (e) => {
+  setAttachedFiles([...e.target.files]);
+};
     if (loading) {
         return (
             <div className="p-5 text-center">
@@ -300,82 +347,190 @@ export default function InvoicePaperPage() {
 
             {/* Email Modal */}
             <Modal show={showEmailModal} onHide={handleCloseEmailModal}>
-                <Modal.Header closeButton>
-                    <Modal.Title>Send</Modal.Title>
-                </Modal.Header>
-                <Modal.Body>
-                    {sending && (
-                        <Alert variant="info" className="mb-3">
-                            <Spinner animation="border" size="sm" /> Sending email...
-                        </Alert>
+            <Modal.Header closeButton>
+                <Modal.Title>Send</Modal.Title>
+            </Modal.Header>
+            <Modal.Body>
+                {sending && (
+                <Alert variant="info" className="mb-3">
+                    <Spinner animation="border" size="sm" /> Sending email...
+                </Alert>
+                )}
+                <div>
+                <label>To:</label>
+                <input
+                    type="email"
+                    name="to"
+                    value={emailData.to}
+                    onChange={(e) =>
+                    setEmailData((prev) => ({ ...prev, to: e.target.value }))
+                    }
+                    className="form-control mb-2"
+                    placeholder="Set an email"
+                />
+                </div>
+                <div>
+                <label>Subject:</label>
+                <input
+                    type="text"
+                    name="subject"
+                    value={emailData.subject}
+                    onChange={(e) =>
+                    setEmailData((prev) => ({ ...prev, subject: e.target.value }))
+                    }
+                    className="form-control mb-2"
+                    placeholder="Set subject"
+                />
+                </div>
+                <div>
+                <label>Attached files:</label>
+                <div className="mb-2">
+                    {quotation?.quotation_no && (
+                    <span style={{ color: '#007bff' }}>{`${emailData.subject}.pdf`}</span>
                     )}
-                    <div>
-                        <label>To:</label>
-                        <input
-                            type="email"
-                            name="to"
-                            value={emailData.to}
-                            onChange={handleInputChange}
-                            className="form-control mb-2"
-                            placeholder="Set an email"
-                        />
-                    </div>
-                    <div>
-                        <label>Subject:</label>
-                        <input
-                            type="text"
-                            name="subject"
-                            value={emailData.subject}
-                            onChange={handleInputChange}
-                            className="form-control mb-2"
-                            placeholder="Set subject"
-                        />
-                    </div>
-                    <div>
-                        <label>Attached files:</label>
-                        <div className="mb-2">
-                            {quotation?.quotation_no && (
-                                <span style={{ color: '#007bff' }}>{`${emailData.subject}.pdf`}</span>
-                            )}
-                        </div>
-                        <div>
-                            <span>Attach more files</span>
-                            <input
-                                type="file"
-                                multiple
-                                onChange={handleFileChange}
-                                className="form-control mb-2"
-                            />
-                        </div>
-                        {attachedFiles.length > 0 && (
-                            <ul>
-                                {Array.from(attachedFiles).map((file, index) => (
-                                    <li key={index}>{file.name}</li>
-                                ))}
-                            </ul>
-                        )}
-                    </div>
-                    <div>
-                        <label>Add message that want to send...</label>
-                        <textarea
-                            name="message"
-                            value={emailData.message}
-                            onChange={handleInputChange}
-                            className="form-control mb-2"
-                            rows="3"
-                            placeholder="Add message here..."
-                        ></textarea>
-                    </div>
-                </Modal.Body>
-                <Modal.Footer style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <Button variant="secondary" onClick={handleCloseEmailModal}>
-                        Cancel
-                    </Button>
-                    <Button variant="primary" onClick={handleSendEmail}>
-                        Send
-                    </Button>
-                </Modal.Footer>
+                </div>
+                <div>
+                    <span>Attach more files</span>
+                    <input
+                    type="file"
+                    multiple
+                    onChange={handleFileChange}
+                    className="form-control mb-2"
+                    />
+                </div>
+                {attachedFiles.length > 0 && (
+                    <ul>
+                    {Array.from(attachedFiles).map((file, index) => (
+                        <li key={index}>{file.name}</li>
+                    ))}
+                    </ul>
+                )}
+                </div>
+                <div>
+            <label>Add message that want to send...</label>
+            <div
+                contentEditable
+                name="message"
+                onInput={handleInputChange}
+                className="form-control mb-2"
+                style={{
+                minHeight: '100px',
+                border: '1px solid #ced4da',
+                padding: '8px',
+                fontSize: '16px',
+                fontFamily: 'Arial, sans-serif',
+                lineHeight: '1.5',
+                outline: 'none',
+                boxSizing: 'border-box',
+                }}
+                placeholder="Add message here..."
+                ref={messageRef}
+                dangerouslySetInnerHTML={{ __html: emailData.message || '' }}
+            ></div>
+            <div className="mb-2">
+                <button
+                onClick={() => {
+                    setShowToolbar(!showToolbar);
+                    if (messageRef.current) messageRef.current.focus();
+                }}
+                style={{
+                    fontSize: '16px',
+                    textDecoration: 'underline',
+                    padding: '2px 8px',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                }}
+                >
+                A
+                </button>
+                {showToolbar && (
+                <div
+                    className="editor-toolbar"
+                    style={{
+                    display: 'flex',
+                    gap: '5px',
+                    padding: '5px',
+                    background: '#f8f9fa',
+                    border: '1px solid #ced4da',
+                    borderRadius: '4px',
+                    marginTop: '5px',
+                    }}
+                >
+                    <button
+                    onClick={() => applyCommand('bold')}
+                    style={{
+                        fontWeight: 'bold',
+                        padding: '5px 10px',
+                        background: '#fff',
+                        border: '1px solid #ced4da',
+                        borderRadius: '4px',
+                    }}
+                    >
+                    B
+                    </button>
+                    <button
+                    onClick={() => applyCommand('italic')}
+                    style={{
+                        fontStyle: 'italic',
+                        padding: '5px 10px',
+                        background: '#fff',
+                        border: '1px solid #ced4da',
+                        borderRadius: '4px',
+                    }}
+                    >
+                    I
+                    </button>
+                    <button
+                    onClick={() => applyCommand('underline')}
+                    style={{
+                        textDecoration: 'underline',
+                        padding: '5px 10px',
+                        background: '#fff',
+                        border: '1px solid #ced4da',
+                        borderRadius: '4px',
+                    }}
+                    >
+                    U
+                    </button>
+                    <button
+                    onClick={() => applyCommand('insertUnorderedList')}
+                    style={{
+                        padding: '5px 10px',
+                        background: '#fff',
+                        border: '1px solid #ced4da',
+                        borderRadius: '4px',
+                    }}
+                    >
+                    •
+                    </button>
+                    <select
+                    onChange={(e) => applyCommand('fontSize', e.target.value)}
+                    style={{ padding: '5px', borderRadius: '4px' }}
+                    defaultValue="3"
+                    >
+                    <option value="1">10px</option>
+                    <option value="2">12px</option>
+                    <option value="3">16px</option>
+                    <option value="4">18px</option>
+                    <option value="5">24px</option>
+                    <option value="6">32px</option>
+                    <option value="7">36px</option>
+                    </select>
+                </div>
+                )}
+            </div>
+            </div>
+            </Modal.Body>
+            <Modal.Footer style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <Button variant="secondary" onClick={handleCloseEmailModal}>
+                Cancel
+                </Button>
+                <Button variant="primary" onClick={handleSendEmail}>
+                Send
+                </Button>
+            </Modal.Footer>
             </Modal>
         </>
-    );
+        );
 }
