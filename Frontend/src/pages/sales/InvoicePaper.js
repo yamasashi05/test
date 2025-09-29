@@ -19,17 +19,21 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
     return (
         <>
             {pages.map((pageItems, pageIndex) => {
+                const isLast = pageIndex === pages.length - 1;
                 const pageNumberStyle = {
                     position: "absolute",
                     right: 24,
-                    bottom: 5,
+                    bottom: -5,
                     fontSize: 12,
                     opacity: 0.85,
                     zIndex: 9999,
                     pointerEvents: "none",
                 };
-                const fillerRowTarget = Math.max(chunkSize, 10);
-                const emptyRowCount = Math.max(0, fillerRowTarget - pageItems.length);
+                const LAST_PAGE_CAP = 5; // leave room for summary/signature
+                const emptyRowCount = isLast
+                    ? Math.max(0, LAST_PAGE_CAP - pageItems.length)
+                    : Math.max(0, chunkSize - pageItems.length);
+                
                 return (
                 <div key={pageIndex} className="idoc-a4-paper" style={{ position: "relative" }}>
                     {/* Header */}
@@ -158,6 +162,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                     <td></td>
                                 </tr>
                             ))}
+
                         </tbody>
                     </table>
 
