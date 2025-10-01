@@ -1,89 +1,78 @@
 # OA Office Company Website
 
-Modern financial dashboard with OCR-assisted bank statement parsing and payment matching.
-Includes a Node.js REST API, an internal admin React app, and a customer-facing React app.
+Modern financial dashboard with OCR-assisted document parsing and payment matching.  
+Includes a Node.js REST API, an admin React app, a customer React app, and a public Thai Tax & Law site.  
+**Mobile-first · Minimal · Fast · Secure**
 
-## 🧩 Stack
-- React Admin Frontend (`Frontend`)
-- React Customer Frontend (`FrontendCustomer`)
-- Node.js Backend API (`financial-api`)
-- MySQL 5.7 + phpMyAdmin
-- Docker Compose (development and deployment)
+> ⚠️ Never commit real secrets. Use `.env.example` → `.env` per app and rotate keys regularly.
 
-## 📁 Repository Structure
-- `financial-api`: Express API, OCR, business logic, DB access
-- `Frontend`: Admin dashboard (React + NGINX container)
-- `FrontendCustomer`: Customer portal (React + NGINX container)
-- `docker-compose.yml`: Orchestrates MySQL, phpMyAdmin, backend, and both frontends
+---
 
-## 🚀 Quick Start (Docker)
-1) Create backend env file
-   - Copy and adjust variables:
-     - Windows PowerShell: `Copy-Item financial-api/.env.example financial-api/.env`
-     - bash: `cp financial-api/.env.example financial-api/.env`
-   - For Docker, set at minimum in `financial-api/.env`:
-     - `DB_HOST=mysql`
-     - `DB_USER=admin`
-     - `DB_PASSWORD=2314` (matches `docker-compose.yml` defaults)
-     - `DB_NAME=officedatabase`
-     - `PORT=3000`
-     - `JWT_SECRET=<set-a-strong-secret>`
+## Overview
+A full‑stack portal centralizing accounting/tax workflows: OCR uploads, monthly tax checklists, sales docs (Quotation → Invoice → Receipt), LINE OA chat, and exports.
 
-2) Configure frontend API URL (host-accessible)
-   - File: `Frontend/.env`
-   - Local example: `REACT_APP_API_URL=http://localhost:3000`
-   - Production example: `REACT_APP_API_URL=https://api.ornthai.com`
-
-3) Build and run
+## Quick Start (Docker)
 ```bash
-docker-compose up -d --build
+# Copy env templates
+cp financial-api/.env.example financial-api/.env
+cp Frontend/.env.example Frontend/.env
+cp FrontendCustomer/.env.example FrontendCustomer/.env
+cp FrontendThaiTax-Law/.env.example FrontendThaiTax-Law/.env
+
+# Run
+docker compose up -d --build
 ```
 
-4) Services
-- Backend API: `http://localhost:3000`
-- Admin Frontend: `http://localhost:3001`
-- Customer Frontend: `http://localhost:3002`
-- phpMyAdmin: `http://localhost:8080` (host: `mysql`, user: `admin`, password: `2314`)
+**Services**
+| Service | Port | URL |
+|---|---:|---|
+| Backend API | 3000 | http://localhost:3000 |
+| Admin Frontend | 3001 | http://localhost:3001 |
+| Customer Frontend | 3002 | http://localhost:3002 |
+| Thai Tax & Law | 3003 | http://localhost:3003 |
+| phpMyAdmin | 8080 | http://localhost:8080 |
 
-5) 🛠️ Common Docker commands
-- View logs: `docker-compose logs -f backend`
-- Stop & remove: `docker-compose down`
-- Rebuild only backend: `docker-compose build backend && docker-compose up -d backend`
+> In Docker, backend connects to DB host **`mysql`** (service name), not `localhost`.
 
-## 💻 Local Development (without Docker)
-Backend (`financial-api`):
-- Install deps: `npm install`
-- Env (example for local MySQL):
-  - `DB_HOST=localhost`, `DB_USER=root`, `DB_PASSWORD=`, `DB_NAME=officedatabase`
-  - `PORT=3000`, `JWT_SECRET=<secret>`
-- Start dev: `npm run dev`
+---
 
-Admin Frontend (`Frontend`):
-- `npm install`
-- Set `Frontend/.env`: `REACT_APP_API_URL=http://localhost:3000`
-- `npm start` (defaults to port 3000; if conflicting, CRA will prompt to use next port)
+## Environment (Short)
+- **Backend** (`financial-api/.env.example`)
+```env
+PORT=3000
+NODE_ENV=development
+TZ=Asia/Bangkok
+CORS_ORIGIN=http://localhost:3001,http://localhost:3002,http://localhost:3003
+DB_HOST=mysql
+DB_PORT=3306
+DB_USER=admin
+DB_PASSWORD=2314
+DB_NAME=officedatabase
+JWT_SECRET=change_me_strong
+```
+- **Admin Frontend** (`Frontend/.env.example`)
+```env
+REACT_APP_API_URL=http://localhost:3000
+PORT=3001
+```
 
-Customer Frontend (`FrontendCustomer`):
-- `npm install`
-- Ensure it points to the same API base if applicable (via env or config)
-- `npm start`
+---
 
-## 🔐 Environment Variables (Backend)
-The backend supports additional optional variables for email, third-party APIs, etc.
-Do not commit secrets. Use `.env` locally and deployment secrets in your platform.
-- Core: `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `PORT`, `JWT_SECRET`
-- Optional: `EMAIL_USER`, `EMAIL_PASS`, `CLIENT_URL`, external API keys (e.g., OCR/Lang/Chat)
+## Docs
+- ▶️ **Install & Deploy** — [`docs/INSTALL.md`](docs/INSTALL.md)  
+- ⚙️ **Config (.env / Compose / Makefile)** — [`docs/CONFIG.md`](docs/CONFIG.md)  
+- 👩‍💻 **Dev Guide** — [`docs/DEV_GUIDE.md`](docs/DEV_GUIDE.md)  
+- 🔌 **API (Outline + Examples)** — [`docs/API.md`](docs/API.md)  
+- 🗂️ **ER Diagram** — [`docs/ERD.mmd`](docs/ERD.mmd)  
+- 🔐 **Security** — [`docs/SECURITY.md`](docs/SECURITY.md)  
+- 🧭 **Roadmap** — [`docs/ROADMAP.md`](docs/ROADMAP.md)  
+- 🛠️ **Ops & Troubleshooting** — [`docs/OPS.md`](docs/OPS.md)
 
-## 📝 Notes
-- MySQL data is persisted in the `mysql_data` Docker volume.
-- OCR traineddata files are included in `financial-api` (e.g., `eng.traineddata`, `tha.traineddata`).
-- If you change frontend `.env`, rebuild that service so the value is baked into the bundle.
+<details>
+<summary><strong>📘 Thai (ฉบับย่อ)</strong></summary>
 
-## ❗ Troubleshooting
-- Frontend can't reach API in Docker: ensure `Frontend/.env` points to `http://localhost:3000` (browser resolves via host port mapping).
-- DB connection errors in Docker: verify `DB_HOST=mysql` and credentials match `docker-compose.yml`.
-- Port conflicts: stop local MySQL or change published ports in `docker-compose.yml`.
-
-## 🌐 Production URLs (ornthai.com)
-- Website: https://ornthai.com
-- API: https://api.ornthai.com
+- ใช้ Docker เป็นหลัก: คัดลอก `.env.example` → `.env` แล้วรัน `docker compose up -d --build`  
+- พอร์ตที่ใช้: 3000 (API), 3001 (Admin), 3002 (Customer), 3003 (Thai Tax & Law), 8080 (phpMyAdmin)  
+- เอกสารละเอียดอ่านที่โฟลเดอร์ `docs/`  
+- ห้าม commit คีย์จริง และจำกัด CORS ตามโดเมนจริง
+</details>
