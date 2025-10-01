@@ -151,13 +151,13 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  margin-top: 10px;
 }
 
 .idoc-type-row {
   font-size: 1.98rem;
   font-weight: bold;
   color: #3267d6;
+  margin-top: 10px;
 }
 
 .idoc-type-en {
