@@ -23,13 +23,13 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                 const pageNumberStyle = {
                     position: "absolute",
                     right: 24,
-                    bottom: 5,
+                    bottom: 24,
                     fontSize: 12,
                     opacity: 0.85,
-                    zIndex: 9999,
+                  
                     pointerEvents: "none",
                 };
-                const fillerRowTarget = Math.max(chunkSize, 10);
+                const fillerRowTarget = Math.max(chunkSize, 8);
                 const emptyRowCount = Math.max(0, fillerRowTarget - pageItems.length);
                 return (
                 <div key={pageIndex} className="idoc-a4-paper" style={{ position: "relative" }}>
