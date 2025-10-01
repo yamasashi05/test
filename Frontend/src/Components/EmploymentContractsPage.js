@@ -51,6 +51,23 @@ const companyTaxId = (company) =>
   String(company?.tax_id ?? company?.taxid ?? company?.taxId ?? '');
 
 const LOCAL_STORAGE_KEY = 'employmentContractsSelectedProducts';
+
+const ALLOWED_CONTRACT_SUBS = ['G1', 'G2'];
+
+const isAllowedSub = (value) => ALLOWED_CONTRACT_SUBS.includes(String(value || '').toUpperCase());
+
+const sanitizeContractItems = (items = [], allowedCodesSet) => {
+  const allowedSet = allowedCodesSet instanceof Set ? allowedCodesSet : new Set(allowedCodesSet || []);
+  return (Array.isArray(items) ? items : [])
+    .map(item => ({ ...item, product_code: item?.product_code || item?.code }))
+    .filter(item => {
+      const code = item.product_code;
+      const sub = String(item?.sub_account_id || '').toUpperCase();
+      if (code && allowedSet.size > 0 && allowedSet.has(code)) return true;
+      return ALLOWED_CONTRACT_SUBS.includes(sub);
+    });
+};
+
 export default function EmploymentContractsPage() {
   const [companies, setCompanies] = useState([]);
   const [loadingCompanies, setLoadingCompanies] = useState(false);
@@ -94,6 +111,25 @@ export default function EmploymentContractsPage() {
     () => `${period.year}-${String(period.month).padStart(2, '0')}`,
     [period]
   );
+  const allowedCodeSet = useMemo(() => new Set(catalog.map(item => item.code)), [catalog]);
+
+  const sanitizeItems = useCallback(
+    (items) => sanitizeContractItems(items, allowedCodeSet),
+    [allowedCodeSet]
+  );
+
+  const sanitizeDetailMap = useCallback(
+    (detailMap = {}) => {
+      const result = {};
+      Object.entries(detailMap).forEach(([id, data]) => {
+        const sanitizedItems = sanitizeItems(data?.items);
+        result[id] = { ...data, items: sanitizedItems };
+      });
+      return result;
+    },
+    [sanitizeItems]
+  );
+
 
   useEffect(() => {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(selectedProductCodes));
@@ -117,6 +153,7 @@ export default function EmploymentContractsPage() {
         const items = [];
         const seen = new Set();
         merged.forEach(item => {
+          if (!isAllowedSub(item.sub_account_id)) return;
           if (!seen.has(item.code)) {
             seen.add(item.code);
             items.push(item);
@@ -128,6 +165,7 @@ export default function EmploymentContractsPage() {
           String(a.code || '').localeCompare(String(b.code || ''))
         );
         setCatalog(items);
+        setContractDetails(prev => sanitizeDetailMap(prev));
         setSelectedProductCodes(prev => {
           if (!prev.length) return prev;
           const codes = new Set(items.map(it => it.code));
@@ -196,12 +234,17 @@ export default function EmploymentContractsPage() {
       rows.forEach(row => {
         summaryMap[row.company_id] = !!(row.has_contract ?? row.count);
       });
-      setContractSummary(summaryMap);
       const idsToFetch = (companyList || [])
         .filter(company => summaryMap[company.id])
         .map(company => company.id);
       const detailMap = await fetchContractDetailsForCompanies(idsToFetch);
-      setContractDetails(detailMap);
+      const sanitizedDetails = sanitizeDetailMap(detailMap);
+      const normalizedSummary = { ...summaryMap };
+      Object.entries(sanitizedDetails).forEach(([id, data]) => {
+        normalizedSummary[id] = (Array.isArray(data?.items) ? data.items.length : 0) > 0;
+      });
+      setContractSummary(normalizedSummary);
+      setContractDetails(sanitizedDetails);
     } catch (error) {
       console.error('contract summary error:', error);
       if (companyList?.length) {
@@ -209,13 +252,14 @@ export default function EmploymentContractsPage() {
           const detailMap = await fetchContractDetailsForCompanies(
             companyList.map(company => company.id)
           );
+          const sanitizedDetails = sanitizeDetailMap(detailMap);
           const summaryMap = {};
-          Object.entries(detailMap).forEach(([id, data]) => {
+          Object.entries(sanitizedDetails).forEach(([id, data]) => {
             const items = Array.isArray(data?.items) ? data.items : [];
             summaryMap[id] = items.length > 0;
           });
           setContractSummary(summaryMap);
-          setContractDetails(detailMap);
+          setContractDetails(sanitizedDetails);
         } catch (innerError) {
           console.error('contract detail fallback error:', innerError);
           setContractSummary({});
@@ -228,7 +272,7 @@ export default function EmploymentContractsPage() {
     } finally {
       setSummaryLoading(false);
     }
-  }, [token, fetchContractDetailsForCompanies]);
+  }, [token, fetchContractDetailsForCompanies, sanitizeDetailMap]);
 
   useEffect(() => {
     fetchCompanies();
@@ -311,6 +355,14 @@ export default function EmploymentContractsPage() {
     return counts;
   }, [contractDetails]);
 
+  const populatedProducts = useMemo(() => (
+    displayedProducts.filter(item => {
+      const total = productTotals[item.code] || 0;
+      const count = productCounts[item.code] || 0;
+      return total !== 0 || count !== 0;
+    })
+  ), [displayedProducts, productTotals, productCounts]);
+
   const filteredCompanies = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
     return companies.filter(company => {
@@ -350,6 +402,11 @@ export default function EmploymentContractsPage() {
   const handleClearProducts = useCallback(() => {
     setSelectedProductCodes([]);
   }, []);
+  useEffect(() => {
+    if (activeProductFilter && !populatedProducts.some(item => item.code === activeProductFilter)) {
+      setActiveProductFilter(null);
+    }
+  }, [activeProductFilter, populatedProducts]);
   const openContractModal = useCallback(async (company) => {
     if (!company) return;
     setContractModalCompany(company);
@@ -371,6 +428,7 @@ export default function EmploymentContractsPage() {
         const items = [];
         const seen = new Set();
         merged.forEach(item => {
+          if (!isAllowedSub(item.sub_account_id)) return;
           if (!seen.has(item.code)) {
             seen.add(item.code);
             items.push(item);
@@ -382,6 +440,7 @@ export default function EmploymentContractsPage() {
           String(a.code || '').localeCompare(String(b.code || ''))
         );
         setCatalog(items);
+        setContractDetails(prev => sanitizeDetailMap(prev));
         setSelectedProductCodes(prev => {
           if (!prev.length) return prev;
           const codes = new Set(items.map(it => it.code));
@@ -393,19 +452,20 @@ export default function EmploymentContractsPage() {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = res.data || {};
-      const items = Array.isArray(data.items) ? data.items : [];
-      setContractSelected(items.map(item => item.product_code));
+      const rawItems = Array.isArray(data.items) ? data.items : [];
+      const sanitizedItems = sanitizeItems(rawItems);
+      setContractSelected(sanitizedItems.map(item => item.product_code));
       const amountMap = {};
-      items.forEach(item => {
+      sanitizedItems.forEach(item => {
         amountMap[item.product_code] = Number(item.amount || 0);
       });
       setContractAmount(amountMap);
       setContractSourceUrl(
         data.source_url ||
-        (items.find(x => x.url)?.url) ||
+        (sanitizedItems.find(x => x.url)?.url) ||
         ''
       );
-      setContractDetails(prev => ({ ...prev, [company.id]: data }));
+      setContractDetails(prev => ({ ...prev, [company.id]: { ...data, items: sanitizedItems } }));
     } catch (error) {
       console.error('load contract modal error:', error);
       MySwal.fire('โหลดข้อมูลสัญญาจ้างไม่สำเร็จ', error?.response?.data?.error || '', 'error');
@@ -580,29 +640,46 @@ export default function EmploymentContractsPage() {
                 ยังไม่ได้เลือกรายการให้แสดง
               </Alert>
             </Col>
+          ) : populatedProducts.length === 0 ? (
+            <Col>
+              <Alert variant="secondary" className="mb-0">
+                ยังไม่มีข้อมูลจากสัญญาจ้างของรายการที่เลือก
+              </Alert>
+            </Col>
           ) : (
-            displayedProducts.map(item => {
+            populatedProducts.map(item => {
               const total = productTotals[item.code] || 0;
               const count = productCounts[item.code] || 0;
               const isActive = activeProductFilter === item.code;
               return (
                 <Col key={item.code}>
-                  <Card
-                    className={`text-center shadow-sm h-100 ${isActive ? 'border border-primary border-2' : ''}`}
-                    style={{ cursor: 'pointer' }}
+                  <div
+                    className={"border rounded-4 p-3 h-100 shadow-sm d-flex flex-column align-items-center text-center " + (isActive ? 'border-primary border-2' : '')}
+                    role="button"
+                    tabIndex={0}
+                    style={{ cursor: 'pointer', backgroundColor: isActive ? 'rgba(13,110,253,0.08)' : '#ffffff' }}
+                    aria-pressed={isActive}
                     onClick={() => handleCardClick(item.code)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleCardClick(item.code);
+                      }
+                    }}
                   >
-                    <Card.Body>
-                      <Card.Title className="small text-primary">
-                        <i className="bi bi-calculator me-1" />
-                        {item.name || item.code}
-                      </Card.Title>
-                      <div className="fw-bold">{total.toLocaleString()} บาท</div>
-                      <div className="small text-muted mt-1">
-                        {count.toLocaleString()} บริษัท
-                      </div>
-                    </Card.Body>
-                  </Card>
+                    <div className="text-primary fs-4">
+                      <i className="bi bi-calculator" />
+                    </div>
+                    <div className="fw-semibold mt-2">
+                      {item.name || item.code}
+                    </div>
+                    <div className="fw-bold fs-5 mt-3">
+                      {total.toLocaleString()} บาท
+                    </div>
+                    <div className="small text-muted mt-auto">
+                      {count.toLocaleString()} บริษัท
+                    </div>
+                  </div>
                 </Col>
               );
             })
@@ -890,3 +967,8 @@ export default function EmploymentContractsPage() {
     </div>
   );
 }
+
+
+
+
+
