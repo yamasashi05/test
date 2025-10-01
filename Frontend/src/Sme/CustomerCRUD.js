@@ -26,6 +26,7 @@ const initialForm = {
   prefix: '',
   name: '',
   surname: '',
+  short_name: '',          // 👈 เพิ่มชื่อย่อ
   contact_name: '',
   address: '',
   subdistrict: '',
@@ -35,7 +36,7 @@ const initialForm = {
   zipcode: '',
 };
 
-const ENTITY_TYPES = ['บุคคลธรรมดา', 'นิติบุคคลไทย', 'นิติบุคคลต่างประเทศ', 'อื่น ๆ'];
+const ENTITY_TYPES = ['บุคคลธรรมดา', 'นิติบุคคล', 'นิติบุคคลต่างประเทศ', 'อื่น ๆ'];
 const BUSINESS_TYPES = ['บริษัทจำกัด','ห้างหุ้นส่วนจำกัด','บุคคลธรรมดา','อื่นๆ'];
 const PREFIXES = ['นาย', 'นาง', 'นางสาว', 'คุณ', 'บริษัท', 'ห้างหุ้นส่วน', 'นาย/นาง/นส. (อื่นๆ)'];
 
@@ -52,6 +53,13 @@ export default function CustomerCRUD() {
   const [isEdit, setIsEdit] = useState(false);
   const [loading, setLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  // สำหรับรองรับ rename customer_code อย่างปลอดภัย
+  const [originalCode, setOriginalCode] = useState(null);
+  const effectiveCode = useMemo(
+    () => originalCode || form.customer_code,
+    [originalCode, form.customer_code]
+  );
 
   // อีเมลหลายรายการ (ใน Modal)
   const [emails, setEmails] = useState([]); // [{id?, email, type, is_primary, is_active, _local?:true}]
@@ -75,7 +83,7 @@ export default function CustomerCRUD() {
   useEffect(() => { fetchCustomers(); }, [fetchCustomers]);
 
   // -------------------------------
-  // Client-side filter
+  // Client-side filter (รวม short_name)
   // -------------------------------
   useEffect(() => {
     const term = q.trim().toLowerCase();
@@ -83,7 +91,7 @@ export default function CustomerCRUD() {
     setFiltered(
       customers.filter((c) =>
         [
-          c.customer_code, c.name, c.surname, c.prefix, c.entity_type,
+          c.customer_code, c.short_name, c.name, c.surname, c.prefix, c.entity_type,
           c.tax_id, c.country, c.business_type, c.primary_email
         ]
           .filter(Boolean)
@@ -96,9 +104,11 @@ export default function CustomerCRUD() {
   // Modal open/close
   // -------------------------------
   const fetchEmails = async (code) => {
+    const codeToUse = code || effectiveCode;
+    if (!codeToUse) return;
     setLoadingEmails(true);
     try {
-      const res = await api.get(`/customers/${encodeURIComponent(code)}/emails`);
+      const res = await api.get(`/customers/${encodeURIComponent(codeToUse)}/emails`);
       setEmails((res.data || []).map(e => ({
         ...e,
         is_primary: e.is_primary ? 1 : 0,
@@ -114,12 +124,13 @@ export default function CustomerCRUD() {
   const handleShowModal = (customer = null) => {
     if (customer) {
       setForm({ ...initialForm, ...customer });
+      setOriginalCode(customer.customer_code);         // 👈 จำรหัสเดิมไว้
       setIsEdit(true);
       setShowModal(true);
-      // โหลดรายการอีเมลของลูกค้ารายนี้
       fetchEmails(customer.customer_code);
     } else {
       setForm(initialForm);
+      setOriginalCode(null);
       setIsEdit(false);
       // ตั้งอีเมลเริ่มต้นเป็น 1 แถวว่างเพื่อให้กรอกตอนสร้าง (จะถูกส่งใน POST/emails[])
       setEmails([{ email: '', type: 'primary', is_primary: 1, is_active: 1, _local: true }]);
@@ -130,6 +141,7 @@ export default function CustomerCRUD() {
   const handleCloseModal = () => {
     setShowModal(false);
     setForm(initialForm);
+    setOriginalCode(null);
     setIsEdit(false);
     setIsSaving(false);
     setEmails([]);
@@ -145,6 +157,7 @@ export default function CustomerCRUD() {
 
   const isThaiZipValid = useMemo(() => !form.zipcode || /^\d{5}$/.test(form.zipcode), [form.zipcode]);
   const isThaiTaxIdValid = useMemo(() => !form.tax_id || /^\d{13}$/.test(form.tax_id), [form.tax_id]);
+  const isShortNameOk = useMemo(() => !form.short_name || String(form.short_name).length <= 100, [form.short_name]);
 
   const basicRequiredOk = useMemo(() => {
     const must = ['customer_code', 'name', 'entity_type'];
@@ -177,29 +190,27 @@ export default function CustomerCRUD() {
     }
     try {
       if (isEdit) {
-        // มี id → PUT, ไม่มี id → POST
+        // มี id → PUT, ไม่มี id → POST (ใช้ effectiveCode ช่วงแก้ไข)
         if (row.id) {
-          await api.put(`/customers/${encodeURIComponent(form.customer_code)}/emails/${row.id}`, {
+          await api.put(`/customers/${encodeURIComponent(effectiveCode)}/emails/${row.id}`, {
             email: row.email,
             type: row.type,
             is_primary: row.is_primary ? 1 : 0,
             is_active: row.is_active ? 1 : 0
           });
         } else {
-          const res = await api.post(`/customers/${encodeURIComponent(form.customer_code)}/emails`, {
+          const res = await api.post(`/customers/${encodeURIComponent(effectiveCode)}/emails`, {
             email: row.email,
             type: row.type || 'other',
             is_primary: row.is_primary ? 1 : 0,
             is_active: row.is_active ? 1 : 0
           });
-          // อัปเดต id ที่ BE สร้าง
           updateEmailRow(idx, { id: res.data?.id, _local: false });
         }
-        // ถ้าตั้ง is_primary=1 ให้ refresh เพื่อให้สถานะแถวอื่นอัปเดตตาม Trigger
-        if (row.is_primary) await fetchEmails(form.customer_code);
+        if (row.is_primary) await fetchEmails(effectiveCode);
         Swal.fire('บันทึกอีเมลสำเร็จ', '', 'success');
       } else {
-        // โหมดสร้างใหม่ ยังไม่ยิง API แยก แค่อัปเดต state ก็พอ (จะส่งรวมตอน POST /customers)
+        // โหมดสร้างใหม่ ยังไม่ยิง API แยก
         updateEmailRow(idx, { email: row.email, type: row.type || 'other' });
         Swal.fire('ตั้งค่าสำเร็จ (จะบันทึกตอนสร้างลูกค้า)', '', 'success');
       }
@@ -214,7 +225,6 @@ export default function CustomerCRUD() {
   const deleteEmailRow = async (idx) => {
     const row = emails[idx];
     if (!isEdit || !row.id) {
-      // โหมดสร้าง/หรือยังไม่มี id ลบจาก state ได้เลย
       removeEmailRowLocal(idx);
       return;
     }
@@ -229,7 +239,7 @@ export default function CustomerCRUD() {
     if (!cf.isConfirmed) return;
 
     try {
-      await api.delete(`/customers/${encodeURIComponent(form.customer_code)}/emails/${row.id}`);
+      await api.delete(`/customers/${encodeURIComponent(effectiveCode)}/emails/${row.id}`);
       removeEmailRowLocal(idx);
       Swal.fire('ลบอีเมลสำเร็จ', '', 'success');
     } catch (err) {
@@ -250,6 +260,9 @@ export default function CustomerCRUD() {
     if (!isThaiTaxIdValid) {
       return Swal.fire('เลขผู้เสียภาษีไม่ถูกต้อง', 'ต้องมี 13 หลัก (ไทย)', 'warning');
     }
+    if (!isShortNameOk) {
+      return Swal.fire('ชื่อย่อยาวเกินไป', 'กำหนดได้ไม่เกิน 100 ตัวอักษร', 'warning');
+    }
 
     // ถ้าเป็นโหมดสร้างใหม่ ตรวจอีเมลทั้งหมดก่อนส่ง
     if (!isEdit) {
@@ -258,12 +271,10 @@ export default function CustomerCRUD() {
           return Swal.fire('อีเมลไม่ถูกต้อง', `ตรวจสอบอีเมล: ${e.email || '(ว่าง)'}`, 'warning');
         }
       }
-      // ensure มี primary 1 ตัว (ถ้ามีใส่อีเมล)
       const hasAnyEmail = emails.some(e => (e.email || '').trim() !== '');
       if (hasAnyEmail) {
         const primaryCount = emails.filter(e => e.is_primary && (e.email || '').trim() !== '').length;
         if (primaryCount === 0) {
-          // ถ้าไม่ได้ตั้ง ให้ตั้งตัวแรกที่มี email เป็น primary
           const idx = emails.findIndex(e => (e.email || '').trim() !== '');
           if (idx >= 0) setPrimaryRow(idx);
         }
@@ -273,8 +284,14 @@ export default function CustomerCRUD() {
     setIsSaving(true);
     try {
       if (isEdit) {
-        // อัปเดตเฉพาะฟิลด์ลูกค้า (อีเมลจัดการแยกแล้ว)
-        await api.put(`/customers/${encodeURIComponent(form.customer_code)}`, form);
+        // อัปเดตโดยอิง originalCode; body สามารถมี customer_code ใหม่ (rename)
+        await api.put(`/customers/${encodeURIComponent(originalCode)}`, form);
+
+        // ถ้ารหัสเปลี่ยน ให้ sync state ภายใน modal (ไม่จำเป็นต้องค้าง modal)
+        if (form.customer_code !== originalCode) {
+          setOriginalCode(form.customer_code);
+          await fetchEmails(form.customer_code);
+        }
         Swal.fire('อัปเดตสำเร็จ', '', 'success');
       } else {
         // สร้างใหม่ + ส่ง emails[] ไปกับ POST /customers
@@ -295,7 +312,8 @@ export default function CustomerCRUD() {
       handleCloseModal();
       fetchCustomers();
     } catch (err) {
-      Swal.fire('เกิดข้อผิดพลาด', err.response?.data?.error || err.message, 'error');
+      const msg = err.response?.data?.error || err.message;
+      Swal.fire('เกิดข้อผิดพลาด', msg, 'error');
     } finally {
       setIsSaving(false);
     }
@@ -313,7 +331,7 @@ export default function CustomerCRUD() {
         <div className="d-flex gap-2">
           <InputGroup size="sm">
             <Form.Control
-              placeholder="ค้นหา: รหัส/ชื่อ/ภาษี/ประเทศ/อีเมลหลัก..."
+              placeholder="ค้นหา: รหัส/ชื่อย่อ/ชื่อ/ภาษี/ประเทศ/อีเมลหลัก..."
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
@@ -326,6 +344,7 @@ export default function CustomerCRUD() {
         <thead>
           <tr>
             <th style={{whiteSpace:'nowrap'}}>รหัสลูกค้า</th>
+            <th style={{whiteSpace:'nowrap'}}>ชื่อย่อ</th>{/* 👈 เพิ่มคอลัมน์ */}
             <th>ชื่อ</th>
             <th>ประเภท</th>
             <th>เลขผู้เสียภาษี</th>
@@ -337,15 +356,16 @@ export default function CustomerCRUD() {
         <tbody>
           {loading ? (
             <tr>
-              <td colSpan={7} className="text-center">
+              <td colSpan={8} className="text-center">
                 <Spinner animation="border" size="sm" /> กำลังโหลด...
               </td>
             </tr>
           ) : (filtered.length === 0 ? (
-            <tr><td colSpan={7} className="text-center">ไม่มีข้อมูล</td></tr>
+            <tr><td colSpan={8} className="text-center">ไม่มีข้อมูล</td></tr>
           ) : filtered.map((c) => (
             <tr key={c.customer_code}>
               <td>{c.customer_code}</td>
+              <td>{c.short_name || '-'}</td>
               <td>{[c.prefix, c.name, c.surname].filter(Boolean).join(' ')}</td>
               <td>{[c.entity_type, c.business_type].filter(Boolean).join(' / ')}</td>
               <td>{c.tax_id}</td>
@@ -397,9 +417,13 @@ export default function CustomerCRUD() {
                     value={form.customer_code}
                     name="customer_code"
                     onChange={handleChange}
-                    disabled={isEdit}
                     placeholder="เช่น CUS0001"
                   />
+                  {isEdit && (
+                    <div className="text-muted" style={{fontSize:12}}>
+                      หากเปลี่ยนรหัส ระบบจะย้ายข้อมูลเมื่อกด “อัปเดต”
+                    </div>
+                  )}
                 </Form.Group>
               </Col>
               <Col md={4}>
@@ -439,14 +463,27 @@ export default function CustomerCRUD() {
               </Col>
               <Col md={4}>
                 <Form.Group className="mb-2">
-                  <Form.Label>ชื่อผู้ติดต่อ</Form.Label>
-                  <Form.Control name="contact_name" value={form.contact_name} onChange={handleChange}/>
+                  <Form.Label>ชื่อย่อ (Short name)</Form.Label>
+                  <Form.Control
+                    name="short_name"
+                    value={form.short_name}
+                    onChange={handleChange}
+                    isInvalid={!isShortNameOk}
+                    placeholder="เช่น TTL, OAA, BR"
+                  />
+                  <Form.Control.Feedback type="invalid">สูงสุด 100 ตัวอักษร</Form.Control.Feedback>
                 </Form.Group>
               </Col>
             </Row>
 
             <Row>
-              <Col md={3}>
+              <Col md={4}>
+                <Form.Group className="mb-2">
+                  <Form.Label>ชื่อผู้ติดต่อ</Form.Label>
+                  <Form.Control name="contact_name" value={form.contact_name} onChange={handleChange}/>
+                </Form.Group>
+              </Col>
+              <Col md={4}>
                 <Form.Group className="mb-2">
                   <Form.Label>เลขผู้เสียภาษี</Form.Label>
                   <Form.Control
@@ -459,12 +496,15 @@ export default function CustomerCRUD() {
                   <Form.Control.Feedback type="invalid">ต้องมี 13 หลัก</Form.Control.Feedback>
                 </Form.Group>
               </Col>
-              <Col md={3}>
+              <Col md={4}>
                 <Form.Group className="mb-2">
                   <Form.Label>สาขา</Form.Label>
                   <Form.Control name="branch" value={form.branch} onChange={handleChange} placeholder="เช่น 00000"/>
                 </Form.Group>
               </Col>
+            </Row>
+
+            <Row>
               <Col md={3}>
                 <Form.Group className="mb-2">
                   <Form.Label>ประเภทบุคคล *</Form.Label>
@@ -483,15 +523,15 @@ export default function CustomerCRUD() {
                   </Form.Select>
                 </Form.Group>
               </Col>
-            </Row>
-
-            <Row>
               <Col md={6}>
                 <Form.Group className="mb-2">
                   <Form.Label>ที่อยู่</Form.Label>
                   <Form.Control name="address" value={form.address} onChange={handleChange}/>
                 </Form.Group>
               </Col>
+            </Row>
+
+            <Row>
               <Col md={3}>
                 <Form.Group className="mb-2">
                   <Form.Label>แขวง/ตำบล</Form.Label>
@@ -504,9 +544,6 @@ export default function CustomerCRUD() {
                   <Form.Control name="district" value={form.district} onChange={handleChange}/>
                 </Form.Group>
               </Col>
-            </Row>
-
-            <Row>
               <Col md={3}>
                 <Form.Group className="mb-2">
                   <Form.Label>จังหวัด</Form.Label>
@@ -519,6 +556,9 @@ export default function CustomerCRUD() {
                   <Form.Control name="country" value={form.country} onChange={handleChange} placeholder="เช่น ไทย / Thailand"/>
                 </Form.Group>
               </Col>
+            </Row>
+
+            <Row>
               <Col md={3}>
                 <Form.Group className="mb-2">
                   <Form.Label>รหัสไปรษณีย์</Form.Label>

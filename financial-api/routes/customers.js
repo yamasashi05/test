@@ -84,7 +84,7 @@ router.post('/', authenticateToken, async (req, res) => {
   try {
     const {
       customer_code, nationality, tax_id, branch, entity_type, business_type,
-      prefix, name, surname, contact_name,
+      prefix, name, surname, short_name, contact_name,
       address, subdistrict, district, province, country, zipcode,
       emails // [{email, type, is_primary, is_active}]
     } = req.body;
@@ -98,18 +98,22 @@ router.post('/', authenticateToken, async (req, res) => {
     if (!isThaiZip(zipcode)) {
       return res.status(400).json({ error: 'Invalid zipcode (must be 5 digits)' });
     }
+    if (short_name && String(short_name).length > 100) {
+      return res.status(400).json({ error: 'short_name too long (max 100 chars)' });
+    }
 
     await conn.beginTransaction();
 
     const [ins] = await conn.query(
       `INSERT INTO customers
        (customer_code, nationality, tax_id, branch, entity_type, business_type,
-        prefix, name, surname, contact_name, address, subdistrict, district, province, country, zipcode)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        prefix, name, surname, short_name, contact_name, address, subdistrict, district, province, country, zipcode)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         customer_code, nationality || null, tax_id || null, branch || null,
         entity_type || null, business_type || null, prefix || null, name,
-        surname || null, contact_name || null, address || null,
+        surname || null, short_name || null,
+        contact_name || null, address || null,
         subdistrict || null, district || null, province || null,
         country || null, zipcode || null
       ]
@@ -144,16 +148,17 @@ router.post('/', authenticateToken, async (req, res) => {
   }
 });
 
-// PUT อัปเดตข้อมูลลูกค้าตาม customer_code
+// PUT อัปเดตข้อมูลลูกค้าตาม customer_code (รองรับ rename customer_code)
 router.put('/:customer_code', authenticateToken, async (req, res) => {
+  const conn = await db.promise().getConnection();
   try {
     const { customer_code } = req.params;
     const fields = req.body;
 
     const allowed = [
       'nationality', 'tax_id', 'branch', 'entity_type', 'business_type',
-      'prefix', 'name', 'surname', 'contact_name', 'address',
-      'subdistrict', 'district', 'province', 'country', 'zipcode'
+      'prefix', 'name', 'surname', 'short_name',
+      'contact_name', 'address', 'subdistrict', 'district', 'province', 'country', 'zipcode'
     ];
 
     // validate เบื้องต้นถ้าส่งมา
@@ -163,20 +168,62 @@ router.put('/:customer_code', authenticateToken, async (req, res) => {
     if (fields.zipcode && !isThaiZip(fields.zipcode)) {
       return res.status(400).json({ error: 'Invalid zipcode (must be 5 digits)' });
     }
+    if (fields.short_name && String(fields.short_name).length > 100) {
+      return res.status(400).json({ error: 'short_name too long (max 100 chars)' });
+    }
 
-    const keys = Object.keys(fields).filter(k => allowed.includes(k));
+    const keys = Object.keys(fields).filter(k => allowed.includes(k) || k === 'customer_code');
     if (keys.length === 0) {
       return res.status(400).json({ error: 'No valid fields to update' });
     }
-    const values = keys.map(k => fields[k] ?? null);
-    const setClause = keys.map(k => `${k} = ?`).join(', ');
-    const sql = `UPDATE customers SET ${setClause} WHERE customer_code = ?`;
 
-    const [result] = await db.promise().query(sql, [...values, customer_code]);
-    if (result.affectedRows === 0) return res.status(404).json({ error: 'Customer not found' });
+    await conn.beginTransaction();
+
+    // หา record เดิมก่อน
+    const [[cur]] = await conn.query(
+      'SELECT id, customer_code FROM customers WHERE customer_code = ? LIMIT 1',
+      [customer_code]
+    );
+    if (!cur) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    // สร้าง SET clause แบบ dynamic
+    const setParts = [];
+    const values = [];
+    for (const k of keys) {
+      if (k === 'customer_code') continue; // จัดการ rename แยกทีหลัง
+      if (allowed.includes(k)) {
+        setParts.push(`${k} = ?`);
+        values.push(fields[k] ?? null);
+      }
+    }
+
+    // อัปเดตฟิลด์ทั่วไป (ยกเว้น customer_code)
+    if (setParts.length > 0) {
+      const sql = `UPDATE customers SET ${setParts.join(', ')} WHERE customer_code = ?`;
+      await conn.query(sql, [...values, customer_code]);
+    }
+
+    // ถ้ามีคำขอ rename customer_code
+    if (fields.customer_code && fields.customer_code !== cur.customer_code) {
+      // จะปล่อยให้ unique index เช็คและเด้ง ER_DUP_ENTRY เอง
+      await conn.query(
+        'UPDATE customers SET customer_code = ? WHERE id = ?',
+        [fields.customer_code, cur.id]
+      );
+    }
+
+    await conn.commit();
     res.json({ success: true });
   } catch (err) {
+    await db.promise().rollback?.(); // เผื่อ conn มีปัญหา
+    try { await conn.rollback(); } catch {}
+    if (isDup(err)) return res.status(409).json({ error: 'Duplicate customer_code' });
     res.status(500).json({ error: 'Update error', details: err.message });
+  } finally {
+    conn.release();
   }
 });
 
