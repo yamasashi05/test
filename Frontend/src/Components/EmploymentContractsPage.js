@@ -837,10 +837,22 @@ export default function EmploymentContractsPage() {
                   return (
                     <Col md={6} key={`${item.sub_account_id}_${item.code}`}>
                       <div
-                        className={`border rounded p-3 h-100 ${checked ? 'bg-primary text-white' : 'bg-light'}`}
                         role="button"
                         tabIndex={0}
-                        style={{ cursor: 'pointer' }}
+                        className={`contract-option ${checked ? 'selected' : ''}`}
+                        style={{
+                          borderRadius: '12px',
+                          border: checked ? '2px solid #0d6efd' : '1px solid #dee2e6',
+                          padding: '10px 12px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '12px',
+                          backgroundColor: checked ? 'rgba(13,110,253,0.08)' : '#ffffff',
+                          boxShadow: checked ? '0 2px 6px rgba(13,110,253,0.18)' : '0 1px 3px rgba(15,23,42,0.08)',
+                          transition: 'all 0.15s ease-in-out',
+                          cursor: 'pointer'
+                        }}
                         onClick={() => updateContractSelection(item.code, !checked)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
@@ -849,22 +861,21 @@ export default function EmploymentContractsPage() {
                           }
                         }}
                       >
-                        <div className="fw-semibold">
-                          <i className="bi bi-card-checklist me-1" />
-                          {item.name || item.code}
+                        <div className="me-3">
+                          <div className="fw-semibold" style={{ fontSize: '0.9rem' }}>
+                            {item.name || item.code}
+                          </div>
+                          <div className="text-muted" style={{ fontSize: '0.75rem' }}>
+                            [{item.code}] · {item.sub_account_id}
+                          </div>
                         </div>
-                        <div className={`small ${checked ? 'text-white-50' : 'text-muted'}`}>
-                          [{item.code}] · {item.sub_account_id}
-                        </div>
-                        <div className="mt-2">
-                          <Form.Check
-                            type="checkbox"
-                            label={checked ? 'เลือกแล้ว' : 'เลือก'}
-                            checked={checked}
-                            onChange={(e) => updateContractSelection(item.code, e.target.checked)}
-                            onClick={(e) => e.stopPropagation()}
-                          />
-                        </div>
+                        <Form.Check
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => updateContractSelection(item.code, e.target.checked)}
+                          onClick={(e) => e.stopPropagation()}
+                          style={{ pointerEvents: 'auto' }}
+                        />
                       </div>
                     </Col>
                   );
