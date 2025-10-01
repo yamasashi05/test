@@ -470,8 +470,8 @@ b {
   display: flex;
   flex-wrap: nowrap;
   justify-content: space-evenly;
-  gap: 40px;
-  margin-top: 40px;
+  gap: 0px;
+  margin-top: 0px;
   /* หรือเพิ่ม/ลดตามต้องการ */
   margin-bottom: 15px;
 }
