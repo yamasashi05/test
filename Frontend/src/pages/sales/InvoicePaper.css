@@ -102,7 +102,7 @@
   align-items: center;
   gap: 13px;
   min-width: 0;
-  margin-top: 0;
+  margin-top: 10px;
 }
 
 .idoc-col-logo-company {
@@ -151,6 +151,7 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
+  margin-top: 10px;
 }
 
 .idoc-type-row {
@@ -637,7 +638,6 @@ b { font-size: 12px; }
   }
 
   .idoc-row-company,
-  .idoc-row-logo-company,
   .idoc-header {
     margin-top: 0 !important;
   }
