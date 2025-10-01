@@ -1,0 +1,917 @@
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import Sidebar from './Sidebar';
+import {
+  Container,
+  Row,
+  Col,
+  Card,
+  Button,
+  Form,
+  Modal,
+  Alert,
+  Spinner
+} from 'react-bootstrap';
+import Swal from 'sweetalert2';
+import withReactContent from 'sweetalert2-react-content';
+
+const MySwal = withReactContent(Swal);
+
+const normalizeCoa = (raw = []) =>
+  (Array.isArray(raw) ? raw : [])
+    .map(r => ({
+      sub_account_id: r.sub_account_id ?? r.sub ?? '',
+      code: r.code ?? r.product_code ?? '',
+      name: r.name ?? r.product_name ?? r.product_code ?? ''
+    }))
+    .filter(i => i.sub_account_id && i.code);
+
+const toSafeUrl = (input) => {
+  const value = String(input || '').trim();
+  if (!value) return '';
+  if (/^https?:\/\//i.test(value)) return value;
+  if (/^www\./i.test(value)) return `https://${value}`;
+  try {
+    return new URL(value).href;
+  } catch {
+    return '';
+  }
+};
+
+const companyName = (company) =>
+  String(
+    company?.name ||
+    company?.company_name ||
+    company?.companyName ||
+    ''
+  );
+
+const companyTaxId = (company) =>
+  String(company?.tax_id ?? company?.taxid ?? company?.taxId ?? '');
+
+const LOCAL_STORAGE_KEY = 'employmentContractsSelectedProducts';
+export default function EmploymentContractsPage() {
+  const [companies, setCompanies] = useState([]);
+  const [loadingCompanies, setLoadingCompanies] = useState(false);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [contractSummary, setContractSummary] = useState({});
+  const [contractDetails, setContractDetails] = useState({});
+  const [searchTerm, setSearchTerm] = useState('');
+  const [period, setPeriod] = useState({
+    year: new Date().getFullYear(),
+    month: new Date().getMonth() + 1,
+  });
+
+  const [catalog, setCatalog] = useState([]);
+  const [showProductPicker, setShowProductPicker] = useState(false);
+  const [productPickerSearch, setProductPickerSearch] = useState('');
+  const [selectedProductCodes, setSelectedProductCodes] = useState(() => {
+    try {
+      const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
+      const decoded = JSON.parse(saved || '[]');
+      return Array.isArray(decoded) ? decoded : [];
+    } catch {
+      return [];
+    }
+  });
+  const [activeProductFilter, setActiveProductFilter] = useState(null);
+
+  const [contractModalCompany, setContractModalCompany] = useState(null);
+  const [contractBusy, setContractBusy] = useState(false);
+  const [contractSelected, setContractSelected] = useState([]);
+  const [contractAmount, setContractAmount] = useState({});
+  const [contractSourceUrl, setContractSourceUrl] = useState('');
+  const [contractSearch, setContractSearch] = useState('');
+  const [showContractPicker, setShowContractPicker] = useState(false);
+
+  const token = localStorage.getItem('token');
+  const navigate = useNavigate();
+  const location = useLocation();
+  const autoOpenRef = useRef(null);
+
+  const monthValue = useMemo(
+    () => `${period.year}-${String(period.month).padStart(2, '0')}`,
+    [period]
+  );
+
+  useEffect(() => {
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(selectedProductCodes));
+  }, [selectedProductCodes]);
+
+  useEffect(() => {
+    if (!token) return;
+    (async () => {
+      try {
+        const [g1, g2] = await Promise.all([
+          axios.get('/api/chart-of-accounts-sub', {
+            params: { sub: 'G1' },
+            headers: { Authorization: `Bearer ${token}` }
+          }),
+          axios.get('/api/chart-of-accounts-sub', {
+            params: { sub: 'G2' },
+            headers: { Authorization: `Bearer ${token}` }
+          })
+        ]);
+        const merged = [...normalizeCoa(g1.data), ...normalizeCoa(g2.data)];
+        const items = [];
+        const seen = new Set();
+        merged.forEach(item => {
+          if (!seen.has(item.code)) {
+            seen.add(item.code);
+            items.push(item);
+          }
+        });
+        items.sort((a, b) =>
+          a.sub_account_id.localeCompare(b.sub_account_id) ||
+          String(a.name || '').localeCompare(String(b.name || '')) ||
+          String(a.code || '').localeCompare(String(b.code || ''))
+        );
+        setCatalog(items);
+        setSelectedProductCodes(prev => {
+          if (!prev.length) return prev;
+          const codes = new Set(items.map(it => it.code));
+          return prev.filter(code => codes.has(code));
+        });
+      } catch (error) {
+        console.error('load contract catalog error:', error);
+      }
+    })();
+  }, [token]);
+
+  const fetchCompanies = useCallback(async () => {
+    if (!token) return;
+    setLoadingCompanies(true);
+    try {
+      const res = await axios.get('/api/companies', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const list = Array.isArray(res.data) ? res.data : [];
+      const normalized = list
+        .map(item => ({
+          ...item,
+          name: item.name || item.company_name || item.companyName || '',
+          tax_id: item.tax_id ?? item.taxid ?? item.taxId ?? ''
+        }))
+        .sort((a, b) => companyName(a).localeCompare(companyName(b)));
+      setCompanies(normalized);
+    } catch (error) {
+      console.error('fetch companies error:', error);
+      MySwal.fire('โหลดรายชื่อบริษัทไม่สำเร็จ', error?.response?.data?.error || '', 'error');
+    } finally {
+      setLoadingCompanies(false);
+    }
+  }, [token]);
+
+  const fetchContractDetailsForCompanies = useCallback(async (companyIds = []) => {
+    if (!token || !companyIds.length) return {};
+    const results = await Promise.allSettled(
+      companyIds.map(async (id) => {
+        const res = await axios.get(`/api/company-contracts/${id}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        return [id, res.data || {}];
+      })
+    );
+    const map = {};
+    results.forEach(result => {
+      if (result.status === 'fulfilled') {
+        const [id, data] = result.value;
+        map[id] = data;
+      }
+    });
+    return map;
+  }, [token]);
+
+  const fetchContractSummary = useCallback(async (year, month, companyList = []) => {
+    if (!token) return;
+    setSummaryLoading(true);
+    try {
+      const res = await axios.get('/api/company-contracts/summary', {
+        params: { year, month },
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const rows = Array.isArray(res.data) ? res.data : [];
+      const summaryMap = {};
+      rows.forEach(row => {
+        summaryMap[row.company_id] = !!(row.has_contract ?? row.count);
+      });
+      setContractSummary(summaryMap);
+      const idsToFetch = (companyList || [])
+        .filter(company => summaryMap[company.id])
+        .map(company => company.id);
+      const detailMap = await fetchContractDetailsForCompanies(idsToFetch);
+      setContractDetails(detailMap);
+    } catch (error) {
+      console.error('contract summary error:', error);
+      if (companyList?.length) {
+        try {
+          const detailMap = await fetchContractDetailsForCompanies(
+            companyList.map(company => company.id)
+          );
+          const summaryMap = {};
+          Object.entries(detailMap).forEach(([id, data]) => {
+            const items = Array.isArray(data?.items) ? data.items : [];
+            summaryMap[id] = items.length > 0;
+          });
+          setContractSummary(summaryMap);
+          setContractDetails(detailMap);
+        } catch (innerError) {
+          console.error('contract detail fallback error:', innerError);
+          setContractSummary({});
+          setContractDetails({});
+        }
+      } else {
+        setContractSummary({});
+        setContractDetails({});
+      }
+    } finally {
+      setSummaryLoading(false);
+    }
+  }, [token, fetchContractDetailsForCompanies]);
+
+  useEffect(() => {
+    fetchCompanies();
+  }, [fetchCompanies]);
+
+  useEffect(() => {
+    if (!companies.length) return;
+    fetchContractSummary(period.year, period.month, companies);
+  }, [companies, period, fetchContractSummary]);
+  const updateContractSelection = useCallback((code, shouldInclude) => {
+    setContractSelected(prev => {
+      const set = new Set(prev);
+      if (shouldInclude) {
+        set.add(code);
+      } else {
+        set.delete(code);
+      }
+      return Array.from(set);
+    });
+    if (shouldInclude) {
+      setContractAmount(prev => (
+        prev[code] != null ? prev : { ...prev, [code]: 0 }
+      ));
+    }
+  }, []);
+
+  const visibleContractItems = useMemo(() => {
+    const query = contractSearch.trim().toLowerCase();
+    if (!catalog.length) return [];
+    if (!query) return catalog;
+    return catalog.filter(item =>
+      String(item.name || '').toLowerCase().includes(query) ||
+      String(item.code || '').toLowerCase().includes(query)
+    );
+  }, [catalog, contractSearch]);
+
+  const displayedProducts = useMemo(() => {
+    if (!catalog.length) return [];
+    if (!selectedProductCodes.length) return catalog;
+    const selected = new Set(selectedProductCodes);
+    return catalog.filter(item => selected.has(item.code));
+  }, [catalog, selectedProductCodes]);
+
+  const productPickerItems = useMemo(() => {
+    const term = productPickerSearch.trim().toLowerCase();
+    if (!catalog.length) return [];
+    if (!term) return catalog;
+    return catalog.filter(item =>
+      String(item.name || '').toLowerCase().includes(term) ||
+      String(item.code || '').toLowerCase().includes(term)
+    );
+  }, [catalog, productPickerSearch]);
+
+  const productTotals = useMemo(() => {
+    const totals = {};
+    Object.values(contractDetails).forEach(detail => {
+      const items = Array.isArray(detail?.items) ? detail.items : [];
+      items.forEach(item => {
+        const code = item.product_code || item.code;
+        const amount = Number(item.amount || 0);
+        if (!code || Number.isNaN(amount)) return;
+        totals[code] = (totals[code] || 0) + amount;
+      });
+    });
+    return totals;
+  }, [contractDetails]);
+
+  const productCounts = useMemo(() => {
+    const counts = {};
+    Object.values(contractDetails).forEach(detail => {
+      const items = Array.isArray(detail?.items) ? detail.items : [];
+      const seen = new Set();
+      items.forEach(item => {
+        const code = item.product_code || item.code;
+        if (!code || seen.has(code)) return;
+        seen.add(code);
+        counts[code] = (counts[code] || 0) + 1;
+      });
+    });
+    return counts;
+  }, [contractDetails]);
+
+  const filteredCompanies = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    return companies.filter(company => {
+      const name = companyName(company).toLowerCase();
+      const tax = companyTaxId(company).toLowerCase();
+      if (term && !name.includes(term) && !tax.includes(term)) return false;
+      if (activeProductFilter) {
+        const detail = contractDetails[company.id];
+        const items = Array.isArray(detail?.items) ? detail.items : [];
+        const hasProduct = items.some(item => (item.product_code || item.code) === activeProductFilter);
+        if (!hasProduct) return false;
+      }
+      return true;
+    });
+  }, [companies, searchTerm, activeProductFilter, contractDetails]);
+
+  const handleCardClick = useCallback((code) => {
+    setActiveProductFilter(prev => (prev === code ? null : code));
+  }, []);
+
+  const toggleProductSelection = useCallback((code) => {
+    setSelectedProductCodes(prev => {
+      const set = new Set(prev);
+      if (set.has(code)) {
+        set.delete(code);
+      } else {
+        set.add(code);
+      }
+      return Array.from(set);
+    });
+  }, []);
+
+  const handleSelectAllProducts = useCallback(() => {
+    setSelectedProductCodes(catalog.map(item => item.code));
+  }, [catalog]);
+
+  const handleClearProducts = useCallback(() => {
+    setSelectedProductCodes([]);
+  }, []);
+  const openContractModal = useCallback(async (company) => {
+    if (!company) return;
+    setContractModalCompany(company);
+    setContractBusy(true);
+    setContractSearch('');
+    try {
+      if (!catalog.length) {
+        const [g1, g2] = await Promise.all([
+          axios.get('/api/chart-of-accounts-sub', {
+            params: { sub: 'G1' },
+            headers: { Authorization: `Bearer ${token}` }
+          }),
+          axios.get('/api/chart-of-accounts-sub', {
+            params: { sub: 'G2' },
+            headers: { Authorization: `Bearer ${token}` }
+          })
+        ]);
+        const merged = [...normalizeCoa(g1.data), ...normalizeCoa(g2.data)];
+        const items = [];
+        const seen = new Set();
+        merged.forEach(item => {
+          if (!seen.has(item.code)) {
+            seen.add(item.code);
+            items.push(item);
+          }
+        });
+        items.sort((a, b) =>
+          a.sub_account_id.localeCompare(b.sub_account_id) ||
+          String(a.name || '').localeCompare(String(b.name || '')) ||
+          String(a.code || '').localeCompare(String(b.code || ''))
+        );
+        setCatalog(items);
+        setSelectedProductCodes(prev => {
+          if (!prev.length) return prev;
+          const codes = new Set(items.map(it => it.code));
+          return prev.filter(code => codes.has(code));
+        });
+      }
+
+      const res = await axios.get(`/api/company-contracts/${company.id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = res.data || {};
+      const items = Array.isArray(data.items) ? data.items : [];
+      setContractSelected(items.map(item => item.product_code));
+      const amountMap = {};
+      items.forEach(item => {
+        amountMap[item.product_code] = Number(item.amount || 0);
+      });
+      setContractAmount(amountMap);
+      setContractSourceUrl(
+        data.source_url ||
+        (items.find(x => x.url)?.url) ||
+        ''
+      );
+      setContractDetails(prev => ({ ...prev, [company.id]: data }));
+    } catch (error) {
+      console.error('load contract modal error:', error);
+      MySwal.fire('โหลดข้อมูลสัญญาจ้างไม่สำเร็จ', error?.response?.data?.error || '', 'error');
+    } finally {
+      setContractBusy(false);
+    }
+  }, [catalog.length, token]);
+
+  useEffect(() => {
+    if (!companies.length) return;
+    const params = new URLSearchParams(location.search);
+    const companyParam = params.get('company');
+    if (!companyParam) {
+      autoOpenRef.current = null;
+      return;
+    }
+    if (autoOpenRef.current === companyParam) return;
+    const target = companies.find(company => String(company.id) === companyParam);
+    if (target) {
+      autoOpenRef.current = companyParam;
+      openContractModal(target);
+    }
+  }, [companies, location.search, openContractModal]);
+
+  const closeContractModal = useCallback(() => {
+    setContractModalCompany(null);
+    setContractSelected([]);
+    setContractAmount({});
+    setContractSourceUrl('');
+    setContractSearch('');
+    setShowContractPicker(false);
+    autoOpenRef.current = null;
+    navigate('/employment-contracts', { replace: true });
+  }, [navigate]);
+
+  const saveContracts = useCallback(async () => {
+    if (!contractModalCompany) return;
+    const items = contractSelected.map(code => ({
+      product_code: code,
+      amount: Number(contractAmount[code] || 0)
+    }));
+    try {
+      setContractBusy(true);
+      await axios.put(
+        `/api/company-contracts/${contractModalCompany.id}`,
+        {
+          source_url: String(contractSourceUrl || '').trim(),
+          items
+        },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      MySwal.fire('✅ บันทึกสัญญาจ้างสำเร็จ', '', 'success');
+      await fetchContractSummary(period.year, period.month, companies);
+      closeContractModal();
+    } catch (error) {
+      console.error('save contracts error:', error);
+      MySwal.fire('❌ บันทึกไม่สำเร็จ', error?.response?.data?.error || '', 'error');
+    } finally {
+      setContractBusy(false);
+    }
+  }, [
+    companies,
+    contractAmount,
+    contractModalCompany,
+    contractSelected,
+    contractSourceUrl,
+    fetchContractSummary,
+    period,
+    token,
+    closeContractModal
+  ]);
+
+  const handleManageContracts = useCallback((company) => {
+    if (!company) return;
+    autoOpenRef.current = String(company.id);
+    navigate(`/employment-contracts?company=${company.id}`);
+    openContractModal(company);
+  }, [navigate, openContractModal]);
+  return (
+    <div className="d-flex">
+      <Sidebar />
+      <Container className="mt-4">
+        <div className="d-flex align-items-center justify-content-between mb-4">
+          <div>
+            <h2 className="mb-1">สัญญาจ้าง</h2>
+            <div className="text-muted small">
+              จัดการรายการ COA กลุ่ม G1/G2 ที่ผูกกับแต่ละบริษัท
+            </div>
+          </div>
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            onClick={fetchCompanies}
+            disabled={loadingCompanies}
+          >
+            <i className="bi bi-arrow-repeat me-1" /> รีเฟรชข้อมูล
+          </Button>
+        </div>
+
+        <Row className="g-3 mb-4 align-items-end">
+          <Col md={6}>
+            <Form.Label>ค้นหาบริษัท</Form.Label>
+            <Form.Control
+              type="text"
+              placeholder="พิมพ์ชื่อบริษัทหรือเลขผู้เสียภาษี..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </Col>
+          </Row>
+          
+          <Row className="g-3 mb-4 align-items-end">
+          <Col md={3}>
+            <Form.Label>รอบเดือน (สรุปสถานะ)</Form.Label>
+            <Form.Control
+              type="month"
+              value={monthValue}
+              onChange={(e) => {
+                const value = e.target.value || '';
+                const [y, m] = value.split('-');
+                if (y && m) {
+                  setPeriod({ year: Number(y), month: Number(m) });
+                }
+              }}
+            />
+          </Col>
+          <Col md={3}>
+            <div className="d-flex align-items-center gap-2 mt-4 mt-md-0">
+              {summaryLoading && (
+                <Spinner animation="border" size="sm" role="status">
+                  <span className="visually-hidden">กำลังโหลด...</span>
+                </Spinner>
+              )}
+              <span className="text-muted small">
+                แสดง {filteredCompanies.length.toLocaleString()} บริษัท
+              </span>
+            </div>
+          </Col>
+        </Row>
+      
+        
+
+        <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
+          <Button
+            variant="outline-primary"
+            size="sm"
+            onClick={() => setShowProductPicker(true)}
+          >
+            <i className="bi bi-ui-checks-grid me-1" /> เลือกผลิตภัณฑ์ (G1/G2)
+          </Button>
+          {selectedProductCodes.length > 0 ? (
+            <span className="small text-muted">
+              แสดงเฉพาะ {selectedProductCodes.length.toLocaleString()} รายการที่เลือก
+            </span>
+          ) : (
+            <span className="small text-muted">แสดงทุกผลิตภัณฑ์ G1/G2</span>
+          )}
+          {activeProductFilter && (
+            <Button
+              variant="light"
+              size="sm"
+              onClick={() => setActiveProductFilter(null)}
+            >
+              ล้างตัวกรอง
+            </Button>
+          )}
+        </div>
+        <Row xs={2} md={4} lg={5} className="g-3 mb-4">
+          {displayedProducts.length === 0 ? (
+            <Col>
+              <Alert variant="secondary" className="mb-0">
+                ยังไม่ได้เลือกรายการให้แสดง
+              </Alert>
+            </Col>
+          ) : (
+            displayedProducts.map(item => {
+              const total = productTotals[item.code] || 0;
+              const count = productCounts[item.code] || 0;
+              const isActive = activeProductFilter === item.code;
+              return (
+                <Col key={item.code}>
+                  <Card
+                    className={`text-center shadow-sm h-100 ${isActive ? 'border border-primary border-2' : ''}`}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => handleCardClick(item.code)}
+                  >
+                    <Card.Body>
+                      <Card.Title className="small text-primary">
+                        <i className="bi bi-calculator me-1" />
+                        {item.name || item.code}
+                      </Card.Title>
+                      <div className="fw-bold">{total.toLocaleString()} บาท</div>
+                      <div className="small text-muted mt-1">
+                        {count.toLocaleString()} บริษัท
+                      </div>
+                    </Card.Body>
+                  </Card>
+                </Col>
+              );
+            })
+          )}
+        </Row>
+
+        {loadingCompanies ? (
+          <div className="d-flex align-items-center justify-content-center" style={{ minHeight: '30vh' }}>
+            <Spinner animation="border" role="status">
+              <span className="visually-hidden">กำลังโหลด...</span>
+            </Spinner>
+          </div>
+        ) : filteredCompanies.length === 0 ? (
+          <Alert variant="secondary">ไม่พบบริษัทที่ตรงกับเงื่อนไข</Alert>
+        ) : (
+          <Row className="g-3">
+            {filteredCompanies.map(company => {
+              const hasContract = !!contractSummary[company.id];
+              const detail = contractDetails[company.id];
+              const totalContract = (Array.isArray(detail?.items) ? detail.items : [])
+                .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+              return (
+                <Col key={company.id} md={4}>
+                  <Card className="h-100 shadow-sm">
+                    <Card.Body className="d-flex flex-column">
+                      <div className="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                          <Card.Title className="mb-1">{companyName(company) || '-'}</Card.Title>
+                          <div className="text-muted small">เลขผู้เสียภาษี: {companyTaxId(company) || '-'}</div>
+                        </div>
+                        <span className={`badge ${hasContract ? 'text-bg-success' : 'text-bg-secondary'}`}>
+                          {hasContract ? 'มีสัญญาจ้าง' : 'ยังไม่มี'}
+                        </span>
+                      </div>
+
+                      {hasContract && (
+                        <div className="small text-muted mb-3">
+                          ยอดรวมสัญญา: {totalContract.toLocaleString()} บาท
+                        </div>
+                      )}
+
+                      <div className="mt-auto d-flex justify-content-end">
+                        <Button
+                          variant="outline-primary"
+                          size="sm"
+                          onClick={() => handleManageContracts(company)}
+                        >
+                          <i className="bi bi-pencil-square me-1" /> จัดการสัญญา
+                        </Button>
+                      </div>
+                    </Card.Body>
+                  </Card>
+                </Col>
+              );
+            })}
+          </Row>
+        )}
+        <Modal show={!!contractModalCompany} onHide={closeContractModal} size="lg" centered>
+          <Modal.Header closeButton>
+            <Modal.Title>
+              สัญญาจ้าง — {companyName(contractModalCompany)}
+            </Modal.Title>
+          </Modal.Header>
+
+          <Modal.Body>
+            <div className="d-flex align-items-center justify-content-between mb-3">
+              <div className="fw-bold">
+                <i className="bi bi-file-earmark-text me-1" />
+                รายการสัญญาที่ผูกไว้ (เฉพาะที่ถูกเลือก)
+              </div>
+              <div className="small text-muted">{contractBusy ? 'กำลังโหลด...' : ''}</div>
+            </div>
+
+            <div className="mb-3">
+              <Form.Label className="fw-semibold">ลิงก์ที่มาของสัญญา (ทั้งชุด)</Form.Label>
+              <Form.Control
+                type="text"
+                placeholder="เช่น www.example.com/contract หรือ https://…"
+                value={contractSourceUrl}
+                onChange={(e) => setContractSourceUrl(e.target.value)}
+              />
+              {toSafeUrl(contractSourceUrl) && (
+                <div className="mt-1 small">
+                  🔗 <a href={toSafeUrl(contractSourceUrl)} target="_blank" rel="noopener noreferrer">
+                    {toSafeUrl(contractSourceUrl)}
+                  </a>
+                </div>
+              )}
+              <div className="form-text">* ระบุ 1 ลิงก์สำหรับเอกสาร/ที่มาของสัญญาชุดนี้</div>
+            </div>
+
+            <div className="mb-3 d-flex gap-2 flex-wrap">
+              <Button variant="outline-primary" size="sm" onClick={() => setShowContractPicker(true)}>
+                <i className="bi bi-plus-square me-1" /> เพิ่มสัญญา (เลือก G1/G2)
+              </Button>
+              <div className="text-muted small">เลือกเฉพาะที่จำเป็น เพื่อลดความหนาแน่นของข้อมูล</div>
+            </div>
+
+            {contractSelected.length === 0 ? (
+              <Alert variant="secondary" className="py-2">ยังไม่มีรายการที่ถูกเลือก</Alert>
+            ) : (
+              <div className="border rounded">
+                <div className="row g-0 bg-light fw-semibold small text-muted">
+                  <div className="col-12 col-md-6 p-2">หัวข้อ</div>
+                  <div className="col-12 col-md-6 p-2">จำนวนเงิน/เดือน (บาท)</div>
+                </div>
+
+                {contractSelected.map(code => {
+                  const meta = catalog.find(x => x.code === code) ||
+                    (Array.isArray(contractDetails[contractModalCompany?.id]?.items)
+                      ? contractDetails[contractModalCompany?.id].items.find(item => item.product_code === code)
+                      : null);
+                  return (
+                    <div key={code} className="row g-0 align-items-center border-top">
+                      <div className="col-12 col-md-6 p-2">
+                        <div className="fw-semibold">{meta?.name || code}</div>
+                        <div className="small text-muted">[{code}] · {meta?.sub_account_id || '-'}</div>
+                      </div>
+                      <div className="col-12 col-md-6 p-2">
+                        <Form.Control
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={contractAmount[code] ?? ''}
+                          placeholder="0.00"
+                          onChange={(e) => setContractAmount(prev => ({ ...prev, [code]: e.target.value }))}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="form-text mt-2">
+              * ระบบจะบันทึกเฉพาะรายการที่ “ถูกเลือกไว้” พร้อมจำนวนเงิน และลิงก์ที่มาระดับสัญญา (ทั้งชุด)
+            </div>
+          </Modal.Body>
+
+          <Modal.Footer>
+            <Button variant="secondary" onClick={closeContractModal}>ปิด</Button>
+            <Button variant="primary" onClick={saveContracts} disabled={contractBusy}>
+              {contractBusy && (
+                <Spinner animation="border" size="sm" className="me-2">
+                  <span className="visually-hidden">กำลังบันทึก...</span>
+                </Spinner>
+              )}
+              <i className="bi bi-save me-1" /> บันทึก
+            </Button>
+          </Modal.Footer>
+        </Modal>
+        <Modal show={showContractPicker} onHide={() => setShowContractPicker(false)} size="lg" centered>
+          <Modal.Header closeButton>
+            <Modal.Title>
+              เลือกสัญญา (COA กลุ่ม G1/G2)
+            </Modal.Title>
+          </Modal.Header>
+
+          <Modal.Body>
+            <div className="mb-3">
+              <Form.Control
+                type="text"
+                placeholder="พิมพ์ชื่อหรือรหัส (เช่น ค่าบริการ… / G101)…"
+                value={contractSearch}
+                onChange={(e) => setContractSearch(e.target.value)}
+              />
+              <div className="small text-muted mt-1">
+                แสดงเฉพาะ COA กลุ่ม G1/G2 — พบ {visibleContractItems.length.toLocaleString()} รายการ
+              </div>
+            </div>
+
+            <div style={{ maxHeight: '50vh', overflow: 'auto' }}>
+              {visibleContractItems.length === 0 && (
+                <Alert variant="secondary" className="py-2">ไม่พบรายการ COA (G1/G2)</Alert>
+              )}
+
+              <Row className="g-2">
+                {visibleContractItems.map(item => {
+                  const checked = contractSelected.includes(item.code);
+                  return (
+                    <Col md={6} key={`${item.sub_account_id}_${item.code}`}>
+                      <div
+                        className={`border rounded p-3 h-100 ${checked ? 'bg-primary text-white' : 'bg-light'}`}
+                        role="button"
+                        tabIndex={0}
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => updateContractSelection(item.code, !checked)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            updateContractSelection(item.code, !checked);
+                          }
+                        }}
+                      >
+                        <div className="fw-semibold">
+                          <i className="bi bi-card-checklist me-1" />
+                          {item.name || item.code}
+                        </div>
+                        <div className={`small ${checked ? 'text-white-50' : 'text-muted'}`}>
+                          [{item.code}] · {item.sub_account_id}
+                        </div>
+                        <div className="mt-2">
+                          <Form.Check
+                            type="checkbox"
+                            label={checked ? 'เลือกแล้ว' : 'เลือก'}
+                            checked={checked}
+                            onChange={(e) => updateContractSelection(item.code, e.target.checked)}
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                        </div>
+                      </div>
+                    </Col>
+                  );
+                })}
+              </Row>
+            </div>
+
+            <div className="form-text mt-2">
+              * กดติ๊กเพื่อเพิ่ม/เอาออกจากรายการที่ผูกไว้ จากนั้น “ตกลง”
+            </div>
+          </Modal.Body>
+
+          <Modal.Footer>
+            <Button variant="secondary" onClick={() => setShowContractPicker(false)}>ยกเลิก</Button>
+            <Button variant="primary" onClick={() => setShowContractPicker(false)}>
+              ตกลง
+            </Button>
+          </Modal.Footer>
+        </Modal>
+        <Modal show={showProductPicker} onHide={() => setShowProductPicker(false)} size="lg" centered>
+          <Modal.Header closeButton>
+            <Modal.Title>เลือกผลิตภัณฑ์ G1/G2 ที่จะแสดง</Modal.Title>
+          </Modal.Header>
+
+          <Modal.Body>
+            <div className="mb-3">
+              <Form.Control
+                type="text"
+                placeholder="ค้นหาชื่อหรือรหัส..."
+                value={productPickerSearch}
+                onChange={(e) => setProductPickerSearch(e.target.value)}
+              />
+              <div className="small text-muted mt-1">
+                พบ {productPickerItems.length.toLocaleString()} รายการ
+              </div>
+            </div>
+
+            <div className="mb-3 d-flex gap-2 flex-wrap">
+              <Button
+                variant="outline-secondary"
+                size="sm"
+                onClick={handleSelectAllProducts}
+                disabled={!catalog.length}
+              >
+                เลือกทั้งหมด
+              </Button>
+              <Button
+                variant="outline-secondary"
+                size="sm"
+                onClick={handleClearProducts}
+                disabled={!selectedProductCodes.length}
+              >
+                ล้างการเลือก
+              </Button>
+            </div>
+
+            <div style={{ maxHeight: '60vh', overflow: 'auto' }}>
+              {productPickerItems.length === 0 && (
+                <Alert variant="secondary" className="py-2">ไม่พบรายการ</Alert>
+              )}
+
+              <Row className="g-2">
+                {productPickerItems.map(item => {
+                  const picked = selectedProductCodes.includes(item.code);
+                  return (
+                    <Col md={6} key={`${item.sub_account_id}_${item.code}`}>
+                      <div
+                        className={`border rounded p-3 h-100 ${picked ? 'bg-primary text-white' : 'bg-light'}`}
+                        role="button"
+                        tabIndex={0}
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => toggleProductSelection(item.code)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            toggleProductSelection(item.code);
+                          }
+                        }}
+                      >
+                        <div className="fw-semibold">
+                          <i className="bi bi-calculator me-1" />
+                          {item.name || item.code}
+                        </div>
+                        <div className={`small ${picked ? 'text-white-50' : 'text-muted'}`}>
+                          [{item.code}] · {item.sub_account_id}
+                        </div>
+                      </div>
+                    </Col>
+                  );
+                })}
+              </Row>
+            </div>
+          </Modal.Body>
+
+          <Modal.Footer>
+            <Button variant="secondary" onClick={() => setShowProductPicker(false)}>ปิด</Button>
+          </Modal.Footer>
+        </Modal>
+      </Container>
+    </div>
+  );
+}
