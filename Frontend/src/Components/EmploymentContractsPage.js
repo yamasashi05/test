@@ -668,31 +668,6 @@ export default function EmploymentContractsPage() {
           </Modal.Header>
 
           <Modal.Body>
-            <div className="d-flex align-items-center justify-content-between mb-3">
-              <div className="fw-bold">
-                <i className="bi bi-file-earmark-text me-1" />
-                รายการสัญญาที่ผูกไว้ (เฉพาะที่ถูกเลือก)
-              </div>
-              <div className="small text-muted">{contractBusy ? 'กำลังโหลด...' : ''}</div>
-            </div>
-
-            <div className="mb-3">
-              <Form.Label className="fw-semibold">ลิงก์ที่มาของสัญญา (ทั้งชุด)</Form.Label>
-              <Form.Control
-                type="text"
-                placeholder="เช่น www.example.com/contract หรือ https://…"
-                value={contractSourceUrl}
-                onChange={(e) => setContractSourceUrl(e.target.value)}
-              />
-              {toSafeUrl(contractSourceUrl) && (
-                <div className="mt-1 small">
-                  🔗 <a href={toSafeUrl(contractSourceUrl)} target="_blank" rel="noopener noreferrer">
-                    {toSafeUrl(contractSourceUrl)}
-                  </a>
-                </div>
-              )}
-              <div className="form-text">* ระบุ 1 ลิงก์สำหรับเอกสาร/ที่มาของสัญญาชุดนี้</div>
-            </div>
 
             <div className="mb-3 d-flex gap-2 flex-wrap">
               <Button variant="outline-primary" size="sm" onClick={() => setShowContractPicker(true)}>
