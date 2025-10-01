@@ -52,6 +52,7 @@ Requirements:
   3) Clear call-to-action to review and settle payment by the due date.
   4) If bank details are provided, add a short "การชำระเงิน / Payment" paragraph listing bank, account name, and account number.
   5) Closing thanks and the company signature block. Include company email, tel, or website if available.
+  6) Do not include time in issue date and due date.
 
 Data:
 Company: ${companyName || ''}
