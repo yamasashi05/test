@@ -363,7 +363,7 @@ router.post('/upload', upload.array('files'), async (req, res) => {
         results.push({
           filename: file.originalname,
           status: 'error',
-          error_code: kind.code,
+          error_code: kind.code, 
           message: kind.msg,
           provider_message: providerMsg || undefined
         });
