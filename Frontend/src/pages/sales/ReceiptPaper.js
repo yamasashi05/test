@@ -269,7 +269,7 @@ export default function ReceiptPaper({
         <table className="rdoc-table">
           <thead>
             <tr>
-              <th style={{ width: 43}}>
+              <th style={{ width: 50}}>
                 เลขที่
                 <br />
                 <span className="rdoc-th-en">NO</span>
