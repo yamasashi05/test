@@ -520,10 +520,7 @@ If no route matches:
 
 <details>
 <summary><strong>9) 🐞 Known Issues & Fix Plan</strong></summary>
-
-- Low-quality OCR docs → add validation & manual-correction UI  
-- Large tables (10k+ rows) → server-side pagination + DB indexing  
-- CORS in prod must match real domains → pre-deploy CORS check
+-none
 </details>
 
 ---
@@ -587,17 +584,7 @@ erDiagram
 
 
 
----
 
-<details>
-<summary><strong>Security Hardening</strong></summary>
-
-- Keep secrets out of Git; use environment variables/Secret Manager  
-- Rotate keys on share/incident  
-- Enforce HTTPS, strict CORS, and rate-limit `/api/auth/*`  
-- Avoid logging PII; log only necessary metadata  
-- Restrict/disable phpMyAdmin in production (IP allowlist / private)
-</details>
 
 ---
 
@@ -630,13 +617,7 @@ docker compose down
 - Follow code style + PR checklist in **Developer Guide**
 </details>
 
----
 
-<details>
-<summary><strong>License</strong></summary>
-
-MIT (or your chosen license)
-</details>
 
 ---
 
