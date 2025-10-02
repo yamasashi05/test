@@ -245,6 +245,8 @@ cd ../FrontendCustomer && cp .env.example .env && npm i && npm start
 cd ../FrontendThaiTax-Law && cp .env.example .env && npm i && npm start
 
 ```
+</details>
+
 ---
 
 <details>
@@ -258,8 +260,7 @@ cd ../FrontendThaiTax-Law && cp .env.example .env && npm i && npm start
 ---
 
 <details>
-# API Documentation
-
+<summary><strong>5) Api Document </strong></summary>
 > **Env shortcuts used in this doc**  
 > `API_BASE_URL` = `http://localhost:3000/api`  
 > `AUTH_HEADER`  = `Authorization: Bearer <jwt>`
@@ -280,7 +281,7 @@ Content-Type: application/json
 ```
 **Body**
 ```json
-{ "email": "user@example.com", "password": "string" }
+{ "username": "string", "password": "string" }
 ```
 **200**
 ```json
@@ -472,13 +473,6 @@ If no route matches:
 
 ---
 
-## 6) Headers & Conventions
-
-- **Auth**: `Authorization: Bearer <jwt>`
-- **Body**: `application/json` or `multipart/form-data` (for uploads)
-- **Time**: Server timezone `Asia/Bangkok`
-- **Errors**: JSON with `{ "error": "message" }`
-- **Roles**: Enforced after Gate; ensure your token carries a valid role
 
 </details>
 
@@ -538,9 +532,9 @@ If no route matches:
 <summary><strong>10) 💡 Recommendations / Next Steps</strong></summary>
 
 - Add `/healthz` and `/readiness` (probes)  
-- Secret Manager with rotation policy  
-- Enable gzip/brotli + strong cache for static assets  
-- CI (GitHub Actions): build/lint/test/docker push  
+- Check Storage VPS Server 
+- Backup officedatabase Database Everyday  
+- Upgrade Function Manual to Automation   
 - Monitoring: API latency, DB health, error rate
 </details>
 
@@ -549,13 +543,26 @@ If no route matches:
 <details>
 <summary><strong>11) Accounts & Access (no secrets)</strong></summary>
 
-- **Cloud/Server:** `<provider>` project `<name>` — owners `<team>`  
-- **Registry:** `<ghcr.io/your-org/...>` (scoped tokens)  
-- **Database (Prod):** MySQL users `app_rw`, `app_ro` (IP allowlist)  
+- **Cloud/Server:** `<103.76.181.61>`
+- **Hostname** `<https://vpsadmin.vpshispeed.com:4083/sessdqEQq1k6xTYeezH0/index.php?#act=listvs&>`  
+- **Database (Prod):** MySQL users `admin`, PW `2314`  
 - **Email:** app passwords + 2FA  
-- **3rd-party:** OpenAI, Google Gemini, LINE OA — managed in secrets
-
-> ห้ามใส่รหัสผ่านจริงใน README สาธารณะ
+- **SSH**
+  ```env
+  ssh root@103.76.181.61
+  ```
+  Password
+  ```env
+  @Forever231456
+  ```
+- ****root@vps1335:~#***
+  ```env
+  cd financial-dashboard/
+  ```  
+- ***Enter passphrase for key '/root/.ssh/id_ed25519':***
+  ```env
+  2314
+  ```
 </details>
 
 ---
@@ -578,28 +585,7 @@ erDiagram
   OCR_RESULTS ||--o{ OCR_ITEMS : has
 ```
 
-**Migrations / Seeds (example paths)**
-```
-financial-api/db/migrations/*
-financial-api/db/seeds/*
-```
 
-**Commands**
-```bash
-npm run db:migrate
-npm run db:seed
-```
-</details>
-
----
-
-<details>
-<summary><strong>13) UX/UI Assets (Figma, Icons, Logo)</strong></summary>
-
-- **Figma:** `<paste-figma-link-here>` (design system, wireframes, flows)  
-- **Logos/Icons:** `docs/assets/brand/*` (SVG/PNG) or brand repo  
-- **Screenshots/GIFs:** `docs/screens/*` (for README/PRs)
-</details>
 
 ---
 
