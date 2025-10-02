@@ -106,36 +106,36 @@ PORT=3000
 JWT_SECRET=oaoffice1234
 
 # ===== Mail (Gmail App Password) =====
-EMAIL_USER=oaoffice1984@gmail.com
-EMAIL_PASS=mmcn xaqu uujy klpm
+EMAIL_USER=
+EMAIL_PASS=
 
 
 # ===== Client =====
 CLIENT_URL=http://localhost:3001
 
 # ===== External APIs =====
-IAPP_API_KEY=MMRfebZFQNF0WsyYvLo6IY9FO8QWDWEa
-OPENAI_API_KEY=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
-GEMINI_API_KEY=AIzaSyDEZfBw5owDi8aY8XYToifgphcRyaDRpVY
+IAPP_API_KEY=
+OPENAI_API_KEY=
+GEMINI_API_KEY=
 
 # ===== LINE Bot =====
-LINE_CHANNEL_ACCESS_TOKEN=1fYmbEJpKvsXkCtUVhcI1R1mmKRojoUWz3ocWCJiy6Ix/YrVMLBHQANeUwdBokuHOn6CKnErCxoYCFg9250x5c6wLvDYLd40hbIEsKx/jZFuHWOiXBkW/8jLszI0lHLPf/7c6rwiZvQlejKkielBmQdB04t89/1O/w1cDnyilFU=
-LINE_CHANNEL_SECRET=49e527b0222218892eb4824c646df48c
+LINE_CHANNEL_ACCESS_TOKEN=
+LINE_CHANNEL_SECRET=
 
 # ===== Base URL =====
 BASE_URL=http://localhost:3000
 API_BASE_URL=http://localhost:3000/api
 TIMESHEET_BASE_URL=http://localhost:3000/api
-CRON_BEARER=7TCuQJ25qgo7yfkAC1sp0LjiVBNsCFhVRxuRFOSqWyXQ3s2i8W6xL8SgY5TuZQi-
+CRON_BEARER=
 TZ=Asia/Bangkok
-REMINDER_HMAC_SECRET=f04e6ac327c5c1cf4518cea353b367a9a3d830f103629b5ef56afa5aceb6182f
+REMINDER_HMAC_SECRET=
 
-TS_AUTH_MODE=SELFJWT
-TS_JWT_SECRET=oaoffice1234   
-TS_JWT_AUD=internal
-TS_JWT_ISS=scheduler
-TS_JWT_SCOPE=timesheet.read
-TS_JWT_ROLE=system
+TS_AUTH_MODE=
+TS_JWT_SECRET=   
+TS_JWT_AUD=
+TS_JWT_ISS=
+TS_JWT_SCOPE=
+TS_JWT_ROLE=
 ```
 
 ### Admin — `Frontend/.env.example`
@@ -513,11 +513,10 @@ If no route matches:
 
 <details>
 <summary><strong>11) Accounts & Access </strong></summary>
-
 - **Cloud/Server:** `<103.76.181.61>`
 - **Hostname** `<https://vpsadmin.vpshispeed.com:4083/sessdqEQq1k6xTYeezH0/index.php?#act=listvs&>`  
 - **Database (Prod):** MySQL users `admin`, PW `2314`  
-- **Email:** app passwords + 2FA  
+- **Email:** `oaoffice1984@gmail.com` PW: `Oa022769968`  
 - **SSH**
   ```env
   ssh root@103.76.181.61
