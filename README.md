@@ -7,12 +7,6 @@ Includes **Node.js REST API**, **Admin React app**, **public Oaaudit site**, and
 
 ---
 
-> ⚠️ **Security Notice:**  
-> Never commit real secrets (API keys/tokens/passwords).  
-> Use `.env.example` → `.env` and rotate keys regularly.
-
----
-
 ## 📝 Project Overview (TH)
 
 เป็น Website สำหรับพนักงานในเครือ ที่มีการใช้งานดังนี้:  
