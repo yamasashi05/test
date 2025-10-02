@@ -1,7 +1,7 @@
 # OA Office Company Website
 
 Modern financial dashboard with OCR-assisted document parsing and payment matching.  
-Includes **Node.js REST API**, **Admin React app**, **Customer React app**, and a **public Thai Tax & Law site**.  
+Includes **Node.js REST API**, **Admin React app**, **public Oaaudit site**, and a **public Thai Tax & Law site**.  
 
 **Mobile-first · Minimal · Fast · Secure**
 
@@ -569,69 +569,46 @@ If no route matches:
 
 **ER (Mermaid)**
 ```mermaid
-erDiagram
-  COMPANIES ||--o{ MONTHLY_TAX_HEADERS : has
-  MONTHLY_TAX_HEADERS ||--o{ MONTHLY_TAX_CHECKLISTS : contains
+graph TD
+  A[Website]
 
-  COMPANIES ||--o{ QUOTATIONS : has
-  QUOTATIONS ||--o{ INVOICE_ITEMS : includes
-  QUOTATIONS ||--o{ RECEIPTS : linked
+  A --> DR[Daily Report]
+  DR --> DR1[Userlog]
 
-  LINE_USERS ||--o{ LINE_MESSAGES : sends
+  A --> TS[Timesheet Admin & Dashboard]
+  TS --> TS1[Assignment]
+  TS --> TS2[Companies]
+  TS --> TS3[Categories]
+  TS --> TS4[Reports]
+  TS --> TS5[Users]
+  TS --> TS6[Reminder]
+  TS --> TS7[Export]
 
-  OCR_RESULTS ||--o{ OCR_ITEMS : has
+  A --> F[Finance]
+  F --> Q[Quotation]
+  F --> I[Invoice]
+  F --> R[Receipt]
+  F --> C[CreditNote]
+
+  A --> ACC[Accounting]
+  ACC --> T[Taxmonthly]
+  ACC --> RW[RegistrationWork]
+  ACC --> FY[FinanceYear]
+
+  A --> OCR[OCR]
+  OCR --> OI[OcrInvoice]
+  OCR --> OB[OcrBank]
+  OCR --> OT[OcrTax]
+  OCR --> OD[OcrDoc]
+
+  A --> REC[Reconcile]
+  REC --> RB[Reconcile Bank]
+
+  A --> LINE[Line]
+  LINE --> S[Sending]
+  LINE --> IN[Inbox]
+  LINE --> LFN[LineflexNotification]
+
 ```
-
-
-
-
-
 ---
 
-<details>
-<summary><strong>Operations & Troubleshooting</strong></summary>
-
-- Frontend `.env` changes require **rebuild** (values baked at build time)  
-- In containers, use DB host **`mysql`**, not `localhost`  
-- Public webhooks are open; other `/api/*` behind role gate  
-- **Common Docker**
-```bash
-docker compose logs -f backend
-docker compose build backend && docker compose up -d backend
-docker compose down
-```
-- **Frequent issues**
-  - API unreachable from FE → check `REACT_APP_API_URL`  
-  - DB connect error in Docker → `DB_HOST=mysql`, credentials match  
-  - CORS blocked → add origins to `CORS_ORIGIN`  
-  - Port conflicts → adjust ports or stop services
-</details>
-
----
-
-<details>
-<summary><strong>Contributing</strong></summary>
-
-- Open Issues/PRs freely  
-- Branch from `dev` or `feature/*`  
-- Follow code style + PR checklist in **Developer Guide**
-</details>
-
-
-
----
-
-<details>
-<summary><strong>Support & Contacts</strong></summary>
-
-- Open a GitHub Issue  
-- Email : `<oaoffice1984@gmail.com>`
-</details>
-
----
-
-<details>
-<!-- <summary><strong>Changelog</strong></summary> -->
-
-<!-- See `CHANGELOG.md` (update every sprint) -->
-</details>
