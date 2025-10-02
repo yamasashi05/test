@@ -855,37 +855,6 @@ export default function EmploymentContractsPage() {
           </div>
 
         </div>
-
-        <Row className="g-3 mb-4 align-items-end">
-          <Col md={4}>
-            <Form.Label>ค้นหาบริษัท</Form.Label>
-            <Form.Control
-              type="text"
-              placeholder="พิมพ์ชื่อบริษัทหรือเลขผู้เสียภาษี..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </Col>
-          </Row>
-          
-          <Row className="g-3 mb-4 align-items center">
-          <Col md={2}>
-            <Form.Label>📆 เลือกเดือน</Form.Label>
-            <Form.Control
-              type="month"
-                className="text-center fw-bold"
-                style={{ fontSize: '1.25rem', padding: '10px', borderColor: '#0d6efd', boxShadow: '0 0 5px rgba(13,110,253,0.5)' }}
-              value={monthValue}
-                onChange={e => {
-                  const [year, month] = e.target.value.split('-');
-                  setPeriod({ year: Number(year || 0), month: Number(month || 0) });
-                }}
-            />
-          </Col>
-        </Row>
-      
-        
-
         <Card className="mb-4">
           <Card.Body>
             <div className="d-flex flex-wrap align-items-start justify-content-between gap-3">
@@ -1000,6 +969,9 @@ export default function EmploymentContractsPage() {
           </Card.Body>
         </Card>
 
+        
+        
+
         <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
           <Button
             variant="outline-primary"
@@ -1078,6 +1050,38 @@ export default function EmploymentContractsPage() {
             })
           )}
         </Row>
+        <Row className="d-flex align-items-center justify-content-center">
+          <Col md={3}>
+            <Form.Label className="fw-bold text-primary text-center d-block" style={{ fontSize: '1.25rem' }}>📆 เลือกเดือน</Form.Label>
+            <Form.Control
+              type="month"
+                className="text-center fw-bold"
+                style={{ fontSize: '1.25rem', padding: '10px', borderColor: '#0d6efd', boxShadow: '0 0 5px rgba(13,110,253,0.5)' }}
+              value={monthValue}
+                onChange={e => {
+                  const [year, month] = e.target.value.split('-');
+                  setPeriod({ year: Number(year || 0), month: Number(month || 0) });
+                }}
+            />
+          </Col>
+        </Row>
+      
+
+        <Row className="g-3 mb-4 align-items-end">
+          <Col md={4}>
+            <Form.Label>ค้นหาบริษัท</Form.Label>
+            <Form.Control
+              type="text"
+              placeholder="พิมพ์ชื่อบริษัทหรือเลขผู้เสียภาษี..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </Col>
+          </Row>
+          
+          
+        
+
 
         {loadingCompanies ? (
           <div className="d-flex align-items-center justify-content-center" style={{ minHeight: '30vh' }}>
