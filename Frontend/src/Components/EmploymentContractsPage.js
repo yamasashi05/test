@@ -1264,7 +1264,7 @@ export default function EmploymentContractsPage() {
           <Modal.Body>
 
             <Row className="g-2 align-items-end mb-3">
-              <Col md={6}>
+              <Col md={5}>
                 <Form.Group>
                   <Form.Label className="fw-semibold">เชื่อมบริษัท (SME - ผู้ออกบิล)</Form.Label>
                   <CreatableSelect
@@ -1284,7 +1284,7 @@ export default function EmploymentContractsPage() {
                   />
                 </Form.Group>
               </Col>
-              <Col md={3}>
+              <Col md={2}>
                 <Button
                   variant="outline-primary"
                   size="sm"
@@ -1306,9 +1306,9 @@ export default function EmploymentContractsPage() {
                   )}
                 </Button>
               </Col>
-              <Col md={3}>
+              <Col md={2}>
                 <Button
-                  variant="outline-secondary"
+                  variant="outline-primary"
                   size="sm"
                   className="w-100 d-flex align-items-center justify-content-center gap-2"
                   onClick={() => setShowContractPicker(true)}
