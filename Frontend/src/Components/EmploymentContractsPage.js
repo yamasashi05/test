@@ -413,6 +413,18 @@ export default function EmploymentContractsPage() {
     setActiveProductFilter(prev => (prev === code ? null : code));
   }, []);
 
+  const updateProductSelection = useCallback((code, shouldInclude) => {
+    setSelectedProductCodes(prev => {
+      const set = new Set(prev);
+      if (shouldInclude) {
+        set.add(code);
+      } else {
+        set.delete(code);
+      }
+      return Array.from(set);
+    });
+  }, []);
+
   const toggleProductSelection = useCallback((code) => {
     setSelectedProductCodes(prev => {
       const set = new Set(prev);
@@ -1354,10 +1366,22 @@ export default function EmploymentContractsPage() {
                   return (
                     <Col md={6} key={`${item.sub_account_id}_${item.code}`}>
                       <div
-                        className={`border rounded p-3 h-100 ${picked ? 'bg-primary text-white' : 'bg-light'}`}
                         role="button"
                         tabIndex={0}
-                        style={{ cursor: 'pointer' }}
+                        className={`contract-option ${picked ? 'selected' : ''}`}
+                        style={{
+                          borderRadius: '12px',
+                          border: picked ? '2px solid #0d6efd' : '1px solid #dee2e6',
+                          padding: '10px 12px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '12px',
+                          backgroundColor: picked ? 'rgba(13,110,253,0.08)' : '#ffffff',
+                          boxShadow: picked ? '0 2px 6px rgba(13,110,253,0.18)' : '0 1px 3px rgba(15,23,42,0.08)',
+                          transition: 'all 0.15s ease-in-out',
+                          cursor: 'pointer'
+                        }}
                         onClick={() => toggleProductSelection(item.code)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
@@ -1366,13 +1390,22 @@ export default function EmploymentContractsPage() {
                           }
                         }}
                       >
-                        <div className="fw-semibold">
-                          <i className="bi bi-calculator me-1" />
-                          {item.name || item.code}
+                        <div className="me-3" style={{ flex: 1 }}>
+                          <div className="fw-semibold d-flex align-items-center gap-2" style={{ fontSize: '0.9rem' }}>
+                            <i className="bi bi-calculator" />
+                            <span>{item.name || item.code}</span>
+                          </div>
+                          <div className="text-muted" style={{ fontSize: '0.75rem' }}>
+                            [{item.code}] · {item.sub_account_id}
+                          </div>
                         </div>
-                        <div className={`small ${picked ? 'text-white-50' : 'text-muted'}`}>
-                          [{item.code}] · {item.sub_account_id}
-                        </div>
+                        <Form.Check
+                          type="checkbox"
+                          checked={picked}
+                          onChange={(e) => updateProductSelection(item.code, e.target.checked)}
+                          onClick={(e) => e.stopPropagation()}
+                          style={{ pointerEvents: 'auto' }}
+                        />
                       </div>
                     </Col>
                   );
