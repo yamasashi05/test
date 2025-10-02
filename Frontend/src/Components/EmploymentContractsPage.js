@@ -1,6 +1,7 @@
 ﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import CreatableSelect from 'react-select/creatable';
 import Sidebar from './Sidebar';
 import {
   Container,
@@ -104,6 +105,12 @@ export default function EmploymentContractsPage() {
   const [contractSearch, setContractSearch] = useState('');
   const [showContractPicker, setShowContractPicker] = useState(false);
 
+  const [contractHeaders, setContractHeaders] = useState({});
+  const [smeOptions, setSmeOptions] = useState([]);
+  const [smeSelected, setSmeSelected] = useState(null);
+  const [smeBusy, setSmeBusy] = useState(false);
+  const [smeSaving, setSmeSaving] = useState(false);
+
   const [automationMode, setAutomationMode] = useState(() => {
     try {
       const saved = localStorage.getItem(AUTOMATION_MODE_KEY);
@@ -140,6 +147,10 @@ export default function EmploymentContractsPage() {
     () => `${period.year}-${String(period.month).padStart(2, '0')}`,
     [period]
   );
+
+  useEffect(() => {
+    setContractHeaders({});
+  }, [monthValue]);
   const allowedCodeSet = useMemo(() => new Set(catalog.map(item => item.code)), [catalog]);
 
   const sanitizeItems = useCallback(
@@ -158,6 +169,32 @@ export default function EmploymentContractsPage() {
     },
     [sanitizeItems]
   );
+
+  const fetchSmeCompanies = useCallback(async (q = '') => {
+    if (!token) return [];
+    setSmeBusy(true);
+    try {
+      const res = await axios.get("/api/sme_company", {
+        params: { q, limit: 50 },
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const opts = (Array.isArray(res.data) ? res.data : []).map(r => {
+        const labelBase = String(r.company_name || r.name || "").trim() || `#${r.id}`;
+        const taxPart = r.tax_id ? ` (${r.tax_id})` : "";
+        return {
+          value: String(r.id),
+          label: `${labelBase}${taxPart}`
+        };
+      });
+      setSmeOptions(opts);
+      return opts;
+    } catch (error) {
+      console.error("fetchSmeCompanies error:", error);
+      return [];
+    } finally {
+      setSmeBusy(false);
+    }
+  }, [token]);
 
 
   useEffect(() => {
@@ -303,6 +340,29 @@ export default function EmploymentContractsPage() {
       setSummaryLoading(false);
     }
   }, [token, fetchContractDetailsForCompanies, sanitizeDetailMap]);
+
+  const ensureContractHeader = useCallback(async (companyId, overrides = {}) => {
+    if (!token || !companyId) return null;
+    try {
+      const payload = {
+        company_id: companyId,
+        year: period.year,
+        month: period.month,
+        ...overrides,
+      };
+      const res = await axios.post("/api/monthly-tax-checklists/headers/ensure", payload, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const header = res?.data?.header || null;
+      if (header) {
+        setContractHeaders(prev => ({ ...prev, [companyId]: header }));
+      }
+      return header;
+    } catch (error) {
+      console.error("ensureContractHeader error:", error);
+      throw error;
+    }
+  }, [token, period.year, period.month]);
 
   useEffect(() => {
     fetchCompanies();
@@ -454,6 +514,7 @@ export default function EmploymentContractsPage() {
     setContractModalCompany(company);
     setContractBusy(true);
     setContractSearch('');
+    setSmeSelected(null);
     try {
       if (!catalog.length) {
         const [g1, g2] = await Promise.all([
@@ -490,6 +551,12 @@ export default function EmploymentContractsPage() {
         });
       }
 
+      try {
+        await ensureContractHeader(company.id);
+      } catch (headerError) {
+        console.error("ensureContractHeader (openContractModal) error:", headerError);
+      }
+
       const res = await axios.get(`/api/company-contracts/${company.id}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -514,7 +581,7 @@ export default function EmploymentContractsPage() {
     } finally {
       setContractBusy(false);
     }
-  }, [catalog.length, token]);
+  }, [catalog.length, ensureContractHeader, token]);
 
   useEffect(() => {
     if (!companies.length) return;
@@ -532,12 +599,49 @@ export default function EmploymentContractsPage() {
     }
   }, [companies, location.search, openContractModal]);
 
+  useEffect(() => {
+    if (!contractModalCompany) {
+      setSmeSelected(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    const syncSmeSelection = async () => {
+      let opts = smeOptions;
+      if (!opts.length) {
+        opts = await fetchSmeCompanies();
+      }
+      if (cancelled) return;
+      const header = contractHeaders[contractModalCompany.id];
+      const linkId = header?.sme_company_id;
+      if (!linkId) {
+        if (!cancelled) {
+          setSmeSelected(null);
+        }
+        return;
+      }
+      const linkValue = String(linkId);
+      const found = opts.find(opt => opt.value === linkValue);
+      if (cancelled) return;
+      setSmeSelected(found || { value: linkValue, label: `#${linkValue}` });
+    };
+
+    syncSmeSelection();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [contractModalCompany, contractHeaders, fetchSmeCompanies, smeOptions]);
+
   const closeContractModal = useCallback(() => {
     setContractModalCompany(null);
     setContractSelected([]);
     setContractAmount({});
     setContractSourceUrl('');
     setContractSearch('');
+    setSmeSelected(null);
+    setSmeSaving(false);
     setShowContractPicker(false);
     autoOpenRef.current = null;
     navigate('/employment-contracts', { replace: true });
@@ -579,6 +683,22 @@ export default function EmploymentContractsPage() {
     token,
     closeContractModal
   ]);
+
+  const handleSaveSmeLink = useCallback(async () => {
+    if (!contractModalCompany) return;
+    const smeId = smeSelected?.value ? Number(smeSelected.value) : null;
+    try {
+      setSmeSaving(true);
+      await ensureContractHeader(contractModalCompany.id, { sme_company_id: smeId });
+      const label = smeId ? (smeSelected?.label || `#${smeId}`) : "ลบการเชื่อมแล้ว";
+      MySwal.fire("เชื่อมบริษัทสำเร็จ", label, "success");
+    } catch (error) {
+      console.error("handleSaveSmeLink error:", error);
+      MySwal.fire("เกิดข้อผิดพลาดในการเชื่อมบริษัท", error?.response?.data?.error || "", "error");
+    } finally {
+      setSmeSaving(false);
+    }
+  }, [contractModalCompany, ensureContractHeader, smeSelected]);
 
   const handleManageContracts = useCallback((company) => {
     if (!company) return;
@@ -1142,6 +1262,50 @@ export default function EmploymentContractsPage() {
           </Modal.Header>
 
           <Modal.Body>
+
+            <Row className="g-2 align-items-end mb-3">
+              <Col md={5}>
+                <Form.Group>
+                  <Form.Label className="fw-semibold">เชื่อมบริษัท (SME - ผู้ออกบิล)</Form.Label>
+                  <CreatableSelect
+                    isClearable
+                    isLoading={smeBusy}
+                    options={smeOptions}
+                    value={smeSelected}
+                    onMenuOpen={() => fetchSmeCompanies()}
+                    onInputChange={(input) => { fetchSmeCompanies(input); return input; }}
+                    getOptionValue={(opt) => String(opt?.value ?? "")}
+                    getOptionLabel={(opt) => String(opt?.label ?? "")}
+                    onChange={(opt) => setSmeSelected(opt)}
+                    placeholder="ค้นหา/เลือกบริษัท SME..."
+                    menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+                    menuPosition="fixed"
+                    styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
+                  />
+                </Form.Group>
+              </Col>
+              <Col md={2}>
+                <Button
+                  
+                  
+                  onClick={handleSaveSmeLink}
+                  disabled={smeSaving}
+                >
+                  {smeSaving ? (
+                    <>
+                      <Spinner animation="border" size="sm" className="me-2">
+                        <span className="visually-hidden">Linking...</span>
+                      </Spinner>
+                      Linking...
+                    </>
+                  ) : (
+                    <>
+                      <i className="bi bi-link-45deg me-1" /> เชื่อมบริษัท
+                    </>
+                  )}
+                </Button>
+              </Col>
+            </Row>
 
             <div className="mb-3 d-flex gap-2 flex-wrap">
               <Button variant="outline-primary" size="sm" onClick={() => setShowContractPicker(true)}>
