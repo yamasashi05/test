@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import CreatableSelect from 'react-select/creatable';
@@ -135,6 +135,7 @@ export default function EmploymentContractsPage() {
   const aiBusyRef = useRef(false);
   const lastAutomationSignatureRef = useRef('');
   const aiAutopilotTimerRef = useRef(null);
+  const smeLinkSyncRef = useRef(null);
 
   useEffect(() => () => {
     if (aiAutopilotTimerRef.current) {
@@ -148,6 +149,13 @@ export default function EmploymentContractsPage() {
     [period]
   );
 
+  const currentSmeLinkKey = useMemo(() => {
+    if (!contractModalCompany) return null;
+    const header = contractHeaders[contractModalCompany.id];
+    const linkId = header?.sme_company_id;
+    if (linkId == null || linkId === '') return null;
+    return `${contractModalCompany.id}:${linkId}`;
+  }, [contractModalCompany, contractHeaders]);
   useEffect(() => {
     setContractHeaders({});
   }, [monthValue]);
@@ -601,38 +609,50 @@ export default function EmploymentContractsPage() {
 
   useEffect(() => {
     if (!contractModalCompany) {
+      smeLinkSyncRef.current = null;
       setSmeSelected(null);
+      return;
+    }
+
+    if (!currentSmeLinkKey) {
+      smeLinkSyncRef.current = null;
+      return;
+    }
+
+    if (smeLinkSyncRef.current === currentSmeLinkKey) {
+      return;
+    }
+    smeLinkSyncRef.current = currentSmeLinkKey;
+
+    const [, linkIdPart = ''] = currentSmeLinkKey.split(':');
+    if (!linkIdPart) {
+      return;
+    }
+    const linkValue = String(linkIdPart);
+
+    const applySelection = (optionList = []) => {
+      const found = optionList.find(opt => opt.value === linkValue);
+      setSmeSelected(found || { value: linkValue, label: `#${linkValue}` });
+    };
+
+    const existing = smeOptions.find(opt => opt.value === linkValue);
+    if (existing) {
+      applySelection(smeOptions);
       return;
     }
 
     let cancelled = false;
 
-    const syncSmeSelection = async () => {
-      let opts = smeOptions;
-      if (!opts.length) {
-        opts = await fetchSmeCompanies();
-      }
+    (async () => {
+      const opts = await fetchSmeCompanies();
       if (cancelled) return;
-      const header = contractHeaders[contractModalCompany.id];
-      const linkId = header?.sme_company_id;
-      if (!linkId) {
-        if (!cancelled) {
-          setSmeSelected(null);
-        }
-        return;
-      }
-      const linkValue = String(linkId);
-      const found = opts.find(opt => opt.value === linkValue);
-      if (cancelled) return;
-      setSmeSelected(found || { value: linkValue, label: `#${linkValue}` });
-    };
-
-    syncSmeSelection();
+      applySelection(opts);
+    })();
 
     return () => {
       cancelled = true;
     };
-  }, [contractModalCompany, contractHeaders, fetchSmeCompanies, smeOptions]);
+  }, [contractModalCompany, currentSmeLinkKey, fetchSmeCompanies, smeOptions]);
 
   const closeContractModal = useCallback(() => {
     setContractModalCompany(null);
@@ -686,11 +706,32 @@ export default function EmploymentContractsPage() {
 
   const handleSaveSmeLink = useCallback(async () => {
     if (!contractModalCompany) return;
-    const smeId = smeSelected?.value ? Number(smeSelected.value) : null;
+    const rawValue = smeSelected?.value;
+    const parsed = rawValue == null || rawValue === "" ? null : Number(rawValue);
+    const smeId = parsed != null && !Number.isNaN(parsed) ? parsed : null;
     try {
       setSmeSaving(true);
-      await ensureContractHeader(contractModalCompany.id, { sme_company_id: smeId });
-      const label = smeId ? (smeSelected?.label || `#${smeId}`) : "ลบการเชื่อมแล้ว";
+      smeLinkSyncRef.current = null;
+      const header = await ensureContractHeader(contractModalCompany.id, { sme_company_id: smeId });
+      if (smeId == null) {
+        setContractHeaders(prev => ({
+          ...prev,
+          [contractModalCompany.id]: {
+            ...(prev[contractModalCompany.id] || {}),
+            sme_company_id: null
+          }
+        }));
+        setSmeSelected(null);
+      } else if (header?.sme_company_id != null) {
+        setContractHeaders(prev => ({
+          ...prev,
+          [contractModalCompany.id]: {
+            ...(prev[contractModalCompany.id] || {}),
+            sme_company_id: header.sme_company_id
+          }
+        }));
+      }
+      const label = smeId != null ? (smeSelected?.label || `#${smeId}`) : "ลบการเชื่อมแล้ว";
       MySwal.fire("เชื่อมบริษัทสำเร็จ", label, "success");
     } catch (error) {
       console.error("handleSaveSmeLink error:", error);
@@ -1276,7 +1317,22 @@ export default function EmploymentContractsPage() {
                     onInputChange={(input) => { fetchSmeCompanies(input); return input; }}
                     getOptionValue={(opt) => String(opt?.value ?? "")}
                     getOptionLabel={(opt) => String(opt?.label ?? "")}
-                    onChange={(opt) => setSmeSelected(opt)}
+                    onChange={(opt) => {
+                      setSmeSelected(opt);
+                      smeLinkSyncRef.current = null;
+                      if (contractModalCompany) {
+                        const rawValue = opt?.value;
+                        const parsed = rawValue == null || rawValue === '' ? null : Number(rawValue);
+                        const nextValue = parsed != null && !Number.isNaN(parsed) ? parsed : (rawValue ?? null);
+                        setContractHeaders(prev => ({
+                          ...prev,
+                          [contractModalCompany.id]: {
+                            ...(prev[contractModalCompany.id] || {}),
+                            sme_company_id: nextValue
+                          }
+                        }));
+                      }
+                    }}
                     placeholder="ค้นหา/เลือกบริษัท SME..."
                     menuPortalTarget={typeof document !== "undefined" ? document.body : null}
                     menuPosition="fixed"
@@ -1284,7 +1340,7 @@ export default function EmploymentContractsPage() {
                   />
                 </Form.Group>
               </Col>
-              <Col md={2}>
+              <Col md={3}>
                 <Button
                   variant="outline-primary"
                   size="sm"
@@ -1307,10 +1363,11 @@ export default function EmploymentContractsPage() {
                 </Button>
               </Col>
               <Col md={2}>
+                
                 <Button
-                  variant="outline-primary"
+                  variant="outline-secondary"
                   size="sm"
-                  className="w-100 d-flex align-items-center justify-content-center gap-2"
+                  className="w-300 d-flex align-items-center justify-content-center gap-20"
                   onClick={() => setShowContractPicker(true)}
                 >
                   <i className="bi bi-plus-square" /> เพิ่มสัญญา (เลือก G1/G2)
@@ -1338,7 +1395,7 @@ export default function EmploymentContractsPage() {
                     <div key={code} className="row g-0 align-items-center border-top">
                       <div className="col-12 col-md-6 p-2">
                         <div className="fw-semibold">{meta?.name || code}</div>
-                        <div className="small text-muted">[{code}] · {meta?.sub_account_id || '-'}</div>
+                        <div className="small text-muted">[{code}] ? {meta?.sub_account_id || '-'}</div>
                       </div>
                       <div className="col-12 col-md-6 p-2">
                         <Form.Control
@@ -1570,7 +1627,7 @@ export default function EmploymentContractsPage() {
                             <span>{item.name || item.code}</span>
                           </div>
                           <div className="text-muted" style={{ fontSize: '0.75rem' }}>
-                            [{item.code}] · {item.sub_account_id}
+                            [{item.code}] ? {item.sub_account_id}
                           </div>
                         </div>
                         <Form.Check
