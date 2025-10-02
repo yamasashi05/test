@@ -53,14 +53,30 @@ export default function InvoicePaperPage() {
                         headers: { Authorization: `Bearer ${token}` }
                     })
                     .then((customerRes) => {
-                        console.log('Customer API response:', customerRes.data); // Log API response
-                        const customerEmail = customerRes.data.email || '';
+                        console.log('Customer API response:', customerRes.data);
+
+                        // get primary email, fallback to first active, fallback empty
+                        let customerEmail = '';
+
+                        // first use API's top-level primary_email if present
+                        if (customerRes.data.primary_email) {
+                        customerEmail = customerRes.data.primary_email;
+                        } 
+                        // fallback: check emails[] array if API includes it in the future
+                        else if (Array.isArray(customerRes.data.emails)) {
+                        const primary = customerRes.data.emails.find(e => e.is_primary === 1 && e.is_active === 1);
+                        const firstActive = customerRes.data.emails.find(e => e.is_active === 1);
+                        customerEmail = primary?.email || firstActive?.email || '';
+                        }
+
+
                         setEmailData((prev) => {
                             const updated = { ...prev, to: customerEmail };
-                            console.log('Updated emailData:', updated); // Log updated emailData
+                            console.log('Updated emailData:', updated);
                             return updated;
                         });
                     })
+
                     .catch((err) => {
                         console.error('Customer fetch error:', err.response?.data || err.message);
                         // Keep to field empty for manual input

@@ -45,19 +45,25 @@ router.get('/', authenticateToken, async (req, res) => {
 router.get('/id/:id', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
-    const [[row]] = await db.promise().query('SELECT * FROM customers WHERE id = ? LIMIT 1', [id]);
-    if (!row) return res.status(404).json({ error: 'Not found' });
-    // แนบ primary_email
-    const [[em]] = await db.promise().query(
-      'SELECT email FROM customer_emails WHERE customer_id = ? AND is_primary = 1 LIMIT 1',
-      [row.id]
+    const [[customer]] = await db.promise().query(
+      'SELECT * FROM customers WHERE id = ? LIMIT 1',
+      [id]
     );
-    row.primary_email = em?.email || null;
-    res.json(row);
+    if (!customer) return res.status(404).json({ error: 'Customer not found' });
+
+    const [emails] = await db.promise().query(
+      'SELECT id, email, type, is_primary, is_active FROM customer_emails WHERE customer_id = ?',
+      [id]
+    );
+
+    customer.emails = emails;
+    res.json(customer);
   } catch (err) {
-    res.status(500).json({ error: 'Database error', details: err.message });
+    console.error("GET /customers/id/:id error:", err);
+    res.status(500).json({ error: 'Fetch error', details: err.message });
   }
 });
+
 
 // GET รายเดียวโดย customer_code
 router.get('/:customer_code', authenticateToken, async (req, res) => {
@@ -149,6 +155,7 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // PUT อัปเดตข้อมูลลูกค้าตาม customer_code (รองรับ rename customer_code)
+// PUT update customer (with optional rename customer_code)
 router.put('/:customer_code', authenticateToken, async (req, res) => {
   const conn = await db.promise().getConnection();
   try {
@@ -161,7 +168,7 @@ router.put('/:customer_code', authenticateToken, async (req, res) => {
       'contact_name', 'address', 'subdistrict', 'district', 'province', 'country', 'zipcode'
     ];
 
-    // validate เบื้องต้นถ้าส่งมา
+    // Basic validation
     if (fields.tax_id && !isThaiTaxId(fields.tax_id)) {
       return res.status(400).json({ error: 'Invalid Thai tax_id (must be 13 digits)' });
     }
@@ -179,7 +186,7 @@ router.put('/:customer_code', authenticateToken, async (req, res) => {
 
     await conn.beginTransaction();
 
-    // หา record เดิมก่อน
+    // find current record
     const [[cur]] = await conn.query(
       'SELECT id, customer_code FROM customers WHERE customer_code = ? LIMIT 1',
       [customer_code]
@@ -189,26 +196,26 @@ router.put('/:customer_code', authenticateToken, async (req, res) => {
       return res.status(404).json({ error: 'Customer not found' });
     }
 
-    // สร้าง SET clause แบบ dynamic
+    // build update for allowed fields (excluding customer_code rename)
     const setParts = [];
     const values = [];
     for (const k of keys) {
-      if (k === 'customer_code') continue; // จัดการ rename แยกทีหลัง
+      if (k === 'customer_code') continue;
       if (allowed.includes(k)) {
         setParts.push(`${k} = ?`);
         values.push(fields[k] ?? null);
       }
     }
 
-    // อัปเดตฟิลด์ทั่วไป (ยกเว้น customer_code)
     if (setParts.length > 0) {
-      const sql = `UPDATE customers SET ${setParts.join(', ')} WHERE customer_code = ?`;
-      await conn.query(sql, [...values, customer_code]);
+      await conn.query(
+        `UPDATE customers SET ${setParts.join(', ')} WHERE customer_code = ?`,
+        [...values, customer_code]
+      );
     }
 
-    // ถ้ามีคำขอ rename customer_code
+    // handle rename (let MySQL enforce unique constraint)
     if (fields.customer_code && fields.customer_code !== cur.customer_code) {
-      // จะปล่อยให้ unique index เช็คและเด้ง ER_DUP_ENTRY เอง
       await conn.query(
         'UPDATE customers SET customer_code = ? WHERE id = ?',
         [fields.customer_code, cur.id]
@@ -217,15 +224,21 @@ router.put('/:customer_code', authenticateToken, async (req, res) => {
 
     await conn.commit();
     res.json({ success: true });
+
   } catch (err) {
-    await db.promise().rollback?.(); // เผื่อ conn มีปัญหา
     try { await conn.rollback(); } catch {}
-    if (isDup(err)) return res.status(409).json({ error: 'Duplicate customer_code' });
+    console.error("PUT /customers error:", err); // 👈 log real error
+
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Duplicate customer_code' });
+    }
+
     res.status(500).json({ error: 'Update error', details: err.message });
   } finally {
     conn.release();
   }
 });
+
 
 // DELETE ลูกค้า (เคสมีเอกสารอ้างอิงจะตอบ 409)
 router.delete('/:customer_code', authenticateToken, async (req, res) => {
@@ -249,7 +262,7 @@ router.delete('/:customer_code', authenticateToken, async (req, res) => {
 
 // GET อีเมลทั้งหมดของลูกค้าตาม customer_code
 router.get('/:customer_code/emails', authenticateToken, async (req, res) => {
-  try {
+  try {     
     const { customer_code } = req.params;
     const customerId = await getCustomerIdByCode(customer_code);
     if (!customerId) return res.status(404).json({ error: 'Customer not found' });
@@ -276,9 +289,17 @@ router.post('/:customer_code/emails', authenticateToken, async (req, res) => {
     if (!email || !isEmail(email)) {
       return res.status(400).json({ error: 'Invalid email' });
     }
+
     const customerId = await getCustomerIdByCode(customer_code);
     if (!customerId) return res.status(404).json({ error: 'Customer not found' });
 
+    // 👉 simulate trigger: if new email is primary, reset others
+    if (is_primary) {
+      await db.promise().query(
+        'UPDATE customer_emails SET is_primary = 0 WHERE customer_id = ?',
+        [customerId]
+      );
+    }
     const [result] = await db.promise().query(
       `INSERT INTO customer_emails (customer_id, email, type, is_primary, is_active)
        VALUES (?,?,?,?,?)`,
@@ -286,7 +307,10 @@ router.post('/:customer_code/emails', authenticateToken, async (req, res) => {
     );
     res.status(201).json({ id: result.insertId });
   } catch (err) {
-    if (isDup(err)) return res.status(409).json({ error: 'Email already exists for this customer' });
+    console.error("POST /:customer_code/emails error:", err);
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Email already exists for this customer' });
+    }
     res.status(500).json({ error: 'Insert error', details: err.message });
   }
 });
@@ -302,7 +326,7 @@ router.put('/:customer_code/emails/:emailId', authenticateToken, async (req, res
 
     const fields = {};
     if (email !== undefined) {
-      if (!email || !isEmail(email)) return res.status(400).json({ error: 'Invalid email' });
+      if (!isEmail(email)) return res.status(400).json({ error: 'Invalid email' });
       fields.email = email.trim();
     }
     if (type !== undefined) fields.type = type;
@@ -312,6 +336,14 @@ router.put('/:customer_code/emails/:emailId', authenticateToken, async (req, res
     const keys = Object.keys(fields);
     if (keys.length === 0) return res.status(400).json({ error: 'No fields to update' });
 
+    // 👉 simulate trigger: if this row becomes primary, clear others
+    if (is_primary) {
+      await db.promise().query(
+        'UPDATE customer_emails SET is_primary = 0 WHERE customer_id = ? AND id <> ?',
+        [customerId, Number(emailId)]
+      );
+    }
+
     const setClause = keys.map(k => `${k} = ?`).join(', ');
     const values = keys.map(k => fields[k]);
 
@@ -319,11 +351,17 @@ router.put('/:customer_code/emails/:emailId', authenticateToken, async (req, res
       `UPDATE customer_emails SET ${setClause} WHERE id = ? AND customer_id = ?`,
       [...values, Number(emailId), customerId]
     );
-    if (result.affectedRows === 0) return res.status(404).json({ error: 'Email not found' });
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Email not found' });
+    }
 
     res.json({ success: true });
   } catch (err) {
-    if (isDup(err)) return res.status(409).json({ error: 'Email already exists for this customer' });
+    console.error("PUT /customers/:code/emails/:id error:", err);
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Email already exists for this customer' });
+    }
     res.status(500).json({ error: 'Update error', details: err.message });
   }
 });

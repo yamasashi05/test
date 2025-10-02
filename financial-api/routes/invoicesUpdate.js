@@ -318,11 +318,15 @@ router.post('/:id/email-preview', authenticateToken, async (req, res) => {
       return res.status(404).json({ error: 'Invoice not found' });
     }
 
-    // Load customer
+    // Load customer-email
     const [[customerRow]] = await connection.query(
-      'SELECT id, name, email FROM customers WHERE id = ?',
+      `SELECT c.id, c.name, ce.email
+      FROM customers c
+      LEFT JOIN customer_emails ce ON ce.customer_id = c.id AND ce.is_primary = 1
+      WHERE c.id = ?`,
       [invoice.customer_id]
     );
+
     if (!customerRow) {
       return res.status(404).json({ error: 'Customer not found' });
     }
@@ -388,7 +392,7 @@ router.post(
 
             // Get customer by id
             const [[customerRow]] = await connection.query(
-                'SELECT id, name, email, tax_id, address FROM customers WHERE id = ?',
+                'SELECT id, email, type, is_primary, is_created FROM customer_emails WHERE customer_id = ?',
                 [invoice.customer_id]
             );
             if (!customerRow) {
