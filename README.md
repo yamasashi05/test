@@ -232,8 +232,8 @@ cd ../FrontendThaiTax-Law && cp .env.example .env && npm i && npm start
 <summary><strong>5) Developer Guide & Project Guidelines</strong></summary>
 
 - **Branching:** `main` (release), `dev` (integration), `feature/<scope>`  
-- **Backend Layout:** `financial-api/src/{routes,controllers,services,models,middlewares,utils}`  
-- **Frontend Layout:** `src/{pages,components,services,store,hooks}`  
+- **Backend Layout:** `financial-api/src/{routes,export,services,sql,middlewares,utils,tests}`  
+- **Frontend Layout:** `src/{dev,components,report,logobank,setting,sme,tutorailocr,pages/sales.registration}`  
 </details>
 
 ---
