@@ -168,21 +168,6 @@ REACT_APP_API_URL=http://localhost:3000
 PORT=3003
 ```
 
-> Only `REACT_APP_*` is exposed to the browser.
-
-### Makefile (optional)
-```makefile
-up:
-\tdocker compose up -d --build
-down:
-\tdocker compose down
-logs:
-\tdocker compose logs -f backend
-migrate:
-\tdocker compose exec backend npm run db:migrate
-seed:
-\tdocker compose exec backend npm run db:seed
-```
 
 ### `.gitignore`
 ```gitignore
@@ -227,13 +212,13 @@ docker compose up -d
 ```
 
 **Services**
-| Service | Port | URL |
-|---|---:|---|
-| Backend API | 3000 | http://localhost:3000 |
-| Admin | 3001 | http://localhost:3001 |
-| Customer | 3002 | http://localhost:3002 |
-| Thai Tax & Law | 3003 | http://localhost:3003 |
-| phpMyAdmin | 8080 | http://localhost:8080 |
+| Service | Port | URL | HTTP | HTTPS |
+|---|---:|---|---|---|
+| Backend API | 3000 | http://localhost:3000 | 103.76.181.61:3000 | www.api.ornthai.com |
+| Admin | 3001 | http://localhost:3001 | 103.76.181.61:3001 | www.ornthai.com |
+| Customer | 3002 | http://localhost:3002 | 103.76.181.61:3002 | www.oaaudit.com |
+| Thai Tax & Law | 3003 | http://localhost:3003 | 103.76.181.61:3003 | www.ttlthailaw.com |
+| phpMyAdmin | 8080 | http://localhost:8080 | 103.76.181.61:8080 | - |
 
 > In Docker, connect DB via host **`mysql`** (service name), not `localhost`.
 
@@ -538,7 +523,7 @@ If no route matches:
 ---
 
 <details>
-<summary><strong>11) Accounts & Access (no secrets)</strong></summary>
+<summary><strong>11) Accounts & Access </strong></summary>
 
 - **Cloud/Server:** `<103.76.181.61>`
 - **Hostname** `<https://vpsadmin.vpshispeed.com:4083/sessdqEQq1k6xTYeezH0/index.php?#act=listvs&>`  
