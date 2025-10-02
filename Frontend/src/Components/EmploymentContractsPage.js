@@ -1264,7 +1264,7 @@ export default function EmploymentContractsPage() {
           <Modal.Body>
 
             <Row className="g-2 align-items-end mb-3">
-              <Col md={5}>
+              <Col md={6}>
                 <Form.Group>
                   <Form.Label className="fw-semibold">เชื่อมบริษัท (SME - ผู้ออกบิล)</Form.Label>
                   <CreatableSelect
@@ -1284,35 +1284,41 @@ export default function EmploymentContractsPage() {
                   />
                 </Form.Group>
               </Col>
-              <Col md={2}>
+              <Col md={3}>
                 <Button
-                  
-                  
+                  variant="outline-primary"
+                  size="sm"
+                  className="w-100 d-flex align-items-center justify-content-center gap-2"
                   onClick={handleSaveSmeLink}
                   disabled={smeSaving}
                 >
                   {smeSaving ? (
                     <>
-                      <Spinner animation="border" size="sm" className="me-2">
+                      <Spinner animation="border" size="sm" className="me-1">
                         <span className="visually-hidden">Linking...</span>
                       </Spinner>
                       Linking...
                     </>
                   ) : (
                     <>
-                      <i className="bi bi-link-45deg me-1" /> เชื่อมบริษัท
+                      <i className="bi bi-link-45deg" /> เชื่อมบริษัท
                     </>
                   )}
                 </Button>
               </Col>
+              <Col md={3}>
+                <Button
+                  variant="outline-secondary"
+                  size="sm"
+                  className="w-100 d-flex align-items-center justify-content-center gap-2"
+                  onClick={() => setShowContractPicker(true)}
+                >
+                  <i className="bi bi-plus-square" /> เพิ่มสัญญา (เลือก G1/G2)
+                </Button>
+              </Col>
             </Row>
 
-            <div className="mb-3 d-flex gap-2 flex-wrap">
-              <Button variant="outline-primary" size="sm" onClick={() => setShowContractPicker(true)}>
-                <i className="bi bi-plus-square me-1" /> เพิ่มสัญญา (เลือก G1/G2)
-              </Button>
-              <div className="text-muted small">เลือกเฉพาะที่จำเป็น เพื่อลดความหนาแน่นของข้อมูล</div>
-            </div>
+            <div className="text-muted small mb-3">เลือกเฉพาะที่จำเป็น เพื่อลดความหนาแน่นของข้อมูล</div>
 
             {contractSelected.length === 0 ? (
               <Alert variant="secondary" className="py-2">ยังไม่มีรายการที่ถูกเลือก</Alert>
