@@ -512,27 +512,8 @@ If no route matches:
 ---
 
 <details>
-<summary><strong>11) Accounts & Access </strong></summary>
-- **Cloud/Server:** `<103.76.181.61>`
-- **Hostname** `<https://vpsadmin.vpshispeed.com:4083/sessdqEQq1k6xTYeezH0/index.php?#act=listvs&>`  
-- **Database (Prod):** MySQL users `admin`, PW `2314`  
-- **Email:** `oaoffice1984@gmail.com` PW: `Oa022769968`  
-- **SSH**
-  ```env
-  ssh root@103.76.181.61
-  ```
-  Password
-  ```env
-  @Forever231456
-  ```
-- ****root@vps1335:~#***
-  ```env
-  cd financial-dashboard/
-  ```  
-- ***Enter passphrase for key '/root/.ssh/id_ed25519':***
-  ```env
-  2314
-  ```
+<summary><strong>11)Start Project</strong></summary>
+
 </details>
 
 ---
