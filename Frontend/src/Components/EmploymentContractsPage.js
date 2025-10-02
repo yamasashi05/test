@@ -845,7 +845,7 @@ export default function EmploymentContractsPage() {
         </div>
 
         <Row className="g-3 mb-4 align-items-end">
-          <Col md={6}>
+          <Col md={4}>
             <Form.Label>ค้นหาบริษัท</Form.Label>
             <Form.Control
               type="text"
@@ -856,7 +856,7 @@ export default function EmploymentContractsPage() {
           </Col>
           </Row>
           
-          <Row className="g-3 mb-4 align-items-end">
+          <Row className="g-3 mb-4 align-items center">
           <Col md={2}>
             <Form.Label>📆 เลือกเดือน</Form.Label>
             <Form.Control
