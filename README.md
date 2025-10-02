@@ -544,50 +544,227 @@ If no route matches:
 ---
 
 <details>
-<summary><strong>12) ER Diagram & SQL Migrations</strong></summary>
+<summary><strong>12) Ornthai ErDiagram</strong></summary>
 
 **ER (Mermaid)**
 ```mermaid
-graph TD
-  A[Website]
+%%{init: {
+  "theme": "base",
+  "flowchart": { "curve": "linear", "htmlLabels": true, "nodeSpacing": 80, "rankSpacing": 110 },
+  "themeVariables": {
+    "fontSize": "20px",
+    "fontFamily": "Inter,Segoe UI,Roboto,Arial,sans-serif",
+    "primaryColor": "#ffffff",
+    "primaryTextColor": "#111111",
+    "primaryBorderColor": "#222222",
+    "lineColor": "#333333",
+    "clusterBkg": "#fafbfe",
+    "clusterBorder": "#333333",
+    "titleColor": "#111111",
+    "edgeLabelBackground": "#ffffffcc"
+  }
+}}%%
+flowchart LR
+  A([Website])
 
-  A --> DR[Daily Report]
-  DR --> DR1[Userlog]
+  subgraph G1[Daily Report]
+    DR[Daily Report] --> DR1[Userlog]
+  end
+  A --> DR
 
-  A --> TS[Timesheet Admin & Dashboard]
-  TS --> TS1[Assignment]
-  TS --> TS2[Companies]
-  TS --> TS3[Categories]
-  TS --> TS4[Reports]
-  TS --> TS5[Users]
-  TS --> TS6[Reminder]
-  TS --> TS7[Export]
+  subgraph G2[Timesheet Admin & Dashboard]
+    TS1[Assignment]:::k
+    TS2[Companies]:::k
+    TS3[Categories]:::k
+    TS4[Reports]:::k
+    TS5[Users]:::k
+    TS6[Reminder]:::k
+    TS7[Export]:::k
+  end
+  A --> G2
 
-  A --> F[Finance]
-  F --> Q[Quotation]
-  F --> I[Invoice]
-  F --> R[Receipt]
-  F --> C[CreditNote]
+  subgraph G3[Finance]
+    Q[Quotation]:::f
+    I[Invoice]:::f
+    R[Receipt]:::f
+    C[CreditNote]:::f
+  end
+  A --> G3
 
-  A --> ACC[Accounting]
-  ACC --> T[Taxmonthly]
-  ACC --> RW[RegistrationWork]
-  ACC --> FY[FinanceYear]
+  subgraph G4[Accounting]
+    T[Taxmonthly]:::a
+    RW[RegistrationWork]:::a
+    FY[FinanceYear]:::a
+  end
+  A --> G4
 
-  A --> OCR[OCR]
-  OCR --> OI[OcrInvoice]
-  OCR --> OB[OcrBank]
-  OCR --> OT[OcrTax]
-  OCR --> OD[OcrDoc]
+  subgraph G5[OCR]
+    OI[OcrInvoice]:::o
+    OB[OcrBank]:::o
+    OT[OcrTax]:::o
+    OD[OcrDoc]:::o
+  end
+  A --> G5
 
-  A --> REC[Reconcile]
-  REC --> RB[Reconcile Bank]
+  subgraph G6[Reconcile]
+    RB[Reconcile Bank]:::r
+  end
+  A --> G6
 
-  A --> LINE[Line]
-  LINE --> S[Sending]
-  LINE --> IN[Inbox]
-  LINE --> LFN[LineflexNotification]
+  subgraph G7[Line]
+    S[Sending]:::l
+    IN[Inbox]:::l
+    LFN[LineflexNotification]:::l
+  end
+  A --> G7
+
+  %% Make everything high-contrast by default
+  classDef default fill:#ffffff,stroke:#222222,color:#111111,stroke-width:1.6px;
+
+  %% Category palettes (with dark text)
+  classDef k fill:#eef7ff,stroke:#1d68d2,color:#111111,stroke-width:1.4px;
+  classDef f fill:#fff4e5,stroke:#cc8a00,color:#111111,stroke-width:1.4px;
+  classDef a fill:#f3ffe6,stroke:#5a9e1b,color:#111111,stroke-width:1.4px;
+  classDef o fill:#fde9f2,stroke:#b32268,color:#111111,stroke-width:1.4px;
+  classDef r fill:#eaf9f5,stroke:#198f8a,color:#111111,stroke-width:1.4px;
+  classDef l fill:#f6f6ff,stroke:#3f51d6,color:#111111,stroke-width:1.4px;
 
 ```
----
+</details>
+<details>
+<summary><strong>12) Oaaudit ErDiagram</strong></summary>
 
+**ER (Mermaid)**
+```mermaid
+%%{init: {
+  "theme": "base",
+  "flowchart": { "curve": "linear", "htmlLabels": true, "nodeSpacing": 80, "rankSpacing": 110 },
+  "themeVariables": {
+    "fontSize": "20px",
+    "fontFamily": "Inter,Segoe UI,Roboto,Arial,sans-serif",
+    "primaryColor": "#ffffff",
+    "primaryTextColor": "#111111",
+    "primaryBorderColor": "#222222",
+    "lineColor": "#333333",
+    "clusterBkg": "#fafbfe",
+    "clusterBorder": "#333333",
+    "titleColor": "#111111",
+    "edgeLabelBackground": "#ffffffcc"
+  }
+}}%%
+flowchart LR
+  O([oaaudit])
+
+  O --> H[Home]
+
+  subgraph G1[Aboutus]
+    A1[History]
+  end
+  O --> G1
+
+  subgraph G2[Service]
+    S1[บริการกฎหมาย]:::svc
+    S2[บริการทำบัญชีและเงินเดือน]:::svc
+    S3[บริการตรวจสอบบัญชี]:::svc
+    S4[บริการตรวจสอบภายใน]:::svc
+    S5[บริการออกแบบ พัฒนาเว็บไซต์และไอที]:::svc
+  end
+  O --> G2
+
+  subgraph G3[Intern]
+    I1[IT]:::intern
+    I2[บัญชี]:::intern
+  end
+  O --> G3
+
+  subgraph G4[Contact]
+    C1[Address]:::contact
+    C2[Tel]:::contact
+    C3[Email]:::contact
+    C4[Line]:::contact
+    C5[Facebook]:::contact
+  end
+  O --> G4
+
+  %% High-contrast defaults
+  classDef default fill:#ffffff,stroke:#222222,color:#111111,stroke-width:1.6px;
+  %% Palettes
+  classDef svc fill:#fff4e5,stroke:#cc8a00,color:#111111,stroke-width:1.4px;
+  classDef intern fill:#eef7ff,stroke:#1d68d2,color:#111111,stroke-width:1.4px;
+  classDef contact fill:#eaf9f5,stroke:#198f8a,color:#111111,stroke-width:1.4px;
+
+```
+</details>
+<details>
+<summary><strong>12) TTL ErDiagram</strong></summary>
+
+**ER (Mermaid)**
+```mermaid
+%%{init: {
+  "theme": "base",
+  "flowchart": { "curve": "linear", "htmlLabels": true, "nodeSpacing": 80, "rankSpacing": 110 },
+  "themeVariables": {
+    "fontSize": "20px",
+    "fontFamily": "Inter,Segoe UI,Roboto,Arial,sans-serif",
+    "primaryColor": "#ffffff",
+    "primaryTextColor": "#111111",
+    "primaryBorderColor": "#222222",
+    "lineColor": "#333333",
+    "clusterBkg": "#fafbfe",
+    "clusterBorder": "#333333",
+    "titleColor": "#111111",
+    "edgeLabelBackground": "#ffffffcc"
+  }
+}}%%
+flowchart LR
+  T([TTL-Thailaw])
+
+  T --> H[Home]
+
+  %% Service
+  subgraph S[Service]
+    S1[ทวงหนี้เชิงระบบ]:::svc
+    S2[คดีครอบครัว: สมรส/หย่า]:::svc
+    S3[ภาษี & บัญชี]:::svc
+    S4[กฎหมายธุรกิจ & สัญญา]:::svc
+  end
+  T --> S
+
+  %% Event
+  subgraph E[Event]
+    E1[สัมมนา]:::evt
+    E2[Workshop]:::evt
+    E3[Live Q&A]:::evt
+  end
+  T --> E
+
+  %% Articles
+  subgraph A[Articles]
+    A1[ทวงหนี้]:::art
+    A2[ครอบครัว]:::art
+    A3[ธุรกิจ]:::art
+    A4[ภาษี]:::art
+    A5[กฎหมายบริษัท]:::art
+  end
+  T --> A
+
+  %% Contact
+  subgraph C[Contact]
+    C1[address]:::ct
+    C2[tel]:::ct
+    C3[gmail]:::ct
+    C4[line]:::ct
+  end
+  T --> C
+
+  %% High-contrast defaults
+  classDef default fill:#ffffff,stroke:#222222,color:#111111,stroke-width:1.6px;
+
+  %% Palettes
+  classDef svc fill:#fff4e5,stroke:#cc8a00,color:#111111,stroke-width:1.4px;
+  classDef evt fill:#eef7ff,stroke:#1d68d2,color:#111111,stroke-width:1.4px;
+  classDef art fill:#fde9f2,stroke:#b32268,color:#111111,stroke-width:1.4px;
+  classDef ct  fill:#eaf9f5,stroke:#198f8a,color:#111111,stroke-width:1.4px;
+
+```
+</details>
