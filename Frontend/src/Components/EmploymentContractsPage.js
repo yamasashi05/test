@@ -115,6 +115,10 @@ export default function EmploymentContractsPage() {
   const [aiBusy, setAiBusy] = useState(false);
   const [aiLog, setAiLog] = useState([]);
   const [aiActionPlan, setAiActionPlan] = useState([]);
+  const [aiAutopilotQueue, setAiAutopilotQueue] = useState([]);
+  const [aiExecuting, setAiExecuting] = useState(false);
+  const [aiCurrentTask, setAiCurrentTask] = useState(null);
+  const [aiPendingCount, setAiPendingCount] = useState(0);
 
   const token = localStorage.getItem('token');
   const navigate = useNavigate();
@@ -123,6 +127,14 @@ export default function EmploymentContractsPage() {
   const automationInitialRenderRef = useRef(true);
   const aiBusyRef = useRef(false);
   const lastAutomationSignatureRef = useRef('');
+  const aiAutopilotTimerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (aiAutopilotTimerRef.current) {
+      clearTimeout(aiAutopilotTimerRef.current);
+      aiAutopilotTimerRef.current = null;
+    }
+  }, []);
 
   const monthValue = useMemo(
     () => `${period.year}-${String(period.month).padStart(2, '0')}`,
@@ -264,6 +276,7 @@ export default function EmploymentContractsPage() {
       setContractDetails(sanitizedDetails);
     } catch (error) {
       console.error('contract summary error:', error);
+      cancelAiAutopilot();
       if (companyList?.length) {
         try {
           const detailMap = await fetchContractDetailsForCompanies(
@@ -555,6 +568,12 @@ export default function EmploymentContractsPage() {
     closeContractModal
   ]);
 
+  const handleManageContracts = useCallback((company) => {
+    if (!company) return;
+    autoOpenRef.current = String(company.id);
+    navigate(`/employment-contracts?company=${company.id}`);
+    openContractModal(company);
+  }, [navigate, openContractModal]);
   const appendAiLog = useCallback((message, level = "info") => {
     setAiLog(prev => {
       const entry = {
@@ -571,8 +590,94 @@ export default function EmploymentContractsPage() {
     });
   }, []);
 
+  const cancelAiAutopilot = useCallback(() => {
+    if (aiAutopilotTimerRef.current) {
+      clearTimeout(aiAutopilotTimerRef.current);
+      aiAutopilotTimerRef.current = null;
+    }
+    setAiExecuting(false);
+    setAiAutopilotQueue([]);
+    setAiCurrentTask(null);
+    setAiPendingCount(0);
+  }, []);
+
+  const startAiAutopilot = useCallback(() => {
+    if (!aiActionPlan.length) {
+      appendAiLog("No AI tasks queued. Run AI first or adjust filters.", "info");
+      return;
+    }
+    cancelAiAutopilot();
+    setAiAutopilotQueue(aiActionPlan.map(item => ({
+      id: item.id,
+      company: item.company
+    })));
+    setAiPendingCount(aiActionPlan.length);
+    setAiExecuting(true);
+    appendAiLog(`Autopilot queued ${aiActionPlan.length.toLocaleString()} companies.`, "info");
+  }, [aiActionPlan, appendAiLog]);
+
+  useEffect(() => {
+    if (!aiExecuting) return;
+    if (aiBusy || contractModalCompany) return;
+
+    if (!aiAutopilotQueue.length) {
+      appendAiLog("Autopilot finished. Review the prepared contracts.", "success");
+      cancelAiAutopilot();
+      return;
+    }
+
+    const nextTask = aiAutopilotQueue[0];
+    const companySource = nextTask?.company;
+    const companyId = companySource?.id ?? nextTask?.id;
+    const company = companySource ?? companies.find(item => String(item.id) === String(companyId));
+    if (!company) {
+      appendAiLog(`Autopilot skipped a missing company (${companyId}).`, "warning");
+      const remainingCount = Math.max(aiAutopilotQueue.length - 1, 0);
+      setAiAutopilotQueue(prev => prev.slice(1));
+      setAiPendingCount(remainingCount);
+      setAiCurrentTask(null);
+      return;
+    }
+
+    const outstanding = Math.max(aiAutopilotQueue.length - 1, 0) + 1;
+    setAiAutopilotQueue(prev => prev.slice(1));
+    setAiPendingCount(outstanding);
+    setAiCurrentTask(companyName(company));
+    appendAiLog(`Autopilot preparing ${companyName(company)}.`, "info");
+    handleManageContracts(company);
+
+    if (aiAutopilotTimerRef.current) {
+      clearTimeout(aiAutopilotTimerRef.current);
+      aiAutopilotTimerRef.current = null;
+    }
+
+    aiAutopilotTimerRef.current = setTimeout(() => {
+      if (selectedProductCodes.length) {
+        selectedProductCodes.forEach(code => updateContractSelection(code, true));
+        appendAiLog(`Autopilot selected ${selectedProductCodes.length.toLocaleString()} products for ${companyName(company)}.`, "success");
+      } else {
+        appendAiLog(`Autopilot left ${companyName(company)} ready for manual configuration.`, "info");
+      }
+      aiAutopilotTimerRef.current = null;
+    }, 200);
+  }, [
+    aiExecuting,
+    aiBusy,
+    contractModalCompany,
+    aiAutopilotQueue,
+    companies,
+    selectedProductCodes,
+    handleManageContracts,
+    updateContractSelection,
+    appendAiLog,
+    cancelAiAutopilot
+  ]);
+
   const runAgenticAutomation = useCallback(async (trigger = "auto", options = {}) => {
     if (automationMode !== "ai") return;
+    if (trigger === "manual-run") {
+      cancelAiAutopilot();
+    }
     const { force = false } = options;
     const signatureBase = `${trigger}|${period.year}-${String(period.month).padStart(2, "0")}|${(selectedProductCodes || []).slice().sort().join(",")}`;
     if (!force && lastAutomationSignatureRef.current === signatureBase) return;
@@ -623,6 +728,7 @@ export default function EmploymentContractsPage() {
         );
       } else {
         appendAiLog("All companies already have G1/G2 contracts for this period.", "success");
+        cancelAiAutopilot();
         setAiActionPlan([]);
       }
 
@@ -662,6 +768,7 @@ export default function EmploymentContractsPage() {
     monthValue,
     period.year,
     period.month,
+    cancelAiAutopilot,
     selectedProductCodes
   ]);
 
@@ -691,9 +798,10 @@ export default function EmploymentContractsPage() {
       appendAiLog("AI automation disabled.", "info");
       aiBusyRef.current = false;
       setAiBusy(false);
+      cancelAiAutopilot();
       setAiActionPlan([]);
     }
-  }, [appendAiLog, automationMode]);
+  }, [appendAiLog, automationMode, cancelAiAutopilot]);
 
   useEffect(() => {
     if (automationMode !== "ai") return;
@@ -705,12 +813,6 @@ export default function EmploymentContractsPage() {
     runAgenticAutomation("period-change");
   }, [automationMode, monthValue, selectedProductCodes, runAgenticAutomation]);
 
-  const handleManageContracts = useCallback((company) => {
-    if (!company) return;
-    autoOpenRef.current = String(company.id);
-    navigate(`/employment-contracts?company=${company.id}`);
-    openContractModal(company);
-  }, [navigate, openContractModal]);
   return (
     <div className="d-flex">
       <Sidebar />
@@ -736,7 +838,7 @@ export default function EmploymentContractsPage() {
               onClick={fetchCompanies}
               disabled={loadingCompanies}
             >
-              <i className="bi bi-arrow-repeat me-1" />Refresh
+              <i className="bi bi-arrow-repeat me-1" /> รีเฟรช
             </Button>
           </div>
 
@@ -776,14 +878,15 @@ export default function EmploymentContractsPage() {
           <Card.Body>
             <div className="d-flex flex-wrap align-items-start justify-content-between gap-3">
               <div>
-                <Card.Title as="h6" className="mb-1">OA Assistant</Card.Title>
+                <Card.Title as="h6" className="mb-1">Automation Assistant</Card.Title>
                 <div className="text-muted small">
                   {automationMode === "ai"
                     ? "Agentic AI keeps contracts in sync automatically."
                     : "Switch to AI mode to let the assistant refresh data and flag missing contracts."}
                 </div>
               </div>
-              <div className="d-flex align-items-center gap-2">
+
+              <div className="d-flex flex-wrap align-items-center gap-2">
                 {aiBusy && (
                   <Spinner animation="border" size="sm" role="status">
                     <span className="visually-hidden">กำลังประมวลผล</span>
@@ -795,10 +898,34 @@ export default function EmploymentContractsPage() {
                   onClick={handleManualAiRun}
                   disabled={automationMode !== "ai" || aiBusy}
                 >
-                  <i className="bi bi-stars me-1" /> Run AI
+                  <i className="bi bi-stars me-1" /> Run AI Now
+                </Button>
+                <Button
+                  variant="outline-success"
+                  size="sm"
+                  onClick={startAiAutopilot}
+                  disabled={automationMode !== "ai" || aiBusy || aiExecuting || !aiActionPlan.length}
+                >
+                  <i className="bi bi-robot me-1" /> Execute Plan
+                </Button>
+                <Button
+                  variant="outline-danger"
+                  size="sm"
+                  onClick={cancelAiAutopilot}
+                  disabled={!aiExecuting}
+                >
+                  <i className="bi bi-stop-circle me-1" /> Stop
                 </Button>
               </div>
-            </div>
+              {automationMode === "ai" && (
+                <div className="text-muted small mt-2">
+                  {aiExecuting
+                    ? `Autopilot in progress${aiCurrentTask ? `: ${aiCurrentTask}` : ""}. Close the contract modal to continue${aiPendingCount > 1 ? ` (${aiPendingCount - 1} remaining in queue)` : ""}.`
+                    : aiActionPlan.length
+                      ? `AI queued ${aiActionPlan.length.toLocaleString()} companies. Click Execute Plan to let autopilot prepare them.`
+                      : "Run AI to detect companies that need contract updates."}
+                </div>
+              )}
 
             {automationMode === "ai" ? (
               <>
@@ -857,6 +984,7 @@ export default function EmploymentContractsPage() {
                 Manual mode active. Enable AI to automatically refresh data and highlight missing contracts.
               </div>
             )}
+            </div>
           </Card.Body>
         </Card>
 
@@ -1067,6 +1195,36 @@ export default function EmploymentContractsPage() {
           </Modal.Header>
 
           <Modal.Body>
+            {aiExecuting && (
+              <Alert variant="info" className="d-flex align-items-center justify-content-between gap-3 mb-3">
+                <div className="d-flex flex-column">
+                  <span className="fw-semibold">
+                    <i className="bi bi-robot me-2" />
+                    {aiCurrentTask ? `Autopilot: ${aiCurrentTask}` : 'Autopilot in progress'}
+                  </span>
+                  <span className="small text-muted">
+                    {aiPendingCount > 1
+                      ? `Close this contract to continue (${aiPendingCount - 1} left in queue).`
+                      : 'Close the contract or stop autopilot to finish.'}
+                  </span>
+                </div>
+                <div className="d-flex flex-wrap gap-2">
+                  <Button variant="outline-danger" size="sm" onClick={cancelAiAutopilot}>
+                    <i className="bi bi-stop-circle me-1" /> Stop
+                  </Button>
+                  <Button
+                    variant="outline-secondary"
+                    size="sm"
+                    onClick={() => {
+                      cancelAiAutopilot();
+                      closeContractModal();
+                    }}
+                  >
+                    <i className="bi bi-x-circle me-1" /> Stop & Close
+                  </Button>
+                </div>
+              </Alert>
+            )}
             <div className="mb-3">
               <Form.Control
                 type="text"
@@ -1231,4 +1389,5 @@ export default function EmploymentContractsPage() {
     </div>
   );
 }
+
 
