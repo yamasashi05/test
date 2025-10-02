@@ -1,10 +1,43 @@
 # OA Office Company Website
 
 Modern financial dashboard with OCR-assisted document parsing and payment matching.  
-Includes Node.js REST API, Admin React app, Customer React app, and a public Thai Tax & Law site.  
+Includes **Node.js REST API**, **Admin React app**, **Customer React app**, and a **public Thai Tax & Law site**.  
+
 **Mobile-first · Minimal · Fast · Secure**
 
-> ⚠️ **Security:** Never commit real secrets (API keys/tokens/passwords). Use `.env.example` → `.env` and rotate keys regularly.
+---
+
+> ⚠️ **Security Notice:**  
+> Never commit real secrets (API keys/tokens/passwords).  
+> Use `.env.example` → `.env` and rotate keys regularly.
+
+---
+
+## 📝 Project Overview (TH)
+
+เป็น Website สำหรับพนักงานในเครือ ที่มีการใช้งานดังนี้:  
+
+- เก็บ **Timesheet ของพนักงานรายคน** (พนักงานต้องบันทึกข้อมูลเอง)  
+- มี **รายงาน (Report)** แจ้งผลการทำงานและชั่วโมงการทำงาน  
+- ระบบ **OCR** สำหรับใบแจ้งหนี้, ใบเสร็จรับเงิน, ใบกำกับภาษี → แปลงเป็น Template รูปแบบที่บริษัทต้องการได้  
+- ระบบออกเอกสารทางการเงิน:  
+  - **ใบแจ้งหนี้ (Invoice)**  
+  - **ใบเสนอราคา (Quotation)**  
+  - **ใบเสร็จ (Receipt)**  
+- เชื่อมกับระบบ **TaxMonthly** เพื่อ:  
+  - ดึงข้อมูลภาษีเข้าระบบงบการเงิน  
+  - สร้างใบแจ้งหนี้อัตโนมัติ  
+- จุดมุ่งหมายหลัก: ลดขั้นตอนงาน → พนักงานใช้งานสะดวกขึ้น → ทำงานได้เร็วขึ้น  
+
+---
+
+## ✨ Key Features (EN Summary)
+- Employee **Timesheet Management** (self-reported) with daily/weekly/monthly reports  
+- **OCR-powered** invoice, receipt, and tax document parsing with customizable templates  
+- **Financial Docs Workflow**: Quotation → Invoice → Receipt  
+- Integration with **TaxMonthly** for automated financial reporting & invoicing  
+- **LINE OA integration**: notifications, chat, and reminders  
+- **Export & Reporting**: Excel/PDF custom templates  
 
 ---
 
@@ -19,11 +52,11 @@ Includes Node.js REST API, Admin React app, Customer React app, and a public Tha
 **EN**  
 - **Git URL:** `https://github.com/OrAnongAccount/WebsiteCompany.git`  
 - **Branches:** `main` (protected release), `dev` (integration), `feature/*` (tasks)  
-- **Permissions:** Maintainer (release/secrets), Developer (PR), Reporter (read-only)
+- **Permissions:** admin (release/secrets), write (PR), read (read-only)
 
 **TH**  
 - **ลิงก์โค้ด:** `https://github.com/OrAnongAccount/WebsiteCompany.git` · หลัก `main` / `dev` / `feature/*`  
-- สิทธิ์: Maintainer/Developer/Reporter ตามหน้าที่
+- สิทธิ์: admin/write/read ตามหน้าที่
 </details>
 
 ---
@@ -75,32 +108,45 @@ Includes Node.js REST API, Admin React app, Customer React app, and a public Tha
 
 ### Backend — `financial-api/.env.example`
 ```env
-PORT=3000
-NODE_ENV=development
-TZ=Asia/Bangkok
-CORS_ORIGIN=http://localhost:3001,http://localhost:3002,http://localhost:3003
-
-DB_HOST=mysql
-DB_PORT=3306
+# ===== Database / Server =====
+DB_HOST=localhost
 DB_USER=admin
-DB_PASSWORD=oa022769968
+DB_PASSWORD=2314
 DB_NAME=officedatabase
+PORT=3000
+JWT_SECRET=oaoffice1234
 
-JWT_SECRET=oa022769968
+# ===== Mail (Gmail App Password) =====
+EMAIL_USER=oaoffice1984@gmail.com
+EMAIL_PASS=mmcn xaqu uujy klpm
 
-# Optional
-EMAIL_USER=
-EMAIL_PASS=
-OPENAI_API_KEY=
-GEMINI_API_KEY=
-IAPP_API_KEY=
-LINE_CHANNEL_ACCESS_TOKEN=
-LINE_CHANNEL_SECRET=
+
+# ===== Client =====
+CLIENT_URL=http://localhost:3001
+
+# ===== External APIs =====
+IAPP_API_KEY=MMRfebZFQNF0WsyYvLo6IY9FO8QWDWEa
+OPENAI_API_KEY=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
+GEMINI_API_KEY=AIzaSyDEZfBw5owDi8aY8XYToifgphcRyaDRpVY
+
+# ===== LINE Bot =====
+LINE_CHANNEL_ACCESS_TOKEN=1fYmbEJpKvsXkCtUVhcI1R1mmKRojoUWz3ocWCJiy6Ix/YrVMLBHQANeUwdBokuHOn6CKnErCxoYCFg9250x5c6wLvDYLd40hbIEsKx/jZFuHWOiXBkW/8jLszI0lHLPf/7c6rwiZvQlejKkielBmQdB04t89/1O/w1cDnyilFU=
+LINE_CHANNEL_SECRET=49e527b0222218892eb4824c646df48c
+
+# ===== Base URL =====
 BASE_URL=http://localhost:3000
 API_BASE_URL=http://localhost:3000/api
 TIMESHEET_BASE_URL=http://localhost:3000/api
-CRON_BEARER=
-REMINDER_HMAC_SECRET=
+CRON_BEARER=7TCuQJ25qgo7yfkAC1sp0LjiVBNsCFhVRxuRFOSqWyXQ3s2i8W6xL8SgY5TuZQi-
+TZ=Asia/Bangkok
+REMINDER_HMAC_SECRET=f04e6ac327c5c1cf4518cea353b367a9a3d830f103629b5ef56afa5aceb6182f
+
+TS_AUTH_MODE=SELFJWT
+TS_JWT_SECRET=oaoffice1234   
+TS_JWT_AUD=internal
+TS_JWT_ISS=scheduler
+TS_JWT_SCOPE=timesheet.read
+TS_JWT_ROLE=system
 ```
 
 ### Admin — `Frontend/.env.example`
@@ -195,33 +241,18 @@ docker compose up -d
 ```bash
 cd financial-api && cp .env.example .env && npm i && nodemon index.js
 cd ../Frontend && cp .env.example .env && npm i && npm start
+cd ../FrontendCustomer && cp .env.example .env && npm i && npm start
+cd ../FrontendThaiTax-Law && cp .env.example .env && npm i && npm start
+
 ```
-
-### Staging
-- Set domains & secrets (Secret Manager/env)  
-- CI build & push tagged images  
-- Server: `docker compose pull && docker compose up -d` then `docker compose exec backend npm run db:migrate`  
-- Verify `/healthz` + UIs
-
-### Production
-- Versioned images (e.g. `oaoffice/backend:vX.Y.Z`)  
-- Pull, run, migrate, health checks  
-- Daily encrypted DB backups & tested restore  
-- Rollback plan (previous compose & migration rollback)
-</details>
-
 ---
 
 <details>
 <summary><strong>5) Developer Guide & Project Guidelines</strong></summary>
 
 - **Branching:** `main` (release), `dev` (integration), `feature/<scope>`  
-- **Commits:** Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`)  
-- **Code Style:** ESLint + Prettier (format on save)  
-- **PR Rules:** build/lint/tests pass · screenshots for UI changes · docs updated  
 - **Backend Layout:** `financial-api/src/{routes,controllers,services,models,middlewares,utils}`  
 - **Frontend Layout:** `src/{pages,components,services,store,hooks}`  
-- **Testing:** jest/vitest (unit/integration), Playwright (E2E optional)
 </details>
 
 ---
