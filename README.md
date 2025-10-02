@@ -455,22 +455,23 @@ If no route matches:
 
 <details>
 <summary><strong>7) ✅ Features (Done)</strong></summary>
-- Login/Register Website 
+
+- Login/Register Website
 - AuthToken
 - LogsFiles
-- OCR upload & parsing (`KBank`/`BBL`/`UOB`/`Krungsri`/`Invoice`/`Receipt`/`Tax`/`Doc`)  
-- Export templates(Smemove/Peaks)&custom exports
-- Finance Year Submission 2024&2023
+- OCR upload & parsing (`KBank` / `BBL` / `UOB` / `Krungsri` / `Invoice` / `Receipt` / `Tax` / `Doc`)
+- Export templates (Smemove / Peaks) & custom exports
+- Finance Year Submission 2024 & 2023
 - Merge Excel Files
 - Reconcile Bank
-- SME Data(`Team`,`Customer`,`Company`,`Chart of Account/Sub`)
-- Finance docs: `Quotation` → `Invoice` → `Receipt` (+ printable pages)  
+- SME Data (`Team`, `Customer`, `Company`, `Chart of Account/Sub`)
+- Finance docs: `Quotation` → `Invoice` → `Receipt` (+ printable pages)
 - Monthly Tax Checklists `Manual`
-- Registration  Work `Manual`
+- Registration Work `Manual`
 - Timesheet Daily Report
-- Timesheet Admin&Dashboard(`Assignments`,`Companies`,`Categories`,`Report`,`Users`,`Reminder`)
+- Timesheet Admin & Dashboard (`Assignments`, `Companies`, `Categories`, `Report`, `Users`, `Reminder`)
 - Export Excel DataTimeSheet Month to Month
-- LINE OA webhook & messaging(`Sending`,`Inbox`,`LineFlexNotification`) 
+- LINE OA webhook & messaging (`Sending`, `Inbox`, `LineFlexNotification`)
 - TTL Website
 - OA Website
 
