@@ -35,11 +35,6 @@ Includes **Node.js REST API**, **Admin React app**, **public Oaaudit site**, and
 
 ---
 
-## 🔎 Quick Nav
-- Open each section below (click to expand). มีเวอร์ชันไทยสรุปในแต่ละส่วน
-
----
-
 <details>
 <summary><strong>1) Access Repository (Source Code)</strong></summary>
 
