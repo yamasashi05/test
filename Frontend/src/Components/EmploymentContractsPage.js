@@ -39,6 +39,7 @@ const toSafeUrl = (input) => {
   }
 };
 
+
 const companyName = (company) =>
   String(
     company?.name ||
@@ -51,6 +52,7 @@ const companyTaxId = (company) =>
   String(company?.tax_id ?? company?.taxid ?? company?.taxId ?? '');
 
 const LOCAL_STORAGE_KEY = 'employmentContractsSelectedProducts';
+const AUTOMATION_MODE_KEY = 'employmentContractsAutomationMode';
 
 const ALLOWED_CONTRACT_SUBS = ['G1', 'G2'];
 
@@ -102,10 +104,25 @@ export default function EmploymentContractsPage() {
   const [contractSearch, setContractSearch] = useState('');
   const [showContractPicker, setShowContractPicker] = useState(false);
 
+  const [automationMode, setAutomationMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem(AUTOMATION_MODE_KEY);
+      return saved === 'ai' ? 'ai' : 'manual';
+    } catch {
+      return 'manual';
+    }
+  });
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiLog, setAiLog] = useState([]);
+  const [aiActionPlan, setAiActionPlan] = useState([]);
+
   const token = localStorage.getItem('token');
   const navigate = useNavigate();
   const location = useLocation();
   const autoOpenRef = useRef(null);
+  const automationInitialRenderRef = useRef(true);
+  const aiBusyRef = useRef(false);
+  const lastAutomationSignatureRef = useRef('');
 
   const monthValue = useMemo(
     () => `${period.year}-${String(period.month).padStart(2, '0')}`,
@@ -538,6 +555,156 @@ export default function EmploymentContractsPage() {
     closeContractModal
   ]);
 
+  const appendAiLog = useCallback((message, level = "info") => {
+    setAiLog(prev => {
+      const entry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        level,
+        message,
+        timestamp: new Date().toISOString()
+      };
+      const next = [...prev, entry];
+      if (next.length > 12) {
+        next.shift();
+      }
+      return next;
+    });
+  }, []);
+
+  const runAgenticAutomation = useCallback(async (trigger = "auto", options = {}) => {
+    if (automationMode !== "ai") return;
+    const { force = false } = options;
+    const signatureBase = `${trigger}|${period.year}-${String(period.month).padStart(2, "0")}|${(selectedProductCodes || []).slice().sort().join(",")}`;
+    if (!force && lastAutomationSignatureRef.current === signatureBase) return;
+    lastAutomationSignatureRef.current = signatureBase;
+
+    if (aiBusyRef.current) return;
+    aiBusyRef.current = true;
+    setAiBusy(true);
+    appendAiLog(`AI automation triggered (${trigger}).`, "info");
+
+    try {
+      let workingCompanies = companies;
+      if (!workingCompanies.length) {
+        appendAiLog("Fetching company list...", "info");
+        const fetched = await fetchCompanies();
+        if (Array.isArray(fetched) && fetched.length) {
+          workingCompanies = fetched;
+        } else {
+          workingCompanies = [];
+        }
+      }
+
+      appendAiLog(`Analyzing ${workingCompanies.length.toLocaleString()} companies for ${monthValue}.`, "info");
+      if (selectedProductCodes.length) {
+        const preview = selectedProductCodes.slice(0, 5).join(", ");
+        appendAiLog(
+          `Focus products (${selectedProductCodes.length}): ${preview}${selectedProductCodes.length > 5 ? ", ..." : ""}`,
+          "info"
+        );
+      }
+
+      const summaryResponse = await fetchContractSummary(period.year, period.month, workingCompanies);
+      const summaryData = summaryResponse?.summary ?? contractSummary;
+      const detailData = summaryResponse?.details ?? contractDetails;
+
+      const missingContracts = (workingCompanies || []).filter(company => !summaryData?.[company.id]);
+      if (missingContracts.length) {
+        appendAiLog(`Identified ${missingContracts.length.toLocaleString()} companies missing G1/G2 contracts.`, "warning");
+        const prioritized = missingContracts.slice(0, 5);
+        setAiActionPlan(
+          prioritized.map(company => ({
+            company,
+            id: company.id,
+            title: companyName(company) || "Unnamed company",
+            subtitle: companyTaxId(company) ? `Tax ID: ${companyTaxId(company)}` : "No tax ID on record",
+            reason: "Missing G1/G2 contracts for the selected period"
+          }))
+        );
+      } else {
+        appendAiLog("All companies already have G1/G2 contracts for this period.", "success");
+        setAiActionPlan([]);
+      }
+
+      const highValueContracts = Object.entries(detailData || {})
+        .map(([companyId, data]) => {
+          const total = Array.isArray(data?.items)
+            ? data.items.reduce((sum, item) => sum + Number(item?.amount || 0), 0)
+            : 0;
+          const match = workingCompanies.find(item => String(item.id) === String(companyId));
+          return { companyId, total, company: match };
+        })
+        .filter(entry => entry.total > 0)
+        .sort((a, b) => b.total - a.total)
+        .slice(0, 3);
+
+      if (highValueContracts.length) {
+        highValueContracts.forEach(entry => {
+          const displayName = entry.company ? companyName(entry.company) : `Company ${entry.companyId}`;
+          appendAiLog(`High contract volume detected for ${displayName}: ${entry.total.toLocaleString()}`, "info");
+        });
+      }
+    } catch (error) {
+      console.error("agentic automation error:", error);
+      appendAiLog(`Automation failed: ${error?.message || "Unknown error"}`, "error");
+    } finally {
+      aiBusyRef.current = false;
+      setAiBusy(false);
+    }
+  }, [
+    appendAiLog,
+    automationMode,
+    companies,
+    contractDetails,
+    contractSummary,
+    fetchCompanies,
+    fetchContractSummary,
+    monthValue,
+    period.year,
+    period.month,
+    selectedProductCodes
+  ]);
+
+  const handleAutomationModeChange = useCallback((event) => {
+    setAutomationMode(event.target.checked ? "ai" : "manual");
+  }, []);
+
+  const handleManualAiRun = useCallback(() => {
+    runAgenticAutomation("manual-run", { force: true });
+  }, [runAgenticAutomation]);
+
+  useEffect(() => {
+    try {
+      const mode = automationMode === "ai" ? "ai" : "manual";
+      localStorage.setItem(AUTOMATION_MODE_KEY, mode);
+    } catch (error) {
+      console.error("persist automation mode error:", error);
+    }
+    if (automationInitialRenderRef.current) {
+      automationInitialRenderRef.current = false;
+      return;
+    }
+    if (automationMode === "ai") {
+      appendAiLog("AI automation enabled.", "success");
+      lastAutomationSignatureRef.current = "";
+    } else {
+      appendAiLog("AI automation disabled.", "info");
+      aiBusyRef.current = false;
+      setAiBusy(false);
+      setAiActionPlan([]);
+    }
+  }, [appendAiLog, automationMode]);
+
+  useEffect(() => {
+    if (automationMode !== "ai") return;
+    runAgenticAutomation("mode-switch", { force: true });
+  }, [automationMode, runAgenticAutomation]);
+
+  useEffect(() => {
+    if (automationMode !== "ai") return;
+    runAgenticAutomation("period-change");
+  }, [automationMode, monthValue, selectedProductCodes, runAgenticAutomation]);
+
   const handleManageContracts = useCallback((company) => {
     if (!company) return;
     autoOpenRef.current = String(company.id);
@@ -555,14 +722,24 @@ export default function EmploymentContractsPage() {
               จัดการรายการ COA กลุ่ม G1/G2 ที่ผูกกับแต่ละบริษัท
             </div>
           </div>
-          <Button
-            variant="outline-secondary"
-            size="sm"
-            onClick={fetchCompanies}
-            disabled={loadingCompanies}
-          >
-            <i className="bi bi-arrow-repeat me-1" /> รีเฟรชข้อมูล
-          </Button>
+          <div className="d-flex align-items-center gap-3">
+            <Form.Check
+              type="switch"
+              id="automation-mode-toggle"
+              label={`Mode: ${automationMode === "ai" ? "AI" : "Manual"}`}
+              checked={automationMode === "ai"}
+              onChange={handleAutomationModeChange}
+            />
+            <Button
+              variant="outline-secondary"
+              size="sm"
+              onClick={fetchCompanies}
+              disabled={loadingCompanies}
+            >
+              <i className="bi bi-arrow-repeat me-1" />Refresh
+            </Button>
+          </div>
+
         </div>
 
         <Row className="g-3 mb-4 align-items-end">
@@ -578,35 +755,110 @@ export default function EmploymentContractsPage() {
           </Row>
           
           <Row className="g-3 mb-4 align-items-end">
-          <Col md={3}>
-            <Form.Label>รอบเดือน (สรุปสถานะ)</Form.Label>
+          <Col md={2}>
+            <Form.Label>📆 เลือกเดือน</Form.Label>
             <Form.Control
               type="month"
+                className="text-center fw-bold"
+                style={{ fontSize: '1.25rem', padding: '10px', borderColor: '#0d6efd', boxShadow: '0 0 5px rgba(13,110,253,0.5)' }}
               value={monthValue}
-              onChange={(e) => {
-                const value = e.target.value || '';
-                const [y, m] = value.split('-');
-                if (y && m) {
-                  setPeriod({ year: Number(y), month: Number(m) });
-                }
-              }}
+                onChange={e => {
+                  const [year, month] = e.target.value.split('-');
+                  setPeriod({ year: Number(year || 0), month: Number(month || 0) });
+                }}
             />
-          </Col>
-          <Col md={3}>
-            <div className="d-flex align-items-center gap-2 mt-4 mt-md-0">
-              {summaryLoading && (
-                <Spinner animation="border" size="sm" role="status">
-                  <span className="visually-hidden">กำลังโหลด...</span>
-                </Spinner>
-              )}
-              <span className="text-muted small">
-                แสดง {filteredCompanies.length.toLocaleString()} บริษัท
-              </span>
-            </div>
           </Col>
         </Row>
       
         
+
+        <Card className="mb-4">
+          <Card.Body>
+            <div className="d-flex flex-wrap align-items-start justify-content-between gap-3">
+              <div>
+                <Card.Title as="h6" className="mb-1">OA Assistant</Card.Title>
+                <div className="text-muted small">
+                  {automationMode === "ai"
+                    ? "Agentic AI keeps contracts in sync automatically."
+                    : "Switch to AI mode to let the assistant refresh data and flag missing contracts."}
+                </div>
+              </div>
+              <div className="d-flex align-items-center gap-2">
+                {aiBusy && (
+                  <Spinner animation="border" size="sm" role="status">
+                    <span className="visually-hidden">กำลังประมวลผล</span>
+                  </Spinner>
+                )}
+                <Button
+                  variant="outline-primary"
+                  size="sm"
+                  onClick={handleManualAiRun}
+                  disabled={automationMode !== "ai" || aiBusy}
+                >
+                  <i className="bi bi-stars me-1" /> Run AI
+                </Button>
+              </div>
+            </div>
+
+            {automationMode === "ai" ? (
+              <>
+                <div className="mt-3">
+                  {aiActionPlan.length ? (
+                    <div>
+                      <div className="small fw-semibold text-uppercase text-muted mb-2">AI Action Plan</div>
+                      <div className="d-flex flex-column gap-2">
+                        {aiActionPlan.map(plan => (
+                          <div key={plan.id} className="border rounded px-3 py-2">
+                            <div className="d-flex justify-content-between align-items-start gap-3">
+                              <div>
+                                <div className="fw-semibold">{plan.title}</div>
+                                {plan.subtitle && (
+                                  <div className="text-muted small">{plan.subtitle}</div>
+                                )}
+                                <div className="text-muted small">{plan.reason}</div>
+                              </div>
+                              <Button
+                                variant="link"
+                                size="sm"
+                                className="p-0 text-decoration-none"
+                                onClick={() => plan.company && handleManageContracts(plan.company)}
+                              >
+                                Manage
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-muted small">No urgent AI actions at the moment.</div>
+                  )}
+                </div>
+
+                {aiLog.length > 0 && (
+                  <div className="mt-3">
+                    <div className="small fw-semibold text-uppercase text-muted mb-2">Recent AI Activity</div>
+                    <div className="bg-light rounded px-3 py-2" style={{ maxHeight: "180px", overflow: "auto" }}>
+                      {aiLog.slice().reverse().map(entry => {
+                        const timestamp = entry.timestamp ? new Date(entry.timestamp).toLocaleTimeString() : "";
+                        return (
+                          <div key={entry.id} className="small">
+                            {timestamp && <span className="text-muted">{timestamp}</span>}
+                            <span className="ms-2">{entry.message}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="text-muted small mt-3">
+                Manual mode active. Enable AI to automatically refresh data and highlight missing contracts.
+              </div>
+            )}
+          </Card.Body>
+        </Card>
 
         <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
           <Button
@@ -633,6 +885,7 @@ export default function EmploymentContractsPage() {
             </Button>
           )}
         </div>
+        
         <Row xs={2} md={4} lg={5} className="g-3 mb-4">
           {displayedProducts.length === 0 ? (
             <Col>
@@ -978,8 +1231,4 @@ export default function EmploymentContractsPage() {
     </div>
   );
 }
-
-
-
-
 
