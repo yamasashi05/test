@@ -544,7 +544,7 @@ If no route matches:
 ---
 
 <details>
-<summary><strong>12) Ornthai ErDiagram</strong></summary>
+<summary><strong>12) Ornthai System Map</strong></summary>
 
 **ER (Mermaid)**
 ```mermaid
@@ -632,7 +632,7 @@ flowchart LR
 ```
 </details>
 <details>
-<summary><strong>12) Oaaudit ErDiagram</strong></summary>
+<summary><strong>12) Oaaudit System Map</strong></summary>
 
 **ER (Mermaid)**
 ```mermaid
@@ -696,7 +696,7 @@ flowchart LR
 ```
 </details>
 <details>
-<summary><strong>12) TTL ErDiagram</strong></summary>
+<summary><strong>12) TTL System Map</strong></summary>
 
 **ER (Mermaid)**
 ```mermaid
