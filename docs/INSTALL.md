@@ -50,6 +50,22 @@ Before running anything, create the `.env` files for backend and frontend
    **Replace `192.168.0.128` with your local machine IP so other devices on LAN can access it.**  
    **⚠️ Security Note: Never commit `.env` to GitHub.**  
 
+## 📤 Export `officedatabase.sql` from Remote phpMyAdmin
+1. Open browser → go to:
+   👉 http://103.76.181.61:8080/
+2. Log in with your MySQL credentials (same ones you use for the project).
+3. On the left sidebar, click on the database **officedatabase**.
+4. Go to the Export tab at the top.
+5. Choose Quick export method (or Custom if you want more control).
+   - Format: SQL
+6. Click Go → This will download a file like:
+   ```bash
+   officedatabase.sql
+   ```
+
+## 📥 Import `officedatabase.sql` into Local Docker MySQL
+Once you’ve exported the file, place it in your project (e.g. `WebsiteCompany/officedatabase.sql`).  
+
 ## 🐋 Database setup with Docker (mysql & phpmyadmin)
 1. Download and install Docker  
    [Docker Desktop: Download here](https://www.docker.com/products/docker-desktop/)  
@@ -64,13 +80,13 @@ Before running anything, create the `.env` files for backend and frontend
    docker compose up -d mysql phpmyadmin
    ```
    This will spin up:
-   - `mysql-1` => MySQL server
-   - `phpmyadmin-1` => phpmyAdmin UI
+   - `mysql-1` → MySQL server
+   - `phpmyadmin-1` → phpmyAdmin UI
 4. Access phpMyAdmin
-   - phpmyAdmin: [http:localhost:8080/](http://localhost:8080/)
+   - phpmyAdmin: http://localhost:8080
    - Login:
         - Server: `mysql`
-        - User: `admin`
+        - User: `root`
         - Password: `2314`
 5. Create database (`officedatabase.sql`)  
    Run inside MySQL container:
@@ -81,8 +97,8 @@ Before running anything, create the `.env` files for backend and frontend
    ```bash
    docker exec -i mysql-1 mysql -uadmin -p2314 officedatabase < WebsiteCompany/officedatabase.sql
    ```
-   Or use **phpMyAdmin** Import tab to upload `officedatabase.sql` from http://103.76.181.61:8080/
-
+   Or use **phpMyAdmin** Import tab to upload `officedatabase.sql` in http://localhost:8080
+   
 ## ▶️ Backend Setup (financial-api)
 1. Navigate to backend
    ```bash
