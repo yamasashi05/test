@@ -205,7 +205,7 @@ async function buildAutomationPlan({
     .filter(Boolean)
     .join(' • ') || 'authenticated user';
 
-  const prompt = `You are an AI operations assistant that prepares monthly employment contract tasks for an accounting team.
+  const prompt = `You are an AI operations assistant that prepares monthly service contract tasks for an accounting team.
 Generate a structured action plan that helps a human operator complete the workflow for the given period.
 Focus on:
 1) Selecting the right companies.

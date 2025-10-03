@@ -62,9 +62,9 @@ const companyName = (company) =>
 const companyTaxId = (company) =>
   String(company?.tax_id ?? company?.taxid ?? company?.taxId ?? '');
 
-const LOCAL_STORAGE_KEY = 'employmentContractsSelectedProducts';
-const AUTOMATION_MODE_KEY = 'employmentContractsAutomationMode';
-const EXPORT_FIELDS_STORAGE_KEY = 'employmentContractsExportFields';
+const LOCAL_STORAGE_KEY = 'serviceContractSelectedProducts';
+const AUTOMATION_MODE_KEY = 'serviceContractAutomationMode';
+const EXPORT_FIELDS_STORAGE_KEY = 'serviceContractExportFields';
 
 const EXPORT_FIELD_DEFINITIONS = [
   { key: 'Company Name', label: 'ชื่อบริษัท', width: 36 },
@@ -104,7 +104,7 @@ const sanitizeContractItems = (items = [], allowedCodesSet) => {
     });
 };
 
-export default function EmploymentContractsPage() {
+export default function ServiceContract() {
   const [companies, setCompanies] = useState([]);
   const [loadingCompanies, setLoadingCompanies] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(false);
@@ -1383,7 +1383,7 @@ export default function EmploymentContractsPage() {
       }
 
       const worksheet = XLSX.utils.aoa_to_sheet([
-        ['Employment Contracts Export', monthValue],
+        ['Service Contract Export', monthValue],
         [],
         headerLabels
       ]);
@@ -1399,7 +1399,7 @@ export default function EmploymentContractsPage() {
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, worksheet, 'Contracts');
 
-      const filename = `employment_contracts_${period.year}_${String(period.month).padStart(2, '0')}.xlsx`;
+      const filename = `service_contract_${period.year}_${String(period.month).padStart(2, '0')}.xlsx`;
       XLSX.writeFile(workbook, filename);
       setShowExportModal(false);
       MySwal.fire('ส่งออกไฟล์สำเร็จ', filename, 'success');
@@ -1610,7 +1610,7 @@ export default function EmploymentContractsPage() {
     setSmeSaving(false);
     setShowContractPicker(false);
     autoOpenRef.current = null;
-    navigate('/employment-contracts', { replace: true });
+    navigate('/service-contract', { replace: true });
   }, [navigate]);
 
   const saveContracts = useCallback(async () => {
@@ -1690,7 +1690,7 @@ export default function EmploymentContractsPage() {
   const handleManageContracts = useCallback((company) => {
     if (!company) return;
     autoOpenRef.current = String(company.id);
-    navigate(`/employment-contracts?company=${company.id}`);
+    navigate(`/service-contract?company=${company.id}`);
     openContractModal(company);
   }, [navigate, openContractModal]);
   const applyRecommendedProductCodes = useCallback((codes = []) => {
@@ -1850,7 +1850,7 @@ export default function EmploymentContractsPage() {
       };
 
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const res = await axios.post('/api/automation/employment-contracts/plan', payload, { headers });
+      const res = await axios.post('/api/automation/service-contract/plan', payload, { headers });
       const data = res?.data || {};
 
       const logs = Array.isArray(data.logs) ? data.logs : [];

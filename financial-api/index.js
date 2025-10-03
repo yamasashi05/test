@@ -250,7 +250,7 @@ const salesTasksRoutes = require('./routes/salesTasks');
 const smeCompanyRoutes = require('./routes/sme_company');
 const registrationChecklists = require('./routes/registrationChecklists');
 const schedulerLineflex = require('./routes/schedulerlineflex');
-const automationRoutes = require('./routes/employmentContractsAutomation');
+const automationRoutes = require('./routes/serviceContractAutomation');
 // const customerEmailsRouter = require('./routes/customerEmails');
 // NEW: LINE Group Sender router (prefix /api/linegroup)
 const linegroupRoutes = require('./routes/linegroup');

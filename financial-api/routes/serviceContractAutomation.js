@@ -2,9 +2,9 @@
 
 const express = require('express');
 const router = express.Router();
-const { buildAutomationPlan } = require('../services/employmentContractsAutomationService');
+const { buildAutomationPlan } = require('../services/serviceContractAutomationService');
 
-router.post('/employment-contracts/plan', async (req, res) => {
+router.post('/service-contract/plan', async (req, res) => {
   try {
     const payload = {
       period: req.body?.period || {},
@@ -24,7 +24,7 @@ router.post('/employment-contracts/plan', async (req, res) => {
     if (error?.message === 'Failed to parse Gemini JSON response') {
       return res.status(502).json({ error: 'AI response was not valid JSON.' });
     }
-    console.error('[automation] Failed to build employment contracts plan:', error);
+    console.error('[automation] Failed to build service contract plan:', error);
     res.status(500).json({ error: error?.message || 'Failed to build automation plan.' });
   }
 });

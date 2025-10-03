@@ -1866,7 +1866,7 @@ export default function TaxMonthlyCards() {
                         <Button
                           variant="outline-dark"
                           size="sm"
-                          onClick={(e) => { e.stopPropagation(); navigate(`/employment-contracts?company=${company.id}`); }}
+                          onClick={(e) => { e.stopPropagation(); navigate(`/service-contract?company=${company.id}`); }}
                         >
                           <i className="bi bi-file-earmark-text me-1" /> สัญญาจ้าง
                         </Button>
