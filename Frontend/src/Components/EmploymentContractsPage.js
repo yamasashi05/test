@@ -524,7 +524,7 @@ export default function EmploymentContractsPage() {
     loadReceiptsForHeaders(contractHeaders);
   }, [contractHeaders, loadReceiptsForHeaders]);
 
-  const createInvoiceForCompany = useCallback(async (company) => {
+  const handleCreateInvoice = useCallback(async (company) => {
     if (!company) return;
 
     const companyId = company.id;
@@ -654,7 +654,243 @@ export default function EmploymentContractsPage() {
         }
         await fetchContractSummary(period.year, period.month, companies);
       } catch (error) {
-        console.error('createInvoiceForCompany error:', error);
+        console.error('handleCreateInvoice error:', error);
+        MySwal.fire('❌ สร้างใบแจ้งหนี้ไม่สำเร็จ', error?.response?.data?.error || '', 'error');
+      }
+    } finally {
+      setInvoiceCreatingId(null);
+    }
+  }, [
+    companies,
+    contractDetails,
+    contractHeaders,
+    ensureContractHeader,
+    fetchContractSummary,
+    loadReceiptsForHeaders,
+    period.month,
+    period.year,
+    token
+  ]);
+
+  const openReceiptForm = useCallback(async (company) => {
+    if (!company) return;
+    try {
+      setReceiptCompany(company);
+      setReceiptInvoiceId(null);
+
+      let header = contractHeaders[company.id];
+      if (!header) {
+        header = await ensureContractHeader(company.id);
+      }
+
+      let invoiceId = header?.invoice_id || null;
+      const ivRef = header?.invoice_ref;
+
+      if (!invoiceId && ivRef) {
+        try {
+          const res = await axios.get(
+            `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          invoiceId = res?.data?.id || null;
+        } catch (error) {
+          console.error('openReceiptForm lookup error:', error);
+        }
+      }
+
+      if (invoiceId) {
+        setReceiptInvoiceId(invoiceId);
+      }
+
+      setShowReceiptModal(true);
+    } catch (error) {
+      console.error('openReceiptForm error:', error);
+      MySwal.fire('ไม่สามารถเปิดฟอร์มใบเสร็จได้', '', 'error');
+    }
+  }, [contractHeaders, ensureContractHeader, token]);
+
+  const handleReceiptSuccess = useCallback(async () => {
+    const company = receiptCompany;
+    if (company?.id) {
+      try {
+        const header = await ensureContractHeader(company.id);
+        if (header?.invoice_ref) {
+          receiptsLoadedRef.current.delete(header.invoice_ref);
+          await loadReceiptsForHeaders({ [company.id]: header });
+        }
+      } catch (error) {
+        console.error('handleReceiptSuccess ensure error:', error);
+      }
+    }
+
+    try {
+      await fetchContractSummary(period.year, period.month, companies);
+    } catch (error) {
+      console.error('handleReceiptSuccess refresh error:', error);
+    }
+
+    setShowReceiptModal(false);
+    setReceiptInvoiceId(null);
+    setReceiptCompany(null);
+  }, [
+    companies,
+    ensureContractHeader,
+    fetchContractSummary,
+    loadReceiptsForHeaders,
+    period.month,
+    period.year,
+    receiptCompany
+  ]);
+
+  const closeReceiptModal = useCallback(() => {
+    setShowReceiptModal(false);
+    setReceiptInvoiceId(null);
+    setReceiptCompany(null);
+  }, []);
+
+  useEffect(() => {
+    const ids = Object.keys(contractDetails || {});
+    if (!ids.length) return;
+    const missing = ids.filter(id => !contractHeaders[id]);
+    if (!missing.length) return;
+    (async () => {
+      await Promise.all(
+        missing.map(id => ensureContractHeader(Number(id)).catch(() => null))
+      );
+    })();
+  }, [contractDetails, contractHeaders, ensureContractHeader]);
+
+  useEffect(() => {
+    if (!Object.keys(contractHeaders || {}).length) return;
+    loadReceiptsForHeaders(contractHeaders);
+  }, [contractHeaders, loadReceiptsForHeaders]);
+
+  const handleCreateInvoice = useCallback(async (company) => {
+    if (!company) return;
+
+    const companyId = company.id;
+    try {
+      setInvoiceCreatingId(companyId);
+
+      let header = contractHeaders[companyId];
+      if (!header) {
+        header = await ensureContractHeader(companyId);
+      }
+
+      if (!header?.header_id) {
+        MySwal.fire('ไม่พบข้อมูลหัวข้อของเดือนนี้', '', 'error');
+        return;
+      }
+
+      if (!header?.sme_company_id) {
+        MySwal.fire('โปรดเชื่อมบริษัท SME ผู้ออกบิลก่อน', '', 'warning');
+        return;
+      }
+
+      if (header?.invoice_ref) {
+        MySwal.fire('สร้างใบแจ้งหนี้แล้ว', `เลขที่: ${esc(header.invoice_ref)}`, 'info');
+        return;
+      }
+
+      const detail = contractDetails[companyId];
+      const items = Array.isArray(detail?.items) ? detail.items : [];
+      const payableContracts = items.filter(item => Number(item.amount || 0) > 0);
+
+      if (!payableContracts.length) {
+        MySwal.fire('ไม่มีรายการสัญญาจ้างที่เป็นจำนวนเงิน', '', 'warning');
+        return;
+      }
+
+      const formatAmount = (value) => Number(value || 0).toLocaleString();
+      const year = header.year || period.year;
+      const month = header.month || period.month;
+      const invoiceDateDefault = lastDayOfMonth(year, month);
+      const dueDateDefault = addDays(invoiceDateDefault, 0);
+
+      const contractListHtml = payableContracts
+        .map(item => `
+          <li>${esc(item.name || item.product_code)}
+            <small class="text-muted"> [${esc(item.product_code)}]</small>
+            — ${formatAmount(item.amount)} บาท
+          </li>
+        `)
+        .join('');
+
+      const totalAmount = payableContracts.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+      const html = `
+        <div class="text-start">
+          <div class="mb-2"><strong>บริษัทลูกค้า:</strong> ${esc(companyName(company))}</div>
+          <div class="mb-2"><strong>SME (ผู้ออกบิล):</strong> ${esc(header.sme_company_id || '-')}</div>
+          <div class="mb-2"><strong>Invoice By:</strong> ${esc(header.invoice_by || '-')}</div>
+          <div class="mb-2"><strong>เดือน:</strong> ${year}-${String(month).padStart(2, '0')}</div>
+          <div class="mb-2"><strong>รายการสัญญาจ้าง (${payableContracts.length.toLocaleString()} รายการ)</strong></div>
+          <ul class="mb-3">${contractListHtml}</ul>
+          <div class="mb-3"><strong>ยอดรวม:</strong> ${formatAmount(totalAmount)} บาท</div>
+          <div class="row g-2">
+            <div class="col-6">
+              <label class="form-label">Invoice Date</label>
+              <input id="contract_iv_date" type="date" class="form-control" value="${invoiceDateDefault}">
+            </div>
+            <div class="col-6">
+              <label class="form-label">Due Date</label>
+              <input id="contract_iv_due" type="date" class="form-control" value="${dueDateDefault}">
+            </div>
+          </div>
+          <div class="form-text mt-2">
+            * ใบแจ้งหนี้จะสร้างจากสัญญาจ้างที่มีจำนวนเงินมากกว่า 0 ทั้งหมด
+          </div>
+        </div>
+      `;
+
+      const result = await MySwal.fire({
+        title: 'สร้างใบแจ้งหนี้จากสัญญาจ้าง',
+        html,
+        width: 680,
+        showCancelButton: true,
+        confirmButtonText: 'สร้างใบแจ้งหนี้',
+        cancelButtonText: 'ยกเลิก',
+        focusConfirm: false,
+        preConfirm: () => {
+          const invoiceDate = document.getElementById('contract_iv_date')?.value;
+          const dueDate = document.getElementById('contract_iv_due')?.value;
+          if (!invoiceDate || !dueDate) {
+            MySwal.showValidationMessage('กรุณากรอกวันที่ให้ครบ');
+            return false;
+          }
+          return { invoice_date: invoiceDate, due_date: dueDate };
+        }
+      });
+
+      if (!result.isConfirmed) return;
+      const { invoice_date, due_date } = result.value;
+
+      try {
+        const payload = {
+          header_id: header.header_id,
+          invoice_date,
+          due_date,
+          include_contracts: true,
+          contract_codes: payableContracts.map(item => item.product_code)
+        };
+        const response = await axios.post('/api/invoices/from-monthly-tax', payload, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const ivRef = response?.data?.invoice_ref || '';
+        const already = response?.data?.already_exists;
+        MySwal.fire(
+          already ? 'มีใบแจ้งหนี้อยู่แล้ว' : '✅ สร้างใบแจ้งหนี้สำเร็จ',
+          ivRef ? `เลขที่: ${esc(ivRef)}` : '',
+          already ? 'info' : 'success'
+        );
+
+        const refreshed = await ensureContractHeader(companyId);
+        if (refreshed?.invoice_ref) {
+          receiptsLoadedRef.current.delete(refreshed.invoice_ref);
+          await loadReceiptsForHeaders({ [companyId]: refreshed });
+        }
+        await fetchContractSummary(period.year, period.month, companies);
+      } catch (error) {
+        console.error('handleCreateInvoice error:', error);
         MySwal.fire('❌ สร้างใบแจ้งหนี้ไม่สำเร็จ', error?.response?.data?.error || '', 'error');
       }
     } finally {
@@ -1669,18 +1905,6 @@ export default function EmploymentContractsPage() {
                 if (invoiceCreatingId === company.id) return 'กำลังสร้างใบแจ้งหนี้...';
                 return 'สร้างใบแจ้งหนี้จากสัญญาจ้างของเดือนนี้';
               })();
-              const hasProducts = contractItems.length > 0;
-              const cardAccentStyle = hasInvoice
-                ? { border: '2px solid #198754', boxShadow: '0 0 0 2px rgba(25,135,84,0.12)' }
-                : hasProducts
-                  ? { border: '2px solid #0d6efd', boxShadow: '0 0 0 2px rgba(13,110,253,0.12)' }
-                  : { border: '1px solid #dee2e6' };
-              const invoiceNoticeStyle = hasInvoice
-                ? { backgroundColor: 'rgba(25,135,84,0.12)', border: '1px solid rgba(25,135,84,0.35)' }
-                : { backgroundColor: 'rgba(255,193,7,0.12)', border: '1px solid rgba(255,193,7,0.35)' };
-              const productNoticeStyle = hasProducts
-                ? { backgroundColor: 'rgba(13,110,253,0.08)', border: '1px solid rgba(13,110,253,0.25)' }
-                : { backgroundColor: '#f8f9fa', border: '1px dashed #ced4da' };
 
               return (
                 <Col key={company.id} md={4}>
@@ -1705,43 +1929,31 @@ export default function EmploymentContractsPage() {
                         </div>
                       </div>
 
-                      <div className="d-flex flex-wrap gap-3">
-                        <div className="flex-grow-1 p-3 rounded-3 border" style={productNoticeStyle}>
-                          <div className="small text-muted text-uppercase">ผลิตภัณฑ์ในสัญญา</div>
-                          <div className="fs-5 fw-semibold mt-1">
-                            {hasProducts ? `${contractItems.length.toLocaleString()} รายการ` : 'ยังไม่มีรายการ'}
-                          </div>
-                          {hasProducts && (
-                            <div className="small text-muted mt-1">
-                              ยอดรวม {totalContract.toLocaleString()} บาท/เดือน
-                            </div>
-                          )}
+                      {hasContract && (
+                        <div className="small text-muted mb-2">
+                          ยอดรวมสัญญา: {totalContract.toLocaleString()} บาท
                         </div>
-                        <div className="p-3 rounded-3 border flex-grow-1" style={invoiceNoticeStyle}>
-                          <div className="small text-muted text-uppercase">สถานะใบแจ้งหนี้</div>
-                          {hasInvoice ? (
-                            <Button
-                              variant="link"
-                              size="sm"
-                              className="p-0 fw-semibold text-success"
-                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); openInvoicePrintByRef(invoiceRef); }}
-                            >
-                              <i className="bi bi-printer me-1" /> พิมพ์ IV: {invoiceRef}
-                            </Button>
-                          ) : (
-                            <div className="small text-dark mt-1">
-                              {header?.header_id
-                                ? (hasSmeLink
-                                  ? 'ยังไม่สร้างใบแจ้งหนี้ประจำเดือนนี้'
-                                  : 'โปรดเชื่อมบริษัท SME ผู้ออกบิล')
-                                : 'กำลังเตรียมข้อมูลหัวข้อ...'}
-                            </div>
-                          )}
-                        </div>
+                      )}
+
+                      <div className="small mb-2">
+                        {hasInvoice ? (
+                          <Button
+                            variant="link"
+                            size="sm"
+                            className="p-0 text-decoration-none align-baseline"
+                            onClick={(e) => { e.preventDefault(); e.stopPropagation(); openInvoicePrintByRef(invoiceRef); }}
+                          >
+                            <i className="bi bi-receipt-cutoff me-1" /> IV: {invoiceRef}
+                          </Button>
+                        ) : (
+                          <span className="text-muted">
+                            {header?.header_id ? (hasSmeLink ? 'ยังไม่สร้างใบแจ้งหนี้ประจำเดือนนี้' : 'ยังไม่ได้เชื่อมบริษัท SME ผู้ออกบิล') : 'กำลังเตรียมข้อมูลหัวข้อ...'}
+                          </span>
+                        )}
                       </div>
 
                       {hasInvoice && (
-                        <div className="d-flex flex-wrap gap-2 small">
+                        <div className="d-flex flex-wrap gap-2 small mb-3">
                           {['RI', 'RE', 'TAX'].map(type => {
                             const receipt = receipts[type];
                             if (!receipt) return null;
@@ -1776,7 +1988,7 @@ export default function EmploymentContractsPage() {
                                 className="w-100"
                                 disabled={invoiceButtonDisabled}
                                 style={invoiceButtonDisabled ? { pointerEvents: 'none' } : undefined}
-                                onClick={(e) => { e.preventDefault(); e.stopPropagation(); createInvoiceForCompany(company); }}
+                                onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleCreateInvoice(company); }}
                               >
                                 {invoiceCreatingId === company.id ? (
                                   <>
