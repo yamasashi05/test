@@ -1,3 +1,4 @@
+// routes/ocr-results.js
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
@@ -12,7 +13,7 @@ const verifyToken = require('../verifyToken');
 
 // ───────────────── Logging & Auth ─────────────────
 router.use(morgan('dev'));
-router.use(verifyToken); // ✅ บังคับต้องมี JWT ทุก endpoint
+router.use(verifyToken); // ✅ ต้องมี JWT ทุก endpoint
 
 // ───────────────── Helpers ─────────────────
 function toISOFromDDMMYYYY(d) {
@@ -30,29 +31,42 @@ function convertToDate(d) {
   return `${year}-${month}-${day}`;
 }
 
+// robust extractors สำหรับ response หลายรูปแบบ
+function getProcessed(payload) {
+  try {
+    if (!payload) return null;
+    if (Array.isArray(payload?.docs) && payload.docs[0]?.processed) return payload.docs[0].processed;
+    if (Array.isArray(payload) && payload[0]?.processed) return payload[0].processed;
+    if (payload.processed) return payload.processed;
+    if (payload.data) return getProcessed(payload.data);
+    return null;
+  } catch {
+    return null;
+  }
+}
+function getRaw(payload) {
+  if (!payload) return null;
+  if (Array.isArray(payload?.docs)) return payload;
+  if (Array.isArray(payload)) return payload;
+  return payload;
+}
+
 // แยกประเภทข้อผิดพลาดจากผู้ให้บริการ OCR
 function classifyOcrError(err) {
-  // ไม่มี response => timeout/เน็ตล่ม/โดนบล็อก
   if (!err || !err.response) {
     return { http: 503, code: 'OCR_PROVIDER_DOWN', msg: 'บริการ OCR ไม่ตอบสนอง/ขัดข้อง' };
   }
   const { status, data } = err.response;
   const text = (typeof data === 'string' ? data : JSON.stringify(data || {})).toLowerCase();
-
-  // โควต้า/คีย์หมด แม้ปลายทางอาจส่ง 500 แต่มีคำบอกใบ้ quota/limit/exceed/key invalid
-  if ([402,403,429].includes(status) ||
-      text.includes('quota') || text.includes('limit') || text.includes('exceed') ||
-      text.includes('usage') || text.includes('rate') || text.includes('key invalid') ||
-      text.includes('insufficient') || text.includes('over limit') || text.includes('token')) {
+  if ([402, 403, 429].includes(status) ||
+    text.includes('quota') || text.includes('limit') || text.includes('exceed') ||
+    text.includes('usage') || text.includes('rate') || text.includes('key invalid') ||
+    text.includes('insufficient') || text.includes('over limit') || text.includes('token')) {
     return { http: 429, code: 'OCR_QUOTA_EXCEEDED', msg: 'โควต้า/สิทธิ์การใช้งาน OCR หมด หรือคีย์ไม่ถูกต้อง' };
   }
-
-  // ฝั่งผู้ให้บริการล่มจริง
-  if ([500,502,503,504].includes(status) || text.includes('internal server error')) {
+  if ([500, 502, 503, 504].includes(status) || text.includes('internal server error')) {
     return { http: 503, code: 'OCR_PROVIDER_DOWN', msg: 'บริการ OCR ขัดข้อง (ฝั่งผู้ให้บริการ)' };
   }
-
-  // อื่น ๆ
   return { http: status || 500, code: 'OCR_REQUEST_FAILED', msg: 'เรียกใช้งาน OCR ไม่สำเร็จ' };
 }
 
@@ -77,16 +91,12 @@ router.post('/upload', upload.array('files'), async (req, res) => {
   const results = [];
   try {
     const { documentType } = req.body;
-    if (!documentType) {
-      return res.status(400).json({ error: 'Missing documentType' });
-    }
+    if (!documentType) return res.status(400).json({ error: 'Missing documentType' });
 
-    // ✅ รับ API key จาก Header ถ้ามี (ไม่ต้องนับ)
+    // ✅ รับ API key จาก Header ถ้ามี (override)
     const overrideKey = req.get('X-OCR-APIKEY');
     const IAPP_API_KEY = overrideKey || process.env.IAPP_API_KEY;
-    if (!IAPP_API_KEY) {
-      return res.status(500).json({ error: 'Missing OCR API key' });
-    }
+    if (!IAPP_API_KEY) return res.status(500).json({ error: 'Missing OCR API key' });
 
     for (const file of req.files) {
       let response;
@@ -95,49 +105,123 @@ router.post('/upload', upload.array('files'), async (req, res) => {
 
       try {
         if (documentType === 'invoice') {
+          console.time(`[OCR][${file.originalname}]`);
+          console.log(`\n[OCR] ===== Start invoice OCR =====`);
+          console.log(`[OCR] file        : ${file.originalname}`);
+          console.log(`[OCR] mimetype    : ${file.mimetype}`);
+          console.log(`[OCR] size(bytes) : ${file.size}`);
+          console.log(`[OCR] documentType: ${documentType}`);
+
           form.append('return_image', 'false');
           form.append('return_ocr', 'false');
 
           response = await axios.post('https://api.iapp.co.th/ocr/v3/receipt/file', form, {
             headers: { ...form.getHeaders(), apikey: IAPP_API_KEY },
-            timeout: 60000, maxBodyLength: Infinity
+            timeout: 60000,
+            maxBodyLength: Infinity
           });
 
-          // บางเวอร์ชัน provider ส่งเป็น array
-          const processed = Array.isArray(response.data) ? response.data[0]?.processed : response.data?.processed;
+          // ── วิเคราะห์ response ──
+          const processed = getProcessed(response?.data);
+          const raw = getRaw(response?.data);
 
+          const invId =
+            processed?.invoiceID ?? processed?.invoiceId ?? processed?.invoiceNo ?? null;
+          const invDateIso =
+            toISOFromDDMMYYYY(processed?.invoiceDate ?? processed?.date ?? null);
+          const gTotal =
+            Number(processed?.grandTotal ?? processed?.total ?? 0) || 0;
+
+          const hasMinimal =
+            !!invId || gTotal > 0 || !!processed?.issuerName || !!processed?.customerName;
+
+          // ── Log ช่วยดีบัก ──
+          const isArray = Array.isArray(response?.data);
+          const topLevel = isArray ? response.data[0] : response.data;
+          const topKeys = topLevel ? Object.keys(topLevel) : [];
+          const preview = (() => {
+            try {
+              const rawStr = JSON.stringify(topLevel);
+              return rawStr.length > 1200 ? rawStr.slice(0, 1200) + '...<truncated>' : rawStr;
+            } catch (e) { return String(topLevel); }
+          })();
+          console.log(`[OCR] httpStatus  : ${response?.status}`);
+          console.log(`[OCR] dataIsArray : ${isArray}`);
+          console.log(`[OCR] dataKeys    : ${topKeys.join(', ') || '(no keys)'}`);
+          console.log(`[OCR] dataPreview : ${preview}`);
+          console.log(`[OCR] processed?  : ${!!processed}`);
+          console.log(`[OCR] invoiceID   : ${invId}`);
+          console.log(`[OCR] invoiceDate : ${invDateIso}`);
+          console.log(`[OCR] issuerName  : ${processed?.issuerName ?? null}`);
+          console.log(`[OCR] customerName: ${processed?.customerName ?? null}`);
+          console.log(`[OCR] totals      : totalCost=${processed?.totalCost ?? 0} discount=${processed?.discount ?? 0} net=${processed?.totalCostAfterDiscount ?? 0} vat=${processed?.vat ?? 0} grand=${gTotal}`);
+          console.log(`[OCR] itemsCount  : ${Array.isArray(processed?.items) ? processed.items.length : 0}`);
+
+          // ── กันแทรกแถวว่าง ──
+          if (!processed || !hasMinimal) {
+            console.warn('[OCR] processed missing/minimal not met → skip insert');
+            results.push({
+              filename: file.originalname,
+              status: 'error',
+              error_code: 'OCR_REQUEST_FAILED',
+              message: 'ผล OCR ไม่สมบูรณ์/ไม่มีข้อมูลที่จำเป็น'
+            });
+            console.timeEnd(`[OCR][${file.originalname}]`);
+            console.log(`[OCR] ===== End invoice OCR (SKIPPED) =====\n`);
+            continue;
+          }
+
+          // ── เตรียมค่าบันทึก ──
+          const values = [
+            processed?.invoiceType ?? null,
+            processed?.invoiceBook ?? null,
+            invId,
+            invDateIso,
+            processed?.purchaseOrderID ?? null,
+            processed?.issuerName ?? null,
+            processed?.issuerAddress ?? null,
+            processed?.issuerTaxID ?? processed?.issuerTaxId ?? null,
+            processed?.issuerPhone ?? null,
+            processed?.customerName ?? null,
+            processed?.customerAddress ?? null,
+            processed?.customerTaxID ?? processed?.customerTaxId ?? null,
+            processed?.customerPhone ?? null,
+            Number(processed?.totalCost ?? processed?.subTotal ?? 0) || 0,
+            Number(processed?.discount ?? 0) || 0,
+            Number(processed?.totalCostAfterDiscount ?? processed?.netTotal ?? 0) || 0,
+            Number(processed?.vat ?? processed?.vatAmount ?? 0) || 0,
+            gTotal,
+            JSON.stringify(raw ?? {})
+          ];
+          console.log('[OCR] INSERT ocr_invoices values:', values);
+
+          // ❗ INSERT รวม jsonraw
           const [invoiceResult] = await db.promise().query(
             `INSERT INTO ocr_invoices (
               invoice_type, invoice_book, invoice_id, invoice_date, purchase_order_id,
               issuer_name, issuer_address, issuer_tax_id, issuer_phone,
               customer_name, customer_address, customer_tax_id, customer_phone,
-              total_cost, discount, total_cost_after_discount, vat, grand_total
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-              processed?.invoiceType || null,
-              processed?.invoiceBook || null,
-              processed?.invoiceID || null,
-              toISOFromDDMMYYYY(processed?.invoiceDate) || null,
-              processed?.purchaseOrderID || null,
-              processed?.issuerName || null,
-              processed?.issuerAddress || null,
-              processed?.issuerTaxID || null,
-              processed?.issuerPhone || null,
-              processed?.customerName || null,
-              processed?.customerAddress || null,
-              processed?.customerTaxID || null,
-              processed?.customerPhone || null,
-              Number(processed?.totalCost) || 0,
-              Number(processed?.discount) || 0,
-              Number(processed?.totalCostAfterDiscount) || 0,
-              Number(processed?.vat) || 0,
-              Number(processed?.grandTotal) || 0
-            ]
+              total_cost, discount, total_cost_after_discount, vat, grand_total,
+              jsonraw
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            values
           );
-
           const insertedInvoiceId = invoiceResult.insertId;
+          console.log(`[OCR] INSERTED ocr_invoices.id = ${insertedInvoiceId}`);
 
+          // ── items ──
           if (Array.isArray(processed?.items)) {
+            processed.items.slice(0, 3).forEach((it, idx) => {
+              console.log(`[OCR] item #${idx + 1} preview:`, {
+                itemNo: it?.itemNo ?? null,
+                itemCode: it?.itemCode ?? null,
+                itemName: it?.itemName ?? null,
+                itemUnit: it?.itemUnit ?? null,
+                itemUnitCost: Number(it?.itemUnitCost) || 0,
+                itemTotalCost: Number(it?.itemTotalCost) || 0
+              });
+            });
+
             for (const item of processed.items) {
               await db.promise().query(
                 `INSERT INTO ocr_invoice_items (
@@ -145,20 +229,25 @@ router.post('/upload', upload.array('files'), async (req, res) => {
                 ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
                 [
                   insertedInvoiceId,
-                  item.itemNo || null,
-                  item.itemCode || null,
-                  item.itemName || null,
-                  item.itemUnit || null,
-                  Number(item.itemUnitCost) || 0,
-                  Number(item.itemTotalCost) || 0
+                  item?.itemNo ?? null,
+                  item?.itemCode ?? null,
+                  item?.itemName ?? null,
+                  item?.itemUnit ?? null,
+                  Number(item?.itemUnitCost ?? 0) || 0,
+                  Number(item?.itemTotalCost ?? 0) || 0
                 ]
               );
             }
+            console.log(`[OCR] INSERTED items: ${processed.items.length}`);
+          } else {
+            console.log('[OCR] No items array found → skip items insert');
           }
 
           results.push({ filename: file.originalname, status: 'inserted' });
-
-        } else if (documentType === 'tax_cert') {
+          console.timeEnd(`[OCR][${file.originalname}]`);
+          console.log(`[OCR] ===== End invoice OCR =====\n`);
+        }
+        else if (documentType === 'tax_cert') {
           form.append('return_image', 'false');
           form.append('return_ocr', 'false');
 
@@ -167,11 +256,11 @@ router.post('/upload', upload.array('files'), async (req, res) => {
             timeout: 60000, maxBodyLength: Infinity
           });
 
-          const d = Array.isArray(response.data) ? response.data[0]?.processed : response.data?.processed;
+          const d = getProcessed(response.data);
           if (!d || typeof d !== 'object' || !d.documentNumber) {
             results.push({ filename: file.originalname, status: 'error', error_code: 'OCR_REQUEST_FAILED', message: 'Missing processed data' });
           } else {
-            const normalizedJsonRaw = Array.isArray(response.data) && response.data.length === 1 ? response.data[0] : response.data;
+            const normalizedJsonRaw = getRaw(response.data);
 
             const [mainResult] = await db.promise().query(
               `INSERT INTO ocrtaxcert (
@@ -258,7 +347,7 @@ router.post('/upload', upload.array('files'), async (req, res) => {
             timeout: 60000, maxBodyLength: Infinity
           });
 
-          const processed = Array.isArray(response.data) ? response.data[0]?.processed : response.data?.processed;
+          const processed = getProcessed(response.data);
           const jsonraw = response.data;
 
           if (!processed || typeof processed !== 'object') {
@@ -359,15 +448,15 @@ router.post('/upload', upload.array('files'), async (req, res) => {
         });
       } finally {
         // ✅ ลบไฟล์ทุกกรณี ไม่ค้างดิสก์
-        try { fs.unlinkSync(file.path); } catch {}
+        try { fs.unlinkSync(file.path); } catch { }
       }
     }
 
-    // สรุปสถานะรวม (กรณีอัปหลายไฟล์)
+    // สรุปสถานะรวม
     const hasProviderDown = results.some(r => r.status === 'error' && r.error_code === 'OCR_PROVIDER_DOWN');
     const hasQuota = results.some(r => r.status === 'error' && r.error_code === 'OCR_QUOTA_EXCEEDED');
     if (hasProviderDown) return res.status(503).json({ success: false, results });
-    if (hasQuota)       return res.status(429).json({ success: false, results });
+    if (hasQuota) return res.status(429).json({ success: false, results });
 
     return res.json({ success: true, results });
 
@@ -456,7 +545,8 @@ router.put('/:id', async (req, res) => {
       discount: req.body.discount,
       total_cost_after_discount: req.body.total_cost_after_discount,
       vat: req.body.vat,
-      grand_total: req.body.grand_total
+      grand_total: req.body.grand_total,
+      jsonraw: req.body.jsonraw || null
     };
 
     await db.promise().query('UPDATE ocr_invoices SET ? WHERE id = ?', [fields, id]);
