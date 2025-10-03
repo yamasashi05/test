@@ -67,7 +67,7 @@ Before running anything, create the `.env` files for backend and frontend
    - `mysql-1` => MySQL server
    - `phpmyadmin-1` => phpmyAdmin UI
 4. Access phpMyAdmin
-   - phpmyAdmin: http:localhost:8080
+   - phpmyAdmin: [http:localhost:8080/](http://localhost:8080/)
    - Login:
         - Server: `mysql`
         - User: `admin`
