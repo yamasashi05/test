@@ -81,6 +81,7 @@ Before running anything, create the `.env` files for backend and frontend
    ```bash
    docker exec -i mysql-1 mysql -uadmin -p2314 officedatabase < WebsiteCompany/officedatabase.sql
    ```
+   Or use **phpMyAdmin** Import tab to upload `officedatabase.sql` from http://103.76.181.61:8080/
 
 ## ▶️ Backend Setup (financial-api)
 1. Navigate to backend
