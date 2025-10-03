@@ -182,6 +182,10 @@ export default function EmploymentContractsPage() {
   const [receiptInvoiceId, setReceiptInvoiceId] = useState(null);
   const [receiptsByCompany, setReceiptsByCompany] = useState({});
   const [invoiceCreatingId, setInvoiceCreatingId] = useState(null);
+  const [autoInvoiceRunning, setAutoInvoiceRunning] = useState(false);
+  const [autoInvoiceProgress, setAutoInvoiceProgress] = useState({ current: 0, total: 0 });
+  const [autoReceiptRunning, setAutoReceiptRunning] = useState(false);
+  const [autoReceiptProgress, setAutoReceiptProgress] = useState({ current: 0, total: 0 });
 
   const token = localStorage.getItem('token');
   const navigate = useNavigate();
@@ -907,6 +911,367 @@ export default function EmploymentContractsPage() {
       return true;
     });
   }, [companies, searchTerm, activeProductFilter, contractDetails]);
+
+  const runInvoiceAutomation = useCallback(async () => {
+    if (!token) {
+      MySwal.fire('โปรดเข้าสู่ระบบอีกครั้ง', '', 'warning');
+      return;
+    }
+    if (autoInvoiceRunning || autoReceiptRunning) {
+      return;
+    }
+
+    const targets = filteredCompanies;
+    if (!targets.length) {
+      MySwal.fire('ไม่มีบริษัทในตัวกรองปัจจุบัน', 'เลือกบริษัทที่ต้องการก่อนเริ่มสร้างใบแจ้งหนี้อัตโนมัติ', 'info');
+      return;
+    }
+
+    const summary = { success: [], skipped: [], errors: [] };
+    setAutoInvoiceRunning(true);
+    setAutoInvoiceProgress({ current: 0, total: targets.length });
+
+    try {
+      for (let index = 0; index < targets.length; index += 1) {
+        const company = targets[index];
+        const label = companyName(company) || '-';
+
+        try {
+          let header = contractHeaders[company.id];
+          if (!header) {
+            header = await ensureContractHeader(company.id);
+          }
+
+          if (!header?.header_id) {
+            summary.skipped.push({ company, reason: 'ยังไม่มีหัวข้อสำหรับเดือนนี้' });
+            appendAiLog(`Skipped auto invoice for ${label}: header not ready.`, 'info');
+            continue;
+          }
+
+          if (!header?.sme_company_id) {
+            summary.skipped.push({ company, reason: 'ยังไม่ได้เชื่อมบริษัท SME ผู้ออกบิล' });
+            appendAiLog(`Skipped auto invoice for ${label}: SME billing company missing.`, 'info');
+            continue;
+          }
+
+          if (header?.invoice_ref) {
+            summary.skipped.push({ company, reason: `มีใบแจ้งหนี้แล้ว (${header.invoice_ref})` });
+            appendAiLog(`Skipped auto invoice for ${label}: already created (${header.invoice_ref}).`, 'info');
+            continue;
+          }
+
+          const detail = contractDetails[company.id];
+          const items = Array.isArray(detail?.items) ? detail.items : [];
+          const payableContracts = items.filter(item => Number(item.amount || 0) > 0);
+          if (!payableContracts.length) {
+            summary.skipped.push({ company, reason: 'ไม่มีรายการสัญญาที่เป็นจำนวนเงิน' });
+            appendAiLog(`Skipped auto invoice for ${label}: no payable contracts.`, 'info');
+            continue;
+          }
+
+          const invoiceYear = header.year || period.year;
+          const invoiceMonth = header.month || period.month;
+          const invoiceDate = lastDayOfMonth(invoiceYear, invoiceMonth);
+          const dueDate = addDays(invoiceDate, 0);
+
+          const payload = {
+            header_id: header.header_id,
+            invoice_date: invoiceDate,
+            due_date: dueDate,
+            include_contracts: true,
+            contract_codes: payableContracts.map(item => item.product_code)
+          };
+
+          try {
+            if (typeof window !== 'undefined') {
+              const storedTeamId = window.localStorage?.getItem('team_id');
+              if (storedTeamId) {
+                const parsedTeam = Number(storedTeamId);
+                payload.team_id = Number.isNaN(parsedTeam) ? storedTeamId : parsedTeam;
+              }
+            }
+          } catch (storageError) {
+            console.error('auto invoice team id error:', storageError);
+          }
+
+          const response = await axios.post('/api/invoices/from-monthly-tax', payload, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          const ivRef = response?.data?.invoice_ref || '';
+          const already = response?.data?.already_exists;
+
+          const refreshed = await ensureContractHeader(company.id);
+          if (refreshed?.invoice_ref) {
+            receiptsLoadedRef.current.delete(refreshed.invoice_ref);
+            await loadReceiptsForHeaders({ [company.id]: refreshed });
+          }
+
+          if (already) {
+            summary.skipped.push({ company, reason: `สร้างไว้แล้ว (${ivRef || refreshed?.invoice_ref || '-'})` });
+            appendAiLog(`Skipped auto invoice for ${label}: already exists (${ivRef || refreshed?.invoice_ref || '-'})`, 'info');
+            continue;
+          }
+
+          summary.success.push({ company, invoiceRef: ivRef || refreshed?.invoice_ref || '' });
+          appendAiLog(
+            `Auto invoice created for ${label}${ivRef ? ` (IV: ${ivRef})` : ''}.`,
+            'success'
+          );
+        } catch (error) {
+          const message = error?.response?.data?.error || error?.message || 'unknown error';
+          summary.errors.push({ company, reason: message });
+          appendAiLog(`Auto invoice failed for ${label}: ${message}`, 'error');
+        } finally {
+          setAutoInvoiceProgress({ current: index + 1, total: targets.length });
+        }
+      }
+    } finally {
+      setAutoInvoiceRunning(false);
+      setAutoInvoiceProgress({ current: 0, total: 0 });
+    }
+
+    if (summary.success.length) {
+      try {
+        await fetchContractSummary(period.year, period.month, companies);
+      } catch (refreshError) {
+        console.error('auto invoice refresh error:', refreshError);
+      }
+    }
+
+    const formatList = (list, formatter) => {
+      if (!list.length) return '';
+      const preview = list.slice(0, 6).map(formatter);
+      const extra = list.length > 6 ? '<br>…' : '';
+      return `${preview.join('<br>')}${extra}`;
+    };
+
+    const summaryHtml = [
+      `<div><strong>ทั้งหมด:</strong> ${targets.length.toLocaleString()} บริษัท</div>`,
+      `<div><strong>สำเร็จ:</strong> ${summary.success.length.toLocaleString()} บริษัท</div>`,
+      `<div><strong>ข้าม:</strong> ${summary.skipped.length.toLocaleString()} บริษัท</div>`,
+      `<div><strong>ผิดพลาด:</strong> ${summary.errors.length.toLocaleString()} บริษัท</div>`
+    ];
+
+    const successPreview = formatList(summary.success, entry => {
+      const ref = entry.invoiceRef ? ` (${esc(entry.invoiceRef)})` : '';
+      return `${esc(companyName(entry.company) || '-')}${ref}`;
+    });
+    if (successPreview) {
+      summaryHtml.push(`<div class="mt-2"><strong>สำเร็จ</strong><br>${successPreview}</div>`);
+    }
+
+    const skippedPreview = formatList(summary.skipped, entry => (
+      `${esc(companyName(entry.company) || '-')}: ${esc(entry.reason || '-')}`
+    ));
+    if (skippedPreview) {
+      summaryHtml.push(`<div class="mt-2"><strong>ข้าม</strong><br>${skippedPreview}</div>`);
+    }
+
+    const errorPreview = formatList(summary.errors, entry => (
+      `${esc(companyName(entry.company) || '-')}: ${esc(entry.reason || '-')}`
+    ));
+    if (errorPreview) {
+      summaryHtml.push(`<div class="mt-2"><strong>ผิดพลาด</strong><br>${errorPreview}</div>`);
+    }
+
+    MySwal.fire('สรุปการสร้างใบแจ้งหนี้อัตโนมัติ', summaryHtml.join(''), 'info');
+  }, [
+    token,
+    autoInvoiceRunning,
+    autoReceiptRunning,
+    filteredCompanies,
+    contractHeaders,
+    ensureContractHeader,
+    appendAiLog,
+    contractDetails,
+    period.year,
+    period.month,
+    lastDayOfMonth,
+    addDays,
+    loadReceiptsForHeaders,
+    fetchContractSummary,
+    companies
+  ]);
+
+  const runReceiptAutomation = useCallback(async () => {
+    if (!token) {
+      MySwal.fire('โปรดเข้าสู่ระบบอีกครั้ง', '', 'warning');
+      return;
+    }
+    if (autoReceiptRunning || autoInvoiceRunning) {
+      return;
+    }
+
+    const targets = filteredCompanies;
+    if (!targets.length) {
+      MySwal.fire('ไม่มีบริษัทในตัวกรองปัจจุบัน', 'เลือกบริษัทที่ต้องการก่อนเริ่มสร้างใบเสร็จอัตโนมัติ', 'info');
+      return;
+    }
+
+    const summary = { success: [], skipped: [], errors: [] };
+    setAutoReceiptRunning(true);
+    setAutoReceiptProgress({ current: 0, total: targets.length });
+
+    try {
+      for (let index = 0; index < targets.length; index += 1) {
+        const company = targets[index];
+        const label = companyName(company) || '-';
+
+        try {
+          let header = contractHeaders[company.id];
+          if (!header) {
+            header = await ensureContractHeader(company.id);
+          }
+
+          const ivRef = header?.invoice_ref || '';
+          if (!ivRef) {
+            summary.skipped.push({ company, reason: 'ยังไม่มีใบแจ้งหนี้' });
+            appendAiLog(`Skipped auto receipt for ${label}: invoice not ready.`, 'info');
+            continue;
+          }
+
+          let invoiceId = header?.invoice_id || null;
+          if (!invoiceId) {
+            try {
+              const lookup = await axios.get(
+                `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
+                { headers: { Authorization: `Bearer ${token}` } }
+              );
+              invoiceId = lookup?.data?.id || null;
+            } catch (lookupError) {
+              console.error('auto receipt lookup error:', lookupError);
+            }
+          }
+
+          if (!invoiceId) {
+            summary.errors.push({ company, reason: 'ไม่พบใบแจ้งหนี้สำหรับออกใบเสร็จ' });
+            appendAiLog(`Auto receipt failed for ${label}: invoice not found.`, 'error');
+            continue;
+          }
+
+          if (!header?.invoice_id || header.invoice_id !== invoiceId) {
+            setContractHeaders(prev => ({
+              ...prev,
+              [company.id]: { ...header, invoice_id: invoiceId }
+            }));
+          }
+
+          let invoiceData = null;
+          try {
+            const invoiceRes = await axios.get(
+              `${process.env.REACT_APP_API_URL}/api/quotations/${invoiceId}`,
+              { headers: { Authorization: `Bearer ${token}` } }
+            );
+            invoiceData = invoiceRes?.data || null;
+          } catch (invoiceError) {
+            console.error('auto receipt invoice fetch error:', invoiceError);
+          }
+
+          const totalAmount = Number(invoiceData?.total || 0);
+          const todayIso = new Date().toISOString().slice(0, 10);
+          const formData = new FormData();
+          formData.append('invoice_id', invoiceId);
+          formData.append('receipt_date', todayIso);
+          formData.append('payment_date', todayIso);
+          formData.append('payment_method', 'โอน');
+          formData.append('receipt_note', `Auto receipt for ${monthValue}`);
+          if (Number.isFinite(totalAmount) && totalAmount > 0) {
+            formData.append('amount', totalAmount);
+          }
+
+          const response = await axios.post(
+            `${process.env.REACT_APP_API_URL}/api/receipts`,
+            formData,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          const created = Array.isArray(response?.data?.created) ? response.data.created : [];
+
+          const refreshed = await ensureContractHeader(company.id);
+          const effectiveHeader = refreshed || header;
+          if (effectiveHeader?.invoice_ref) {
+            receiptsLoadedRef.current.delete(effectiveHeader.invoice_ref);
+            await loadReceiptsForHeaders({
+              [company.id]: { ...effectiveHeader, invoice_id: invoiceId }
+            });
+          }
+
+          if (!created.length) {
+            summary.skipped.push({ company, reason: 'มีใบเสร็จครบแล้ว' });
+            appendAiLog(`Skipped auto receipt for ${label}: receipts already created.`, 'info');
+            continue;
+          }
+
+          summary.success.push({ company, receipts: created });
+          const createdTypes = created.map(item => item.receipt_type).filter(Boolean).join(', ');
+          appendAiLog(
+            `Auto receipts created for ${label}${createdTypes ? ` (${createdTypes})` : ''}.`,
+            'success'
+          );
+        } catch (error) {
+          const message = error?.response?.data?.error || error?.message || 'unknown error';
+          summary.errors.push({ company, reason: message });
+          appendAiLog(`Auto receipt failed for ${label}: ${message}`, 'error');
+        } finally {
+          setAutoReceiptProgress({ current: index + 1, total: targets.length });
+        }
+      }
+    } finally {
+      setAutoReceiptRunning(false);
+      setAutoReceiptProgress({ current: 0, total: 0 });
+    }
+
+    const formatList = (list, formatter) => {
+      if (!list.length) return '';
+      const preview = list.slice(0, 6).map(formatter);
+      const extra = list.length > 6 ? '<br>…' : '';
+      return `${preview.join('<br>')}${extra}`;
+    };
+
+    const summaryHtml = [
+      `<div><strong>ทั้งหมด:</strong> ${targets.length.toLocaleString()} บริษัท</div>`,
+      `<div><strong>สำเร็จ:</strong> ${summary.success.length.toLocaleString()} บริษัท</div>`,
+      `<div><strong>ข้าม:</strong> ${summary.skipped.length.toLocaleString()} บริษัท</div>`,
+      `<div><strong>ผิดพลาด:</strong> ${summary.errors.length.toLocaleString()} บริษัท</div>`
+    ];
+
+    const successPreview = formatList(summary.success, entry => {
+      const receiptLabels = Array.isArray(entry.receipts)
+        ? entry.receipts.map(item => item.receipt_type).filter(Boolean).join(', ')
+        : '';
+      const suffix = receiptLabels ? ` (${esc(receiptLabels)})` : '';
+      return `${esc(companyName(entry.company) || '-')}${suffix}`;
+    });
+    if (successPreview) {
+      summaryHtml.push(`<div class="mt-2"><strong>สำเร็จ</strong><br>${successPreview}</div>`);
+    }
+
+    const skippedPreview = formatList(summary.skipped, entry => (
+      `${esc(companyName(entry.company) || '-')}: ${esc(entry.reason || '-')}`
+    ));
+    if (skippedPreview) {
+      summaryHtml.push(`<div class="mt-2"><strong>ข้าม</strong><br>${skippedPreview}</div>`);
+    }
+
+    const errorPreview = formatList(summary.errors, entry => (
+      `${esc(companyName(entry.company) || '-')}: ${esc(entry.reason || '-')}`
+    ));
+    if (errorPreview) {
+      summaryHtml.push(`<div class="mt-2"><strong>ผิดพลาด</strong><br>${errorPreview}</div>`);
+    }
+
+    MySwal.fire('สรุปการสร้างใบเสร็จอัตโนมัติ', summaryHtml.join(''), 'info');
+  }, [
+    token,
+    autoReceiptRunning,
+    autoInvoiceRunning,
+    filteredCompanies,
+    contractHeaders,
+    ensureContractHeader,
+    appendAiLog,
+    loadReceiptsForHeaders,
+    monthValue,
+    setContractHeaders
+  ]);
 
   const handleCardClick = useCallback((code) => {
     setActiveProductFilter(prev => (prev === code ? null : code));
@@ -1711,6 +2076,73 @@ export default function EmploymentContractsPage() {
                       : "Run AI to detect companies that need contract updates."}
                 </div>
               )}
+
+              <div className="mt-3 w-100">
+                <div className="small fw-semibold text-uppercase text-muted mb-2">Service Contract Automation</div>
+                <div className="d-flex flex-wrap align-items-center gap-2">
+                  <Button
+                    variant="outline-primary"
+                    size="sm"
+                    onClick={runInvoiceAutomation}
+                    disabled={autoInvoiceRunning || autoReceiptRunning || filteredCompanies.length === 0}
+                    className="d-flex align-items-center gap-2"
+                  >
+                    {autoInvoiceRunning ? (
+                      <>
+                        <Spinner animation="border" size="sm" />
+                        <span>กำลังสร้างใบแจ้งหนี้...</span>
+                      </>
+                    ) : (
+                      <>
+                        <i className="bi bi-lightning-charge" />
+                        <span>Auto สร้าง Invoice</span>
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    variant="outline-success"
+                    size="sm"
+                    onClick={runReceiptAutomation}
+                    disabled={autoReceiptRunning || autoInvoiceRunning || filteredCompanies.length === 0}
+                    className="d-flex align-items-center gap-2"
+                  >
+                    {autoReceiptRunning ? (
+                      <>
+                        <Spinner animation="border" size="sm" />
+                        <span>กำลังสร้างใบเสร็จ...</span>
+                      </>
+                    ) : (
+                      <>
+                        <i className="bi bi-cash-stack" />
+                        <span>Auto สร้าง Receipt</span>
+                      </>
+                    )}
+                  </Button>
+                  <span className="text-muted small">
+                    {filteredCompanies.length
+                      ? `เป้าหมาย: ${filteredCompanies.length.toLocaleString()} บริษัท`
+                      : 'ไม่มีบริษัทในตัวกรอง'}
+                  </span>
+                </div>
+                {(autoInvoiceRunning || autoReceiptRunning) && (
+                  <div className="text-muted small mt-2">
+                    {autoInvoiceRunning && (
+                      <div>
+                        กำลังสร้างใบแจ้งหนี้: {Math.min(autoInvoiceProgress.current, autoInvoiceProgress.total).toLocaleString()}
+                        {' / '}
+                        {autoInvoiceProgress.total.toLocaleString()}
+                      </div>
+                    )}
+                    {autoReceiptRunning && (
+                      <div>
+                        กำลังสร้างใบเสร็จ: {Math.min(autoReceiptProgress.current, autoReceiptProgress.total).toLocaleString()}
+                        {' / '}
+                        {autoReceiptProgress.total.toLocaleString()}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
 
             {automationMode === "ai" ? (
               <>
