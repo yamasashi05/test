@@ -177,6 +177,22 @@ export default function EmploymentContractsPage() {
   const [aiCurrentTask, setAiCurrentTask] = useState(null);
   const [aiPendingCount, setAiPendingCount] = useState(0);
 
+  const appendAiLog = useCallback((message, level = "info") => {
+    setAiLog(prev => {
+      const entry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        level,
+        message,
+        timestamp: new Date().toISOString()
+      };
+      const next = [...prev, entry];
+      if (next.length > 12) {
+        next.shift();
+      }
+      return next;
+    });
+  }, []);
+
   const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [receiptCompany, setReceiptCompany] = useState(null);
   const [receiptInvoiceId, setReceiptInvoiceId] = useState(null);
@@ -1677,22 +1693,6 @@ export default function EmploymentContractsPage() {
     navigate(`/employment-contracts?company=${company.id}`);
     openContractModal(company);
   }, [navigate, openContractModal]);
-  const appendAiLog = useCallback((message, level = "info") => {
-    setAiLog(prev => {
-      const entry = {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        level,
-        message,
-        timestamp: new Date().toISOString()
-      };
-      const next = [...prev, entry];
-      if (next.length > 12) {
-        next.shift();
-      }
-      return next;
-    });
-  }, []);
-
   const applyRecommendedProductCodes = useCallback((codes = []) => {
     const sanitized = Array.isArray(codes)
       ? Array.from(new Set(codes.map(code => String(code || '').trim()).filter(Boolean)))
