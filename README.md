@@ -511,10 +511,13 @@ If no route matches:
 
 ---
 
-<details>
-<summary><strong>11)Start Project</strong></summary>
+<p align="center">
+  <a href="/docs/INSTALL.md">
+    <img alt="Start Project" src="https://img.shields.io/badge/Start%20Project-INSTALL.md-blue?style=for-the-badge">
+  </a>
+</p>
 
-</details>
+
 
 ---
 
