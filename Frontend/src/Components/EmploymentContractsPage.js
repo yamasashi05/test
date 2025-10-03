@@ -1979,7 +1979,7 @@ export default function EmploymentContractsPage() {
                             <div className="fw-semibold">{meta?.name || code}</div>
                             <div className="small text-muted">[{code}] · {meta?.sub_account_id || '-'}</div>
                           </div>
-                          <div className="w-100 w-md-50">
+                          <div className="w-50 w-md-30">
                             <Form.Control
                               type="number"
                               min="0"
