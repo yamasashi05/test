@@ -381,7 +381,7 @@ export default function EmploymentContractsPage() {
   }, [token]);
 
   const fetchCompanies = useCallback(async () => {
-    if (!token) return;
+    if (!token) return [];
     setLoadingCompanies(true);
     try {
       const res = await axios.get('/api/companies', {
@@ -396,9 +396,11 @@ export default function EmploymentContractsPage() {
         }))
         .sort((a, b) => companyName(a).localeCompare(companyName(b)));
       setCompanies(normalized);
+      return normalized;
     } catch (error) {
       console.error('fetch companies error:', error);
       MySwal.fire('โหลดรายชื่อบริษัทไม่สำเร็จ', error?.response?.data?.error || '', 'error');
+      return [];
     } finally {
       setLoadingCompanies(false);
     }
@@ -487,19 +489,264 @@ export default function EmploymentContractsPage() {
         month: period.month,
         ...overrides,
       };
-      const res = await axios.post("/api/monthly-tax-checklists/headers/ensure", payload, {
+      const res = await axios.post('/api/monthly-tax-checklists/headers/ensure', payload, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const header = res?.data?.header || null;
       if (header) {
         setContractHeaders(prev => ({ ...prev, [companyId]: header }));
+        if (header.invoice_ref) {
+          receiptsLoadedRef.current.delete(header.invoice_ref);
+          loadReceiptsForHeaders({ [companyId]: header });
+        }
       }
       return header;
     } catch (error) {
-      console.error("ensureContractHeader error:", error);
+      console.error('ensureContractHeader error:', error);
       throw error;
     }
-  }, [token, period.year, period.month]);
+  }, [loadReceiptsForHeaders, period.month, period.year, token]);
+
+  useEffect(() => {
+    const ids = Object.keys(contractDetails || {});
+    if (!ids.length) return;
+    const missing = ids.filter(id => !contractHeaders[id]);
+    if (!missing.length) return;
+    (async () => {
+      await Promise.all(
+        missing.map(id => ensureContractHeader(Number(id)).catch(() => null))
+      );
+    })();
+  }, [contractDetails, contractHeaders, ensureContractHeader]);
+
+  useEffect(() => {
+    if (!Object.keys(contractHeaders || {}).length) return;
+    loadReceiptsForHeaders(contractHeaders);
+  }, [contractHeaders, loadReceiptsForHeaders]);
+
+  const handleCreateInvoice = useCallback(async (company) => {
+    if (!company) return;
+
+    const companyId = company.id;
+    try {
+      setInvoiceCreatingId(companyId);
+
+      let header = contractHeaders[companyId];
+      if (!header) {
+        header = await ensureContractHeader(companyId);
+      }
+
+      if (!header?.header_id) {
+        MySwal.fire('ไม่พบข้อมูลหัวข้อของเดือนนี้', '', 'error');
+        return;
+      }
+
+      if (!header?.sme_company_id) {
+        MySwal.fire('โปรดเชื่อมบริษัท SME ผู้ออกบิลก่อน', '', 'warning');
+        return;
+      }
+
+      if (header?.invoice_ref) {
+        MySwal.fire('สร้างใบแจ้งหนี้แล้ว', `เลขที่: ${esc(header.invoice_ref)}`, 'info');
+        return;
+      }
+
+      const detail = contractDetails[companyId];
+      const items = Array.isArray(detail?.items) ? detail.items : [];
+      const payableContracts = items.filter(item => Number(item.amount || 0) > 0);
+
+      if (!payableContracts.length) {
+        MySwal.fire('ไม่มีรายการสัญญาจ้างที่เป็นจำนวนเงิน', '', 'warning');
+        return;
+      }
+
+      const formatAmount = (value) => Number(value || 0).toLocaleString();
+      const year = header.year || period.year;
+      const month = header.month || period.month;
+      const invoiceDateDefault = lastDayOfMonth(year, month);
+      const dueDateDefault = addDays(invoiceDateDefault, 0);
+
+      const contractListHtml = payableContracts
+        .map(item => `
+          <li>${esc(item.name || item.product_code)}
+            <small class="text-muted"> [${esc(item.product_code)}]</small>
+            — ${formatAmount(item.amount)} บาท
+          </li>
+        `)
+        .join('');
+
+      const totalAmount = payableContracts.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+      const html = `
+        <div class="text-start">
+          <div class="mb-2"><strong>บริษัทลูกค้า:</strong> ${esc(companyName(company))}</div>
+          <div class="mb-2"><strong>SME (ผู้ออกบิล):</strong> ${esc(header.sme_company_id || '-')}</div>
+          <div class="mb-2"><strong>Invoice By:</strong> ${esc(header.invoice_by || '-')}</div>
+          <div class="mb-2"><strong>เดือน:</strong> ${year}-${String(month).padStart(2, '0')}</div>
+          <div class="mb-2"><strong>รายการสัญญาจ้าง (${payableContracts.length.toLocaleString()} รายการ)</strong></div>
+          <ul class="mb-3">${contractListHtml}</ul>
+          <div class="mb-3"><strong>ยอดรวม:</strong> ${formatAmount(totalAmount)} บาท</div>
+          <div class="row g-2">
+            <div class="col-6">
+              <label class="form-label">Invoice Date</label>
+              <input id="contract_iv_date" type="date" class="form-control" value="${invoiceDateDefault}">
+            </div>
+            <div class="col-6">
+              <label class="form-label">Due Date</label>
+              <input id="contract_iv_due" type="date" class="form-control" value="${dueDateDefault}">
+            </div>
+          </div>
+          <div class="form-text mt-2">
+            * ใบแจ้งหนี้จะสร้างจากสัญญาจ้างที่มีจำนวนเงินมากกว่า 0 ทั้งหมด
+          </div>
+        </div>
+      `;
+
+      const result = await MySwal.fire({
+        title: 'สร้างใบแจ้งหนี้จากสัญญาจ้าง',
+        html,
+        width: 680,
+        showCancelButton: true,
+        confirmButtonText: 'สร้างใบแจ้งหนี้',
+        cancelButtonText: 'ยกเลิก',
+        focusConfirm: false,
+        preConfirm: () => {
+          const invoiceDate = document.getElementById('contract_iv_date')?.value;
+          const dueDate = document.getElementById('contract_iv_due')?.value;
+          if (!invoiceDate || !dueDate) {
+            MySwal.showValidationMessage('กรุณากรอกวันที่ให้ครบ');
+            return false;
+          }
+          return { invoice_date: invoiceDate, due_date: dueDate };
+        }
+      });
+
+      if (!result.isConfirmed) return;
+      const { invoice_date, due_date } = result.value;
+
+      try {
+        const payload = {
+          header_id: header.header_id,
+          invoice_date,
+          due_date,
+          include_contracts: true,
+          contract_codes: payableContracts.map(item => item.product_code)
+        };
+        const storedTeamId = localStorage.getItem('team_id');
+        if (storedTeamId) {
+          const parsedTeam = Number(storedTeamId);
+          payload.team_id = Number.isNaN(parsedTeam) ? storedTeamId : parsedTeam;
+        }
+        const response = await axios.post('/api/invoices/from-monthly-tax', payload, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const ivRef = response?.data?.invoice_ref || '';
+        const already = response?.data?.already_exists;
+        MySwal.fire(
+          already ? 'มีใบแจ้งหนี้อยู่แล้ว' : '✅ สร้างใบแจ้งหนี้สำเร็จ',
+          ivRef ? `เลขที่: ${esc(ivRef)}` : '',
+          already ? 'info' : 'success'
+        );
+
+        const refreshed = await ensureContractHeader(companyId);
+        if (refreshed?.invoice_ref) {
+          receiptsLoadedRef.current.delete(refreshed.invoice_ref);
+          await loadReceiptsForHeaders({ [companyId]: refreshed });
+        }
+        await fetchContractSummary(period.year, period.month, companies);
+      } catch (error) {
+        console.error('handleCreateInvoice error:', error);
+        MySwal.fire('❌ สร้างใบแจ้งหนี้ไม่สำเร็จ', error?.response?.data?.error || '', 'error');
+      }
+    } finally {
+      setInvoiceCreatingId(null);
+    }
+  }, [
+    companies,
+    contractDetails,
+    contractHeaders,
+    ensureContractHeader,
+    fetchContractSummary,
+    loadReceiptsForHeaders,
+    period.month,
+    period.year,
+    token
+  ]);
+
+  const openReceiptForm = useCallback(async (company) => {
+    if (!company) return;
+    try {
+      setReceiptCompany(company);
+      setReceiptInvoiceId(null);
+
+      let header = contractHeaders[company.id];
+      if (!header) {
+        header = await ensureContractHeader(company.id);
+      }
+
+      let invoiceId = header?.invoice_id || null;
+      const ivRef = header?.invoice_ref;
+
+      if (!invoiceId && ivRef) {
+        try {
+          const res = await axios.get(
+            `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          invoiceId = res?.data?.id || null;
+        } catch (error) {
+          console.error('openReceiptForm lookup error:', error);
+        }
+      }
+
+      if (invoiceId) {
+        setReceiptInvoiceId(invoiceId);
+      }
+
+      setShowReceiptModal(true);
+    } catch (error) {
+      console.error('openReceiptForm error:', error);
+      MySwal.fire('ไม่สามารถเปิดฟอร์มใบเสร็จได้', '', 'error');
+    }
+  }, [contractHeaders, ensureContractHeader, token]);
+
+  const handleReceiptSuccess = useCallback(async () => {
+    const company = receiptCompany;
+    if (company?.id) {
+      try {
+        const header = await ensureContractHeader(company.id);
+        if (header?.invoice_ref) {
+          receiptsLoadedRef.current.delete(header.invoice_ref);
+          await loadReceiptsForHeaders({ [company.id]: header });
+        }
+      } catch (error) {
+        console.error('handleReceiptSuccess ensure error:', error);
+      }
+    }
+
+    try {
+      await fetchContractSummary(period.year, period.month, companies);
+    } catch (error) {
+      console.error('handleReceiptSuccess refresh error:', error);
+    }
+
+    setShowReceiptModal(false);
+    setReceiptInvoiceId(null);
+    setReceiptCompany(null);
+  }, [
+    companies,
+    ensureContractHeader,
+    fetchContractSummary,
+    loadReceiptsForHeaders,
+    period.month,
+    period.year,
+    receiptCompany
+  ]);
+
+  const closeReceiptModal = useCallback(() => {
+    setShowReceiptModal(false);
+    setReceiptInvoiceId(null);
+    setReceiptCompany(null);
+  }, []);
 
   useEffect(() => {
     const ids = Object.keys(contractDetails || {});
@@ -1351,6 +1598,24 @@ export default function EmploymentContractsPage() {
     runAgenticAutomation("period-change");
   }, [automationMode, monthValue, selectedProductCodes, runAgenticAutomation]);
 
+  const activeContractHeader = contractModalCompany ? contractHeaders[contractModalCompany.id] : null;
+  const activeContractDetail = contractModalCompany ? contractDetails[contractModalCompany.id] : null;
+  const activeContractItems = Array.isArray(activeContractDetail?.items) ? activeContractDetail.items : [];
+  const activeInvoiceRef = activeContractHeader?.invoice_ref || '';
+  const activeHasInvoice = !!activeInvoiceRef;
+  const activeHasSmeLink = activeContractHeader?.sme_company_id != null && activeContractHeader.sme_company_id !== '';
+  const activeProductCount = activeContractItems.length;
+  const activeContractTotal = activeContractItems.reduce(
+    (sum, item) => sum + (Number.isFinite(Number(item.amount)) ? Number(item.amount) : 0),
+    0
+  );
+  const activePayableCount = activeContractItems.filter(item => Number(item.amount || 0) > 0).length;
+  const activeSelectedCount = contractSelected.length;
+  const activeSelectedTotal = contractSelected.reduce((sum, code) => {
+    const value = Number(contractAmount[code] ?? 0);
+    return sum + (Number.isNaN(value) ? 0 : value);
+  }, 0);
+
   return (
     <div className="d-flex">
       <Sidebar />
@@ -1643,16 +1908,25 @@ export default function EmploymentContractsPage() {
 
               return (
                 <Col key={company.id} md={4}>
-                  <Card className="h-100 shadow-sm">
-                    <Card.Body className="d-flex flex-column">
-                      <div className="d-flex justify-content-between align-items-start mb-2">
+                  <Card className="h-100 shadow-sm position-relative" style={cardAccentStyle}>
+                    <Card.Body className="d-flex flex-column gap-3">
+                      <div className="d-flex justify-content-between align-items-start gap-2">
                         <div>
                           <Card.Title className="mb-1">{companyName(company) || '-'}</Card.Title>
                           <div className="text-muted small">เลขผู้เสียภาษี: {companyTaxId(company) || '-'}</div>
                         </div>
-                        <span className={`badge ${hasContract ? 'text-bg-success' : 'text-bg-secondary'}`}>
-                          {hasContract ? 'มีสัญญาจ้าง' : 'ยังไม่มี'}
-                        </span>
+                        <div className="d-flex flex-column align-items-end gap-2">
+                          <Badge bg={hasContract ? 'success' : 'secondary'} className="fw-normal text-uppercase">
+                            {hasContract ? 'มีสัญญาจ้าง' : 'ยังไม่มี'}
+                          </Badge>
+                          <Badge
+                            bg={hasInvoice ? 'success' : 'warning'}
+                            className={`fw-semibold ${hasInvoice ? '' : 'text-dark'}`}
+                          >
+                            <i className="bi bi-receipt-cutoff me-1" />
+                            {hasInvoice ? 'ใบแจ้งหนี้พร้อมแล้ว' : 'ยังไม่สร้างใบแจ้งหนี้'}
+                          </Badge>
+                        </div>
                       </div>
 
                       {hasContract && (
@@ -1762,121 +2036,212 @@ export default function EmploymentContractsPage() {
           </Modal.Header>
 
           <Modal.Body>
-
-            <Row className="g-2 align-items-end mb-3">
-              <Col md={5}>
-                <Form.Group>
-                  <Form.Label className="fw-semibold">เชื่อมบริษัท (SME - ผู้ออกบิล)</Form.Label>
-                  <CreatableSelect
-                    isClearable
-                    isLoading={smeBusy}
-                    options={smeOptions}
-                    value={smeSelected}
-                    onMenuOpen={() => fetchSmeCompanies()}
-                    onInputChange={(input) => { fetchSmeCompanies(input); return input; }}
-                    getOptionValue={(opt) => String(opt?.value ?? "")}
-                    getOptionLabel={(opt) => String(opt?.label ?? "")}
-                    onChange={(opt) => {
-                      setSmeSelected(opt);
-                      smeLinkSyncRef.current = null;
-                      if (contractModalCompany) {
-                        const rawValue = opt?.value;
-                        const parsed = rawValue == null || rawValue === '' ? null : Number(rawValue);
-                        const nextValue = parsed != null && !Number.isNaN(parsed) ? parsed : (rawValue ?? null);
-                        setContractHeaders(prev => ({
-                          ...prev,
-                          [contractModalCompany.id]: {
-                            ...(prev[contractModalCompany.id] || {}),
-                            sme_company_id: nextValue
-                          }
-                        }));
-                      }
-                    }}
-                    placeholder="ค้นหา/เลือกบริษัท SME..."
-                    menuPortalTarget={typeof document !== "undefined" ? document.body : null}
-                    menuPosition="fixed"
-                    styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
-                  />
-                </Form.Group>
-              </Col>
-              <Col md={3}>
-                <Button
-                  variant="outline-primary"
-                  size="sm"
-                  className="w-100 d-flex align-items-center justify-content-center gap-2"
-                  onClick={handleSaveSmeLink}
-                  disabled={smeSaving}
-                >
-                  {smeSaving ? (
-                    <>
-                      <Spinner animation="border" size="sm" className="me-1">
-                        <span className="visually-hidden">Linking...</span>
-                      </Spinner>
-                      Linking...
-                    </>
-                  ) : (
-                    <>
-                      <i className="bi bi-link-45deg" /> เชื่อมบริษัท
-                    </>
-                  )}
-                </Button>
-              </Col>
-              <Col md={2}>
-                
-                <Button
-                  variant="outline-secondary"
-                  size="sm"
-                  className="w-300 d-flex align-items-center justify-content-center gap-20"
-                  onClick={() => setShowContractPicker(true)}
-                >
-                  <i className="bi bi-plus-square" /> เพิ่มสัญญา (เลือก G1/G2)
-                </Button>
-              </Col>
-            </Row>
-
-            <div className="text-muted small mb-3">เลือกเฉพาะที่จำเป็น เพื่อลดความหนาแน่นของข้อมูล</div>
-
-            {contractSelected.length === 0 ? (
-              <Alert variant="secondary" className="py-2">ยังไม่มีรายการที่ถูกเลือก</Alert>
-            ) : (
-              <div className="border rounded">
-                <div className="row g-0 bg-light fw-semibold small text-muted">
-                  <div className="col-12 col-md-6 p-2">หัวข้อ</div>
-                  <div className="col-12 col-md-6 p-2">จำนวนเงิน/เดือน (บาท)</div>
+            <div className="bg-light border rounded-4 p-3 p-md-4 mb-4">
+              <div className="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div>
+                  <div className="small text-muted text-uppercase">บริษัท</div>
+                  <div className="fw-semibold fs-5">{companyName(contractModalCompany) || '-'}</div>
+                  <div className="text-muted small">เลขผู้เสียภาษี: {companyTaxId(contractModalCompany) || '-'}</div>
                 </div>
-
-                {contractSelected.map(code => {
-                  const meta = catalog.find(x => x.code === code) ||
-                    (Array.isArray(contractDetails[contractModalCompany?.id]?.items)
-                      ? contractDetails[contractModalCompany?.id].items.find(item => item.product_code === code)
-                      : null);
-                  return (
-                    <div key={code} className="row g-0 align-items-center border-top">
-                      <div className="col-12 col-md-6 p-2">
-                        <div className="fw-semibold">{meta?.name || code}</div>
-                        <div className="small text-muted">[{code}] ? {meta?.sub_account_id || '-'}</div>
-                      </div>
-                      <div className="col-12 col-md-6 p-2">
-                        <Form.Control
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={contractAmount[code] ?? ''}
-                          placeholder="0.00"
-                          onChange={(e) => setContractAmount(prev => ({ ...prev, [code]: e.target.value }))}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
+                <div className="d-flex flex-wrap gap-2">
+                  <Badge bg={activeHasInvoice ? 'success' : 'warning'} className={`fw-semibold ${activeHasInvoice ? '' : 'text-dark'}`}>
+                    <i className="bi bi-receipt-cutoff me-1" />
+                    {activeHasInvoice ? 'มีใบแจ้งหนี้ประจำเดือนแล้ว' : 'รอสร้างใบแจ้งหนี้'}
+                  </Badge>
+                  <Badge bg={activeHasSmeLink ? 'primary' : 'secondary'} className="fw-semibold">
+                    <i className="bi bi-building-gear me-1" />
+                    {activeHasSmeLink ? 'เชื่อมบริษัท SME แล้ว' : 'ยังไม่เชื่อม SME' }
+                  </Badge>
+                  <Badge bg={activeProductCount ? 'info' : 'secondary'} className="fw-semibold text-dark">
+                    <i className="bi bi-box-seam me-1" />
+                    {activeProductCount ? `${activeProductCount.toLocaleString()} ผลิตภัณฑ์` : 'ยังไม่มีผลิตภัณฑ์'}
+                  </Badge>
+                </div>
               </div>
-            )}
+              <Row className="g-3 mt-1">
+                <Col md={4}>
+                  <div className="p-3 bg-white rounded-3 border h-100">
+                    <div className="small text-muted text-uppercase">ยอดรวมปัจจุบัน</div>
+                    <div className="fs-5 fw-semibold mt-1 text-primary">{activeContractTotal.toLocaleString()} บาท/เดือน</div>
+                    <div className="small text-muted mt-2">รวม {activePayableCount.toLocaleString()} รายการที่มีมูลค่า</div>
+                  </div>
+                </Col>
+                <Col md={4}>
+                  <div className="p-3 bg-white rounded-3 border h-100">
+                    <div className="small text-muted text-uppercase">รายการที่เลือกในฟอร์ม</div>
+                    <div className="fs-5 fw-semibold mt-1">{activeSelectedCount ? `${activeSelectedCount.toLocaleString()} รายการ` : 'ยังไม่ได้เลือก'}</div>
+                    <div className="small text-muted mt-2">ยอดที่จะบันทึก {activeSelectedTotal.toLocaleString()} บาท/เดือน</div>
+                  </div>
+                </Col>
+                <Col md={4}>
+                  <div className="p-3 bg-white rounded-3 border h-100">
+                    <div className="small text-muted text-uppercase">ลิงก์ต้นทางสัญญา</div>
+                    {contractSourceUrl ? (
+                      <Button
+                        variant="link"
+                        size="sm"
+                        className="p-0 text-decoration-none"
+                        onClick={() => {
+                          if (!contractSourceUrl) return;
+                          const url = toSafeUrl(contractSourceUrl);
+                          if (url && typeof window !== 'undefined') {
+                            window.open(url, '_blank', 'noopener');
+                          }
+                        }}
+                      >
+                        <i className="bi bi-box-arrow-up-right me-1" /> เปิดลิงก์สัญญา
+                      </Button>
+                    ) : (
+                      <div className="small text-muted mt-1">ยังไม่มีการแนบลิงก์</div>
+                    )}
+                  </div>
+                </Col>
+              </Row>
+            </div>
 
-            <div className="form-text mt-2">
-              * ระบบจะบันทึกเฉพาะรายการที่ “ถูกเลือกไว้” พร้อมจำนวนเงิน และลิงก์ที่มาระดับสัญญา (ทั้งชุด)
+            <div className="border rounded-3 p-3 p-md-4 mb-4">
+              <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div>
+                  <div className="fw-semibold">เชื่อมบริษัท SME ผู้ออกบิล</div>
+                  <div className="text-muted small">เลือกบริษัทที่ต้องการใช้สำหรับการออกใบแจ้งหนี้</div>
+                </div>
+                {activeHasSmeLink && (
+                  <Badge bg="success" className="fw-normal">
+                    <i className="bi bi-check2-circle me-1" /> เชื่อมแล้ว
+                  </Badge>
+                )}
+              </div>
+              <Row className="g-3 align-items-end">
+                <Col md={6}>
+                  <Form.Group>
+                    <Form.Label className="fw-semibold">บริษัท SME</Form.Label>
+                    <CreatableSelect
+                      isClearable
+                      isLoading={smeBusy}
+                      options={smeOptions}
+                      value={smeSelected}
+                      onMenuOpen={() => fetchSmeCompanies()}
+                      onInputChange={(input) => { fetchSmeCompanies(input); return input; }}
+                      getOptionValue={(opt) => String(opt?.value ?? "")}
+                      getOptionLabel={(opt) => String(opt?.label ?? "")}
+                      onChange={(opt) => {
+                        setSmeSelected(opt);
+                        smeLinkSyncRef.current = null;
+                        if (contractModalCompany) {
+                          const rawValue = opt?.value;
+                          const parsed = rawValue == null || rawValue === '' ? null : Number(rawValue);
+                          const nextValue = parsed != null && !Number.isNaN(parsed) ? parsed : (rawValue ?? null);
+                          setContractHeaders(prev => ({
+                            ...prev,
+                            [contractModalCompany.id]: {
+                              ...(prev[contractModalCompany.id] || {}),
+                              sme_company_id: nextValue
+                            }
+                          }));
+                        }
+                      }}
+                      placeholder="ค้นหา/เลือกบริษัท SME..."
+                      menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+                      menuPosition="fixed"
+                      styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
+                    />
+                  </Form.Group>
+                </Col>
+                <Col md={3}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="w-100 d-flex align-items-center justify-content-center gap-2"
+                    onClick={handleSaveSmeLink}
+                    disabled={smeSaving}
+                  >
+                    {smeSaving ? (
+                      <>
+                        <Spinner animation="border" size="sm" className="me-1">
+                          <span className="visually-hidden">Linking...</span>
+                        </Spinner>
+                        กำลังเชื่อม...
+                      </>
+                    ) : (
+                      <>
+                        <i className="bi bi-link-45deg" /> บันทึกการเชื่อม
+                      </>
+                    )}
+                  </Button>
+                </Col>
+                <Col md={3}>
+                  <Button
+                    variant="outline-secondary"
+                    size="sm"
+                    className="w-100 d-flex align-items-center justify-content-center gap-2"
+                    onClick={() => setShowContractPicker(true)}
+                  >
+                    <i className="bi bi-plus-square" /> เพิ่มรายการสัญญา
+                  </Button>
+                </Col>
+              </Row>
+            </div>
+
+            <div className="border rounded-3 p-3 p-md-4">
+              <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div>
+                  <div className="fw-semibold">รายการสัญญาที่เลือก</div>
+                  <div className="text-muted small">กรอกจำนวนเงินต่อเดือนสำหรับแต่ละผลิตภัณฑ์</div>
+                </div>
+                <div className="small text-muted">เลือกเฉพาะที่จำเป็น เพื่อลดความหนาแน่นของข้อมูล</div>
+              </div>
+
+              {contractSelected.length === 0 ? (
+                <Alert variant="secondary" className="py-3 text-center">ยังไม่มีรายการที่ถูกเลือก</Alert>
+              ) : (
+                <>
+                  <div className="rounded-3 border overflow-hidden">
+                    <div className="d-none d-md-flex bg-light fw-semibold small text-muted px-3 py-2">
+                      <div className="flex-grow-1">หัวข้อ</div>
+                      <div style={{ width: '220px' }} className="text-end">จำนวนเงิน/เดือน (บาท)</div>
+                    </div>
+                    {contractSelected.map(code => {
+                      const meta = catalog.find(x => x.code === code) ||
+                        (Array.isArray(contractDetails[contractModalCompany?.id]?.items)
+                          ? contractDetails[contractModalCompany?.id].items.find(item => item.product_code === code)
+                          : null);
+                      return (
+                        <div
+                          key={code}
+                          className="border-top px-3 py-3 d-flex flex-column flex-md-row align-items-md-center gap-2"
+                          style={{ backgroundColor: 'rgba(248,249,250,0.6)' }}
+                        >
+                          <div className="flex-grow-1">
+                            <div className="fw-semibold">{meta?.name || code}</div>
+                            <div className="small text-muted">[{code}] · {meta?.sub_account_id || '-'}</div>
+                          </div>
+                          <div className="w-100 w-md-50">
+                            <Form.Control
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={contractAmount[code] ?? ''}
+                              placeholder="0.00"
+                              className="shadow-sm"
+                              onChange={(e) => setContractAmount(prev => ({ ...prev, [code]: e.target.value }))}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="d-flex justify-content-between align-items-center bg-white border rounded-3 px-3 py-2 mt-3">
+                    <div className="small text-muted">ยอดรวมที่จะบันทึก</div>
+                    <div className="fw-semibold text-primary">{activeSelectedTotal.toLocaleString()} บาท/เดือน</div>
+                  </div>
+                </>
+              )}
+
+              <div className="form-text mt-3">
+                * ระบบจะบันทึกเฉพาะรายการที่ “ถูกเลือกไว้” พร้อมจำนวนเงิน และลิงก์ที่มาระดับสัญญา (ทั้งชุด)
+              </div>
             </div>
           </Modal.Body>
-
           <Modal.Footer>
             <Button variant="secondary" onClick={closeContractModal}>ปิด</Button>
             <Button variant="primary" onClick={saveContracts} disabled={contractBusy}>
