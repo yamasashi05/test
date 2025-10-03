@@ -131,6 +131,7 @@ export default function EmploymentContractsPage() {
   const [aiBusy, setAiBusy] = useState(false);
   const [aiLog, setAiLog] = useState([]);
   const [aiActionPlan, setAiActionPlan] = useState([]);
+  const [aiWorkflow, setAiWorkflow] = useState({ preparation: [], printing: [] });
   const [aiAutopilotQueue, setAiAutopilotQueue] = useState([]);
   const [aiExecuting, setAiExecuting] = useState(false);
   const [aiCurrentTask, setAiCurrentTask] = useState(null);
@@ -1139,6 +1140,32 @@ export default function EmploymentContractsPage() {
     });
   }, []);
 
+  const applyRecommendedProductCodes = useCallback((codes = []) => {
+    const sanitized = Array.isArray(codes)
+      ? Array.from(new Set(codes.map(code => String(code || '').trim()).filter(Boolean)))
+      : [];
+    if (!sanitized.length) return;
+
+    let changed = false;
+    setSelectedProductCodes(prev => {
+      const prevKey = Array.isArray(prev) ? prev.join('|') : '';
+      const nextKey = sanitized.join('|');
+      if (prevKey === nextKey) {
+        return prev;
+      }
+      changed = true;
+      return sanitized;
+    });
+
+    if (changed) {
+      const preview = sanitized.slice(0, 5).join(', ');
+      appendAiLog(
+        `AI recommended focus products (${sanitized.length}): ${preview}${sanitized.length > 5 ? ', ...' : ''}`,
+        'info'
+      );
+    }
+  }, [appendAiLog]);
+
   const cancelAiAutopilot = useCallback(() => {
     if (aiAutopilotTimerRef.current) {
       clearTimeout(aiAutopilotTimerRef.current);
@@ -1227,6 +1254,7 @@ export default function EmploymentContractsPage() {
     if (trigger === "manual-run") {
       cancelAiAutopilot();
     }
+
     const { force = false } = options;
     const signatureBase = `${trigger}|${period.year}-${String(period.month).padStart(2, "0")}|${(selectedProductCodes || []).slice().sort().join(",")}`;
     if (!force && lastAutomationSignatureRef.current === signatureBase) return;
@@ -1235,6 +1263,7 @@ export default function EmploymentContractsPage() {
     if (aiBusyRef.current) return;
     aiBusyRef.current = true;
     setAiBusy(true);
+    setAiWorkflow({ preparation: [], printing: [] });
     appendAiLog(`AI automation triggered (${trigger}).`, "info");
 
     try {
@@ -1249,66 +1278,98 @@ export default function EmploymentContractsPage() {
         }
       }
 
-      appendAiLog(`Analyzing ${workingCompanies.length.toLocaleString()} companies for ${monthValue}.`, "info");
-      if (selectedProductCodes.length) {
-        const preview = selectedProductCodes.slice(0, 5).join(", ");
-        appendAiLog(
-          `Focus products (${selectedProductCodes.length}): ${preview}${selectedProductCodes.length > 5 ? ", ..." : ""}`,
-          "info"
-        );
-      }
+      appendAiLog(`Sending ${workingCompanies.length.toLocaleString()} companies to AI for ${monthValue}.`, "info");
 
       const summaryResponse = await fetchContractSummary(period.year, period.month, workingCompanies);
       const summaryData = summaryResponse?.summary ?? contractSummary;
       const detailData = summaryResponse?.details ?? contractDetails;
 
-      const missingContracts = (workingCompanies || []).filter(company => !summaryData?.[company.id]);
-      if (missingContracts.length) {
-        appendAiLog(`Identified ${missingContracts.length.toLocaleString()} companies missing G1/G2 contracts.`, "warning");
-        const prioritized = missingContracts.slice(0, 5);
-        setAiActionPlan(
-          prioritized.map(company => ({
-            company,
-            id: company.id,
-            title: companyName(company) || "Unnamed company",
-            subtitle: companyTaxId(company) ? `Tax ID: ${companyTaxId(company)}` : "No tax ID on record",
-            reason: "Missing G1/G2 contracts for the selected period"
-          }))
-        );
+      const payload = {
+        period: { year: period.year, month: period.month },
+        selectedProductCodes,
+        companies: workingCompanies.map(company => ({
+          id: company.id,
+          name: companyName(company),
+          taxId: companyTaxId(company)
+        })),
+        summary: summaryData,
+        details: detailData,
+      };
+
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await axios.post('/api/automation/employment-contracts/plan', payload, { headers });
+      const data = res?.data || {};
+
+      const logs = Array.isArray(data.logs) ? data.logs : [];
+      if (logs.length) {
+        logs.forEach(entry => {
+          if (!entry) return;
+          const level = entry.level || entry.status || 'info';
+          const message = entry.message || entry.text || '';
+          if (message) appendAiLog(message, level);
+        });
       } else {
-        appendAiLog("All companies already have G1/G2 contracts for this period.", "success");
-        cancelAiAutopilot();
-        setAiActionPlan([]);
+        appendAiLog('AI plan ready.', 'success');
       }
 
-      const highValueContracts = Object.entries(detailData || {})
-        .map(([companyId, data]) => {
-          const total = Array.isArray(data?.items)
-            ? data.items.reduce((sum, item) => sum + Number(item?.amount || 0), 0)
-            : 0;
-          const match = workingCompanies.find(item => String(item.id) === String(companyId));
-          return { companyId, total, company: match };
-        })
-        .filter(entry => entry.total > 0)
-        .sort((a, b) => b.total - a.total)
-        .slice(0, 3);
+      const planItems = Array.isArray(data.actionPlan) ? data.actionPlan : [];
+      setAiActionPlan(planItems.map((item, index) => {
+        const companyFromPlan = item && typeof item.company === 'object' ? item.company : null;
+        const companyId = item?.companyId || item?.company_id || item?.id || companyFromPlan?.id || '';
+        const match = workingCompanies.find(c => String(c.id) === String(companyId)) || companyFromPlan || null;
+        const fallbackTitle = item?.title || (match ? companyName(match) : `Task ${index + 1}`);
+        const taxIdFromPlan = item?.taxId || item?.tax_id;
+        const subtitle = item?.subtitle
+          || (taxIdFromPlan ? `Tax ID: ${taxIdFromPlan}` : '')
+          || (match && companyTaxId(match) ? `Tax ID: ${companyTaxId(match)}` : '');
 
-      if (highValueContracts.length) {
-        highValueContracts.forEach(entry => {
-          const displayName = entry.company ? companyName(entry.company) : `Company ${entry.companyId}`;
-          appendAiLog(`High contract volume detected for ${displayName}: ${entry.total.toLocaleString()}`, "info");
-        });
+        const normalizeArray = (value) => Array.isArray(value)
+          ? Array.from(new Set(value.map(entry => String(entry || '').trim()).filter(Boolean)))
+          : [];
+
+        return {
+          id: companyId || `task-${index + 1}`,
+          companyId: companyId || (match ? String(match.id) : ''),
+          title: fallbackTitle,
+          subtitle,
+          reason: item?.reason || item?.summary || item?.note || '',
+          steps: normalizeArray(item?.steps),
+          productCodes: normalizeArray(item?.productCodes || item?.products),
+          amountNotes: normalizeArray(item?.amountNotes || item?.amounts || item?.amountHints),
+          company: match,
+        };
+      }));
+
+      if (Array.isArray(data.recommendedProductCodes) && data.recommendedProductCodes.length) {
+        applyRecommendedProductCodes(data.recommendedProductCodes);
+      }
+
+      const workflowPrep = Array.isArray(data?.workflow?.preparation)
+        ? data.workflow.preparation.filter(Boolean)
+        : [];
+      const workflowPrint = Array.isArray(data?.workflow?.printing)
+        ? data.workflow.printing.filter(Boolean)
+        : [];
+      setAiWorkflow({ preparation: workflowPrep, printing: workflowPrint });
+
+      if (!planItems.length) {
+        cancelAiAutopilot();
       }
     } catch (error) {
       console.error("agentic automation error:", error);
-      appendAiLog(`Automation failed: ${error?.message || "Unknown error"}`, "error");
+      const message = error?.response?.data?.error || error?.message || "Unknown error";
+      appendAiLog(`Automation failed: ${message}`, "error");
+      setAiActionPlan([]);
+      setAiWorkflow({ preparation: [], printing: [] });
     } finally {
       aiBusyRef.current = false;
       setAiBusy(false);
     }
   }, [
     appendAiLog,
+    applyRecommendedProductCodes,
     automationMode,
+    cancelAiAutopilot,
     companies,
     contractDetails,
     contractSummary,
@@ -1317,8 +1378,8 @@ export default function EmploymentContractsPage() {
     monthValue,
     period.year,
     period.month,
-    cancelAiAutopilot,
-    selectedProductCodes
+    selectedProductCodes,
+    token
   ]);
 
   const handleAutomationModeChange = useCallback((event) => {
@@ -1478,17 +1539,42 @@ export default function EmploymentContractsPage() {
                                 {plan.subtitle && (
                                   <div className="text-muted small">{plan.subtitle}</div>
                                 )}
-                                <div className="text-muted small">{plan.reason}</div>
+                                {plan.reason && (
+                                  <div className="text-muted small">{plan.reason}</div>
+                                )}
                               </div>
                               <Button
                                 variant="link"
                                 size="sm"
                                 className="p-0 text-decoration-none"
+                                disabled={!plan.company}
                                 onClick={() => plan.company && handleManageContracts(plan.company)}
                               >
                                 Manage
                               </Button>
                             </div>
+                            {plan.productCodes?.length > 0 && (
+                              <div className="mt-2 d-flex flex-wrap gap-1">
+                                {plan.productCodes.map(code => (
+                                  <Badge bg="light" text="dark" key={`${plan.id}-product-${code}`}>
+                                    <i className="bi bi-box-seam me-1" />
+                                    {code}
+                                  </Badge>
+                                ))}
+                              </div>
+                            )}
+                            {plan.amountNotes?.length > 0 && (
+                              <div className="text-muted small mt-2">
+                                <strong>Amounts:</strong> {plan.amountNotes.join('; ')}
+                              </div>
+                            )}
+                            {plan.steps?.length > 0 && (
+                              <ol className="small text-muted mt-2 mb-0 ps-3">
+                                {plan.steps.map((step, stepIndex) => (
+                                  <li key={`${plan.id}-step-${stepIndex}`}>{step}</li>
+                                ))}
+                              </ol>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -1498,16 +1584,56 @@ export default function EmploymentContractsPage() {
                   )}
                 </div>
 
+                {(aiWorkflow.preparation.length || aiWorkflow.printing.length) > 0 && (
+                  <div className="mt-3">
+                    <div className="small fw-semibold text-uppercase text-muted mb-2">AI Workflow Guidance</div>
+                    {aiWorkflow.preparation.length > 0 && (
+                      <div className="mb-2">
+                        <div className="text-muted small fw-semibold">Preparation</div>
+                        <ol className="small text-muted ps-3 mb-0">
+                          {aiWorkflow.preparation.map((step, index) => (
+                            <li key={`workflow-prep-${index}`}>{step}</li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+                    {aiWorkflow.printing.length > 0 && (
+                      <div>
+                        <div className="text-muted small fw-semibold">Printing &amp; Handover</div>
+                        <ol className="small text-muted ps-3 mb-0">
+                          {aiWorkflow.printing.map((step, index) => (
+                            <li key={`workflow-print-${index}`}>{step}</li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {aiLog.length > 0 && (
                   <div className="mt-3">
                     <div className="small fw-semibold text-uppercase text-muted mb-2">Recent AI Activity</div>
                     <div className="bg-light rounded px-3 py-2" style={{ maxHeight: "180px", overflow: "auto" }}>
                       {aiLog.slice().reverse().map(entry => {
                         const timestamp = entry.timestamp ? new Date(entry.timestamp).toLocaleTimeString() : "";
+                        const level = entry.level || 'info';
+                        const badgeVariant = level === 'error'
+                          ? 'danger'
+                          : level === 'warning'
+                            ? 'warning'
+                            : level === 'success'
+                              ? 'success'
+                              : 'secondary';
+                        const badgeLabel = String(level || 'INFO').toUpperCase();
                         return (
                           <div key={entry.id} className="small">
-                            {timestamp && <span className="text-muted">{timestamp}</span>}
-                            <span className="ms-2">{entry.message}</span>
+                            <div className="d-flex align-items-start gap-2">
+                              <div className="text-muted">{timestamp}</div>
+                              <Badge bg={badgeVariant} className="text-uppercase" style={{ letterSpacing: '0.03em' }}>
+                                {badgeLabel}
+                              </Badge>
+                              <div className="flex-grow-1">{entry.message}</div>
+                            </div>
                           </div>
                         );
                       })}
