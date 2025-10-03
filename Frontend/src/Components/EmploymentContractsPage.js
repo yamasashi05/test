@@ -1672,7 +1672,7 @@ export default function EmploymentContractsPage() {
 
               return (
                 <Col key={company.id} md={4}>
-                  <Card className="h-100 shadow-sm position-relative" style={cardAccentStyle}>
+                  <Card className="h-100 shadow-sm position-relative" role="button" onClick={() => openContractModal(company)}>
                     <Card.Body className="d-flex flex-column gap-3">
                       <div className="d-flex justify-content-between align-items-start gap-2">
                         <div>
