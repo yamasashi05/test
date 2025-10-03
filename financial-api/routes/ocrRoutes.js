@@ -10,15 +10,11 @@ const FormData = require('form-data');
 const morgan = require('morgan');
 const verifyToken = require('../verifyToken');
 
-// ── Logging + Auth ─────────────────────────────────────────────
+// ───────────────── Logging & Auth ─────────────────
 router.use(morgan('dev'));
-router.use(verifyToken);
+router.use(verifyToken); // ✅ บังคับต้องมี JWT ทุก endpoint
 
-// ── Helpers ───────────────────────────────────────────────────
-function convertToDate(d) {
-  const [day, month, year] = String(d).split('/');
-  return `${year}-${month}-${day}`;
-}
+// ───────────────── Helpers ─────────────────
 function toISOFromDDMMYYYY(d) {
   if (!d) return null;
   const [dd, mm, yyyyRaw] = String(d).split('/');
@@ -28,43 +24,39 @@ function toISOFromDDMMYYYY(d) {
   const pad = (v) => String(v).padStart(2, '0');
   return `${yyyy}-${pad(mm)}-${pad(dd)}`;
 }
-function getProcessed(data) {
-  return Array.isArray(data) ? data[0]?.processed : data?.processed;
-}
-function getRaw(data) {
-  return Array.isArray(data) ? data[0] : data;
+// NOTE: เก็บของเดิมไว้ใช้งานเฉพาะ taxcert payments
+function convertToDate(d) {
+  const [day, month, year] = String(d).split('/');
+  return `${year}-${month}-${day}`;
 }
 
-// จัดหมวด error ให้แม่น (credit/quota → 429)
+// แยกประเภทข้อผิดพลาดจากผู้ให้บริการ OCR
 function classifyOcrError(err) {
+  // ไม่มี response => timeout/เน็ตล่ม/โดนบล็อก
   if (!err || !err.response) {
     return { http: 503, code: 'OCR_PROVIDER_DOWN', msg: 'บริการ OCR ไม่ตอบสนอง/ขัดข้อง' };
   }
   const { status, data } = err.response;
-  const rawText = typeof data === 'string' ? data : JSON.stringify(data || {});
-  const text = rawText.toLowerCase();
+  const text = (typeof data === 'string' ? data : JSON.stringify(data || {})).toLowerCase();
 
-  const quotaHints = [
-    'quota', 'limit', 'exceed', 'usage', 'rate', 'key invalid',
-    'insufficient', 'over limit', 'token', 'credit', 'credits',
-    'balance', 'top up', 'please fill credits'
-  ];
-  const looksLikeQuota = quotaHints.some(k => text.includes(k));
-
-  if ([402, 403, 429].includes(status) || looksLikeQuota) {
-    const providerMsg =
-      (data && (data.message || data.error || data.detail)) ? (data.message || data.error || data.detail) : null;
-    return { http: 429, code: 'OCR_QUOTA_EXCEEDED', msg: providerMsg || 'โควต้า/สิทธิ์การใช้งาน OCR หมด' };
+  // โควต้า/คีย์หมด แม้ปลายทางอาจส่ง 500 แต่มีคำบอกใบ้ quota/limit/exceed/key invalid
+  if ([402,403,429].includes(status) ||
+      text.includes('quota') || text.includes('limit') || text.includes('exceed') ||
+      text.includes('usage') || text.includes('rate') || text.includes('key invalid') ||
+      text.includes('insufficient') || text.includes('over limit') || text.includes('token')) {
+    return { http: 429, code: 'OCR_QUOTA_EXCEEDED', msg: 'โควต้า/สิทธิ์การใช้งาน OCR หมด หรือคีย์ไม่ถูกต้อง' };
   }
 
-  if ([500, 502, 503, 504].includes(status) || text.includes('internal server error')) {
+  // ฝั่งผู้ให้บริการล่มจริง
+  if ([500,502,503,504].includes(status) || text.includes('internal server error')) {
     return { http: 503, code: 'OCR_PROVIDER_DOWN', msg: 'บริการ OCR ขัดข้อง (ฝั่งผู้ให้บริการ)' };
   }
 
+  // อื่น ๆ
   return { http: status || 500, code: 'OCR_REQUEST_FAILED', msg: 'เรียกใช้งาน OCR ไม่สำเร็จ' };
 }
 
-// ── Multer ────────────────────────────────────────────────────
+// ───────────────── Multer ─────────────────
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, 'uploads/'),
   filename: (req, file, cb) => {
@@ -74,36 +66,34 @@ const storage = multer.diskStorage({
   }
 });
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = [
-    'application/pdf',
-    'image/jpeg',
-    'image/png',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-  ];
+  const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
   if (allowedTypes.includes(file.mimetype)) cb(null, true);
   else cb(new Error('Invalid file type'));
 };
 const upload = multer({ storage, fileFilter });
 
-// ── Upload OCR files ──────────────────────────────────────────
+// ───────────────── Upload OCR files ─────────────────
 router.post('/upload', upload.array('files'), async (req, res) => {
   const results = [];
   try {
     const { documentType } = req.body;
-    if (!documentType) return res.status(400).json({ error: 'Missing documentType' });
+    if (!documentType) {
+      return res.status(400).json({ error: 'Missing documentType' });
+    }
 
-    // รับ API key จาก Header ถ้ามี (override) ไม่มีก็ใช้ .env
+    // ✅ รับ API key จาก Header ถ้ามี (ไม่ต้องนับ)
     const overrideKey = req.get('X-OCR-APIKEY');
     const IAPP_API_KEY = overrideKey || process.env.IAPP_API_KEY;
-    if (!IAPP_API_KEY) return res.status(500).json({ error: 'Missing OCR API key' });
+    if (!IAPP_API_KEY) {
+      return res.status(500).json({ error: 'Missing OCR API key' });
+    }
 
     for (const file of req.files) {
+      let response;
       const form = new FormData();
       form.append('file', fs.createReadStream(file.path));
 
       try {
-        let response;
-
         if (documentType === 'invoice') {
           form.append('return_image', 'false');
           form.append('return_ocr', 'false');
@@ -113,7 +103,9 @@ router.post('/upload', upload.array('files'), async (req, res) => {
             timeout: 60000, maxBodyLength: Infinity
           });
 
-          const processed = getProcessed(response.data);
+          // บางเวอร์ชัน provider ส่งเป็น array
+          const processed = Array.isArray(response.data) ? response.data[0]?.processed : response.data?.processed;
+
           const [invoiceResult] = await db.promise().query(
             `INSERT INTO ocr_invoices (
               invoice_type, invoice_book, invoice_id, invoice_date, purchase_order_id,
@@ -142,6 +134,7 @@ router.post('/upload', upload.array('files'), async (req, res) => {
               Number(processed?.grandTotal) || 0
             ]
           );
+
           const insertedInvoiceId = invoiceResult.insertId;
 
           if (Array.isArray(processed?.items)) {
@@ -174,11 +167,11 @@ router.post('/upload', upload.array('files'), async (req, res) => {
             timeout: 60000, maxBodyLength: Infinity
           });
 
-          const d = getProcessed(response.data);
+          const d = Array.isArray(response.data) ? response.data[0]?.processed : response.data?.processed;
           if (!d || typeof d !== 'object' || !d.documentNumber) {
             results.push({ filename: file.originalname, status: 'error', error_code: 'OCR_REQUEST_FAILED', message: 'Missing processed data' });
           } else {
-            const normalizedJsonRaw = getRaw(response.data);
+            const normalizedJsonRaw = Array.isArray(response.data) && response.data.length === 1 ? response.data[0] : response.data;
 
             const [mainResult] = await db.promise().query(
               `INSERT INTO ocrtaxcert (
@@ -234,14 +227,17 @@ router.post('/upload', upload.array('files'), async (req, res) => {
           }
 
         } else if (documentType === 'thai_doc') {
-          // ใช้ form แยกเพื่อกันชื่อซ้ำ
           const form2 = new FormData();
           form2.append('file', fs.createReadStream(file.path));
 
-          const response2 = await axios.post('https://api.iapp.co.th/document-ocr/ocr', form2, {
-            headers: { apikey: IAPP_API_KEY, ...form2.getHeaders() },
-            timeout: 60000, maxBodyLength: Infinity
-          });
+          const response2 = await axios.post(
+            'https://api.iapp.co.th/document-ocr/ocr',
+            form2,
+            {
+              headers: { apikey: IAPP_API_KEY, ...form2.getHeaders() },
+              timeout: 60000, maxBodyLength: Infinity
+            }
+          );
 
           const resultData = response2.data;
 
@@ -262,7 +258,7 @@ router.post('/upload', upload.array('files'), async (req, res) => {
             timeout: 60000, maxBodyLength: Infinity
           });
 
-          const processed = getProcessed(response.data);
+          const processed = Array.isArray(response.data) ? response.data[0]?.processed : response.data?.processed;
           const jsonraw = response.data;
 
           if (!processed || typeof processed !== 'object') {
@@ -354,26 +350,20 @@ router.post('/upload', upload.array('files'), async (req, res) => {
         }
 
       } catch (err) {
-        // log เพื่อดีบั๊กตรงจุด
-        const status = err?.response?.status;
-        const providerMsg = err?.response?.data?.message || err?.response?.data?.error || null;
-        console.error('OCR provider error:', status, providerMsg);
-
         const kind = classifyOcrError(err);
         results.push({
           filename: file.originalname,
           status: 'error',
-          error_code: kind.code, 
-          message: kind.msg,
-          provider_message: providerMsg || undefined
+          error_code: kind.code,
+          message: kind.msg
         });
       } finally {
-        // ลบไฟล์ไม่ว่ากรณีใด ๆ
+        // ✅ ลบไฟล์ทุกกรณี ไม่ค้างดิสก์
         try { fs.unlinkSync(file.path); } catch {}
       }
     }
 
-    // ตีสถานะรวม: ถ้ามี provider down → 503, ถ้า quota หมด → 429, ไม่งั้น 200
+    // สรุปสถานะรวม (กรณีอัปหลายไฟล์)
     const hasProviderDown = results.some(r => r.status === 'error' && r.error_code === 'OCR_PROVIDER_DOWN');
     const hasQuota = results.some(r => r.status === 'error' && r.error_code === 'OCR_QUOTA_EXCEEDED');
     if (hasProviderDown) return res.status(503).json({ success: false, results });
@@ -387,7 +377,7 @@ router.post('/upload', upload.array('files'), async (req, res) => {
   }
 });
 
-// ── Fetch OCR Results with optional filters ───────────────────
+// ───────────────── Fetch OCR Results with optional filters ─────────────────
 router.get('/', async (req, res) => {
   try {
     const { startDate, endDate, q, documentType } = req.query;
@@ -420,7 +410,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-// ── Fetch items by invoice ID ─────────────────────────────────
+// ───────────────── Fetch items by invoice ID ─────────────────
 router.get('/:id/items', async (req, res) => {
   try {
     const [rows] = await db.promise().query('SELECT * FROM ocr_invoice_items WHERE invoice_id = ?', [req.params.id]);
@@ -431,7 +421,7 @@ router.get('/:id/items', async (req, res) => {
   }
 });
 
-// ── Delete invoice and its items ──────────────────────────────
+// ───────────────── Delete invoice and its items ─────────────────
 router.delete('/:id', async (req, res) => {
   try {
     await db.promise().query('DELETE FROM ocr_invoice_items WHERE invoice_id = ?', [req.params.id]);
@@ -443,7 +433,7 @@ router.delete('/:id', async (req, res) => {
   }
 });
 
-// ── Update invoice info ───────────────────────────────────────
+// ───────────────── Update invoice info ─────────────────
 router.put('/:id', async (req, res) => {
   try {
     const { id } = req.params;
@@ -477,7 +467,7 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-// ── Export selected invoices with items ───────────────────────
+// ───────────────── Export selected invoices with items ─────────────────
 router.post('/export-selected', async (req, res) => {
   try {
     const { ids } = req.body;
@@ -486,12 +476,8 @@ router.post('/export-selected', async (req, res) => {
     }
 
     const placeholders = ids.map(() => '?').join(',');
-    const [invoices] = await db.promise().query(
-      `SELECT * FROM ocr_invoices WHERE id IN (${placeholders}) ORDER BY invoice_date DESC`, ids
-    );
-    const [items] = await db.promise().query(
-      `SELECT * FROM ocr_invoice_items WHERE invoice_id IN (${placeholders}) ORDER BY invoice_id, item_no`, ids
-    );
+    const [invoices] = await db.promise().query(`SELECT * FROM ocr_invoices WHERE id IN (${placeholders}) ORDER BY invoice_date DESC`, ids);
+    const [items] = await db.promise().query(`SELECT * FROM ocr_invoice_items WHERE invoice_id IN (${placeholders}) ORDER BY invoice_id, item_no`, ids);
 
     const wb = xlsx.utils.book_new();
     const invoiceSheet = xlsx.utils.json_to_sheet(invoices);
@@ -527,7 +513,7 @@ router.post('/export-selected', async (req, res) => {
   }
 });
 
-// ── Update single item ────────────────────────────────────────
+// ───────────────── Update item ─────────────────
 router.put('/items/:id', async (req, res) => {
   try {
     const { id } = req.params;
