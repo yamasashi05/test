@@ -15,30 +15,17 @@ The system includes:
 
 ## 📥 Clone the repository
 1. Clone the project repository
-```bash
-git clone https://github.com/OrAnongAccount/WebsiteCompany.git
-```
+   ```bash
+   git clone https://github.com/OrAnongAccount/WebsiteCompany.git
+   ```
 2. Navigate to project folder
-```bash
-cd WebsiteCompany
-```
-
-## 🐋 Docker Setup (mysql & phpmyadmin)
-1. Build services
-```bash
-docker compose build
-```
-
-## ⚙️ Backend Setup (financial-api)
-1. Navigate to backend
    ```bash
-   cd financial-api
+   cd WebsiteCompany
    ```
-2. Install dependencies
-   ```bash
-   npm install
-   ```
-3. Create `.env` in `financial-api/`
+
+## ⚙️ Setup Environment files
+Before running anything, create the `.env` files for backend and frontend  
+   ### Backend(`financial-api/.env`)
    ```bash
    DB_HOST=localhost
    DB_USER=admin
@@ -56,13 +43,60 @@ docker compose build
    GEMINI_API_KEY=
    GEMINI_API_KEY2=
    ```
-   #### ⚠️ Security Note: Never commit .env to GitHub.
-4. Start backend
+   ### Frontend(`Frontend/.env`)
+   ```bash
+   REACT_APP_API_URL=http://192.168.0.128:3000
+   ```
+   **Replace `192.168.0.128` with your local machine IP so other devices on LAN can access it.**  
+   **⚠️ Security Note: Never commit `.env` to GitHub.**  
+
+## 🐋 Database setup with Docker (mysql & phpmyadmin)
+1. Download and install Docker  
+   [Docker Desktop: Download here](https://www.docker.com/products/docker-desktop/)  
+   Install and start Docker Desktop
+   
+2. Verify Docker Installation
+   ```bash
+   docker --version
+   ```
+3. Build and start services
+   ```bash
+   docker compose up -d mysql phpmyadmin
+   ```
+   This will spin up:
+   - `mysql-1` => MySQL server
+   - `phpmyadmin-1` => phpmyAdmin UI
+4. Access phpMyAdmin
+   - phpmyAdmin: http:localhost:8080
+   - Login:
+        - Server: `mysql`
+        - User: `admin`
+        - Password: `2314`
+5. Create database (`officedatabase.sql`)  
+   Run inside MySQL container:
+   ```bash
+   docker exec -i mysql-1 mysql -uadmin -p2314 -e "CREATE DATABASE IF NOT EXISTS officedatabase;"
+   ```
+6. Import schema
+   ```bash
+   docker exec -i mysql-1 mysql -uadmin -p2314 officedatabase < WebsiteCompany/officedatabase.sql
+   ```
+
+## ▶️ Backend Setup (financial-api)
+1. Navigate to backend
+   ```bash
+   cd financial-api
+   ```
+2. Install dependencies
+   ```bash
+   npm install
+   ```
+3. Start backend
     ```bash
     node index.js
     ```
-    #### API runs at: http://localhost:3000
-
+    **API runs at: http://localhost:3000**
+   
 ## 🖥️ Frontend Setup (Frontend)
 1. Navigate to frontend
    ```bash
@@ -72,14 +106,9 @@ docker compose build
    ```bash
    npm install
    ```
-3. Create `.env` in `Frontend/`
-   ```bash
-   REACT_APP_API_URL=http://192.168.0.128:3000
-   ```
-   #### Replace 192.168.0.128 with your local machine IP so other devices on LAN can access it.
-4. Start frontend
+3. Start frontend
    ```bash
    npm start
    ```
-   #### Would you like to run the app on another port instead? » (Y/n) `Y`
-   #### Runs at: http://localhost:3001
+   **Would you like to run the app on another port instead? » (Y/n) `Y`**  
+   **Runs at: http://localhost:3001**
