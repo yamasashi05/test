@@ -112,3 +112,35 @@ Before running anything, create the `.env` files for backend and frontend
    ```
    **Would you like to run the app on another port instead? » (Y/n) `Y`**  
    **Runs at: http://localhost:3001**
+
+## 🖥️ Frontend Customer Setup (FrontendCustomer)
+1. Navigate to frontend-customer
+   ```bash
+   cd FrontendCustomer
+   ```
+2. Install dependencies
+   ```bash
+   npm install
+   ```
+3. Start frontend-customer
+   ```bash
+   npm start
+   ```
+   **Would you like to run the app on another port instead? » (Y/n) `Y`**  
+   **Runs at: http://localhost:3002**
+
+## 🖥️ Frontend Thai Tax Law Setup (FrontendThaiTax-Law)
+1. Navigate to frontend-thai-tax-law
+   ```bash
+   cd FrontendThaiTax-Law
+   ```
+2. Install dependencies
+   ```bash
+   npm install
+   ```
+3. Start frontend-thai-tax-law
+   ```bash
+   npm start
+   ```
+   **Would you like to run the app on another port instead? » (Y/n) `Y`**  
+   **Runs at: http://localhost:3003**
