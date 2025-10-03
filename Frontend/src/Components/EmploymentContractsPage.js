@@ -64,6 +64,29 @@ const companyTaxId = (company) =>
 
 const LOCAL_STORAGE_KEY = 'employmentContractsSelectedProducts';
 const AUTOMATION_MODE_KEY = 'employmentContractsAutomationMode';
+const EXPORT_FIELDS_STORAGE_KEY = 'employmentContractsExportFields';
+
+const EXPORT_FIELD_DEFINITIONS = [
+  { key: 'Company Name', label: 'ชื่อบริษัท', width: 36 },
+  { key: 'Tax ID', label: 'เลขประจำตัวผู้เสียภาษี', width: 18 },
+  { key: 'Product Code', label: 'รหัสสินค้า/บริการ', width: 18 },
+  { key: 'Product Name', label: 'ชื่อสินค้า/บริการ', width: 32 },
+  { key: 'Sub Account', label: 'Sub Account', width: 14 },
+  { key: 'Amount (THB)', label: 'จำนวนเงิน (บาท)', width: 18 },
+  { key: 'Notes', label: 'หมายเหตุ', width: 32 },
+  { key: 'Start Date', label: 'วันที่เริ่มสัญญา', width: 16 },
+  { key: 'End Date', label: 'วันที่สิ้นสุดสัญญา', width: 16 },
+  { key: 'Invoice Ref', label: 'เลขที่ใบแจ้งหนี้', width: 20 },
+  { key: 'SME Company', label: 'บริษัท SME', width: 20 },
+  { key: 'Has Invoice', label: 'มีใบแจ้งหนี้หรือไม่', width: 14 },
+  { key: 'Receipts', label: 'ใบเสร็จ', width: 32 },
+  { key: 'Contract Source URL', label: 'ลิงก์เอกสารต้นทาง', width: 40 },
+];
+
+const buildDefaultExportSelection = () => EXPORT_FIELD_DEFINITIONS.reduce((acc, field) => {
+  acc[field.key] = true;
+  return acc;
+}, {});
 
 const ALLOWED_CONTRACT_SUBS = ['G1', 'G2'];
 
@@ -106,6 +129,22 @@ export default function EmploymentContractsPage() {
     }
   });
   const [activeProductFilter, setActiveProductFilter] = useState(null);
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportFieldSelection, setExportFieldSelection] = useState(() => {
+    try {
+      const saved = localStorage.getItem(EXPORT_FIELDS_STORAGE_KEY);
+      const parsed = JSON.parse(saved || '{}');
+      const defaults = buildDefaultExportSelection();
+      Object.keys(defaults).forEach(key => {
+        if (Object.prototype.hasOwnProperty.call(parsed, key)) {
+          defaults[key] = !!parsed[key];
+        }
+      });
+      return defaults;
+    } catch {
+      return buildDefaultExportSelection();
+    }
+  });
 
   const [contractModalCompany, setContractModalCompany] = useState(null);
   const [contractBusy, setContractBusy] = useState(false);
@@ -339,6 +378,13 @@ export default function EmploymentContractsPage() {
   useEffect(() => {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(selectedProductCodes));
   }, [selectedProductCodes]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(EXPORT_FIELDS_STORAGE_KEY, JSON.stringify(exportFieldSelection));
+    } catch {
+      // ignore write errors
+    }
+  }, [exportFieldSelection]);
 
   useEffect(() => {
     if (!token) return;
@@ -839,6 +885,13 @@ export default function EmploymentContractsPage() {
     })
   ), [displayedProducts, productTotals, productCounts]);
 
+  const selectedExportHeaders = useMemo(
+    () => EXPORT_FIELD_DEFINITIONS
+      .filter(field => exportFieldSelection[field.key])
+      .map(field => field.key),
+    [exportFieldSelection]
+  );
+
   const filteredCompanies = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
     return companies.filter(company => {
@@ -861,22 +914,12 @@ export default function EmploymentContractsPage() {
 
   const handleExportToExcel = useCallback(() => {
     try {
-      const headerLabels = [
-        'Company Name',
-        'Tax ID',
-        'Product Code',
-        'Product Name',
-        'Sub Account',
-        'Amount (THB)',
-        'Notes',
-        'Start Date',
-        'End Date',
-        'Invoice Ref',
-        'SME Company',
-        'Has Invoice',
-        'Receipts',
-        'Contract Source URL'
-      ];
+      if (!selectedExportHeaders.length) {
+        MySwal.fire('กรุณาเลือกฟิลด์อย่างน้อย 1 รายการ', '', 'warning');
+        return;
+      }
+
+      const headerLabels = selectedExportHeaders;
 
       const rows = [];
 
@@ -967,28 +1010,17 @@ export default function EmploymentContractsPage() {
       const dataMatrix = rows.map(row => headerLabels.map(label => row[label] ?? ''));
       XLSX.utils.sheet_add_aoa(worksheet, dataMatrix, { origin: 'A4' });
 
-      worksheet['!cols'] = [
-        { wch: 36 },
-        { wch: 18 },
-        { wch: 18 },
-        { wch: 32 },
-        { wch: 14 },
-        { wch: 18 },
-        { wch: 32 },
-        { wch: 16 },
-        { wch: 16 },
-        { wch: 20 },
-        { wch: 20 },
-        { wch: 14 },
-        { wch: 32 },
-        { wch: 40 }
-      ];
+      worksheet['!cols'] = headerLabels.map(label => {
+        const meta = EXPORT_FIELD_DEFINITIONS.find(field => field.key === label);
+        return { wch: meta?.width || 20 };
+      });
 
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, worksheet, 'Contracts');
 
       const filename = `employment_contracts_${period.year}_${String(period.month).padStart(2, '0')}.xlsx`;
       XLSX.writeFile(workbook, filename);
+      setShowExportModal(false);
       MySwal.fire('ส่งออกไฟล์สำเร็จ', filename, 'success');
     } catch (error) {
       console.error('handleExportToExcel error:', error);
@@ -1003,7 +1035,8 @@ export default function EmploymentContractsPage() {
     period.month,
     period.year,
     receiptsByCompany,
-    selectedProductCodes
+    selectedProductCodes,
+    selectedExportHeaders
   ]);
 
   const updateProductSelection = useCallback((code, shouldInclude) => {
@@ -1028,6 +1061,13 @@ export default function EmploymentContractsPage() {
       }
       return Array.from(set);
     });
+  }, []);
+
+  const toggleExportField = useCallback((key) => {
+    setExportFieldSelection(prev => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
   }, []);
 
   const handleSelectAllProducts = useCallback(() => {
@@ -1910,15 +1950,43 @@ export default function EmploymentContractsPage() {
             <Button
               variant="success"
               className="mt-2 mt-md-4 d-flex align-items-center"
-              onClick={handleExportToExcel}
+              onClick={() => setShowExportModal(true)}
             >
               <i className="bi bi-file-earmark-excel me-2" /> ส่งออก Excel
             </Button>
           </Col>
         </Row>
-          
-          
-        
+
+        <Modal show={showExportModal} onHide={() => setShowExportModal(false)} centered>
+          <Modal.Header closeButton>
+            <Modal.Title>เลือกฟิลด์ที่จะส่งออก</Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            {EXPORT_FIELD_DEFINITIONS.map(field => {
+              const sanitized = field.key.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+              return (
+                <Form.Check
+                  key={field.key}
+                  id={`export-field-${sanitized}`}
+                  type="checkbox"
+                  label={`${field.label} (${field.key})`}
+                  checked={!!exportFieldSelection[field.key]}
+                  onChange={() => toggleExportField(field.key)}
+                />
+              );
+            })}
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="secondary" onClick={() => setShowExportModal(false)}>
+              ยกเลิก
+            </Button>
+            <Button variant="primary" onClick={handleExportToExcel}>
+              ส่งออก
+            </Button>
+          </Modal.Footer>
+        </Modal>
+
+
 
 
         {loadingCompanies ? (
