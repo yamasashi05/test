@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import * as XLSX from 'xlsx';
 import CreatableSelect from 'react-select/creatable';
-import Sidebar from './Sidebar';
+import Sidebar from '../Components/Sidebar';
 import {
   Container,
   Row,

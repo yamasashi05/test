@@ -8,7 +8,7 @@ import './App.css';
 import './index.css'; // หรือ App.css ที่มี dark-mode styles
 
 // Components - General
-import Dashboard from './Components/Dashboard';
+import Dashboard from './Accounting/Dashboard';
 import Login from './Components/AuthForm';
 import Logout from './Components/Logout';
 import OCRDropzone from './Components/OCRDropzone';
@@ -22,8 +22,8 @@ import OcrCreditTransactionsPage from './Components/OcrCreditTransactionsPage';
 import AdminChat from './Components/AdminChat';
 import OCRUploader from './Components/OCRUploader';
 import HistoryBank from './Components/HistoryBank';
-import DashboardForMonth from './Components/DashboardForMonth';
-import EmploymentContractsPage from './Components/EmploymentContractsPage';
+import DashboardForMonth from './Accounting/DashboardForMonth';
+import EmploymentContractsPage from './Accounting/EmploymentContractsPage';
 import UploadPreviewExcel from './Components/UploadPreviewExcel';
 import VerifyEmailPage from './Components/VerifyEmailPage'; // หรือที่คุณเก็บไว้
 import ResetPasswordPage from './Components/ResetPasswordPage';
@@ -46,7 +46,7 @@ import NavDashboard from './Dev/TabNavigation '; // Assuming you have a NavbarWi
 import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDashboard component
 
 //Registration
-import Registration from './registration/Registration'
+import Registration from './Accounting/Registration'
 
 // Sales Pages
 import QuotationPage from './pages/sales/QuotationPage';

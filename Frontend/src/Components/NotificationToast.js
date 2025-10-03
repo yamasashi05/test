@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import './Dashboard'; // อย่าลืม import
+import '../Accounting/Dashboard'; // อย่าลืม import
 
 export default function NotificationToast({ id, message, type = 'info', onRemove }) {
   const [fadeOut, setFadeOut] = useState(false);
