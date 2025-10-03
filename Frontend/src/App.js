@@ -23,7 +23,7 @@ import AdminChat from './Components/AdminChat';
 import OCRUploader from './Components/OCRUploader';
 import HistoryBank from './Components/HistoryBank';
 import DashboardForMonth from './Accounting/DashboardForMonth';
-import EmploymentContractsPage from './Accounting/EmploymentContractsPage';
+import ServiceContract from './Accounting/ServiceContract';
 import UploadPreviewExcel from './Components/UploadPreviewExcel';
 import VerifyEmailPage from './Components/VerifyEmailPage'; // หรือที่คุณเก็บไว้
 import ResetPasswordPage from './Components/ResetPasswordPage';
@@ -96,7 +96,7 @@ function App() {
         {/* Dashboard & SME */}
         <Route path="/dashboard/:year" element={token ? (role === 'admin' ? <Dashboard /> : <Employee />) : <Navigate to="/login" />} />
         <Route path="/dashboardformonth" element={token ? <DashboardForMonth /> : <Navigate to="/login" />} />
-        <Route path="/employment-contracts" element={token ? <EmploymentContractsPage /> : <Navigate to="/login" />} />
+        <Route path="/service-contract" element={token ? <ServiceContract /> : <Navigate to="/login" />} />
         <Route path="/team-management" element={token ? <Dashboardsme /> : <Navigate to="/login" />} />
         <Route path="/ChartOfAccounts" element={token ? <ChartOfAccounts /> : <Navigate to="/login" />} />
         <Route path="/ChartOfAccountSub" element={token ? <ChartOfAccountSub /> : <Navigate to="/login" />} />
