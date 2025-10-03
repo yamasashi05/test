@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import * as XLSX from 'xlsx';
 import CreatableSelect from 'react-select/creatable';
 import Sidebar from './Sidebar';
 import {
@@ -857,6 +858,153 @@ export default function EmploymentContractsPage() {
   const handleCardClick = useCallback((code) => {
     setActiveProductFilter(prev => (prev === code ? null : code));
   }, []);
+
+  const handleExportToExcel = useCallback(() => {
+    try {
+      const headerLabels = [
+        'Company Name',
+        'Tax ID',
+        'Product Code',
+        'Product Name',
+        'Sub Account',
+        'Amount (THB)',
+        'Notes',
+        'Start Date',
+        'End Date',
+        'Invoice Ref',
+        'SME Company',
+        'Has Invoice',
+        'Receipts',
+        'Contract Source URL'
+      ];
+
+      const rows = [];
+
+      filteredCompanies.forEach(company => {
+        const header = contractHeaders[company.id] || {};
+        const detail = contractDetails[company.id] || {};
+        const items = Array.isArray(detail?.items) ? detail.items : [];
+        const receipts = receiptsByCompany[company.id] || {};
+        const receiptSummary = Object.values(receipts)
+          .map(entry => {
+            if (!entry) return '';
+            const type = entry.type || '';
+            const ref = entry.ref || '';
+            const amount = Number(entry.amount || 0);
+            const formattedAmount = Number.isFinite(amount) && amount !== 0
+              ? `${amount.toLocaleString()} บาท`
+              : '';
+            const parts = [type, ref, formattedAmount].filter(Boolean);
+            return parts.join(' ');
+          })
+          .filter(Boolean)
+          .join('; ');
+
+        const applyProductFilter = (item = {}) => {
+          const code = item.product_code || item.code || '';
+          if (activeProductFilter && code !== activeProductFilter) return false;
+          if (selectedProductCodes.length && !selectedProductCodes.includes(code)) return false;
+          return true;
+        };
+
+        const filteredItems = items.filter(item => applyProductFilter(item));
+        const baseRow = {
+          'Company Name': companyName(company),
+          'Tax ID': companyTaxId(company),
+          'Invoice Ref': header?.invoice_ref || '',
+          'SME Company': header?.sme_company_id ?? '',
+          'Has Invoice': header?.invoice_ref ? 'Yes' : 'No',
+          'Receipts': receiptSummary,
+          'Contract Source URL': detail?.source_url || ''
+        };
+
+        if (filteredItems.length === 0) {
+          rows.push({
+            ...baseRow,
+            'Product Code': '',
+            'Product Name': '',
+            'Sub Account': '',
+            'Amount (THB)': '',
+            'Notes': '',
+            'Start Date': '',
+            'End Date': ''
+          });
+          return;
+        }
+
+        filteredItems.forEach(item => {
+          const code = item.product_code || item.code || '';
+          const amountValue = Number(item.amount || 0);
+          const normalizedAmount = Number.isFinite(amountValue) ? amountValue : '';
+          const note = item.note || item.description || item.remark || '';
+          const startDate = item.start_date || item.begin_date || item.contract_start || '';
+          const endDate = item.end_date || item.finish_date || item.contract_end || '';
+
+          rows.push({
+            ...baseRow,
+            'Product Code': code,
+            'Product Name': item.name || '',
+            'Sub Account': item.sub_account_id || '',
+            'Amount (THB)': normalizedAmount,
+            'Notes': note,
+            'Start Date': startDate,
+            'End Date': endDate
+          });
+        });
+      });
+
+      if (!rows.length) {
+        MySwal.fire('ไม่มีข้อมูลให้ส่งออก', 'กรุณาตรวจสอบตัวกรองหรือข้อมูลในระบบ', 'info');
+        return;
+      }
+
+      const worksheet = XLSX.utils.aoa_to_sheet([
+        ['Employment Contracts Export', monthValue],
+        [],
+        headerLabels
+      ]);
+
+      const dataMatrix = rows.map(row => headerLabels.map(label => row[label] ?? ''));
+      XLSX.utils.sheet_add_aoa(worksheet, dataMatrix, { origin: 'A4' });
+
+      worksheet['!cols'] = [
+        { wch: 36 },
+        { wch: 18 },
+        { wch: 18 },
+        { wch: 32 },
+        { wch: 14 },
+        { wch: 18 },
+        { wch: 32 },
+        { wch: 16 },
+        { wch: 16 },
+        { wch: 20 },
+        { wch: 20 },
+        { wch: 14 },
+        { wch: 32 },
+        { wch: 40 }
+      ];
+
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Contracts');
+
+      const filename = `employment_contracts_${period.year}_${String(period.month).padStart(2, '0')}.xlsx`;
+      XLSX.writeFile(workbook, filename);
+      MySwal.fire('ส่งออกไฟล์สำเร็จ', filename, 'success');
+    } catch (error) {
+      console.error('handleExportToExcel error:', error);
+      MySwal.fire('ส่งออกข้อมูลไม่สำเร็จ', error?.message || '', 'error');
+    }
+  }, [
+    activeProductFilter,
+    contractDetails,
+    contractHeaders,
+    filteredCompanies,
+    monthValue,
+    period.month,
+    period.year,
+    receiptsByCompany,
+    selectedProductCodes
+  ]);
 
   const updateProductSelection = useCallback((code, shouldInclude) => {
     setSelectedProductCodes(prev => {
@@ -1758,7 +1906,16 @@ export default function EmploymentContractsPage() {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </Col>
-          </Row>
+          <Col md="auto" className="ms-auto">
+            <Button
+              variant="success"
+              className="mt-2 mt-md-4 d-flex align-items-center"
+              onClick={handleExportToExcel}
+            >
+              <i className="bi bi-file-earmark-excel me-2" /> ส่งออก Excel
+            </Button>
+          </Col>
+        </Row>
           
           
         
