@@ -161,6 +161,13 @@ export default function ServiceContract() {
       return buildDefaultExportSelection();
     }
   });
+  const [showBatchCreateModal, setShowBatchCreateModal] = useState(false);
+  const [batchSelectedCompanyIds, setBatchSelectedCompanyIds] = useState([]);
+  const [batchInvoiceDate, setBatchInvoiceDate] = useState('');
+  const [batchDueDate, setBatchDueDate] = useState('');
+  const [batchSelectedProducts, setBatchSelectedProducts] = useState([]);
+  const [batchCreateSubmitting, setBatchCreateSubmitting] = useState(false);
+  const [batchValidationError, setBatchValidationError] = useState('');
 
   const [contractModalCompany, setContractModalCompany] = useState(null);
   const [contractBusy, setContractBusy] = useState(false);
@@ -608,42 +615,88 @@ export default function ServiceContract() {
     loadReceiptsForHeaders(contractHeaders);
   }, [contractHeaders, loadReceiptsForHeaders]);
 
+  const prepareInvoiceData = useCallback(async (company, options = {}) => {
+    const companyId = company?.id;
+    if (!companyId) {
+      const error = new Error('ไม่พบบริษัท');
+      error.code = 'invalid_company';
+      throw error;
+    }
+
+    let header = contractHeaders[companyId];
+    if (!header) {
+      header = await ensureContractHeader(companyId);
+    }
+
+    if (!header?.header_id) {
+      const error = new Error('ไม่พบข้อมูลหัวข้อของเดือนนี้');
+      error.code = 'no_header';
+      throw error;
+    }
+
+    if (!header?.sme_company_id) {
+      const error = new Error('โปรดเชื่อมบริษัท SME ผู้ออกบิลก่อน');
+      error.code = 'missing_sme';
+      throw error;
+    }
+
+    if (header?.invoice_ref) {
+      const error = new Error('สร้างใบแจ้งหนี้แล้ว');
+      error.code = 'already';
+      error.invoiceRef = header.invoice_ref;
+      throw error;
+    }
+
+    const detail = contractDetails[companyId];
+    const items = Array.isArray(detail?.items) ? detail.items : [];
+    const sanitizedCodes = Array.isArray(options?.productCodes)
+      ? Array.from(new Set(options.productCodes.map(code => String(code || '').trim()).filter(Boolean)))
+      : [];
+    let payableContracts = items.filter(item => Number(item.amount || 0) > 0);
+    if (sanitizedCodes.length) {
+      const allowed = new Set(sanitizedCodes.map(code => String(code)));
+      payableContracts = payableContracts.filter(item => allowed.has(String(item.product_code || '')));
+    }
+
+    if (!payableContracts.length) {
+      const error = new Error(
+        sanitizedCodes.length
+          ? 'ไม่มีบริการที่เลือกสำหรับบริษัทนี้'
+          : 'ไม่มีรายการสัญญาจ้างที่เป็นจำนวนเงิน'
+      );
+      error.code = 'no_contracts';
+      throw error;
+    }
+
+    return { header, payableContracts };
+  }, [contractDetails, contractHeaders, ensureContractHeader]);
+
   const handleCreateInvoice = useCallback(async (company) => {
     if (!company) return;
 
     const companyId = company.id;
+    setInvoiceCreatingId(companyId);
     try {
-      setInvoiceCreatingId(companyId);
-
-      let header = contractHeaders[companyId];
-      if (!header) {
-        header = await ensureContractHeader(companyId);
-      }
-
-      if (!header?.header_id) {
-        MySwal.fire('ไม่พบข้อมูลหัวข้อของเดือนนี้', '', 'error');
+      let prepared;
+      try {
+        prepared = await prepareInvoiceData(company);
+      } catch (error) {
+        if (error?.code === 'already') {
+          MySwal.fire('สร้างใบแจ้งหนี้แล้ว', `เลขที่: ${esc(error?.invoiceRef || '')}`, 'info');
+        } else if (error?.code === 'missing_sme') {
+          MySwal.fire(error?.message || 'โปรดเชื่อมบริษัท SME ผู้ออกบิลก่อน', '', 'warning');
+        } else if (error?.code === 'no_contracts') {
+          MySwal.fire(error?.message || 'ไม่มีรายการสัญญาจ้างที่เป็นจำนวนเงิน', '', 'warning');
+        } else if (error?.code === 'no_header') {
+          MySwal.fire(error?.message || 'ไม่พบข้อมูลหัวข้อของเดือนนี้', '', 'error');
+        } else {
+          console.error('prepareInvoiceData error:', error);
+          MySwal.fire('❌ สร้างใบแจ้งหนี้ไม่สำเร็จ', error?.message || '', 'error');
+        }
         return;
       }
 
-      if (!header?.sme_company_id) {
-        MySwal.fire('โปรดเชื่อมบริษัท SME ผู้ออกบิลก่อน', '', 'warning');
-        return;
-      }
-
-      if (header?.invoice_ref) {
-        MySwal.fire('สร้างใบแจ้งหนี้แล้ว', `เลขที่: ${esc(header.invoice_ref)}`, 'info');
-        return;
-      }
-
-      const detail = contractDetails[companyId];
-      const items = Array.isArray(detail?.items) ? detail.items : [];
-      const payableContracts = items.filter(item => Number(item.amount || 0) > 0);
-
-      if (!payableContracts.length) {
-        MySwal.fire('ไม่มีรายการสัญญาจ้างที่เป็นจำนวนเงิน', '', 'warning');
-        return;
-      }
-
+      const { header, payableContracts } = prepared;
       const formatAmount = (value) => Number(value || 0).toLocaleString();
       const year = header.year || period.year;
       const month = header.month || period.month;
@@ -745,14 +798,193 @@ export default function ServiceContract() {
       setInvoiceCreatingId(null);
     }
   }, [
+    addDays,
     companies,
-    contractDetails,
-    contractHeaders,
+    ensureContractHeader,
+    fetchContractSummary,
+    lastDayOfMonth,
+    loadReceiptsForHeaders,
+    period.month,
+    period.year,
+    prepareInvoiceData,
+    token
+  ]);
+
+  const handleOpenBatchCreateModal = useCallback(() => {
+    setBatchSelectedCompanyIds(filteredCompanies.map(company => String(company.id)));
+    setBatchSelectedProducts([]);
+    setBatchInvoiceDate(defaultInvoiceDate);
+    setBatchDueDate(defaultDueDate);
+    setBatchValidationError('');
+    setShowBatchCreateModal(true);
+  }, [defaultDueDate, defaultInvoiceDate, filteredCompanies]);
+
+  const handleCloseBatchCreateModal = useCallback(() => {
+    if (batchCreateSubmitting) return;
+    setShowBatchCreateModal(false);
+  }, [batchCreateSubmitting]);
+
+  const toggleBatchProduct = useCallback((code) => {
+    const value = String(code || '');
+    setBatchSelectedProducts(prev => {
+      const set = new Set((prev || []).map(item => String(item)));
+      if (set.has(value)) {
+        set.delete(value);
+      } else {
+        set.add(value);
+      }
+      return Array.from(set);
+    });
+  }, []);
+
+  const handleBatchCreateSubmit = useCallback(async () => {
+    if (!token) {
+      MySwal.fire('โปรดเข้าสู่ระบบอีกครั้ง', '', 'warning');
+      return;
+    }
+    if (!batchSelectedCompanyIds.length) {
+      setBatchValidationError('กรุณาเลือกบริษัทอย่างน้อยหนึ่งแห่ง');
+      return;
+    }
+    if (!batchInvoiceDate || !batchDueDate) {
+      setBatchValidationError('กรุณากรอกวันที่ให้ครบ');
+      return;
+    }
+
+    setBatchValidationError('');
+    setBatchCreateSubmitting(true);
+
+    const selectedProducts = batchSelectedProducts.map(code => String(code));
+    const summary = { success: [], skipped: [], errors: [] };
+
+    try {
+      for (const id of batchSelectedCompanyIds) {
+        const company = companies.find(item => String(item.id) === String(id));
+        if (!company) {
+          summary.skipped.push({ company: { name: `ID: ${id}` }, reason: 'ไม่พบบริษัท' });
+          continue;
+        }
+
+        let prepared;
+        try {
+          prepared = await prepareInvoiceData(company, { productCodes: selectedProducts });
+        } catch (error) {
+          if (error?.code === 'already') {
+            summary.skipped.push({
+              company,
+              reason: error?.invoiceRef ? `มีใบแจ้งหนี้แล้ว (${error.invoiceRef})` : 'มีใบแจ้งหนี้อยู่แล้ว'
+            });
+          } else if (error?.code === 'missing_sme') {
+            summary.skipped.push({ company, reason: error?.message || 'ยังไม่เชื่อมบริษัท SME' });
+          } else if (error?.code === 'no_contracts') {
+            summary.skipped.push({ company, reason: error?.message || 'ไม่มีบริการที่พร้อมสร้าง' });
+          } else if (error?.code === 'no_header') {
+            summary.errors.push({ company, reason: error?.message || 'ไม่พบข้อมูลหัวข้อของเดือนนี้' });
+          } else {
+            console.error('prepareInvoiceData error:', error);
+            summary.errors.push({ company, reason: error?.message || 'ไม่สามารถเตรียมข้อมูลได้' });
+          }
+          continue;
+        }
+
+        try {
+          const { header, payableContracts } = prepared;
+          const payload = {
+            header_id: header.header_id,
+            invoice_date: batchInvoiceDate,
+            due_date: batchDueDate,
+            include_contracts: true,
+            contract_codes: payableContracts.map(item => item.product_code)
+          };
+          const storedTeamId = localStorage.getItem('team_id');
+          if (storedTeamId) {
+            const parsedTeam = Number(storedTeamId);
+            payload.team_id = Number.isNaN(parsedTeam) ? storedTeamId : parsedTeam;
+          }
+          const response = await axios.post('/api/invoices/from-monthly-tax', payload, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          const ivRef = response?.data?.invoice_ref || '';
+          const already = response?.data?.already_exists;
+          if (already) {
+            summary.skipped.push({
+              company,
+              reason: ivRef ? `มีใบแจ้งหนี้แล้ว (${ivRef})` : 'มีใบแจ้งหนี้อยู่แล้ว'
+            });
+          } else {
+            summary.success.push({ company, invoiceRef: ivRef });
+          }
+
+          const refreshed = await ensureContractHeader(company.id);
+          if (refreshed?.invoice_ref) {
+            receiptsLoadedRef.current.delete(refreshed.invoice_ref);
+            await loadReceiptsForHeaders({ [company.id]: refreshed });
+          }
+        } catch (error) {
+          console.error('batch invoice create error:', error);
+          const reason = error?.response?.data?.error || error?.message || 'ไม่สามารถสร้างใบแจ้งหนี้ได้';
+          summary.errors.push({ company, reason });
+        }
+      }
+
+      const total = batchSelectedCompanyIds.length;
+      const formatList = (list, formatter) => {
+        if (!Array.isArray(list) || !list.length) return '';
+        return list
+          .slice(0, 10)
+          .map(formatter)
+          .filter(Boolean)
+          .join('<br>');
+      };
+
+      const summaryHtml = [
+        `<div><strong>ทั้งหมด:</strong> ${total.toLocaleString()} บริษัท</div>`,
+        `<div><strong>สำเร็จ:</strong> ${summary.success.length.toLocaleString()} บริษัท</div>`,
+        `<div><strong>ข้าม:</strong> ${summary.skipped.length.toLocaleString()} บริษัท</div>`,
+        `<div><strong>ผิดพลาด:</strong> ${summary.errors.length.toLocaleString()} บริษัท</div>`
+      ];
+
+      const successPreview = formatList(summary.success, entry => {
+        const ref = entry.invoiceRef ? ` (${esc(entry.invoiceRef)})` : '';
+        return `${esc(companyName(entry.company) || '-')}${ref}`;
+      });
+      if (successPreview) {
+        summaryHtml.push(`<div class="mt-2"><strong>สำเร็จ</strong><br>${successPreview}</div>`);
+      }
+
+      const skippedPreview = formatList(summary.skipped, entry => (
+        `${esc(companyName(entry.company) || '-')}: ${esc(entry.reason || '-')}`
+      ));
+      if (skippedPreview) {
+        summaryHtml.push(`<div class="mt-2"><strong>ข้าม</strong><br>${skippedPreview}</div>`);
+      }
+
+      const errorPreview = formatList(summary.errors, entry => (
+        `${esc(companyName(entry.company) || '-')}: ${esc(entry.reason || '-')}`
+      ));
+      if (errorPreview) {
+        summaryHtml.push(`<div class="mt-2"><strong>ผิดพลาด</strong><br>${errorPreview}</div>`);
+      }
+
+      MySwal.fire('สรุปการสร้างใบแจ้งหนี้ (หลายบริษัท)', summaryHtml.join(''), 'info');
+
+      await fetchContractSummary(period.year, period.month, companies);
+      setShowBatchCreateModal(false);
+    } finally {
+      setBatchCreateSubmitting(false);
+    }
+  }, [
+    batchDueDate,
+    batchInvoiceDate,
+    batchSelectedCompanyIds,
+    batchSelectedProducts,
+    companies,
     ensureContractHeader,
     fetchContractSummary,
     loadReceiptsForHeaders,
     period.month,
     period.year,
+    prepareInvoiceData,
     token
   ]);
 
@@ -928,21 +1160,35 @@ export default function ServiceContract() {
     [exportFieldSelection]
   );
 
+  const defaultInvoiceDate = useMemo(
+    () => lastDayOfMonth(period.year, period.month),
+    [lastDayOfMonth, period.month, period.year]
+  );
+
+  const defaultDueDate = useMemo(
+    () => addDays(defaultInvoiceDate, 0),
+    [addDays, defaultInvoiceDate]
+  );
+
   const filteredCompanies = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
     return companies.filter(company => {
       const name = companyName(company).toLowerCase();
       const tax = companyTaxId(company).toLowerCase();
       if (term && !name.includes(term) && !tax.includes(term)) return false;
+
+      const detail = contractDetails[company.id];
+      const items = Array.isArray(detail?.items) ? detail.items : [];
+      if (!items.length && !contractSummary[company.id]) return false;
+
       if (activeProductFilter) {
-        const detail = contractDetails[company.id];
-        const items = Array.isArray(detail?.items) ? detail.items : [];
         const hasProduct = items.some(item => (item.product_code || item.code) === activeProductFilter);
         if (!hasProduct) return false;
       }
-      return true;
+
+      return items.length > 0 || !!contractSummary[company.id];
     });
-  }, [companies, searchTerm, activeProductFilter, contractDetails]);
+  }, [companies, searchTerm, activeProductFilter, contractDetails, contractSummary]);
 
   const runInvoiceAutomation = useCallback(async () => {
     if (!token) {
@@ -2074,13 +2320,23 @@ export default function ServiceContract() {
             </div>
           </Col>
           <Col md="auto" className="ms-auto">
-            <Button
-              variant="success"
-              className="mt-2 mt-md-4 d-flex align-items-center"
-              onClick={() => setShowExportModal(true)}
-            >
-              <i className="bi bi-file-earmark-excel me-2" /> ส่งออก Excel
-            </Button>
+            <div className="d-flex gap-2 mt-2 mt-md-4">
+              <Button
+                variant="primary"
+                className="d-flex align-items-center"
+                onClick={handleOpenBatchCreateModal}
+              >
+                <span className="me-2" role="img" aria-label="create">➕</span>
+                สร้าง
+              </Button>
+              <Button
+                variant="success"
+                className="d-flex align-items-center"
+                onClick={() => setShowExportModal(true)}
+              >
+                <i className="bi bi-file-earmark-excel me-2" /> ส่งออก Excel
+              </Button>
+            </div>
           </Col>
         </Row>
         <Modal show={showExportModal} onHide={() => setShowExportModal(false)} centered>
@@ -2108,6 +2364,190 @@ export default function ServiceContract() {
             </Button>
             <Button variant="primary" onClick={handleExportToExcel}>
               ส่งออก
+            </Button>
+          </Modal.Footer>
+        </Modal>
+
+        <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+          <Button
+            variant="outline-primary"
+            className="d-flex align-items-center"
+            onClick={runInvoiceAutomation}
+            disabled={autoInvoiceRunning || autoReceiptRunning || !filteredCompanies.length}
+          >
+            {autoInvoiceRunning ? (
+              <>
+                <Spinner animation="border" size="sm" className="me-2" />
+                กำลังสร้างใบแจ้งหนี้...
+              </>
+            ) : (
+              <>
+                <i className="bi bi-robot me-2" /> สร้างใบแจ้งหนี้อัตโนมัติ
+              </>
+            )}
+          </Button>
+          <Button
+            variant="outline-success"
+            className="d-flex align-items-center"
+            onClick={runReceiptAutomation}
+            disabled={autoReceiptRunning || autoInvoiceRunning || !filteredCompanies.length}
+          >
+            {autoReceiptRunning ? (
+              <>
+                <Spinner animation="border" size="sm" className="me-2" />
+                กำลังสร้างใบเสร็จ...
+              </>
+            ) : (
+              <>
+                <i className="bi bi-cash-coin me-2" /> สร้างใบเสร็จอัตโนมัติ
+              </>
+            )}
+          </Button>
+          {(autoInvoiceRunning || autoReceiptRunning) && (
+            <div className="small text-muted ms-1">
+              {autoInvoiceRunning && autoInvoiceProgress.total
+                ? `กำลังประมวลผล ${autoInvoiceProgress.current.toLocaleString()}/${autoInvoiceProgress.total.toLocaleString()} บริษัท`
+                : autoReceiptRunning && autoReceiptProgress.total
+                  ? `กำลังประมวลผล ${autoReceiptProgress.current.toLocaleString()}/${autoReceiptProgress.total.toLocaleString()} บริษัท`
+                  : 'กำลังดำเนินการ...'}
+            </div>
+          )}
+        </div>
+
+        <Modal
+          show={showBatchCreateModal}
+          onHide={handleCloseBatchCreateModal}
+          size="lg"
+          centered
+          backdrop={batchCreateSubmitting ? 'static' : true}
+        >
+          <Modal.Header closeButton={!batchCreateSubmitting}>
+            <Modal.Title>สร้างใบแจ้งหนี้ (เลือกหลายบริษัท)</Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            {batchValidationError && (
+              <Alert variant="danger">{batchValidationError}</Alert>
+            )}
+            <Row className="g-3 mb-3">
+              <Col md={6}>
+                <Form.Label className="fw-semibold">Invoice Date</Form.Label>
+                <Form.Control
+                  type="date"
+                  value={batchInvoiceDate}
+                  onChange={(event) => setBatchInvoiceDate(event.target.value)}
+                  disabled={batchCreateSubmitting}
+                />
+              </Col>
+              <Col md={6}>
+                <Form.Label className="fw-semibold">Due Date</Form.Label>
+                <Form.Control
+                  type="date"
+                  value={batchDueDate}
+                  onChange={(event) => setBatchDueDate(event.target.value)}
+                  disabled={batchCreateSubmitting}
+                />
+              </Col>
+            </Row>
+            <Form.Group className="mb-4">
+              <Form.Label className="fw-semibold">เลือกบริษัท</Form.Label>
+              <Form.Select
+                multiple
+                value={batchSelectedCompanyIds}
+                onChange={(event) => {
+                  const values = Array.from(event.target.selectedOptions || []).map(option => option.value);
+                  setBatchSelectedCompanyIds(values);
+                }}
+                style={{ minHeight: '200px' }}
+                disabled={batchCreateSubmitting}
+              >
+                {filteredCompanies.map(company => (
+                  <option key={company.id} value={String(company.id)}>
+                    {companyName(company) || '-'}
+                  </option>
+                ))}
+              </Form.Select>
+              <div className="d-flex flex-wrap gap-2 small mt-2 align-items-center">
+                <Button
+                  variant="outline-secondary"
+                  size="sm"
+                  onClick={() => setBatchSelectedCompanyIds(filteredCompanies.map(company => String(company.id)))}
+                  disabled={batchCreateSubmitting || !filteredCompanies.length}
+                >
+                  เลือกทั้งหมด
+                </Button>
+                <Button
+                  variant="outline-secondary"
+                  size="sm"
+                  onClick={() => setBatchSelectedCompanyIds([])}
+                  disabled={batchCreateSubmitting || !batchSelectedCompanyIds.length}
+                >
+                  ล้างการเลือก
+                </Button>
+                <div className="ms-auto text-muted">
+                  เลือกแล้ว {batchSelectedCompanyIds.length.toLocaleString()} / {filteredCompanies.length.toLocaleString()} บริษัท
+                </div>
+              </div>
+            </Form.Group>
+            <Form.Group>
+              <Form.Label className="fw-semibold">เลือกรายการบริการ</Form.Label>
+              <div className="d-flex flex-wrap gap-2 small mb-2">
+                <Button
+                  variant="outline-secondary"
+                  size="sm"
+                  onClick={() => setBatchSelectedProducts(populatedProducts.map(item => String(item.code)))}
+                  disabled={batchCreateSubmitting || !populatedProducts.length}
+                >
+                  เลือกทั้งหมด
+                </Button>
+                <Button
+                  variant="outline-secondary"
+                  size="sm"
+                  onClick={() => setBatchSelectedProducts([])}
+                  disabled={batchCreateSubmitting || !batchSelectedProducts.length}
+                >
+                  แสดงทุกบริการ
+                </Button>
+                <div className="ms-auto text-muted">
+                  {batchSelectedProducts.length > 0
+                    ? `เลือก ${batchSelectedProducts.length.toLocaleString()} รายการ`
+                    : 'ไม่เลือก = ใช้บริการทั้งหมด'}
+                </div>
+              </div>
+              <div className="border rounded-3 p-2" style={{ maxHeight: '240px', overflow: 'auto' }}>
+                {populatedProducts.length === 0 ? (
+                  <div className="text-muted small">ไม่พบรายการบริการที่มีข้อมูล</div>
+                ) : (
+                  populatedProducts.map(product => {
+                    const code = String(product.code);
+                    return (
+                      <Form.Check
+                        key={code}
+                        type="checkbox"
+                        id={`batch-product-${code}`}
+                        label={`${product.name || product.code} (${product.code})`}
+                        checked={batchSelectedProducts.includes(code)}
+                        onChange={() => toggleBatchProduct(code)}
+                        className="py-1"
+                        disabled={batchCreateSubmitting}
+                      />
+                    );
+                  })
+                )}
+              </div>
+              <div className="form-text mt-2">
+                ระบบจะสร้างจากรายการที่เลือก หากไม่เลือกจะใช้ทุกบริการที่มีจำนวนเงินมากกว่า 0
+              </div>
+            </Form.Group>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="secondary" onClick={handleCloseBatchCreateModal} disabled={batchCreateSubmitting}>
+              ยกเลิก
+            </Button>
+            <Button variant="primary" onClick={handleBatchCreateSubmit} disabled={batchCreateSubmitting}>
+              {batchCreateSubmitting && (
+                <Spinner animation="border" size="sm" className="me-2" />
+              )}
+              <i className="bi bi-receipt-cutoff me-1" /> สร้างใบแจ้งหนี้
             </Button>
           </Modal.Footer>
         </Modal>
