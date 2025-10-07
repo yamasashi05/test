@@ -6,18 +6,31 @@ const db = require('../db');
  */
 
 /**
- * Build document prefix based on type and date
- * @param {string} docType - Document type (QT, IV, RE, RI, TAX, CN)
- * @param {Date} date - Date for the prefix
- * @returns {Object} - { prefix, yymm }
+ * Build YYMM string from date
+ * @param {Date} date
+ * @returns {{ yymm: string }}
  */
-function buildDocPrefix(docType, date = new Date()) {
+function buildYYMM(date = new Date()) {
   const yy = String(date.getFullYear()).slice(-2);
   const mm = String(date.getMonth() + 1).padStart(2, '0');
-  return { 
-    prefix: `${docType}${yy}${mm}`, 
-    yymm: `${yy}${mm}` 
-  };
+  return { yymm: `${yy}${mm}` };
+}
+
+/**
+ * Fetch SME company prefix from DB (sme_company.prefix)
+ * Normalizes by stripping spaces/hyphens and uppercasing.
+ * @param {object} connection - MySQL connection
+ * @param {number} companyId - SME company id
+ * @returns {Promise<string>} - Uppercase prefix (no trailing dash)
+ */
+async function getSmeCompanyPrefix(connection, companyId) {
+  const [[row]] = await connection.query(
+    'SELECT prefix FROM sme_company WHERE id = ? LIMIT 1',
+    [companyId]
+  );
+  const raw = (row?.prefix || '').toString().trim();
+  if (!raw) return '';
+  return raw.replace(/[\s-]+/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
 /**
@@ -101,9 +114,11 @@ async function nextCompanyMonthlySeq(connection, docType, companyId, yymm) {
  * @returns {Promise<string>} - Generated quotation number
  */
 async function generateQuotationNoPerCompanyTeam(connection, companyId, teamId) {
-  const { prefix, yymm } = buildDocPrefix('QT');
+  const { yymm } = buildYYMM();
   const seq = await nextCompanyTeamMonthlySeq(connection, 'QT', companyId, teamId, yymm);
-  return `${prefix}${String(seq).padStart(3, '0')}`;
+  const cp = await getSmeCompanyPrefix(connection, companyId);
+  const head = `${cp ? cp + '-' : ''}QT${yymm}`;
+  return `${head}${String(seq).padStart(3, '0')}`;
 }
 
 /**
@@ -114,9 +129,11 @@ async function generateQuotationNoPerCompanyTeam(connection, companyId, teamId) 
  * @returns {Promise<string>} - Generated invoice number
  */
 async function generateInvoiceNoPerCompanyTeam(connection, companyId, teamId) {
-  const { prefix, yymm } = buildDocPrefix('IV');
+  const { yymm } = buildYYMM();
   const seq = await nextCompanyTeamMonthlySeq(connection, 'IV', companyId, teamId, yymm);
-  return `${prefix}${String(seq).padStart(3, '0')}`;
+  const cp = await getSmeCompanyPrefix(connection, companyId);
+  const head = `${cp ? cp + '-' : ''}IV${yymm}`;
+  return `${head}${String(seq).padStart(3, '0')}`;
 }
 
 /**
@@ -127,9 +144,11 @@ async function generateInvoiceNoPerCompanyTeam(connection, companyId, teamId) {
  * @returns {Promise<string>} - Generated receipt number
  */
 async function generateReceiptNoPerCompany(connection, companyId, teamId, receiptType = 'RE') {
-  const { prefix, yymm } = buildDocPrefix(receiptType);
+  const { yymm } = buildYYMM();
   const seq = await nextCompanyTeamMonthlySeq(connection, receiptType, companyId, teamId, yymm);
-  return `${prefix}${String(seq).padStart(3, '0')}`;
+  const cp = await getSmeCompanyPrefix(connection, companyId);
+  const head = `${cp ? cp + '-' : ''}${receiptType}${yymm}`;
+  return `${head}${String(seq).padStart(3, '0')}`;
 }
 
 /**
@@ -140,9 +159,11 @@ async function generateReceiptNoPerCompany(connection, companyId, teamId, receip
  * @returns {Promise<string>} - Generated credit note number
  */
 async function generateCreditNoteNoPerCompanyTeam(connection, companyId, teamId) {
-  const { prefix, yymm } = buildDocPrefix('CN');
+  const { yymm } = buildYYMM();
   const seq = await nextCompanyTeamMonthlySeq(connection, 'CN', companyId, teamId, yymm);
-  return `${prefix}${String(seq).padStart(3, '0')}`;
+  const cp = await getSmeCompanyPrefix(connection, companyId);
+  const head = `${cp ? cp + '-' : ''}CN${yymm}`;
+  return `${head}${String(seq).padStart(3, '0')}`;
 }
 
 /**
@@ -226,7 +247,7 @@ async function generateCreditNoteNo(companyId, teamId) {
 }
 
 module.exports = {
-  buildDocPrefix,
+  buildYYMM,
   nextCompanyTeamMonthlySeq,
   nextCompanyMonthlySeq,
   generateQuotationNoPerCompanyTeam,

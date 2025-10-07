@@ -250,7 +250,7 @@ const salesTasksRoutes = require('./routes/salesTasks');
 const smeCompanyRoutes = require('./routes/sme_company');
 const registrationChecklists = require('./routes/registrationChecklists');
 const schedulerLineflex = require('./routes/schedulerlineflex');
-
+// const customerEmailsRouter = require('./routes/customerEmails');
 // NEW: LINE Group Sender router (prefix /api/linegroup)
 const linegroupRoutes = require('./routes/linegroup');
 
@@ -309,6 +309,7 @@ app.use('/api/ts/user-dashboard', require('./routes/ts_user_dashboard'));
 // SME dashboards & masters
 app.use('/api/dashboardsme', dashboardsme);
 app.use('/api/customers', customersRoutes);
+// app.use('/api/customers', customerEmailsRouter);
 app.use('/api/chart-of-accounts-sub', chartOfAccountsSub);
 app.use('/api/chart-of-accounts', chartOfAccountsRoute);
 
@@ -336,7 +337,6 @@ app.use('/api/tasks', tasksRouter);
 app.use('/api/companies', companiesRoutes);
 app.use('/api/sme_company', smeCompanyDetail);
 app.use('/api/sme_company', smeCompanyRoutes); // NOTE: base ซ้ำกับ sme_company_detail ให้แน่ใจว่า path ย่อยไม่ชนกัน
-
 // Notes / Checklists / Editor
 app.use('/api/notes', notesRoute);
 app.use('/api/excel-editor', excelEditorRoutes);
@@ -351,9 +351,10 @@ app.use('/api/reconcilepayment', matchInvoiceRoute);
 app.use('/api/reconcilepayment', paymentRoute);
 app.use('/api/reconcile', reconcileRoute);
 app.use('/api/payment-receipts', paymentReceiptsRoute);
+app.use('/api', ledgerProcessRoute);
+
 
 // Ledger / Financials / Merge / Compare
-app.use('/api', ledgerProcessRoute);
 app.use('/api/financials', financialRoutes);
 app.use('/api/merge', mergeRoutes);
 app.use('/api/compare', compareRoute);

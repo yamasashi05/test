@@ -1,9 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const authenticateToken = require('../middleware/authenticateToken');
 
+// small helper กัน undefined ให้เป็น null (หลีกเลี่ยง ReferenceError/SQL error)
+const norm = (v) => (v === undefined ? null : v);
+
+// ────────────────────────────────────────────────────────────
 // GET: รายชื่อบริษัททั้งหมด
-router.get('/', async (req, res) => {
+// ────────────────────────────────────────────────────────────
+router.get('/', authenticateToken, async (req, res) => {
   try {
     const [rows] = await db.promise().query(
       'SELECT * FROM sme_company ORDER BY id DESC'
@@ -15,22 +21,42 @@ router.get('/', async (req, res) => {
   }
 });
 
-// POST: เพิ่มบริษัทใหม่
-router.post('/', async (req, res) => {
-  // รับทุก field (ใช้ destructure)
+// ────────────────────────────────────────────────────────────
+/* POST: เพิ่มบริษัทใหม่
+   ต้องส่งอย่างน้อย company_name (field อื่น ๆ ส่งมาก็ได้)
+*/
+// ────────────────────────────────────────────────────────────
+router.post('/', authenticateToken, async (req, res) => {
   const {
-    company_name, tax_id, name_en, address, branch, tel, email,
-    account_name, bank, account_id, qr_code, website
+    company_name,
+    prefix,            // ⬅️ เพิ่มตัวนี้
+    tax_id,
+    name_en,
+    address,
+    branch,
+    tel,
+    email,
+    account_name,
+    bank,
+    account_id,
+    qr_code,
+    website
   } = req.body;
+
+  if (!company_name) {
+    return res.status(400).json({ error: 'company_name is required' });
+  }
+
   try {
     const [result] = await db.promise().query(
       `INSERT INTO sme_company 
-        (company_name, tax_id, name_en, address, branch, tel, email, 
+        (company_name, prefix, tax_id, name_en, address, branch, tel, email, 
          account_name, bank, account_id, qr_code, website)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        company_name, tax_id, name_en, address, branch, tel, email,
-        account_name, bank, account_id, qr_code, website
+        norm(company_name), norm(prefix), norm(tax_id), norm(name_en), norm(address),
+        norm(branch), norm(tel), norm(email), norm(account_name), norm(bank),
+        norm(account_id), norm(qr_code), norm(website)
       ]
     );
     res.status(201).json({ id: result.insertId });
@@ -40,23 +66,46 @@ router.post('/', async (req, res) => {
   }
 });
 
-// PUT: แก้ไขบริษัท (by id)
-router.put('/:id', async (req, res) => {
+// ────────────────────────────────────────────────────────────
+/* PUT: แก้ไขบริษัทตาม id
+   ต้องแน่ใจว่า body มี prefix ด้วยถ้าจะอัปเดตคอลัมน์นี้
+*/
+// ────────────────────────────────────────────────────────────
+router.put('/:id', authenticateToken, async (req, res) => {
+  // console.log('[sme_company PUT] user=', req.user); // ดู id/role
+
   const {
-    company_name, tax_id, name_en, address, branch, tel, email,
-    account_name, bank, account_id, qr_code, website
+    company_name,
+    prefix,            // ⬅️ เพิ่มตัวนี้
+    tax_id,
+    name_en,
+    address,
+    branch,
+    tel,
+    email,
+    account_name,
+    bank,
+    account_id,
+    qr_code,
+    website
   } = req.body;
+
   try {
-    await db.promise().query(
+    const [result] = await db.promise().query(
       `UPDATE sme_company SET 
-        company_name = ?, tax_id = ?, name_en = ?, address = ?, branch = ?, tel = ?, email = ?,
+        company_name = ?, prefix = ?, tax_id = ?, name_en = ?, address = ?, branch = ?, tel = ?, email = ?,
         account_name = ?, bank = ?, account_id = ?, qr_code = ?, website = ?
        WHERE id = ?`,
       [
-        company_name, tax_id, name_en, address, branch, tel, email,
-        account_name, bank, account_id, qr_code, website, req.params.id
+        norm(company_name), norm(prefix), norm(tax_id), norm(name_en), norm(address),
+        norm(branch), norm(tel), norm(email), norm(account_name), norm(bank),
+        norm(account_id), norm(qr_code), norm(website), req.params.id
       ]
     );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Not found' });
+    }
     res.json({ message: 'Updated' });
   } catch (err) {
     console.error('PUT /sme_company error:', err);
@@ -64,24 +113,31 @@ router.put('/:id', async (req, res) => {
   }
 });
 
+// ────────────────────────────────────────────────────────────
 // DELETE: ลบบริษัท
-router.delete('/:id', async (req, res) => {
+// ────────────────────────────────────────────────────────────
+router.delete('/:id', authenticateToken, async (req, res) => {
   try {
-    await db.promise().query('DELETE FROM sme_company WHERE id = ?', [req.params.id]);
+    const [result] = await db.promise().query('DELETE FROM sme_company WHERE id = ?', [req.params.id]);
+    if (result.affectedRows === 0) return res.status(404).json({ error: 'Not found' });
     res.json({ message: 'Deleted' });
   } catch (err) {
     console.error('DELETE /sme_company error:', err);
     res.status(500).json({ error: 'Delete failed' });
   }
 });
-// routes/sme_company.js
+
+// ────────────────────────────────────────────────────────────
+// GET: บริษัทตาม id
+// ────────────────────────────────────────────────────────────
 router.get('/:id', async (req, res) => {
   try {
     const [rows] = await db.promise().query('SELECT * FROM sme_company WHERE id = ?', [req.params.id]);
     if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
     res.json(rows[0]);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('GET /sme_company/:id error:', err);
+    res.status(500).json({ error: 'Database error' });
   }
 });
 

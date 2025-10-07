@@ -52,6 +52,9 @@ services:
     build: ./FrontendCustomer
     ports:
       - "3002:80"
-
+  ttlfrontend:
+    build: ./FrontendThaiTax-Law
+    ports:
+      - "3003:80"
 volumes:
   mysql_data:

@@ -1,5 +1,7 @@
 import React from "react";
 import "./ReceiptPaper.css";
+import "./QuotationPaper.css";
+import "./InvoicePaper.css";
 import logo from "./favicon.jpg";
 import thaiBahtText from "thai-baht-text";
 
@@ -169,16 +171,17 @@ export default function ReceiptPaper({
     const pageNumberStyle = {
       position: "absolute",
       right: 24,
-      bottom: isLast ? 18 : 42,
+      bottom: -10, // safely above page cut line
       fontSize: 12,
       opacity: 0.85,
-      zIndex: 20,
+      zIndex: 9999,
+      pointerEvents: "none",
     };
 
     return (
       <div
         key={pageIndex}
-        className="rdoc-a4-paper"
+        className="idoc-a4-paper"
         style={{
           position: "relative",
           pageBreakAfter: isLast ? "auto" : "always",
@@ -265,48 +268,48 @@ export default function ReceiptPaper({
         </div>
 
         {/* Table */}
-        <table className="rdoc-table">
+        <table className="qdoc-table">
           <thead>
             <tr>
               <th style={{ width: 43}}>
                 เลขที่
                 <br />
-                <span className="rdoc-th-en">NO</span>
+                <span className="qdoc-th-en">NO</span>
               </th>
               <th style={{ width: "30%" }}>
                 รายการ
                 <br />
-                <span className="rdoc-th-en">Description</span>
+                <span className="qdoc-th-en">Description</span>
               </th>
               <th style={{ width: 70 }}>
                 จำนวน
                 <br />
-                <span className="rdoc-th-en">Quantity</span>
+                <span className="qdoc-th-en">Quantity</span>
               </th>
               <th style={{ width: 94 }}>
                 ราคา/หน่วย
                 <br />
-                <span className="rdoc-th-en">Unit Price</span>
+                <span className="qdoc-th-en">Unit Price</span>
               </th>
               <th style={{ width: 60 }}>
                 ส่วนลด
                 <br />
-                <span className="rdoc-th-en">Discount</span>
+                <span className="qdoc-th-en">Discount</span>
               </th>
               <th style={{ width: 60 }}>
                 หัก ณ ที่จ่าย
                 <br />
-                <span className="rdoc-th-en">WHT</span>
+                <span className="qdoc-th-en">WHT</span>
               </th>
               <th style={{ width: 60 }}>
                 VAT
                 <br />
-                <span className="rdoc-th-en">VAT</span>
+                <span className="qdoc-th-en">VAT</span>
               </th>
               <th style={{ width: 110 }}>
                 จำนวนเงิน (THB)
                 <br />
-                <span className="rdoc-th-en">Amount</span>
+                <span className="qdoc-th-en">Amount</span>
               </th>
             </tr>
           </thead>
@@ -464,13 +467,7 @@ export default function ReceiptPaper({
             {/* การชำระเงิน */}
             <div
               className="rdoc-row-remark rdoc-remark"
-              style={{
-                position: "absolute",
-                bottom: 130,
-                left: 45,
-                width: "100%",
-                zIndex: 10,
-              }}
+              style={{ marginTop: 10, minHeight: 60 }}
             >
               <b>การชำระเงิน (Conditions of Payments):</b>
               <div
@@ -535,7 +532,7 @@ export default function ReceiptPaper({
           <div
             style={{
               position: "absolute",
-              bottom: 20,
+              bottom: -25,
               right: 30,
               fontSize: 12,
               opacity: 0.75,

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import InvoicePaper from './InvoicePaper';
 import axios from 'axios';
@@ -22,44 +22,79 @@ export default function InvoicePaperPage() {
         message: '',
     });
     const [attachedFiles, setAttachedFiles] = useState([]); // New state for attached files
+    const [sending, setSending] = useState(false);
 
     useEffect(() => {
-        setLoading(true);
-        setError('');
-        axios
-            .get(`${process.env.REACT_APP_API_URL}/api/quotations/${id}`, {
-                headers: { Authorization: `Bearer ${token}` }
-            })
-            .then((res) => {
-                const q = { ...res.data, items: res.data.items || [] };
-                setQuotation(q);
-                setLoading(false);
+    setLoading(true);
+    setError('');
+    axios
+        .get(`${process.env.REACT_APP_API_URL}/api/quotations/${id}`, {
+            headers: { Authorization: `Bearer ${token}` }
+        })
+        .then((res) => {
+            const q = { ...res.data, items: res.data.items || [] };
+            console.log('Quotation data:', q); // Log quotation data
+            setQuotation(q);
+            setLoading(false);
 
-                setEmailData({
-                    to: q.contact_email || q.customer_email || '',
-                    subject: `Invoice ${q.invoice_ref || q.quotation_no || ''}`.trim(),
-                    message: '',
-                });
+            // Initialize emailData with empty to field
+            const initialEmailData = {
+                to: '',
+                subject: `Invoice ${q.invoice_ref || q.quotation_no || ''}`.trim(),
+                message: '',
+            };
+            setEmailData(initialEmailData);
 
-                if (q.company_id) {
-                    axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${q.company_id}`, {
+            // Fetch customer email if customer_id exists
+            if (q.customer_id) {
+                console.log('Fetching customer with ID:', q.customer_id); // Log customer_id
+                axios
+                    .get(`${process.env.REACT_APP_API_URL}/api/customers/id/${q.customer_id}`, {
                         headers: { Authorization: `Bearer ${token}` }
                     })
-                        .then(res2 => setCompany(res2.data))
-                        .catch(() => setCompany(null));
-                }
-            })
-            .catch((err) => {
-                if (err.response && err.response.status === 404) {
-                    setError('ไม่พบข้อมูลใบเสนอราคา');
-                } else if (err.response && err.response.status === 401) {
-                    setError('ไม่ได้รับอนุญาต กรุณา login ใหม่');
-                } else {
-                    setError('เกิดข้อผิดพลาดในการโหลดข้อมูล');
-                }
-                setLoading(false);
-            });
-    }, [id, token]);
+                    .then((customerRes) => {
+                        console.log('Customer API response:', customerRes.data); // Log API response
+                        const customerEmail = customerRes.data.email || '';
+                        setEmailData((prev) => {
+                            const updated = { ...prev, to: customerEmail };
+                            console.log('Updated emailData:', updated); // Log updated emailData
+                            return updated;
+                        });
+                    })
+                    .catch((err) => {
+                        console.error('Customer fetch error:', err.response?.data || err.message);
+                        // Keep to field empty for manual input
+                    });
+            } else {
+                console.log('No customer_id found in quotation');
+            }
+
+            // Fetch company data if company_id exists
+            if (q.company_id) {
+                axios
+                    .get(`${process.env.REACT_APP_API_URL}/api/sme_company/${q.company_id}`, {
+                        headers: { Authorization: `Bearer ${token}` }
+                    })
+                    .then((res2) => setCompany(res2.data))
+                    .catch((err) => {
+                        console.error('Company fetch error:', err);
+                        setCompany(null);
+                    });
+            }
+        })
+        .catch((err) => {
+            console.error('Quotation fetch error:', err.response?.data || err.message);
+            if (err.response && err.response.status === 404) {
+                setError('ไม่พบข้อมูลใบเสนอราคา');
+            } else if (err.response && err.response.status === 401) {
+                setError('ไม่ได้รับอนุญาต กรุณา login ใหม่');
+            } else {
+                setError('เกิดข้อผิดพลาดในการโหลดข้อมูล');
+            }
+            setLoading(false);
+        });
+}, [id, token]);
+
 
     const handlePrint = () => {
         window.print();
@@ -67,21 +102,54 @@ export default function InvoicePaperPage() {
 
     const handleDownloadPDF = () => {
         if (!printRef.current) return;
+        const node = printRef.current;
+
         html2pdf()
-            .from(printRef.current)
+            .from(node)
             .set({
                 margin: [0, 0, 0, 0],
-                filename: `${quotation?.quotation_no || 'quotation'}.pdf`,
+                filename: `${quotation?.invoice_ref || 'quotation'}.pdf`,
                 html2canvas: { scale: 2 },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                pagebreak: { mode: ['css', 'legacy'] }
             })
             .save();
     };
 
-    const handleShowEmailModal = () => {
+    const handleShowEmailModal = async () => {
         if (!quotation?.invoice_ref) {
             alert('ไม่สามารถส่งอีเมลได้ เนื่องจากใบแจ้งหนี้ยังไม่ถูกสร้าง');
             return;
+        }
+        try {
+            const response = await axios.post(
+                `${process.env.REACT_APP_API_URL}/api/invoices/${id}/email-preview`,
+                {
+                    quotation: {
+                        invoice_ref: quotation.invoice_ref,
+                        quotation_no: quotation.quotation_no,
+                        customer_name: quotation.customer_name || quotation.contact_name || '',
+                        total: quotation.total,
+                        due_date: quotation.due_date,
+                    },
+                    company: company || {},
+                },
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+            console.log('Email preview response:', response.data);
+            // Optional: Strip HTML tags for plain text (uncomment if needed)
+            // const plainText = response.data.body.replace(/<[^>]+>/g, '').replace(/\n/g, ' ').trim();
+            setEmailData((prev) => ({
+                ...prev,
+                message: response.data.body || '', // Use body instead of message
+            }));
+        } catch (err) {
+            console.error('Email preview error:', {
+                status: err.response?.status,
+                data: err.response?.data,
+                message: err.message,
+            });
+            setEmailData((prev) => ({ ...prev, message: '' }));
         }
         setShowEmailModal(true);
     };
@@ -92,69 +160,138 @@ export default function InvoicePaperPage() {
     };
 
     const handleSendEmail = async () => {
-        const { to, subject, message } = emailData;
-        if (!to) {
-            alert('กรุณากรอกอีเมลผู้รับ');
-            return;
-        }
+  const { to, subject, message } = emailData;
 
-        const amount = Number(quotation?.total || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
-        const bodyLines = [
-            `สวัสดี ${quotation?.contact_name || quotation?.customer_name || ''}`,
-            '',
-            'แนบใบแจ้งหนี้ของคุณไว้ให้เรียบร้อยแล้ว.',
-            `เลขที่: ${quotation?.invoice_ref || quotation?.quotation_no || '-'}`,
-            `ยอดเงิน: ${amount}`,
-            `กำหนดชำระ: ${quotation?.due_date || ''}`,
-            '',
-            message || '', // Include user-entered message if any
-            'ดู/ดาวน์โหลดเอกสารได้ที่ลิงก์นี้:',
-            window.location.href,
-            '',
-            `${company?.company_name || ''}`,
-        ];
-        const body = bodyLines.join('\n');
-        const formData = new FormData();
-        formData.append('to', to);
-        formData.append('subject', subject);
-        formData.append('body', body);
-        attachedFiles.forEach((file, index) => {
-            formData.append(`attachments[${index}]`, file);
+  if (!to) {
+    alert('Please enter recipient email');
+    return;
+  }
+
+  setSending(true);
+
+  const formData = new FormData();
+  formData.append('to', to);
+  formData.append('subject', subject);
+  formData.append('body', message); // 👈 send Gemini preview (or edited) body directly
+
+  // Generate PDF attachment from invoice
+  if (printRef.current) {
+    try {
+      const pdfBlob = await html2pdf()
+        .from(printRef.current)
+        .set({
+          margin: [0, 0, 0, 0],
+          filename: `${subject || 'invoice'}.pdf`,
+          html2canvas: { scale: 2 },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        })
+        .output('blob');
+
+      const pdfFile = new File(
+        [pdfBlob],
+        `${subject || 'invoice'}.pdf`,
+        { type: 'application/pdf' }
+      );
+      formData.append('attachments', pdfFile);
+    } catch (err) {
+      console.error('PDF generation error:', err);
+      alert('เกิดข้อผิดพลาดในการสร้าง PDF');
+      setSending(false);
+      return;
+    }
+  }
+
+  // Add any manually attached files
+  attachedFiles.forEach((file) => {
+    formData.append('attachments', file);
+  });
+
+  try {
+    await axios.post(
+      `${process.env.REACT_APP_API_URL}/api/invoices/${id}/send-email`,
+      formData,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+    alert('Email sent successfully');
+    setShowEmailModal(false);
+  } catch (err) {
+    console.error('Email error:', err.response?.data || err.message);
+    alert(
+      err.response?.status === 404
+        ? 'ไม่พบใบแจ้งหนี้หรือบริการส่งอีเมลไม่พร้อมใช้งาน'
+        : err.response?.status === 401
+        ? 'ไม่ได้รับอนุญาต กรุณา login ใหม่'
+        : `เกิดข้อผิดพลาดในการส่งอีเมล: ${err.response?.data?.message || err.message}`
+    );
+  } finally {
+    setSending(false);
+  }
+};
+
+const [showToolbar, setShowToolbar] = useState(false);
+const messageRef = useRef(null);
+
+const applyCommand = (command, value = null) => {
+    if (!messageRef.current) return;
+
+    messageRef.current.focus();
+    const selection = window.getSelection();
+
+    // Ensure a valid selection or create one
+    if (!selection.rangeCount || selection.toString().length === 0) {
+        const range = document.createRange();
+        const textNode = document.createTextNode('\u00A0');
+        messageRef.current.appendChild(textNode);
+        range.selectNodeContents(textNode);
+        selection.removeAllRanges();
+        selection.addRange(range);
+    }
+
+    try {
+        document.execCommand(command, false, value);
+
+        // Normalize bold tags
+        messageRef.current.querySelectorAll('b, strong').forEach((el) => {
+            el.style.fontSize = 'inherit';
         });
+    } catch (err) {
+        console.error(`Error applying command ${command}:`, err);
+    }
 
-        try {
-            await axios.post(
-                `${process.env.REACT_APP_API_URL}/api/invoices/${id}/send-email`,
-                formData,
-                { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' } }
-            );
-            alert('ส่งอีเมลสำเร็จ');
-            setShowEmailModal(false);
-        } catch (err) {
-            console.error('Email error:', err.response?.data || err.message);
-            alert(
-                err.response?.status === 404
-                    ? 'ไม่พบใบแจ้งหนี้หรือบริการส่งอีเมลไม่พร้อมใช้งาน'
-                    : err.response?.status === 401
-                    ? 'ไม่ได้รับอนุญาต กรุณา login ใหม่'
-                    : `เกิดข้อผิดพลาดในการส่งอีเมล: ${err.response?.data?.message || err.message}`
-            );
-        }
-    };
+    // Update emailData
+    const sanitizedContent = messageRef.current.innerHTML.replace(
+        /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
+        ''
+    );
+    setEmailData((prev) => ({
+        ...prev,
+        message: sanitizedContent,
+    }));
+};
 
-    const handleInputChange = (e) => {
-        const { name, value } = e.target;
-        setEmailData(prev => ({ ...prev, [name]: value }));
-    };
+const handleInputChange = (e) => {
+  const { name } = e.target;
+  if (name === 'message') {
+    const value = messageRef.current.innerHTML.replace(
+      /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
+      ''
+    );
+    setEmailData((prev) => ({ ...prev, message: value }));
+  }
+};
 
-    const handleFileChange = (e) => {
-        setAttachedFiles([...e.target.files]);
-    };
-
+const handleFileChange = (e) => {
+  setAttachedFiles([...e.target.files]);
+};
     if (loading) {
         return (
             <div className="p-5 text-center">
-                <Spinner animation="border" /> <span className="ms-2">กำลังโหลดใบเสนอราคา...</span>
+                <Spinner animation="border" /> <span className="ms-2">Loading...</span>
             </div>
         );
     }
@@ -210,77 +347,190 @@ export default function InvoicePaperPage() {
 
             {/* Email Modal */}
             <Modal show={showEmailModal} onHide={handleCloseEmailModal}>
-                <Modal.Header closeButton>
-                    <Modal.Title>Send</Modal.Title>
-                </Modal.Header>
-                <Modal.Body>
-                    <div>
-                        <label>To:</label>
-                        <input
-                            type="email"
-                            name="to"
-                            value={emailData.to}
-                            onChange={handleInputChange}
-                            className="form-control mb-2"
-                            placeholder="Set email"
-                        />
-                    </div>
-                    <div>
-                        <label>Subject:</label>
-                        <input
-                            type="text"
-                            name="subject"
-                            value={emailData.subject}
-                            onChange={handleInputChange}
-                            className="form-control mb-2"
-                            placeholder="Set subject"
-                        />
-                    </div>
-                    <div>
-                        <label>Attached files:</label>
-                        <div className="mb-2">
-                            {quotation?.quotation_no && (
-                                <span>{`IN-${quotation.quotation_no}_both.pdf (0.02 MB)`}</span>
-                            )}
-                        </div>
-                        <div>
-                            <span>Attach more files</span>
-                            <input
-                                type="file"
-                                multiple
-                                onChange={handleFileChange}
-                                className="form-control mb-2"
-                            />
-                        </div>
-                        {attachedFiles.length > 0 && (
-                            <ul>
-                                {Array.from(attachedFiles).map((file, index) => (
-                                    <li key={index}>{file.name}</li>
-                                ))}
-                            </ul>
-                        )}
-                    </div>
-                    <div>
-                        <label>Add message that want to send...</label>
-                        <textarea
-                            name="message"
-                            value={emailData.message}
-                            onChange={handleInputChange}
-                            className="form-control mb-2"
-                            rows="3"
-                            placeholder="Add message here..."
-                        ></textarea>
-                    </div>
-                </Modal.Body>
-                <Modal.Footer style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <Button variant="secondary" onClick={handleCloseEmailModal}>
-                        Cancel
-                    </Button>
-                    <Button variant="primary" onClick={handleSendEmail}>
-                        Send
-                    </Button>
-                </Modal.Footer>
+            <Modal.Header closeButton>
+                <Modal.Title>Send</Modal.Title>
+            </Modal.Header>
+            <Modal.Body>
+                {sending && (
+                <Alert variant="info" className="mb-3">
+                    <Spinner animation="border" size="sm" /> Sending email...
+                </Alert>
+                )}
+                <div>
+                <label>To:</label>
+                <input
+                    type="email"
+                    name="to"
+                    value={emailData.to}
+                    onChange={(e) =>
+                    setEmailData((prev) => ({ ...prev, to: e.target.value }))
+                    }
+                    className="form-control mb-2"
+                    placeholder="Set an email"
+                />
+                </div>
+                <div>
+                <label>Subject:</label>
+                <input
+                    type="text"
+                    name="subject"
+                    value={emailData.subject}
+                    onChange={(e) =>
+                    setEmailData((prev) => ({ ...prev, subject: e.target.value }))
+                    }
+                    className="form-control mb-2"
+                    placeholder="Set subject"
+                />
+                </div>
+                <div>
+                <label>Attached files:</label>
+                <div className="mb-2">
+                    {quotation?.quotation_no && (
+                    <span style={{ color: '#007bff' }}>{`${emailData.subject}.pdf`}</span>
+                    )}
+                </div>
+                <div>
+                    <span>Attach more files</span>
+                    <input
+                    type="file"
+                    multiple
+                    onChange={handleFileChange}
+                    className="form-control mb-2"
+                    />
+                </div>
+                {attachedFiles.length > 0 && (
+                    <ul>
+                    {Array.from(attachedFiles).map((file, index) => (
+                        <li key={index}>{file.name}</li>
+                    ))}
+                    </ul>
+                )}
+                </div>
+                <div>
+            <label>Add message that want to send...</label>
+            <div
+                contentEditable
+                name="message"
+                onInput={handleInputChange}
+                className="form-control mb-2"
+                style={{
+                minHeight: '100px',
+                border: '1px solid #ced4da',
+                padding: '8px',
+                fontSize: '16px',
+                fontFamily: 'Arial, sans-serif',
+                lineHeight: '1.5',
+                outline: 'none',
+                boxSizing: 'border-box',
+                }}
+                placeholder="Add message here..."
+                ref={messageRef}
+                dangerouslySetInnerHTML={{ __html: emailData.message || '' }}
+            ></div>
+            <div className="mb-2">
+                <button
+                onClick={() => {
+                    setShowToolbar(!showToolbar);
+                    if (messageRef.current) messageRef.current.focus();
+                }}
+                style={{
+                    fontSize: '16px',
+                    textDecoration: 'underline',
+                    padding: '2px 8px',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                }}
+                >
+                A
+                </button>
+                {showToolbar && (
+                <div
+                    className="editor-toolbar"
+                    style={{
+                    display: 'flex',
+                    gap: '5px',
+                    padding: '5px',
+                    background: '#f8f9fa',
+                    border: '1px solid #ced4da',
+                    borderRadius: '4px',
+                    marginTop: '5px',
+                    }}
+                >
+                    <button
+                    onClick={() => applyCommand('bold')}
+                    style={{
+                        fontWeight: 'bold',
+                        padding: '5px 10px',
+                        background: '#fff',
+                        border: '1px solid #ced4da',
+                        borderRadius: '4px',
+                    }}
+                    >
+                    B
+                    </button>
+                    <button
+                    onClick={() => applyCommand('italic')}
+                    style={{
+                        fontStyle: 'italic',
+                        padding: '5px 10px',
+                        background: '#fff',
+                        border: '1px solid #ced4da',
+                        borderRadius: '4px',
+                    }}
+                    >
+                    I
+                    </button>
+                    <button
+                    onClick={() => applyCommand('underline')}
+                    style={{
+                        textDecoration: 'underline',
+                        padding: '5px 10px',
+                        background: '#fff',
+                        border: '1px solid #ced4da',
+                        borderRadius: '4px',
+                    }}
+                    >
+                    U
+                    </button>
+                    <button
+                    onClick={() => applyCommand('insertUnorderedList')}
+                    style={{
+                        padding: '5px 10px',
+                        background: '#fff',
+                        border: '1px solid #ced4da',
+                        borderRadius: '4px',
+                    }}
+                    >
+                    •
+                    </button>
+                    <select
+                    onChange={(e) => applyCommand('fontSize', e.target.value)}
+                    style={{ padding: '5px', borderRadius: '4px' }}
+                    defaultValue="3"
+                    >
+                    <option value="1">10px</option>
+                    <option value="2">12px</option>
+                    <option value="3">16px</option>
+                    <option value="4">18px</option>
+                    <option value="5">24px</option>
+                    <option value="6">32px</option>
+                    <option value="7">36px</option>
+                    </select>
+                </div>
+                )}
+            </div>
+            </div>
+            </Modal.Body>
+            <Modal.Footer style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <Button variant="secondary" onClick={handleCloseEmailModal}>
+                Cancel
+                </Button>
+                <Button variant="primary" onClick={handleSendEmail}>
+                Send
+                </Button>
+            </Modal.Footer>
             </Modal>
         </>
-    );
+        );
 }

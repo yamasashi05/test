@@ -2,6 +2,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 
+
+
 // ===== Utils =====
 const fmtBaht = (n = 0) =>
   (Number(n) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' บาท';
@@ -45,7 +47,7 @@ function buildCustomerMap(unpaidRaw, overdueRaw, month = 0) {
     if (month && getMonthFromDate(r.invoice_date) !== month) continue;
     const node = ensure(r.customer_name);
     const total = Number(r.total || 0);
-    const paid  = Number(r.paid_amount || 0);
+    const paid = Number(r.paid_amount || 0);
     const remain = Math.max(total - paid, 0);
     node.overdueCount += 1;
     node.overdueAmount += remain;
@@ -57,7 +59,7 @@ function buildCustomerMap(unpaidRaw, overdueRaw, month = 0) {
     if (overdueIds.has(r.id)) continue; // กันซ้ำ
     const node = ensure(r.customer_name);
     const total = Number(r.total || 0);
-    const paid  = Number(r.paid_amount || 0);
+    const paid = Number(r.paid_amount || 0);
     const remain = Math.max(total - paid, 0);
     node.pendingCount += 1;
     node.pendingAmount += remain;
@@ -264,7 +266,7 @@ export default function DebtorsTracked({
             localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: top4 }));
             setSelectionVersion((v) => v + 1);
           }
-        } catch {}
+        } catch { }
       } catch {
         if (!ignore) {
           setUnpaidRaw([]);
@@ -314,7 +316,7 @@ export default function DebtorsTracked({
           overdueAmount: Number(it.overdueAmount) || 0,
         }));
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: compact }));
-    } catch {}
+    } catch { }
   };
 
   // ---------- derived lists ----------
@@ -363,10 +365,10 @@ export default function DebtorsTracked({
       if (key === 'name') return a.name.localeCompare(b.name, 'th-TH') * dir;
       const av =
         key === 'total' ? (a.pendingAmount + a.overdueAmount)
-        : Number(a[key] || 0);
+          : Number(a[key] || 0);
       const bv =
         key === 'total' ? (b.pendingAmount + b.overdueAmount)
-        : Number(b[key] || 0);
+          : Number(b[key] || 0);
       return (av === bv ? a.name.localeCompare(b.name, 'th-TH') : (av - bv)) * dir;
     });
     return arr;
@@ -385,28 +387,50 @@ export default function DebtorsTracked({
   };
 
   // ---------- export CSV ----------
-  const exportCSV = () => {
-    const rows = mode === 'all' ? sortedAll : selectedList;
-    const header = ['ชื่อลูกค้า', 'ยอดรอรับชำระ', 'จำนวนรอรับ', 'ยอดพ้นกำหนด', 'จำนวนพ้นกำหนด', 'รวมค้าง'];
-    const lines = [header.join(',')];
-    for (const r of rows) {
-      const total = Number(r.pendingAmount || 0) + Number(r.overdueAmount || 0);
-      lines.push([
-        `"${(r.name || '').replace(/"/g, '""')}"`,
-        Number(r.pendingAmount || 0),
-        Number(r.pendingCount || 0),
-        Number(r.overdueAmount || 0),
-        Number(r.overdueCount || 0),
-        total,
-      ].join(','));
+  const exportCSV = async () => {
+    try {
+      // 1) เตรียมรายการ id (กรณีโหมด selected)
+      const ids = (mode === 'all') ? [] : selectedList.map(r => r.id).filter(Boolean);
+
+      // 2) เตรียมช่วงวันที่จาก year/month (ถ้า month=0 แปลว่าทั้งปี → ไม่ส่ง from/to)
+      const pad2 = (n) => String(n).padStart(2, '0');
+      const daysInMonth = (y, m) => new Date(y, m, 0).getDate();
+
+      const hasMonth = !!month; // month: 1..12 หรือ 0
+      const from = hasMonth ? `${year}-${pad2(month)}-01` : undefined;
+      const to = hasMonth ? `${year}-${pad2(month)}-${pad2(daysInMonth(year, month))}` : undefined;
+
+      // 3) ยิง API ดาวน์โหลด .xlsx
+      const API_BASE = process.env.REACT_APP_API_URL || '';
+      const token = localStorage.getItem('token');
+
+      const params = new URLSearchParams();
+      params.set('company_id', companyId);
+      if (from) params.set('from', from);
+      if (to) params.set('to', to);
+      if (ids.length > 0) params.set('ids', JSON.stringify(ids)); // หรือ CSV ก็ได้ตามที่ BE รองรับ
+
+      const url = `${API_BASE}/api/quotations/export-excel?${params.toString()}`;
+      const res = await axios.get(url, {
+        responseType: 'blob',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+
+      // 4) สร้างไฟล์ดาวน์โหลด
+      const blob = new Blob([res.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const a = document.createElement('a');
+      const href = URL.createObjectURL(blob);
+      a.href = href;
+      a.download = `quotations_${companyId}_${year}${hasMonth ? '_' + pad2(month) : ''}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(href);
+    } catch (err) {
+      console.error('exportExcel error', err);
+      // ถ้าต้องการ fallback เป็น CSV เดิม ให้ใส่โค้ดเดิมตรงนี้ได้
+      alert('ดาวน์โหลดไฟล์ไม่สำเร็จ');
     }
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `debtors_${year}${month ? '_' + String(month).padStart(2, '0') : ''}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   return (
@@ -478,8 +502,9 @@ export default function DebtorsTracked({
             </>
           )}
           <button type="button" className="btn btn-sm btn-outline-success" onClick={exportCSV} disabled={loading}>
-            Export CSV
+            Export Excel
           </button>
+
         </div>
       </div>
 
@@ -593,7 +618,7 @@ export default function DebtorsTracked({
               overdueAmount: Number(it.overdueAmount) || 0,
             }));
             localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: compact }));
-          } catch {}
+          } catch { }
           onChange?.(picked);
           setSelectionVersion((v) => v + 1);
           setShowPicker(false);
