@@ -810,6 +810,16 @@ export default function ServiceContract() {
     token
   ]);
 
+  const defaultInvoiceDate = useMemo(
+    () => lastDayOfMonth(period.year, period.month),
+    [lastDayOfMonth, period.month, period.year]
+  );
+
+  const defaultDueDate = useMemo(
+    () => addDays(defaultInvoiceDate, 0),
+    [addDays, defaultInvoiceDate]
+  );
+
   const handleOpenBatchCreateModal = useCallback(() => {
     setBatchSelectedCompanyIds(filteredCompanies.map(company => String(company.id)));
     setBatchSelectedProducts([]);
@@ -1158,16 +1168,6 @@ export default function ServiceContract() {
       .filter(field => exportFieldSelection[field.key])
       .map(field => field.key),
     [exportFieldSelection]
-  );
-
-  const defaultInvoiceDate = useMemo(
-    () => lastDayOfMonth(period.year, period.month),
-    [lastDayOfMonth, period.month, period.year]
-  );
-
-  const defaultDueDate = useMemo(
-    () => addDays(defaultInvoiceDate, 0),
-    [addDays, defaultInvoiceDate]
   );
 
   const filteredCompanies = useMemo(() => {
