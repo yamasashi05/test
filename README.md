@@ -773,8 +773,8 @@ flowchart LR
   %% Authentication
   subgraph G1[Authentication]
     R1[Register]:::k
-    R2[Sign Up]:::k
-    R3[Sign In]:::k
+    R2[Sign up]:::k
+    R3[Sign in]:::k
   end
   A --> G1
 
@@ -809,35 +809,27 @@ flowchart LR
 
   %% Accounting
   subgraph G5[Accounting]
-  direction LR
+    AC1[Registration Work]:::a
+    AC2[Monthly Dashboard]:::a
+    AC3[Finance Year]:::a
+    AC4[Tax Invoice Export]:::a
+  end
+  A --> G5
 
-  %% Registration branch
-  ACC_REG[Enter Registration] --> ACC_CO[Choose a Company]
-  ACC_CO --> ACC_DBD[Create DBD]:::a
-  ACC_CO --> ACC_RD[Create RD]:::a
-  ACC_CO --> ACC_SSO[Create SSO]:::a
-  ACC_CO --> ACC_VISA[Create Visa + Work]:::a
-  ACC_CO --> ACC_PERMIT[Create Permit]:::a
-
-  %% Monthly Dashboard branch
-  ACC_MD[Enter Monthly Dashboard] --> ACC_TOT[Check total Tax of all Companies]
-  ACC_TOT --> ACC_LIST[Check Monthly Tax list]
-  ACC_LIST --> ACC_EMP[Record Employment contract]:::a
-  ACC_LIST --> ACC_INV[Create an Invoice]:::a
-  ACC_LIST --> ACC_Pay[Receive Payment]:::a
-
-  %% Finance Year branch
-  ACC_FY[Enter Finance Year] --> ACC_FD[Check Financial Dashboard]
-  ACC_FD --> ACC_ADD[Add information]:::a
-end
-
+  %% OCR
+  subgraph G6[OCR]
+    O1[Withholding Tax OCR]:::o
+    O2[Credit Statement OCR]:::o
+    O3[Bank Statement OCR]:::o
+    O4[Export Excel / JSON]:::o
+  end
   A --> G6
 
   %% Reconcile
   subgraph G7[Reconcile]
     RQ1[Debt Repayment Report]:::r
     RQ2[Payment Process Report]:::r
-    RQ3[Match Invoice and Bank]:::r
+    RQ3[Match Invoice / Bank]:::r
   end
   A --> G7
 
@@ -846,7 +838,7 @@ end
     L1[Send Message]:::l
     L2[Reminders]:::l
     L3[Holiday Notification]:::l
-    L4[Announcement and Groups]:::l
+    L4[Announcement & Groups]:::l
   end
   A --> G8
 
@@ -856,13 +848,13 @@ end
     S2[Company Management]:::k
     S3[Chart of Accounts]:::k
     S4[Chart of Account Sub]:::k
-    S5[Customer and Logs]:::k
+    S5[Customer & Logs]:::k
     S6[User Profile]:::k
-    S7[Language and Mode]:::k
+    S7[Language & Mode]:::k
   end
   A --> G9
 
-  %% Style Classes
+  %% Styles
   classDef default fill:#ffffff,stroke:#222222,color:#111111,stroke-width:1.6px;
   classDef k fill:#eef7ff,stroke:#1d68d2,color:#111111,stroke-width:1.4px;
   classDef f fill:#fff4e5,stroke:#cc8a00,color:#111111,stroke-width:1.4px;
