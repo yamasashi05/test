@@ -787,7 +787,7 @@ flowchart LR
   A --> G2
 
   %% --- Timesheet Admin & Assignment ---
-  subgraph G3[Timesheet Admin & Assignment]
+  subgraph G3[Timesheet Admin & Dashboard]
     T1[Assignment]:::k
     T2[Companies]:::k
     T3[Categories]:::k
@@ -850,13 +850,9 @@ flowchart LR
     S4[Chart of Account Sub]:::k
     S5[Customer & Logs]:::k
     S6[User Profile]:::k
-    S7[Language Mode]:::k
+    S7[Language & Mode]:::k
   end
   A --> G9
-
-  %% --- End ---
-  E((End)):::danger
-  A --> E
 
   %% --- Class Definitions ---
   classDef default fill:#ffffff,stroke:#222222,color:#111111,stroke-width:1.6px;
@@ -866,7 +862,6 @@ flowchart LR
   classDef o fill:#fde9f2,stroke:#b32268,color:#111111,stroke-width:1.4px;
   classDef r fill:#eaf9f5,stroke:#198f8a,color:#111111,stroke-width:1.4px;
   classDef l fill:#f6f6ff,stroke:#3f51d6,color:#111111,stroke-width:1.4px;
-  classDef danger fill:#ffe9e9,stroke:#cc3d3d,color:#111111,stroke-width:1.6px;
 
   ```
 </details>
