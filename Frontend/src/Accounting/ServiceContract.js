@@ -17,7 +17,8 @@ import {
   OverlayTrigger,
   Tooltip,
   Badge,
-  Table
+  Table,
+  ListGroup
 } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
@@ -178,6 +179,8 @@ export default function ServiceContract() {
   const [contractSourceUrl, setContractSourceUrl] = useState('');
   const [contractSearch, setContractSearch] = useState('');
   const [showContractPicker, setShowContractPicker] = useState(false);
+  const [showQuickContractModal, setShowQuickContractModal] = useState(false);
+  const [quickContractSearch, setQuickContractSearch] = useState('');
 
   const [contractHeaders, setContractHeaders] = useState({});
   const [smeOptions, setSmeOptions] = useState([]);
@@ -859,6 +862,24 @@ export default function ServiceContract() {
       return items.length > 0 || !!contractSummary[company.id];
     });
   }, [companies, searchTerm, activeProductFilter, contractDetails, contractSummary]);
+
+  const quickContractCompanies = useMemo(() => {
+    const term = quickContractSearch.trim().toLowerCase();
+    const list = [...companies].sort((a, b) => {
+      const nameA = companyName(a).toLowerCase();
+      const nameB = companyName(b).toLowerCase();
+      if (nameA === nameB) {
+        return companyTaxId(a).localeCompare(companyTaxId(b));
+      }
+      return nameA.localeCompare(nameB);
+    });
+    if (!term) return list;
+    return list.filter(company => {
+      const name = companyName(company).toLowerCase();
+      const taxId = companyTaxId(company).toLowerCase();
+      return name.includes(term) || taxId.includes(term);
+    });
+  }, [companies, quickContractSearch]);
 
   const handleOpenBatchCreateModal = useCallback(() => {
     setBatchSelectedCompanyIds([]);
@@ -1954,6 +1975,12 @@ export default function ServiceContract() {
     navigate(`/service-contract?company=${company.id}`);
     openContractModal(company);
   }, [navigate, openContractModal]);
+
+  const handleQuickContractSelect = useCallback((company) => {
+    if (!company) return;
+    setShowQuickContractModal(false);
+    handleManageContracts(company);
+  }, [handleManageContracts]);
   const applyRecommendedProductCodes = useCallback((codes = []) => {
     const sanitized = Array.isArray(codes)
       ? Array.from(new Set(codes.map(code => String(code || '').trim()).filter(Boolean)))
@@ -2699,7 +2726,7 @@ export default function ServiceContract() {
                 )}
               </div>
               <Row className="g-3 align-items-end">
-                <Col md={6}>
+                <Col lg={5} md={12}>
                   <Form.Group>
                     <Form.Label className="fw-semibold">บริษัท SME</Form.Label>
                     <CreatableSelect
@@ -2734,7 +2761,7 @@ export default function ServiceContract() {
                     />
                   </Form.Group>
                 </Col>
-                <Col md={3}>
+                <Col lg={3} md={6}>
                   <Button
                     variant="primary"
                     size="sm"
@@ -2756,15 +2783,25 @@ export default function ServiceContract() {
                     )}
                   </Button>
                 </Col>
-                <Col md={3}>
-                  <Button
-                    variant="outline-secondary"
-                    size="sm"
-                    className="w-100 d-flex align-items-center justify-content-center gap-2"
-                    onClick={() => setShowContractPicker(true)}
-                  >
-                    <i className="bi bi-plus-square" /> เพิ่มรายการสัญญา
-                  </Button>
+                <Col lg={4} md={6}>
+                  <div className="d-flex flex-column flex-lg-row gap-2">
+                    <Button
+                      variant="outline-secondary"
+                      size="sm"
+                      className="w-100 d-flex align-items-center justify-content-center gap-2"
+                      onClick={() => setShowContractPicker(true)}
+                    >
+                      <i className="bi bi-plus-square" /> เพิ่มรายการสัญญา
+                    </Button>
+                    <Button
+                      variant="outline-primary"
+                      size="sm"
+                      className="w-100 d-flex align-items-center justify-content-center gap-2"
+                      onClick={() => setShowQuickContractModal(true)}
+                    >
+                      <i className="bi bi-file-earmark-plus" /> สร้างสัญญาใหม่
+                    </Button>
+                  </div>
                 </Col>
               </Row>
             </div>
@@ -2838,6 +2875,87 @@ export default function ServiceContract() {
                 </Spinner>
               )}
               <i className="bi bi-save me-1" /> บันทึก
+            </Button>
+          </Modal.Footer>
+        </Modal>
+        <Modal show={showQuickContractModal} onHide={() => setShowQuickContractModal(false)} size="lg" centered>
+          <Modal.Header closeButton>
+            <Modal.Title>สร้างสัญญาใหม่</Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            <div className="mb-3">
+              <div className="fw-semibold">เลือกบริษัทที่ต้องการสร้างสัญญา</div>
+              <div className="text-muted small">ค้นหาด้วยชื่อบริษัทหรือเลขประจำตัวผู้เสียภาษี</div>
+            </div>
+            <Form.Control
+              type="text"
+              placeholder="พิมพ์ชื่อบริษัทหรือเลขผู้เสียภาษี..."
+              value={quickContractSearch}
+              onChange={(event) => setQuickContractSearch(event.target.value)}
+              className="mb-3"
+            />
+            <div className="small text-muted mb-3">
+              พบ {quickContractCompanies.length.toLocaleString()} บริษัทที่พร้อมสำหรับการตั้งค่าสัญญา
+            </div>
+            <div style={{ maxHeight: '50vh', overflowY: 'auto' }}>
+              {quickContractCompanies.length === 0 ? (
+                <Alert variant="secondary" className="py-3 text-center">
+                  ไม่พบบริษัทตามเงื่อนไขการค้นหา
+                </Alert>
+              ) : (
+                <ListGroup variant="flush">
+                  {quickContractCompanies.map(company => {
+                    const header = contractHeaders[company.id] || {};
+                    const detail = contractDetails[company.id];
+                    const items = Array.isArray(detail?.items) ? detail.items : [];
+                    const total = items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+                    const hasContract = !!contractSummary[company.id];
+                    const hasSmeLink = header?.sme_company_id != null && header.sme_company_id !== '';
+                    const hasInvoice = !!header?.invoice_ref;
+                    return (
+                      <ListGroup.Item key={company.id} className="py-3">
+                        <div className="d-flex flex-column flex-lg-row gap-3 align-items-lg-center">
+                          <div className="flex-grow-1">
+                            <div className="fw-semibold">{companyName(company) || '-'}</div>
+                            <div className="text-muted small">เลขผู้เสียภาษี: {companyTaxId(company) || '-'}</div>
+                            <div className="d-flex flex-wrap gap-2 mt-2">
+                              <Badge bg={hasContract ? 'success' : 'secondary'} className="fw-normal">
+                                {hasContract ? 'มีสัญญาเดิม' : 'ยังไม่มีสัญญา'}
+                              </Badge>
+                              <Badge bg={total > 0 ? 'info' : 'secondary'} className="fw-normal text-dark">
+                                {total > 0 ? `มูลค่าสัญญา ${total.toLocaleString()} บาท` : 'ยังไม่ระบุยอด'}
+                              </Badge>
+                              <Badge bg={hasSmeLink ? 'primary' : 'secondary'} className="fw-normal">
+                                {hasSmeLink ? 'เชื่อม SME แล้ว' : 'ยังไม่เชื่อม SME'}
+                              </Badge>
+                              {hasInvoice && (
+                                <Badge bg="success" className="fw-normal">
+                                  มีใบแจ้งหนี้
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                          <div className="d-grid gap-2 d-lg-flex">
+                            <Button
+                              variant="outline-primary"
+                              size="sm"
+                              className="d-flex align-items-center justify-content-center gap-2"
+                              onClick={() => handleQuickContractSelect(company)}
+                            >
+                              <i className="bi bi-pencil-square" /> จัดการสัญญา
+                            </Button>
+                          </div>
+                        </div>
+                      </ListGroup.Item>
+                    );
+                  })}
+                </ListGroup>
+              )}
+            </div>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="secondary" onClick={() => setShowQuickContractModal(false)}>
+              ปิด
             </Button>
           </Modal.Footer>
         </Modal>
