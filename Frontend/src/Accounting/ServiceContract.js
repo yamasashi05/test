@@ -820,6 +820,26 @@ export default function ServiceContract() {
     [addDays, defaultInvoiceDate]
   );
 
+  const filteredCompanies = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    return companies.filter(company => {
+      const name = companyName(company).toLowerCase();
+      const tax = companyTaxId(company).toLowerCase();
+      if (term && !name.includes(term) && !tax.includes(term)) return false;
+
+      const detail = contractDetails[company.id];
+      const items = Array.isArray(detail?.items) ? detail.items : [];
+      if (!items.length && !contractSummary[company.id]) return false;
+
+      if (activeProductFilter) {
+        const hasProduct = items.some(item => (item.product_code || item.code) === activeProductFilter);
+        if (!hasProduct) return false;
+      }
+
+      return items.length > 0 || !!contractSummary[company.id];
+    });
+  }, [companies, searchTerm, activeProductFilter, contractDetails, contractSummary]);
+
   const handleOpenBatchCreateModal = useCallback(() => {
     setBatchSelectedCompanyIds(filteredCompanies.map(company => String(company.id)));
     setBatchSelectedProducts([]);
@@ -1169,26 +1189,6 @@ export default function ServiceContract() {
       .map(field => field.key),
     [exportFieldSelection]
   );
-
-  const filteredCompanies = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
-    return companies.filter(company => {
-      const name = companyName(company).toLowerCase();
-      const tax = companyTaxId(company).toLowerCase();
-      if (term && !name.includes(term) && !tax.includes(term)) return false;
-
-      const detail = contractDetails[company.id];
-      const items = Array.isArray(detail?.items) ? detail.items : [];
-      if (!items.length && !contractSummary[company.id]) return false;
-
-      if (activeProductFilter) {
-        const hasProduct = items.some(item => (item.product_code || item.code) === activeProductFilter);
-        if (!hasProduct) return false;
-      }
-
-      return items.length > 0 || !!contractSummary[company.id];
-    });
-  }, [companies, searchTerm, activeProductFilter, contractDetails, contractSummary]);
 
   const runInvoiceAutomation = useCallback(async () => {
     if (!token) {
