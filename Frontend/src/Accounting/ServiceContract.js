@@ -2417,247 +2417,6 @@ export default function ServiceContract() {
           )}
         </div>
 
-        <Modal
-          show={showBatchCreateModal}
-          onHide={handleCloseBatchCreateModal}
-          size="lg"
-          centered
-          backdrop={batchCreateSubmitting ? 'static' : true}
-        >
-          <Modal.Header closeButton={!batchCreateSubmitting}>
-            <Modal.Title>สร้างใบแจ้งหนี้ (เลือกหลายบริษัท)</Modal.Title>
-          </Modal.Header>
-          <Modal.Body>
-            {batchValidationError && (
-              <Alert variant="danger">{batchValidationError}</Alert>
-            )}
-            <Row className="g-3 mb-3">
-              <Col md={6}>
-                <Form.Label className="fw-semibold">Invoice Date</Form.Label>
-                <Form.Control
-                  type="date"
-                  value={batchInvoiceDate}
-                  onChange={(event) => setBatchInvoiceDate(event.target.value)}
-                  disabled={batchCreateSubmitting}
-                />
-              </Col>
-              <Col md={6}>
-                <Form.Label className="fw-semibold">Due Date</Form.Label>
-                <Form.Control
-                  type="date"
-                  value={batchDueDate}
-                  onChange={(event) => setBatchDueDate(event.target.value)}
-                  disabled={batchCreateSubmitting}
-                />
-              </Col>
-            </Row>
-            <Form.Group className="mb-4">
-              <Form.Label className="fw-semibold">เลือกบริษัท</Form.Label>
-              <Form.Control
-                type="text"
-                placeholder="ค้นหา/กรองชื่อบริษัทหรือเลขผู้เสียภาษี..."
-                value={batchCompanySearch}
-                onChange={(event) => setBatchCompanySearch(event.target.value)}
-                disabled={batchCreateSubmitting}
-              />
-              <div className="d-flex flex-wrap gap-2 small mt-2 align-items-center">
-                <div className="text-muted">เลือกได้ครั้งละ 1 บริษัท</div>
-                <Button
-                  variant="outline-secondary"
-                  size="sm"
-                  onClick={() => setBatchSelectedCompanyIds([])}
-                  disabled={batchCreateSubmitting || !batchSelectedCompanyIds.length}
-                >
-                  ล้างการเลือก
-                </Button>
-                <div className="ms-auto text-muted">
-                  พบ {batchVisibleCompanies.length.toLocaleString()} บริษัท
-                </div>
-              </div>
-              <div style={{ maxHeight: '45vh', overflowY: 'auto' }} className="mt-3">
-                {batchVisibleCompanies.length === 0 ? (
-                  <Alert variant="secondary" className="py-2 mb-0">
-                    ไม่พบบริษัทที่ตรงกับเงื่อนไข
-                  </Alert>
-                ) : (
-                  <Row className="g-2">
-                    {batchVisibleCompanies.map(company => {
-                      const id = String(company.id);
-                      const active = batchSelectedCompanyIds.includes(id);
-                      const header = contractHeaders[company.id];
-                      const detail = contractDetails[company.id];
-                      const contractItems = Array.isArray(detail?.items) ? detail.items : [];
-                      const totalContract = contractItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-                      const payableContracts = contractItems.filter(item => Number(item.amount || 0) > 0);
-                      const hasInvoice = !!header?.invoice_ref;
-                      const hasSmeLink = header?.sme_company_id != null && header.sme_company_id !== '';
-                      const mutedClass = active ? 'text-primary' : 'text-muted';
-                      return (
-                        <Col md={6} key={id}>
-                          <div
-                            role="button"
-                            tabIndex={0}
-                            className={`border rounded-3 p-3 h-100 position-relative ${active ? 'border-primary' : 'border-light'} bg-white`}
-                            style={{
-                              cursor: batchCreateSubmitting ? 'not-allowed' : 'pointer',
-                              boxShadow: active ? '0 0 0 0.25rem rgba(13,110,253,0.15)' : 'none',
-                              background: active ? 'rgba(13,110,253,0.05)' : 'white'
-                            }}
-                            onClick={() => {
-                              if (batchCreateSubmitting) return;
-                              toggleBatchCompany(company.id);
-                            }}
-                            onKeyDown={(event) => {
-                              if (batchCreateSubmitting) return;
-                              if (event.key === 'Enter' || event.key === ' ') {
-                                event.preventDefault();
-                                toggleBatchCompany(company.id);
-                              }
-                            }}
-                          >
-                            {active && (
-                              <div className="position-absolute top-0 end-0 pe-3 pt-3 text-primary">
-                                <i className="bi bi-check-circle-fill" />
-                              </div>
-                            )}
-                            <div className="fw-semibold mb-1">{companyName(company) || '-'}</div>
-                            <div className={`small ${mutedClass}`}>
-                              เลขผู้เสียภาษี: {companyTaxId(company) || '-'}
-                            </div>
-                            <div className="d-flex flex-wrap gap-2 mt-2">
-                              <Badge bg={payableContracts.length ? 'light' : 'secondary'} text={payableContracts.length ? 'dark' : undefined} className="fw-normal">
-                                {payableContracts.length ? `${payableContracts.length.toLocaleString()} บริการ` : 'ไม่มีบริการ'}
-                              </Badge>
-                              <Badge bg={hasSmeLink ? 'success' : 'warning'} className={`fw-normal ${hasSmeLink ? '' : 'text-dark'}`}>
-                                {hasSmeLink ? 'เชื่อม SME แล้ว' : 'ยังไม่เชื่อม SME'}
-                              </Badge>
-                              <Badge bg={hasInvoice ? 'secondary' : 'info'} className={`fw-normal ${hasInvoice ? '' : 'text-dark'}`}>
-                                {hasInvoice ? 'มีใบแจ้งหนี้แล้ว' : 'ยังไม่สร้างใบแจ้งหนี้'}
-                              </Badge>
-                            </div>
-                            {totalContract > 0 && (
-                              <div className={`small mt-2 ${mutedClass}`}>
-                                ยอดรวมสัญญา: {totalContract.toLocaleString()} บาท/เดือน
-                              </div>
-                            )}
-                          </div>
-                        </Col>
-                      );
-                    })}
-                  </Row>
-                )}
-              </div>
-            </Form.Group>
-            <Form.Group>
-              <Form.Label className="fw-semibold">เลือกรายการบริการ</Form.Label>
-              <Form.Control
-                type="text"
-                placeholder="ค้นหาบริการ (COA กลุ่ม G1/G2)..."
-                value={batchProductSearch}
-                onChange={(event) => setBatchProductSearch(event.target.value)}
-                disabled={batchCreateSubmitting || !catalog.length}
-              />
-              <div className="d-flex flex-wrap gap-2 small mt-2 align-items-center">
-                <Button
-                  variant="outline-secondary"
-                  size="sm"
-                  onClick={() => {
-                    if (batchCreateSubmitting) return;
-                    const allCodes = (Array.isArray(catalog) ? catalog : [])
-                      .map(item => String(item.code || ''))
-                      .filter(Boolean);
-                    setBatchSelectedProducts(allCodes);
-                  }}
-                  disabled={batchCreateSubmitting || !catalog.length}
-                >
-                  เลือกทั้งหมด
-                </Button>
-                <Button
-                  variant="outline-secondary"
-                  size="sm"
-                  onClick={() => {
-                    setBatchSelectedProducts([]);
-                    setBatchProductSearch('');
-                  }}
-                  disabled={batchCreateSubmitting || (!batchSelectedProducts.length && !batchProductSearch)}
-                >
-                  แสดงทุกบริการ
-                </Button>
-                <div className="ms-auto text-muted">
-                  {batchSelectedProducts.length > 0
-                    ? `เลือก ${batchSelectedProducts.length.toLocaleString()} รายการ`
-                    : 'ไม่เลือก = ใช้บริการทั้งหมด'}
-                </div>
-              </div>
-              <div style={{ maxHeight: '45vh', overflowY: 'auto' }} className="mt-3">
-                {batchVisibleProducts.length === 0 ? (
-                  <Alert variant="secondary" className="py-2 mb-0">
-                    {catalog.length ? 'ไม่พบบริการที่ตรงกับคำค้น' : 'ไม่พบรายการบริการ (COA G1/G2)'}
-                  </Alert>
-                ) : (
-                  <Row className="g-2">
-                    {batchVisibleProducts.map(item => {
-                      const code = String(item.code || '');
-                      const active = batchSelectedProducts.includes(code);
-                      const mutedClass = active ? 'text-primary' : 'text-muted';
-                      return (
-                        <Col md={6} key={`${item.sub_account_id || 'na'}_${code}`}>
-                          <div
-                            role="button"
-                            tabIndex={0}
-                            className={`border rounded-3 p-3 h-100 position-relative ${active ? 'border-primary' : 'border-light'} bg-white`}
-                            style={{
-                              cursor: batchCreateSubmitting ? 'not-allowed' : 'pointer',
-                              boxShadow: active ? '0 0 0 0.25rem rgba(13,110,253,0.15)' : 'none',
-                              background: active ? 'rgba(13,110,253,0.05)' : 'white'
-                            }}
-                            onClick={() => {
-                              if (batchCreateSubmitting) return;
-                              toggleBatchProduct(code);
-                            }}
-                            onKeyDown={(event) => {
-                              if (batchCreateSubmitting) return;
-                              if (event.key === 'Enter' || event.key === ' ') {
-                                event.preventDefault();
-                                toggleBatchProduct(code);
-                              }
-                            }}
-                          >
-                            {active && (
-                              <div className="position-absolute top-0 end-0 pe-3 pt-3 text-primary">
-                                <i className="bi bi-check-circle-fill" />
-                              </div>
-                            )}
-                            <div className="fw-semibold">{item.name || item.product_name || code || '-'}</div>
-                            <div className={`small ${mutedClass}`}>
-                              [{item.sub_account_id || '-'}] {code}
-                            </div>
-                          </div>
-                        </Col>
-                      );
-                    })}
-                  </Row>
-                )}
-              </div>
-              <div className="form-text mt-2">
-                ระบบจะสร้างจากรายการที่เลือก หากไม่เลือกจะใช้ทุกบริการที่มีจำนวนเงินมากกว่า 0
-              </div>
-            </Form.Group>
-          </Modal.Body>
-          <Modal.Footer>
-            <Button variant="secondary" onClick={handleCloseBatchCreateModal} disabled={batchCreateSubmitting}>
-              ยกเลิก
-            </Button>
-            <Button variant="primary" onClick={handleBatchCreateSubmit} disabled={batchCreateSubmitting}>
-              {batchCreateSubmitting && (
-                <Spinner animation="border" size="sm" className="me-2" />
-              )}
-              <i className="bi bi-receipt-cutoff me-1" /> สร้างใบแจ้งหนี้
-            </Button>
-          </Modal.Footer>
-        </Modal>
-
-
 
 
         {loadingCompanies ? (
@@ -2844,6 +2603,26 @@ export default function ServiceContract() {
           </Modal.Header>
 
           <Modal.Body>
+            <Row className="g-3 mb-3">
+              <Col md={6}>
+                <Form.Label className="fw-semibold">Invoice Date</Form.Label>
+                <Form.Control
+                  type="date"
+                  value={batchInvoiceDate}
+                  onChange={(event) => setBatchInvoiceDate(event.target.value)}
+                  disabled={batchCreateSubmitting}
+                />
+              </Col>
+              <Col md={6}>
+                <Form.Label className="fw-semibold">Due Date</Form.Label>
+                <Form.Control
+                  type="date"
+                  value={batchDueDate}
+                  onChange={(event) => setBatchDueDate(event.target.value)}
+                  disabled={batchCreateSubmitting}
+                />
+              </Col>
+            </Row>
             <div className="bg-light border rounded-4 p-3 p-md-4 mb-4">
               <div className="d-flex flex-wrap justify-content-between align-items-start gap-3">
                 <div>
