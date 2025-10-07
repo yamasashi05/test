@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import * as XLSX from 'xlsx';
+import Select from 'react-select';
 import CreatableSelect from 'react-select/creatable';
 import Sidebar from '../Components/Sidebar';
 import {
@@ -854,19 +855,6 @@ export default function ServiceContract() {
     setShowBatchCreateModal(false);
   }, [batchCreateSubmitting]);
 
-  const toggleBatchProduct = useCallback((code) => {
-    const value = String(code || '');
-    setBatchSelectedProducts(prev => {
-      const set = new Set((prev || []).map(item => String(item)));
-      if (set.has(value)) {
-        set.delete(value);
-      } else {
-        set.add(value);
-      }
-      return Array.from(set);
-    });
-  }, []);
-
   const handleBatchCreateSubmit = useCallback(async () => {
     if (!token) {
       MySwal.fire('โปรดเข้าสู่ระบบอีกครั้ง', '', 'warning');
@@ -1146,42 +1134,31 @@ export default function ServiceContract() {
     );
   }, [catalog, productPickerSearch]);
 
-  const productTotals = useMemo(() => {
-    const totals = {};
-    Object.values(contractDetails).forEach(detail => {
-      const items = Array.isArray(detail?.items) ? detail.items : [];
-      items.forEach(item => {
-        const code = item.product_code || item.code;
-        const amount = Number(item.amount || 0);
-        if (!code || Number.isNaN(amount)) return;
-        totals[code] = (totals[code] || 0) + amount;
-      });
-    });
-    return totals;
-  }, [contractDetails]);
+  const populatedProducts = useMemo(() => catalog, [catalog]);
 
-  const productCounts = useMemo(() => {
-    const counts = {};
-    Object.values(contractDetails).forEach(detail => {
-      const items = Array.isArray(detail?.items) ? detail.items : [];
-      const seen = new Set();
-      items.forEach(item => {
-        const code = item.product_code || item.code;
-        if (!code || seen.has(code)) return;
-        seen.add(code);
-        counts[code] = (counts[code] || 0) + 1;
-      });
-    });
-    return counts;
-  }, [contractDetails]);
+  const companySelectOptions = useMemo(() => (
+    companies.map(company => ({
+      value: String(company.id),
+      label: `${companyName(company) || '-'}${companyTaxId(company) ? ` • ${companyTaxId(company)}` : ''}`
+    }))
+  ), [companies]);
 
-  const populatedProducts = useMemo(() => (
-    displayedProducts.filter(item => {
-      const total = productTotals[item.code] || 0;
-      const count = productCounts[item.code] || 0;
-      return total !== 0 || count !== 0;
-    })
-  ), [displayedProducts, productTotals, productCounts]);
+  const selectedCompanyOptions = useMemo(() => {
+    const selectedSet = new Set((batchSelectedCompanyIds || []).map(value => String(value)));
+    return companySelectOptions.filter(option => selectedSet.has(String(option.value)));
+  }, [batchSelectedCompanyIds, companySelectOptions]);
+
+  const productSelectOptions = useMemo(() => (
+    catalog.map(item => ({
+      value: String(item.code),
+      label: `[${item.sub_account_id}] ${item.name || item.code} (${item.code})`
+    }))
+  ), [catalog]);
+
+  const selectedProductOptions = useMemo(() => {
+    const selectedSet = new Set((batchSelectedProducts || []).map(value => String(value)));
+    return productSelectOptions.filter(option => selectedSet.has(String(option.value)));
+  }, [batchSelectedProducts, productSelectOptions]);
 
   const selectedExportHeaders = useMemo(
     () => EXPORT_FIELD_DEFINITIONS
@@ -2450,28 +2427,30 @@ export default function ServiceContract() {
             </Row>
             <Form.Group className="mb-4">
               <Form.Label className="fw-semibold">เลือกบริษัท</Form.Label>
-              <Form.Select
-                multiple
-                value={batchSelectedCompanyIds}
-                onChange={(event) => {
-                  const values = Array.from(event.target.selectedOptions || []).map(option => option.value);
+              <Select
+                isMulti
+                classNamePrefix="react-select"
+                closeMenuOnSelect={false}
+                hideSelectedOptions={false}
+                options={companySelectOptions}
+                value={selectedCompanyOptions}
+                onChange={(selected) => {
+                  const values = Array.isArray(selected)
+                    ? selected.map(option => String(option.value))
+                    : [];
                   setBatchSelectedCompanyIds(values);
                 }}
-                style={{ minHeight: '200px' }}
-                disabled={batchCreateSubmitting}
-              >
-                {filteredCompanies.map(company => (
-                  <option key={company.id} value={String(company.id)}>
-                    {companyName(company) || '-'}
-                  </option>
-                ))}
-              </Form.Select>
+                placeholder="ค้นหา/เลือกบริษัททั้งหมดในระบบ..."
+                isDisabled={batchCreateSubmitting}
+                menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
+                styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
+              />
               <div className="d-flex flex-wrap gap-2 small mt-2 align-items-center">
                 <Button
                   variant="outline-secondary"
                   size="sm"
-                  onClick={() => setBatchSelectedCompanyIds(filteredCompanies.map(company => String(company.id)))}
-                  disabled={batchCreateSubmitting || !filteredCompanies.length}
+                  onClick={() => setBatchSelectedCompanyIds(companySelectOptions.map(option => String(option.value)))}
+                  disabled={batchCreateSubmitting || !companySelectOptions.length}
                 >
                   เลือกทั้งหมด
                 </Button>
@@ -2484,7 +2463,7 @@ export default function ServiceContract() {
                   ล้างการเลือก
                 </Button>
                 <div className="ms-auto text-muted">
-                  เลือกแล้ว {batchSelectedCompanyIds.length.toLocaleString()} / {filteredCompanies.length.toLocaleString()} บริษัท
+                  เลือกแล้ว {batchSelectedCompanyIds.length.toLocaleString()} / {companySelectOptions.length.toLocaleString()} บริษัท
                 </div>
               </div>
             </Form.Group>
@@ -2494,8 +2473,8 @@ export default function ServiceContract() {
                 <Button
                   variant="outline-secondary"
                   size="sm"
-                  onClick={() => setBatchSelectedProducts(populatedProducts.map(item => String(item.code)))}
-                  disabled={batchCreateSubmitting || !populatedProducts.length}
+                  onClick={() => setBatchSelectedProducts(productSelectOptions.map(option => String(option.value)))}
+                  disabled={batchCreateSubmitting || !productSelectOptions.length}
                 >
                   เลือกทั้งหมด
                 </Button>
@@ -2513,27 +2492,27 @@ export default function ServiceContract() {
                     : 'ไม่เลือก = ใช้บริการทั้งหมด'}
                 </div>
               </div>
-              <div className="border rounded-3 p-2" style={{ maxHeight: '240px', overflow: 'auto' }}>
-                {populatedProducts.length === 0 ? (
-                  <div className="text-muted small">ไม่พบรายการบริการที่มีข้อมูล</div>
-                ) : (
-                  populatedProducts.map(product => {
-                    const code = String(product.code);
-                    return (
-                      <Form.Check
-                        key={code}
-                        type="checkbox"
-                        id={`batch-product-${code}`}
-                        label={`${product.name || product.code} (${product.code})`}
-                        checked={batchSelectedProducts.includes(code)}
-                        onChange={() => toggleBatchProduct(code)}
-                        className="py-1"
-                        disabled={batchCreateSubmitting}
-                      />
-                    );
-                  })
-                )}
-              </div>
+              <Select
+                isMulti
+                classNamePrefix="react-select"
+                closeMenuOnSelect={false}
+                hideSelectedOptions={false}
+                options={productSelectOptions}
+                value={selectedProductOptions}
+                onChange={(selected) => {
+                  const values = Array.isArray(selected)
+                    ? selected.map(option => String(option.value))
+                    : [];
+                  setBatchSelectedProducts(values);
+                }}
+                placeholder="เลือกบริการกลุ่ม G1/G2..."
+                isDisabled={batchCreateSubmitting || !productSelectOptions.length}
+                menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
+                styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
+              />
+              {productSelectOptions.length === 0 && (
+                <div className="text-muted small mt-2">ไม่พบรายการบริการ (COA G1/G2)</div>
+              )}
               <div className="form-text mt-2">
                 ระบบจะสร้างจากรายการที่เลือก หากไม่เลือกจะใช้ทุกบริการที่มีจำนวนเงินมากกว่า 0
               </div>
