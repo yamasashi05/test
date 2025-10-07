@@ -9,7 +9,7 @@ import StatusChart from '../Components/StatusChart';
 import MergeModal from '../Components/MergeModal';
 import { io } from 'socket.io-client';
 import NotificationToast from '../Components/NotificationToast';
-import OcrDropzone from '../Components/OCRDropzone';
+import OcrDropzone from '../OCR/OCRDropzone';
 import { useNavigate, useParams } from 'react-router-dom';
 import LineChat from '../Components/LineChat';
 import Swal from 'sweetalert2';
