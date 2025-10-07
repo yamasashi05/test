@@ -16,7 +16,8 @@ import {
   Spinner,
   OverlayTrigger,
   Tooltip,
-  Badge
+  Badge,
+  Table
 } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
@@ -103,6 +104,21 @@ const sanitizeContractItems = (items = [], allowedCodesSet) => {
       return ALLOWED_CONTRACT_SUBS.includes(sub);
     });
 };
+
+const getContractNumberFromItem = (item = {}) => (
+  item?.contract_number ||
+  item?.contract_no ||
+  item?.contractNo ||
+  item?.contractNumber ||
+  item?.contract_ref ||
+  item?.contractRef ||
+  item?.document_number ||
+  item?.reference_no ||
+  item?.referenceNo ||
+  item?.reference ||
+  item?.number ||
+  ''
+);
 
 export default function ServiceContract() {
   const [companies, setCompanies] = useState([]);
@@ -1289,10 +1305,6 @@ export default function ServiceContract() {
     setContractHeaders
   ]);
 
-  const handleCardClick = useCallback((code) => {
-    setActiveProductFilter(prev => (prev === code ? null : code));
-  }, []);
-
   const handleExportToExcel = useCallback(() => {
     try {
       if (!selectedExportHeaders.length) {
@@ -1998,21 +2010,14 @@ export default function ServiceContract() {
     <div className="d-flex">
       <Sidebar />
       <Container className="mt-4">
-        <div className="d-flex align-items-center justify-content-between mb-4">
+        <div className="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
           <div>
             <h2 className="mb-1">สัญญาจ้าง</h2>
             <div className="text-muted small">
               จัดการรายการ COA กลุ่ม G1/G2 ที่ผูกกับแต่ละบริษัท
             </div>
           </div>
-          <div className="d-flex align-items-center gap-3">
-            <Form.Check
-              type="switch"
-              id="automation-mode-toggle"
-              label={`Mode: ${automationMode === "ai" ? "AI" : "Manual"}`}
-              checked={automationMode === "ai"}
-              onChange={handleAutomationModeChange}
-            />
+          <div className="d-flex align-items-center gap-2">
             <Button
               variant="outline-secondary"
               size="sm"
@@ -2024,351 +2029,11 @@ export default function ServiceContract() {
           </div>
 
         </div>
-        <Card className="mb-4">
-          <Card.Body>
-            <div className="d-flex flex-wrap align-items-start justify-content-between gap-3">
-              <div>
-                <Card.Title as="h6" className="mb-1">Automation Assistant</Card.Title>
-                <div className="text-muted small">
-                  {automationMode === "ai"
-                    ? "Agentic AI keeps contracts in sync automatically."
-                    : "Switch to AI mode to let the assistant refresh data and flag missing contracts."}
-                </div>
-              </div>
-
-              <div className="d-flex flex-wrap align-items-center gap-2">
-                {aiBusy && (
-                  <Spinner animation="border" size="sm" role="status">
-                    <span className="visually-hidden">กำลังประมวลผล</span>
-                  </Spinner>
-                )}
-                <Button
-                  variant="outline-primary"
-                  size="sm"
-                  onClick={handleManualAiRun}
-                  disabled={automationMode !== "ai" || aiBusy}
-                >
-                  <i className="bi bi-stars me-1" /> Run AI Now
-                </Button>
-                <Button
-                  variant="outline-success"
-                  size="sm"
-                  onClick={startAiAutopilot}
-                  disabled={automationMode !== "ai" || aiBusy || aiExecuting || !aiActionPlan.length}
-                >
-                  <i className="bi bi-robot me-1" /> Execute Plan
-                </Button>
-                <Button
-                  variant="outline-danger"
-                  size="sm"
-                  onClick={cancelAiAutopilot}
-                  disabled={!aiExecuting}
-                >
-                  <i className="bi bi-stop-circle me-1" /> Stop
-                </Button>
-              </div>
-              {automationMode === "ai" && (
-                <div className="text-muted small mt-2">
-                  {aiExecuting
-                    ? `Autopilot in progress${aiCurrentTask ? `: ${aiCurrentTask}` : ""}. Close the contract modal to continue${aiPendingCount > 1 ? ` (${aiPendingCount - 1} remaining in queue)` : ""}.`
-                    : aiActionPlan.length
-                      ? `AI queued ${aiActionPlan.length.toLocaleString()} companies. Click Execute Plan to let autopilot prepare them.`
-                      : "Run AI to detect companies that need contract updates."}
-                </div>
-              )}
-
-              <div className="mt-3 w-100">
-                <div className="small fw-semibold text-uppercase text-muted mb-2">Service Contract Automation</div>
-                <div className="d-flex flex-wrap align-items-center gap-2">
-                  <Button
-                    variant="outline-primary"
-                    size="sm"
-                    onClick={runInvoiceAutomation}
-                    disabled={autoInvoiceRunning || autoReceiptRunning || filteredCompanies.length === 0}
-                    className="d-flex align-items-center gap-2"
-                  >
-                    {autoInvoiceRunning ? (
-                      <>
-                        <Spinner animation="border" size="sm" />
-                        <span>กำลังสร้างใบแจ้งหนี้...</span>
-                      </>
-                    ) : (
-                      <>
-                        <i className="bi bi-lightning-charge" />
-                        <span>Auto สร้าง Invoice</span>
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    variant="outline-success"
-                    size="sm"
-                    onClick={runReceiptAutomation}
-                    disabled={autoReceiptRunning || autoInvoiceRunning || filteredCompanies.length === 0}
-                    className="d-flex align-items-center gap-2"
-                  >
-                    {autoReceiptRunning ? (
-                      <>
-                        <Spinner animation="border" size="sm" />
-                        <span>กำลังสร้างใบเสร็จ...</span>
-                      </>
-                    ) : (
-                      <>
-                        <i className="bi bi-cash-stack" />
-                        <span>Auto สร้าง Receipt</span>
-                      </>
-                    )}
-                  </Button>
-                  <span className="text-muted small">
-                    {filteredCompanies.length
-                      ? `เป้าหมาย: ${filteredCompanies.length.toLocaleString()} บริษัท`
-                      : 'ไม่มีบริษัทในตัวกรอง'}
-                  </span>
-                </div>
-                {(autoInvoiceRunning || autoReceiptRunning) && (
-                  <div className="text-muted small mt-2">
-                    {autoInvoiceRunning && (
-                      <div>
-                        กำลังสร้างใบแจ้งหนี้: {Math.min(autoInvoiceProgress.current, autoInvoiceProgress.total).toLocaleString()}
-                        {' / '}
-                        {autoInvoiceProgress.total.toLocaleString()}
-                      </div>
-                    )}
-                    {autoReceiptRunning && (
-                      <div>
-                        กำลังสร้างใบเสร็จ: {Math.min(autoReceiptProgress.current, autoReceiptProgress.total).toLocaleString()}
-                        {' / '}
-                        {autoReceiptProgress.total.toLocaleString()}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-            {automationMode === "ai" ? (
-              <>
-                <div className="mt-3">
-                  {aiActionPlan.length ? (
-                    <div>
-                      <div className="small fw-semibold text-uppercase text-muted mb-2">AI Action Plan</div>
-                      <div className="d-flex flex-column gap-2">
-                        {aiActionPlan.map(plan => (
-                          <div key={plan.id} className="border rounded px-3 py-2">
-                            <div className="d-flex justify-content-between align-items-start gap-3">
-                              <div>
-                                <div className="fw-semibold">{plan.title}</div>
-                                {plan.subtitle && (
-                                  <div className="text-muted small">{plan.subtitle}</div>
-                                )}
-                                {plan.reason && (
-                                  <div className="text-muted small">{plan.reason}</div>
-                                )}
-                              </div>
-                              <Button
-                                variant="link"
-                                size="sm"
-                                className="p-0 text-decoration-none"
-                                disabled={!plan.company}
-                                onClick={() => plan.company && handleManageContracts(plan.company)}
-                              >
-                                Manage
-                              </Button>
-                            </div>
-                            {plan.productCodes?.length > 0 && (
-                              <div className="mt-2 d-flex flex-wrap gap-1">
-                                {plan.productCodes.map(code => (
-                                  <Badge bg="light" text="dark" key={`${plan.id}-product-${code}`}>
-                                    <i className="bi bi-box-seam me-1" />
-                                    {code}
-                                  </Badge>
-                                ))}
-                              </div>
-                            )}
-                            {plan.amountNotes?.length > 0 && (
-                              <div className="text-muted small mt-2">
-                                <strong>Amounts:</strong> {plan.amountNotes.join('; ')}
-                              </div>
-                            )}
-                            {plan.steps?.length > 0 && (
-                              <ol className="small text-muted mt-2 mb-0 ps-3">
-                                {plan.steps.map((step, stepIndex) => (
-                                  <li key={`${plan.id}-step-${stepIndex}`}>{step}</li>
-                                ))}
-                              </ol>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="text-muted small">No urgent AI actions at the moment.</div>
-                  )}
-                </div>
-
-                {(aiWorkflow.preparation.length || aiWorkflow.printing.length) > 0 && (
-                  <div className="mt-3">
-                    <div className="small fw-semibold text-uppercase text-muted mb-2">AI Workflow Guidance</div>
-                    {aiWorkflow.preparation.length > 0 && (
-                      <div className="mb-2">
-                        <div className="text-muted small fw-semibold">Preparation</div>
-                        <ol className="small text-muted ps-3 mb-0">
-                          {aiWorkflow.preparation.map((step, index) => (
-                            <li key={`workflow-prep-${index}`}>{step}</li>
-                          ))}
-                        </ol>
-                      </div>
-                    )}
-                    {aiWorkflow.printing.length > 0 && (
-                      <div>
-                        <div className="text-muted small fw-semibold">Printing &amp; Handover</div>
-                        <ol className="small text-muted ps-3 mb-0">
-                          {aiWorkflow.printing.map((step, index) => (
-                            <li key={`workflow-print-${index}`}>{step}</li>
-                          ))}
-                        </ol>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {aiLog.length > 0 && (
-                  <div className="mt-3">
-                    <div className="small fw-semibold text-uppercase text-muted mb-2">Recent AI Activity</div>
-                    <div className="bg-light rounded px-3 py-2" style={{ maxHeight: "180px", overflow: "auto" }}>
-                      {aiLog.slice().reverse().map(entry => {
-                        const timestamp = entry.timestamp ? new Date(entry.timestamp).toLocaleTimeString() : "";
-                        const level = entry.level || 'info';
-                        const badgeVariant = level === 'error'
-                          ? 'danger'
-                          : level === 'warning'
-                            ? 'warning'
-                            : level === 'success'
-                              ? 'success'
-                              : 'secondary';
-                        const badgeLabel = String(level || 'INFO').toUpperCase();
-                        return (
-                          <div key={entry.id} className="small">
-                            <div className="d-flex align-items-start gap-2">
-                              <div className="text-muted">{timestamp}</div>
-                              <Badge bg={badgeVariant} className="text-uppercase" style={{ letterSpacing: '0.03em' }}>
-                                {badgeLabel}
-                              </Badge>
-                              <div className="flex-grow-1">{entry.message}</div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="text-muted small mt-3">
-                Manual mode active. Enable AI to automatically refresh data and highlight missing contracts.
-              </div>
-            )}
-            </div>
-          </Card.Body>
-        </Card>
 
         
         
 
-        <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
-          <Button
-            variant="outline-primary"
-            size="sm"
-            onClick={() => setShowProductPicker(true)}
-          >
-            <i className="bi bi-ui-checks-grid me-1" /> เลือกผลิตภัณฑ์ (G1/G2)
-          </Button>
-          {selectedProductCodes.length > 0 ? (
-            <span className="small text-muted">
-              แสดงเฉพาะ {selectedProductCodes.length.toLocaleString()} รายการที่เลือก
-            </span>
-          ) : (
-            <span className="small text-muted">แสดงทุกผลิตภัณฑ์ G1/G2</span>
-          )}
-          {activeProductFilter && (
-            <Button
-              variant="light"
-              size="sm"
-              onClick={() => setActiveProductFilter(null)}
-            >
-              ล้างตัวกรอง
-            </Button>
-          )}
-        </div>
-        
-        <Row xs={2} md={4} lg={5} className="g-3 mb-4">
-          {displayedProducts.length === 0 ? (
-            <Col>
-              <Alert variant="secondary" className="mb-0">
-                ยังไม่ได้เลือกรายการให้แสดง
-              </Alert>
-            </Col>
-          ) : populatedProducts.length === 0 ? (
-            <Col>
-              <Alert variant="secondary" className="mb-0">
-                ยังไม่มีข้อมูลจากสัญญาจ้างของรายการที่เลือก
-              </Alert>
-            </Col>
-          ) : (
-            populatedProducts.map(item => {
-              const total = productTotals[item.code] || 0;
-              const count = productCounts[item.code] || 0;
-              const isActive = activeProductFilter === item.code;
-              return (
-                <Col key={item.code}>
-                  <div
-                    className={"border rounded-4 p-3 h-100 shadow-sm d-flex flex-column align-items-center text-center " + (isActive ? 'border-primary border-2' : '')}
-                    role="button"
-                    tabIndex={0}
-                    style={{ cursor: 'pointer', backgroundColor: isActive ? 'rgba(13,110,253,0.08)' : '#ffffff' }}
-                    aria-pressed={isActive}
-                    onClick={() => handleCardClick(item.code)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleCardClick(item.code);
-                      }
-                    }}
-                  >
-                    <div className="text-primary fs-4">
-                      <i className="bi bi-calculator" />
-                    </div>
-                    <div className="fw-semibold mt-2">
-                      {item.name || item.code}
-                    </div>
-                    <div className="fw-bold fs-5 mt-3">
-                      {total.toLocaleString()} บาท
-                    </div>
-                    <div className="small text-muted mt-auto">
-                      {count.toLocaleString()} บริษัท
-                    </div>
-                  </div>
-                </Col>
-              );
-            })
-          )}
-        </Row>
-        <Row className="d-flex align-items-center justify-content-center">
-          <Col md={3}>
-            <Form.Label className="fw-bold text-primary text-center d-block" style={{ fontSize: '1.25rem' }}>📆 เลือกเดือน</Form.Label>
-            <Form.Control
-              type="month"
-                className="text-center fw-bold"
-                style={{ fontSize: '1.25rem', padding: '10px', borderColor: '#0d6efd', boxShadow: '0 0 5px rgba(13,110,253,0.5)' }}
-              value={monthValue}
-                onChange={e => {
-                  const [year, month] = e.target.value.split('-');
-                  setPeriod({ year: Number(year || 0), month: Number(month || 0) });
-                }}
-            />
-          </Col>
-        </Row>
-      
-
-        <Row className="g-3 mb-4 align-items-end">
+        <Row className="g-3 align-items-end mb-3">
           <Col md={4}>
             <Form.Label>ค้นหาบริษัท</Form.Label>
             <Form.Control
@@ -2377,6 +2042,36 @@ export default function ServiceContract() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
+          </Col>
+          <Col md={4}>
+            <Form.Label>รายการบริการ</Form.Label>
+            <div className="d-flex gap-2">
+              <Form.Select
+                value={activeProductFilter || ''}
+                onChange={(event) => setActiveProductFilter(event.target.value || null)}
+                className="flex-grow-1"
+              >
+                <option value="">บริการทั้งหมด</option>
+                {displayedProducts.map(item => (
+                  <option key={item.code} value={item.code}>
+                    {item.name || item.code}
+                  </option>
+                ))}
+              </Form.Select>
+              <Button
+                variant="outline-primary"
+                size="sm"
+                className="flex-shrink-0"
+                onClick={() => setShowProductPicker(true)}
+              >
+                <i className="bi bi-ui-checks-grid me-1" /> จัดการ
+              </Button>
+            </div>
+            <div className="form-text mt-1">
+              {selectedProductCodes.length > 0
+                ? `แสดงเฉพาะ ${selectedProductCodes.length.toLocaleString()} รายการที่เลือก`
+                : 'แสดงทุกผลิตภัณฑ์ G1/G2'}
+            </div>
           </Col>
           <Col md="auto" className="ms-auto">
             <Button
@@ -2388,7 +2083,6 @@ export default function ServiceContract() {
             </Button>
           </Col>
         </Row>
-
         <Modal show={showExportModal} onHide={() => setShowExportModal(false)} centered>
           <Modal.Header closeButton>
             <Modal.Title>เลือกฟิลด์ที่จะส่งออก</Modal.Title>
@@ -2430,150 +2124,172 @@ export default function ServiceContract() {
         ) : filteredCompanies.length === 0 ? (
           <Alert variant="secondary">ไม่พบบริษัทที่ตรงกับเงื่อนไข</Alert>
         ) : (
-          <Row className="g-3">
-            {filteredCompanies.map(company => {
-              const hasContract = !!contractSummary[company.id];
-              const detail = contractDetails[company.id];
-              const contractItems = Array.isArray(detail?.items) ? detail.items : [];
-              const totalContract = contractItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-              const header = contractHeaders[company.id];
-              const invoiceRef = header?.invoice_ref || '';
-              const hasInvoice = !!invoiceRef;
-              const hasSmeLink = header?.sme_company_id != null && header.sme_company_id !== '';
-              const payableContracts = contractItems.filter(item => Number(item.amount || 0) > 0);
-              const receipts = receiptsByCompany[company.id] || {};
-              const hasAnyReceipt = ['RI', 'RE', 'TAX'].some(type => receipts[type]);
-              const invoiceButtonDisabled = hasInvoice || !hasSmeLink || payableContracts.length === 0 || invoiceCreatingId === company.id;
-              const invoiceTooltipMessage = (() => {
-                if (hasInvoice) return `สร้างแล้ว (IV: ${invoiceRef})`;
-                if (!header?.header_id) return 'กำลังเตรียมข้อมูลหัวข้อของเดือนนี้';
-                if (!hasSmeLink) return 'โปรดเชื่อมบริษัท SME ผู้ออกบิลก่อน';
-                if (!payableContracts.length) return 'ไม่มีรายการสัญญาจ้างที่เป็นจำนวนเงิน';
-                if (invoiceCreatingId === company.id) return 'กำลังสร้างใบแจ้งหนี้...';
-                return 'สร้างใบแจ้งหนี้จากสัญญาจ้างของเดือนนี้';
-              })();
-
-              return (
-                <Col key={company.id} md={4}>
-                  <Card className="h-100 shadow-sm position-relative" role="button" onClick={() => openContractModal(company)}>
-                    <Card.Body className="d-flex flex-column gap-3">
-                      <div className="d-flex justify-content-between align-items-start gap-2">
-                        <div>
-                          <Card.Title className="mb-1">{companyName(company) || '-'}</Card.Title>
-                          <div className="text-muted small">เลขผู้เสียภาษี: {companyTaxId(company) || '-'}</div>
-                        </div>
-                        <div className="d-flex flex-column align-items-end gap-2">
-                          <Badge bg={hasContract ? 'success' : 'secondary'} className="fw-normal text-uppercase">
-                            {hasContract ? 'มีสัญญาจ้าง' : 'ยังไม่มี'}
-                          </Badge>
-                          <Badge
-                            bg={hasInvoice ? 'success' : 'warning'}
-                            className={`fw-semibold ${hasInvoice ? '' : 'text-dark'}`}
-                          >
-                            <i className="bi bi-receipt-cutoff me-1" />
-                            {hasInvoice ? 'ใบแจ้งหนี้พร้อมแล้ว' : 'ยังไม่สร้างใบแจ้งหนี้'}
-                          </Badge>
-                        </div>
-                      </div>
-
-                      {hasContract && (
-                        <div className="small text-muted mb-2">
-                          ยอดรวมสัญญา: {totalContract.toLocaleString()} บาท
-                        </div>
-                      )}
-
-                      <div className="small mb-2">
-                        {hasInvoice ? (
-                          <Button
-                            variant="link"
-                            size="sm"
-                            className="p-0 text-decoration-none align-baseline"
-                            onClick={(e) => { e.preventDefault(); e.stopPropagation(); openInvoicePrintByRef(invoiceRef); }}
-                          >
-                            <i className="bi bi-receipt-cutoff me-1" /> IV: {invoiceRef}
-                          </Button>
-                        ) : (
-                          <span className="text-muted">
-                            {header?.header_id ? (hasSmeLink ? 'ยังไม่สร้างใบแจ้งหนี้ประจำเดือนนี้' : 'ยังไม่ได้เชื่อมบริษัท SME ผู้ออกบิล') : 'กำลังเตรียมข้อมูลหัวข้อ...'}
-                          </span>
-                        )}
-                      </div>
-
-                      {hasInvoice && (
-                        <div className="d-flex flex-wrap gap-2 small mb-3">
-                          {['RI', 'RE', 'TAX'].map(type => {
-                            const receipt = receipts[type];
-                            if (!receipt) return null;
-                            return (
+          <Card className="shadow-sm">
+            <Card.Body className="p-0">
+              <div className="table-responsive">
+                <Table striped hover responsive className="mb-0 align-middle">
+                  <thead className="table-light">
+                    <tr>
+                      <th style={{ width: '60px' }}>No.</th>
+                      <th>Company Name</th>
+                      <th>Contract No.</th>
+                      <th>Services</th>
+                      <th>Status</th>
+                      <th style={{ width: '260px' }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredCompanies.map((company, index) => {
+                      const hasContract = !!contractSummary[company.id];
+                      const detail = contractDetails[company.id];
+                      const contractItems = Array.isArray(detail?.items) ? detail.items : [];
+                      const contractNumbers = Array.from(new Set(
+                        contractItems
+                          .map(item => getContractNumberFromItem(item))
+                          .filter(Boolean)
+                      ));
+                      const serviceList = Array.from(new Set(
+                        contractItems
+                          .map(item => item.name || item.product_name || item.productName || item.product_code || item.code)
+                          .filter(Boolean)
+                      ));
+                      const totalContract = contractItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+                      const header = contractHeaders[company.id];
+                      const invoiceRef = header?.invoice_ref || '';
+                      const hasInvoice = !!invoiceRef;
+                      const hasSmeLink = header?.sme_company_id != null && header.sme_company_id !== '';
+                      const payableContracts = contractItems.filter(item => Number(item.amount || 0) > 0);
+                      const receipts = receiptsByCompany[company.id] || {};
+                      const hasAnyReceipt = ['RI', 'RE', 'TAX'].some(type => receipts[type]);
+                      const invoiceButtonDisabled = hasInvoice || !hasSmeLink || payableContracts.length === 0 || invoiceCreatingId === company.id;
+                      const invoiceTooltipMessage = (() => {
+                        if (hasInvoice) return `สร้างแล้ว (IV: ${invoiceRef})`;
+                        if (!header?.header_id) return 'กำลังเตรียมข้อมูลหัวข้อของเดือนนี้';
+                        if (!hasSmeLink) return 'โปรดเชื่อมบริษัท SME ผู้ออกบิลก่อน';
+                        if (!payableContracts.length) return 'ไม่มีรายการสัญญาจ้างที่เป็นจำนวนเงิน';
+                        if (invoiceCreatingId === company.id) return 'กำลังสร้างใบแจ้งหนี้...';
+                        return 'สร้างใบแจ้งหนี้จากสัญญาจ้างของเดือนนี้';
+                      })();
+                      return (
+                        <tr key={company.id}>
+                          <td>{index + 1}</td>
+                          <td>
+                            <div className="fw-semibold">{companyName(company) || '-'}</div>
+                            <div className="text-muted small">เลขผู้เสียภาษี: {companyTaxId(company) || '-'}</div>
+                          </td>
+                          <td>{contractNumbers.length ? contractNumbers.join(', ') : '-'}</td>
+                          <td>
+                            {serviceList.length ? (
+                              <div className="d-flex flex-wrap gap-1">
+                                {serviceList.map(service => (
+                                  <Badge key={`${company.id}-${service}`} bg="light" text="dark" className="fw-normal">
+                                    {service}
+                                  </Badge>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-muted">-</span>
+                            )}
+                          </td>
+                          <td>
+                            <div className="d-flex flex-column gap-2">
+                              <div className="d-flex flex-wrap gap-2">
+                                <Badge bg={hasContract ? 'success' : 'secondary'} className="fw-normal text-uppercase">
+                                  {hasContract ? 'มีสัญญาจ้าง' : 'ยังไม่มีสัญญา'}
+                                </Badge>
+                                <Badge
+                                  bg={hasInvoice ? 'success' : 'warning'}
+                                  className={`fw-semibold ${hasInvoice ? '' : 'text-dark'}`}
+                                >
+                                  {hasInvoice ? 'มีใบแจ้งหนี้แล้ว' : 'ยังไม่สร้างใบแจ้งหนี้'}
+                                </Badge>
+                              </div>
+                              {hasContract && (
+                                <div className="text-muted small">ยอดรวมสัญญา: {totalContract.toLocaleString()} บาท</div>
+                              )}
+                              {hasInvoice && (
+                                <div className="d-flex flex-wrap gap-2 align-items-center">
+                                  <Button
+                                    variant="link"
+                                    size="sm"
+                                    className="p-0 text-decoration-none"
+                                    onClick={() => openInvoicePrintByRef(invoiceRef)}
+                                  >
+                                    <i className="bi bi-receipt-cutoff me-1" /> IV: {invoiceRef}
+                                  </Button>
+                                  {['RI', 'RE', 'TAX'].map(type => {
+                                    const receipt = receipts[type];
+                                    if (!receipt) return null;
+                                    return (
+                                      <Button
+                                        key={`${company.id}-${type}`}
+                                        variant="outline-success"
+                                        size="sm"
+                                        className="d-flex align-items-center gap-1"
+                                        onClick={() => openReceiptPrint(receipt)}
+                                      >
+                                        <i className="bi bi-printer" /> {type}: {receipt.ref || '-'}
+                                      </Button>
+                                    );
+                                  })}
+                                  {!hasAnyReceipt && (
+                                    <Badge bg="secondary" className="fw-normal">ยังไม่มีใบเสร็จ</Badge>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="d-flex flex-wrap gap-2">
+                              <OverlayTrigger
+                                placement="top"
+                                overlay={<Tooltip id={`invoice-tip-${company.id}`}>{invoiceTooltipMessage}</Tooltip>}
+                              >
+                                <span className="d-inline-block">
+                                  <Button
+                                    variant={hasInvoice ? 'success' : 'outline-primary'}
+                                    size="sm"
+                                    disabled={invoiceButtonDisabled}
+                                    style={invoiceButtonDisabled ? { pointerEvents: 'none' } : undefined}
+                                    onClick={() => handleCreateInvoice(company)}
+                                  >
+                                    {invoiceCreatingId === company.id ? (
+                                      <>
+                                        <Spinner animation="border" size="sm" className="me-1" />
+                                        กำลังสร้าง...
+                                      </>
+                                    ) : (
+                                      <>
+                                        <i className="bi bi-receipt-cutoff me-1" /> {hasInvoice ? 'สร้างแล้ว' : 'สร้าง Invoice'}
+                                      </>
+                                    )}
+                                  </Button>
+                                </span>
+                              </OverlayTrigger>
                               <Button
-                                key={type}
                                 variant="outline-success"
                                 size="sm"
-                                className="d-flex align-items-center gap-1"
-                                onClick={(e) => { e.stopPropagation(); openReceiptPrint(receipt); }}
+                                onClick={() => openReceiptForm(company)}
                               >
-                                <i className="bi bi-printer" /> {type}: {receipt.ref || '-'}
+                                <i className="bi bi-cash-coin me-1" /> รับชำระเงิน
                               </Button>
-                            );
-                          })}
-                          {!hasAnyReceipt && (
-                            <Badge bg="secondary" className="fw-normal">ยังไม่มีใบเสร็จ</Badge>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="mt-auto">
-                        <div className="d-flex gap-2 mb-2">
-                          <OverlayTrigger
-                            placement="top"
-                            overlay={<Tooltip id={`invoice-tip-${company.id}`}>{invoiceTooltipMessage}</Tooltip>}
-                          >
-                            <span className="d-inline-block flex-grow-1">
                               <Button
-                                variant={hasInvoice ? 'success' : 'outline-primary'}
+                                variant="outline-primary"
                                 size="sm"
-                                className="w-100"
-                                disabled={invoiceButtonDisabled}
-                                style={invoiceButtonDisabled ? { pointerEvents: 'none' } : undefined}
-                                onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleCreateInvoice(company); }}
+                                onClick={() => handleManageContracts(company)}
                               >
-                                {invoiceCreatingId === company.id ? (
-                                  <>
-                                    <Spinner animation="border" size="sm" className="me-1" />
-                                    กำลังสร้าง...
-                                  </>
-                                ) : (
-                                  <>
-                                    <i className="bi bi-receipt-cutoff me-1" /> {hasInvoice ? 'สร้างแล้ว' : 'สร้าง Invoice'}
-                                  </>
-                                )}
+                                <i className="bi bi-pencil-square me-1" /> จัดการสัญญา
                               </Button>
-                            </span>
-                          </OverlayTrigger>
-                          <Button
-                            variant="outline-success"
-                            size="sm"
-                            className="flex-grow-1"
-                            onClick={(e) => { e.preventDefault(); e.stopPropagation(); openReceiptForm(company); }}
-                          >
-                            <i className="bi bi-cash-coin me-1" /> รับชำระเงิน
-                          </Button>
-                        </div>
-                        <Button
-                          variant="outline-primary"
-                          size="sm"
-                          className="w-100"
-                          onClick={() => handleManageContracts(company)}
-                        >
-                          <i className="bi bi-pencil-square me-1" /> จัดการสัญญา
-                        </Button>
-                      </div>
-                    </Card.Body>
-                  </Card>
-                </Col>
-              );
-            })}
-          </Row>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </Table>
+              </div>
+            </Card.Body>
+          </Card>
         )}
         <Modal show={!!contractModalCompany} onHide={closeContractModal} size="lg" centered>
           <Modal.Header closeButton>
