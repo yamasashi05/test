@@ -812,16 +812,17 @@ flowchart LR
     AC1[Registration Work]:::a
     AC2[Monthly Dashboard]:::a
     AC3[Finance Year]:::a
-    AC4[Tax Invoice Export]:::a
   end
   A --> G5
 
   %% OCR
   subgraph G6[OCR]
-    O1[Withholding Tax OCR]:::o
-    O2[Credit Statement OCR]:::o
-    O3[Bank Statement OCR]:::o
-    O4[Export Excel / JSON]:::o
+    O1[Tax Invoice Export]:::o
+    O2[General documents OCR]:::o
+    O3[Withholding Tax OCR]:::o
+    O4[Credit Statement OCR]:::o
+    O5[Bank Statement OCR]:::o
+    O6[Export Excel / JSON]:::o
   end
   A --> G6
 
@@ -851,6 +852,7 @@ flowchart LR
     S5[Customer & Logs]:::k
     S6[User Profile]:::k
     S7[Language & Mode]:::k
+    S8[Log Out]:::k
   end
   A --> G9
 
