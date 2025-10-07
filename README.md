@@ -595,7 +595,7 @@ flowchart LR
     LFN[LineflexNotification]:::l
   end
   A --> G7
-
+     
   %% Make everything high-contrast by default
   classDef default fill:#ffffff,stroke:#222222,color:#111111,stroke-width:1.6px;
 
@@ -746,3 +746,128 @@ flowchart LR
 
 ```
 </details>
+<details>
+<summary><strong>12) OA Website Flowchart</strong></summary>
+
+**ER (Mermaid)**
+```mermaid
+%%{init: {
+  "theme": "base",
+  "flowchart": { "curve": "linear", "htmlLabels": true, "nodeSpacing": 80, "rankSpacing": 110 },
+  "themeVariables": {
+    "fontSize": "18px",
+    "fontFamily": "Inter,Segoe UI,Roboto,Arial,sans-serif",
+    "primaryColor": "#ffffff",
+    "primaryTextColor": "#111111",
+    "primaryBorderColor": "#222222",
+    "lineColor": "#333333",
+    "clusterBkg": "#fafbfe",
+    "clusterBorder": "#333333",
+    "titleColor": "#111111",
+    "edgeLabelBackground": "#ffffffcc"
+  }
+}}%%
+flowchart LR
+  A([OA Website])
+
+  %% --- Authentication ---
+  subgraph G1[Authentication]
+    R1[Register]:::k
+    R2[Sign up]:::k
+    R3[Sign in]:::k
+  end
+  A --> G1
+
+  %% --- Daily Report ---
+  subgraph G2[Daily Report]
+    D1[Set Timer]:::f
+    D2[Auto]:::f
+    D3[Manual]:::f
+  end
+  A --> G2
+
+  %% --- Timesheet Admin & Assignment ---
+  subgraph G3[Timesheet Admin & Assignment]
+    T1[Assignment]:::k
+    T2[Companies]:::k
+    T3[Categories]:::k
+    T4[Reports]:::k
+    T5[Users]:::k
+    T6[Reminder]:::k
+    T7[Export (CSV)]:::k
+  end
+  A --> G3
+
+  %% --- Finance ---
+  subgraph G4[Finance]
+    F1[Quotation]:::f
+    F2[Invoice]:::f
+    F3[Receipt]:::f
+    F4[Credit Note]:::f
+  end
+  A --> G4
+
+  %% --- Accounting ---
+  subgraph G5[Accounting]
+    AC1[Registration Work]:::a
+    AC2[Monthly Dashboard]:::a
+    AC3[Finance Year]:::a
+    AC4[Tax Invoice Export]:::a
+  end
+  A --> G5
+
+  %% --- OCR ---
+  subgraph G6[OCR]
+    O1[Withholding Tax OCR]:::o
+    O2[Credit Statement OCR]:::o
+    O3[Bank Statement OCR]:::o
+    O4[Export Excel / JSON]:::o
+  end
+  A --> G6
+
+  %% --- Reconcile ---
+  subgraph G7[Reconcile]
+    RQ1[Debt Repayment Report]:::r
+    RQ2[Payment Process Report]:::r
+    RQ3[Match Invoice / Bank]:::r
+  end
+  A --> G7
+
+  %% --- Line Integration ---
+  subgraph G8[Line Integration]
+    L1[Send Message]:::l
+    L2[Reminders]:::l
+    L3[Holiday Notification]:::l
+    L4[Announcement & Groups]:::l
+  end
+  A --> G8
+
+  %% --- Settings & Users ---
+  subgraph G9[User Settings & Management]
+    S1[Team Management]:::k
+    S2[Company Management]:::k
+    S3[Chart of Accounts]:::k
+    S4[Chart of Account Sub]:::k
+    S5[Customer & Logs]:::k
+    S6[User Profile]:::k
+    S7[Language Mode]:::k
+  end
+  A --> G9
+
+  %% --- End ---
+  E((End)):::danger
+  A --> E
+
+  %% --- Class Definitions ---
+  classDef default fill:#ffffff,stroke:#222222,color:#111111,stroke-width:1.6px;
+  classDef k fill:#eef7ff,stroke:#1d68d2,color:#111111,stroke-width:1.4px;
+  classDef f fill:#fff4e5,stroke:#cc8a00,color:#111111,stroke-width:1.4px;
+  classDef a fill:#f3ffe6,stroke:#5a9e1b,color:#111111,stroke-width:1.4px;
+  classDef o fill:#fde9f2,stroke:#b32268,color:#111111,stroke-width:1.4px;
+  classDef r fill:#eaf9f5,stroke:#198f8a,color:#111111,stroke-width:1.4px;
+  classDef l fill:#f6f6ff,stroke:#3f51d6,color:#111111,stroke-width:1.4px;
+  classDef danger fill:#ffe9e9,stroke:#cc3d3d,color:#111111,stroke-width:1.6px;
+
+  ```
+</details>
+
