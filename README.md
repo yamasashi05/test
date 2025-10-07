@@ -770,15 +770,15 @@ flowchart LR
 flowchart LR
   A([OA Website])
 
-  %% --- Authentication ---
+  %% Authentication
   subgraph G1[Authentication]
     R1[Register]:::k
-    R2[Sign up]:::k
-    R3[Sign in]:::k
+    R2[Sign Up]:::k
+    R3[Sign In]:::k
   end
   A --> G1
 
-  %% --- Daily Report ---
+  %% Daily Report
   subgraph G2[Daily Report]
     D1[Set Timer]:::f
     D2[Auto]:::f
@@ -786,7 +786,7 @@ flowchart LR
   end
   A --> G2
 
-  %% --- Timesheet Admin & Assignment ---
+  %% Timesheet Admin & Dashboard
   subgraph G3[Timesheet Admin & Dashboard]
     T1[Assignment]:::k
     T2[Companies]:::k
@@ -794,11 +794,11 @@ flowchart LR
     T4[Reports]:::k
     T5[Users]:::k
     T6[Reminder]:::k
-    T7[Export (CSV)]:::k
+    T7[Export CSV]:::k
   end
   A --> G3
 
-  %% --- Finance ---
+  %% Finance
   subgraph G4[Finance]
     F1[Quotation]:::f
     F2[Invoice]:::f
@@ -807,7 +807,7 @@ flowchart LR
   end
   A --> G4
 
-  %% --- Accounting ---
+  %% Accounting
   subgraph G5[Accounting]
     AC1[Registration Work]:::a
     AC2[Monthly Dashboard]:::a
@@ -816,45 +816,45 @@ flowchart LR
   end
   A --> G5
 
-  %% --- OCR ---
+  %% OCR
   subgraph G6[OCR]
     O1[Withholding Tax OCR]:::o
     O2[Credit Statement OCR]:::o
     O3[Bank Statement OCR]:::o
-    O4[Export Excel / JSON]:::o
+    O4[Export Excel or JSON]:::o
   end
   A --> G6
 
-  %% --- Reconcile ---
+  %% Reconcile
   subgraph G7[Reconcile]
     RQ1[Debt Repayment Report]:::r
     RQ2[Payment Process Report]:::r
-    RQ3[Match Invoice / Bank]:::r
+    RQ3[Match Invoice and Bank]:::r
   end
   A --> G7
 
-  %% --- Line Integration ---
+  %% Line Integration
   subgraph G8[Line Integration]
     L1[Send Message]:::l
     L2[Reminders]:::l
     L3[Holiday Notification]:::l
-    L4[Announcement & Groups]:::l
+    L4[Announcement and Groups]:::l
   end
   A --> G8
 
-  %% --- Settings & Users ---
+  %% Settings & Users
   subgraph G9[User Settings & Management]
     S1[Team Management]:::k
     S2[Company Management]:::k
     S3[Chart of Accounts]:::k
     S4[Chart of Account Sub]:::k
-    S5[Customer & Logs]:::k
+    S5[Customer and Logs]:::k
     S6[User Profile]:::k
-    S7[Language & Mode]:::k
+    S7[Language and Mode]:::k
   end
   A --> G9
 
-  %% --- Class Definitions ---
+  %% Style Classes
   classDef default fill:#ffffff,stroke:#222222,color:#111111,stroke-width:1.6px;
   classDef k fill:#eef7ff,stroke:#1d68d2,color:#111111,stroke-width:1.4px;
   classDef f fill:#fff4e5,stroke:#cc8a00,color:#111111,stroke-width:1.4px;
