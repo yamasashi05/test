@@ -179,7 +179,8 @@ export default function ServiceContract() {
   const [contractSourceUrl, setContractSourceUrl] = useState('');
   const [contractSearch, setContractSearch] = useState('');
   const [showContractPicker, setShowContractPicker] = useState(false);
-  const [showQuickContractModal, setShowQuickContractModal] = useState(false);
+  const [showContractModal, setShowContractModal] = useState(false);
+  const [contractModalMode, setContractModalMode] = useState('manage');
   const [quickContractSearch, setQuickContractSearch] = useState('');
 
   const [contractHeaders, setContractHeaders] = useState({});
@@ -204,6 +205,7 @@ export default function ServiceContract() {
   const [aiExecuting, setAiExecuting] = useState(false);
   const [aiCurrentTask, setAiCurrentTask] = useState(null);
   const [aiPendingCount, setAiPendingCount] = useState(0);
+  const isCreateMode = contractModalMode === 'create';
 
   const appendAiLog = useCallback((message, level = "info") => {
     setAiLog(prev => {
@@ -1745,12 +1747,24 @@ export default function ServiceContract() {
       setActiveProductFilter(null);
     }
   }, [activeProductFilter, populatedProducts]);
-  const openContractModal = useCallback(async (company) => {
-    if (!company) return;
-    setContractModalCompany(company);
-    setContractBusy(true);
+  const resetContractFormState = useCallback(() => {
+    setContractSelected([]);
+    setContractAmount({});
+    setContractSourceUrl('');
     setContractSearch('');
     setSmeSelected(null);
+    setSmeSaving(false);
+    setShowContractPicker(false);
+    setContractBusy(false);
+  }, []);
+
+  const openContractModal = useCallback(async (company, mode = 'manage') => {
+    if (!company) return;
+    setContractModalMode(mode);
+    setShowContractModal(true);
+    resetContractFormState();
+    setContractModalCompany(company);
+    setContractBusy(true);
     try {
       if (!catalog.length) {
         const [g1, g2] = await Promise.all([
@@ -1817,7 +1831,7 @@ export default function ServiceContract() {
     } finally {
       setContractBusy(false);
     }
-  }, [catalog.length, ensureContractHeader, token]);
+  }, [catalog.length, ensureContractHeader, resetContractFormState, token]);
 
   useEffect(() => {
     if (!companies.length) return;
@@ -1831,7 +1845,7 @@ export default function ServiceContract() {
     const target = companies.find(company => String(company.id) === companyParam);
     if (target) {
       autoOpenRef.current = companyParam;
-      openContractModal(target);
+      openContractModal(target, 'manage');
     }
   }, [companies, location.search, openContractModal]);
 
@@ -1883,17 +1897,14 @@ export default function ServiceContract() {
   }, [contractModalCompany, currentSmeLinkKey, fetchSmeCompanies, smeOptions]);
 
   const closeContractModal = useCallback(() => {
+    resetContractFormState();
     setContractModalCompany(null);
-    setContractSelected([]);
-    setContractAmount({});
-    setContractSourceUrl('');
-    setContractSearch('');
-    setSmeSelected(null);
-    setSmeSaving(false);
-    setShowContractPicker(false);
+    setShowContractModal(false);
+    setContractModalMode('manage');
+    setQuickContractSearch('');
     autoOpenRef.current = null;
     navigate('/service-contract', { replace: true });
-  }, [navigate]);
+  }, [navigate, resetContractFormState]);
 
   const saveContracts = useCallback(async () => {
     if (!contractModalCompany) return;
@@ -1969,18 +1980,22 @@ export default function ServiceContract() {
     }
   }, [contractModalCompany, ensureContractHeader, smeSelected]);
 
-  const handleManageContracts = useCallback((company) => {
+  const handleManageContracts = useCallback((company, mode = 'manage') => {
     if (!company) return;
     autoOpenRef.current = String(company.id);
     navigate(`/service-contract?company=${company.id}`);
-    openContractModal(company);
+    openContractModal(company, mode);
   }, [navigate, openContractModal]);
 
-  const handleQuickContractSelect = useCallback((company) => {
-    if (!company) return;
-    setShowQuickContractModal(false);
-    handleManageContracts(company);
-  }, [handleManageContracts]);
+  const startCreateMode = useCallback(() => {
+    autoOpenRef.current = null;
+    resetContractFormState();
+    setContractModalMode('create');
+    setShowContractModal(true);
+    setContractModalCompany(null);
+    setQuickContractSearch('');
+    navigate('/service-contract', { replace: true });
+  }, [navigate, resetContractFormState]);
   const applyRecommendedProductCodes = useCallback((codes = []) => {
     const sanitized = Array.isArray(codes)
       ? Array.from(new Set(codes.map(code => String(code || '').trim()).filter(Boolean)))
@@ -2354,7 +2369,7 @@ export default function ServiceContract() {
               <Button
                 variant="primary"
                 className="d-flex align-items-center"
-                onClick={handleOpenBatchCreateModal}
+                onClick={startCreateMode}
               >
                 <span className="me-2" role="img" aria-label="create">➕</span>
                 สร้าง
@@ -2622,14 +2637,101 @@ export default function ServiceContract() {
             </Card.Body>
           </Card>
         )}
-        <Modal show={!!contractModalCompany} onHide={closeContractModal} size="lg" centered>
+        <Modal show={showContractModal} onHide={closeContractModal} size="lg" centered>
           <Modal.Header closeButton>
             <Modal.Title>
-              สัญญาจ้าง — {companyName(contractModalCompany)}
+              {contractModalCompany ? (
+                <>
+                  {isCreateMode ? 'สร้างสัญญาใหม่' : 'สัญญาจ้าง'} — {companyName(contractModalCompany)}
+                </>
+              ) : (
+                isCreateMode ? 'สร้างสัญญาใหม่' : 'สัญญาจ้าง'
+              )}
             </Modal.Title>
           </Modal.Header>
 
           <Modal.Body>
+            {!contractModalCompany ? (
+              isCreateMode ? (
+                <>
+                  <div className="mb-3">
+                    <div className="fw-semibold">เลือกบริษัทที่ต้องการสร้างสัญญา</div>
+                    <div className="text-muted small">ค้นหาด้วยชื่อบริษัทหรือเลขประจำตัวผู้เสียภาษี</div>
+                  </div>
+                  <Form.Control
+                    type="text"
+                    placeholder="พิมพ์ชื่อบริษัทหรือเลขผู้เสียภาษี..."
+                    value={quickContractSearch}
+                    onChange={(event) => setQuickContractSearch(event.target.value)}
+                    className="mb-3"
+                  />
+                  <div className="small text-muted mb-3">
+                    พบ {quickContractCompanies.length.toLocaleString()} บริษัทที่พร้อมสำหรับการตั้งค่าสัญญา
+                  </div>
+                  <div style={{ maxHeight: '50vh', overflowY: 'auto' }}>
+                    {quickContractCompanies.length === 0 ? (
+                      <Alert variant="secondary" className="py-3 text-center">
+                        ไม่พบบริษัทตามเงื่อนไขการค้นหา
+                      </Alert>
+                    ) : (
+                      <ListGroup variant="flush">
+                        {quickContractCompanies.map(company => {
+                          const header = contractHeaders[company.id] || {};
+                          const detail = contractDetails[company.id];
+                          const items = Array.isArray(detail?.items) ? detail.items : [];
+                          const total = items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+                          const hasContract = !!contractSummary[company.id];
+                          const hasSmeLink = header?.sme_company_id != null && header.sme_company_id !== '';
+                          const hasInvoice = !!header?.invoice_ref;
+                          return (
+                            <ListGroup.Item key={company.id} className="py-3">
+                              <div className="d-flex flex-column flex-lg-row gap-3 align-items-lg-center">
+                                <div className="flex-grow-1">
+                                  <div className="fw-semibold">{companyName(company) || '-'}</div>
+                                  <div className="text-muted small">เลขผู้เสียภาษี: {companyTaxId(company) || '-'}</div>
+                                  <div className="d-flex flex-wrap gap-2 mt-2">
+                                    <Badge bg={hasContract ? 'success' : 'secondary'} className="fw-normal">
+                                      {hasContract ? 'มีสัญญาเดิม' : 'ยังไม่มีสัญญา'}
+                                    </Badge>
+                                    <Badge bg={total > 0 ? 'info' : 'secondary'} className="fw-normal text-dark">
+                                      {total > 0 ? `มูลค่าสัญญา ${total.toLocaleString()} บาท` : 'ยังไม่ระบุยอด'}
+                                    </Badge>
+                                    <Badge bg={hasSmeLink ? 'primary' : 'secondary'} className="fw-normal">
+                                      {hasSmeLink ? 'เชื่อม SME แล้ว' : 'ยังไม่เชื่อม SME'}
+                                    </Badge>
+                                    {hasInvoice && (
+                                      <Badge bg="success" className="fw-normal">
+                                        มีใบแจ้งหนี้
+                                      </Badge>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="d-grid gap-2 d-lg-flex">
+                                  <Button
+                                    variant="outline-primary"
+                                    size="sm"
+                                    className="d-flex align-items-center justify-content-center gap-2"
+                                    onClick={() => handleManageContracts(company, 'create')}
+                                  >
+                                    <i className="bi bi-pencil-square" /> เปิดฟอร์ม
+                                  </Button>
+                                </div>
+                              </div>
+                            </ListGroup.Item>
+                          );
+                        })}
+                      </ListGroup>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className="py-5 text-center">
+                  <Spinner animation="border" className="mb-2" />
+                  <div className="text-muted">กำลังโหลดข้อมูล...</div>
+                </div>
+              )
+            ) : (
+              <>
             <Row className="g-3 mb-3">
               <Col md={6}>
                 <Form.Label className="fw-semibold">Invoice Date</Form.Label>
@@ -2797,7 +2899,7 @@ export default function ServiceContract() {
                       variant="outline-primary"
                       size="sm"
                       className="w-100 d-flex align-items-center justify-content-center gap-2"
-                      onClick={() => setShowQuickContractModal(true)}
+                      onClick={startCreateMode}
                     >
                       <i className="bi bi-file-earmark-plus" /> สร้างสัญญาใหม่
                     </Button>
@@ -2865,98 +2967,21 @@ export default function ServiceContract() {
                 * ระบบจะบันทึกเฉพาะรายการที่ “ถูกเลือกไว้” พร้อมจำนวนเงิน และลิงก์ที่มาระดับสัญญา (ทั้งชุด)
               </div>
             </div>
+          </>
+        )}
           </Modal.Body>
           <Modal.Footer>
             <Button variant="secondary" onClick={closeContractModal}>ปิด</Button>
-            <Button variant="primary" onClick={saveContracts} disabled={contractBusy}>
-              {contractBusy && (
-                <Spinner animation="border" size="sm" className="me-2">
-                  <span className="visually-hidden">กำลังบันทึก...</span>
-                </Spinner>
-              )}
-              <i className="bi bi-save me-1" /> บันทึก
-            </Button>
-          </Modal.Footer>
-        </Modal>
-        <Modal show={showQuickContractModal} onHide={() => setShowQuickContractModal(false)} size="lg" centered>
-          <Modal.Header closeButton>
-            <Modal.Title>สร้างสัญญาใหม่</Modal.Title>
-          </Modal.Header>
-          <Modal.Body>
-            <div className="mb-3">
-              <div className="fw-semibold">เลือกบริษัทที่ต้องการสร้างสัญญา</div>
-              <div className="text-muted small">ค้นหาด้วยชื่อบริษัทหรือเลขประจำตัวผู้เสียภาษี</div>
-            </div>
-            <Form.Control
-              type="text"
-              placeholder="พิมพ์ชื่อบริษัทหรือเลขผู้เสียภาษี..."
-              value={quickContractSearch}
-              onChange={(event) => setQuickContractSearch(event.target.value)}
-              className="mb-3"
-            />
-            <div className="small text-muted mb-3">
-              พบ {quickContractCompanies.length.toLocaleString()} บริษัทที่พร้อมสำหรับการตั้งค่าสัญญา
-            </div>
-            <div style={{ maxHeight: '50vh', overflowY: 'auto' }}>
-              {quickContractCompanies.length === 0 ? (
-                <Alert variant="secondary" className="py-3 text-center">
-                  ไม่พบบริษัทตามเงื่อนไขการค้นหา
-                </Alert>
-              ) : (
-                <ListGroup variant="flush">
-                  {quickContractCompanies.map(company => {
-                    const header = contractHeaders[company.id] || {};
-                    const detail = contractDetails[company.id];
-                    const items = Array.isArray(detail?.items) ? detail.items : [];
-                    const total = items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-                    const hasContract = !!contractSummary[company.id];
-                    const hasSmeLink = header?.sme_company_id != null && header.sme_company_id !== '';
-                    const hasInvoice = !!header?.invoice_ref;
-                    return (
-                      <ListGroup.Item key={company.id} className="py-3">
-                        <div className="d-flex flex-column flex-lg-row gap-3 align-items-lg-center">
-                          <div className="flex-grow-1">
-                            <div className="fw-semibold">{companyName(company) || '-'}</div>
-                            <div className="text-muted small">เลขผู้เสียภาษี: {companyTaxId(company) || '-'}</div>
-                            <div className="d-flex flex-wrap gap-2 mt-2">
-                              <Badge bg={hasContract ? 'success' : 'secondary'} className="fw-normal">
-                                {hasContract ? 'มีสัญญาเดิม' : 'ยังไม่มีสัญญา'}
-                              </Badge>
-                              <Badge bg={total > 0 ? 'info' : 'secondary'} className="fw-normal text-dark">
-                                {total > 0 ? `มูลค่าสัญญา ${total.toLocaleString()} บาท` : 'ยังไม่ระบุยอด'}
-                              </Badge>
-                              <Badge bg={hasSmeLink ? 'primary' : 'secondary'} className="fw-normal">
-                                {hasSmeLink ? 'เชื่อม SME แล้ว' : 'ยังไม่เชื่อม SME'}
-                              </Badge>
-                              {hasInvoice && (
-                                <Badge bg="success" className="fw-normal">
-                                  มีใบแจ้งหนี้
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-                          <div className="d-grid gap-2 d-lg-flex">
-                            <Button
-                              variant="outline-primary"
-                              size="sm"
-                              className="d-flex align-items-center justify-content-center gap-2"
-                              onClick={() => handleQuickContractSelect(company)}
-                            >
-                              <i className="bi bi-pencil-square" /> จัดการสัญญา
-                            </Button>
-                          </div>
-                        </div>
-                      </ListGroup.Item>
-                    );
-                  })}
-                </ListGroup>
-              )}
-            </div>
-          </Modal.Body>
-          <Modal.Footer>
-            <Button variant="secondary" onClick={() => setShowQuickContractModal(false)}>
-              ปิด
-            </Button>
+            {contractModalCompany && (
+              <Button variant="primary" onClick={saveContracts} disabled={contractBusy}>
+                {contractBusy && (
+                  <Spinner animation="border" size="sm" className="me-2">
+                    <span className="visually-hidden">กำลังบันทึก...</span>
+                  </Spinner>
+                )}
+                <i className="bi bi-save me-1" /> บันทึก
+              </Button>
+            )}
           </Modal.Footer>
         </Modal>
         <Modal show={showContractPicker} onHide={() => setShowContractPicker(false)} size="lg" centered>
