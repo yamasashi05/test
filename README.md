@@ -809,13 +809,29 @@ flowchart LR
 
   %% Accounting
   subgraph G5[Accounting]
-    AC1[Registration Work]:::a
-    AC2[Monthly Dashboard]:::a
-    AC3[Finance Year]:::a
-    AC4[Tax Invoice Export]:::a
+    dir LR
+
+    %% Registration branch
+    ACC_REG[Enter Registration] --> ACC_CO[Choose a Company]
+    ACC_CO --> ACC_DBD[Create DBD]:::a
+    ACC_CO --> ACC_RD[Create RD]:::a
+    ACC_CO --> ACC_SSO[Create SSO]:::a
+    ACC_CO --> ACC_VISA[Create Visa+Work]:::a
+    ACC_CO --> ACC_PERMIT[Create Permit]:::a
+
+    %% Monthly Dashboard branch
+    ACC_MD[Enter Monthly Dashboard] --> ACC_TOT[Check total Tax of all Companies]
+    ACC_TOT --> ACC_LIST[Check Monthly Tax list]
+    ACC_LIST --> ACC_EMP[Record Employment contract]:::a
+    ACC_LIST --> ACC_INV[Create an Invoice]:::a
+    ACC_LIST --> ACC_PAY[Receive Payment]:::a
+
+    %% Finance Year branch
+    ACC_FY[Enter Finance Year] --> ACC_FD[Check Financial Dashboard]
+    ACC_FD --> ACC_ADD[Add information]:::a
   end
   A --> G5
-
+  
   %% OCR
   subgraph G6[OCR]
     O1[Withholding Tax OCR]:::o
