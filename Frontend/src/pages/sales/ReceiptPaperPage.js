@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import ReceiptPaper from './ReceiptPaper';
 import axios from 'axios';
-import { Spinner, Alert, Button, ButtonGroup } from 'react-bootstrap';
+import { Spinner, Alert, Button, ButtonGroup, Modal } from 'react-bootstrap';
 import html2pdf from 'html2pdf.js';
 import "./ReceiptPaper.css";
 
@@ -16,6 +16,14 @@ export default function ReceiptPrintPage() {
     const printRef = useRef();
     const token = localStorage.getItem('token');
     const [copyType, setCopyType] = useState('original'); // 'original' หรือ 'sao-nao'
+    const [showEmailModal, setShowEmailModal] = useState(false);
+    const [emailData, setEmailData] = useState({
+        to: '',
+        subject: '',
+        message: '',
+    });
+    const [attachedFiles, setAttachedFiles] = useState([]);
+    const [sending, setSending] = useState(false);
 
     useEffect(() => {
         setLoading(true);
@@ -34,6 +42,29 @@ export default function ReceiptPrintPage() {
             })
             .then(res2 => {
                 setQuotation(res2.data);
+                // Initialize emailData and fetch customer email
+                const initialEmailData = {
+                    to: '',
+                    subject: `Receipt ${receipt?.receipt_ref || ''}`.trim(),
+                    message: '',
+                };
+                setEmailData(initialEmailData);
+
+                if (res2.data.customer_id) {
+                    axios
+                        .get(`${process.env.REACT_APP_API_URL}/api/customers/id/${res2.data.customer_id}`, {
+                            headers: { Authorization: `Bearer ${token}` }
+                        })
+                        .then((customerRes) => {
+                            setEmailData((prev) => ({
+                                ...prev,
+                                to: customerRes.data.email || '',
+                            }));
+                        })
+                        .catch((err) => {
+                            console.error('Customer fetch error:', err.response?.data || err.message);
+                        });
+                }
                 // 3. โหลด company ถ้ามี
                 if (res2.data.company_id) {
                     return axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${res2.data.company_id}`, {
@@ -71,6 +102,109 @@ export default function ReceiptPrintPage() {
             .save();
     };
 
+    const handleShowEmailModal = async () => {
+        if (!receipt?.receipt_ref) {
+            alert('ไม่สามารถส่งอีเมลได้ เนื่องจากใบเสร็จยังไม่ถูกสร้าง');
+            return;
+        }
+        try {
+            const response = await axios.post(
+                `${process.env.REACT_APP_API_URL}/api/receipts/${id}/email-preview`,
+                {
+                    receipt: {
+                        receipt_ref: receipt.receipt_ref,
+                        customer_name: quotation?.customer_name || quotation?.contact_name || '',
+                        total: quotation?.total,
+                        due_date: quotation?.due_date,
+                    },
+                    company: company || {},
+                },
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+            setEmailData((prev) => ({
+                ...prev,
+                message: response.data.body || '',
+            }));
+        } catch (err) {
+            console.error('Email preview error:', err.response?.data || err.message);
+            setEmailData((prev) => ({ ...prev, message: '' }));
+        }
+        setShowEmailModal(true);
+    };
+
+    const handleCloseEmailModal = () => {
+        setShowEmailModal(false);
+        setAttachedFiles([]);
+    };
+
+    const handleSendEmail = async () => {
+        const { to, subject, message } = emailData;
+        if (!to) {
+            alert('Please enter recipient email');
+            return;
+        }
+        setSending(true);
+        const formData = new FormData();
+        formData.append('to', to);
+        formData.append('subject', subject);
+        formData.append('body', message);
+
+        if (printRef.current) {
+            try {
+                const pdfBlob = await html2pdf()
+                    .from(printRef.current)
+                    .set({
+                        margin: [0, 0, 0, 0],
+                        filename: `${subject || 'receipt'}.pdf`,
+                        html2canvas: { scale: 2 },
+                        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                    })
+                    .output('blob');
+                const pdfFile = new File([pdfBlob], `${subject || 'receipt'}.pdf`, { type: 'application/pdf' });
+                formData.append('attachments', pdfFile);
+            } catch (err) {
+                console.error('PDF generation error:', err);
+                alert('เกิดข้อผิดพลาดในการสร้าง PDF');
+                setSending(false);
+                return;
+            }
+        }
+
+        attachedFiles.forEach((file) => {
+            formData.append('attachments', file);
+        });
+
+        try {
+            await axios.post(
+                `${process.env.REACT_APP_API_URL}/api/receipts/${id}/send-email`,
+                formData,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        'Content-Type': 'multipart/form-data',
+                    },
+                }
+            );
+            alert('Email sent successfully');
+            setShowEmailModal(false);
+        } catch (err) {
+            console.error('Email error:', err.response?.data || err.message);
+            alert(
+                err.response?.status === 404
+                    ? 'ไม่พบใบเสร็จหรือบริการส่งอีเมลไม่พร้อมใช้งาน'
+                    : err.response?.status === 401
+                    ? 'ไม่ได้รับอนุญาต กรุณา login ใหม่'
+                    : `เกิดข้อผิดพลาดในการส่งอีเมล: ${err.response?.data?.message || err.message}`
+            );
+        } finally {
+            setSending(false);
+        }
+    };
+
+    const handleFileChange = (e) => {
+        setAttachedFiles([...e.target.files]);
+    };
+
     if (loading) {
         return (
             <div className="p-5 text-center">
@@ -96,6 +230,9 @@ export default function ReceiptPrintPage() {
                     </Button>
                     <Button variant="primary" onClick={handlePrint}>
                         <i className="bi bi-printer"></i> พิมพ์
+                    </Button>
+                    <Button variant="warning" onClick={handleShowEmailModal} disabled={!receipt?.receipt_ref}>
+                        <i className="bi bi-envelope"></i> ส่งอีเมล
                     </Button>
                 </ButtonGroup>
             </div>
@@ -125,6 +262,90 @@ export default function ReceiptPrintPage() {
                     copyType={copyType}
                     mode="print"
                 />
+
+            <Modal show={showEmailModal} onHide={handleCloseEmailModal}>
+                <Modal.Header closeButton>
+                    <Modal.Title>ส่งใบเสร็จ</Modal.Title>
+                </Modal.Header>
+                <Modal.Body>
+                    {sending && (
+                        <Alert variant="info" className="mb-3">
+                            <Spinner animation="border" size="sm" /> กำลังส่งอีเมล...
+                        </Alert>
+                    )}
+                    <div>
+                        <label>ถึง:</label>
+                        <input
+                            type="email"
+                            name="to"
+                            value={emailData.to}
+                            onChange={(e) =>
+                                setEmailData((prev) => ({ ...prev, to: e.target.value }))
+                            }
+                            className="form-control mb-2"
+                            placeholder="ระบุอีเมลผู้รับ"
+                        />
+                    </div>
+                    <div>
+                        <label>หัวข้อ:</label>
+                        <input
+                            type="text"
+                            name="subject"
+                            value={emailData.subject}
+                            onChange={(e) =>
+                                setEmailData((prev) => ({ ...prev, subject: e.target.value }))
+                            }
+                            className="form-control mb-2"
+                            placeholder="ระบุหัวข้อ"
+                        />
+                    </div>
+                    <div>
+                        <label>ไฟล์แนบ:</label>
+                        <div className="mb-2">
+                            {receipt?.receipt_ref && (
+                                <span style={{ color: '#007bff' }}>{`${emailData.subject}.pdf`}</span>
+                            )}
+                        </div>
+                        <div>
+                            <span>แนบไฟล์เพิ่มเติม</span>
+                            <input
+                                type="file"
+                                multiple
+                                onChange={handleFileChange}
+                                className="form-control mb-2"
+                            />
+                        </div>
+                        {attachedFiles.length > 0 && (
+                            <ul>
+                                {Array.from(attachedFiles).map((file, index) => (
+                                    <li key={index}>{file.name}</li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
+                    <div>
+                        <label>ข้อความ:</label>
+                        <textarea
+                            name="message"
+                            value={emailData.message}
+                            onChange={(e) =>
+                                setEmailData((prev) => ({ ...prev, message: e.target.value }))
+                            }
+                            className="form-control mb-2"
+                            placeholder="ระบุข้อความ"
+                            rows="5"
+                        />
+                    </div>
+                </Modal.Body>
+                <Modal.Footer>
+                    <Button variant="secondary" onClick={handleCloseEmailModal}>
+                        ยกเลิก
+                    </Button>
+                    <Button variant="primary" onClick={handleSendEmail}>
+                        ส่ง
+                    </Button>
+                </Modal.Footer>
+            </Modal>
             </div>
         </>
     );

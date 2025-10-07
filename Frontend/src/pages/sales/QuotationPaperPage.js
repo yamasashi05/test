@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import QuotationPaper from './QuotationPaper';
 import axios from 'axios';
-import { Spinner, Alert, Button, ButtonGroup } from 'react-bootstrap';
+import { Spinner, Alert, Button, ButtonGroup, Modal } from 'react-bootstrap';
 import html2pdf from 'html2pdf.js';
 import "./QuotationPaper.css";
 // Reuse shared A4/page-break styles used by invoices
@@ -17,7 +17,14 @@ export default function QuotationPaperPage() {
     const printRef = useRef();
     const token = localStorage.getItem('token');
     const [copyType, setCopyType] = useState('original'); // 'original' หรือ 'sao-nao'
-
+    const [showEmailModal, setShowEmailModal] = useState(false);
+    const [emailData, setEmailData] = useState({
+        to: '',
+        subject: '',
+        message: '',
+    });
+    const [attachedFiles, setAttachedFiles] = useState([]);
+    const [sending, setSending] = useState(false);
     // 1. โหลด Quotation ก่อน
     useEffect(() => {
         setLoading(true);
@@ -29,13 +36,39 @@ export default function QuotationPaperPage() {
             .then((res) => {
                 const q = { ...res.data, items: res.data.items || [] };
                 setQuotation(q);
+
+                // Initialize emailData and fetch customer email
+                const initialEmailData = {
+                    to: '',
+                    subject: `Quotation ${q.quotation_no || ''}`.trim(),
+                    message: '',
+                };
+                setEmailData(initialEmailData);
+
+                if (q.customer_id) {
+                    axios
+                        .get(`${process.env.REACT_APP_API_URL}/api/customers/id/${q.customer_id}`, {
+                            headers: { Authorization: `Bearer ${token}` }
+                        })
+                        .then((customerRes) => {
+                            setEmailData((prev) => ({
+                                ...prev,
+                                to: customerRes.data.email || '',
+                            }));
+                        })
+                        .catch((err) => {
+                            console.error('Customer fetch error:', err.response?.data || err.message);
+                        });
+                }
+
                 setLoading(false);
 
-                // 2. ถ้ามี company_id ให้โหลด company ต่อ
+                // Fetch company data if company_id exists
                 if (q.company_id) {
-                    axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${q.company_id}`, {
-                        headers: { Authorization: `Bearer ${token}` }
-                    })
+                    axios
+                        .get(`${process.env.REACT_APP_API_URL}/api/sme_company/${q.company_id}`, {
+                            headers: { Authorization: `Bearer ${token}` }
+                        })
                         .then(res2 => setCompany(res2.data))
                         .catch(() => setCompany(null));
                 }
@@ -76,21 +109,124 @@ export default function QuotationPaperPage() {
             .save();
     };
 
-    if (loading) {
-        return (
-            <div className="p-5 text-center">
-                <Spinner animation="border" /> <span className="ms-2">กำลังโหลดใบเสนอราคา...</span>
-            </div>
-        );
-    }
+    const handleShowEmailModal = async () => {
+        if (!quotation?.quotation_no) {
+            alert('ไม่สามารถส่งอีเมลได้ เนื่องจากใบเสนอราคายังไม่ถูกสร้าง');
+            return;
+        }
+        try {
+            const response = await axios.post(
+                `${process.env.REACT_APP_API_URL}/api/quotations/${id}/email-preview`,
+                {
+                    quotation: {
+                        quotation_no: quotation.quotation_no,
+                        customer_name: quotation.customer_name || quotation.contact_name || '',
+                        total: quotation.total,
+                        due_date: quotation.due_date,
+                    },
+                    company: company || {},
+                },
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+            setEmailData((prev) => ({
+                ...prev,
+                message: response.data.body || '',
+            }));
+        } catch (err) {
+            console.error('Email preview error:', err.response?.data || err.message);
+            setEmailData((prev) => ({ ...prev, message: '' }));
+        }
+        setShowEmailModal(true);
+    };
 
-    if (error) {
-        return (
-            <div className="p-5 text-center">
-                <Alert variant="danger">{error}</Alert>
-            </div>
-        );
-    }
+    const handleCloseEmailModal = () => {
+        setShowEmailModal(false);
+        setAttachedFiles([]);
+    };
+
+    const handleSendEmail = async () => {
+        const { to, subject, message } = emailData;
+        if (!to) {
+            alert('Please enter recipient email');
+            return;
+        }
+        setSending(true);
+        const formData = new FormData();
+        formData.append('to', to);
+        formData.append('subject', subject);
+        formData.append('body', message);
+
+        if (printRef.current) {
+            try {
+                const pdfBlob = await html2pdf()
+                    .from(printRef.current)
+                    .set({
+                        margin: [0, 0, 0, 0],
+                        filename: `${subject || 'quotation'}.pdf`,
+                        html2canvas: { scale: 2 },
+                        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                    })
+                    .output('blob');
+                const pdfFile = new File([pdfBlob], `${subject || 'quotation'}.pdf`, { type: 'application/pdf' });
+                formData.append('attachments', pdfFile);
+            } catch (err) {
+                console.error('PDF generation error:', err);
+                alert('เกิดข้อผิดพลาดในการสร้าง PDF');
+                setSending(false);
+                return;
+            }
+        }
+
+        attachedFiles.forEach((file) => {
+            formData.append('attachments', file);
+        });
+
+        try {
+            await axios.post(
+                `${process.env.REACT_APP_API_URL}/api/quotations/${id}/send-email`,
+                formData,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        'Content-Type': 'multipart/form-data',
+                    },
+                }
+            );
+            alert('Email sent successfully');
+            setShowEmailModal(false);
+        } catch (err) {
+            console.error('Email error:', err.response?.data || err.message);
+            alert(
+                err.response?.status === 404
+                    ? 'ไม่พบใบเสนอราคาหรือบริการส่งอีเมลไม่พร้อมใช้งาน'
+                    : err.response?.status === 401
+                    ? 'ไม่ได้รับอนุญาต กรุณา login ใหม่'
+                    : `เกิดข้อผิดพลาดในการส่งอีเมล: ${err.response?.data?.message || err.message}`
+            );
+        } finally {
+            setSending(false);
+        }
+    };
+
+    const handleFileChange = (e) => {
+        setAttachedFiles([...e.target.files]);
+    };
+
+        if (loading) {
+            return (
+                <div className="p-5 text-center">
+                    <Spinner animation="border" /> <span className="ms-2">กำลังโหลดใบเสนอราคา...</span>
+                </div>
+            );
+        }
+
+        if (error) {
+            return (
+                <div className="p-5 text-center">
+                    <Alert variant="danger">{error}</Alert>
+                </div>
+            );
+        }
 
     return (
         <>
@@ -101,6 +237,9 @@ export default function QuotationPaperPage() {
                     </Button>
                     <Button variant="primary" onClick={handlePrint}>
                         <i className="bi bi-printer"></i> พิมพ์
+                    </Button>
+                    <Button variant="warning" onClick={handleShowEmailModal} disabled={!quotation?.quotation_no}>
+                        <i className="bi bi-envelope"></i> ส่งอีเมล
                     </Button>
                 </ButtonGroup>
             </div>
@@ -129,6 +268,90 @@ export default function QuotationPaperPage() {
                     mode="print"
                     copyType={copyType}
                 />
+
+                <Modal show={showEmailModal} onHide={handleCloseEmailModal}>
+                    <Modal.Header closeButton>
+                        <Modal.Title>ส่งใบเสนอราคา</Modal.Title>
+                    </Modal.Header>
+                    <Modal.Body>
+                        {sending && (
+                            <Alert variant="info" className="mb-3">
+                                <Spinner animation="border" size="sm" /> กำลังส่งอีเมล...
+                            </Alert>
+                        )}
+                        <div>
+                            <label>ถึง:</label>
+                            <input
+                                type="email"
+                                name="to"
+                                value={emailData.to}
+                                onChange={(e) =>
+                                    setEmailData((prev) => ({ ...prev, to: e.target.value }))
+                                }
+                                className="form-control mb-2"
+                                placeholder="ระบุอีเมลผู้รับ"
+                            />
+                        </div>
+                        <div>
+                            <label>หัวข้อ:</label>
+                            <input
+                                type="text"
+                                name="subject"
+                                value={emailData.subject}
+                                onChange={(e) =>
+                                    setEmailData((prev) => ({ ...prev, subject: e.target.value }))
+                                }
+                                className="form-control mb-2"
+                                placeholder="ระบุหัวข้อ"
+                            />
+                        </div>
+                        <div>
+                            <label>ไฟล์แนบ:</label>
+                            <div className="mb-2">
+                                {quotation?.quotation_no && (
+                                    <span style={{ color: '#007bff' }}>{`${emailData.subject}.pdf`}</span>
+                                )}
+                            </div>
+                            <div>
+                                <span>แนบไฟล์เพิ่มเติม</span>
+                                <input
+                                    type="file"
+                                    multiple
+                                    onChange={handleFileChange}
+                                    className="form-control mb-2"
+                                />
+                            </div>
+                            {attachedFiles.length > 0 && (
+                                <ul>
+                                    {Array.from(attachedFiles).map((file, index) => (
+                                        <li key={index}>{file.name}</li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                        <div>
+                            <label>ข้อความ:</label>
+                            <textarea
+                                name="message"
+                                value={emailData.message}
+                                onChange={(e) =>
+                                    setEmailData((prev) => ({ ...prev, message: e.target.value }))
+                                }
+                                className="form-control mb-2"
+                                placeholder="ระบุข้อความ"
+                                rows="5"
+                            />
+                        </div>
+                    </Modal.Body>
+                    <Modal.Footer>
+                        <Button variant="secondary" onClick={handleCloseEmailModal}>
+                            ยกเลิก
+                        </Button>
+                        <Button variant="primary" onClick={handleSendEmail}>
+                            ส่ง
+                        </Button>
+                    </Modal.Footer>
+                </Modal>
 
             </div>
         </>
