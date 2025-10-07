@@ -311,11 +311,11 @@ const handleFileChange = (e) => {
                     <Button variant="success" onClick={handleDownloadPDF}>
                         <i className="bi bi-file-earmark-arrow-down"></i> ดาวน์โหลด PDF
                     </Button>
-                    <Button variant="warning" onClick={handleShowEmailModal} disabled={!quotation?.invoice_ref}>
-                        <i className="bi bi-envelope"></i> ส่งอีเมล
-                    </Button>
                     <Button variant="primary" onClick={handlePrint}>
                         <i className="bi bi-printer"></i> พิมพ์
+                    </Button>
+                    <Button variant="warning" onClick={handleShowEmailModal} disabled={!quotation?.invoice_ref}>
+                        <i className="bi bi-envelope"></i> ส่งอีเมล
                     </Button>
                 </ButtonGroup>
             </div>
