@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import * as XLSX from 'xlsx';
-import Select from 'react-select';
 import CreatableSelect from 'react-select/creatable';
 import Sidebar from '../Components/Sidebar';
 import {
@@ -169,6 +168,8 @@ export default function ServiceContract() {
   const [batchSelectedProducts, setBatchSelectedProducts] = useState([]);
   const [batchCreateSubmitting, setBatchCreateSubmitting] = useState(false);
   const [batchValidationError, setBatchValidationError] = useState('');
+  const [batchCompanySearch, setBatchCompanySearch] = useState('');
+  const [batchProductSearch, setBatchProductSearch] = useState('');
 
   const [contractModalCompany, setContractModalCompany] = useState(null);
   const [contractBusy, setContractBusy] = useState(false);
@@ -226,6 +227,24 @@ export default function ServiceContract() {
   const [autoInvoiceProgress, setAutoInvoiceProgress] = useState({ current: 0, total: 0 });
   const [autoReceiptRunning, setAutoReceiptRunning] = useState(false);
   const [autoReceiptProgress, setAutoReceiptProgress] = useState({ current: 0, total: 0 });
+
+  const toggleBatchCompany = useCallback((companyId) => {
+    setBatchSelectedCompanyIds(prev => {
+      const id = String(companyId);
+      if (prev.includes(id)) return [];
+      return [id];
+    });
+  }, []);
+
+  const toggleBatchProduct = useCallback((productCode) => {
+    setBatchSelectedProducts(prev => {
+      const code = String(productCode);
+      if (prev.includes(code)) {
+        return prev.filter(item => item !== code);
+      }
+      return [...prev, code];
+    });
+  }, []);
 
   const token = localStorage.getItem('token');
   const navigate = useNavigate();
@@ -842,13 +861,15 @@ export default function ServiceContract() {
   }, [companies, searchTerm, activeProductFilter, contractDetails, contractSummary]);
 
   const handleOpenBatchCreateModal = useCallback(() => {
-    setBatchSelectedCompanyIds(filteredCompanies.map(company => String(company.id)));
+    setBatchSelectedCompanyIds([]);
     setBatchSelectedProducts([]);
     setBatchInvoiceDate(defaultInvoiceDate);
     setBatchDueDate(defaultDueDate);
     setBatchValidationError('');
+    setBatchCompanySearch('');
+    setBatchProductSearch('');
     setShowBatchCreateModal(true);
-  }, [defaultDueDate, defaultInvoiceDate, filteredCompanies]);
+  }, [defaultDueDate, defaultInvoiceDate]);
 
   const handleCloseBatchCreateModal = useCallback(() => {
     if (batchCreateSubmitting) return;
@@ -861,7 +882,7 @@ export default function ServiceContract() {
       return;
     }
     if (!batchSelectedCompanyIds.length) {
-      setBatchValidationError('กรุณาเลือกบริษัทอย่างน้อยหนึ่งแห่ง');
+      setBatchValidationError('กรุณาเลือกบริษัทที่ต้องการ');
       return;
     }
     if (!batchInvoiceDate || !batchDueDate) {
@@ -1136,29 +1157,34 @@ export default function ServiceContract() {
 
   const populatedProducts = useMemo(() => catalog, [catalog]);
 
-  const companySelectOptions = useMemo(() => (
-    companies.map(company => ({
-      value: String(company.id),
-      label: `${companyName(company) || '-'}${companyTaxId(company) ? ` • ${companyTaxId(company)}` : ''}`
-    }))
-  ), [companies]);
+  const batchVisibleCompanies = useMemo(() => {
+    const term = batchCompanySearch.trim().toLowerCase();
+    return companies
+      .slice()
+      .sort((a, b) => companyName(a).localeCompare(companyName(b)))
+      .filter(company => {
+        if (!term) return true;
+        const name = companyName(company).toLowerCase();
+        const tax = companyTaxId(company).toLowerCase();
+        return name.includes(term) || tax.includes(term);
+      });
+  }, [companies, batchCompanySearch]);
 
-  const selectedCompanyOptions = useMemo(() => {
-    const selectedSet = new Set((batchSelectedCompanyIds || []).map(value => String(value)));
-    return companySelectOptions.filter(option => selectedSet.has(String(option.value)));
-  }, [batchSelectedCompanyIds, companySelectOptions]);
-
-  const productSelectOptions = useMemo(() => (
-    catalog.map(item => ({
-      value: String(item.code),
-      label: `[${item.sub_account_id}] ${item.name || item.code} (${item.code})`
-    }))
-  ), [catalog]);
-
-  const selectedProductOptions = useMemo(() => {
-    const selectedSet = new Set((batchSelectedProducts || []).map(value => String(value)));
-    return productSelectOptions.filter(option => selectedSet.has(String(option.value)));
-  }, [batchSelectedProducts, productSelectOptions]);
+  const batchVisibleProducts = useMemo(() => {
+    const list = Array.isArray(catalog) ? catalog : [];
+    const term = batchProductSearch.trim().toLowerCase();
+    const filtered = term
+      ? list.filter(item => {
+          const name = String(item.name || '').toLowerCase();
+          const code = String(item.code || '').toLowerCase();
+          const sub = String(item.sub_account_id || '').toLowerCase();
+          return name.includes(term) || code.includes(term) || sub.includes(term);
+        })
+      : list;
+    return filtered
+      .slice()
+      .sort((a, b) => String(a.name || a.code || '').localeCompare(String(b.name || b.code || '')));
+  }, [catalog, batchProductSearch]);
 
   const selectedExportHeaders = useMemo(
     () => EXPORT_FIELD_DEFINITIONS
@@ -2427,33 +2453,15 @@ export default function ServiceContract() {
             </Row>
             <Form.Group className="mb-4">
               <Form.Label className="fw-semibold">เลือกบริษัท</Form.Label>
-              <Select
-                isMulti
-                classNamePrefix="react-select"
-                closeMenuOnSelect={false}
-                hideSelectedOptions={false}
-                options={companySelectOptions}
-                value={selectedCompanyOptions}
-                onChange={(selected) => {
-                  const values = Array.isArray(selected)
-                    ? selected.map(option => String(option.value))
-                    : [];
-                  setBatchSelectedCompanyIds(values);
-                }}
-                placeholder="ค้นหา/เลือกบริษัททั้งหมดในระบบ..."
-                isDisabled={batchCreateSubmitting}
-                menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
-                styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
+              <Form.Control
+                type="text"
+                placeholder="ค้นหา/กรองชื่อบริษัทหรือเลขผู้เสียภาษี..."
+                value={batchCompanySearch}
+                onChange={(event) => setBatchCompanySearch(event.target.value)}
+                disabled={batchCreateSubmitting}
               />
               <div className="d-flex flex-wrap gap-2 small mt-2 align-items-center">
-                <Button
-                  variant="outline-secondary"
-                  size="sm"
-                  onClick={() => setBatchSelectedCompanyIds(companySelectOptions.map(option => String(option.value)))}
-                  disabled={batchCreateSubmitting || !companySelectOptions.length}
-                >
-                  เลือกทั้งหมด
-                </Button>
+                <div className="text-muted">เลือกได้ครั้งละ 1 บริษัท</div>
                 <Button
                   variant="outline-secondary"
                   size="sm"
@@ -2463,26 +2471,115 @@ export default function ServiceContract() {
                   ล้างการเลือก
                 </Button>
                 <div className="ms-auto text-muted">
-                  เลือกแล้ว {batchSelectedCompanyIds.length.toLocaleString()} / {companySelectOptions.length.toLocaleString()} บริษัท
+                  พบ {batchVisibleCompanies.length.toLocaleString()} บริษัท
                 </div>
+              </div>
+              <div style={{ maxHeight: '45vh', overflowY: 'auto' }} className="mt-3">
+                {batchVisibleCompanies.length === 0 ? (
+                  <Alert variant="secondary" className="py-2 mb-0">
+                    ไม่พบบริษัทที่ตรงกับเงื่อนไข
+                  </Alert>
+                ) : (
+                  <Row className="g-2">
+                    {batchVisibleCompanies.map(company => {
+                      const id = String(company.id);
+                      const active = batchSelectedCompanyIds.includes(id);
+                      const header = contractHeaders[company.id];
+                      const detail = contractDetails[company.id];
+                      const contractItems = Array.isArray(detail?.items) ? detail.items : [];
+                      const totalContract = contractItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+                      const payableContracts = contractItems.filter(item => Number(item.amount || 0) > 0);
+                      const hasInvoice = !!header?.invoice_ref;
+                      const hasSmeLink = header?.sme_company_id != null && header.sme_company_id !== '';
+                      const mutedClass = active ? 'text-primary' : 'text-muted';
+                      return (
+                        <Col md={6} key={id}>
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            className={`border rounded-3 p-3 h-100 position-relative ${active ? 'border-primary' : 'border-light'} bg-white`}
+                            style={{
+                              cursor: batchCreateSubmitting ? 'not-allowed' : 'pointer',
+                              boxShadow: active ? '0 0 0 0.25rem rgba(13,110,253,0.15)' : 'none',
+                              background: active ? 'rgba(13,110,253,0.05)' : 'white'
+                            }}
+                            onClick={() => {
+                              if (batchCreateSubmitting) return;
+                              toggleBatchCompany(company.id);
+                            }}
+                            onKeyDown={(event) => {
+                              if (batchCreateSubmitting) return;
+                              if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault();
+                                toggleBatchCompany(company.id);
+                              }
+                            }}
+                          >
+                            {active && (
+                              <div className="position-absolute top-0 end-0 pe-3 pt-3 text-primary">
+                                <i className="bi bi-check-circle-fill" />
+                              </div>
+                            )}
+                            <div className="fw-semibold mb-1">{companyName(company) || '-'}</div>
+                            <div className={`small ${mutedClass}`}>
+                              เลขผู้เสียภาษี: {companyTaxId(company) || '-'}
+                            </div>
+                            <div className="d-flex flex-wrap gap-2 mt-2">
+                              <Badge bg={payableContracts.length ? 'light' : 'secondary'} text={payableContracts.length ? 'dark' : undefined} className="fw-normal">
+                                {payableContracts.length ? `${payableContracts.length.toLocaleString()} บริการ` : 'ไม่มีบริการ'}
+                              </Badge>
+                              <Badge bg={hasSmeLink ? 'success' : 'warning'} className={`fw-normal ${hasSmeLink ? '' : 'text-dark'}`}>
+                                {hasSmeLink ? 'เชื่อม SME แล้ว' : 'ยังไม่เชื่อม SME'}
+                              </Badge>
+                              <Badge bg={hasInvoice ? 'secondary' : 'info'} className={`fw-normal ${hasInvoice ? '' : 'text-dark'}`}>
+                                {hasInvoice ? 'มีใบแจ้งหนี้แล้ว' : 'ยังไม่สร้างใบแจ้งหนี้'}
+                              </Badge>
+                            </div>
+                            {totalContract > 0 && (
+                              <div className={`small mt-2 ${mutedClass}`}>
+                                ยอดรวมสัญญา: {totalContract.toLocaleString()} บาท/เดือน
+                              </div>
+                            )}
+                          </div>
+                        </Col>
+                      );
+                    })}
+                  </Row>
+                )}
               </div>
             </Form.Group>
             <Form.Group>
               <Form.Label className="fw-semibold">เลือกรายการบริการ</Form.Label>
-              <div className="d-flex flex-wrap gap-2 small mb-2">
+              <Form.Control
+                type="text"
+                placeholder="ค้นหาบริการ (COA กลุ่ม G1/G2)..."
+                value={batchProductSearch}
+                onChange={(event) => setBatchProductSearch(event.target.value)}
+                disabled={batchCreateSubmitting || !catalog.length}
+              />
+              <div className="d-flex flex-wrap gap-2 small mt-2 align-items-center">
                 <Button
                   variant="outline-secondary"
                   size="sm"
-                  onClick={() => setBatchSelectedProducts(productSelectOptions.map(option => String(option.value)))}
-                  disabled={batchCreateSubmitting || !productSelectOptions.length}
+                  onClick={() => {
+                    if (batchCreateSubmitting) return;
+                    const allCodes = (Array.isArray(catalog) ? catalog : [])
+                      .map(item => String(item.code || ''))
+                      .filter(Boolean);
+                    setBatchSelectedProducts(allCodes);
+                  }}
+                  disabled={batchCreateSubmitting || !catalog.length}
                 >
                   เลือกทั้งหมด
                 </Button>
                 <Button
                   variant="outline-secondary"
                   size="sm"
-                  onClick={() => setBatchSelectedProducts([])}
-                  disabled={batchCreateSubmitting || !batchSelectedProducts.length}
+                  onClick={() => {
+                    setBatchSelectedProducts([]);
+                    setBatchProductSearch('');
+                  }}
+                  disabled={batchCreateSubmitting || (!batchSelectedProducts.length && !batchProductSearch)}
                 >
                   แสดงทุกบริการ
                 </Button>
@@ -2492,27 +2589,56 @@ export default function ServiceContract() {
                     : 'ไม่เลือก = ใช้บริการทั้งหมด'}
                 </div>
               </div>
-              <Select
-                isMulti
-                classNamePrefix="react-select"
-                closeMenuOnSelect={false}
-                hideSelectedOptions={false}
-                options={productSelectOptions}
-                value={selectedProductOptions}
-                onChange={(selected) => {
-                  const values = Array.isArray(selected)
-                    ? selected.map(option => String(option.value))
-                    : [];
-                  setBatchSelectedProducts(values);
-                }}
-                placeholder="เลือกบริการกลุ่ม G1/G2..."
-                isDisabled={batchCreateSubmitting || !productSelectOptions.length}
-                menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
-                styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
-              />
-              {productSelectOptions.length === 0 && (
-                <div className="text-muted small mt-2">ไม่พบรายการบริการ (COA G1/G2)</div>
-              )}
+              <div style={{ maxHeight: '45vh', overflowY: 'auto' }} className="mt-3">
+                {batchVisibleProducts.length === 0 ? (
+                  <Alert variant="secondary" className="py-2 mb-0">
+                    {catalog.length ? 'ไม่พบบริการที่ตรงกับคำค้น' : 'ไม่พบรายการบริการ (COA G1/G2)'}
+                  </Alert>
+                ) : (
+                  <Row className="g-2">
+                    {batchVisibleProducts.map(item => {
+                      const code = String(item.code || '');
+                      const active = batchSelectedProducts.includes(code);
+                      const mutedClass = active ? 'text-primary' : 'text-muted';
+                      return (
+                        <Col md={6} key={`${item.sub_account_id || 'na'}_${code}`}>
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            className={`border rounded-3 p-3 h-100 position-relative ${active ? 'border-primary' : 'border-light'} bg-white`}
+                            style={{
+                              cursor: batchCreateSubmitting ? 'not-allowed' : 'pointer',
+                              boxShadow: active ? '0 0 0 0.25rem rgba(13,110,253,0.15)' : 'none',
+                              background: active ? 'rgba(13,110,253,0.05)' : 'white'
+                            }}
+                            onClick={() => {
+                              if (batchCreateSubmitting) return;
+                              toggleBatchProduct(code);
+                            }}
+                            onKeyDown={(event) => {
+                              if (batchCreateSubmitting) return;
+                              if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault();
+                                toggleBatchProduct(code);
+                              }
+                            }}
+                          >
+                            {active && (
+                              <div className="position-absolute top-0 end-0 pe-3 pt-3 text-primary">
+                                <i className="bi bi-check-circle-fill" />
+                              </div>
+                            )}
+                            <div className="fw-semibold">{item.name || item.product_name || code || '-'}</div>
+                            <div className={`small ${mutedClass}`}>
+                              [{item.sub_account_id || '-'}] {code}
+                            </div>
+                          </div>
+                        </Col>
+                      );
+                    })}
+                  </Row>
+                )}
+              </div>
               <div className="form-text mt-2">
                 ระบบจะสร้างจากรายการที่เลือก หากไม่เลือกจะใช้ทุกบริการที่มีจำนวนเงินมากกว่า 0
               </div>
