@@ -419,7 +419,7 @@ export default function Sidebar() {
             className="sidebar-brand"
             href="https://ornthai.com"
             rel="noopener noreferrer"
-            style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}
+            style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginLeft: 4 }}
             onClick={(e) => {
               e.preventDefault();
               setSettingsNavOpen(false);
@@ -570,9 +570,9 @@ export default function Sidebar() {
                   onClick={() => setProfileOpen((v) => !v)}
                   title={isCollapsed ? user.name : undefined}
                 >
-                  <span className="menu-icon" style={{ display: "flex", alignItems: "center", width: 15, height: 15, borderRadius: "30%" }}>
+                  <span className="menu-icon" style={{ display: "flex", alignItems: "center" }}>
                     {user.avatar ? (
-                      <img src={user.avatar} alt="avatar" className="avatar-img"  />
+                      <img src={user.avatar} alt="avatar" className="avatar-img" />
                     ) : (
                       <div className="avatar-fallback">
                         {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
