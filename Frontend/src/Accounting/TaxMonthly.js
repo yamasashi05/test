@@ -1862,14 +1862,7 @@ export default function TaxMonthlyCards() {
                       </Row>
 
                       <div className="position-absolute end-0 bottom-0 m-2 d-flex gap-2">
-                        {/* สัญญาจ้าง */}
-                        <Button
-                          variant="outline-dark"
-                          size="sm"
-                          onClick={(e) => { e.stopPropagation(); navigate(`/service-contract?company=${company.id}`); }}
-                        >
-                          <i className="bi bi-file-earmark-text me-1" /> สัญญาจ้าง
-                        </Button>
+                       
 
                         {/* ปุ่มสร้าง Invoice */}
                         <OverlayTrigger
