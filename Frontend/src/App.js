@@ -1,6 +1,6 @@
 // React & Router
 import React from 'react';
-import { useNavigate, BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { useNavigate, useLocation, BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 
 // CSS & Bootstrap
 import 'bootstrap/dist/css/bootstrap.min.css';
@@ -63,6 +63,20 @@ import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
 import CustomersPage from './pages/sales/CustomersPage';
 import LineGroup from './pages/sales/LineGroup'; // Assuming you have a LineGroup component
 
+const HIDE_AI_AGENT_PATHS = [
+  '/login',
+  '/logout',
+  '/settings',
+  '/user-profile',
+  '/team-management',
+  '/CRUDSMECompany',
+  '/ChartOfAccounts',
+  '/ChartOfAccountSub',
+  '/CustomerCRUD',
+  '/logsviewer',
+  '/manage-users',
+];
+
 
 // import Sidebar from './Components/Sidebar';
 // import InvoicePage from './pages/sales/InvoicePage';
@@ -74,6 +88,14 @@ function App() {
   const token = localStorage.getItem('token');
   const role = localStorage.getItem('role');
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const shouldShowAIAgent = React.useMemo(() => {
+    const currentPath = location.pathname || '';
+    return !HIDE_AI_AGENT_PATHS.some((path) =>
+      currentPath === path || currentPath.startsWith(`${path}/`)
+    );
+  }, [location.pathname]);
 
 
 
@@ -151,7 +173,7 @@ function App() {
         <Route path="/:id/sales/customers" element={token ? <CustomerPage /> : <Navigate to="/login" />} />
         */}
       </Routes>
-      <AIAgent />
+      {shouldShowAIAgent && <AIAgent />}
     </div>
   );
   // return (
