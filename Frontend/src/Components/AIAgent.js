@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { FaRobot } from 'react-icons/fa';
 
-const AIAgentButton = () => {
+const AIAgent = () => {
   const [isOpen, setIsOpen] = useState(false);
 
   const togglePanel = () => {
@@ -15,7 +15,7 @@ const AIAgentButton = () => {
           <div className="ai-agent-panel__header d-flex justify-content-between align-items-start">
             <div>
               <p className="ai-agent-panel__eyebrow mb-1">Need a hand?</p>
-              <h2 className="ai-agent-panel__title">AIDA, your AI assistant</h2>
+              <h2 className="ai-agent-panel__title">OA BOT, your AI assistant</h2>
             </div>
             <button
               type="button"
@@ -51,4 +51,4 @@ const AIAgentButton = () => {
   );
 };
 
-export default AIAgentButton;
+export default AIAgent;

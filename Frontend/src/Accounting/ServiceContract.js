@@ -4,6 +4,7 @@ import axios from 'axios';
 import * as XLSX from 'xlsx';
 import CreatableSelect from 'react-select/creatable';
 import Sidebar from '../Components/Sidebar';
+import LineChat from '../Components/LineChat';
 import {
   Container,
   Row,
@@ -3312,6 +3313,7 @@ export default function ServiceContract() {
           </Modal.Footer>
         </Modal>
       </Container>
+       <LineChat />
     </div>
   );
 }

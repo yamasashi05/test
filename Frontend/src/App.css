@@ -162,8 +162,8 @@ body.sidebar-collapsed {
 }
 .ai-agent-container {
   position: fixed;
-  bottom: 2.5rem;
-  right: 2.5rem;
+  bottom: 5.5rem;
+  right: 1.5rem;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -181,7 +181,7 @@ body.sidebar-collapsed {
   align-items: center;
   justify-content: center;
   color: #fff;
-  background: radial-gradient(circle at 30% 30%, #9d6cff, #4a1d99 70%);
+  background: radial-gradient(circle at 30% 30%, #6ca7ff, #1f1d99 70%);
   box-shadow: 0 20px 35px rgba(74, 29, 153, 0.35), 0 0 0 4px rgba(255, 255, 255, 0.2);
   cursor: pointer;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
