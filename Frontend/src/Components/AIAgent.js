@@ -15,7 +15,7 @@ const AIAgent = () => {
           <div className="ai-agent-panel__header d-flex justify-content-between align-items-start">
             <div>
               <p className="ai-agent-panel__eyebrow mb-1">Need a hand?</p>
-              <h2 className="ai-agent-panel__title">OA BOT, your AI assistant</h2>
+              <h2 className="ai-agent-panel__title ">OA Assistant</h2>
             </div>
             <button
               type="button"
@@ -31,7 +31,7 @@ const AIAgent = () => {
             discover insights across your workspace.
           </p>
           <button type="button" className="ai-agent-panel__cta">
-            Launch assistant
+            Launch OA Assistant
           </button>
         </div>
       )}
@@ -45,7 +45,7 @@ const AIAgent = () => {
         onClick={togglePanel}
       >
         <FaRobot className="ai-agent-button__icon" />
-        <span className="visually-hidden">AI Assistant</span>
+        <span className="visually-hidden">OA Assistant</span>
       </button>
     </div>
   );
