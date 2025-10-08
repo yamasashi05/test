@@ -3024,14 +3024,7 @@ export default function ServiceContract() {
                     >
                       <i className="bi bi-plus-square" /> เพิ่มรายการสัญญา
                     </Button>
-                    <Button
-                      variant="outline-primary"
-                      size="sm"
-                      className="w-100 d-flex align-items-center justify-content-center gap-2"
-                      onClick={startCreateMode}
-                    >
-                      <i className="bi bi-file-earmark-plus" /> สร้างสัญญาใหม่
-                    </Button>
+                    
                   </div>
                 </Col>
               </Row>
