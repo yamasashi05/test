@@ -6,6 +6,7 @@ const { generateInvoiceNoPerCompanyTeam } = require('../utils/sequenceGenerator'
 const { formatCustomerName } = require('../utils/customerName');
 // ⬇️ เพิ่ม import และ config สำหรับอีเมล + multer
 const mailer = require('../utils/mailer'); // ปรับ path ให้ตรงโปรเจคคุณ
+const lineNotifier = require('../utils/lineNotifier');
 
 const multer = require('multer');
 
@@ -444,10 +445,12 @@ router.post(
             const emailBody = req.body.body || '';
             console.log('email body: ',emailBody);
 
+            const emailSubject = req.body.subject || `Invoice ${invoice.invoice_ref || invoice.quotation_no || ''}`;
+
             // Send email
             await mailer.sendInvoiceEmail({
                 to: targetEmail,
-                subject: req.body.subject || `Invoice ${invoice.invoice_ref || invoice.quotation_no || ''}`,
+                subject: emailSubject,
                 body: emailBody,
                 quotation: invoice,
                 company: companyRow,
@@ -456,7 +459,39 @@ router.post(
                 attachments: attachments // Pass attachments to mailer
             });
 
-            res.json({ success: true, message: 'Invoice email sent' });
+            let lineDelivery = { attempted: false, ok: false, reason: 'not_attempted' };
+            try {
+                lineDelivery = await lineNotifier.sendInvoiceNotification({
+                    connection,
+                    invoice,
+                    customer: customerRow,
+                    company: { ...companyRow, id: invoice.company_id }
+                });
+                if (lineDelivery.attempted && !lineDelivery.ok) {
+                    console.error('⚠️ LINE invoice notification failed', {
+                        invoiceId: invoice.id,
+                        invoiceRef: invoice.invoice_ref,
+                        results: lineDelivery.results
+                    });
+                }
+            } catch (lineErr) {
+                console.error('❌ LINE invoice notification error:', lineErr);
+                lineDelivery = {
+                    attempted: true,
+                    ok: false,
+                    error: lineErr.message || 'unknown_error'
+                };
+            }
+
+            res.json({
+                success: true,
+                message: 'Invoice email sent',
+                email: {
+                    to: targetEmail,
+                    subject: emailSubject
+                },
+                line: lineDelivery
+            });
         } catch (err) {
             console.error('❌ Send invoice email error:', err.message);
             res.status(500).json({ error: 'Failed to send invoice email', details: err.message });

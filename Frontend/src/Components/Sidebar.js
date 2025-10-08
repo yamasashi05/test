@@ -6,7 +6,7 @@ import withReactContent from "sweetalert2-react-content";
 
 // --- Import Icons ---
 import { GrSettingsOption } from "react-icons/gr";
-import { TbReport,TbChartRadar } from "react-icons/tb";
+import { TbReport,TbChartRadar,TbContract,} from "react-icons/tb";
 import {
   BsFileSpreadsheetFill,
   BsBoxArrowRight,
@@ -59,8 +59,10 @@ const lang = {
         isDropdown: true,
         subItems: [
           { icon: <FaRegEdit />, label: "การลงทะเบียน", path: "/registration" },
+          { icon: <TbContract />, label: "สัญญาการบริการ", path: "/service-contract" },
           { icon: <MdCalendarMonth />, label: "แดชบอร์ดรายเดือน", path: "/dashboardformonth" },
           { icon: <FaChartPie />, label: "ปีงบประมาณ", path: "/dashboard/2024" },
+          
         ],
       },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
@@ -103,8 +105,10 @@ const lang = {
         isDropdown: true,
         subItems: [
           { icon: <FaRegEdit />, label: "Registration", path: "/registration" },
+          { icon: <TbContract />, label: "Service Contract", path: "/service-contract" },
           { icon: <MdCalendarMonth />, label: "Monthly Dashboard", path: "/dashboardformonth" },
           { icon: <FaChartPie />, label: "Finance Year", path: "/dashboard/2024" },
+          
         ],
       },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },

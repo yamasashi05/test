@@ -1,5 +1,6 @@
 import React from "react";
 import logo from "./favicon.jpg";
+import "./QuotationPaper.css";
 import "./InvoicePaper.css";
 import thaiBahtText from "thai-baht-text";
 import PromptPayQR from './PromptpayQR';
@@ -22,13 +23,13 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                 const pageNumberStyle = {
                     position: "absolute",
                     right: 24,
-                    bottom: 5,
+                    bottom: 24,
                     fontSize: 12,
                     opacity: 0.85,
-                    zIndex: 9999,
+                  
                     pointerEvents: "none",
                 };
-                const fillerRowTarget = Math.max(chunkSize, 10);
+                const fillerRowTarget = Math.max(chunkSize, 8);
                 const emptyRowCount = Math.max(0, fillerRowTarget - pageItems.length);
                 return (
                 <div key={pageIndex} className="idoc-a4-paper" style={{ position: "relative" }}>
@@ -58,106 +59,123 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                     </div>
 
                     {/* Company Info */}
-                    <div className="idoc-row-company" >
+                    <div className="qdoc-row-company" >
                         <div>
-                            <div className="idoc-company-th">{company.company_name}</div>
-                            <div className="idoc-address">{company.address}</div>
-                            <div className="idoc-tax">
+                            <div className="qdoc-company-th">{company.company_name}</div>
+                            <div className="qdoc-address">{company.address}</div>
+                            <div className="qdoc-tax">
                                 เลขที่ผู้เสียภาษี {company.tax_id} {company.branch && "| " + company.branch}
                             </div>
-                            <div className="idoc-contact">
+                            <div className="qdoc-contact">
                                 📞 {company.tel} ✉️ {company.email} 🌐 {company.website}
                             </div>
                         </div>
                     </div>
 
                     {/* Customer Meta */}
-                    <div className="idoc-row idoc-meta">
+                    <div className="qdoc-row qdoc-meta">
                         <div>
                             <div>
                                 <b>ชื่อลูกค้า: {quotation.customer_name}</b>
-                                <div className="idoc-meta-en">Customer Name</div>
+                                <div className="qdoc-meta-en">Customer Name</div>
                             </div>
                             <div>
                                 <b>เลขที่ผู้เสียภาษี:</b> {quotation.customer_tax_id}
                                 {quotation.customer_branch && <span> ({quotation.customer_branch})</span>}
-                                <div className="idoc-meta-en">Tax ID</div>
+                                <div className="qdoc-meta-en">Tax ID</div>
                             </div>
                             <div><b>ที่อยู่:</b> {quotation.customer_address}</div>
                         </div>
-                        <div className="idoc-meta2">
+                        <div className="qdoc-meta2">
                             <div>
                                 <b>ชื่อพนักงาน:</b> {quotation.created_by_username || "-"}
-                                <div className="idoc-meta-en">Staff</div>
+                                <div className="qdoc-meta-en">Staff</div>
                             </div>
                             <div>
                                 <b>ชื่อโปรเจ็ค:</b> {quotation.project_name || "-"}
-                                <div className="idoc-meta-en">Project</div>
+                                <div className="qdoc-meta-en">Project</div>
                             </div>
                         </div>
                     </div>
 
                     {/* Table */}
-                    <table className="idoc-table">
+                    <table className="qdoc-table">
                         <thead>
-                            <tr>
-                                <th style={{ width: 43 }}>เลขที่<br /><span className="idoc-th-en">NO</span></th>
-                                <th style={{ width: "30%" }}>รายการ<br /><span className="idoc-th-en">Description</span></th>
-                                <th style={{ width: 70 }}>จำนวน<br /><span className="idoc-th-en">Quantity</span></th>
-                                <th style={{ width: 94 }}>ราคา/หน่วย<br /><span className="idoc-th-en">Unit Price</span></th>
-                                <th style={{ width: 60 }}>ส่วนลด<br /><span className="idoc-th-en">Discount</span></th>
-                                <th style={{ width: 60 }}>หัก ณ ที่จ่าย<br /><span className="idoc-th-en">WHT</span></th>
-                                <th style={{ width: 60 }}>VAT<br /><span className="idoc-th-en">VAT</span></th>
-                                <th style={{ width: 110 }}>จำนวนเงิน (THB)<br /><span className="idoc-th-en">Amount</span></th>
-                            </tr>
+                        <tr>
+                            <th style={{ width: 43 }}>เลขที่<br /><span className="qdoc-th-en">NO</span></th>
+                            <th style={{ width: "30%" }}>รายการ<br /><span className="qdoc-th-en">Description</span></th>
+                            <th style={{ width: 70 }}>จำนวน<br /><span className="qdoc-th-en">Quantity</span></th>
+                            <th style={{ width: 94 }}>ราคา/หน่วย<br /><span className="qdoc-th-en">Unit Price</span></th>
+                            <th style={{ width: 60 }}>ส่วนลด<br /><span className="qdoc-th-en">Discount</span></th>
+                            <th style={{ width: 60 }}>หัก ณ ที่จ่าย<br /><span className="qdoc-th-en">WHT</span></th>
+                            <th style={{ width: 60 }}>VAT<br /><span className="qdoc-th-en">VAT</span></th>
+                            <th style={{ width: 110 }}>จำนวนเงิน (THB)<br /><span className="qdoc-th-en">Amount</span></th>
+                        </tr>
                         </thead>
+
                         <tbody>
-                            {pageItems.map((item, i) => {
-                                const qty = Number(item.quantity) || 0;
-                                const price = Number(item.unit_price) || 0;
-                                const discount = Number(item.item_discount) || 0;
-                                const amt = qty * price - discount;
+                        {pageItems.map((item, i) => {
+                            const qty = Number(item.quantity) || 0;
+                            const price = Number(item.unit_price) || 0;
+                            const discount = Number(item.item_discount) || 0;
+                            const amt = qty * price ;
 
-                                let whtText = "-";
-                                if (item.item_wht_mode === "percent" && Number(item.item_wht_value) > 0) {
-                                    whtText = `${Number(item.item_wht_value)}%`;
-                                } else if (item.item_wht_mode === "amount" && Number(item.item_wht_value) > 0) {
-                                    whtText = Number(item.item_wht_value).toLocaleString(undefined, { minimumFractionDigits: 2 });
-                                }
+                            // WHT Logic
+                            let whtText = "-";
+                            if (item.item_wht_mode === "percent" && Number(item.item_wht_value) > 0) {
+                            const whtVal = amt * Number(item.item_wht_value) / 100;
+                            whtText = `${Number(item.item_wht_value)}%`;
+                            } else if (item.item_wht_mode === "amount" && Number(item.item_wht_value) > 0) {
+                            whtText = Number(item.item_wht_value).toLocaleString(undefined, { minimumFractionDigits: 2 });
+                            }
 
-                                let vatText = "-";
-                                if (Number(item.item_vat_percent) > 0) {
-                                    vatText = `${Number(item.item_vat_percent)}%`;
-                                }
+                            // VAT Logic
+                            let vatText = "-";
+                            if (Number(item.item_vat_percent) > 0) {
+                            const vatVal = amt * Number(item.item_vat_percent) / 100;
+                            vatText = `${Number(item.item_vat_percent)}%`;
+                            }
 
-                                return (
-                                    <tr key={i}>
-                                        <td>{pageIndex * chunkSize + i + 1}</td>
-                                        <td className="idoc-td-desc">
-                                            <div className="idoc-bold">{item.description}</div>
-                                            {item.remark && <div className="idoc-details">: {item.remark}</div>}
-                                        </td>
-                                        <td className="idoc-text-right text-center">{Math.floor(qty)}</td>
-                                        <td className="idoc-text-right">{price.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                                        <td className="idoc-text-right">{discount ? discount.toLocaleString(undefined, { minimumFractionDigits: 2 }) : "-"}</td>
-                                        <td className="idoc-text-right">{whtText}</td>
-                                        <td className="idoc-text-right">{vatText}</td>
-                                        <td className="idoc-text-right">{amt.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                                    </tr>
-                                );
-                            })}
-                            {Array.from({ length: emptyRowCount }).map((_, fillerIndex) => (
-                                <tr key={`empty-${pageIndex}-${fillerIndex}`}>
-                                    <td>&nbsp;</td>
-                                    <td></td>
-                                    <td></td>
-                                    <td></td>
-                                    <td></td>
-                                    <td></td>
-                                    <td></td>
-                                    <td></td>
-                                </tr>
-                            ))}
+                            return (
+                            <tr key={i}>
+                                <td>{(pageIndex * chunkSize) + i + 1}</td>
+                                <td className="qdoc-td-desc">
+                                <div className="qdoc-bold">{item.description}</div>
+                                {item.remark && (
+                                    <div className="qdoc-details">: {item.remark}</div>
+                                )}
+                                </td>
+                                <td className="qdoc-text-right text-center">
+                                {Math.floor(qty).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                </td>
+                                <td className="qdoc-text-right">
+                                {price.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                </td>
+                                <td className="qdoc-text-right">
+                                {discount
+                                    ? discount.toLocaleString(undefined, { minimumFractionDigits: 2 })
+                                    : "-"}
+                                </td>
+                                <td className="qdoc-text-right">{whtText}</td>
+                                <td className="qdoc-text-right">{vatText}</td>
+                                <td className="qdoc-text-right">
+                                {amt.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                </td>
+                            </tr>
+                            );
+                        })}
+                        {Array.from({ length: emptyRowCount }).map((_, fillerIndex) => (
+                            <tr key={`empty-${pageIndex}-${fillerIndex}`}>
+                            <td>&nbsp;</td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            </tr>
+                        ))}
                         </tbody>
                     </table>
 
@@ -165,7 +183,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                     {pageIndex === pages.length - 1 && (
                         <>
                             <div className="idoc-row idoc-summary">
-                                <div className="idoc-bahttext-block-outside">
+                                <div className="qdoc-bahttext-block-outside">
                                     <b>จำนวนเงิน:</b>
                                     <span className="idoc-bahttext">
                                         {bahtTxt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}
@@ -206,14 +224,14 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                 </div>
                             )}
 
-                            <div className="idoc-row idoc-signature">
-                                <div className="idoc-sign">
-                                    <div className="idoc-signline" />
+                            <div className="qdoc-row qdoc-signature">
+                                <div className="qdoc-sign">
+                                    <div className="qdoc-signline" />
                                     <div>ผู้รับวางบิล / Receiver Signature</div>
                                     <div>วันที่ _____________________</div>
                                 </div>
-                                <div className="idoc-sign">
-                                    <div className="idoc-signline" />
+                                <div className="qdoc-sign">
+                                    <div className="qdoc-signline" />
                                     <div>ผู้มีอำนาจลงนาม / Authorized Signature</div>
                                     <div>วันที่ _____________________</div>
                                 </div>

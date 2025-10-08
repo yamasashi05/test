@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import axios from 'axios';
-import './Dashboard.css';
+import '../Accounting/Dashboard.css';
 import CardList from './CardList';
 import EditModalEmployee from './EmployeeEdit';
 import MergeModal from './MergeModal';

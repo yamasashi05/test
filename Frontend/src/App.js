@@ -8,21 +8,22 @@ import './App.css';
 import './index.css'; // หรือ App.css ที่มี dark-mode styles
 
 // Components - General
-import Dashboard from './Components/Dashboard';
+import Dashboard from './Accounting/Dashboard';
 import Login from './Components/AuthForm';
 import Logout from './Components/Logout';
-import OCRDropzone from './Components/OCRDropzone';
-import OCRResults from './Components/OcrResultsPage';
-import OcrResultTaxCert from './Components/OcrResultTaxCert';
-import OcrResultDocs from './Components/OcrResultDocs';
+import OCRDropzone from './OCR/OCRDropzone';
+import OCRResults from './OCR/OcrResultsPage';
+import OcrResultTaxCert from './OCR/OcrResultTaxCert';
+import OcrResultDocs from './OCR/OcrResultDocs';
 import Employee from './Components/Employee';
 import ComparePage from './Components/ComparePage';
 import AdminUserPage from './Components/AdminUserPage';
-import OcrCreditTransactionsPage from './Components/OcrCreditTransactionsPage';
+import OcrCreditTransactionsPage from './OCR/OcrCreditTransactionsPage';
 import AdminChat from './Components/AdminChat';
-import OCRUploader from './Components/OCRUploader';
-import HistoryBank from './Components/HistoryBank';
-import DashboardForMonth from './Components/DashboardForMonth';
+import OCRUploader from './OCR/OCRUploader';
+import HistoryBank from './OCR/HistoryBank';
+import DashboardForMonth from './Accounting/DashboardForMonth';
+import ServiceContract from './Accounting/ServiceContract';
 import UploadPreviewExcel from './Components/UploadPreviewExcel';
 import VerifyEmailPage from './Components/VerifyEmailPage'; // หรือที่คุณเก็บไว้
 import ResetPasswordPage from './Components/ResetPasswordPage';
@@ -45,7 +46,10 @@ import NavDashboard from './Dev/TabNavigation '; // Assuming you have a NavbarWi
 import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDashboard component
 
 //Registration
-import Registration from './registration/Registration'
+import Registration from './Accounting/Registration'
+
+// Experience
+import AIAgentButton from './Components/AIAgentButton';
 
 // Sales Pages
 import QuotationPage from './pages/sales/QuotationPage';
@@ -95,6 +99,7 @@ function App() {
         {/* Dashboard & SME */}
         <Route path="/dashboard/:year" element={token ? (role === 'admin' ? <Dashboard /> : <Employee />) : <Navigate to="/login" />} />
         <Route path="/dashboardformonth" element={token ? <DashboardForMonth /> : <Navigate to="/login" />} />
+        <Route path="/service-contract" element={token ? <ServiceContract /> : <Navigate to="/login" />} />
         <Route path="/team-management" element={token ? <Dashboardsme /> : <Navigate to="/login" />} />
         <Route path="/ChartOfAccounts" element={token ? <ChartOfAccounts /> : <Navigate to="/login" />} />
         <Route path="/ChartOfAccountSub" element={token ? <ChartOfAccountSub /> : <Navigate to="/login" />} />
@@ -146,6 +151,7 @@ function App() {
         <Route path="/:id/sales/customers" element={token ? <CustomerPage /> : <Navigate to="/login" />} />
         */}
       </Routes>
+      <AIAgentButton />
     </div>
   );
   // return (
