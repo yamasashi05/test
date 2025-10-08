@@ -29,28 +29,22 @@ export default function ReceiptPrintPage() {
     useEffect(() => {
         setLoading(true);
         setError('');
-        // 1. โหลด receipt ก่อน
         axios
             .get(`${process.env.REACT_APP_API_URL}/api/receipts/${id}`, {
                 headers: { Authorization: `Bearer ${token}` }
             })
             .then((res) => {
                 setReceipt(res.data);
-                // 2. โหลดใบเสนอราคาจาก receipt.invoice_id
+                setEmailData((prev) => ({
+                    ...prev,
+                    subject: `Receipt ${res.data.receipt_ref || 'Unknown'}`.trim(), // Line 49: 'res' is defined here
+                }));
                 return axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${res.data.invoice_id}`, {
                     headers: { Authorization: `Bearer ${token}` }
                 });
             })
             .then(res2 => {
                 setQuotation(res2.data);
-                // Initialize emailData and fetch customer email
-                const initialEmailData = {
-                    to: '',
-                    subject: `Receipt ${receipt?.receipt_ref || ''}`.trim(),
-                    message: '',
-                };
-                setEmailData(initialEmailData);
-
                 if (res2.data.customer_id) {
                     axios
                         .get(`${process.env.REACT_APP_API_URL}/api/customers/id/${res2.data.customer_id}`, {
@@ -66,11 +60,10 @@ export default function ReceiptPrintPage() {
                             console.error('Customer fetch error:', err.response?.data || err.message);
                         });
                 }
-                // 3. โหลด company ถ้ามี
                 if (res2.data.company_id) {
                     return axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${res2.data.company_id}`, {
                         headers: { Authorization: `Bearer ${token}` }
-                    }).then(res3 => setCompany(res3.data))
+                    }).then(res3 => setCompany(res3.data));
                 }
             })
             .catch((err) => {
@@ -158,7 +151,7 @@ export default function ReceiptPrintPage() {
                     .from(printRef.current)
                     .set({
                         margin: [0, 0, 0, 0],
-                        filename: `${subject || 'receipt'}.pdf`,
+                        filename: `${receipt?.receipt_ref || 'receipt'}.pdf`,
                         html2canvas: { scale: 2 },
                         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
                     })
@@ -302,7 +295,7 @@ export default function ReceiptPrintPage() {
                             value={emailData.subject}
                             onChange={(e) =>
                                 setEmailData((prev) => ({ ...prev, subject: e.target.value }))
-                            }
+                            }s
                             className="form-control mb-2"
                             placeholder="ระบุหัวข้อ"
                         />
@@ -311,7 +304,7 @@ export default function ReceiptPrintPage() {
                         <label>ไฟล์แนบ:</label>
                         <div className="mb-2">
                             {receipt?.receipt_ref && (
-                                <span style={{ color: '#007bff' }}>{`${emailData.subject}.pdf`}</span>
+                                <span style={{ color: '#007bff' }}>{`${receipt.receipt_ref}.pdf`}</span>
                             )}
                         </div>
                         <div>
