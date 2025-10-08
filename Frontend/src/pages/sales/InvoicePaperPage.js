@@ -23,6 +23,7 @@ export default function InvoicePaperPage() {
     });
     const [attachedFiles, setAttachedFiles] = useState([]); // New state for attached files
     const [sending, setSending] = useState(false);
+    const [modalLoading, setModalLoading] = useState(false);   
 
     useEffect(() => {
     setLoading(true);
@@ -137,6 +138,7 @@ export default function InvoicePaperPage() {
             alert('ไม่สามารถส่งอีเมลได้ เนื่องจากใบแจ้งหนี้ยังไม่ถูกสร้าง');
             return;
         }
+        setModalLoading(true);
         try {
             const response = await axios.post(
                 `${process.env.REACT_APP_API_URL}/api/invoices/${id}/email-preview`,
@@ -159,6 +161,7 @@ export default function InvoicePaperPage() {
                 ...prev,
                 message: response.data.body || '', // Use body instead of message
             }));
+            setShowEmailModal(true);
         } catch (err) {
             console.error('Email preview error:', {
                 status: err.response?.status,
@@ -167,7 +170,7 @@ export default function InvoicePaperPage() {
             });
             setEmailData((prev) => ({ ...prev, message: '' }));
         }
-        setShowEmailModal(true);
+        setModalLoading(false);
     };
 
     const handleCloseEmailModal = () => {
@@ -322,16 +325,21 @@ const handleFileChange = (e) => {
 
     return (
         <>
+            {modalLoading && (
+                <Alert variant="info" className="text-center" style={{ fontWeight: 'bold' }}>
+                    <Spinner animation="border" size="sm" /> Loading send email...
+                </Alert>
+            )}
             <div className="d-flex justify-content-end mb-3 gap-2 no-print" style={{ background: '#f8f9fa' }}>
                 <ButtonGroup>
                     <Button variant="success" onClick={handleDownloadPDF}>
                         <i className="bi bi-file-earmark-arrow-down"></i> ดาวน์โหลด PDF
                     </Button>
-                    <Button variant="warning" onClick={handleShowEmailModal} disabled={!quotation?.invoice_ref}>
-                        <i className="bi bi-envelope"></i> ส่งอีเมล
-                    </Button>
                     <Button variant="primary" onClick={handlePrint}>
                         <i className="bi bi-printer"></i> พิมพ์
+                    </Button>
+                    <Button variant="warning" onClick={handleShowEmailModal} disabled={!quotation?.invoice_ref|| modalLoading}>
+                        <i className="bi bi-envelope"></i> ส่งอีเมล
                     </Button>
                 </ButtonGroup>
             </div>
