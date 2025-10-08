@@ -3,7 +3,7 @@ import axios from 'axios';
 import * as XLSX from 'xlsx';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
-import Sidebar from '../Components/Sidebar'; // Import Sidebar
+import Sidebar from './Sidebar'; // Import Sidebar
 
 const MySwal = withReactContent(Swal);
 

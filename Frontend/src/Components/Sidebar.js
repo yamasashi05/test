@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef, useLayoutEffect } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {Collapse } from "react-bootstrap";
 import Swal from "sweetalert2";
@@ -6,7 +6,7 @@ import withReactContent from "sweetalert2-react-content";
 
 // --- Import Icons ---
 import { GrSettingsOption } from "react-icons/gr";
-import { TbReport,TbChartRadar,TbContract,} from "react-icons/tb";
+import { TbReport,TbChartRadar } from "react-icons/tb";
 import {
   BsFileSpreadsheetFill,
   BsBoxArrowRight,
@@ -59,10 +59,8 @@ const lang = {
         isDropdown: true,
         subItems: [
           { icon: <FaRegEdit />, label: "การลงทะเบียน", path: "/registration" },
-          { icon: <TbContract />, label: "สัญญาการบริการ", path: "/service-contract" },
           { icon: <MdCalendarMonth />, label: "แดชบอร์ดรายเดือน", path: "/dashboardformonth" },
           { icon: <FaChartPie />, label: "ปีงบประมาณ", path: "/dashboard/2024" },
-          
         ],
       },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
@@ -105,10 +103,8 @@ const lang = {
         isDropdown: true,
         subItems: [
           { icon: <FaRegEdit />, label: "Registration", path: "/registration" },
-          { icon: <TbContract />, label: "Service Contract", path: "/service-contract" },
           { icon: <MdCalendarMonth />, label: "Monthly Dashboard", path: "/dashboardformonth" },
           { icon: <FaChartPie />, label: "Finance Year", path: "/dashboard/2024" },
-          
         ],
       },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
@@ -207,7 +203,7 @@ export default function Sidebar() {
     localStorage.setItem("settingsNavOpen", JSON.stringify(settingsNavOpen));
   }, [settingsNavOpen]);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (isCollapsed) {
       document.body.classList.add("sidebar-collapsed");
       document.body.classList.remove("sidebar-expanded");
@@ -221,7 +217,7 @@ export default function Sidebar() {
   }, [isCollapsed]);
 
   // Add/remove a body class while settings side nav is visible so we can push content right
-  useLayoutEffect(() => {
+  useEffect(() => {
     const isVisible = settingsNavOpen || location.pathname === "/settings";
     if (isVisible) {
       document.body.classList.add("settings-nav-open");
@@ -231,7 +227,7 @@ export default function Sidebar() {
     return () => document.body.classList.remove("settings-nav-open");
   }, [settingsNavOpen, location.pathname]);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (isMobileOpen) {
       document.body.classList.add("sidebar-mobile-open");
     } else {

@@ -20,7 +20,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CreatableSelect from 'react-select/creatable';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
 import {
   Card, Button, Form, Modal, Row, Col, Container,
   OverlayTrigger, Tooltip, Alert
@@ -54,6 +53,12 @@ const preparedByOptions = [
 ];
 
 // ทำให้ข้อมูลจาก BE อยู่ในรูปแบบเดียวกันเสมอ
+const normalizeCoa = (raw = []) =>
+  (Array.isArray(raw) ? raw : []).map(r => ({
+    sub_account_id: r.sub_account_id ?? r.sub ?? '',
+    code: r.code ?? r.product_code ?? '',
+    name: r.name ?? r.product_name ?? r.product_code ?? ''
+  })).filter(i => i.sub_account_id && i.code);
 
 export default function TaxMonthlyCards() {
   // ====== State หลัก ======
@@ -116,6 +121,16 @@ export default function TaxMonthlyCards() {
     payment_type: true,
   });
 
+  // ====== สัญญาจ้าง ======
+  const [contractModalCompany, setContractModalCompany] = useState(null);
+  const [contractBusy, setContractBusy] = useState(false);
+  const [contractItems, setContractItems] = useState([]);           // COA G1+G2 [{code,name,sub_account_id}]
+  const [contractSelected, setContractSelected] = useState([]);     // array<string> of code
+  const [contractAmount, setContractAmount] = useState({});         // { [code]: number }
+  const [contractSourceUrl, setContractSourceUrl] = useState('');  // ✅ ลิงก์เดียวของทั้งหมด
+  const [contractSearch, setContractSearch] = useState('');
+  const [showContractPicker, setShowContractPicker] = useState(false); // 👈 เปิด modal “เพิ่มสัญญา”
+
   // ====== รับชำระเงิน (KPI จากสรุป) ======
   const [paymentsReceived, setPaymentsReceived] = useState({});   // { company_id: amount_received_sum }
   // ====== ยอดค้างจากฝั่งเอกสารใบแจ้งหนี้ (quotations - receipts) ======
@@ -134,7 +149,6 @@ export default function TaxMonthlyCards() {
 
   // ====== Utils ======
   const token = localStorage.getItem('token');
-  const navigate = useNavigate();
 
   // ====== Socket (สร้าง connection แบบปลอดภัย) ======
   const socketRef = useRef(null);
@@ -1375,6 +1389,119 @@ export default function TaxMonthlyCards() {
   };
 
 
+  // --------------------------------------------
+  // สร้างรายการ COA ให้เลือก (G1/G2) — helpers
+  // --------------------------------------------
+  const visibleContractItems = useMemo(() => {
+    const q = contractSearch.trim().toLowerCase();
+    const allowed = new Set(['G1', 'G2']);
+    const base = (contractItems || []).filter(it => allowed.has(String(it.sub_account_id || '').toUpperCase()));
+    const filtered = q
+      ? base.filter(it =>
+        String(it.name || '').toLowerCase().includes(q) ||
+        String(it.code || '').toLowerCase().includes(q))
+      : base;
+    const order = { G1: 0, G2: 1 };
+    return filtered.sort((a, b) =>
+      (order[String(a.sub_account_id).toUpperCase()] ?? 99) - (order[String(b.sub_account_id).toUpperCase()] ?? 99) ||
+      String(a.name || '').localeCompare(String(b.name || '')) ||
+      String(a.code || '').localeCompare(String(b.code || ''))
+    );
+  }, [contractItems, contractSearch]);
+
+  const toSafeUrl = (s) => {
+    let u = String(s || '').trim();
+    if (!u) return '';
+    if (/^https?:\/\//i.test(u)) return u;
+    if (/^www\./i.test(u)) return 'https://' + u;
+    try { return new URL(u).href; } catch { return ''; }
+  };
+
+  const openContractModal = async (company) => {
+    setContractModalCompany(company);
+    setContractBusy(true);
+    try {
+      const [g1, g2, existing] = await Promise.all([
+        axios.get('/api/chart-of-accounts-sub', { params: { sub: 'G1' }, headers: { Authorization: `Bearer ${token}` } }),
+        axios.get('/api/chart-of-accounts-sub', { params: { sub: 'G2' }, headers: { Authorization: `Bearer ${token}` } }),
+        axios.get(`/api/company-contracts/${company.id}`, { headers: { Authorization: `Bearer ${token}` } })
+      ]);
+
+      const merged = [...normalizeCoa(g1.data), ...normalizeCoa(g2.data)];
+      const items = [];
+      const seen = new Set();
+      for (const it of merged) if (!seen.has(it.code)) { seen.add(it.code); items.push(it); }
+      items.sort((a, b) =>
+        a.sub_account_id.localeCompare(b.sub_account_id) ||
+        String(a.name || '').localeCompare(String(b.name || ''))
+      );
+      setContractItems(items);
+
+      const sel = (existing.data?.items || []).map(it => it.product_code);
+      setContractSelected(sel);
+
+      const amt = {};
+      (existing.data?.items || []).forEach(it => { amt[it.product_code] = Number(it.amount || 0); });
+      setContractAmount(amt);
+
+      const headerUrl =
+        existing.data?.source_url ||
+        (existing.data?.items || []).find(x => x.url)?.url ||
+        '';
+      setContractSourceUrl(headerUrl);
+
+    } catch (e) {
+      console.error('load contract modal error:', e);
+      MySwal.fire('โหลดข้อมูลสัญญาจ้างไม่สำเร็จ', '', 'error');
+    } finally {
+      setContractBusy(false);
+    }
+  };
+
+  const closeContractModal = () => {
+    setContractModalCompany(null);
+    setContractItems([]);
+    setContractSelected([]);
+    setContractAmount({});
+  };
+
+  const toggleContractCode = (code, checked) => {
+    setContractSelected(prev => {
+      const set = new Set(prev);
+      if (checked) set.add(code); else set.delete(code);
+      return [...set];
+    });
+    if (checked && contractAmount[code] == null) {
+      setContractAmount(prev => ({ ...prev, [code]: 0 }));
+    }
+  };
+
+  const saveContracts = async () => {
+    if (!contractModalCompany) return;
+    const items = contractSelected.map(code => ({
+      product_code: code,
+      amount: Number(contractAmount[code] || 0)
+    }));
+
+    try {
+      setContractBusy(true);
+      await axios.put(
+        `/api/company-contracts/${contractModalCompany.id}`,
+        { source_url: String(contractSourceUrl || '').trim(), items },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      MySwal.fire('✅ บันทึกสัญญาจ้างสำเร็จ', '', 'success');
+      closeContractModal();
+    } catch (e) {
+      console.error(e);
+      MySwal.fire('❌ บันทึกไม่สำเร็จ', e?.response?.data?.error || '', 'error');
+    } finally {
+      setContractBusy(false);
+    }
+  };
+
+
+
   // ============================
   // ========= Render ===========
   // ============================
@@ -1862,7 +1989,14 @@ export default function TaxMonthlyCards() {
                       </Row>
 
                       <div className="position-absolute end-0 bottom-0 m-2 d-flex gap-2">
-                       
+                        {/* สัญญาจ้าง */}
+                        <Button
+                          variant="outline-dark"
+                          size="sm"
+                          onClick={(e) => { e.stopPropagation(); openContractModal(company); }}
+                        >
+                          <i className="bi bi-file-earmark-text me-1" /> สัญญาจ้าง
+                        </Button>
 
                         {/* ปุ่มสร้าง Invoice */}
                         <OverlayTrigger
@@ -2127,6 +2261,164 @@ export default function TaxMonthlyCards() {
             onClose={() => setShowReceiptModal(false)}
           />
         </Modal.Body>
+      </Modal>
+
+      {/* Modal สัญญาจ้าง */}
+      <Modal show={!!contractModalCompany} onHide={closeContractModal} size="lg" centered>
+        <Modal.Header closeButton>
+          <Modal.Title>
+            สัญญาจ้าง — {contractModalCompany?.name}
+          </Modal.Title>
+        </Modal.Header>
+
+        <Modal.Body>
+          <div className="d-flex align-items-center justify-content-between mb-3">
+            <div className="fw-bold">
+              <i className="bi bi-file-earmark-text me-1" />
+              รายการสัญญาที่ผูกไว้ (เฉพาะที่ถูกเลือก)
+            </div>
+            <div className="small text-muted">{contractBusy ? 'กำลังโหลด...' : ''}</div>
+          </div>
+
+          {/* ลิงก์ที่มา (ลิงก์เดียวของทั้งหมด) */}
+          <div className="mb-3">
+            <Form.Label className="fw-semibold">ลิงก์ที่มาของสัญญา (ทั้งชุด)</Form.Label>
+            <Form.Control
+              type="text"
+              placeholder="เช่น www.example.com/contract หรือ https://…"
+              value={contractSourceUrl}
+              onChange={(e) => setContractSourceUrl(e.target.value)}
+            />
+            {toSafeUrl(contractSourceUrl) && (
+              <div className="mt-1 small">
+                🔗 <a href={toSafeUrl(contractSourceUrl)} target="_blank" rel="noopener noreferrer">
+                  {toSafeUrl(contractSourceUrl)}
+                </a>
+              </div>
+            )}
+            <div className="form-text">* ระบุ 1 ลิงก์สำหรับเอกสาร/ที่มาของสัญญาชุดนี้</div>
+          </div>
+
+          {/* ปุ่มเปิดตัวเลือก G1/G2 */}
+          <div className="mb-3 d-flex gap-2">
+            <Button variant="outline-primary" size="sm" onClick={() => setShowContractPicker(true)}>
+              <i className="bi bi-plus-square me-1" /> เพิ่มสัญญา (เลือก G1/G2)
+            </Button>
+            <div className="text-muted small ms-auto">เลือกเฉพาะที่จำเป็น เพื่อลดความหนาแน่นของข้อมูล</div>
+          </div>
+
+          {/* ตารางเฉพาะรายการที่ถูกเลือกแล้ว */}
+          {contractSelected.length === 0 && (
+            <Alert variant="secondary" className="py-2">ยังไม่มีรายการที่ถูกเลือก</Alert>
+          )}
+
+          {contractSelected.length > 0 && (
+            <div className="border rounded">
+              <div className="row g-0 bg-light fw-semibold small text-muted">
+                <div className="col-12 col-md-6 p-2">หัวข้อ</div>
+                <div className="col-12 col-md-6 p-2">จำนวนเงิน/เดือน (บาท)</div>
+              </div>
+
+              {contractSelected.map(code => {
+                const meta = contractItems.find(x => x.code === code);
+                return (
+                  <div key={code} className="row g-0 align-items-center border-top">
+                    <div className="col-12 col-md-6 p-2">
+                      <div className="fw-semibold">{meta?.name || code}</div>
+                      <div className="small text-muted">[{code}] · {meta?.sub_account_id}</div>
+                    </div>
+                    <div className="col-12 col-md-6 p-2">
+                      <Form.Control
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={contractAmount[code] ?? ''}
+                        placeholder="0.00"
+                        onChange={(e) => setContractAmount(prev => ({ ...prev, [code]: e.target.value }))}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="form-text mt-2">
+            * ระบบจะบันทึกเฉพาะรายการที่ “ถูกเลือกไว้” พร้อมจำนวนเงิน และลิงก์ที่มาระดับสัญญา (ทั้งชุด)
+          </div>
+        </Modal.Body>
+
+        <Modal.Footer>
+          <Button variant="secondary" onClick={closeContractModal}>ปิด</Button>
+          <Button variant="primary" onClick={saveContracts} disabled={contractBusy}>
+            <i className="bi bi-save me-1" /> บันทึก
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* Modal เลือกสัญญา (G1/G2) */}
+      <Modal show={showContractPicker} onHide={() => setShowContractPicker(false)} size="lg" centered>
+        <Modal.Header closeButton>
+          <Modal.Title>
+            เลือกสัญญา (COA กลุ่ม G1/G2)
+          </Modal.Title>
+        </Modal.Header>
+
+        <Modal.Body>
+          <div className="mb-3">
+            <Form.Control
+              type="text"
+              placeholder="พิมพ์ชื่อหรือรหัส (เช่น ค่าบริการ… / G101)…"
+              value={contractSearch}
+              onChange={(e) => setContractSearch(e.target.value)}
+            />
+            <div className="small text-muted mt-1">
+              แสดงเฉพาะ COA กลุ่ม G1/G2 — พบ {visibleContractItems.length.toLocaleString()} รายการ
+            </div>
+          </div>
+
+          <div style={{ maxHeight: '50vh', overflow: 'auto' }}>
+            {visibleContractItems.length === 0 && (
+              <Alert variant="secondary" className="py-2">ไม่พบรายการ COA (G1/G2)</Alert>
+            )}
+
+            <Row className="g-2">
+              {visibleContractItems.map(it => {
+                const checked = contractSelected.includes(it.code);
+                return (
+                  <Col md={6} key={`${it.sub_account_id}_${it.code}`}>
+                    <div className="border rounded p-2">
+                      <div className="form-check">
+                        <input
+                          className="form-check-input"
+                          type="checkbox"
+                          id={`co_${it.sub_account_id}_${it.code}`}
+                          checked={checked}
+                          onChange={(e) => toggleContractCode(it.code, e.target.checked)}
+                        />
+                        <label className="form-check-label" htmlFor={`co_${it.sub_account_id}_${it.code}`}>
+                          <strong>{it.name || it.code}</strong>
+                          <small className="text-muted"> [{it.code}] · {it.sub_account_id}</small>
+                        </label>
+                      </div>
+                    </div>
+                  </Col>
+                );
+              })}
+            </Row>
+          </div>
+
+          <div className="form-text mt-2">
+            * กดติ๊กเพื่อเพิ่ม/เอาออกจากรายการที่ผูกไว้ จากนั้น “ตกลง”
+          </div>
+        </Modal.Body>
+
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowContractPicker(false)}>ยกเลิก</Button>
+          <Button variant="primary" onClick={() => setShowContractPicker(false)}>
+            ตกลง
+          </Button>
+        </Modal.Footer>
       </Modal>
 
     </Container>
