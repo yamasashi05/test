@@ -2682,36 +2682,7 @@ export default function ServiceContract() {
                               {hasContract && (
                                 <div className="text-muted small">ยอดรวมสัญญา: {totalContract.toLocaleString()} บาท</div>
                               )}
-                              {hasInvoice && (
-                                <div className="d-flex flex-wrap gap-2 align-items-center">
-                                  <Button
-                                    variant="link"
-                                    size="sm"
-                                    className="p-0 text-decoration-none"
-                                    onClick={() => openInvoicePrintByRef(invoiceRef)}
-                                  >
-                                    <i className="bi bi-receipt-cutoff me-1" /> IV: {invoiceRef}
-                                  </Button>
-                                  {['RI', 'RE', 'TAX'].map(type => {
-                                    const receipt = receipts[type];
-                                    if (!receipt) return null;
-                                    return (
-                                      <Button
-                                        key={`${company.id}-${type}`}
-                                        variant="outline-success"
-                                        size="sm"
-                                        className="d-flex align-items-center gap-1"
-                                        onClick={() => openReceiptPrint(receipt)}
-                                      >
-                                        <i className="bi bi-printer" /> {type}: {receipt.ref || '-'}
-                                      </Button>
-                                    );
-                                  })}
-                                  {!hasAnyReceipt && (
-                                    <Badge bg="secondary" className="fw-normal">ยังไม่มีใบเสร็จ</Badge>
-                                  )}
-                                </div>
-                              )}
+                              
                             </div>
                           </td>
                           <td>
