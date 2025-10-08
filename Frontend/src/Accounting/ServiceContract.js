@@ -53,6 +53,19 @@ const toSafeUrl = (input) => {
 };
 
 
+const formatNumber = (value) => {
+  const amount = Number(value || 0);
+  if (!Number.isFinite(amount)) return '0';
+  return amount.toLocaleString('th-TH');
+};
+
+const formatCurrency = (value) => {
+  const amount = Number(value || 0);
+  if (!Number.isFinite(amount)) return '0.00';
+  return amount.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+
+
 const companyName = (company) =>
   String(
     company?.name ||
@@ -864,6 +877,65 @@ export default function ServiceContract() {
       return items.length > 0 || !!contractSummary[company.id];
     });
   }, [companies, searchTerm, activeProductFilter, contractDetails, contractSummary]);
+
+  const summaryMetrics = useMemo(() => {
+    const stats = {
+      totalCompanies: filteredCompanies.length,
+      withContracts: 0,
+      withoutContracts: 0,
+      contractItems: 0,
+      payableContracts: 0,
+      totalAmount: 0,
+      withInvoice: 0,
+      readyForInvoice: 0,
+      withReceipts: 0,
+      averageAmount: 0,
+    };
+
+    filteredCompanies.forEach(company => {
+      const detail = contractDetails[company.id];
+      const items = Array.isArray(detail?.items) ? detail.items : [];
+      const hasContract = !!contractSummary[company.id] || items.length > 0;
+      if (hasContract) stats.withContracts += 1;
+      stats.contractItems += items.length;
+
+      const header = contractHeaders[company.id] || {};
+      const invoiceRef = header.invoice_ref || '';
+      const hasInvoice = !!invoiceRef;
+      const hasSmeLink = header?.sme_company_id != null && header.sme_company_id !== '';
+      const receipts = receiptsByCompany[company.id] || {};
+      const hasReceipts = ['RI', 'RE', 'TAX'].some(type => receipts[type]);
+
+      items.forEach(item => {
+        const amount = Number(item.amount || 0);
+        if (Number.isFinite(amount) && amount > 0) {
+          stats.payableContracts += 1;
+          stats.totalAmount += amount;
+        }
+      });
+
+      if (hasInvoice) {
+        stats.withInvoice += 1;
+        if (hasReceipts) {
+          stats.withReceipts += 1;
+        }
+      } else if (hasSmeLink && items.some(item => Number(item.amount || 0) > 0)) {
+        stats.readyForInvoice += 1;
+      }
+    });
+
+    stats.withoutContracts = Math.max(stats.totalCompanies - stats.withContracts, 0);
+    stats.averageAmount = stats.payableContracts > 0
+      ? stats.totalAmount / stats.payableContracts
+      : 0;
+    return stats;
+  }, [
+    filteredCompanies,
+    contractDetails,
+    contractSummary,
+    contractHeaders,
+    receiptsByCompany,
+  ]);
 
   const quickContractCompanies = useMemo(() => {
     const term = quickContractSearch.trim().toLowerCase();
@@ -2321,8 +2393,65 @@ export default function ServiceContract() {
 
         </div>
 
-        
-        
+        <Row className="g-3 mb-4">
+          <Col lg={3} md={6}>
+            <Card className="shadow-sm h-100 border-0">
+              <Card.Body>
+                <div className="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div className="text-muted text-uppercase small fw-semibold">บริษัทที่แสดง</div>
+                    <div className="fs-2 fw-bold mb-1">{formatNumber(summaryMetrics.totalCompanies)}</div>
+                    <div className="text-muted small">
+                      ทั้งหมด {formatNumber(companies.length)} บริษัท
+                    </div>
+                  </div>
+                  {summaryLoading && (
+                    <Spinner animation="border" size="sm" variant="primary" />
+                  )}
+                </div>
+              </Card.Body>
+            </Card>
+          </Col>
+          <Col lg={3} md={6}>
+            <Card className="shadow-sm h-100 border-0">
+              <Card.Body>
+                <div className="text-muted text-uppercase small fw-semibold">บริษัทที่มีสัญญาจ้าง</div>
+                <div className="fs-2 fw-bold mb-1">{formatNumber(summaryMetrics.withContracts)}</div>
+                <div className="text-muted small mb-1">
+                  รวม {formatNumber(summaryMetrics.contractItems)} รายการสัญญา
+                </div>
+                <div className="text-muted small">
+                  ยังไม่มีสัญญา {formatNumber(summaryMetrics.withoutContracts)} บริษัท
+                </div>
+              </Card.Body>
+            </Card>
+          </Col>
+          <Col lg={3} md={6}>
+            <Card className="shadow-sm h-100 border-0">
+              <Card.Body>
+                <div className="text-muted text-uppercase small fw-semibold">พร้อมสร้างใบแจ้งหนี้</div>
+                <div className="fs-2 fw-bold mb-1">{formatNumber(summaryMetrics.readyForInvoice)}</div>
+                <div className="text-muted small mb-1">
+                  สร้างแล้ว {formatNumber(summaryMetrics.withInvoice)} บริษัท
+                </div>
+                <div className="text-muted small">
+                  มีใบเสร็จแล้ว {formatNumber(summaryMetrics.withReceipts)} บริษัท
+                </div>
+              </Card.Body>
+            </Card>
+          </Col>
+          <Col lg={3} md={6}>
+            <Card className="shadow-sm h-100 border-0">
+              <Card.Body>
+                <div className="text-muted text-uppercase small fw-semibold">ยอดสัญญาที่เป็นจำนวนเงิน</div>
+                <div className="fs-2 fw-bold mb-1">{formatCurrency(summaryMetrics.totalAmount)} บาท</div>
+                <div className="text-muted small">
+                  เฉลี่ย {formatCurrency(summaryMetrics.averageAmount)} บาท/รายการที่ชำระได้
+                </div>
+              </Card.Body>
+            </Card>
+          </Col>
+        </Row>
 
         <Row className="g-3 align-items-end mb-3">
           <Col md={4}>
