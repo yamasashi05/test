@@ -3,15 +3,9 @@ import { FaRobot } from 'react-icons/fa';
 import AIAssistantChat from './AIAssistantChat';
 
 const AIAgent = () => {
-  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
 
-  const togglePanel = () => {
-    setIsPreviewOpen((prev) => !prev);
-  };
-
   const launchAssistant = () => {
-    setIsPreviewOpen(false);
     setIsChatOpen(true);
   };
 
@@ -24,11 +18,11 @@ const AIAgent = () => {
       {isChatOpen && <AIAssistantChat onClose={closeAssistant} />}
       <button
         type="button"
-        className="ai-agent-button"
+        className={`ai-agent-button${isChatOpen ? ' ai-agent-button--hidden' : ''}`}
         aria-haspopup="dialog"
-        aria-expanded={isPreviewOpen}
-        aria-label={isPreviewOpen ? 'Hide AI assistant preview' : 'Open AI assistant preview'}
-        onClick={togglePanel}
+        aria-expanded={isChatOpen}
+        aria-label={isChatOpen ? 'Hide AI assistant chat' : 'Open AI assistant chat'}
+        onClick={launchAssistant}
       >
         <FaRobot className="ai-agent-button__icon" />
         <span className="visually-hidden">OA Assistant</span>

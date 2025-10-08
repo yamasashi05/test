@@ -196,7 +196,10 @@ body.sidebar-collapsed {
   background: radial-gradient(circle at 30% 30%, #6ca7ff, #1f1d99 70%);
   box-shadow: 0 20px 35px rgba(74, 29, 153, 0.35), 0 0 0 4px rgba(255, 255, 255, 0.2);
   cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+  transition: opacity 0.3s ease, transform 0.3s ease, box-shadow 0.2s ease;
 }
 
 .ai-agent-button::after {
@@ -217,6 +220,13 @@ body.sidebar-collapsed {
 
 .ai-agent-button:hover::after {
   opacity: 1;
+}
+
+.ai-agent-button--hidden {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px) scale(0.9);
+  pointer-events: none;
 }
 
 .ai-agent-button:focus-visible {
