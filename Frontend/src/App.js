@@ -48,6 +48,9 @@ import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDash
 //Registration
 import Registration from './Accounting/Registration'
 
+// Experience
+import AIAgentButton from './Components/AIAgentButton';
+
 // Sales Pages
 import QuotationPage from './pages/sales/QuotationPage';
 import InvoicePage from './pages/sales/InvoicePage';
@@ -148,6 +151,7 @@ function App() {
         <Route path="/:id/sales/customers" element={token ? <CustomerPage /> : <Navigate to="/login" />} />
         */}
       </Routes>
+      <AIAgentButton />
     </div>
   );
   // return (
