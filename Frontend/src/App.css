@@ -323,8 +323,8 @@ body.sidebar-collapsed {
 
 .ai-assistant-overlay {
   position: fixed;
-  bottom: 7.5rem;
-  right: 1.5rem;
+  bottom: 1rem;
+  right: 1rem;
   width: min(420px, calc(100vw - 2rem));
   max-height: min(640px, calc(100vh - 4rem));
   z-index: 1200;
