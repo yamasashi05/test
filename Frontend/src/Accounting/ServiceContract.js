@@ -2771,10 +2771,10 @@ export default function ServiceContract() {
             <Modal.Title>
               {contractModalCompany ? (
                 <>
-                  {isCreateMode ? 'สร้างสัญญาใหม่' : 'สัญญาจ้าง'} — {companyName(contractModalCompany)}
+                  {isCreateMode ? 'สร้างสัญญาใหม่' : 'สัญญาการบริการ'} — {companyName(contractModalCompany)}
                 </>
               ) : (
-                isCreateMode ? 'สร้างสัญญาใหม่' : 'สัญญาจ้าง'
+                isCreateMode ? 'สร้างสัญญาใหม่' : 'สัญญาการบริการ'
               )}
             </Modal.Title>
           </Modal.Header>
