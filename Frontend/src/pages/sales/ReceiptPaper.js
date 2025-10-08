@@ -200,7 +200,7 @@ export default function ReceiptPaper({
                 {typeTh}
               </span>
               <span className="rdoc-type-en">{typeEn}</span>
-              <span className="rdoc-copy">
+              <span className="qdoc-copy">
                 {" "}
                 | {copyType === "sao-nao" ? "สำเนา" : "ต้นฉบับ"}
               </span>
@@ -269,7 +269,7 @@ export default function ReceiptPaper({
         <table className="rdoc-table">
           <thead>
             <tr>
-              <th style={{ width: 50}}>
+              <th style={{ width: 43}}>
                 เลขที่
                 <br />
                 <span className="rdoc-th-en">NO</span>

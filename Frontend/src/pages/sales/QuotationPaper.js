@@ -1,6 +1,6 @@
 import React from "react";
 import "./QuotationPaper.css";
-//import "./InvoicePaper.css";
+import "./InvoicePaper.css";
 import logo from "./favicon.jpg";
 import thaiBahtText from "thai-baht-text";
 
@@ -39,7 +39,7 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
           <img src={logo} alt="Logo" className="qdoc-logo-big" />
           <div className="qdoc-company"style={{
                         maxWidth: 300,
-                        zIndex: 9999,
+                        zIndex: 2,
                     }}>{company.name_en}</div>
         </div>
 

@@ -5,9 +5,9 @@ import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import ReactPaginate from 'react-paginate';
-import Sidebar from '../Components/Sidebar';
-import LineChat from '../Components/LineChat';
-import Calendar from '../Components/Calendar';
+import Sidebar from './Sidebar';
+import LineChat from './LineChat';
+import Calendar from './Calendar';
 import { io } from 'socket.io-client';
 import TaxMonthly from './TaxMonthly';
 // import Nightmode from './Nightmode'; // เส้นทางตามจริง

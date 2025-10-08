@@ -102,7 +102,7 @@
   align-items: center;
   gap: 13px;
   min-width: 0;
-  margin-top: 10px;
+  margin-top: 0;
 }
 
 .idoc-col-logo-company {
@@ -467,7 +467,6 @@ b { font-size: 12px; }
   margin-top: 0px;
   margin-right: 10px;
   margin-left: 30px;
-  margin-bottom: 0px;
   padding: 6px;
   box-sizing: border-box;
 }
@@ -478,7 +477,7 @@ b { font-size: 12px; }
   object-fit: contain;
   border-radius: 8px;
   background: #fff;
-  margin-bottom: 0px;
+  margin-bottom: 15px;
 }
 
 .idoc-qr-caption {
@@ -492,7 +491,12 @@ b { font-size: 12px; }
 /* --- REMARK --- */
 .idoc-row-remark {
   width: 100%;
-  margin: -30px 0 -40px 0;
+  /* changed from absolute; let it flow */
+  position: static;        /* was absolute with fixed top */
+  top: auto; left: auto;
+  margin-top: 14px;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
 /* --- SIGNATURE --- */
@@ -500,22 +504,25 @@ b { font-size: 12px; }
   width: 100%;
   display: flex;
   flex-wrap: nowrap;
-  justify-content: space-evenly;
-  gap: 5px;
-  margin-top: 5px;
-  /* หรือเพิ่ม/ลดตามต้องการ */
-  margin-bottom: 5px;
+  justify-content: space-around;
+  /* changed from absolute bottom:50px; now natural flow */
+  position: static;
+  bottom: auto;
+  left: auto;
+  padding: 0 10mm;
+  margin-top: 18px;        /* spacing before signatures */
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
 .idoc-sign {
   flex: 1 1 0;
   min-width: 140px;
-  /* กันถูกบีบแคบ */
   max-width: 260px;
-  /* ป้องกันกว้างเกิน */
   display: flex;
   flex-direction: column;
   align-items: center;
+  margin: 0 15px;
 }
 
 .idoc-signline {
@@ -609,7 +616,7 @@ b { font-size: 12px; }
     width: 210mm !important;
     min-height: calc(297mm - 16mm) !important;
     height: auto !important;
-    padding: 0mm 8mm 8mm 8mm !important;
+    padding: 8mm !important;
     box-sizing: border-box !important;
     overflow: visible !important;
     page-break-inside: avoid !important;
@@ -636,10 +643,15 @@ b { font-size: 12px; }
     page-break-inside: avoid !important;
   }
 
+  .idoc-row-company,
+  .idoc-row-logo-company,
+  .idoc-header {
+    margin-top: 0 !important;
+  }
 
 
   /* Trim tall gaps in print to prevent overflow */
-  .idoc-header { margin-bottom: 10px !important; }
+  .idoc-header { margin-bottom: 8px !important; }
   .idoc-row-company { margin-bottom: 8px !important; }
   .idoc-summary { margin-top: 8px !important; }
   .idoc-payment { margin: 10px 0 6px 0 !important; }   /* override any large inline margins */

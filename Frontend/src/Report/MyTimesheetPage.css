@@ -1,323 +1,222 @@
-/* ===========================================
-   MyTimesheetPage.css  (Mobile-first)
-   - ออกแบบให้ใช้ร่วมกับ Bootstrap 5
-   - ตารางพับเป็น "การ์ด" บนจอเล็ก
-   - เมนู ⋯ / ปุ่ม ghost / สรุปผล / โมดอล
-   =========================================== */
+/* =========================================================
+   MyTimesheetPage – Full CSS
+   - Theme tokens + dark mode
+   - Segmented control, form grid, dividers
+   - Modern card polish
+   - Mobile: table-to-card and stacked inputs
+   - Motion-respect
+   ========================================================= */
 
-/* โครงหน้าหลัก */
-.my-timesheet {
-  --ts-gap: 0.75rem;
-  --ts-radius: 12px;
-  --ts-border: 1px solid #e9ecef;
-  --ts-muted: #6c757d;
-  --ts-soft: #f8f9fa;
+/* ---------- Theme Tokens ---------- */
+:root {
+  --ts-radius: 16px;
+  --ts-radius-sm: 10px;
+  --ts-shadow: 0 6px 20px rgba(0,0,0,.06);
+  --ts-shadow-lg: 0 10px 30px rgba(0,0,0,.10);
+  --ts-divider: rgba(0,0,0,.06);
+
+  --ts-card-bg: var(--bs-body-bg);
+  --ts-card-fg: var(--bs-body-color);
+
+  --ts-accent: #0d6efd;
+  --ts-green: #20c997;
+  --ts-danger: #dc3545;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ts-card-bg: rgba(255,255,255,.05);
+    --ts-card-fg: #e9ecef;
+    --ts-divider: rgba(255,255,255,.12);
+    --ts-shadow: 0 6px 18px rgba(0,0,0,.45);
+    --ts-shadow-lg: 0 10px 26px rgba(0,0,0,.55);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
-/* ปรับ card ให้ดูนุ่มขึ้น */
-.my-timesheet .card {
+/* ---------- Modern Card ---------- */
+.ts-card {
   border-radius: var(--ts-radius);
+  background: var(--ts-card-bg);
+  color: var(--ts-card-fg);
+  box-shadow: var(--ts-shadow);
+  border: 0;
+  overflow: hidden;
+  transition: transform .18s ease, box-shadow .18s ease;
 }
+.ts-card:hover { transform: translateY(-1px); box-shadow: var(--ts-shadow-lg); }
+.ts-card-header { padding: 12px; background: transparent; }
+.ts-divider { height: 1px; background: var(--ts-divider); margin: 12px 0; }
 
-/* เส้นคั่นบาง ๆ ใช้แบ่งส่วน */
-.ts-divider {
-  height: 1px;
-  background: linear-gradient(90deg, #e9ecef, #f8f9fa);
-  margin: 0.5rem 0;
-}
-
-/* -----------------------------
-   SUMMARY HEADERS (สีพรีเซ็ต)
-   ----------------------------- */
-.summary-card-header,
-.summary-card-header-green,
-.summary-card-header-purple,
-.summary-card-header-yellow {
-  border: none;
-  padding: 10px 12px;
-  border-radius: 8px;
-}
-.summary-card-header {
-  background: #0d6efd22;
-  border-left: 6px solid #0d6efd;
-}
-.summary-card-header-green {
-  background: #19875422;
-  border-left: 6px solid #198754;
-}
-.summary-card-header-purple {
-  background: #6610f222;
-  border-left: 6px solid #6610f2;
-}
-.summary-card-header-yellow {
-  background: #ffc10722;
-  border-left: 6px solid #ffc107;
-}
-.summary-title {
-  font-weight: 600;
-}
-
-/* -----------------------------
-   ปุ่ม ghost (ไอคอนเล็ก)
-   ----------------------------- */
-.btn-ghost {
-  border: none;
-  background: transparent;
-  padding: 6px 10px;
-  border-radius: 8px;
-  line-height: 1;
-  transition: background-color .15s ease, transform .06s ease;
-}
-.btn-ghost:hover { background: rgba(0,0,0,.05); }
-.btn-ghost:active { transform: translateY(1px); }
-.btn-ghost.primary { color: #0d6efd; }
-.btn-ghost.primary.active { background: #0d6efd15; }
-.btn-ghost.success { color: #198754; }
-.btn-ghost.warning { color: #fd7e14; }
-.btn-ghost.kebab { font-size: 20px; padding: 2px 8px; }
-
-/* action-bar ที่หุ้มชุดปุ่มต่อรายการ */
-.action-bar {
+/* ---------- Segmented Control ---------- */
+.ts-seg {
+  background: rgba(0,0,0,.04);
+  border: 1px solid rgba(0,0,0,.08);
+  border-radius: 999px;
+  padding: 3px;
   display: inline-flex;
-  gap: .25rem;
-  align-items: center;
+  gap: 3px;
+}
+@media (prefers-color-scheme: dark) {
+  .ts-seg { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.15); }
+}
+.ts-seg-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-weight: 600;
+  font-size: .9rem;
+  color: var(--bs-body-color);
+  transition: background-color .15s ease, box-shadow .15s ease, transform .05s ease;
+}
+.ts-seg-btn:is(:hover,:focus-visible) { background: rgba(255,255,255,.6); }
+@media (prefers-color-scheme: dark) {
+  .ts-seg-btn:is(:hover,:focus-visible) { background: rgba(255,255,255,.12); }
+}
+.ts-seg-btn.is-active {
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0,0,0,.10);
+}
+@media (prefers-color-scheme: dark) {
+  .ts-seg-btn.is-active { background: rgba(255,255,255,.16); }
 }
 
-/* -----------------------------
-   เมนู ⋯ (MoreMenu)
-   ----------------------------- */
-.menu {
-  position: relative;
-  display: inline-block;
-}
-.menu-popup {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  min-width: 220px;
-  background: #fff;
-  border: 1px solid #e9ecef;
-  border-radius: 10px;
-  box-shadow: 0 12px 24px rgba(0,0,0,.08);
-  z-index: 1050;
-  padding: 6px;
-}
-.menu-item {
+/* ---------- Compact Form Grid (desktop 12 cols) ---------- */
+.ts-form-grid {
   display: grid;
-  grid-template-columns: 22px 1fr auto;
-  gap: .5rem;
-  align-items: center;
-  padding: .5rem .6rem;
-  border-radius: 8px;
-  font-size: .95rem;
-  cursor: pointer;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 10px;
 }
-.menu-item:hover {
-  background: #f8f9fa;
-}
-.menu-item .hint {
-  color: var(--ts-muted);
-  font-size: .8rem;
-}
+.ts-form-col { grid-column: span 4 / span 4; }
+.ts-form-col.span-2 { grid-column: span 8 / span 8; }
+.ts-form-col.span-3 { grid-column: span 12 / span 12; }
+.ts-form-col.flex-end { display: flex; align-items: end; }
 
-/* -----------------------------
-   ตาราง → การ์ด (Mobile-first)
-   ใช้คลาส .table-mobile ครอบตาราง
-   ----------------------------- */
-.table-mobile table {
-  width: 100%;
-}
-
-/* จอเล็ก: ซ่อน thead และแปลง <tr> เป็นการ์ด */
-@media (max-width: 991.98px) {
-  .table-mobile table thead {
-    display: none;
-  }
-  .table-mobile table,
-  .table-mobile tbody,
-  .table-mobile tr,
-  .table-mobile td,
-  .table-mobile th {
-    display: block;
-    width: 100%;
-  }
-  .table-mobile tbody tr {
-    background: #fff;
-    border: var(--ts-border);
-    border-radius: 12px;
-    padding: .75rem .75rem .5rem;
-    margin-bottom: .75rem;
-    box-shadow: 0 6px 18px rgba(0,0,0,.04);
-  }
-  .table-mobile tbody tr + tr {
-    margin-top: 0.5rem;
-  }
-  .table-mobile td {
-    border: none !important;
-    padding: .35rem 0 !important;
-  }
-  /* แสดง label จาก data-label */
-  .table-mobile td[data-label]::before {
-    content: attr(data-label) " : ";
-    display: inline-block;
-    min-width: 100px;
-    font-weight: 600;
-    color: #6c757d;
-  }
-  /* คอลัมน์ Actions ชิดขวาในการ์ด */
-  .table-mobile td.text-end {
-    text-align: left !important;
-  }
-}
-
-/* การ์ดมือถือเฉพาะรีวิว */
-.card-mobile {
-  background: #fff;
-  border: var(--ts-border);
-  box-shadow: 0 6px 18px rgba(0,0,0,.04);
-}
-
-/* sticky head/foot ของตารางหลัก */
-.table thead.sticky-top {
-  top: 56px; /* กันชน header app */
-  background: #fff;
-  box-shadow: 0 2px 0 rgba(0,0,0,.02);
-}
-.table tfoot.sticky-bottom {
-  position: sticky;
-  bottom: 0;
-  background: #fff;
-  box-shadow: 0 -2px 0 rgba(0,0,0,.02);
-}
-
-/* ปรับข้อความให้ตัดบรรทัดสวยงาม */
-.assignment-title {
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-/* ลิงก์ที่เกิดจาก linkify */
-.my-timesheet a {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-/* ปรับปุ่มกลุ่มเล็ก ๆ ให้หายอัดบนมือถือ */
-@media (max-width: 575.98px) {
-  .my-timesheet .btn-group > .btn {
-    padding: .35rem .5rem;
-  }
-}
-
-/* โมดอล (ที่ render ผ่าน Portal) ให้เด้งขึ้นเหนือ sidebar เสมอ */
-.modal.d-block {
-  z-index: 2000;
-}
-.modal .modal-content {
-  border-radius: 14px;
-}
-
-/* ปรับ input date/time ให้กว้างพอดีมือถือนิ้วกดง่าย */
-@media (max-width: 575.98px) {
-  .my-timesheet input[type="date"],
-  .my-timesheet input[type="time"] {
-    font-size: 16px; /* กันซูม iOS */
-    padding: .45rem .6rem;
-  }
-}
-
-/* ปรับพื้นที่หัวตาราง/ส่วนควบคุมให้ลื่นบนจอเล็ก */
+/* ---------- Mobile tweaks ---------- */
 @media (max-width: 767.98px) {
+  .ts-form-grid { grid-template-columns: 1fr; }
+  .ts-form-col, .ts-form-col.span-2, .ts-form-col.span-3 { grid-column: 1 / -1; }
+}
+
+/* ---------- Table-to-card on small devices ---------- */
+@media (max-width: 767.98px) {
+  .table-responsive { overflow: visible !important; }
+
   .my-timesheet header .form-control,
   .my-timesheet header .btn,
-  .my-timesheet header .form-label {
-    width: 100%;
+  .my-timesheet .card .form-control,
+  .my-timesheet .card .btn { width: 100% !important; }
+
+  .row.g-3 > .col-md-7,
+  .row.g-3 > .col-md-5 { flex: 0 0 100% !important; max-width: 100% !important; }
+
+  /* opt-in: add .table-stack on wrapper if needed (kept generic for base tables) */
+  .table-responsive.table-stack table.table thead { display: none; }
+  .table-responsive.table-stack table.table tbody tr {
+    display: block; margin-bottom: 10px; border: 1px solid var(--bs-border-color);
+    border-radius: 12px; padding: 10px; background: var(--ts-card-bg); box-shadow: var(--ts-shadow);
   }
-  .my-timesheet header .vr { display: none; }
-}
-
-/* ปรับ Progress bar ให้เตี้ยและโค้งขึ้นนิด */
-.my-timesheet .progress {
-  height: 8px;
-  background: #eef1f4;
-  border-radius: 999px;
-}
-.my-timesheet .progress-bar {
-  border-radius: 999px;
-}
-
-/* แถบเตือน/ป้าย badge ที่อยู่ในข้อความย่อย */
-.badge {
-  vertical-align: middle;
-}
-
-/* ปุ่มเล็กใน checklist */
-.table .btn.btn-sm {
-  --bs-btn-padding-y: .25rem;
-  --bs-btn-padding-x: .5rem;
-}
-
-/* ปรับฟอร์มใน Quick Start Modal ให้เว้นระยะกำลังดี */
-@media (max-width: 575.98px) {
-  .modal .modal-body .row > [class*="col-"] {
-    margin-bottom: .5rem;
+  .table-responsive.table-stack table.table tbody tr td {
+    display: flex; justify-content: space-between; gap: 8px;
+    padding: 6px 0; border: none;
   }
-}
-
-/* ลด motion ถ้าผู้ใช้ตั้งค่าไว้ */
-@media (prefers-reduced-motion: reduce) {
-  .btn-ghost,
-  .menu-item {
-    transition: none;
+  .table-responsive.table-stack table.table tbody tr td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600; color: var(--ts-card-fg); margin-right: 8px;
   }
+  .table-responsive.table-stack table.table tfoot { display: none; }
+
+  .my-timesheet .list-group .list-group-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+
+  .btn-circle.position-fixed.top-0.start-0 { top: 12px; left: 12px; z-index: 1045; }
 }
 
-/* -----------------------------
-   Utility — สีพื้นหลังอ่อนต่าง ๆ
-   ----------------------------- */
-.bg-soft { background: var(--ts-soft) !important; }
-.text-muted-2 { color: var(--ts-muted) !important; }
+/* ---------- Medium screens ---------- */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .my-timesheet header .form-control[type="date"] { width: 160px !important; }
+}
+/* --- Minimal action styles --- */
+.action-bar{display:flex;gap:6px;justify-content:flex-end;align-items:center}
+.btn-ghost{border:0;background:transparent;padding:6px 8px;border-radius:10px;line-height:1}
+.btn-ghost:hover{background:rgba(0,0,0,.06)}
+.btn-ghost.success:hover{background:rgba(25,135,84,.12)}
+.btn-ghost.warning:hover{background:rgba(255,193,7,.18)}
+.btn-ghost.primary:hover{background:rgba(13,110,253,.12)}
+.btn-ghost.danger:hover{background:rgba(220,53,69,.12)}
 
-/* -----------------------------
-   React-Select (ถ้าต้องการความเนียน)
-   แนะนำเพิ่ม classNamePrefix="react-select" ที่ <Select />
-   แล้วใช้ block ด้านล่าง
-   ----------------------------- */
-/*
-.my-timesheet .react-select__control {
-  border-radius: 10px;
-  min-height: 38px;
-  border-color: #dee2e6;
-  box-shadow: none;
-}
-.my-timesheet .react-select__control--is-focused {
-  border-color: #86b7fe;
-  box-shadow: 0 0 0 .25rem rgba(13,110,253,.15);
-}
-.my-timesheet .react-select__menu {
-  z-index: 2200;
-}
-*/
+.kebab{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
+.kebab:hover{background:rgba(0,0,0,.06)}
 
-/* -----------------------------
-   Dark mode (ตัวเลือก)
-   เปิดใช้เมื่อมี class .theme-dark ครอบ
-   ----------------------------- */
-.theme-dark .my-timesheet .card,
-.theme-dark .my-timesheet .modal-content {
-  background: #1f2227;
-  color: #e9ecef;
-  border-color: #2b2f36;
+.menu{position:relative}
+.menu-popup{
+  position:absolute;right:0;top:32px;background:#fff;
+  border:1px solid rgba(0,0,0,.08);box-shadow:0 8px 32px rgba(0,0,0,.12);
+  border-radius:12px;min-width:220px;z-index:5;overflow:hidden
 }
-.theme-dark .table-mobile tbody tr {
-  background: #1f2227;
-  border-color: #2b2f36;
+.menu-item{display:flex;gap:10px;align-items:center;padding:10px 12px;cursor:pointer}
+.menu-item:hover{background:rgba(0,0,0,.04)}
+.menu-item .hint{margin-left:auto;color:#6c757d;font-size:.75rem}
+
+.badge-chip{border-radius:999px;padding:.35rem .6rem;font-weight:600}
+
+
+.assignment-title {
+  white-space: normal;   /* อนุญาตให้ตัดบรรทัด */
+  word-break: break-word; /* ถ้าคำยาวมากก็หั่นบรรทัดได้ */
+  max-width: 300px;      /* กันล้น ให้ความกว้างตารางเหมาะสม */
 }
-.theme-dark .menu-popup {
-  background: #1f2227;
-  border-color: #2b2f36;
+
+
+
+.summary-card-header::before {
+  content: "";
+  position: absolute;
+  left: -12px;      /* ล้ำออกนิดนึงเหมือนตัวอย่าง */
+  top: 0; bottom: 0;
+  width: 6px;
+  background: #0d6efd; /* blue-500 */
+  border-radius: 0 6px 6px 0;
+  margin-bottom: 10px;
+  margin-top: 10px;
 }
-.theme-dark .table thead.sticky-top,
-.theme-dark .table tfoot.sticky-bottom {
-  background: #1f2227;
+
+.summary-card-header-green::before {
+  content: "";
+  position: absolute;
+  left: -12px;      /* ล้ำออกนิดนึงเหมือนตัวอย่าง */
+  top: 0; bottom: 0;
+  width: 6px;
+  background: #198754; /* green-500 */
+  border-radius: 0 6px 6px 0;
+  margin-bottom: 10px;
+  margin-top: 10px;
+}
+
+.summary-card-header-purple::before {
+  content: "";
+  position: absolute;
+  left: -12px;      /* ล้ำออกนิดนึงเหมือนตัวอย่าง */
+  top: 0; bottom: 0;
+  width: 6px;
+  background: #6610f2; /* purple-500 */
+  border-radius: 0 6px 6px 0;
+  margin-bottom: 10px;
+  margin-top: 10px;
+}
+
+.summary-card-header-yellow::before {
+  content: "";
+  position: absolute;
+  left: -12px;      /* ล้ำออกนิดนึงเหมือนตัวอย่าง */
+  top: 0; bottom: 0;
+  width: 6px;
+  background: #ffc107; /* yellow-500 */
+  border-radius: 0 6px 6px 0;
+  margin-bottom: 10px;
+  margin-top: 10px;
 }

@@ -37,7 +37,7 @@ const toDate = (s) => {
 // clamp เวลาให้ไม่หลุดวัน
 const clampToDay = (dateStr, t) => {
   const start = new Date(`${dateStr}T00:00:00`).getTime();
-  const end = new Date(`${dateStr}T23:59:59.999`).getTime();
+  const end   = new Date(`${dateStr}T23:59:59.999`).getTime();
   const x = Number(t);
   if (!Number.isFinite(x)) return start; // ดีฟอลต์ให้เริ่มต้นวัน
   return Math.max(start, Math.min(end, x));
@@ -531,7 +531,8 @@ router.get('/export/excel', authenticateToken, requireManager, async (req, res) 
     );
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="timesheet_${df}_${dt}${username ? `_${username}` : ''
+      `attachment; filename="timesheet_${df}_${dt}${
+        username ? `_${username}` : ''
       }.xlsx"`
     );
     await wb.xlsx.write(res);
@@ -915,206 +916,6 @@ router.get('/summary/by-company', authenticateToken, requireManager, async (req,
     res.status(500).json({ error: 'Failed' });
   }
 });
-
-// routes/timesheet_admin.js (ต่อท้ายโค้ดเดิม)
-router.get('/export/monthly-excel', authenticateToken, requireManager, async (req, res) => {
-  const df = String(req.query.date_from || '').slice(0, 10);
-  const dt = String(req.query.date_to || '').slice(0, 10);
-  const username = req.query.username ? String(req.query.username).trim() : null;
-  if (!df || !dt) return res.status(400).json({ error: 'date_from and date_to are required' });
-
-  try {
-    // 1) ดึง entries ครบทุกคอลัมน์ที่ต้องใช้ (มี description/กิจกรรมด้วย)
-    const [rows] = await db.promise().query(`
-      SELECT 
-        DATE_FORMAT(d.work_date, '%Y-%m-%d') AS work_date,
-        e.username, e.start_time, e.end_time, e.break_minutes, e.description,
-        ac.code AS activity_code
-      FROM ts_entries e
-      JOIN ts_days d ON d.id = e.day_id
-      LEFT JOIN activity_codes ac ON ac.id = e.activity_code_id
-      WHERE d.work_date BETWEEN ? AND ?
-      ${username ? ' AND e.username = ?' : ''}
-      ORDER BY d.work_date, e.username, e.start_time
-    `, username ? [df, dt, username] : [df, dt]);
-
-    // 2) สร้างชุดข้อมูลรายวัน → รายเดือน/ผู้ใช้ (ใช้ helper แบบเดียวกับสรุป)
-    const nowMs = Date.now();
-    const ms2min = (ms) => Math.max(0, Math.floor(Number(ms) / 60000));
-    const toDate = (s) => {
-      if (!s) return new Date(NaN);
-      if (s instanceof Date && !isNaN(s)) return s;
-      const d1 = new Date(s);
-      if (!isNaN(d1)) return d1;
-      return new Date(String(s).replace(' ', 'T'));
-    };
-    const clampToDay = (dateStr, t) => {
-      const start = new Date(`${dateStr}T00:00:00`).getTime();
-      const end = new Date(`${dateStr}T23:59:59.999`).getTime();
-      const x = Number(t);
-      if (!Number.isFinite(x)) return start;
-      return Math.max(start, Math.min(end, x));
-    };
-
-    // daily buckets per user (total/no-break + net via merge)
-    const dayMap = new Map(); // key=u|YYYY-MM-DD -> { total, ranges[] }
-    for (const r of rows) {
-      const s = clampToDay(r.work_date, toDate(r.start_time).getTime());
-      const e = clampToDay(r.work_date, r.end_time ? toDate(r.end_time).getTime() : nowMs);
-      if (e <= s) continue;
-      const key = `${r.username}__${r.work_date}`;
-      if (!dayMap.has(key)) dayMap.set(key, { username: r.username, date: r.work_date, total: 0, ranges: [] });
-      const o = dayMap.get(key);
-      o.total += ms2min(e - s);
-      o.ranges.push({ startMs: s, endMs: e });
-    }
-    const mergeIntervals = (ranges) => {
-      if (!ranges || ranges.length === 0) return [];
-      ranges.sort((a, b) => a.startMs - b.startMs);
-      const out = [];
-      let cur = { ...ranges[0] };
-      for (let i = 1; i < ranges.length; i++) {
-        const r = ranges[i];
-        if (r.startMs <= cur.endMs) cur.endMs = Math.max(cur.endMs, r.endMs);
-        else { out.push(cur); cur = { ...r }; }
-      }
-      out.push(cur);
-      return out;
-    };
-    const daily = Array.from(dayMap.values()).map(o => {
-      const merged = mergeIntervals(o.ranges);
-      const net = merged.reduce((s, r) => s + ms2min(r.endMs - r.startMs), 0);
-      return { username: o.username, work_date: o.date, total_minutes: o.total, net_minutes: net };
-    });
-
-    // 3) รวมเป็น Monthly per user
-    const monthlyMap = new Map(); // key=username|YYYY-MM -> { total, net }
-    const ymOf = (d) => d.slice(0, 7);
-    for (const d of daily) {
-      const ym = ymOf(d.work_date);
-      const key = `${d.username}__${ym}`;
-      if (!monthlyMap.has(key)) monthlyMap.set(key, { username: d.username, ym, total: 0, net: 0 });
-      const o = monthlyMap.get(key);
-      o.total += d.total_minutes;
-      o.net += d.net_minutes;
-    }
-    const monthlyRows = Array.from(monthlyMap.values())
-      .map(o => ({
-        username: o.username,
-        ym: o.ym,
-        total_minutes: o.total,
-        net_minutes: o.net,
-        total_hours: o.total / 60,
-        net_hours: o.net / 60,
-        pct_net: o.total > 0 ? o.net / o.total : 0
-      }))
-      .sort((a, b) => b.net_hours - a.net_hours || a.username.localeCompare(b.username));
-
-    // 4) เตรียม Matrix (ผู้ใช้ × เดือน)
-    const months = Array.from(new Set(monthlyRows.map(r => r.ym))).sort();
-    const users = Array.from(new Set(monthlyRows.map(r => r.username))).sort();
-    const cell = (u, m) => (monthlyRows.find(x => x.username === u && x.ym === m)?.net_hours || 0);
-
-    // 5) Excel workbook
-    const ExcelJS = require('exceljs');
-    const wb = new ExcelJS.Workbook();
-    wb.creator = 'Timesheet';
-
-    // Overview
-    const sh1 = wb.addWorksheet('Overview');
-    sh1.columns = [
-      { header: 'Rank', key: 'rank', width: 6 },
-      { header: 'User', key: 'username', width: 18 },
-      { header: 'Month', key: 'ym', width: 10 },
-      { header: 'Net (hrs)', key: 'net_hours', width: 12, style: { numFmt: '#,##0.00' } },
-      { header: 'Total (hrs)', key: 'total_hours', width: 12, style: { numFmt: '#,##0.00' } },
-      { header: '% Net/Total', key: 'pct_net', width: 12, style: { numFmt: '0.0%' } },
-      { header: 'Net (min)', key: 'net_minutes', width: 12 },
-      { header: 'Total (min)', key: 'total_minutes', width: 12 },
-    ];
-    monthlyRows.forEach((r, i) => sh1.addRow({ rank: i + 1, ...r }));
-    sh1.getRow(1).font = { bold: true };
-    sh1.views = [{ state: 'frozen', ySplit: 1 }];
-
-    // Matrix (Users × Months): Net(hrs)
-    const sh2 = wb.addWorksheet('Matrix');
-    const header = ['User', ...months, 'Total'];
-    sh2.addRow(header).font = { bold: true };
-    users.forEach(u => {
-      const row = [u, ...months.map(m => cell(u, m)), months.reduce((s, m) => s + cell(u, m), 0)];
-      sh2.addRow(row);
-    });
-    // total by month at bottom
-    const totalRow = ['Total by month', ...months.map((_, i) => {
-      // sum down each column (row 2 .. users.length+1)
-      const col = 2 + i;
-      return { formula: `SUM(${sh2.getColumn(col).letter}2:${sh2.getColumn(col).letter}${users.length + 1})` };
-    }), { formula: `SUM(${sh2.getColumn(months.length + 2).letter}2:${sh2.getColumn(months.length + 2).letter}${users.length + 1})` }];
-    sh2.addRow(totalRow).font = { bold: true };
-    sh2.columns = header.map((_, i) => ({ width: i === 0 ? 18 : 12, style: i > 0 ? { numFmt: '#,##0.00' } : {} }));
-    sh2.views = [{ state: 'frozen', xSplit: 1, ySplit: 1 }];
-
-    // ✅ Monthly Entries (ละเอียด: มี Description + เวลาแบบ HH:mm)
-    const sh3 = wb.addWorksheet('Monthly Entries');
-    sh3.columns = [
-      { header: 'Month', key: 'ym', width: 10 },
-      { header: 'User', key: 'username', width: 18 },
-      { header: 'Date', key: 'work_date', width: 12 },
-      // ใช้คอลัมน์เวลาเฉพาะ HH:mm (เป็นค่าเวลา Excel + numFmt)
-      { header: 'Start (HH:mm)', key: 'start_hm', width: 14, style: { numFmt: 'hh:mm' } },
-      { header: 'End (HH:mm)', key: 'end_hm', width: 14, style: { numFmt: 'hh:mm' } },
-      { header: 'Minutes', key: 'minutes', width: 10 },
-      { header: 'Activity', key: 'activity_code', width: 12 },
-      { header: 'Description', key: 'description', width: 70 },
-    ];
-
-    // helper แปลง ms → ค่าเวลา Excel (ส่วนของวัน)
-    const excelTimeFromMs = (ms) => {
-      const d = new Date(ms);
-      const minutes = d.getHours() * 60 + d.getMinutes();
-      return minutes / (24 * 60); // 0..1 เท่ากับ 00:00..24:00
-    };
-
-    for (const r of rows) {
-      const sMs0 = toDate(r.start_time).getTime();
-      const eMs0 = r.end_time ? toDate(r.end_time).getTime() : nowMs;
-      const sMs = clampToDay(r.work_date, sMs0);
-      const eMs = clampToDay(r.work_date, eMs0);
-      if (eMs <= sMs) continue;
-
-      sh3.addRow({
-        ym: r.work_date.slice(0, 7),
-        username: r.username,
-        work_date: r.work_date,
-        // ใส่เฉพาะเวลาแบบ Excel time + ฟอร์แมต hh:mm
-        start_hm: excelTimeFromMs(sMs),
-        end_hm: excelTimeFromMs(eMs),
-        minutes: ms2min(eMs - sMs),
-        activity_code: r.activity_code || '',
-        description: r.description || ''
-      });
-    }
-    sh3.getRow(1).font = { bold: true };
-    sh3.views = [{ state: 'frozen', ySplit: 1 }];
-    sh3.autoFilter = 'A1:H1';
-
-    // Notes
-    const sh4 = wb.addWorksheet('Notes');
-    sh4.addRow([`Range: ${df} → ${dt} ${username ? `(user: ${username})` : ''}`]);
-    sh4.addRow(['Total = ไม่หักพัก (no-break)']);
-    sh4.addRow(['Net = union ต่อผู้ใช้/ต่อวัน (no-break)']);
-    sh4.addRow(['Overview/Matrix ใช้ชั่วโมงทศนิยม; Monthly Entries มี Description รายแถว']);
-
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="timesheet_monthly_${df}_${dt}${username ? `_${username}` : ''}.xlsx"`);
-    await wb.xlsx.write(res);
-    res.end();
-  } catch (err) {
-    console.error('GET /admin/export/monthly-excel error:', err);
-    res.status(500).json({ error: 'Failed to export monthly excel' });
-  }
-});
-
 
 module.exports = router;
 

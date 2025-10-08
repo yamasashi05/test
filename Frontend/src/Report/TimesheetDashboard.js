@@ -597,8 +597,9 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
           position: "top-end",
           icon: "info",
           title: "ไม่พบงาน",
-          text: `ไม่มีงานที่ตรงกับตัวกรองผู้รับงาน${assigneeOpt?.label ? ` (${assigneeOpt.label})` : ""}${reviewerOpt?.label ? ` และผู้รีวิว (${reviewerOpt.label})` : ""
-            }`,
+          text: `ไม่มีงานที่ตรงกับตัวกรองผู้รับงาน${assigneeOpt?.label ? ` (${assigneeOpt.label})` : ""}${
+            reviewerOpt?.label ? ` และผู้รีวิว (${reviewerOpt.label})` : ""
+          }`,
           showConfirmButton: false,
           timer: 3000,
         });
@@ -636,8 +637,8 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
   };
 
   useEffect(() => {
-    reload();
-  }, [q, pickCompany, pickCategory, status, assigneeOpt, reviewerOpt, df, dt, onlyMine]);
+  reload();
+}, [q, pickCompany, pickCategory, status, assigneeOpt, reviewerOpt, df, dt, onlyMine]);
 
   // ===== Real-time (Socket) เฉพาะ Assignments =====
   useAssignmentsSocket({
@@ -2119,17 +2120,17 @@ function ReportsPane({ users = [], usersBusy = false }) {
   const [dayData, setDayData] = useState(null);
   const [busyDay, setBusyDay] = useState(false);
 
-  // ผู้ใช้ (สำหรับกรอง/ส่งออก)
-  const userOptions = useMemo(() => users.map(userToOption), [users]);
+  // weekly/monthly
+  // const [df, setDf] = useState(addDays(today(), -30));
+  // const [dt, setDt] = useState(today());
   const [username, setUsername] = useState("");
   const [usernameOpt, setUsernameOpt] = useState(null);
-
-  // --- Monthly per user ---
+  // --- Monthly per user (เหมือน daily แต่รวมรายเดือน) ---
   const [mUsersYM, setMUsersYM] = useState(dayjs().format("YYYY-MM")); // YYYY-MM
   const [mUsersBusy, setMUsersBusy] = useState(false);
   const [mUsersRows, setMUsersRows] = useState([]);
 
-  // breakdown รายวันภายในเดือน (modal)
+  // breakdown รายวันภายในเดือน (modal ย่อยของการ์ดนี้)
   const [mShowDaily, setMShowDaily] = useState(false);
   const [mDailyUser, setMDailyUser] = useState("");
   const [mDailyBusy, setMDailyBusy] = useState(false);
@@ -2143,33 +2144,16 @@ function ReportsPane({ users = [], usersBusy = false }) {
     };
   };
 
-  // helper แปลงนาที → ชั่วโมงทศนิยม
-  const minToHours = (mins) => Math.round(((mins || 0) / 60) * 100) / 100;
-
-  // โหลดสรุป “ต่อผู้ใช้” ทั้งเดือน (เรียง net_minutes desc)
+  // โหลดสรุป “ต่อผู้ใช้” ทั้งเดือน
   const loadMonthlyPerUser = async () => {
     if (!mUsersYM) return;
     const { df, dt } = ymToRange2(mUsersYM);
     try {
       setMUsersBusy(true);
       const { data } = await api.get(`${ADMIN_BASE}/summary/range`, {
-        params: {
-          date_from: df,
-          date_to: dt,
-          group: "user",
-          net: 1,
-          username: username || undefined,
-        },
+        params: { date_from: df, date_to: dt, group: "user", net: 1 },
       });
-      const rows = (data?.rows || [])
-        .map((r) => ({
-          ...r,
-          _net_hours: minToHours(r.net_minutes),
-          _total_hours: minToHours(r.total_minutes),
-          _pct: (r.total_minutes || 0) > 0 ? (r.net_minutes || 0) / (r.total_minutes || 1) : 0,
-        }))
-        .sort((a, b) => (b.net_minutes || 0) - (a.net_minutes || 0) || a.username?.localeCompare(b.username || "") || 0);
-      setMUsersRows(rows);
+      setMUsersRows(data?.rows || []);
     } catch (e) {
       Swal.fire("Oops", e?.response?.data?.error || "โหลดสรุปรายเดือน (ต่อผู้ใช้) ไม่สำเร็จ", "error");
       setMUsersRows([]);
@@ -2179,18 +2163,17 @@ function ReportsPane({ users = [], usersBusy = false }) {
   };
 
   // เปิด modal รายวันของ user ในเดือนนั้น
-  const openMonthlyDaily = async (u) => {
+  const openMonthlyDaily = async (username) => {
     const { df, dt } = ymToRange2(mUsersYM);
-    setMDailyUser(u);
+    setMDailyUser(username);
     setMShowDaily(true);
     setMDailyRows([]);
     try {
       setMDailyBusy(true);
       const { data } = await api.get(`${ADMIN_BASE}/summary/range`, {
-        params: { date_from: df, date_to: dt, group: "day", username: u, net: 1 },
+        params: { date_from: df, date_to: dt, group: "day", username, net: 1 },
       });
-      const rows = (data?.rows || []).sort((a, b) => (a.work_date || "").localeCompare(b.work_date || ""));
-      setMDailyRows(rows);
+      setMDailyRows(data?.rows || []);
     } catch (e) {
       Swal.fire("Oops", e?.response?.data?.error || "โหลดรายวันของผู้ใช้นี้ไม่สำเร็จ", "error");
     } finally {
@@ -2215,7 +2198,10 @@ function ReportsPane({ users = [], usersBusy = false }) {
   const [entries, setEntries] = useState([]);
   const [entriesBusy, setEntriesBusy] = useState(false);
 
-  // ===== Daily summary =====
+  // presets (localStorage)
+
+
+
   const loadDay = async () => {
     try {
       setBusyDay(true);
@@ -2228,7 +2214,9 @@ function ReportsPane({ users = [], usersBusy = false }) {
     }
   };
 
-  // entries drill-down (รายรายการในวันนั้น)
+
+
+
   const openEntries = async (u, d) => {
     setEntriesUser(u);
     setEntriesDate(d);
@@ -2245,40 +2233,18 @@ function ReportsPane({ users = [], usersBusy = false }) {
       setEntriesBusy(false);
     }
   };
+
   const closeEntries = () => {
     setShowEntries(false);
     setEntries([]);
   };
 
-  // ===== Export: Monthly Excel (รวมแผ่น Monthly Entries ที่มี Description) =====
-  const exportMonthlyExcel = async (forUser) => {
-    if (!mUsersYM) return;
-    const { df, dt } = ymToRange2(mUsersYM);
-    const fileName = `timesheet_monthly_${mUsersYM}${forUser ? `_${forUser}` : ""}.xlsx`;
-    try {
-      const resp = await api.get(`${ADMIN_BASE}/export/monthly-excel`, {
-        params: { date_from: df, date_to: dt, username: forUser || undefined },
-        responseType: "blob",
-      });
-      const url = window.URL.createObjectURL(new Blob([resp.data]));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-    } catch (e) {
-      Swal.fire("Oops", e?.response?.data?.error || "Export Excel ล้มเหลว", "error");
-    }
-  };
 
   return (
     <>
+
       <UserTimerSheetDashboard />
       <TimesheetDashboardAssign api={api} />
-
-      {/* ===== Daily summary ===== */}
       <Section
         title="สรุปรายวัน (ต่อผู้ใช้)"
         accent="#0d6efd"
@@ -2348,42 +2314,23 @@ function ReportsPane({ users = [], usersBusy = false }) {
           </>
         )}
       </Section>
-
-      {/* ===== Monthly per user ===== */}
       <Section
         title="สรุปรายเดือน (ต่อผู้ใช้)"
         accent="#495057"
         right={
-          <div className="d-flex gap-2">
-            <button
-              className="btn btn-sm btn-success"
-              onClick={() => exportMonthlyExcel(username || undefined)}
-              title="Export Excel (มีแผ่น Monthly Entries + Description)"
-            >
-              Export Excel
-            </button>
-            <button className="btn btn-sm btn-dark" onClick={loadMonthlyPerUser}>
-              โหลด {mUsersBusy && <SpinnerInline />}
-            </button>
-          </div>
+          <button className="btn btn-sm btn-dark" onClick={loadMonthlyPerUser}>
+            โหลด {mUsersBusy && <SpinnerInline />}
+          </button>
         }
       >
         <div className="row g-2 align-items-end">
           <div className="col-md-3">
             <Field label="เดือน">
-              <input type="month" className="form-control" value={mUsersYM} onChange={(e) => setMUsersYM(e.target.value)} />
-            </Field>
-          </div>
-          <div className="col-md-3">
-            <Field label="username (ตัวเลือก)">
-              <Select
-                options={userOptions}
-                value={usernameOpt}
-                onChange={setUsernameOpt}
-                isClearable
-                isLoading={usersBusy}
-                placeholder="-- ทั้งหมด --"
-                styles={rsStyles}
+              <input
+                type="month"
+                className="form-control"
+                value={mUsersYM}
+                onChange={(e) => setMUsersYM(e.target.value)}
               />
             </Field>
           </div>
@@ -2398,8 +2345,10 @@ function ReportsPane({ users = [], usersBusy = false }) {
         {mUsersRows.length > 0 && (
           <div className="mt-2 text-muted">
             รวมผู้ใช้: <strong>{mUsersRows.length}</strong>{" "}
-            | รวมเวลา Net (ชั่วโมง): <strong>{mUsersRows.reduce((s, r) => s + (r._net_hours || 0), 0).toFixed(2)}</strong>{" "}
-            | รวมเวลา Net (นาที): <strong>{mUsersRows.reduce((s, r) => s + (r.net_minutes || 0), 0)}</strong>
+            | รวมเวลา(นาที):{" "}
+            <strong>{mUsersRows.reduce((s, r) => s + (r.total_minutes || 0), 0)}</strong>{" "}
+            | Net รวม(นาที):{" "}
+            <strong>{mUsersRows.reduce((s, r) => s + (r.net_minutes || 0), 0)}</strong>
           </div>
         )}
 
@@ -2407,53 +2356,33 @@ function ReportsPane({ users = [], usersBusy = false }) {
           <table className="table table-sm align-middle">
             <thead className="table-light">
               <tr>
-                <th style={{ width: 70 }}>#</th>
                 <th>username</th>
-                <th className="text-end">net(min)</th>
-                <th className="text-end">total(min)</th>
-                <th className="text-end">net(hrs)</th>
-                <th className="text-end">total(hrs)</th>
-                <th className="text-end">% net/total</th>
-                <th style={{ width: 140 }} className="text-end">
-                  Actions
-                </th>
+                <th>total(min)</th>
+                <th>net(min)</th>
+                <th style={{ width: 130 }} className="text-end">Actions</th>
               </tr>
             </thead>
             <tbody>
               {mUsersRows.map((r, i) => (
                 <tr key={r.username || i}>
-                  <td>{i + 1}</td>
                   <td className="fw-semibold">{r.username || "-"}</td>
-                  <td className="text-end">{r.net_minutes ?? 0}</td>
-                  <td className="text-end">{r.total_minutes ?? 0}</td>
-                  <td className="text-end">{r._net_hours.toFixed(2)}</td>
-                  <td className="text-end">{r._total_hours.toFixed(2)}</td>
-                  <td className="text-end">{(r._pct * 100).toFixed(1)}%</td>
+                  <td>{r.total_minutes ?? 0}</td>
+                  <td>{r.net_minutes ?? 0}</td>
                   <td className="text-end">
                     <button
-                      className="btn btn-sm btn-outline-secondary me-2"
+                      className="btn btn-sm btn-outline-secondary"
                       onClick={() => r.username && openMonthlyDaily(r.username)}
                       disabled={!r.username}
                       title="ดูรายวันในเดือนนี้"
                     >
                       ดูรายวัน
                     </button>
-                    <button
-                      className="btn btn-sm btn-outline-success"
-                      onClick={() => r.username && exportMonthlyExcel(r.username)}
-                      disabled={!r.username}
-                      title="Export Excel เฉพาะผู้ใช้นี้ (รวม Description)"
-                    >
-                      Export
-                    </button>
                   </td>
                 </tr>
               ))}
               {mUsersRows.length === 0 && !mUsersBusy && (
                 <tr>
-                  <td colSpan={8} className="text-center text-muted py-4">
-                    ยังไม่มีข้อมูล — กด “โหลด”
-                  </td>
+                  <td colSpan={4} className="text-center text-muted py-4">ยังไม่มีข้อมูล — กด “โหลด”</td>
                 </tr>
               )}
             </tbody>
@@ -2484,41 +2413,31 @@ function ReportsPane({ users = [], usersBusy = false }) {
                       <thead className="table-light">
                         <tr>
                           <th>date</th>
-                          <th className="text-end">total(min)</th>
-                          <th className="text-end">net(min)</th>
-                          <th style={{ width: 160 }} className="text-end">
-                            Actions
-                          </th>
+                          <th>total(min)</th>
+                          <th>net(min)</th>
+                          <th style={{ width: 120 }} className="text-end">Actions</th>
                         </tr>
                       </thead>
                       <tbody>
                         {mDailyRows.map((d, j) => (
                           <tr key={d.work_date || j}>
                             <td>{d.work_date || "-"}</td>
-                            <td className="text-end">{d.total_minutes ?? 0}</td>
-                            <td className="text-end">{d.net_minutes ?? 0}</td>
+                            <td>{d.total_minutes ?? 0}</td>
+                            <td>{d.net_minutes ?? 0}</td>
                             <td className="text-end">
                               {/* ใช้ modal เดิมของรายวัน: openEntries(username, date) */}
                               <button
-                                className="btn btn-sm btn-outline-secondary me-2"
+                                className="btn btn-sm btn-outline-secondary"
                                 onClick={() => mDailyUser && d.work_date && openEntries(mDailyUser, d.work_date)}
                               >
                                 ดูรายการ
-                              </button>
-                              <button
-                                className="btn btn-sm btn-outline-success"
-                                onClick={() => exportMonthlyExcel(mDailyUser)}
-                              >
-                                Export เดือนนี้ (ผู้ใช้นี้)
                               </button>
                             </td>
                           </tr>
                         ))}
                         {mDailyRows.length === 0 && (
                           <tr>
-                            <td colSpan={4} className="text-center text-muted py-4">
-                              ไม่มีข้อมูล
-                            </td>
+                            <td colSpan={4} className="text-center text-muted py-4">ไม่มีข้อมูล</td>
                           </tr>
                         )}
                       </tbody>
@@ -2527,14 +2446,13 @@ function ReportsPane({ users = [], usersBusy = false }) {
                 )}
               </div>
               <div className="modal-footer">
-                <button className="btn btn-secondary" onClick={closeMonthlyDaily}>
-                  ปิด
-                </button>
+                <button className="btn btn-secondary" onClick={closeMonthlyDaily}>ปิด</button>
               </div>
             </div>
           </div>
         </div>
       )}
+
 
       {/* Drill-down Modal */}
       {showEntries && (
@@ -2601,7 +2519,6 @@ function ReportsPane({ users = [], usersBusy = false }) {
     </>
   );
 }
-
 
 /* =========================================
    USERS (จาก /api/users — โหลดอัตโนมัติ)

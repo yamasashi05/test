@@ -16,16 +16,16 @@ import {
   Tab,
   ButtonGroup,
 } from "react-bootstrap";
-import ItemModal from "../Components/ItemModal";
-import MappingModal from "../Components/MappingModal";
-import ExportCustomRentButton from "../Components/ExportCustomRentButton";
-import ExportNewInvoiceButton from "../Components/ExportNewInvoiceButton";
-import ExportReceiveInventoryButton from "../Components/ExportReceiveInventoryButton";
-import ExportExpensesButton from "../Components/ExportExpensesButton";
-import ExportCustomerButton from "../Components/ExportCustomerButton";
+import ItemModal from "./ItemModal";
+import MappingModal from "./MappingModal";
+import ExportCustomRentButton from "./ExportCustomRentButton";
+import ExportNewInvoiceButton from "./ExportNewInvoiceButton";
+import ExportReceiveInventoryButton from "./ExportReceiveInventoryButton";
+import ExportExpensesButton from "./ExportExpensesButton";
+import ExportCustomerButton from "./ExportCustomerButton";
 import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
-import Sidebar from "../Components/Sidebar";
+import Sidebar from "./Sidebar";
 
 export default function OcrResultPage() {
   const [invoices, setInvoices] = useState([]);

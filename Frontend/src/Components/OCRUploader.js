@@ -3,13 +3,13 @@ import axios from 'axios';
 import { Button, Collapse, Form, Spinner } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import { useNavigate } from 'react-router-dom';
-import Sidebar from '../Components/Sidebar';
+import Sidebar from './Sidebar';
 import TutorialOCR from './TutorialOCR';
 
-import kbankLogo from './LogoBank/kbank.jpg';
-import bblLogo from './LogoBank/bbl.jpg';
-import uobLogo from './LogoBank/uob.jpg';
-import krungsriLogo from './LogoBank/krungsri.png';
+import kbankLogo from '../LogoBank/kbank.jpg';
+import bblLogo from '../LogoBank/bbl.jpg';
+import uobLogo from '../LogoBank/uob.jpg';
+import krungsriLogo from '../LogoBank/krungsri.png';
 
 
 const API_BASE = process.env.REACT_APP_API_URL;
