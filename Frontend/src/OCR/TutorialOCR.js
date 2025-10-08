@@ -1,15 +1,15 @@
 import React, { useState, useRef } from 'react';
 
-import step1 from '../TutorialOCR/Step1.jpg';
-import step2 from '../TutorialOCR/Step2.jpg';
-import step3 from '../TutorialOCR/Step3.jpg';
-import step4 from '../TutorialOCR/Step4.jpg';
-import step5 from '../TutorialOCR/Step5.jpg';
-import step6 from '../TutorialOCR/Step6.jpg';
-import step7 from '../TutorialOCR/Step7.jpg';
-import step8 from '../TutorialOCR/Step8.jpg';
-import step9 from '../TutorialOCR/Step9.jpg';
-import step10 from '../TutorialOCR/Step10.jpg';
+import step1 from './TutorialOCR/Step1.jpg';
+import step2 from './TutorialOCR/Step2.jpg';
+import step3 from './TutorialOCR/Step3.jpg';
+import step4 from './TutorialOCR/Step4.jpg';
+import step5 from './TutorialOCR/Step5.jpg';
+import step6 from './TutorialOCR/Step6.jpg';
+import step7 from './TutorialOCR/Step7.jpg';
+import step8 from './TutorialOCR/Step8.jpg';
+import step9 from './TutorialOCR/Step9.jpg';
+import step10 from './TutorialOCR/Step10.jpg';
 
 const TutorialOCR = ({ onClose }) => {
   const [currentStep, setCurrentStep] = useState(0);
