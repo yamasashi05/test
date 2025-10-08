@@ -2375,7 +2375,7 @@ export default function ServiceContract() {
       <Container className="mt-4">
         <div className="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
           <div>
-            <h2 className="mb-1">สัญญาจ้าง</h2>
+            <h2 className="mb-1">สัญญาการบริการ</h2>
             <div className="text-muted small">
               จัดการรายการ COA กลุ่ม G1/G2 ที่ผูกกับแต่ละบริษัท
             </div>
@@ -2415,7 +2415,7 @@ export default function ServiceContract() {
           <Col lg={3} md={6}>
             <Card className="shadow-sm h-100 border-0">
               <Card.Body>
-                <div className="text-muted text-uppercase small fw-semibold">บริษัทที่มีสัญญาจ้าง</div>
+                <div className="text-muted text-uppercase small fw-semibold">บริษัทที่มีสัญญสัญญาการบริการาจ้าง</div>
                 <div className="fs-2 fw-bold mb-1">{formatNumber(summaryMetrics.withContracts)}</div>
                 <div className="text-muted small mb-1">
                   รวม {formatNumber(summaryMetrics.contractItems)} รายการสัญญา
