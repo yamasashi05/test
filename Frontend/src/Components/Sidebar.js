@@ -94,7 +94,7 @@ const lang = {
     logoutButton: "Yes, Log out",
     cancelButton: "Cancel",
     menuItems: [
-      { icon: <TbReport />, label: "Daily Report", path: "/my-timesheet" },
+      { icon: <TbReport />, label: "Report", path: "/my-timesheet" },
       { icon: <BsFileSpreadsheetFill />, label: "Timesheet Admin & Assignment", path: "/timesheet-dashboard" },
       { icon: <MdAttachMoney />, label: "Finance", path: "/:companyId/sme-dashboard" },
       {
