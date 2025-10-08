@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef, useLayoutEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {Collapse } from "react-bootstrap";
 import Swal from "sweetalert2";
@@ -207,7 +207,7 @@ export default function Sidebar() {
     localStorage.setItem("settingsNavOpen", JSON.stringify(settingsNavOpen));
   }, [settingsNavOpen]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isCollapsed) {
       document.body.classList.add("sidebar-collapsed");
       document.body.classList.remove("sidebar-expanded");
@@ -221,7 +221,7 @@ export default function Sidebar() {
   }, [isCollapsed]);
 
   // Add/remove a body class while settings side nav is visible so we can push content right
-  useEffect(() => {
+  useLayoutEffect(() => {
     const isVisible = settingsNavOpen || location.pathname === "/settings";
     if (isVisible) {
       document.body.classList.add("settings-nav-open");
@@ -231,7 +231,7 @@ export default function Sidebar() {
     return () => document.body.classList.remove("settings-nav-open");
   }, [settingsNavOpen, location.pathname]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isMobileOpen) {
       document.body.classList.add("sidebar-mobile-open");
     } else {
