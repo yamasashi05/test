@@ -343,6 +343,7 @@ router.post('/:id/email-preview', authenticateToken, async (req, res) => {
 
     // Ask Gemini to generate subject + body
     const gen = await mailer.generateWithGemini({
+      docType: 'invoice',
       companyName: companyRow.company_name,
       customerName: customerRow.name,
       invoiceRef: invoice.invoice_ref,
@@ -390,15 +391,17 @@ router.post(
                 return res.status(404).json({ error: 'Invoice not found' });
             }
 
-            // Get customer by id
+            // Load customer (with primary email if any)
             const [[customerRow]] = await connection.query(
-                'SELECT id, email, type, is_primary, is_created FROM customer_emails WHERE customer_id = ?',
-                [invoice.customer_id]
+              `SELECT c.id, c.name, ce.email
+              FROM customers c
+              LEFT JOIN customer_emails ce ON ce.customer_id = c.id AND ce.is_primary = 1
+              WHERE c.id = ?`,
+              [invoice.customer_id]
             );
             if (!customerRow) {
-                return res.status(404).json({ error: 'Customer not found' });
+              return res.status(404).json({ error: 'Customer not found' });
             }
-
             // Allow FE to provide an override recipient via body.to
             const bodyTo = (req.body.to) ? String(req.body.to).trim() : '';
             const customerEmail = customerRow.email ? String(customerRow.email).trim() : '';
