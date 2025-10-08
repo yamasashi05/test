@@ -254,6 +254,7 @@ const automationRoutes = require('./routes/serviceContractAutomation');
 // const customerEmailsRouter = require('./routes/customerEmails');
 // NEW: LINE Group Sender router (prefix /api/linegroup)
 const linegroupRoutes = require('./routes/linegroup');
+const assistantRoutes = require('./routes/assistant');
 
 // -------------------------------
 // Public routes (ไม่ตรวจ role)
@@ -331,6 +332,7 @@ app.use('/api/usersdashboard', usersDashboardRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/me', meRoute);
 app.use('/api/logs', logsRoute);
+app.use('/api/assistant', assistantRoutes);
 
 // Company & Tasks
 app.use('/api/company-tasks', companyTasks);
