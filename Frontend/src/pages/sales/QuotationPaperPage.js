@@ -25,6 +25,8 @@ export default function QuotationPaperPage() {
     });
     const [attachedFiles, setAttachedFiles] = useState([]);
     const [sending, setSending] = useState(false);
+    const [modalLoading, setModalLoading] = useState(false);
+
     // 1. โหลด Quotation ก่อน
     useEffect(() => {
         setLoading(true);
@@ -114,6 +116,7 @@ export default function QuotationPaperPage() {
             alert('ไม่สามารถส่งอีเมลได้ เนื่องจากใบเสนอราคายังไม่ถูกสร้าง');
             return;
         }
+        setModalLoading(true);
         try {
             const response = await axios.post(
                 `${process.env.REACT_APP_API_URL}/api/quotations/${id}/email-preview`,
@@ -132,11 +135,12 @@ export default function QuotationPaperPage() {
                 ...prev,
                 message: response.data.body || '',
             }));
+            setShowEmailModal(true);
         } catch (err) {
             console.error('Email preview error:', err.response?.data || err.message);
             setEmailData((prev) => ({ ...prev, message: '' }));
         }
-        setShowEmailModal(true);
+        setModalLoading(false);
     };
 
     const handleCloseEmailModal = () => {
@@ -230,6 +234,11 @@ export default function QuotationPaperPage() {
 
     return (
         <>
+            {modalLoading && (
+                <Alert variant="info" className="text-center" style={{ fontWeight: 'bold' }}>
+                    <Spinner animation="border" size="sm" /> Loading send email...
+                </Alert>
+            )}
             <div className="d-flex justify-content-end mb-3 gap-2 no-print" style={{ background: '#f8f9fa' }}>
                 <ButtonGroup>
                     <Button variant="success" onClick={handleDownloadPDF}>

@@ -24,6 +24,7 @@ export default function ReceiptPrintPage() {
     });
     const [attachedFiles, setAttachedFiles] = useState([]);
     const [sending, setSending] = useState(false);
+    const [modalLoading, setModalLoading] = useState(false);
 
     useEffect(() => {
         setLoading(true);
@@ -107,6 +108,7 @@ export default function ReceiptPrintPage() {
             alert('ไม่สามารถส่งอีเมลได้ เนื่องจากใบเสร็จยังไม่ถูกสร้าง');
             return;
         }
+        setModalLoading(true);
         try {
             const response = await axios.post(
                 `${process.env.REACT_APP_API_URL}/api/receipts/${id}/email-preview`,
@@ -125,11 +127,12 @@ export default function ReceiptPrintPage() {
                 ...prev,
                 message: response.data.body || '',
             }));
+            setShowEmailModal(true);
         } catch (err) {
             console.error('Email preview error:', err.response?.data || err.message);
             setEmailData((prev) => ({ ...prev, message: '' }));
         }
-        setShowEmailModal(true);
+        setModalLoading(false);
     };
 
     const handleCloseEmailModal = () => {
@@ -223,6 +226,11 @@ export default function ReceiptPrintPage() {
 
     return (
         <>
+            {modalLoading && (
+                <Alert variant="info" className="text-center" style={{ fontWeight: 'bold' }}>
+                    <Spinner animation="border" size="sm" /> Loading send email...
+                </Alert>
+            )}
             <div className="d-flex justify-content-end mb-3 gap-2 no-print" style={{ background: '#f8f9fa' }}>
                 <ButtonGroup>
                     <Button variant="success" onClick={handleDownloadPDF}>
@@ -231,7 +239,7 @@ export default function ReceiptPrintPage() {
                     <Button variant="primary" onClick={handlePrint}>
                         <i className="bi bi-printer"></i> พิมพ์
                     </Button>
-                    <Button variant="warning" onClick={handleShowEmailModal} disabled={!receipt?.receipt_ref}>
+                    <Button variant="warning" onClick={handleShowEmailModal} disabled={!receipt?.receipt_ref || modalLoading}>
                         <i className="bi bi-envelope"></i> ส่งอีเมล
                     </Button>
                 </ButtonGroup>
