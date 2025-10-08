@@ -61,7 +61,7 @@ const lang = {
           { icon: <FaRegEdit />, label: "การลงทะเบียน", path: "/registration" },
           { icon: <MdCalendarMonth />, label: "แดชบอร์ดรายเดือน", path: "/dashboardformonth" },
           { icon: <FaChartPie />, label: "ปีงบประมาณ", path: "/dashboard/2024" },
-          { icon: <TbContract />, label: "สัญญาจ้าง", path: "/service-contract" },
+          { icon: <TbContract />, label: "สัญญาการบริการ", path: "/service-contract" },
         ],
       },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
