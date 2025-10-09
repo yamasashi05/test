@@ -62,7 +62,6 @@ import ReceiptPaperPage from './pages/sales/ReceiptPaperPage';
 import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
 import CustomersPage from './pages/sales/CustomersPage';
 import LineGroup from './pages/sales/LineGroup'; // Assuming you have a LineGroup component
-import AIAssistantPage from './pages/AIAssistantPage';
 
 const HIDE_AI_AGENT_PATHS = [
   '/login',
@@ -76,7 +75,6 @@ const HIDE_AI_AGENT_PATHS = [
   '/CustomerCRUD',
   '/logsviewer',
   '/manage-users',
-  '/ai-assistant',
 ];
 
 
@@ -118,7 +116,6 @@ function App() {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/" element={<Navigate to="/my-timesheet" />} />
         <Route path="/logout" element={<Logout />} />
-        <Route path="/ai-assistant" element={token ? <AIAssistantPage /> : <Navigate to="/login" />} />
         <Route path="*" element={<NotFound />} />
 
         {/* Dashboard & SME */}
