@@ -1,60 +1,26 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { FaRobot } from 'react-icons/fa';
-import AIAssistantChat from './AIAssistantChat';
 
 const AIAgent = () => {
-  const [isChatOpen, setIsChatOpen] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  const launchAssistant = () => {
-    setIsChatOpen(true);
+  const handleOpen = () => {
+    if (location.pathname !== '/ai-assistant') {
+      navigate('/ai-assistant');
+    }
   };
-
-  const closeAssistant = () => {
-    setIsChatOpen(false);
-  };
-
-  useEffect(() => {
-    window.dispatchEvent(
-      new CustomEvent('ai-assistant-visibility', { detail: { open: isChatOpen } })
-    );
-
-    return () => {
-      if (isChatOpen) {
-        window.dispatchEvent(
-          new CustomEvent('ai-assistant-visibility', { detail: { open: false } })
-        );
-      }
-    };
-  }, [isChatOpen]);
-
-  useEffect(() => {
-    const handleOpenRequest = (event) => {
-      const action = event?.detail?.action;
-      if (action === 'toggle') {
-        setIsChatOpen((prev) => !prev);
-        return;
-      }
-      if (action === 'close') {
-        setIsChatOpen(false);
-        return;
-      }
-      setIsChatOpen(true);
-    };
-
-    window.addEventListener('ai-assistant-open-request', handleOpenRequest);
-    return () => window.removeEventListener('ai-assistant-open-request', handleOpenRequest);
-  }, []);
 
   return (
     <div className="ai-agent-container">
-      {isChatOpen && <AIAssistantChat onClose={closeAssistant} />}
       <button
         type="button"
-        className={`ai-agent-button${isChatOpen ? ' ai-agent-button--hidden' : ''}`}
+        className="ai-agent-button"
         aria-haspopup="dialog"
-        aria-expanded={isChatOpen}
-        aria-label={isChatOpen ? 'Hide AI assistant chat' : 'Open AI assistant chat'}
-        onClick={launchAssistant}
+        aria-expanded={false}
+        aria-label="Open AI assistant chat"
+        onClick={handleOpen}
       >
         <FaRobot className="ai-agent-button__icon" />
         <span className="visually-hidden">OA Assistant</span>
