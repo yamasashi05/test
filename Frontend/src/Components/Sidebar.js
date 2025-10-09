@@ -29,6 +29,7 @@ import {
   FaUserFriends,
   FaClipboardList,
   FaRegEdit,
+  FaRobot,
 } from "react-icons/fa";
 
 import "./Sidebar.css";
@@ -68,6 +69,7 @@ const lang = {
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
       { icon: <AiOutlineReconciliation />, label: "กระทบยอด", path: "/reconcile" },
       { icon: <BsLine />, label: "ไลน์", path: "/linegroup" },
+      { icon: <FaRobot />, label: "ผู้ช่วย AI", action: "open-ai" },
       {
         icon: <GrSettingsOption />,
         label: "การตั้งค่า",
@@ -114,6 +116,7 @@ const lang = {
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
       { icon: <AiOutlineReconciliation />, label: "Reconcile", path: "/reconcile" },
       { icon: <BsLine />, label: "Line", path: "/linegroup" },
+      { icon: <FaRobot />, label: "AI Assistant", action: "open-ai" },
       {
         icon: <GrSettingsOption />,
         label: "Setting",
@@ -388,6 +391,24 @@ export default function Sidebar() {
     }
   };
 
+  const handleMenuItemClick = (item, opts = {}) => {
+    setSettingsNavOpen(false);
+
+    if (item?.action === "open-ai") {
+      handleNavigate("/ai-assistant");
+      return;
+    }
+
+    if (typeof item?.onClick === "function") {
+      item.onClick();
+      setIsMobileOpen(false);
+      setOpenDropdown(null);
+      return;
+    }
+
+    handleNavigate(item?.path, opts);
+  };
+
   return (
     <>
       {/* Render settings secondary sidebar when toggled or on /settings */}
@@ -503,7 +524,7 @@ export default function Sidebar() {
                               isActive(subItem.path) ? "active" : ""
                             }`}
                             onClick={() =>
-                              handleNavigate(subItem.path, {
+                              handleMenuItemClick(subItem, {
                                 keepDropdownOpen: isAccountingDropdown,
                               })
                             }
@@ -527,7 +548,7 @@ export default function Sidebar() {
                               isActive(subItem.path) ? "active" : ""
                             }`}
                             onClick={() =>
-                              handleNavigate(subItem.path, {
+                              handleMenuItemClick(subItem, {
                                 keepDropdownOpen: isAccountingDropdown,
                               })
                             }
@@ -545,10 +566,7 @@ export default function Sidebar() {
                   <button
                     type="button"
                     className={`menu-item ${isActive(item.path) ? "active" : ""}`}
-                    onClick={() => {
-                      setSettingsNavOpen(false);
-                      handleNavigate(item.path);
-                    }}
+                    onClick={() => handleMenuItemClick(item)}
                     title={isCollapsed ? item.label : undefined}
                   >
                     <span className="menu-icon">{item.icon}</span>
