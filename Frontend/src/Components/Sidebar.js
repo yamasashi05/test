@@ -395,11 +395,7 @@ export default function Sidebar() {
     setSettingsNavOpen(false);
 
     if (item?.action === "open-ai") {
-      window.dispatchEvent(
-        new CustomEvent("ai-assistant-open-request", { detail: { source: "sidebar" } })
-      );
-      setIsMobileOpen(false);
-      setOpenDropdown(null);
+      handleNavigate("/ai-assistant");
       return;
     }
 

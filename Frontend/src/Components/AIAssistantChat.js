@@ -8,6 +8,7 @@ import {
   FaRegBookmark,
   FaSearch,
   FaTimes,
+  FaTrash,
 } from 'react-icons/fa';
 import api from '../api';
 
@@ -174,7 +175,7 @@ const extractErrorMessage = (error) => {
   return 'Something went wrong';
 };
 
-const AIAssistantChat = ({ onClose }) => {
+const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
   const initialStateRef = useRef(null);
   if (!initialStateRef.current) {
     initialStateRef.current = loadInitialState();
@@ -425,6 +426,55 @@ const AIAssistantChat = ({ onClose }) => {
     setActiveConversationId(conversation.id);
   }, []);
 
+  const handleDeleteConversation = useCallback(
+    (conversationId) => {
+      setConversations((prev) => {
+        const filtered = prev.filter((conversation) => conversation.id !== conversationId);
+        let nextConversations = filtered;
+        let nextActiveId = activeConversationId;
+
+        if (!filtered.length) {
+          const fallbackConversation = createConversation();
+          nextConversations = [fallbackConversation];
+          nextActiveId = fallbackConversation.id;
+        } else {
+          nextConversations = reorderByUpdatedAt(filtered);
+
+          if (
+            conversationId === activeConversationId ||
+            !nextConversations.some((conversation) => conversation.id === nextActiveId)
+          ) {
+            nextActiveId = nextConversations[0]?.id || null;
+          }
+        }
+
+        setActiveConversationId(nextActiveId);
+        setDrafts((current) => {
+          if (!current[conversationId]) {
+            return current;
+          }
+          const updated = { ...current };
+          delete updated[conversationId];
+          return updated;
+        });
+
+        setPendingFilesByConversation((current) => {
+          if (!current[conversationId]) {
+            return current;
+          }
+          const updated = { ...current };
+          delete updated[conversationId];
+          return updated;
+        });
+
+        setLoadingConversationId((current) => (current === conversationId ? null : current));
+
+        return nextConversations;
+      });
+    },
+    [activeConversationId],
+  );
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (!activeConversation) {
@@ -508,17 +558,26 @@ const AIAssistantChat = ({ onClose }) => {
     }
   };
 
+  const isOverlay = variant !== 'page';
+  const wrapperClassName = isOverlay ? 'ai-assistant-overlay' : 'ai-assistant-page-wrapper';
+  const panelClassName = isOverlay ? 'ai-assistant-panel' : 'ai-assistant-panel ai-assistant-panel--page';
+  const wrapperProps = isOverlay
+    ? { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'OA Assistant chat panel' }
+    : { role: 'region', 'aria-label': 'OA Assistant chat panel' };
+
   return (
-    <div className="ai-assistant-overlay" role="dialog" aria-modal="true" aria-label="OA Assistant chat panel">
-      <div className="ai-assistant-panel">
+    <div className={wrapperClassName} {...wrapperProps}>
+      <div className={panelClassName}>
         <header className="ai-assistant-header">
           <div>
             <p className="ai-assistant-header__eyebrow">OA Assistant</p>
             <h3 className="ai-assistant-header__title">Workspace AI</h3>
           </div>
-          <button type="button" className="ai-assistant-header__close" onClick={onClose} aria-label="Close assistant">
-            <FaTimes />
-          </button>
+          {onClose && (
+            <button type="button" className="ai-assistant-header__close" onClick={onClose} aria-label="Close assistant">
+              <FaTimes />
+            </button>
+          )}
         </header>
 
         <div className="ai-assistant-body">
@@ -608,19 +667,35 @@ const AIAssistantChat = ({ onClose }) => {
                                   : 'ai-assistant-history__item'
                               }
                             >
-                              <button
-                                type="button"
-                                onClick={() => handleSelectConversation(conversation.id)}
-                                aria-current={isActive ? 'true' : undefined}
-                              >
-                                <span className="ai-assistant-history__item-title-row">
-                                  <span className="ai-assistant-history__item-title">{conversation.title}</span>
-                                  <span className="ai-assistant-history__item-meta">
-                                    {formatConversationTime(timestamp)}
-                                  </span>
-                                </span>
-                                <span className="ai-assistant-history__item-preview">{truncate(preview, 80)}</span>
-                              </button>
+                              <div className="ai-assistant-history__item-row">
+                                <button
+                                  type="button"
+                                  className="ai-assistant-history__item-trigger"
+                                  onClick={() => handleSelectConversation(conversation.id)}
+                                  aria-current={isActive ? 'true' : undefined}
+                                >
+                                  <div className="ai-assistant-history__item-title-row">
+                                    <span className="ai-assistant-history__item-title">{conversation.title}</span>
+                                    <span className="ai-assistant-history__item-meta">
+                                      {formatConversationTime(timestamp)}
+                                    </span>
+                                  </div>
+                                  <span className="ai-assistant-history__item-preview">{truncate(preview, 80)}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="ai-assistant-history__item-delete"
+                                  onClick={(event) => {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    handleDeleteConversation(conversation.id);
+                                  }}
+                                  title="Delete conversation"
+                                  aria-label={`Delete conversation ${conversation.title}`}
+                                >
+                                  <FaTrash aria-hidden="true" />
+                                </button>
+                              </div>
                             </li>
                           );
                         })}
