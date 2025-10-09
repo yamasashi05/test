@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FaRobot } from 'react-icons/fa';
 import AIAssistantChat from './AIAssistantChat';
 
@@ -12,6 +12,20 @@ const AIAgent = () => {
   const closeAssistant = () => {
     setIsChatOpen(false);
   };
+
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('ai-assistant-visibility', { detail: { open: isChatOpen } })
+    );
+
+    return () => {
+      if (isChatOpen) {
+        window.dispatchEvent(
+          new CustomEvent('ai-assistant-visibility', { detail: { open: false } })
+        );
+      }
+    };
+  }, [isChatOpen]);
 
   return (
     <div className="ai-agent-container">
