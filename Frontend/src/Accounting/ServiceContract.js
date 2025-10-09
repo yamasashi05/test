@@ -391,6 +391,9 @@ export default function ServiceContract() {
           const res = await axios.get(
 <<<<<<< HEAD
             `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/no/${encodeURIComponent(ivRef)}`,
+=======
+            `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
+>>>>>>> parent of 59da7d3 (Revert "Merge branch 'feature/prefix-frontend' into feature/prefix")
             { headers: { Authorization: `Bearer ${token}` } }
           );
           invoiceId = res?.data?.id || null;
@@ -1144,6 +1147,9 @@ export default function ServiceContract() {
           const res = await axios.get(
 <<<<<<< HEAD
             `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/no/${encodeURIComponent(ivRef)}`,
+=======
+            `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
+>>>>>>> parent of 59da7d3 (Revert "Merge branch 'feature/prefix-frontend' into feature/prefix")
             { headers: { Authorization: `Bearer ${token}` } }
           );
           invoiceId = res?.data?.id || null;
@@ -1516,6 +1522,9 @@ export default function ServiceContract() {
               const lookup = await axios.get(
 <<<<<<< HEAD
                 `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/no/${encodeURIComponent(ivRef)}`,
+=======
+                `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
+>>>>>>> parent of 59da7d3 (Revert "Merge branch 'feature/prefix-frontend' into feature/prefix")
                 { headers: { Authorization: `Bearer ${token}` } }
               );
               invoiceId = lookup?.data?.id || null;

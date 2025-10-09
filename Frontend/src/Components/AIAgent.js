@@ -1,5 +1,8 @@
 <<<<<<< HEAD
 import React, { useEffect, useState } from 'react';
+=======
+import React, { useState } from 'react';
+>>>>>>> parent of 59da7d3 (Revert "Merge branch 'feature/prefix-frontend' into feature/prefix")
 import { FaRobot } from 'react-icons/fa';
 import AIAssistantChat from './AIAssistantChat';
 
@@ -29,6 +32,8 @@ const AIAgent = () => {
     };
   }, [isChatOpen]);
 
+=======
+>>>>>>> parent of 59da7d3 (Revert "Merge branch 'feature/prefix-frontend' into feature/prefix")
   return (
     <div className="ai-agent-container">
       {isChatOpen && <AIAssistantChat onClose={closeAssistant} />}
