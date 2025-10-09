@@ -49,11 +49,7 @@ import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDash
 import Registration from './Accounting/Registration'
 
 // Experience
-<<<<<<< HEAD
 import AIAgent from './Components/AIAgent';
-=======
-import AIAgentButton from './Components/AIAgentButton';
->>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
 
 // Sales Pages
 import QuotationPage from './pages/sales/QuotationPage';
@@ -180,11 +176,7 @@ function App() {
         <Route path="/:id/sales/customers" element={token ? <CustomerPage /> : <Navigate to="/login" />} />
         */}
       </Routes>
-<<<<<<< HEAD
       {shouldShowAIAgent && <AIAgent />}
-=======
-      <AIAgentButton />
->>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
     </div>
   );
   // return (
