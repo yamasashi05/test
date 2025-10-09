@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   FaArrowUp,
   FaComments,
+  FaExternalLinkAlt,
   FaImage,
   FaPaperclip,
   FaPlus,
@@ -181,6 +183,8 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
     initialStateRef.current = loadInitialState();
   }
 
+  const navigate = useNavigate();
+  const isOverlay = variant !== 'page';
   const [conversations, setConversations] = useState(() => initialStateRef.current.conversations);
   const [activeConversationId, setActiveConversationId] = useState(
     () => initialStateRef.current.activeId,
@@ -195,6 +199,8 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
 
   const messageListRef = useRef(null);
   const fileInputRef = useRef(null);
+  const formRef = useRef(null);
+  const textareaRef = useRef(null);
 
   const activeConversation = useMemo(() => {
     if (!activeConversationId) {
@@ -253,6 +259,22 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
   useEffect(() => {
     setFormError('');
   }, [activeConversationId]);
+
+  useEffect(() => {
+    if (!textareaRef.current) {
+      return;
+    }
+
+    const element = textareaRef.current;
+    const styles = getComputedStyle(element);
+    const fontSize = parseFloat(styles.fontSize) || 16;
+    const maxHeight = parseFloat(styles.maxHeight) || fontSize * 8;
+    const minHeight = parseFloat(styles.minHeight) || fontSize * 1.9;
+
+    element.style.height = 'auto';
+    const nextHeight = Math.min(Math.max(element.scrollHeight, minHeight), maxHeight);
+    element.style.height = `${nextHeight}px`;
+  }, [inputValue, activeConversationId]);
 
   const canSubmit = useMemo(() => {
     return inputValue.trim().length > 0 || pendingFiles.length > 0;
@@ -426,6 +448,40 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
     setActiveConversationId(conversation.id);
   }, []);
 
+  const handleOpenAssistantPage = useCallback(() => {
+    if (onClose) {
+      onClose();
+    }
+    navigate('/ai-assistant');
+  }, [navigate, onClose]);
+
+  const handleTextareaKeyDown = useCallback(
+    (event) => {
+      if (
+        event.key === 'Enter' &&
+        !event.shiftKey &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.nativeEvent.isComposing
+      ) {
+        if (!activeConversation || !canSubmit || isActiveConversationLoading) {
+          return;
+        }
+
+        event.preventDefault();
+        if (formRef.current) {
+          if (typeof formRef.current.requestSubmit === 'function') {
+            formRef.current.requestSubmit();
+          } else {
+            formRef.current.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+          }
+        }
+      }
+    },
+    [activeConversation, canSubmit, isActiveConversationLoading],
+  );
+
   const handleDeleteConversation = useCallback(
     (conversationId) => {
       setConversations((prev) => {
@@ -558,7 +614,6 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
     }
   };
 
-  const isOverlay = variant !== 'page';
   const wrapperClassName = isOverlay ? 'ai-assistant-overlay' : 'ai-assistant-page-wrapper';
   const panelClassName = isOverlay ? 'ai-assistant-panel' : 'ai-assistant-panel ai-assistant-panel--page';
   const wrapperProps = isOverlay
@@ -573,11 +628,24 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
             <p className="ai-assistant-header__eyebrow">OA Assistant</p>
             <h3 className="ai-assistant-header__title">Workspace AI</h3>
           </div>
-          {onClose && (
-            <button type="button" className="ai-assistant-header__close" onClick={onClose} aria-label="Close assistant">
-              <FaTimes />
-            </button>
-          )}
+          <div className="ai-assistant-header__actions">
+            {isOverlay && (
+              <button
+                type="button"
+                className="ai-assistant-header__open"
+                onClick={handleOpenAssistantPage}
+                aria-label="Open conversation in full page"
+              >
+                <FaExternalLinkAlt aria-hidden="true" />
+                <span>Open conversation</span>
+              </button>
+            )}
+            {onClose && (
+              <button type="button" className="ai-assistant-header__close" onClick={onClose} aria-label="Close assistant">
+                <FaTimes />
+              </button>
+            )}
+          </div>
         </header>
 
         <div className="ai-assistant-body">
@@ -790,7 +858,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
               )}
             </div>
 
-            <form className="ai-assistant-form" onSubmit={handleSubmit}>
+            <form ref={formRef} className="ai-assistant-form" onSubmit={handleSubmit}>
               <input
                 ref={fileInputRef}
                 id="assistant-file-input"
@@ -831,6 +899,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
                   <FaPaperclip aria-hidden="true" />
                 </button>
                 <textarea
+                  ref={textareaRef}
                   value={inputValue}
                   onChange={(event) =>
                     activeConversation && setDraftForConversation(activeConversation.id, event.target.value)
@@ -838,6 +907,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
                   placeholder="Ask anything"
                   rows={1}
                   disabled={!activeConversation}
+                  onKeyDown={handleTextareaKeyDown}
                 />
                 <button
                   type="submit"
