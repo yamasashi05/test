@@ -250,9 +250,11 @@ const salesTasksRoutes = require('./routes/salesTasks');
 const smeCompanyRoutes = require('./routes/sme_company');
 const registrationChecklists = require('./routes/registrationChecklists');
 const schedulerLineflex = require('./routes/schedulerlineflex');
+const automationRoutes = require('./routes/serviceContractAutomation');
 // const customerEmailsRouter = require('./routes/customerEmails');
 // NEW: LINE Group Sender router (prefix /api/linegroup)
 const linegroupRoutes = require('./routes/linegroup');
+const assistantRoutes = require('./routes/assistant');
 
 // -------------------------------
 // Public routes (ไม่ตรวจ role)
@@ -330,6 +332,7 @@ app.use('/api/usersdashboard', usersDashboardRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/me', meRoute);
 app.use('/api/logs', logsRoute);
+app.use('/api/assistant', assistantRoutes);
 
 // Company & Tasks
 app.use('/api/company-tasks', companyTasks);
@@ -351,9 +354,10 @@ app.use('/api/reconcilepayment', matchInvoiceRoute);
 app.use('/api/reconcilepayment', paymentRoute);
 app.use('/api/reconcile', reconcileRoute);
 app.use('/api/payment-receipts', paymentReceiptsRoute);
+app.use('/api', ledgerProcessRoute);
+
 
 // Ledger / Financials / Merge / Compare
-app.use('/api', ledgerProcessRoute);
 app.use('/api/financials', financialRoutes);
 app.use('/api/merge', mergeRoutes);
 app.use('/api/compare', compareRoute);
@@ -384,6 +388,7 @@ app.use('/api/linegroup', linegroupRoutes);
 app.use('/api/template', templateExport);
 app.use('/api/export', exportCustomRent);
 app.use('/api/sales-tasks', salesTasksRoutes);
+app.use('/api/automation', automationRoutes);
 
 // Linkuser
 app.use('/api/linkuser', linkuser);

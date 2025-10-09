@@ -321,6 +321,7 @@ export default function ServiceContract() {
     if (!ivRef) return;
     try {
       const res = await axios.get(
+<<<<<<< HEAD
         `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/no/${encodeURIComponent(ivRef)}`,
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -388,6 +389,7 @@ export default function ServiceContract() {
       try {
         if (!invoiceId && ivRef) {
           const res = await axios.get(
+<<<<<<< HEAD
             `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/no/${encodeURIComponent(ivRef)}`,
             { headers: { Authorization: `Bearer ${token}` } }
           );
@@ -1140,6 +1142,7 @@ export default function ServiceContract() {
       if (!invoiceId && ivRef) {
         try {
           const res = await axios.get(
+<<<<<<< HEAD
             `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/no/${encodeURIComponent(ivRef)}`,
             { headers: { Authorization: `Bearer ${token}` } }
           );
@@ -1511,6 +1514,7 @@ export default function ServiceContract() {
           if (!invoiceId) {
             try {
               const lookup = await axios.get(
+<<<<<<< HEAD
                 `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/no/${encodeURIComponent(ivRef)}`,
                 { headers: { Authorization: `Bearer ${token}` } }
               );

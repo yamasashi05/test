@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import React, { useEffect, useState } from 'react';
 import { FaRobot } from 'react-icons/fa';
 import AIAssistantChat from './AIAssistantChat';
@@ -13,6 +14,7 @@ const AIAgent = () => {
     setIsChatOpen(false);
   };
 
+<<<<<<< HEAD
   useEffect(() => {
     window.dispatchEvent(
       new CustomEvent('ai-assistant-visibility', { detail: { open: isChatOpen } })
