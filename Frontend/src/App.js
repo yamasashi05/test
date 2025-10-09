@@ -49,7 +49,7 @@ import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDash
 import Registration from './Accounting/Registration'
 
 // Experience
-import AIAgent from './Components/AIAgent';
+import AIAgent from './Ai/AIAgent';
 
 // Sales Pages
 import QuotationPage from './pages/sales/QuotationPage';
@@ -62,7 +62,7 @@ import ReceiptPaperPage from './pages/sales/ReceiptPaperPage';
 import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
 import CustomersPage from './pages/sales/CustomersPage';
 import LineGroup from './pages/sales/LineGroup'; // Assuming you have a LineGroup component
-import AIAssistantPage from './pages/AIAssistantPage';
+import AIAssistantPage from './Ai/AIAssistantPage';
 
 const HIDE_AI_AGENT_PATHS = [
   '/login',
