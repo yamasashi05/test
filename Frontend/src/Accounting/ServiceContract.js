@@ -4,7 +4,10 @@ import axios from 'axios';
 import * as XLSX from 'xlsx';
 import CreatableSelect from 'react-select/creatable';
 import Sidebar from '../Components/Sidebar';
+<<<<<<< HEAD
 import LineChat from '../Components/LineChat';
+=======
+>>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
 import {
   Container,
   Row,
@@ -321,7 +324,11 @@ export default function ServiceContract() {
     if (!ivRef) return;
     try {
       const res = await axios.get(
+<<<<<<< HEAD
         `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/no/${encodeURIComponent(ivRef)}`,
+=======
+        `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
+>>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
         { headers: { Authorization: `Bearer ${token}` } }
       );
       const id = res?.data?.id;
@@ -388,7 +395,11 @@ export default function ServiceContract() {
       try {
         if (!invoiceId && ivRef) {
           const res = await axios.get(
+<<<<<<< HEAD
             `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/no/${encodeURIComponent(ivRef)}`,
+=======
+            `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
+>>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
             { headers: { Authorization: `Bearer ${token}` } }
           );
           invoiceId = res?.data?.id || null;
@@ -1140,7 +1151,11 @@ export default function ServiceContract() {
       if (!invoiceId && ivRef) {
         try {
           const res = await axios.get(
+<<<<<<< HEAD
             `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/no/${encodeURIComponent(ivRef)}`,
+=======
+            `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
+>>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
             { headers: { Authorization: `Bearer ${token}` } }
           );
           invoiceId = res?.data?.id || null;
@@ -1511,7 +1526,11 @@ export default function ServiceContract() {
           if (!invoiceId) {
             try {
               const lookup = await axios.get(
+<<<<<<< HEAD
                 `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/no/${encodeURIComponent(ivRef)}`,
+=======
+                `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
+>>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
                 { headers: { Authorization: `Bearer ${token}` } }
               );
               invoiceId = lookup?.data?.id || null;
@@ -3313,7 +3332,10 @@ export default function ServiceContract() {
           </Modal.Footer>
         </Modal>
       </Container>
+<<<<<<< HEAD
        <LineChat />
+=======
+>>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
     </div>
   );
 }

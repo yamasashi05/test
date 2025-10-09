@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import * as XLSX from 'xlsx';
 import { Table, Button, Container, Spinner } from 'react-bootstrap';
-import Sidebar from './Sidebar';
+import Sidebar from '../Components/Sidebar';
 export default function OcrCreditDocsPage() {
     const [docs, setDocs] = useState([]);
     const [loading, setLoading] = useState(false);

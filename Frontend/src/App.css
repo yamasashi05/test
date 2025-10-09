@@ -160,6 +160,7 @@ body.sidebar-collapsed {
     padding-left: 0;
   }
 }
+<<<<<<< HEAD
 .visually-hidden {
   position: absolute !important;
   width: 1px !important;
@@ -176,6 +177,12 @@ body.sidebar-collapsed {
   position: fixed;
   bottom: 5.5rem;
   right: 1.5rem;
+=======
+.ai-agent-container {
+  position: fixed;
+  bottom: 2.5rem;
+  right: 2.5rem;
+>>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -193,6 +200,7 @@ body.sidebar-collapsed {
   align-items: center;
   justify-content: center;
   color: #fff;
+<<<<<<< HEAD
   background: radial-gradient(circle at 30% 30%, #6ca7ff, #1f1d99 70%);
   box-shadow: 0 20px 35px rgba(74, 29, 153, 0.35), 0 0 0 4px rgba(255, 255, 255, 0.2);
   cursor: pointer;
@@ -200,6 +208,12 @@ body.sidebar-collapsed {
   visibility: visible;
   transform: translateY(0) scale(1);
   transition: opacity 0.3s ease, transform 0.3s ease, box-shadow 0.2s ease;
+=======
+  background: radial-gradient(circle at 30% 30%, #9d6cff, #4a1d99 70%);
+  box-shadow: 0 20px 35px rgba(74, 29, 153, 0.35), 0 0 0 4px rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+>>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
 }
 
 .ai-agent-button::after {
@@ -222,6 +236,7 @@ body.sidebar-collapsed {
   opacity: 1;
 }
 
+<<<<<<< HEAD
 .ai-agent-button--hidden {
   opacity: 0;
   visibility: hidden;
@@ -229,6 +244,8 @@ body.sidebar-collapsed {
   pointer-events: none;
 }
 
+=======
+>>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
 .ai-agent-button:focus-visible {
   outline: 3px solid rgba(157, 108, 255, 0.7);
   outline-offset: 4px;
@@ -321,6 +338,7 @@ body.sidebar-collapsed {
   }
 }
 
+<<<<<<< HEAD
 .ai-assistant-overlay {
   position: fixed;
   bottom: 1.5rem;
@@ -1044,6 +1062,8 @@ body.sidebar-collapsed {
   }
 }
 
+=======
+>>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
 @media (max-width: 768px) {
   .ai-agent-container {
     bottom: 1.5rem;

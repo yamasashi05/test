@@ -20,6 +20,7 @@ function createModel(options = {}) {
     || process.env.GEMINI_MODEL
     || 'gemini-1.5-flash';
 
+<<<<<<< HEAD
   const responseMimeType = typeof options.responseMimeType === 'string'
     ? options.responseMimeType
     : options.generationConfig?.responseMimeType
@@ -27,6 +28,10 @@ function createModel(options = {}) {
 
   const generationConfig = {
     responseMimeType,
+=======
+  const generationConfig = {
+    responseMimeType: 'application/json',
+>>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
     temperature: typeof options.temperature === 'number' ? options.temperature : 0.3,
     topP: typeof options.topP === 'number' ? options.topP : 0.9,
     topK: typeof options.topK === 'number' ? options.topK : 32,
@@ -69,6 +74,7 @@ async function generateJson(prompt, options = {}) {
   }
 }
 
+<<<<<<< HEAD
 async function generateText(messages, options = {}) {
   if (!Array.isArray(messages) || messages.length === 0) {
     throw new Error('Messages must be a non-empty array');
@@ -101,9 +107,14 @@ async function generateText(messages, options = {}) {
   return rawText;
 }
 
+=======
+>>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
 module.exports = {
   resolveApiKey,
   createModel,
   generateJson,
+<<<<<<< HEAD
   generateText,
+=======
+>>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
 };
