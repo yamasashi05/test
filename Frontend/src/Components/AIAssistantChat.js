@@ -628,8 +628,18 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
             <p className="ai-assistant-header__eyebrow">OA Assistant</p>
             <h3 className="ai-assistant-header__title">Workspace AI</h3>
           </div>
+
           <div className="ai-assistant-header__actions">
-            {isOverlay && (
+            <button
+                  type="button"
+                  className="ai-assistant-sidebar__icon-button"
+                  onClick={handleStartNewConversation}
+                  title="Start a new chat"
+                >
+                  <FaPlus aria-hidden="true" />
+                 
+                </button>
+              {isOverlay && (
               <button
                 type="button"
                 className="ai-assistant-header__open"
@@ -637,7 +647,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
                 aria-label="Open conversation in full page"
               >
                 <FaExternalLinkAlt aria-hidden="true" />
-                <span>Open conversation</span>
+                
               </button>
             )}
             {onClose && (
@@ -651,21 +661,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
         <div className="ai-assistant-body">
           <aside className="ai-assistant-sidebar" aria-label="Assistant history">
             <div className="ai-assistant-history">
-              <div className="ai-assistant-history__header">
-                <div>
-                  <p className="ai-assistant-history__eyebrow">History</p>
-                  <h4 className="ai-assistant-history__title">Chats</h4>
-                </div>
-                <button
-                  type="button"
-                  className="ai-assistant-sidebar__icon-button"
-                  onClick={handleStartNewConversation}
-                  title="Start a new chat"
-                >
-                  <FaPlus aria-hidden="true" />
-                  <span>New chat</span>
-                </button>
-              </div>
+              
 
               <label className="ai-assistant-history__search">
                 <FaSearch aria-hidden="true" />
@@ -678,37 +674,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
                 />
               </label>
 
-              <div className="ai-assistant-history__filters" role="group" aria-label="History filters">
-                <button
-                  type="button"
-                  className="ai-assistant-history__filter"
-                  onClick={() => setHistoryFilter('chats')}
-                  aria-pressed={historyFilter === 'chats'}
-                >
-                  <FaComments aria-hidden="true" />
-                  <span>Chats</span>
-                </button>
-                <button
-                  type="button"
-                  className="ai-assistant-history__filter"
-                  onClick={() => setHistoryFilter('bookmarks')}
-                  aria-pressed={historyFilter === 'bookmarks'}
-                  disabled
-                >
-                  <FaRegBookmark aria-hidden="true" />
-                  <span>Bookmarks</span>
-                </button>
-                <button
-                  type="button"
-                  className="ai-assistant-history__filter"
-                  onClick={() => setHistoryFilter('images')}
-                  aria-pressed={historyFilter === 'images'}
-                  disabled
-                >
-                  <FaImage aria-hidden="true" />
-                  <span>Images</span>
-                </button>
-              </div>
+          
             </div>
 
             <div className="ai-assistant-sidebar__content" role="region" aria-live="polite">
