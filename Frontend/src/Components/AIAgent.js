@@ -27,6 +27,24 @@ const AIAgent = () => {
     };
   }, [isChatOpen]);
 
+  useEffect(() => {
+    const handleOpenRequest = (event) => {
+      const action = event?.detail?.action;
+      if (action === 'toggle') {
+        setIsChatOpen((prev) => !prev);
+        return;
+      }
+      if (action === 'close') {
+        setIsChatOpen(false);
+        return;
+      }
+      setIsChatOpen(true);
+    };
+
+    window.addEventListener('ai-assistant-open-request', handleOpenRequest);
+    return () => window.removeEventListener('ai-assistant-open-request', handleOpenRequest);
+  }, []);
+
   return (
     <div className="ai-agent-container">
       {isChatOpen && <AIAssistantChat onClose={closeAssistant} />}
