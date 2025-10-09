@@ -28,6 +28,7 @@ export default function LineChat({ openCompanyId }) {
     const [showScrollToBottom, setShowScrollToBottom] = useState(false);
     const chatContainerRef = useRef(null);
     const [hasOpenedFromCompanyId, setHasOpenedFromCompanyId] = useState(false);
+    const [isAiAssistantOpen, setIsAiAssistantOpen] = useState(false);
 
 
     function mergeSideBySide(leftArray, rightArray, chunkSize = 2) {
@@ -131,6 +132,15 @@ export default function LineChat({ openCompanyId }) {
     useEffect(() => {
         fetchUsers();
         fetchCompanies();
+    }, []);
+
+    useEffect(() => {
+        const handleAssistantVisibility = (event) => {
+            setIsAiAssistantOpen(Boolean(event?.detail?.open));
+        };
+
+        window.addEventListener('ai-assistant-visibility', handleAssistantVisibility);
+        return () => window.removeEventListener('ai-assistant-visibility', handleAssistantVisibility);
     }, []);
 
     useEffect(() => {
@@ -295,7 +305,7 @@ export default function LineChat({ openCompanyId }) {
                 </div>
             )}
 
-            {!isOpen && (
+            {!isOpen && !isAiAssistantOpen && (
                 <button
                     className="btn btn-success position-fixed bottom-0 end-0 m-4 rounded-circle shadow animate__animated animate__fadeIn position-relative"
                     style={{ width: 60, height: 60, zIndex: 1056 }}
