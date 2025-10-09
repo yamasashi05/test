@@ -557,8 +557,9 @@ export default function ServiceContract() {
         month: period.month,
         ...overrides,
       };
-      const res = await axios.post('/api/monthly-tax-checklists/headers/ensure', payload, {
+      const res = await axios.get('/api/monthly-tax-checklists/headers/ensure', {
         headers: { Authorization: `Bearer ${token}` },
+        params: payload
       });
       const header = res?.data?.header || null;
       if (header) {

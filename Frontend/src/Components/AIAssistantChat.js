@@ -10,11 +10,14 @@ import {
   FaTimes,
   FaTrash,
 } from 'react-icons/fa';
-import api from '../api';
+import axios from 'axios';
 
 const MAX_FILES = 5;
 const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
 const STORAGE_KEY = 'oa-assistant-chat-state';
+const getAuthHeaders = () => ({
+    headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+  });
 
 const DEFAULT_SCOPES = {
   includeSiteMap: true,
@@ -518,9 +521,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
         formData.append('files', file);
       });
 
-      const response = await api.post('/assistant/query', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const response = await axios.post('/api/assistant/query', formData, getAuthHeaders());
 
       const payload = response?.data?.data || {};
       const assistantMessage = {

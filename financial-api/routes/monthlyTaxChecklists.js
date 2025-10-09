@@ -390,4 +390,134 @@ router.post('/headers/ensure', authenticateToken, async (req, res) => {
 });
 
 
+// 📌 GET: ensure header (สร้างถ้ายังไม่มี / อัปเดตบางฟิลด์ถ้ามีแล้ว) — idempotent
+// query: company_id, month=YYYY-MM  OR  (year, month)
+// optional: invoice_by, sme_company_id
+router.get('/headers/ensure', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user?.id || null;
+    const { company_id, invoice_by, sme_company_id } = req.query || {};
+
+    if (!company_id) {
+      return res.status(400).json({ error: 'Missing company_id' });
+    }
+
+    // Accept month=YYYY-MM or year+month
+    let year, month;
+    if (req.query.month && /^\d{4}-\d{2}$/.test(String(req.query.month))) {
+      const [yStr, mStr] = String(req.query.month).split('-');
+      year = parseInt(yStr, 10);
+      month = parseInt(mStr, 10);
+    } else {
+      year = parseInt(req.query.year, 10);
+      month = parseInt(req.query.month, 10);
+    }
+
+    if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
+      return res.status(400).json({ error: 'Missing or invalid year/month (use month=YYYY-MM or year & month)' });
+    }
+
+    // หา header เดิม
+    const [[found]] = await db.promise().query(
+      `SELECT * FROM monthly_tax_headers WHERE company_id = ? AND year = ? AND month = ? LIMIT 1`,
+      [company_id, year, month]
+    );
+
+    let header_id;
+
+    if (!found) {
+      // เตรียมค่าเริ่มต้น
+      let smeToUse = (typeof sme_company_id !== 'undefined') ? (sme_company_id || null) : null;
+      let invoiceByToUse = (typeof invoice_by !== 'undefined') ? (invoice_by || '') : '';
+
+      // ถ้าไม่ส่ง sme/invoice_by มา ให้ลองคัดลอกจากเดือนก่อน
+      if (smeToUse == null || !invoiceByToUse) {
+        const prev = await findPrevHeader(db, company_id, year, month);
+        if (smeToUse == null && prev?.sme_company_id != null) smeToUse = prev.sme_company_id;
+        if (!invoiceByToUse && prev?.invoice_by) invoiceByToUse = prev.invoice_by;
+      }
+
+      const [ins] = await db.promise().query(
+        `INSERT INTO monthly_tax_headers
+          (company_id, year, month, invoice_by, sme_company_id, created_by, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [company_id, year, month, invoiceByToUse, smeToUse, userId, userId]
+      );
+      header_id = ins.insertId;
+    } else {
+      header_id = found.id;
+
+      // อัปเดตเฉพาะฟิลด์ที่ส่งมา และแตกต่างจากค่าเดิม
+      const sets = [];
+      const vals = [];
+      if (typeof invoice_by !== 'undefined' && invoice_by !== found.invoice_by) {
+        sets.push('invoice_by = ?'); vals.push(invoice_by || '');
+      }
+      if (typeof sme_company_id !== 'undefined' && sme_company_id !== found.sme_company_id) {
+        sets.push('sme_company_id = ?'); vals.push(sme_company_id || null);
+      }
+
+      // ถ้า header เดิมยังไม่มี sme และไม่ได้ส่ง sme มา → เติมจากเดือนก่อน
+      if (typeof sme_company_id === 'undefined' && found.sme_company_id == null) {
+        const prev = await findPrevHeader(db, company_id, year, month);
+        if (prev?.sme_company_id != null) {
+          sets.push('sme_company_id = ?'); vals.push(prev.sme_company_id);
+        }
+        if (typeof invoice_by === 'undefined' && !found.invoice_by && prev?.invoice_by) {
+          sets.push('invoice_by = ?'); vals.push(prev.invoice_by);
+        }
+      }
+
+      if (sets.length) { sets.push('updated_by = ?'); vals.push(userId); }
+      if (sets.length) {
+        await db.promise().query(
+          `UPDATE monthly_tax_headers SET ${sets.join(', ')} WHERE id = ?`,
+          [...vals, header_id]
+        );
+      }
+    }
+
+    // ส่ง header กลับ (รวมฟิลด์ IV สำหรับ FE)
+    const [[hdr]] = await db.promise().query(
+      `SELECT id AS header_id, company_id, year, month, invoice_by, sme_company_id, invoice_id, invoice_ref, invoice_date, due_date
+       FROM monthly_tax_headers WHERE id = ?`,
+      [header_id]
+    );
+
+    return res.json({ success: true, header: hdr, method: 'GET' });
+  } catch (err) {
+    // กัน race (กรณียิงพร้อมกันหลายครั้ง)
+    if (err?.code === 'ER_DUP_ENTRY') {
+      const { company_id } = req.query || {};
+      let year, month;
+      if (req.query.month && /^\d{4}-\d{2}$/.test(String(req.query.month))) {
+        const [yStr, mStr] = String(req.query.month).split('-');
+        year = parseInt(yStr, 10);
+        month = parseInt(mStr, 10);
+      } else {
+        year = parseInt(req.query.year, 10);
+        month = parseInt(req.query.month, 10);
+      }
+      const [[hdr]] = await db.promise().query(
+        `SELECT id AS header_id, company_id, year, month, invoice_by, sme_company_id, invoice_id, invoice_ref, invoice_date, due_date
+         FROM monthly_tax_headers
+         WHERE company_id = ? AND year = ? AND month = ?`,
+        [company_id, year, month]
+      );
+      return res.json({ success: true, header: hdr, dedup: true, method: 'GET' });
+    }
+
+    console.error('GET /monthly-tax-checklists/headers/ensure error:', err);
+    res.status(500).json({ error: 'Database error' });
+  }
+});
+
+// Alias: /header/ensure → reuse same handler
+router.get('/header/ensure', authenticateToken, async (req, res, next) => {
+  // Delegate to the canonical handler by rewriting the path internally
+  req.url = '/headers/ensure?' + new URLSearchParams(req.query).toString();
+  next();
+});
+
+
 module.exports = router;
