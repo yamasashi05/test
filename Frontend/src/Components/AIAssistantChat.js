@@ -172,7 +172,7 @@ const AIAssistantChat = ({ onClose }) => {
         <header className="ai-assistant-header">
           <div>
             <p className="ai-assistant-header__eyebrow">OA Assistant</p>
-            <h3 className="ai-assistant-header__title">Workspace AI Copilot</h3>
+            <h3 className="ai-assistant-header__title">Workspace AI</h3>
           </div>
           <button type="button" className="ai-assistant-header__close" onClick={onClose} aria-label="Close assistant">
             <FaTimes />
