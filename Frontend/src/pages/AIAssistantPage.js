@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Sidebar from '../Components/Sidebar';
 import AIAssistantChat from '../Components/AIAssistantChat';
 
 const AIAssistantPage = () => {
@@ -26,9 +27,15 @@ const AIAssistantPage = () => {
   }, [navigate]);
 
   return (
-    <main className="ai-assistant-page" aria-label="AI assistant conversation page">
-      <AIAssistantChat onClose={handleClose} variant="page" />
-    </main>
+    <div className="d-flex">
+      <Sidebar />
+      <main
+        className="ai-assistant-page flex-grow-1"
+        aria-label="AI assistant conversation page"
+      >
+        <AIAssistantChat onClose={handleClose} variant="page" />
+      </main>
+    </div>
   );
 };
 
