@@ -354,9 +354,10 @@ app.use('/api/reconcilepayment', matchInvoiceRoute);
 app.use('/api/reconcilepayment', paymentRoute);
 app.use('/api/reconcile', reconcileRoute);
 app.use('/api/payment-receipts', paymentReceiptsRoute);
+app.use('/api', ledgerProcessRoute);
+
 
 // Ledger / Financials / Merge / Compare
-app.use('/api', ledgerProcessRoute);
 app.use('/api/financials', financialRoutes);
 app.use('/api/merge', mergeRoutes);
 app.use('/api/compare', compareRoute);

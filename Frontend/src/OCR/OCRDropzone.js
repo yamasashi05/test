@@ -8,50 +8,56 @@ import withReactContent from 'sweetalert2-react-content';
 import Sidebar from '../Components/Sidebar';
 
 const MySwal = withReactContent(Swal);
+const API_BASE = process.env.REACT_APP_API_URL;
 
 export default function OcrDropzone() {
   const [files, setFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [docType, setDocType] = useState('');
-  const [apiKey, setApiKey] = useState(localStorage.getItem('OCR_API_KEY') || '');
-  const [showKey, setShowKey] = useState(false);
   const navigate = useNavigate();
 
-  const apiBase = process.env.REACT_APP_API_URL;
-
-  const saveKey = () => {
-    localStorage.setItem('OCR_API_KEY', apiKey.trim());
-    MySwal.fire('บันทึก API Key แล้ว', '', 'success');
-  };
-  const clearKey = () => {
-    localStorage.removeItem('OCR_API_KEY');
-    setApiKey('');
-    MySwal.fire('ลบ API Key จากเครื่องแล้ว', '', 'success');
-  };
-
-  const showResultsToast = (summary) => {
-    const ok = summary.filter(s => s.status === 'ok').length;
-    const er = summary.filter(s => s.status === 'error').length;
-
-    if (er === 0) {
-      MySwal.fire('อัปโหลดเสร็จสิ้นแล้ว', `สำเร็จ ${ok} ไฟล์`, 'success');
-      return;
-    }
+  // ---------- helpers ----------
+  const summarize = (summary) => {
+    const okList = summary.filter(s => s.status === 'ok');
+    const errList = summary.filter(s => s.status === 'error');
 
     const html = `
       <div style="text-align:left">
-        <div><b>สำเร็จ:</b> ${ok} ไฟล์</div>
-        <div><b>ผิดพลาด:</b> ${er} ไฟล์</div>
-        <hr/>
-        ${summary
-          .filter(s => s.status === 'error')
-          .map(s => `<div>• ${s.name} — <code>${s.code || '-'}</code> : ${s.message || ''}</div>`)
-          .join('')}
+        <div><b>สำเร็จ:</b> ${okList.length} ไฟล์</div>
+        <div><b>ผิดพลาด:</b> ${errList.length} ไฟล์</div>
+        ${
+          errList.length
+            ? `<hr/>
+               ${errList.map(s => `
+                 <div style="margin-bottom:6px">
+                   • <b>${escapeHtml(s.name)}</b>
+                   — <code>${escapeHtml(s.code || '-')}</code>
+                   : ${escapeHtml(s.message || 'อัปโหลดไม่สำเร็จ')}
+                 </div>
+               `).join('')}
+              `
+            : ''
+        }
       </div>
     `;
-    MySwal.fire({ title: 'อัปโหลดเสร็จ (มีบางไฟล์ผิดพลาด)', html, icon: 'warning', width: 600 });
+
+    MySwal.fire({
+      title: errList.length ? 'อัปโหลดเสร็จ (มีบางไฟล์ผิดพลาด)' : 'อัปโหลดเสร็จสิ้น',
+      html,
+      icon: errList.length ? 'warning' : 'success',
+      width: 640
+    });
   };
 
+  const escapeHtml = (s = '') =>
+    String(s)
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
+
+  // ---------- main handlers ----------
   const handleDrop = async (e) => {
     e.preventDefault();
     const droppedFiles = Array.from(e?.dataTransfer?.files || []);
@@ -78,76 +84,90 @@ export default function OcrDropzone() {
       didOpen: () => MySwal.showLoading()
     });
 
+    // เก็บผลลัพธ์ทุกรายการ (success/error ต่อไฟล์)
     const perFileSummary = [];
 
     try {
-      // อัปโหลดทีละไฟล์เพื่อได้ผลลัพธ์/ข้อผิดพลาดแยกไฟล์
-      for (let i = 0; i < droppedFiles.length; i++) {
-        const file = droppedFiles[i];
+      // อัปโหลด “ทีละไฟล์” เพื่อให้สรุปรายไฟล์ชัดเจน
+      for (const file of droppedFiles) {
         const formData = new FormData();
         formData.append('files', file);
         formData.append('documentType', docType);
 
+        // ปล่อยให้อ่าน body ได้แม้ status 4xx/5xx เพื่อแสดงรายละเอียด
+        let resp;
         try {
-          const resp = await axios.post(`${apiBase}/api/ocr-results/upload`, formData, {
+          resp = await axios.post(`${API_BASE}/api/ocr-results/upload`, formData, {
             headers: {
               Authorization: `Bearer ${token}`,
-              'Content-Type': 'multipart/form-data',
-              ...(apiKey?.trim() ? { 'X-OCR-APIKEY': apiKey.trim() } : {})
+              'Content-Type': 'multipart/form-data'
             },
-            // ให้ axios โยน error เมื่อสถานะ 4xx/5xx
-            validateStatus: (s) => s >= 200 && s < 300
+            validateStatus: () => true // สำคัญ: ให้เราอ่าน resp.data ได้ทุกกรณี
           });
+        } catch (networkErr) {
+          perFileSummary.push({
+            name: file.name,
+            status: 'error',
+            code: 'NETWORK_ERROR',
+            message: networkErr?.message || 'เชื่อมต่อเครือข่ายล้มเหลว'
+          });
+          // ไล่ไฟล์ถัดไป
+          continue;
+        }
 
-          // ปกติเราส่งทีละไฟล์ → results มี 1 ชิ้น
-          const results = Array.isArray(resp?.data?.results) ? resp.data.results : [];
-          if (results.length && results[0]?.status === 'error') {
-            const r = results[0];
+        // รูปแบบที่ BE ส่งกลับ: { success: boolean, results: [ { filename, status, error_code?, message? } ] }
+        const results = Array.isArray(resp?.data?.results) ? resp.data.results : [];
+        // เราส่งทีละไฟล์ → คาดว่าจะมีผลลัพธ์ 1 ชิ้น
+        if (results.length) {
+          const r = results[0];
+          if (r.status === 'inserted' || r.status === 'ok' || r.status === true) {
+            perFileSummary.push({ name: r.filename || file.name, status: 'ok' });
+          } else {
             perFileSummary.push({
               name: r.filename || file.name,
               status: 'error',
-              code: r.error_code,
-              message: r.provider_message || r.message || 'อัปโหลดไม่สำเร็จ'
+              code: r.error_code || mapHttpToCode(resp?.status),
+              message: r.message || mapHttpToMessage(resp?.status)
             });
-          } else {
-            perFileSummary.push({ name: (results[0]?.filename) || file.name, status: 'ok' });
           }
-        } catch (err) {
-          // แยก error ตามสถานะจาก BE (429/503/อื่น ๆ) + ใช้ provider_message ถ้ามี
-          const status = err?.response?.status;
-          const r = err?.response?.data;
-          const item = Array.isArray(r?.results) ? r.results[0] : null;
-          const providerMsg = item?.provider_message || r?.message || r?.error;
-
-          const fallbackMsg =
-            status === 429 ? (providerMsg || 'โควต้า/เครดิตหมด')
-          : status === 503 ? (providerMsg || 'บริการ OCR ขัดข้อง')
-          : (providerMsg || err?.message || 'อัปโหลดไม่สำเร็จ');
-
-          perFileSummary.push({
-            name: (item?.filename) || file.name,
-            status: 'error',
-            code:
-              status === 429 ? 'OCR_QUOTA_EXCEEDED'
-              : status === 503 ? 'OCR_PROVIDER_DOWN'
-              : (item?.error_code || 'OCR_REQUEST_FAILED'),
-            message: fallbackMsg
-          });
+        } else {
+          // เผื่ออนาคตที่ BE เปลี่ยนโครงสร้าง
+          if (resp?.status >= 200 && resp?.status < 300) {
+            perFileSummary.push({ name: file.name, status: 'ok' });
+          } else {
+            perFileSummary.push({
+              name: file.name,
+              status: 'error',
+              code: mapHttpToCode(resp?.status),
+              message: mapHttpToMessage(resp?.status)
+            });
+          }
         }
 
-        // UX หน่วงเล็กน้อย
-        await new Promise((r) => setTimeout(r, 150));
+        // UX: หน่วงเล็กน้อยให้ progress ดูเนียน
+        await new Promise(r => setTimeout(r, 150));
       }
 
       Swal.close();
-      showResultsToast(perFileSummary);
-    } catch (error) {
+      summarize(perFileSummary);
+    } catch (err) {
       Swal.close();
-      console.error('OCR failed:', error);
-      MySwal.fire('เกิดข้อผิดพลาดระหว่างการ OCR', error.message || '', 'error');
+      console.error('OCR failed:', err);
+      MySwal.fire('เกิดข้อผิดพลาดระหว่างการ OCR', err?.message || '', 'error');
     } finally {
       setUploading(false);
     }
+  };
+
+  const mapHttpToCode = (status) => {
+    if (status === 429) return 'OCR_QUOTA_EXCEEDED';
+    if (status === 503) return 'OCR_PROVIDER_DOWN';
+    return 'OCR_REQUEST_FAILED';
+    };
+  const mapHttpToMessage = (status) => {
+    if (status === 429) return 'โควต้า/สิทธิ์การใช้งาน OCR หมด หรือคีย์ไม่ถูกต้อง';
+    if (status === 503) return 'บริการ OCR ขัดข้อง';
+    return 'เรียกใช้งาน OCR ไม่สำเร็จ';
   };
 
   const handleDragOver = (e) => e.preventDefault();
@@ -166,36 +186,8 @@ export default function OcrDropzone() {
         </div>
       </div>
 
-      {/* 🔑 Admin-only: ตั้งค่า API Key override */}
-      <div className="mb-3">
-        <label className="form-label fw-bold">🔑 OCR API Key (Override ชั่วคราว)</label>
-        <div className="input-group">
-          <input
-            type={showKey ? 'text' : 'password'}
-            className="form-control"
-            placeholder="วางคีย์ ถ้าเว้นว่างจะใช้ค่า .env ที่เซิร์ฟเวอร์"
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-          />
-          <button className="btn btn-outline-secondary" type="button" onClick={() => setShowKey(s => !s)}>
-            {showKey ? 'ซ่อน' : 'แสดง'}
-          </button>
-          <button className="btn btn-primary" type="button" onClick={saveKey}>
-            บันทึก
-          </button>
-          <button className="btn btn-outline-danger" type="button" onClick={clearKey}>
-            ลบคีย์จากเครื่อง
-          </button>
-        </div>
-        <div className="form-text">
-          {apiKey?.trim()
-            ? 'กำลังใช้คีย์จากหน้าเว็บ (X-OCR-APIKEY)'
-            : 'กำลังใช้คีย์จากฝั่งเซิร์ฟเวอร์ (.env)'}
-        </div>
-      </div>
-
       <div className="mb-4">
-        <label className="form-label fw-bold">เลือกรูปแบบเอกสาร:</label>
+        <label className="form-label fw-bold" htmlFor="docType">เลือกรูปแบบเอกสาร:</label>
         {[
           { value: 'invoice', label: '🧾 ใบกำกับภาษี / ใบเสร็จ / วางบิล' },
           { value: 'thai_doc', label: '📑 เอกสารทั่วไปภาษาไทย' },
@@ -210,6 +202,7 @@ export default function OcrDropzone() {
               id={option.value}
               value={option.value}
               onChange={(e) => setDocType(e.target.value)}
+              disabled={uploading}
             />
             <label className="form-check-label" htmlFor={option.value}>{option.label}</label>
           </div>
@@ -222,11 +215,12 @@ export default function OcrDropzone() {
         onDragOver={handleDragOver}
         className="border border-primary rounded p-5 text-center bg-light animate__animated animate__zoomIn"
         style={{ borderStyle: 'dashed' }}
+        aria-busy={uploading}
       >
         {uploading ? (
           <>
-            <div className="spinner-border text-primary mb-3" role="status">
-              <span className="visually-hidden">Loading...</span>
+            <div className="spinner-border text-primary mb-3" role="status" aria-live="polite">
+              <span className="visually-hidden">กำลังอัปโหลด...</span>
             </div>
             <ul className="list-unstyled small">
               {files.map((file, idx) => <li key={idx}>📄 {file.name}</li>)}
@@ -248,6 +242,7 @@ export default function OcrDropzone() {
                   const fakeEvent = { preventDefault: () => {}, dataTransfer: { files: selectedFiles } };
                   await handleDrop(fakeEvent);
                 }}
+                disabled={uploading}
               />
             </label>
           </>
