@@ -1,205 +1,45 @@
 # OA Office Company Website
 
-Modern financial dashboard with OCR-assisted document parsing and payment matching.  
-Includes **Node.js REST API**, **Admin React app**, **public Oaaudit site**, and a **public Thai Tax & Law site**.  
+Modern financial dashboard with OCR-assisted bank statement parsing and payment matching.
+Includes a Node.js REST API, an internal admin React app, and a customer-facing React app.
 
-**Mobile-first · Minimal · Fast · Secure**
+## 🧩 Stack
+- React Admin Frontend (`Frontend`)
+- React Customer Frontend (`FrontendCustomer`)
+- Node.js Backend API (`financial-api`)
+- MySQL 5.7 + phpMyAdmin
+- Docker Compose (development and deployment)
 
----
+## 📁 Repository Structure
+- `financial-api`: Express API, OCR, business logic, DB access
+- `Frontend`: Admin dashboard (React + NGINX container)
+- `FrontendCustomer`: Customer portal (React + NGINX container)
+- `docker-compose.yml`: Orchestrates MySQL, phpMyAdmin, backend, and both frontends
 
-## 📝 Project Overview (TH)
+## 🚀 Quick Start (Docker)
+1) Create backend env file
+   - Copy and adjust variables:
+     - Windows PowerShell: `Copy-Item financial-api/.env.example financial-api/.env`
+     - bash: `cp financial-api/.env.example financial-api/.env`
+   - For Docker, set at minimum in `financial-api/.env`:
+     - `DB_HOST=mysql`
+     - `DB_USER=admin`
+     - `DB_PASSWORD=2314` (matches `docker-compose.yml` defaults)
+     - `DB_NAME=officedatabase`
+     - `PORT=3000`
+     - `JWT_SECRET=<set-a-strong-secret>`
 
-เป็น Website สำหรับพนักงานในเครือ ที่มีการใช้งานดังนี้:  
+2) Configure frontend API URL (host-accessible)
+   - File: `Frontend/.env`
+   - Local example: `REACT_APP_API_URL=http://localhost:3000`
+   - Production example: `REACT_APP_API_URL=https://api.ornthai.com`
 
-- เก็บ **Timesheet ของพนักงานรายคน** (พนักงานต้องบันทึกข้อมูลเอง)  
-- มี **รายงาน (Report)** แจ้งผลการทำงานและชั่วโมงการทำงาน  
-- ระบบ **OCR** สำหรับใบแจ้งหนี้, ใบเสร็จรับเงิน, ใบกำกับภาษี → แปลงเป็น Template รูปแบบที่บริษัทต้องการได้  
-- ระบบออกเอกสารทางการเงิน:  
-  - **ใบแจ้งหนี้ (Invoice)**  
-  - **ใบเสนอราคา (Quotation)**  
-  - **ใบเสร็จ (Receipt)**  
-- เชื่อมกับระบบ **TaxMonthly** เพื่อ:  
-  - ดึงข้อมูลภาษีเข้าระบบงบการเงิน  
-  - สร้างใบแจ้งหนี้อัตโนมัติ  
-- จุดมุ่งหมายหลัก: ลดขั้นตอนงาน → พนักงานใช้งานสะดวกขึ้น → ทำงานได้เร็วขึ้น  
-
----
-
-## ✨ Key Features (EN Summary)
-- Employee **Timesheet Management** (self-reported) with daily/weekly/monthly reports  
-- **OCR-powered** invoice, receipt, and tax document parsing with customizable templates  
-- **Financial Docs Workflow**: Quotation → Invoice → Receipt  
-- Integration with **TaxMonthly** for automated financial reporting & invoicing  
-- **LINE OA integration**: notifications, chat, and reminders  
-- **Export & Reporting**: Excel/PDF custom templates  
-
----
-
-<details>
-<summary><strong>1) Access Repository (Source Code)</strong></summary>
-
-**EN**  
-- **Git URL:** `https://github.com/OrAnongAccount/WebsiteCompany.git`  
-- **Branches:** `main` (protected release), `dev` (integration), `feature/*` (tasks)  
-- **Permissions:** admin (release/secrets), write (PR), read (read-only)
-
-**TH**  
-- **ลิงก์โค้ด:** `https://github.com/OrAnongAccount/WebsiteCompany.git` · หลัก `main` / `dev` / `feature/*`  
-- สิทธิ์: admin/write/read ตามหน้าที่
-</details>
-
----
-
-<details>
-<summary><strong>2) Tech Stack, Libraries, Services</strong></summary>
-
-### 🌐 Frontend (React Apps)
-- **Framework/UI**: React 18, React Router, React-Bootstrap, Bootstrap 5, Chakra UI, Styled-Components  
-- **UX/UI**: Framer Motion, Animate.css, SweetAlert2, React Hot Toast, React Icons, Bootstrap Icons  
-- **Forms & Inputs**: React Select, React Dropzone, React Window, React Paginate  
-- **Data & Utils**: Axios, Fuse.js (search), i18next + react-i18next (multi-language), Day.js  
-- **Charts/Reports**: Chart.js, React-Chartjs-2, Recharts  
-- **Docs/Export**: ExcelJS, xlsx, html2pdf.js, File Saver, Thai-Baht-Text  
-- **Specialized**: Face-api.js (image/face detect), Promptpay-QR, QRCode-terminal  
-- **Testing**: React Testing Library, Jest DOM, User Event  
-
-### ⚙️ Backend (Node.js API)
-- **Core**: Node.js (Express 5), Socket.IO (JWT-aware), Morgan (logging), Cors  
-- **Auth/Security**: Bcrypt, JSON Web Token (JWT), dotenv  
-- **File/OCR**: Multer, Tesseract.js, pdf-lib, pdf-parse, pdf-poppler, pdf2pic, Sharp  
-- **Database**: MySQL2  
-- **Scheduler/Jobs**: Node-cron  
-- **Mail**: Nodemailer  
-- **AI/LLM APIs**: OpenAI SDK, Google Generative AI SDK  
-- **Export/Reports**: ExcelJS, xlsx, Puppeteer (PDF render)  
-- **Utils**: Qrcode, Path, Fontkit, Moment-timezone  
-
-### 🗄️ Database & Admin
-- **MySQL 5.7** (containerized with persistent volume)  
-- **phpMyAdmin** (for DB admin)  
-
-### 🛠️ Infrastructure
-- **Docker Compose** (multi-service orchestration: backend, frontends, MySQL, phpMyAdmin)  
-- **Reverse Proxy**: Caddy or Nginx (for HTTPS, domain routing, TLS, gzip/brotli)  
-- **Timezone**: `Asia/Bangkok`  
-
-### 📡 Optional Integrations
-- **LINE Messaging API** (push/webhook, LINE OA integration)  
-- **External AI APIs** (OpenAI, Google Gemini)  
-
-</details>
-
-
----
-
-<details>
-<summary><strong>3) Configuration Files (.env.example, Docker Compose, Makefile)</strong></summary>
-
-### Backend — `financial-api/.env.example`
-```env
-# ===== Database / Server =====
-DB_HOST=localhost
-DB_USER=admin
-DB_PASSWORD=2314
-DB_NAME=officedatabase
-PORT=3000
-JWT_SECRET=oaoffice1234
-
-# ===== Mail (Gmail App Password) =====
-EMAIL_USER=
-EMAIL_PASS=
-
-
-# ===== Client =====
-CLIENT_URL=http://localhost:3001
-
-# ===== External APIs =====
-IAPP_API_KEY=
-OPENAI_API_KEY=
-GEMINI_API_KEY=
-
-# ===== LINE Bot =====
-LINE_CHANNEL_ACCESS_TOKEN=
-LINE_CHANNEL_SECRET=
-
-# ===== Base URL =====
-BASE_URL=http://localhost:3000
-API_BASE_URL=http://localhost:3000/api
-TIMESHEET_BASE_URL=http://localhost:3000/api
-CRON_BEARER=
-TZ=Asia/Bangkok
-REMINDER_HMAC_SECRET=
-
-TS_AUTH_MODE=
-TS_JWT_SECRET=   
-TS_JWT_AUD=
-TS_JWT_ISS=
-TS_JWT_SCOPE=
-TS_JWT_ROLE=
-```
-
-### Admin — `Frontend/.env.example`
-```env
-REACT_APP_API_URL=http://localhost:3000
-REACT_APP_BILLING_BASE_URL=http://localhost:3000
-PORT=3001
-```
-
-### oaaudit.com — `FrontendCustomer/.env.example`
-```env
-REACT_APP_API_URL=http://localhost:3000
-PORT=3002
-```
-
-### ttlthailaw.com— `FrontendThaiTax-Law/.env.example`
-```env
-REACT_APP_API_URL=http://localhost:3000
-PORT=3003
-```
-
-
-### `.gitignore`
-```gitignore
-# Node modules
-**/node_modules/
-
-# Env
-**/.env
-
-# Build files
-**/build/
-**/dist/
-
-# Uploads, logs
-**/uploads/
-*.log
-
-# Output data
-*.json
-!package.json
-!package-lock.json
-financial-api/logs.txt
-*.xlsx
-*.txt
-
-```
-</details>
-
----
-
-<details>
-<summary><strong>4) Installation & Deployment (All Envs)</strong></summary>
-
-### Development (Docker)
+3) Build and run
 ```bash
-cp financial-api/.env.example financial-api/.env
-cp Frontend/.env.example Frontend/.env
-cp FrontendCustomer/.env.example FrontendCustomer/.env
-cp FrontendThaiTax-Law/.env.example FrontendThaiTax-Law/.env
-docker compose build
-docker compose up -d
+docker-compose up -d --build
 ```
 
+<<<<<<< HEAD
 **Services**
 | Service | Port | URL | HTTP | HTTPS |
 |---|---:|---|---|---|
@@ -868,3 +708,53 @@ flowchart LR
   ```
 </details>
 
+=======
+4) Services
+- Backend API: `http://localhost:3000`
+- Admin Frontend: `http://localhost:3001`
+- Customer Frontend: `http://localhost:3002`
+- phpMyAdmin: `http://localhost:8080` (host: `mysql`, user: `admin`, password: `2314`)
+
+5) 🛠️ Common Docker commands
+- View logs: `docker-compose logs -f backend`
+- Stop & remove: `docker-compose down`
+- Rebuild only backend: `docker-compose build backend && docker-compose up -d backend`
+
+## 💻 Local Development (without Docker)
+Backend (`financial-api`):
+- Install deps: `npm install`
+- Env (example for local MySQL):
+  - `DB_HOST=localhost`, `DB_USER=root`, `DB_PASSWORD=`, `DB_NAME=officedatabase`
+  - `PORT=3000`, `JWT_SECRET=<secret>`
+- Start dev: `npm run dev`
+
+Admin Frontend (`Frontend`):
+- `npm install`
+- Set `Frontend/.env`: `REACT_APP_API_URL=http://localhost:3000`
+- `npm start` (defaults to port 3000; if conflicting, CRA will prompt to use next port)
+
+Customer Frontend (`FrontendCustomer`):
+- `npm install`
+- Ensure it points to the same API base if applicable (via env or config)
+- `npm start`
+
+## 🔐 Environment Variables (Backend)
+The backend supports additional optional variables for email, third-party APIs, etc.
+Do not commit secrets. Use `.env` locally and deployment secrets in your platform.
+- Core: `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `PORT`, `JWT_SECRET`
+- Optional: `EMAIL_USER`, `EMAIL_PASS`, `CLIENT_URL`, external API keys (e.g., OCR/Lang/Chat)
+
+## 📝 Notes
+- MySQL data is persisted in the `mysql_data` Docker volume.
+- OCR traineddata files are included in `financial-api` (e.g., `eng.traineddata`, `tha.traineddata`).
+- If you change frontend `.env`, rebuild that service so the value is baked into the bundle.
+
+## ❗ Troubleshooting
+- Frontend can't reach API in Docker: ensure `Frontend/.env` points to `http://localhost:3000` (browser resolves via host port mapping).
+- DB connection errors in Docker: verify `DB_HOST=mysql` and credentials match `docker-compose.yml`.
+- Port conflicts: stop local MySQL or change published ports in `docker-compose.yml`.
+
+## 🌐 Production URLs (ornthai.com)
+- Website: https://ornthai.com
+- API: https://api.ornthai.com
+>>>>>>> parent of 66c397c (Merge branch 'main' into feature/prefix-frontend)
