@@ -79,6 +79,19 @@ router.put('/company-contracts/:companyId', authenticateToken, async (req, res) 
   const sourceUrlRaw = req.body.source_url;
   const sourceUrl = normalizeUrl(sourceUrlRaw); // normalize ให้ปลอดภัย (null ถ้าไม่ใช่ลิงก์)
 
+  // Optional: ensure monthly header for a specific period (year+month OR month=YYYY-MM)
+  // If provided, this endpoint will also upsert a monthly_tax_headers row for that period.
+  let ensureYear = null;
+  let ensureMonth = null;
+  if (req.body && typeof req.body.month === 'string' && /^\d{4}-\d{2}$/.test(req.body.month)) {
+    const [yStr, mStr] = String(req.body.month).split('-');
+    ensureYear = parseInt(yStr, 10);
+    ensureMonth = parseInt(mStr, 10);
+  } else if (req.body && Number.isFinite(parseInt(req.body.year, 10)) && Number.isFinite(parseInt(req.body.month, 10))) {
+    ensureYear = parseInt(req.body.year, 10);
+    ensureMonth = parseInt(req.body.month, 10);
+  }
+
   if (!companyId) return res.status(400).json({ error: 'invalid companyId' });
 
   // เตรียม list code
@@ -148,7 +161,42 @@ router.put('/company-contracts/:companyId', authenticateToken, async (req, res) 
     }
 
     await conn.commit();
-    res.json({ success: true, source_url: sourceUrl, items: filtered });
+
+    // Optionally ensure monthly header for (ensureYear, ensureMonth)
+    let ensuredHeaderId = null;
+    try {
+      if (Number.isFinite(ensureYear) && Number.isFinite(ensureMonth) && ensureMonth >= 1 && ensureMonth <= 12) {
+        // Check if header exists
+        const [[found]] = await db.promise().query(
+          `SELECT id, sme_company_id, invoice_by FROM monthly_tax_headers WHERE company_id = ? AND year = ? AND month = ? LIMIT 1`,
+          [companyId, ensureYear, ensureMonth]
+        );
+        if (!found) {
+          // Try to seed from previous header
+          const [[prev]] = await db.promise().query(
+            `SELECT sme_company_id, invoice_by FROM monthly_tax_headers
+             WHERE company_id = ? AND (year < ? OR (year = ? AND month < ?))
+             ORDER BY year DESC, month DESC LIMIT 1`,
+            [companyId, ensureYear, ensureYear, ensureMonth]
+          );
+          const smeToUse = (prev && prev.sme_company_id != null) ? prev.sme_company_id : null;
+          const invoiceByToUse = (prev && prev.invoice_by) ? prev.invoice_by : '';
+          const [ins] = await db.promise().query(
+            `INSERT INTO monthly_tax_headers (company_id, year, month, invoice_by, sme_company_id, created_by, updated_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [companyId, ensureYear, ensureMonth, invoiceByToUse, smeToUse, userId, userId]
+          );
+          ensuredHeaderId = ins.insertId;
+        } else {
+          ensuredHeaderId = found.id;
+        }
+      }
+    } catch (ensureErr) {
+      console.error('PUT company-contracts ensure header error:', ensureErr);
+      // do not fail the main response if header ensure fails
+    }
+
+    res.json({ success: true, source_url: sourceUrl, items: filtered, header_id: ensuredHeaderId });
   } catch (err) {
     await conn.rollback();
     console.error('PUT company-contracts error:', err);

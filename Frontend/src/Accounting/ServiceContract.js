@@ -326,7 +326,7 @@ export default function ServiceContract() {
       try {
         if (!invoiceId && ivRef) {
           const res = await axios.get(
-            `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/no/${encodeURIComponent(ivRef)}`,
+            `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
             { headers: { Authorization: `Bearer ${token}` } }
           );
           invoiceId = res?.data?.id || null;
@@ -557,9 +557,8 @@ export default function ServiceContract() {
         month: period.month,
         ...overrides,
       };
-      const res = await axios.get('/api/monthly-tax-checklists/headers/ensure', {
+      const res = await axios.post('/api/monthly-tax-checklists/headers/ensure', payload, {
         headers: { Authorization: `Bearer ${token}` },
-        params: payload
       });
       const header = res?.data?.header || null;
       if (header) {
@@ -577,16 +576,8 @@ export default function ServiceContract() {
   }, [loadReceiptsForHeaders, period.month, period.year, token]);
 
   useEffect(() => {
-    const ids = Object.keys(contractDetails || {});
-    if (!ids.length) return;
-    const missing = ids.filter(id => !contractHeaders[id]);
-    if (!missing.length) return;
-    (async () => {
-      await Promise.all(
-        missing.map(id => ensureContractHeader(Number(id)).catch(() => null))
-      );
-    })();
-  }, [contractDetails, contractHeaders, ensureContractHeader]);
+    // Auto-ensuring headers is disabled; rely on explicit ensure calls on save/link actions.
+  }, [contractDetails, contractHeaders]);
 
   useEffect(() => {
     if (!Object.keys(contractHeaders || {}).length) return;
@@ -601,10 +592,7 @@ export default function ServiceContract() {
       throw error;
     }
 
-    let header = contractHeaders[companyId];
-    if (!header) {
-      header = await ensureContractHeader(companyId);
-    }
+    const header = contractHeaders[companyId];
 
     if (!header?.header_id) {
       const error = new Error('ไม่พบข้อมูลหัวข้อของเดือนนี้');
@@ -647,7 +635,7 @@ export default function ServiceContract() {
     }
 
     return { header, payableContracts };
-  }, [contractDetails, contractHeaders, ensureContractHeader]);
+  }, [contractDetails, contractHeaders]);
 
   const handleCreateInvoice = useCallback(async (company) => {
     if (!company) return;
@@ -755,17 +743,25 @@ export default function ServiceContract() {
           headers: { Authorization: `Bearer ${token}` }
         });
         const ivRef = response?.data?.invoice_ref || '';
+        const invoiceIdResp = response?.data?.id || null;
         const already = response?.data?.already_exists;
         MySwal.fire(
           already ? 'มีใบแจ้งหนี้อยู่แล้ว' : '✅ สร้างใบแจ้งหนี้สำเร็จ',
           ivRef ? `เลขที่: ${esc(ivRef)}` : '',
           already ? 'info' : 'success'
         );
-
-        const refreshed = await ensureContractHeader(companyId);
-        if (refreshed?.invoice_ref) {
-          receiptsLoadedRef.current.delete(refreshed.invoice_ref);
-          await loadReceiptsForHeaders({ [companyId]: refreshed });
+        // Update local header cache with the new invoice ref/id
+        const updatedHeader = {
+          ...(contractHeaders[companyId] || header),
+          invoice_ref: ivRef || (contractHeaders[companyId]?.invoice_ref || null),
+          invoice_id: invoiceIdResp || (contractHeaders[companyId]?.invoice_id || null),
+          invoice_date,
+          due_date,
+        };
+        setContractHeaders(prev => ({ ...prev, [companyId]: updatedHeader }));
+        if (updatedHeader.invoice_ref) {
+          receiptsLoadedRef.current.delete(updatedHeader.invoice_ref);
+          await loadReceiptsForHeaders({ [companyId]: updatedHeader });
         }
         await fetchContractSummary(period.year, period.month, companies);
       } catch (error) {
@@ -778,7 +774,7 @@ export default function ServiceContract() {
   }, [
     addDays,
     companies,
-    ensureContractHeader,
+    contractHeaders,
     fetchContractSummary,
     lastDayOfMonth,
     loadReceiptsForHeaders,
@@ -901,10 +897,7 @@ export default function ServiceContract() {
       setReceiptCompany(company);
       setReceiptInvoiceId(null);
 
-      let header = contractHeaders[company.id];
-      if (!header) {
-        header = await ensureContractHeader(company.id);
-      }
+      const header = contractHeaders[company.id];
 
       let invoiceId = header?.invoice_id || null;
       const ivRef = header?.invoice_ref;
@@ -912,7 +905,7 @@ export default function ServiceContract() {
       if (!invoiceId && ivRef) {
         try {
           const res = await axios.get(
-            `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/no/${encodeURIComponent(ivRef)}`,
+            `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
             { headers: { Authorization: `Bearer ${token}` } }
           );
           invoiceId = res?.data?.id || null;
@@ -930,13 +923,13 @@ export default function ServiceContract() {
       console.error('openReceiptForm error:', error);
       MySwal.fire('ไม่สามารถเปิดฟอร์มใบเสร็จได้', '', 'error');
     }
-  }, [contractHeaders, ensureContractHeader, token]);
+  }, [contractHeaders, token]);
 
   const handleReceiptSuccess = useCallback(async () => {
     const company = receiptCompany;
     if (company?.id) {
       try {
-        const header = await ensureContractHeader(company.id);
+        const header = contractHeaders[company.id];
         if (header?.invoice_ref) {
           receiptsLoadedRef.current.delete(header.invoice_ref);
           await loadReceiptsForHeaders({ [company.id]: header });
@@ -957,7 +950,7 @@ export default function ServiceContract() {
     setReceiptCompany(null);
   }, [
     companies,
-    ensureContractHeader,
+    contractHeaders,
     fetchContractSummary,
     loadReceiptsForHeaders,
     period.month,
@@ -1086,10 +1079,7 @@ export default function ServiceContract() {
         const label = companyName(company) || '-';
 
         try {
-          let header = contractHeaders[company.id];
-          if (!header) {
-            header = await ensureContractHeader(company.id);
-          }
+          const header = contractHeaders[company.id];
 
           if (!header?.header_id) {
             summary.skipped.push({ company, reason: 'ยังไม่มีหัวข้อสำหรับเดือนนี้' });
@@ -1147,21 +1137,29 @@ export default function ServiceContract() {
             headers: { Authorization: `Bearer ${token}` }
           });
           const ivRef = response?.data?.invoice_ref || '';
+          const invoiceIdResp = response?.data?.id || null;
           const already = response?.data?.already_exists;
 
-          const refreshed = await ensureContractHeader(company.id);
-          if (refreshed?.invoice_ref) {
-            receiptsLoadedRef.current.delete(refreshed.invoice_ref);
-            await loadReceiptsForHeaders({ [company.id]: refreshed });
+          const updatedHeader = {
+            ...(contractHeaders[company.id] || header),
+            invoice_ref: ivRef || (contractHeaders[company.id]?.invoice_ref || null),
+            invoice_id: invoiceIdResp || (contractHeaders[company.id]?.invoice_id || null),
+            invoice_date: invoiceDate,
+            due_date: dueDate,
+          };
+          setContractHeaders(prev => ({ ...prev, [company.id]: updatedHeader }));
+          if (updatedHeader.invoice_ref) {
+            receiptsLoadedRef.current.delete(updatedHeader.invoice_ref);
+            await loadReceiptsForHeaders({ [company.id]: updatedHeader });
           }
 
           if (already) {
-            summary.skipped.push({ company, reason: `สร้างไว้แล้ว (${ivRef || refreshed?.invoice_ref || '-'})` });
-            appendAiLog(`Skipped auto invoice for ${label}: already exists (${ivRef || refreshed?.invoice_ref || '-'})`, 'info');
+            summary.skipped.push({ company, reason: `สร้างไว้แล้ว (${ivRef || updatedHeader?.invoice_ref || '-'})` });
+            appendAiLog(`Skipped auto invoice for ${label}: already exists (${ivRef || updatedHeader?.invoice_ref || '-'})`, 'info');
             continue;
           }
 
-          summary.success.push({ company, invoiceRef: ivRef || refreshed?.invoice_ref || '' });
+          summary.success.push({ company, invoiceRef: ivRef || updatedHeader?.invoice_ref || '' });
           appendAiLog(
             `Auto invoice created for ${label}${ivRef ? ` (IV: ${ivRef})` : ''}.`,
             'success'
@@ -1267,10 +1265,7 @@ export default function ServiceContract() {
         const label = companyName(company) || '-';
 
         try {
-          let header = contractHeaders[company.id];
-          if (!header) {
-            header = await ensureContractHeader(company.id);
-          }
+          const header = contractHeaders[company.id];
 
           const ivRef = header?.invoice_ref || '';
           if (!ivRef) {
@@ -1283,7 +1278,7 @@ export default function ServiceContract() {
           if (!invoiceId) {
             try {
               const lookup = await axios.get(
-                `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/no/${encodeURIComponent(ivRef)}`,
+                `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
                 { headers: { Authorization: `Bearer ${token}` } }
               );
               invoiceId = lookup?.data?.id || null;
@@ -1335,8 +1330,7 @@ export default function ServiceContract() {
           );
           const created = Array.isArray(response?.data?.created) ? response.data.created : [];
 
-          const refreshed = await ensureContractHeader(company.id);
-          const effectiveHeader = refreshed || header;
+          const effectiveHeader = header;
           if (effectiveHeader?.invoice_ref) {
             receiptsLoadedRef.current.delete(effectiveHeader.invoice_ref);
             await loadReceiptsForHeaders({
@@ -1646,11 +1640,7 @@ export default function ServiceContract() {
         });
       }
 
-      try {
-        await ensureContractHeader(company.id);
-      } catch (headerError) {
-        console.error("ensureContractHeader (openContractModal) error:", headerError);
-      }
+      // Skip header ensure here; header will be created on save if needed.
 
       const res = await axios.get(`/api/company-contracts/${company.id}`, {
         headers: { Authorization: `Bearer ${token}` }
@@ -1676,7 +1666,7 @@ export default function ServiceContract() {
     } finally {
       setContractBusy(false);
     }
-  }, [catalog.length, ensureContractHeader, resetContractFormState, token]);
+  }, [catalog.length, resetContractFormState, token]);
 
   useEffect(() => {
     if (!companies.length) return;
@@ -1759,15 +1749,32 @@ export default function ServiceContract() {
     }));
     try {
       setContractBusy(true);
-      await axios.put(
+      const putRes = await axios.put(
         `/api/company-contracts/${contractModalCompany.id}`,
         {
           source_url: String(contractSourceUrl || '').trim(),
-          items
+          items,
+          year: period.year,
+          month: period.month
         },
         { headers: { Authorization: `Bearer ${token}` } }
       );
       MySwal.fire('✅ บันทึกสัญญาจ้างสำเร็จ', '', 'success');
+      try {
+        const headerId = putRes?.data?.header_id;
+        if (headerId) {
+          setContractHeaders(prev => ({
+            ...prev,
+            [contractModalCompany.id]: {
+              ...(prev[contractModalCompany.id] || {}),
+              header_id: headerId,
+              company_id: contractModalCompany.id,
+              year: period.year,
+              month: period.month
+            }
+          }));
+        }
+      } catch (_) { /* no-op */ }
       await fetchContractSummary(period.year, period.month, companies);
       closeContractModal();
     } catch (error) {
