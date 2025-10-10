@@ -120,6 +120,7 @@ router.post('/upload', upload.array('files'), async (req, res) => {
             timeout: 60000,
             maxBodyLength: Infinity
           });
+          
 
           // ── วิเคราะห์ response ──
           const processed = getProcessed(response?.data);
@@ -447,7 +448,9 @@ router.post('/upload', upload.array('files'), async (req, res) => {
           message: kind.msg
         });
       } finally {
-        // ✅ ลบไฟล์ทุกกรณี ไม่ค้างดิสก์
+        // ✅ Always stop timer and clean up file
+        console.timeEnd(label);
+        console.log(`[OCR] ===== End invoice OCR =====\n`);
         try { fs.unlinkSync(file.path); } catch { }
       }
     }
