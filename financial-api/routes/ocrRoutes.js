@@ -102,10 +102,10 @@ router.post('/upload', upload.array('files'), async (req, res) => {
       let response;
       const form = new FormData();
       form.append('file', fs.createReadStream(file.path));
-
+      const label = `[OCR][${file.originalname}][${Date.now()}]`;
       try {
         if (documentType === 'invoice') {
-          console.time(`[OCR][${file.originalname}]`);
+          console.time(label);
           console.log(`\n[OCR] ===== Start invoice OCR =====`);
           console.log(`[OCR] file        : ${file.originalname}`);
           console.log(`[OCR] mimetype    : ${file.mimetype}`);
