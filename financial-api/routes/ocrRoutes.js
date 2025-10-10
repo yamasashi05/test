@@ -449,9 +449,7 @@ router.post('/upload', upload.array('files'), async (req, res) => {
           message: kind.msg
         });
       } finally {
-        // ✅ Always stop timer and clean up file
-        console.timeEnd(label);
-        console.log(`[OCR] ===== End invoice OCR =====\n`);
+        // ✅ ลบไฟล์ทุกกรณี ไม่ค้างดิสก์
         try { fs.unlinkSync(file.path); } catch { }
       }
     }
