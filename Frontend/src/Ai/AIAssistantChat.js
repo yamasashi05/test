@@ -11,6 +11,7 @@ import {
   FaSearch,
   FaTimes,
   FaTrash,
+  FaExpand,
 } from 'react-icons/fa';
 import api from '../api';
 
@@ -646,7 +647,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
                 onClick={handleOpenAssistantPage}
                 aria-label="Open conversation in full page"
               >
-                <FaExternalLinkAlt aria-hidden="true" />
+                <FaExpand aria-hidden="true" />
                 
               </button>
             )}
