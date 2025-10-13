@@ -2,7 +2,7 @@ import React, { useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from '../Components/Sidebar';
 import AIAssistantChat from './AIAssistantChat';
-import './AIAssistantPage.css';
+import './AIAssistantChat.css';
 
 const AIAssistantPage = () => {
   const navigate = useNavigate();

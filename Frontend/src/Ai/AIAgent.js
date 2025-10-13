@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { FaRobot } from 'react-icons/fa';
 import AIAssistantChat from './AIAssistantChat';
-import './AIAssistantPage.css';
+import './AIAssistantChat.css';
 
 const AIAgent = () => {
   const location = useLocation();

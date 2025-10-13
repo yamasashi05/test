@@ -17,6 +17,10 @@ const MAX_FILES = 100;
 const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB
 const STORAGE_KEY = 'oa-assistant-chat-state';
 
+const getAuthHeaders = () => ({
+    headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+  });
+
 const DEFAULT_SCOPES = {
   includeSiteMap: true,
   includeDatabase: true,
@@ -651,9 +655,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
         formData.append('files', file);
       });
 
-      const response = await axios.post('/assistant/query', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+       const response = await axios.post('/api/assistant/query', formData, getAuthHeaders());
 
       const payload = response?.data?.data || {};
       const assistantMessage = {
