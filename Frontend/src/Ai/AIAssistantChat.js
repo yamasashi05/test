@@ -10,6 +10,7 @@ import {
   FaTimes,
   FaTrash,
   FaExpand,
+  FaHistory,
 } from 'react-icons/fa';
 import api from '../api';
 
@@ -717,8 +718,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
               aria-expanded={isHistoryOpen ? 'true' : 'false'}
               aria-controls="assistant-history-drawer"
             >
-              <FaComments aria-hidden="true" />
-              <span>History</span>
+              <FaHistory aria-hidden="true" />
             </button>
           </div>
           <button
