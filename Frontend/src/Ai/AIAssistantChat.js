@@ -202,6 +202,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
   const fileInputRef = useRef(null);
   const formRef = useRef(null);
   const textareaRef = useRef(null);
+  const historyPanelRef = useRef(null);
 
   const activeConversation = useMemo(() => {
     if (!activeConversationId) {
@@ -256,6 +257,29 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
       fileInputRef.current.value = '';
     }
   }, [activeConversationId]);
+
+  useEffect(() => {
+    if (!isHistoryOpen) {
+      return undefined;
+    }
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setIsHistoryOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    const panelNode = historyPanelRef.current;
+    if (panelNode) {
+      panelNode.focus({ preventScroll: true });
+    }
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isHistoryOpen]);
 
   useEffect(() => {
     setFormError('');
@@ -689,36 +713,76 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
             <button
               type="button"
               className="ai-assistant-history-toggle__button"
-              onClick={() => setIsHistoryOpen((open) => !open)}
+              onClick={() => setIsHistoryOpen(true)}
               aria-expanded={isHistoryOpen ? 'true' : 'false'}
-              aria-controls="assistant-history-popover"
+              aria-controls="assistant-history-drawer"
             >
               <FaComments aria-hidden="true" />
               <span>History</span>
             </button>
+          </div>
+          <button
+            type="button"
+            className="ai-assistant-sidebar__icon-button"
+            onClick={handleStartNewConversation}
+            title="Start a new chat"
+          >
+            <FaPlus aria-hidden="true" />
 
-            {isHistoryOpen && (
-              <div
-                id="assistant-history-popover"
-                className="ai-assistant-history-popover"
-                role="dialog"
-                aria-label="Assistant history"
-              >
-                <div className="ai-assistant-history-popover__header">
-                  <div>
-                    <p className="ai-assistant-history__eyebrow">Workspace</p>
-                    <h4 className="ai-assistant-history__title">History</h4>
-                  </div>
-                  <button
-                    type="button"
-                    className="ai-assistant-history-popover__close"
-                    onClick={() => setIsHistoryOpen(false)}
-                    aria-label="Close history"
-                  >
-                    <FaTimes aria-hidden="true" />
-                  </button>
+          </button>
+          {isOverlay && (
+            <button
+              type="button"
+              className="ai-assistant-header__open"
+              onClick={handleOpenAssistantPage}
+              aria-label="Open conversation in full page"
+            >
+              <FaExpand aria-hidden="true" />
+
+            </button>
+          )}
+            {onClose && (
+              <button type="button" className="ai-assistant-header__close" onClick={onClose} aria-label="Close assistant">
+                <FaTimes />
+              </button>
+            )}
+          </div>
+        </header>
+
+        {isHistoryOpen && (
+          <div className="ai-assistant-history-drawer">
+            <div
+              className="ai-assistant-history-drawer__backdrop"
+              role="presentation"
+              onClick={() => setIsHistoryOpen(false)}
+            />
+            <aside
+              id="assistant-history-drawer"
+              className="ai-assistant-history-drawer__panel"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="assistant-history-title"
+              ref={historyPanelRef}
+              tabIndex={-1}
+            >
+              <div className="ai-assistant-history-drawer__header">
+                <div>
+                  <p className="ai-assistant-history__eyebrow">Workspace</p>
+                  <h4 id="assistant-history-title" className="ai-assistant-history__title">
+                    History
+                  </h4>
                 </div>
+                <button
+                  type="button"
+                  className="ai-assistant-history-drawer__close"
+                  onClick={() => setIsHistoryOpen(false)}
+                  aria-label="Close history"
+                >
+                  <FaTimes aria-hidden="true" />
+                </button>
+              </div>
 
+              <div className="ai-assistant-history-drawer__controls">
                 <div className="ai-assistant-history__tabs" role="tablist" aria-label="Assistant history views">
                   <button
                     type="button"
@@ -764,208 +828,191 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
                     placeholder={historyTab === 'chats' ? 'Search conversations' : 'Search files'}
                   />
                 </label>
+              </div>
 
+              <div className="ai-assistant-history-drawer__body">
                 <div
-                  className="ai-assistant-history-popover__body ai-assistant-sidebar__content"
+                  className="ai-assistant-sidebar__content"
                   role="tabpanel"
-                  id={historyTab === 'chats' ? 'assistant-history-panel-chats' : 'assistant-history-panel-files'}
-                  aria-labelledby={
-                    historyTab === 'chats' ? 'assistant-history-tab-chats' : 'assistant-history-tab-files'
-                  }
+                  id="assistant-history-panel-chats"
+                  aria-labelledby="assistant-history-tab-chats"
+                  hidden={historyTab !== 'chats'}
                 >
-                  {historyTab === 'chats' ? (
-                    conversationSections.length ? (
-                      conversationSections.map((section) => (
-                        <div key={section.sortKey} className="ai-assistant-history__group">
-                          <p className="ai-assistant-history__day-label">{section.label}</p>
-                          <ul className="ai-assistant-history__list">
-                            {section.items.map((conversation) => {
-                              const lastMessage = conversation.messages?.length
-                                ? conversation.messages[conversation.messages.length - 1]
-                                : null;
-                              const preview = lastMessage?.content || 'Ask your first question to get started.';
-                              const isActive = activeConversation?.id === conversation.id;
-                              const timestamp = conversation.updatedAt || conversation.createdAt || Date.now();
+                  {conversationSections.length ? (
+                    conversationSections.map((section) => (
+                      <div key={section.sortKey} className="ai-assistant-history__group">
+                        <p className="ai-assistant-history__day-label">{section.label}</p>
+                        <ul className="ai-assistant-history__list">
+                          {section.items.map((conversation) => {
+                            const lastMessage = conversation.messages?.length
+                              ? conversation.messages[conversation.messages.length - 1]
+                              : null;
+                            const preview = lastMessage?.content || 'Ask your first question to get started.';
+                            const isActive = activeConversation?.id === conversation.id;
+                            const timestamp = conversation.updatedAt || conversation.createdAt || Date.now();
 
-                              return (
-                                <li
-                                  key={conversation.id}
-                                  className={
-                                    isActive
-                                      ? 'ai-assistant-history__item ai-assistant-history__item--active'
-                                      : 'ai-assistant-history__item'
-                                  }
-                                >
-                                  <div className="ai-assistant-history__item-row">
-                                    <button
-                                      type="button"
-                                      className="ai-assistant-history__item-trigger"
-                                      onClick={() => {
-                                        handleSelectConversation(conversation.id);
-                                        setIsHistoryOpen(false);
-                                      }}
-                                      aria-current={isActive ? 'true' : undefined}
-                                    >
-                                      <div className="ai-assistant-history__item-title-row">
-                                        <span className="ai-assistant-history__item-title">{conversation.title}</span>
-                                        <span className="ai-assistant-history__item-meta">
-                                          {formatConversationTime(timestamp)}
-                                        </span>
-                                      </div>
-                                      <span className="ai-assistant-history__item-preview">{truncate(preview, 80)}</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="ai-assistant-history__item-delete"
-                                      onClick={(event) => {
-                                        event.preventDefault();
-                                        event.stopPropagation();
-                                        handleDeleteConversation(conversation.id);
-                                      }}
-                                      title="Delete conversation"
-                                      aria-label={`Delete conversation ${conversation.title}`}
-                                    >
-                                      <FaTrash aria-hidden="true" />
-                                    </button>
-                                  </div>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        </div>
-                      ))
-                    ) : (
-                      <p className="ai-assistant-sidebar__empty">
-                        {historySearch.trim() ? 'No conversations match your search.' : 'No previous conversations yet.'}
-                      </p>
-                    )
+                            return (
+                              <li
+                                key={conversation.id}
+                                className={
+                                  isActive
+                                    ? 'ai-assistant-history__item ai-assistant-history__item--active'
+                                    : 'ai-assistant-history__item'
+                                }
+                              >
+                                <div className="ai-assistant-history__item-row">
+                                  <button
+                                    type="button"
+                                    className="ai-assistant-history__item-trigger"
+                                    onClick={() => {
+                                      handleSelectConversation(conversation.id);
+                                      setIsHistoryOpen(false);
+                                    }}
+                                    aria-current={isActive ? 'true' : undefined}
+                                  >
+                                    <div className="ai-assistant-history__item-title-row">
+                                      <span className="ai-assistant-history__item-title">{conversation.title}</span>
+                                      <span className="ai-assistant-history__item-meta">
+                                        {formatConversationTime(timestamp)}
+                                      </span>
+                                    </div>
+                                    <span className="ai-assistant-history__item-preview">{truncate(preview, 80)}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="ai-assistant-history__item-delete"
+                                    onClick={(event) => {
+                                      event.preventDefault();
+                                      event.stopPropagation();
+                                      handleDeleteConversation(conversation.id);
+                                    }}
+                                    title="Delete conversation"
+                                    aria-label={`Delete conversation ${conversation.title}`}
+                                  >
+                                    <FaTrash aria-hidden="true" />
+                                  </button>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    ))
                   ) : (
-                    <div className="ai-assistant-files">
-                      <section className="ai-assistant-files__section">
-                        <h5 className="ai-assistant-files__title">Uploaded files</h5>
-                        {fileHistory.uploads.length ? (
-                          <ul className="ai-assistant-history__list">
-                            {fileHistory.uploads.map((file) => {
-                              const metaParts = [];
-                              if (Number.isFinite(file.size)) {
-                                metaParts.push(formatBytes(file.size));
-                              }
-                              metaParts.push(
-                                `${formatConversationDay(file.timestamp)} · ${formatConversationTime(file.timestamp)}`,
-                              );
-
-                              return (
-                                <li key={file.id} className="ai-assistant-history__item">
-                                  <div className="ai-assistant-history__item-row">
-                                    <button
-                                      type="button"
-                                      className="ai-assistant-history__item-trigger ai-assistant-files__item-trigger"
-                                      onClick={() => {
-                                        handleSelectConversation(file.conversationId);
-                                        setIsHistoryOpen(false);
-                                      }}
-                                    >
-                                      <div className="ai-assistant-history__item-title-row">
-                                        <span className="ai-assistant-history__item-title">{file.name}</span>
-                                        <span className="ai-assistant-history__item-meta">{metaParts.join(' · ')}</span>
-                                      </div>
-                                      <span className="ai-assistant-history__item-preview">{file.conversationTitle}</span>
-                                    </button>
-                                  </div>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        ) : (
-                          <p className="ai-assistant-sidebar__empty">No uploaded files yet.</p>
-                        )}
-                      </section>
-
-                      <section className="ai-assistant-files__section">
-                        <h5 className="ai-assistant-files__title">Assistant files</h5>
-                        {fileHistory.downloads.length ? (
-                          <ul className="ai-assistant-history__list">
-                            {fileHistory.downloads.map((file) => {
-                              const metaParts = [];
-                              if (Number.isFinite(file.size)) {
-                                metaParts.push(formatBytes(file.size));
-                              }
-                              metaParts.push(
-                                `${formatConversationDay(file.timestamp)} · ${formatConversationTime(file.timestamp)}`,
-                              );
-
-                              return (
-                                <li key={file.id} className="ai-assistant-history__item">
-                                  <div className="ai-assistant-history__item-row">
-                                    <button
-                                      type="button"
-                                      className="ai-assistant-history__item-trigger ai-assistant-files__item-trigger"
-                                      onClick={() => {
-                                        handleSelectConversation(file.conversationId);
-                                        setIsHistoryOpen(false);
-                                      }}
-                                    >
-                                      <div className="ai-assistant-history__item-title-row">
-                                        <span className="ai-assistant-history__item-title">{file.name}</span>
-                                        <span className="ai-assistant-history__item-meta">{metaParts.join(' · ')}</span>
-                                      </div>
-                                      <span className="ai-assistant-history__item-preview">{file.conversationTitle}</span>
-                                    </button>
-                                    {file.url ? (
-                                      <a
-                                        className="ai-assistant-files__item-download"
-                                        href={file.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                      >
-                                        <FaDownload aria-hidden="true" />
-                                        <span className="visually-hidden">Download {file.name}</span>
-                                      </a>
-                                    ) : null}
-                                  </div>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        ) : (
-                          <p className="ai-assistant-sidebar__empty ai-assistant-sidebar__empty--muted">
-                            No assistant files yet.
-                          </p>
-                        )}
-                      </section>
-                    </div>
+                    <p className="ai-assistant-sidebar__empty">
+                      {historySearch.trim()
+                        ? 'No conversations match your search.'
+                        : 'No previous conversations yet.'}
+                    </p>
                   )}
                 </div>
+
+                <div
+                  className="ai-assistant-sidebar__content"
+                  role="tabpanel"
+                  id="assistant-history-panel-files"
+                  aria-labelledby="assistant-history-tab-files"
+                  hidden={historyTab !== 'files'}
+                >
+                  <div className="ai-assistant-files">
+                    <section className="ai-assistant-files__section">
+                      <h5 className="ai-assistant-files__title">Uploaded files</h5>
+                      {fileHistory.uploads.length ? (
+                        <ul className="ai-assistant-history__list">
+                          {fileHistory.uploads.map((file) => {
+                            const metaParts = [];
+                            if (Number.isFinite(file.size)) {
+                              metaParts.push(formatBytes(file.size));
+                            }
+                            metaParts.push(
+                              `${formatConversationDay(file.timestamp)} · ${formatConversationTime(file.timestamp)}`,
+                            );
+
+                            return (
+                              <li key={file.id} className="ai-assistant-history__item">
+                                <div className="ai-assistant-history__item-row">
+                                  <button
+                                    type="button"
+                                    className="ai-assistant-history__item-trigger ai-assistant-files__item-trigger"
+                                    onClick={() => {
+                                      handleSelectConversation(file.conversationId);
+                                      setIsHistoryOpen(false);
+                                    }}
+                                  >
+                                    <div className="ai-assistant-history__item-title-row">
+                                      <span className="ai-assistant-history__item-title">{file.name}</span>
+                                      <span className="ai-assistant-history__item-meta">{metaParts.join(' · ')}</span>
+                                    </div>
+                                    <span className="ai-assistant-history__item-preview">{file.conversationTitle}</span>
+                                  </button>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ) : (
+                        <p className="ai-assistant-sidebar__empty">No uploaded files yet.</p>
+                      )}
+                    </section>
+
+                    <section className="ai-assistant-files__section">
+                      <h5 className="ai-assistant-files__title">Assistant files</h5>
+                      {fileHistory.downloads.length ? (
+                        <ul className="ai-assistant-history__list">
+                          {fileHistory.downloads.map((file) => {
+                            const metaParts = [];
+                            if (Number.isFinite(file.size)) {
+                              metaParts.push(formatBytes(file.size));
+                            }
+                            metaParts.push(
+                              `${formatConversationDay(file.timestamp)} · ${formatConversationTime(file.timestamp)}`,
+                            );
+
+                            return (
+                              <li key={file.id} className="ai-assistant-history__item">
+                                <div className="ai-assistant-history__item-row">
+                                  <button
+                                    type="button"
+                                    className="ai-assistant-history__item-trigger ai-assistant-files__item-trigger"
+                                    onClick={() => {
+                                      handleSelectConversation(file.conversationId);
+                                      setIsHistoryOpen(false);
+                                    }}
+                                  >
+                                    <div className="ai-assistant-history__item-title-row">
+                                      <span className="ai-assistant-history__item-title">{file.name}</span>
+                                      <span className="ai-assistant-history__item-meta">{metaParts.join(' · ')}</span>
+                                    </div>
+                                    <span className="ai-assistant-history__item-preview">{file.conversationTitle}</span>
+                                  </button>
+                                  {file.url ? (
+                                    <a
+                                      className="ai-assistant-files__item-download"
+                                      href={file.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                    >
+                                      <FaDownload aria-hidden="true" />
+                                      <span className="visually-hidden">Download {file.name}</span>
+                                    </a>
+                                  ) : null}
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ) : (
+                        <p className="ai-assistant-sidebar__empty ai-assistant-sidebar__empty--muted">
+                          No assistant files yet.
+                        </p>
+                      )}
+                    </section>
+                  </div>
+                </div>
               </div>
-            )}
+            </aside>
           </div>
-          <button
-            type="button"
-            className="ai-assistant-sidebar__icon-button"
-            onClick={handleStartNewConversation}
-            title="Start a new chat"
-          >
-            <FaPlus aria-hidden="true" />
-
-          </button>
-          {isOverlay && (
-            <button
-              type="button"
-              className="ai-assistant-header__open"
-              onClick={handleOpenAssistantPage}
-              aria-label="Open conversation in full page"
-            >
-              <FaExpand aria-hidden="true" />
-
-            </button>
-          )}
-            {onClose && (
-              <button type="button" className="ai-assistant-header__close" onClick={onClose} aria-label="Close assistant">
-                <FaTimes />
-              </button>
-            )}
-          </div>
-        </header>
+        )}
 
         <div className="ai-assistant-body">
           <div className="ai-assistant-main">
