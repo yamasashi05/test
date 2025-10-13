@@ -28,7 +28,7 @@ const AIAssistantPage = () => {
   }, [navigate]);
 
   return (
-    <div className="d-flex ai-assistant-page-container">
+    <div className="ai-assistant-page-container">
       <Sidebar />
       <main
         className="ai-assistant-page flex-grow-1"
