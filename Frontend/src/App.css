@@ -325,7 +325,7 @@ body.sidebar-collapsed {
   position: fixed;
   bottom: 1.5rem;
   right: 1.5rem;
-  width: min(860px, calc(100vw - 3rem));
+  width: min(400px, calc(100vw - 3rem));
   max-height: min(720px, calc(100vh - 4rem));
   z-index: 1200;
   display: flex;
