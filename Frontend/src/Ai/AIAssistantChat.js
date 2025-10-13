@@ -3,11 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import {
   FaArrowUp,
   FaComments,
-  FaExternalLinkAlt,
-  FaImage,
+  FaDownload,
   FaPaperclip,
   FaPlus,
-  FaRegBookmark,
   FaSearch,
   FaTimes,
   FaTrash,
@@ -32,6 +30,7 @@ const createAssistantIntroMessage = () => ({
   id: `assistant-intro-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
   role: 'assistant',
   content: INTRO_MESSAGE,
+  createdAt: Date.now(),
 });
 
 const formatBytes = (bytes) => {
@@ -196,7 +195,8 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
   const [scopes, setScopes] = useState(DEFAULT_SCOPES);
   const [formError, setFormError] = useState('');
   const [historySearch, setHistorySearch] = useState('');
-  const [historyFilter, setHistoryFilter] = useState('chats');
+  const [historyTab, setHistoryTab] = useState('chats');
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
   const messageListRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -332,6 +332,57 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
           .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)),
       }));
   }, [filteredConversations]);
+
+  const fileHistory = useMemo(() => {
+    const uploads = [];
+    const downloads = [];
+    const query = historySearch.trim().toLowerCase();
+
+    conversations.forEach((conversation) => {
+      const conversationTitle = conversation.title || 'New conversation';
+      conversation.messages?.forEach((message, messageIndex) => {
+        if (!message.attachments || !message.attachments.length) {
+          return;
+        }
+
+        const timestamp = message.createdAt || conversation.updatedAt || conversation.createdAt || Date.now();
+
+        message.attachments.forEach((attachment, attachmentIndex) => {
+          const entry = {
+            id: `${conversation.id}-${message.id || messageIndex}-${attachmentIndex}`,
+            name: attachment.name || `Attachment ${attachmentIndex + 1}`,
+            size: attachment.size,
+            url: attachment.url,
+            conversationId: conversation.id,
+            conversationTitle,
+            timestamp,
+          };
+
+          if (message.role === 'assistant') {
+            downloads.push(entry);
+          } else {
+            uploads.push(entry);
+          }
+        });
+      });
+    });
+
+    const filterAndSort = (items) =>
+      items
+        .filter((item) => {
+          if (!query) return true;
+          return (
+            (item.name || '').toLowerCase().includes(query) ||
+            (item.conversationTitle || '').toLowerCase().includes(query)
+          );
+        })
+        .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+    return {
+      uploads: filterAndSort(uploads),
+      downloads: filterAndSort(downloads),
+    };
+  }, [conversations, historySearch]);
 
   const setDraftForConversation = useCallback((conversationId, value) => {
     setDrafts((prev) => {
@@ -554,6 +605,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
       content: question,
       attachments: attachmentsMeta,
       scopes,
+      createdAt: Date.now(),
     };
 
     applyConversationUpdate(conversationId, (conversation) => {
@@ -587,6 +639,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
         context: payload.context,
         sources: payload.sources || [],
         attachments: payload.attachments || [],
+        createdAt: Date.now(),
       };
 
       applyConversationUpdate(conversationId, (conversation) => ({
@@ -607,6 +660,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
             id: `assistant-error-${Date.now()}`,
             role: 'assistant',
             content: `I could not complete that request: ${message}`,
+            createdAt: Date.now(),
           },
         ],
       }));
@@ -630,27 +684,281 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
             <h3 className="ai-assistant-header__title">Workspace AI</h3>
           </div>
 
-          <div className="ai-assistant-header__actions">
+        <div className="ai-assistant-header__actions">
+          <div className="ai-assistant-history-toggle">
             <button
-                  type="button"
-                  className="ai-assistant-sidebar__icon-button"
-                  onClick={handleStartNewConversation}
-                  title="Start a new chat"
-                >
-                  <FaPlus aria-hidden="true" />
-                 
-                </button>
-              {isOverlay && (
-              <button
-                type="button"
-                className="ai-assistant-header__open"
-                onClick={handleOpenAssistantPage}
-                aria-label="Open conversation in full page"
+              type="button"
+              className="ai-assistant-history-toggle__button"
+              onClick={() => setIsHistoryOpen((open) => !open)}
+              aria-expanded={isHistoryOpen ? 'true' : 'false'}
+              aria-controls="assistant-history-popover"
+            >
+              <FaComments aria-hidden="true" />
+              <span>History</span>
+            </button>
+
+            {isHistoryOpen && (
+              <div
+                id="assistant-history-popover"
+                className="ai-assistant-history-popover"
+                role="dialog"
+                aria-label="Assistant history"
               >
-                <FaExpand aria-hidden="true" />
-                
-              </button>
+                <div className="ai-assistant-history-popover__header">
+                  <div>
+                    <p className="ai-assistant-history__eyebrow">Workspace</p>
+                    <h4 className="ai-assistant-history__title">History</h4>
+                  </div>
+                  <button
+                    type="button"
+                    className="ai-assistant-history-popover__close"
+                    onClick={() => setIsHistoryOpen(false)}
+                    aria-label="Close history"
+                  >
+                    <FaTimes aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="ai-assistant-history__tabs" role="tablist" aria-label="Assistant history views">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={historyTab === 'chats'}
+                    className={
+                      historyTab === 'chats'
+                        ? 'ai-assistant-history__tab ai-assistant-history__tab--active'
+                        : 'ai-assistant-history__tab'
+                    }
+                    onClick={() => setHistoryTab('chats')}
+                    id="assistant-history-tab-chats"
+                    aria-controls="assistant-history-panel-chats"
+                  >
+                    Chats
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={historyTab === 'files'}
+                    className={
+                      historyTab === 'files'
+                        ? 'ai-assistant-history__tab ai-assistant-history__tab--active'
+                        : 'ai-assistant-history__tab'
+                    }
+                    onClick={() => setHistoryTab('files')}
+                    id="assistant-history-tab-files"
+                    aria-controls="assistant-history-panel-files"
+                  >
+                    Files
+                  </button>
+                </div>
+
+                <label className="ai-assistant-history__search">
+                  <FaSearch aria-hidden="true" />
+                  <span className="visually-hidden">
+                    {historyTab === 'chats' ? 'Search chat history' : 'Search files'}
+                  </span>
+                  <input
+                    type="search"
+                    value={historySearch}
+                    onChange={(event) => setHistorySearch(event.target.value)}
+                    placeholder={historyTab === 'chats' ? 'Search conversations' : 'Search files'}
+                  />
+                </label>
+
+                <div
+                  className="ai-assistant-history-popover__body ai-assistant-sidebar__content"
+                  role="tabpanel"
+                  id={historyTab === 'chats' ? 'assistant-history-panel-chats' : 'assistant-history-panel-files'}
+                  aria-labelledby={
+                    historyTab === 'chats' ? 'assistant-history-tab-chats' : 'assistant-history-tab-files'
+                  }
+                >
+                  {historyTab === 'chats' ? (
+                    conversationSections.length ? (
+                      conversationSections.map((section) => (
+                        <div key={section.sortKey} className="ai-assistant-history__group">
+                          <p className="ai-assistant-history__day-label">{section.label}</p>
+                          <ul className="ai-assistant-history__list">
+                            {section.items.map((conversation) => {
+                              const lastMessage = conversation.messages?.length
+                                ? conversation.messages[conversation.messages.length - 1]
+                                : null;
+                              const preview = lastMessage?.content || 'Ask your first question to get started.';
+                              const isActive = activeConversation?.id === conversation.id;
+                              const timestamp = conversation.updatedAt || conversation.createdAt || Date.now();
+
+                              return (
+                                <li
+                                  key={conversation.id}
+                                  className={
+                                    isActive
+                                      ? 'ai-assistant-history__item ai-assistant-history__item--active'
+                                      : 'ai-assistant-history__item'
+                                  }
+                                >
+                                  <div className="ai-assistant-history__item-row">
+                                    <button
+                                      type="button"
+                                      className="ai-assistant-history__item-trigger"
+                                      onClick={() => {
+                                        handleSelectConversation(conversation.id);
+                                        setIsHistoryOpen(false);
+                                      }}
+                                      aria-current={isActive ? 'true' : undefined}
+                                    >
+                                      <div className="ai-assistant-history__item-title-row">
+                                        <span className="ai-assistant-history__item-title">{conversation.title}</span>
+                                        <span className="ai-assistant-history__item-meta">
+                                          {formatConversationTime(timestamp)}
+                                        </span>
+                                      </div>
+                                      <span className="ai-assistant-history__item-preview">{truncate(preview, 80)}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="ai-assistant-history__item-delete"
+                                      onClick={(event) => {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        handleDeleteConversation(conversation.id);
+                                      }}
+                                      title="Delete conversation"
+                                      aria-label={`Delete conversation ${conversation.title}`}
+                                    >
+                                      <FaTrash aria-hidden="true" />
+                                    </button>
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="ai-assistant-sidebar__empty">
+                        {historySearch.trim() ? 'No conversations match your search.' : 'No previous conversations yet.'}
+                      </p>
+                    )
+                  ) : (
+                    <div className="ai-assistant-files">
+                      <section className="ai-assistant-files__section">
+                        <h5 className="ai-assistant-files__title">Uploaded files</h5>
+                        {fileHistory.uploads.length ? (
+                          <ul className="ai-assistant-history__list">
+                            {fileHistory.uploads.map((file) => {
+                              const metaParts = [];
+                              if (Number.isFinite(file.size)) {
+                                metaParts.push(formatBytes(file.size));
+                              }
+                              metaParts.push(
+                                `${formatConversationDay(file.timestamp)} · ${formatConversationTime(file.timestamp)}`,
+                              );
+
+                              return (
+                                <li key={file.id} className="ai-assistant-history__item">
+                                  <div className="ai-assistant-history__item-row">
+                                    <button
+                                      type="button"
+                                      className="ai-assistant-history__item-trigger ai-assistant-files__item-trigger"
+                                      onClick={() => {
+                                        handleSelectConversation(file.conversationId);
+                                        setIsHistoryOpen(false);
+                                      }}
+                                    >
+                                      <div className="ai-assistant-history__item-title-row">
+                                        <span className="ai-assistant-history__item-title">{file.name}</span>
+                                        <span className="ai-assistant-history__item-meta">{metaParts.join(' · ')}</span>
+                                      </div>
+                                      <span className="ai-assistant-history__item-preview">{file.conversationTitle}</span>
+                                    </button>
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : (
+                          <p className="ai-assistant-sidebar__empty">No uploaded files yet.</p>
+                        )}
+                      </section>
+
+                      <section className="ai-assistant-files__section">
+                        <h5 className="ai-assistant-files__title">Assistant files</h5>
+                        {fileHistory.downloads.length ? (
+                          <ul className="ai-assistant-history__list">
+                            {fileHistory.downloads.map((file) => {
+                              const metaParts = [];
+                              if (Number.isFinite(file.size)) {
+                                metaParts.push(formatBytes(file.size));
+                              }
+                              metaParts.push(
+                                `${formatConversationDay(file.timestamp)} · ${formatConversationTime(file.timestamp)}`,
+                              );
+
+                              return (
+                                <li key={file.id} className="ai-assistant-history__item">
+                                  <div className="ai-assistant-history__item-row">
+                                    <button
+                                      type="button"
+                                      className="ai-assistant-history__item-trigger ai-assistant-files__item-trigger"
+                                      onClick={() => {
+                                        handleSelectConversation(file.conversationId);
+                                        setIsHistoryOpen(false);
+                                      }}
+                                    >
+                                      <div className="ai-assistant-history__item-title-row">
+                                        <span className="ai-assistant-history__item-title">{file.name}</span>
+                                        <span className="ai-assistant-history__item-meta">{metaParts.join(' · ')}</span>
+                                      </div>
+                                      <span className="ai-assistant-history__item-preview">{file.conversationTitle}</span>
+                                    </button>
+                                    {file.url ? (
+                                      <a
+                                        className="ai-assistant-files__item-download"
+                                        href={file.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                      >
+                                        <FaDownload aria-hidden="true" />
+                                        <span className="visually-hidden">Download {file.name}</span>
+                                      </a>
+                                    ) : null}
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : (
+                          <p className="ai-assistant-sidebar__empty ai-assistant-sidebar__empty--muted">
+                            No assistant files yet.
+                          </p>
+                        )}
+                      </section>
+                    </div>
+                  )}
+                </div>
+              </div>
             )}
+          </div>
+          <button
+            type="button"
+            className="ai-assistant-sidebar__icon-button"
+            onClick={handleStartNewConversation}
+            title="Start a new chat"
+          >
+            <FaPlus aria-hidden="true" />
+
+          </button>
+          {isOverlay && (
+            <button
+              type="button"
+              className="ai-assistant-header__open"
+              onClick={handleOpenAssistantPage}
+              aria-label="Open conversation in full page"
+            >
+              <FaExpand aria-hidden="true" />
+
+            </button>
+          )}
             {onClose && (
               <button type="button" className="ai-assistant-header__close" onClick={onClose} aria-label="Close assistant">
                 <FaTimes />
@@ -660,98 +968,6 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
         </header>
 
         <div className="ai-assistant-body">
-          <aside className="ai-assistant-sidebar" aria-label="Assistant history">
-            <div className="ai-assistant-history">
-              
-
-              <label className="ai-assistant-history__search">
-                <FaSearch aria-hidden="true" />
-                <span className="visually-hidden">Search chat history</span>
-                <input
-                  type="search"
-                  value={historySearch}
-                  onChange={(event) => setHistorySearch(event.target.value)}
-                  placeholder="Search conversations"
-                />
-              </label>
-
-          
-            </div>
-
-            <div className="ai-assistant-sidebar__content" role="region" aria-live="polite">
-              {historyFilter === 'chats' ? (
-                conversationSections.length ? (
-                  conversationSections.map((section) => (
-                    <div key={section.sortKey} className="ai-assistant-history__group">
-                      <p className="ai-assistant-history__day-label">{section.label}</p>
-                      <ul className="ai-assistant-history__list">
-                        {section.items.map((conversation) => {
-                          const lastMessage = conversation.messages?.length
-                            ? conversation.messages[conversation.messages.length - 1]
-                            : null;
-                          const preview = lastMessage?.content || 'Ask your first question to get started.';
-                          const isActive = activeConversation?.id === conversation.id;
-                          const timestamp = conversation.updatedAt || conversation.createdAt || Date.now();
-
-                          return (
-                            <li
-                              key={conversation.id}
-                              className={
-                                isActive
-                                  ? 'ai-assistant-history__item ai-assistant-history__item--active'
-                                  : 'ai-assistant-history__item'
-                              }
-                            >
-                              <div className="ai-assistant-history__item-row">
-                                <button
-                                  type="button"
-                                  className="ai-assistant-history__item-trigger"
-                                  onClick={() => handleSelectConversation(conversation.id)}
-                                  aria-current={isActive ? 'true' : undefined}
-                                >
-                                  <div className="ai-assistant-history__item-title-row">
-                                    <span className="ai-assistant-history__item-title">{conversation.title}</span>
-                                    <span className="ai-assistant-history__item-meta">
-                                      {formatConversationTime(timestamp)}
-                                    </span>
-                                  </div>
-                                  <span className="ai-assistant-history__item-preview">{truncate(preview, 80)}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="ai-assistant-history__item-delete"
-                                  onClick={(event) => {
-                                    event.preventDefault();
-                                    event.stopPropagation();
-                                    handleDeleteConversation(conversation.id);
-                                  }}
-                                  title="Delete conversation"
-                                  aria-label={`Delete conversation ${conversation.title}`}
-                                >
-                                  <FaTrash aria-hidden="true" />
-                                </button>
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  ))
-                ) : (
-                  <p className="ai-assistant-sidebar__empty">
-                    {historySearch.trim() ? 'No conversations match your search.' : 'No previous conversations yet.'}
-                  </p>
-                )
-              ) : (
-                <p className="ai-assistant-sidebar__empty ai-assistant-sidebar__empty--muted">
-                  {historyFilter === 'bookmarks'
-                    ? 'Bookmarks will appear here soon.'
-                    : 'Saved images will appear here soon.'}
-                </p>
-              )}
-            </div>
-          </aside>
-
           <div className="ai-assistant-main">
             <section className="ai-assistant-scopes" aria-label="Context sources">
               <p className="ai-assistant-scopes__title">Context to analyze</p>
