@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom';
 import {
   FaArrowUp,
-  FaComments,
   FaDownload,
   FaPaperclip,
   FaPlus,
@@ -12,10 +11,10 @@ import {
   FaExpand,
   FaHistory,
 } from 'react-icons/fa';
-import api from '../api';
+import axios from 'axios';
 
-const MAX_FILES = 5;
-const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
+const MAX_FILES = 100;
+const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB
 const STORAGE_KEY = 'oa-assistant-chat-state';
 
 const DEFAULT_SCOPES = {
@@ -25,7 +24,7 @@ const DEFAULT_SCOPES = {
 };
 
 const INTRO_MESSAGE =
-  'Hi! I am OA Assistant. I can analyze data from across the OA workspace, including live pages, documentation, and the connected database. Ask me anything or drop files for deeper analysis.';
+  'Hi! I am OA Assistant. I can analyze data from across the OA workspace. Ask me anything or drop files for deeper analysis.';
 
 const createAssistantIntroMessage = () => ({
   id: `assistant-intro-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
@@ -652,7 +651,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
         formData.append('files', file);
       });
 
-      const response = await api.post('/assistant/query', formData, {
+      const response = await axios.post('/assistant/query', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
 
