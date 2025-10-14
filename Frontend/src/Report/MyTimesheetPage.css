@@ -120,17 +120,42 @@
     border-radius: 12px; padding: 10px; background: var(--ts-card-bg); box-shadow: var(--ts-shadow);
   }
   .table-responsive.table-stack table.table tbody tr td {
-    display: flex; justify-content: space-between; gap: 8px;
-    padding: 6px 0; border: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 0;
+    border: none;
   }
   .table-responsive.table-stack table.table tbody tr td[data-label]::before {
-    content: attr(data-label) ": ";
-    font-weight: 600; color: var(--ts-card-fg); margin-right: 8px;
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--ts-card-fg);
+  }
+  .table-responsive.table-stack table.table tbody tr td .btn-group {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .table-responsive.table-stack table.table tbody tr td .btn-group .btn {
+    width: 100%;
+  }
+  .table-responsive.table-stack table.table tbody tr td[colspan] {
+    display: block;
+    text-align: initial;
+    padding: 10px 0;
+  }
+  .table-responsive.table-stack table.table tbody tr td[colspan]::before {
+    display: none;
   }
   .table-responsive.table-stack table.table tfoot { display: none; }
 
   .my-timesheet .list-group .list-group-item {
     display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+
+  .table-responsive.table-stack {
+    max-height: none !important;
   }
 
   .btn-circle.position-fixed.top-0.start-0 { top: 12px; left: 12px; z-index: 1045; }
@@ -169,6 +194,12 @@
   white-space: normal;   /* อนุญาตให้ตัดบรรทัด */
   word-break: break-word; /* ถ้าคำยาวมากก็หั่นบรรทัดได้ */
   max-width: 300px;      /* กันล้น ให้ความกว้างตารางเหมาะสม */
+}
+
+@media (max-width: 767.98px) {
+  .assignment-title {
+    max-width: 100%;
+  }
 }
 
 
