@@ -397,7 +397,9 @@ app.use('/api/linkuser', linkuser);
 // Reminder Cron
 // -------------------------------
 const { startReminderCron } = require('./routes/reminderScheduler');
+const { startServiceContractInvoiceCron } = require('./routes/serviceContractInvoiceScheduler');
 startReminderCron();
+startServiceContractInvoiceCron({ io });
 
 // -------------------------------
 // 404 handler (หลัง mounts)
