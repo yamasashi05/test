@@ -142,13 +142,13 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
         `INSERT INTO quotations (
           company_id, team_id, quotation_no, quotation_date,
           invoice_date, due_date, invoice_ref, quotation_status, invoice_status, is_invoice,
-          customer_name, customer_tax_id, customer_address,
+          customer_id, customer_name, customer_tax_id, customer_address,
           contact_name, contact_phone, project_name, payment_method,
           sales_channel, sales_person,
           subtotal, discount, vat, vat_percent, total,
           withholding_percent, withholding_amount, wht_mode,
           notes, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           data.company_id,
           data.team_id,
@@ -160,6 +160,7 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
           'approved',                         // quotation_status
           'issued',                           // invoice_status
           1,                                  // is_invoice = 1
+          data.customer_id || null,            // customer_id (ถ้ามี)
           data.customer_name,
           data.customer_tax_id || '',
           data.customer_address || '',
@@ -203,14 +204,14 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
 router.post('/', authenticateToken, async (req, res) => {
   const {
     company_id, team_id, invoice_date, due_date,
-    customer_name, customer_tax_id, customer_address,
+    customer_id, customer_name, customer_tax_id, customer_address,
     contact_name, contact_phone, project_name, payment_method,
     sales_channel, sales_person,
     wht_mode, notes,
     items = []
   } = req.body;
 
-  if (!company_id || !team_id || !invoice_date || !customer_name) {
+  if (!company_id || !team_id || !invoice_date || !customer_id) {
     return res.status(400).json({ error: 'Missing required fields' });
   }
   if (!Array.isArray(items) || items.length === 0) {
@@ -238,10 +239,19 @@ router.post('/', authenticateToken, async (req, res) => {
 
     await connection.beginTransaction();
 
+    const [[cust]] = await connection.query(
+      'SELECT name, tax_id, address FROM customers WHERE id = ?',
+      [customer_id]
+    );
+    if (!cust) {
+      await connection.rollback();
+      return res.status(400).json({ error: 'Customer not found' });
+    }
+
     // INSERT หัว invoice
     const { invoice_id, invoice_ref } = await insertInvoiceWithRetry(connection, {
       company_id, team_id, invoice_date, due_date,
-      customer_name, customer_tax_id, customer_address,
+      customer_id, customer_name: cust.name, customer_tax_id: cust.tax_id, customer_address: cust.address,
       contact_name, contact_phone, project_name, payment_method,
       sales_channel, sales_person,
       subtotal,
@@ -515,7 +525,7 @@ router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   const { id } = req.params;
   const {
     invoice_date, due_date, payment_method, wht_mode,
-    notes, customer_name, customer_address, customer_tax_id,
+    notes, customer_id, customer_name, customer_address, customer_tax_id,
     contact_name, contact_phone, project_name,
     sales_channel, sales_person,
     items = []
@@ -540,14 +550,14 @@ router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
       `UPDATE quotations SET 
         invoice_date=?, due_date=?, payment_method=?, wht_mode=?,
         withholding_percent=?, withholding_amount=?, vat_percent=?, vat=?, discount=?,
-        total=?, notes=?, customer_name=?, customer_address=?, customer_tax_id=?,
+        total=?, notes=?, customer_id=?, customer_name=?, customer_address=?, customer_tax_id=?,
         contact_name=?, contact_phone=?, project_name=?, sales_channel=?, sales_person=?,
         subtotal=?, updated_at=CURRENT_TIMESTAMP
        WHERE id=? AND is_invoice=1`,
       [
         toDateOnly(invoice_date), toDateOnly(due_date), payment_method || '', wht_mode || 'none',
         withholding_percent, withholding_amount, vat_percent, vat, totalDiscount,
-        total, notes || '', customer_name, customer_address || '', customer_tax_id || '',
+        total, notes || '', customer_id, customer_name, customer_address || '', customer_tax_id || '',
         contact_name || '', contact_phone || '', project_name || '', sales_channel || '', sales_person || '',
         subtotal, id
       ]
