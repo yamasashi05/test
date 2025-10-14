@@ -19,6 +19,14 @@ const AIAssistantPage = () => {
     };
   }, []);
 
+  useEffect(() => {
+    document.body.classList.add('ai-assistant-no-scroll');
+
+    return () => {
+      document.body.classList.remove('ai-assistant-no-scroll');
+    };
+  }, []);
+
   const handleClose = useCallback(() => {
     if (window.history.length > 1) {
       navigate(-1);
