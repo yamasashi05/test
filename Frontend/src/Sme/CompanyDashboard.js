@@ -16,6 +16,7 @@ import CustomersPage from "../pages/sales/CustomersPage";
 import Graph from "../Components/DashboardGraph";
 import PChart from "../Components/PieChart";
 import DebtorsTracked from "../Components/DebtorsTracked";
+import "./CompanyDashboard.css";
 
 const socket = io(process.env.REACT_APP_API_URL);
 
@@ -447,8 +448,8 @@ function CompanyDashboard() {
   };
 
   const renderDashboardSection = (isTeam, kpis, monthlyChartData, receiptsMonthlyData, tops, docCategory, setDocCategory, qNoInvM, qInvM, qExpiredM, iPaidM, iUnpaidM, iOverdueM, kpiForPanel, panelItems) => (
-    <div style={{ padding: "10px", background: "#f5f6fa", minHeight: "100vh" }}>
-      <h2 style={{ color: "#3a3a3a", marginBottom: 8 }}>{isTeam ? "กราฟทีม" : "กราฟทั้งหมด"}</h2>
+    <div className="dashboard-section">
+      <h2 className="dashboard-section__title">{isTeam ? "กราฟทีม" : "กราฟทั้งหมด"}</h2>
       {loadingDashboard || (isTeam && !selectedTeamId) ? (
         <div className="text-center p-5">
           <Spinner animation="border" />
@@ -466,8 +467,8 @@ function CompanyDashboard() {
               console.log("slice clicked:", type, item);
             }}
           />
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 32, marginTop: -100, flexWrap: "wrap" }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="dashboard-section__content">
+            <div className="dashboard-section__chart">
               <Graph
                 key={`${selectedYear}-${isTeam ? selectedTeamId : 'all'}`}
                 data={monthlyChartData}
@@ -480,20 +481,14 @@ function CompanyDashboard() {
                 }}
               />
             </div>
-            <div style={{
-                flex: "0 0 420px",
-                background: "#fff",
-                borderRadius: 12,
-                boxShadow: "0 2px 8px #eee",
-                padding: 24,
-              }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, gap: 8, flexWrap: "wrap" }}>
-                <h2 style={{ color: "#3a3a3a", margin: 0 }}>เอกสารที่ออก</h2>
-                <div style={{ display: "flex", gap: 8 }}>
+            <div className="dashboard-panel">
+              <div className="dashboard-panel__header">
+                <h2 className="dashboard-panel__title">เอกสารที่ออก</h2>
+                <div className="dashboard-panel__controls">
                   <select
                     value={docCategory}
                     onChange={(e) => setDocCategory(e.target.value)}
-                    style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14, background: "#fff" }}
+                    className="dashboard-panel__control"
                   >
                     <option value="quotation">ใบเสนอราคา</option>
                     <option value="invoice">ใบแจ้งหนี้</option>
@@ -507,7 +502,7 @@ function CompanyDashboard() {
                       setSelectedYear(y);
                       setSelectedMonth(0);
                     }}
-                    style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14, background: "#fff" }}
+                    className="dashboard-panel__control"
                     title="ปี"
                   >
                     {[thisYear, thisYear - 1, thisYear - 2].map((y) => (
@@ -517,7 +512,7 @@ function CompanyDashboard() {
                   <select
                     value={selectedMonth}
                     onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                    style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14, background: "#fff" }}
+                    className="dashboard-panel__control"
                     title="เดือน"
                   >
                     <option value={0}>ทั้งปี</option>
@@ -527,23 +522,26 @@ function CompanyDashboard() {
                   </select>
                 </div>
               </div>
-              <div style={{ overflowY: "auto", maxHeight: 600 }}>
+              <div className="dashboard-panel__list">
                 {(() => {
                   const totalCount = panelItems.reduce((sum, item) => sum + item.count, 0);
                   return panelItems.map((item) => (
-                    <div key={item.key} style={{ marginBottom: 24, marginRight: 16 }}>
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 16, color: "#222" }}>
+                    <div key={item.key} className="dashboard-panel__item">
+                      <div className="dashboard-panel__item-title">
                         <span>{item.label}</span>
-                        <span style={{ fontWeight: 600, fontSize: 18 }}>
-                          {fmtMoney(item.amount)} <span style={{ fontSize: 14, color: "#888" }}>บาท</span>
+                        <span className="dashboard-panel__item-amount">
+                          {fmtMoney(item.amount)} <span className="dashboard-panel__item-currency">บาท</span>
                         </span>
                       </div>
-                      <div style={{ height: 6, background: "#e5e7eb", borderRadius: 3, margin: "8px 0", position: "relative", overflow: "hidden" }}>
+                      <div className="dashboard-panel__item-progress">
                         {totalCount > 0 && (
-                          <div style={{ position: "absolute", left: 0, top: 0, height: "100%", width: `${Math.min(100, Math.round((item.count / totalCount) * 100))}%`, background: "linear-gradient(90deg, #4ade80 60%, #22c55e 100%)", borderRadius: 3, transition: "width 0.3s" }}/>
+                          <div
+                            className="dashboard-panel__item-bar"
+                            style={{ width: `${Math.min(100, Math.round((item.count / totalCount) * 100))}%` }}
+                          />
                         )}
                       </div>
-                      <div style={{ color: "#888", fontSize: 15 }}>{fmtInt(item.count)} รายการ</div>
+                      <div className="dashboard-panel__item-count">{fmtInt(item.count)} รายการ</div>
                     </div>
                   ));
                 })()}
@@ -569,7 +567,7 @@ function CompanyDashboard() {
             {renderDashboardSection(true, teamKpis, teamMonthlyChartData, teamReceiptsMonthly, teamTops, teamDocCategory, setTeamDocCategory, teamQNoInvM, teamQInvM, teamQExpiredM, teamIPaidM, teamIUnpaidM, teamIOverdueM, teamKpiForPanel, teamPanelItems)}
 
           {/* Tables */}
-          <Row className="mb-3" style={{ justifyContent: "center" }}>
+          <Row className="mb-3 dashboard-row-center">
             <Col xs={12} style={{ maxWidth: "1400px" }}>
               <h4
                 className="p-2"
@@ -583,29 +581,13 @@ function CompanyDashboard() {
                   maxWidth: "1300px",
                 }}
               >
-                <div
-                  style={{
-                    display: "flex",
-                    gap: "3rem",
-                    justifyContent: "center",
-                    flexWrap: "wrap",
-                  }}
-                >
+                <div className="dashboard-tabs__list">
                   {tabs.map((tab) => (
                     <button
                       key={tab.key}
+                      type="button"
                       onClick={() => setActiveTab(tab.key)}
-                      style={{
-                        padding: "0.8rem 2rem",
-                        border: "none",
-                        borderRadius: "0.75rem",
-                        background: activeTab === tab.key ? "#ff6b6b" : "transparent",
-                        color: activeTab === tab.key ? "#fff" : "#000000c1",
-                        fontSize: "1.1rem",
-                        cursor: "pointer",
-                        transition: "background 0.2s",
-                        minWidth: "200px",
-                      }}
+                      className={`dashboard-tabs__button ${activeTab === tab.key ? "dashboard-tabs__button--active" : ""}`}
                     >
                       {tab.label}
                     </button>
@@ -614,7 +596,7 @@ function CompanyDashboard() {
               </h4>
             </Col>
           </Row>
-          <Row style={{ justifyContent: "center" }}>
+          <Row className="dashboard-row-center">
             <Col xs={11} style={{ maxWidth: "2000px" }}>
               <div
                 style={{
