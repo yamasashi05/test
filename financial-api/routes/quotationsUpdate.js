@@ -4,6 +4,7 @@ const db = require('../db');
 const authenticateToken = require('../middleware/authenticateToken');
 const { generateQuotationNoPerCompanyTeam } = require('../utils/sequenceGenerator');
 const { generateInvoiceNo } = require('../utils/sequenceGenerator');
+const { sendQuotationNotification } = require('../utils/lineNotifier');
 const ExcelJS = require('exceljs');
 // Email + upload (memory) for preview/send
 const mailer = require('../utils/mailer');
@@ -1363,6 +1364,29 @@ router.post(
       });
 
       res.json({ success: true, message: 'Quotation email sent' });
+      sendQuotationNotification({
+        connection,
+        quotation,
+        customer: customerRow,
+        company: companyRow,
+      })
+        .then((result) => {
+          if (!result.ok) {
+            console.warn(
+              `⚠️ LINE quotation notify failed for ${quotation.quotation_no}:`,
+              result.reason || JSON.stringify(result)
+            );
+          } else {
+            console.log(
+              `✅ LINE quotation notify sent to ${result.results
+                .map((r) => r.label)
+                .join(', ')}`
+            );
+          }
+        })
+        .catch((err) => {
+          console.error('❌ LINE quotation notify error:', err.message);
+        });
     } catch (err) {
       console.error('❌ Send quotation email error:', err.message);
       res.status(500).json({ error: 'Failed to send quotation email', details: err.message });
