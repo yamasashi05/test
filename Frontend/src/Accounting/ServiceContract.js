@@ -448,14 +448,25 @@ export default function ServiceContract() {
     })();
   }, [token]);
 
-  const fetchCompanies = useCallback(async () => {
+  const fetchCustomers = useCallback(async (id) => {
     if (!token) return [];
     setLoadingCompanies(true);
     try {
-      const res = await axios.get('/api/companies', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const list = Array.isArray(res.data) ? res.data : [];
+      let list = [];
+      if (id) {
+        const res = await axios.get(`/api/customers/id/${id}` , {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res && res.data && typeof res.data === 'object') {
+          list = [res.data];
+        }
+      } else {
+        const res = await axios.get('/api/customers', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        list = Array.isArray(res.data) ? res.data : [];
+      }
+
       const normalized = list
         .map(item => ({
           ...item,
@@ -466,8 +477,8 @@ export default function ServiceContract() {
       setCompanies(normalized);
       return normalized;
     } catch (error) {
-      console.error('fetch companies error:', error);
-      MySwal.fire('โหลดรายชื่อบริษัทไม่สำเร็จ', error?.response?.data?.error || '', 'error');
+      console.error('fetch customers error:', error);
+      MySwal.fire('โหลดรายชื่อลูกค้าไม่สำเร็จ', error?.response?.data?.error || '', 'error');
       return [];
     } finally {
       setLoadingCompanies(false);
@@ -965,8 +976,10 @@ export default function ServiceContract() {
   }, []);
 
   useEffect(() => {
-    fetchCompanies();
-  }, [fetchCompanies]);
+    const params = new URLSearchParams(location.search);
+    const id = params.get('company') || params.get('id');
+    fetchCustomers(id);
+  }, [fetchCustomers, location.search]);
 
   useEffect(() => {
     if (!companies.length) return;
@@ -1978,7 +1991,7 @@ export default function ServiceContract() {
       let workingCompanies = companies;
       if (!workingCompanies.length) {
         appendAiLog("Fetching company list...", "info");
-        const fetched = await fetchCompanies();
+        const fetched = await fetchCustomers();
         if (Array.isArray(fetched) && fetched.length) {
           workingCompanies = fetched;
         } else {
@@ -2081,7 +2094,7 @@ export default function ServiceContract() {
     companies,
     contractDetails,
     contractSummary,
-    fetchCompanies,
+    fetchCustomers,
     fetchContractSummary,
     monthValue,
     period.year,
@@ -2164,7 +2177,7 @@ export default function ServiceContract() {
             <Button
               variant="outline-secondary"
               size="sm"
-              onClick={fetchCompanies}
+              onClick={() => { const p = new URLSearchParams(location.search); fetchCustomers(p.get('company') || p.get('id')); }}
               disabled={loadingCompanies}
             >
               <i className="bi bi-arrow-repeat me-1" /> รีเฟรช

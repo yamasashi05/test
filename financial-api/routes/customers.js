@@ -41,7 +41,7 @@ router.get('/', authenticateToken, async (req, res) => {
   }
 });
 
-// GET รายเดียวโดย id (วางไว้ก่อนกันชนกับ /:customer_code)
+// GET รายเดียวโดย id (วางไว้ก่อนกันชนกับ /:id)
 router.get('/id/:id', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
