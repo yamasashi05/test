@@ -18,6 +18,8 @@ export default function InvoicePaperPage() {
     const [showEmailModal, setShowEmailModal] = useState(false);
     const [emailData, setEmailData] = useState({
         to: '',
+        cc: '', 
+        bcc: '', 
         subject: '',
         message: '',
     });
@@ -41,6 +43,8 @@ export default function InvoicePaperPage() {
             // Initialize emailData with empty to field
             const initialEmailData = {
                 to: '',
+                cc: '', 
+                bcc: '', 
                 subject: `Invoice ${q.invoice_ref || q.quotation_no || ''}`.trim(),
                 message: '',
             };
@@ -135,6 +139,8 @@ export default function InvoicePaperPage() {
                         due_date: quotation.due_date,
                     },
                     company: company || {},
+                    cc: emailData.cc, 
+                    bcc: emailData.bcc, 
                 },
                 { headers: { Authorization: `Bearer ${token}` } }
             );
@@ -174,8 +180,10 @@ export default function InvoicePaperPage() {
 
   const formData = new FormData();
   formData.append('to', to);
+  formData.append('cc', emailData.cc);
+  formData.append('bcc', emailData.bcc); 
   formData.append('subject', subject);
-  formData.append('body', message); // 👈 send Gemini preview (or edited) body directly
+  formData.append('body', message); 
 
   // Generate PDF attachment from invoice
   if (printRef.current) {
@@ -376,6 +384,32 @@ const handleFileChange = (e) => {
                     className="form-control mb-2"
                     placeholder="Set an email"
                 />
+                </div>
+                <div>
+                <label>Cc:</label>
+                <input
+                    type="email"
+                    name="cc"
+                    value={emailData.cc}
+                    onChange={(e) =>
+                        setEmailData((prev) => ({ ...prev, cc: e.target.value }))
+                    }
+                    className="form-control mb-2"
+                    placeholder="Set CC email"
+                />
+                </div>
+                <div>
+                    <label>Bcc:</label>
+                    <input
+                        type="email"
+                        name="bcc"
+                        value={emailData.bcc}
+                        onChange={(e) =>
+                            setEmailData((prev) => ({ ...prev, bcc: e.target.value }))
+                        }
+                        className="form-control mb-2"
+                        placeholder="Set BCC email"
+                    />
                 </div>
                 <div>
                 <label>Subject:</label>
