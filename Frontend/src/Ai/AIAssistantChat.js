@@ -710,6 +710,16 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
             <h3 className="ai-assistant-header__title">Workspace AI</h3>
           </div>
 
+          <button
+            type="button"
+            className="ai-assistant-sidebar__icon-button"
+            onClick={handleStartNewConversation}
+            title="Start a new chat"
+          >
+            <FaPlus aria-hidden="true" />
+
+          </button>
+
         <div className="ai-assistant-header__actions">
           <div className="ai-assistant-history-toggle">
             <button
@@ -722,15 +732,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
               <FaHistory aria-hidden="true" />
             </button>
           </div>
-          <button
-            type="button"
-            className="ai-assistant-sidebar__icon-button"
-            onClick={handleStartNewConversation}
-            title="Start a new chat"
-          >
-            <FaPlus aria-hidden="true" />
-
-          </button>
+          
           {isOverlay && (
             <button
               type="button"

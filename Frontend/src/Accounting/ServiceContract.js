@@ -120,6 +120,77 @@ const sanitizeContractItems = (items = [], allowedCodesSet) => {
     });
 };
 
+const extractContractHeaderFromDetail = (companyId, detail = {}) => {
+  const raw = detail && typeof detail === 'object' ? detail : {};
+  const headerRaw = raw.header && typeof raw.header === 'object' ? raw.header : {};
+
+  const readValue = (source, keys) => {
+    for (const key of keys) {
+      if (source[key] !== undefined) {
+        return source[key];
+      }
+    }
+    return undefined;
+  };
+
+  const pickValue = (...keys) => {
+    const direct = readValue(raw, keys);
+    if (direct !== undefined) {
+      return direct;
+    }
+    return readValue(headerRaw, keys);
+  };
+
+  const headerData = {};
+  const assign = (key, value, { allowBlank = false } = {}) => {
+    if (value === undefined) {
+      return;
+    }
+    if (value === '' && !allowBlank) {
+      headerData[key] = null;
+      return;
+    }
+    headerData[key] = value;
+  };
+
+  assign('company_id', pickValue('company_id', 'companyId'), { allowBlank: true });
+  if (!Object.prototype.hasOwnProperty.call(headerData, 'company_id')) {
+    headerData.company_id = companyId;
+  }
+
+  assign('header_id', pickValue('header_id', 'headerId', 'id'));
+  assign('sme_company_id', pickValue('sme_company_id', 'smeCompanyId'));
+  assign('invoice_ref', pickValue('invoice_ref', 'invoiceRef'));
+  assign('invoice_id', pickValue('invoice_id', 'invoiceId'));
+  assign('invoice_date', pickValue('invoice_date', 'invoiceDate'));
+  assign('due_date', pickValue('due_date', 'dueDate'));
+  assign('year', pickValue('year'));
+  assign('month', pickValue('month'));
+  assign('invoice_by', pickValue('invoice_by', 'invoiceBy'));
+
+  const meaningfulKeys = [
+    'header_id',
+    'sme_company_id',
+    'invoice_ref',
+    'invoice_id',
+    'invoice_date',
+    'due_date',
+    'year',
+    'month',
+    'invoice_by'
+  ];
+
+  const hasMeaningful = meaningfulKeys.some(key =>
+    Object.prototype.hasOwnProperty.call(headerData, key)
+  );
+
+  if (!hasMeaningful) {
+    return null;
+  }
+
+  return headerData;
+};
+
 const getContractNumberFromItem = (item = {}) => (
   item?.contract_number ||
   item?.contract_no ||
@@ -496,14 +567,31 @@ export default function ServiceContract() {
       })
     );
     const map = {};
+    const headerUpdates = {};
     results.forEach(result => {
       if (result.status === 'fulfilled') {
         const [id, data] = result.value;
         map[id] = data;
+        const header = extractContractHeaderFromDetail(id, data);
+        if (header) {
+          headerUpdates[id] = header;
+        }
       }
     });
+
+    if (Object.keys(headerUpdates).length) {
+      setContractHeaders(prev => {
+        const next = { ...prev };
+        Object.entries(headerUpdates).forEach(([id, header]) => {
+          const existing = next[id] || {};
+          next[id] = { ...existing, ...header };
+        });
+        return next;
+      });
+    }
+
     return map;
-  }, [token]);
+  }, [setContractHeaders, token]);
 
   const fetchContractSummary = useCallback(async (year, month, companyList = []) => {
     if (!token) return;
@@ -1659,6 +1747,16 @@ export default function ServiceContract() {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = res.data || {};
+      const headerFromData = extractContractHeaderFromDetail(company.id, data);
+      if (headerFromData) {
+        setContractHeaders(prev => ({
+          ...prev,
+          [company.id]: {
+            ...(prev[company.id] || {}),
+            ...headerFromData
+          }
+        }));
+      }
       const rawItems = Array.isArray(data.items) ? data.items : [];
       const sanitizedItems = sanitizeItems(rawItems);
       setContractSelected(sanitizedItems.map(item => item.product_code));
@@ -2161,6 +2259,12 @@ export default function ServiceContract() {
     const value = Number(contractAmount[code] ?? 0);
     return sum + (Number.isNaN(value) ? 0 : value);
   }, 0);
+  const activeInvoiceYear = activeContractHeader?.year || period.year;
+  const activeInvoiceMonth = activeContractHeader?.month || period.month;
+  const invoiceDateDefault =
+    activeContractHeader?.invoice_date || lastDayOfMonth(activeInvoiceYear, activeInvoiceMonth);
+  const dueDateDefault =
+    activeContractHeader?.due_date || addDays(invoiceDateDefault, 0);
 
   return (
     <div className="d-flex">
@@ -2626,25 +2730,27 @@ export default function ServiceContract() {
             ) : (
               <>
             <Row className="g-3 mb-3">
-              <Col md={6}>
+
+             <Col md={6}>
                 <Form.Label className="fw-semibold">Invoice Date</Form.Label>
                 <Form.Control
+                  id="contract_iv_date"
                   type="date"
-                  value={batchInvoiceDate}
-                  onChange={(event) => setBatchInvoiceDate(event.target.value)}
-                  disabled={batchCreateSubmitting}
+                  defaultValue={invoiceDateDefault}
                 />
               </Col>
+
               <Col md={6}>
                 <Form.Label className="fw-semibold">Due Date</Form.Label>
                 <Form.Control
+                  id="contract_iv_due"
                   type="date"
-                  value={batchDueDate}
-                  onChange={(event) => setBatchDueDate(event.target.value)}
-                  disabled={batchCreateSubmitting}
+                  defaultValue={dueDateDefault}
                 />
               </Col>
             </Row>
+         
+          
             <div className="bg-light border rounded-4 p-3 p-md-4 mb-4">
               <div className="d-flex flex-wrap justify-content-between align-items-start gap-3">
                 <div>
