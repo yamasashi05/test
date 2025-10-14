@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from '../Components/Sidebar';
-import AIAssistantChat from '../Components/AIAssistantChat';
+import AIAssistantChat from './AIAssistantChat';
+import './AIAssistantChat.css';
 
 const AIAssistantPage = () => {
   const navigate = useNavigate();
@@ -18,6 +19,14 @@ const AIAssistantPage = () => {
     };
   }, []);
 
+  useEffect(() => {
+    document.body.classList.add('ai-assistant-no-scroll');
+
+    return () => {
+      document.body.classList.remove('ai-assistant-no-scroll');
+    };
+  }, []);
+
   const handleClose = useCallback(() => {
     if (window.history.length > 1) {
       navigate(-1);
@@ -27,7 +36,7 @@ const AIAssistantPage = () => {
   }, [navigate]);
 
   return (
-    <div className="d-flex">
+    <div className="ai-assistant-page-container">
       <Sidebar />
       <main
         className="ai-assistant-page flex-grow-1"

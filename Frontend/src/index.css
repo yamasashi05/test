@@ -1,13 +1,8 @@
 index.css
 
-/* body {
+body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-} */
+}
 
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
@@ -40,4 +35,14 @@ body.dark-mode .bg-light {
 
 body.dark-mode .text-primary {
   color: #ffc107 !important;
+}
+
+body.ai-assistant-no-scroll {
+  overflow: hidden;
+  height: 100dvh;
+}
+
+body.ai-assistant-no-scroll .container-fluid {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
 }
