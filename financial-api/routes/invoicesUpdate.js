@@ -823,6 +823,7 @@ async function createInvoiceFromMonthlyTax({
       team_id: resolvedTeamId,
       invoice_date: invoiceDate,
       due_date: dueDate || null,
+      customer_id: hdr.company_id,
       customer_name: displayName,
       customer_tax_id: hdr.customer_tax_id || '',
       customer_address: customerAddress,

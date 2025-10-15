@@ -3,6 +3,7 @@ const moment = require('moment-timezone');
 const db = require('../db');
 
 const invoicesRoute = require('./invoicesUpdate');
+const lineNotifier = require('../utils/lineNotifier');
 
 const { createInvoiceFromMonthlyTax } = invoicesRoute;
 
@@ -160,6 +161,57 @@ async function resolveAutomationContext() {
   };
 }
 
+async function notifyInvoiceToCustomer({ invoiceId, header, companyId, invoiceRef }) {
+  if (!invoiceId) {
+    return { attempted: false, ok: false, reason: 'no_invoice' };
+  }
+
+  const connection = await db.promise().getConnection();
+  try {
+    const [[invoice]] = await connection.query(
+      'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+      [invoiceId]
+    );
+    if (!invoice) {
+      return { attempted: false, ok: false, reason: 'invoice_not_found' };
+    }
+
+    const targetCustomerId = invoice.customer_id || header?.company_id || companyId || null;
+    let customerRow = null;
+    if (targetCustomerId) {
+      const [[customer]] = await connection.query(
+        'SELECT id, name, tax_id FROM customers WHERE id = ? LIMIT 1',
+        [targetCustomerId]
+      );
+      if (customer) {
+        customerRow = customer;
+      }
+    }
+
+    const [[companyRow]] = await connection.query(
+      'SELECT id, company_name, tax_id FROM sme_company WHERE id = ? LIMIT 1',
+      [invoice.company_id]
+    );
+    if (!companyRow) {
+      return { attempted: false, ok: false, reason: 'company_not_found' };
+    }
+
+    return await lineNotifier.sendInvoiceNotification({
+      connection,
+      invoice,
+      customer: customerRow,
+      company: { ...companyRow, id: invoice.company_id },
+      invoiceRef: invoiceRef || invoice.invoice_ref || null,
+    });
+  } catch (error) {
+    error.invoiceId = invoiceId;
+    error.invoiceRef = invoiceRef || null;
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 async function runServiceContractInvoiceJob({ io = null, now = null } = {}) {
   const context = await resolveAutomationContext();
   if (!context) return;
@@ -184,6 +236,14 @@ async function runServiceContractInvoiceJob({ io = null, now = null } = {}) {
   let success = 0;
   let skipped = 0;
   let errors = 0;
+  let notified = 0;
+  let notifySkipped = 0;
+  let notifyErrors = 0;
+
+  const lineNotifyEnabled = typeof lineNotifier.isEnabled === 'function' ? lineNotifier.isEnabled() : false;
+  if (!lineNotifyEnabled) {
+    console.log('[serviceContractInvoices] LINE notifications disabled or not configured.');
+  }
 
   for (const companyId of companyIds) {
     try {
@@ -222,6 +282,44 @@ async function runServiceContractInvoiceJob({ io = null, now = null } = {}) {
         success += 1;
         console.log(`[serviceContractInvoices] Company ${companyId}: created invoice ${result.invoice_ref || 'N/A'}.`);
       }
+
+      const invoiceIdForNotification = result?.id || header?.invoice_id || null;
+
+      if (lineNotifyEnabled && invoiceIdForNotification) {
+        try {
+          const notifyOutcome = await notifyInvoiceToCustomer({
+            invoiceId: invoiceIdForNotification,
+            header,
+            companyId,
+            invoiceRef: result.invoice_ref || null,
+          });
+
+          if (!notifyOutcome) {
+            notifySkipped += 1;
+            console.log(`[serviceContractInvoices] Company ${companyId}: notification skipped (no outcome).`);
+          } else if (!notifyOutcome.attempted && notifyOutcome.reason) {
+            notifySkipped += 1;
+            console.log(`[serviceContractInvoices] Company ${companyId}: notification skipped (${notifyOutcome.reason}).`);
+          } else if (notifyOutcome.attempted && notifyOutcome.ok) {
+            notified += 1;
+            console.log(`[serviceContractInvoices] Company ${companyId}: LINE notification sent (${result.invoice_ref || 'N/A'}).`);
+          } else if (notifyOutcome.attempted) {
+            notifyErrors += 1;
+            console.error(`[serviceContractInvoices] Company ${companyId}: LINE notification failed (${result.invoice_ref || 'N/A'}).`, notifyOutcome);
+          } else {
+            notifySkipped += 1;
+            console.log(`[serviceContractInvoices] Company ${companyId}: notification skipped.`);
+          }
+        } catch (notifyErr) {
+          notifyErrors += 1;
+          console.error(`[serviceContractInvoices] Company ${companyId}: LINE notification error (${result.invoice_ref || 'N/A'}).`, notifyErr);
+        }
+      } else if (lineNotifyEnabled && !invoiceIdForNotification) {
+        notifySkipped += 1;
+        console.log(`[serviceContractInvoices] Company ${companyId}: notification skipped (missing invoice id).`);
+      } else if (!lineNotifyEnabled) {
+        notifySkipped += 1;
+      }
     } catch (error) {
       if (error?.status === 400 && /ไม่มีรายการ/.test(error.message || '')) {
         skipped += 1;
@@ -233,7 +331,10 @@ async function runServiceContractInvoiceJob({ io = null, now = null } = {}) {
     }
   }
 
-  console.log(`[serviceContractInvoices] Completed run for ${ymLabel}: ${success} created, ${skipped} skipped, ${errors} errors.`);
+  console.log(
+    `[serviceContractInvoices] Completed run for ${ymLabel}: ${success} created, ${skipped} skipped, ${errors} errors. ` +
+    `LINE notify => ${notified} sent, ${notifySkipped} skipped, ${notifyErrors} errors.`
+  );
 }
 
 function startServiceContractInvoiceCron({ io = null } = {}) {
