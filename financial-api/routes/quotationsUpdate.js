@@ -1350,10 +1350,15 @@ router.post(
       // Email body and subject
       const emailBody = req.body.body || '';
       const subject = req.body.subject || `Quotation ${quotation.quotation_no || ''}`;
+      // Optional cc/bcc from frontend
+      const cc = req.body.cc ? String(req.body.cc).trim() : '';
+      const bcc = req.body.bcc ? String(req.body.bcc).trim() : '';
 
       // Send email
       await mailer.sendInvoiceEmail({
         to: targetEmail,
+        cc: cc || undefined,
+        bcc: bcc || undefined,
         subject: subject,
         body: emailBody,
         quotation,

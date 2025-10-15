@@ -1,11 +1,7 @@
-// services/geminiClient.js
 'use strict';
 
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 
-/**
- * Resolve API key from env.
- */
 function resolveApiKey() {
   const key = process.env.GEMINI_API_KEY2 || process.env.GEMINI_API_KEY;
   if (!key) {
@@ -66,68 +62,10 @@ function createModel(options = {}) {
 
   return genAI.getGenerativeModel({
     model: modelName,
-    ...(systemInstruction ? { systemInstruction: { text: String(systemInstruction) } } : {}),
     generationConfig,
   });
 }
 
-/**
- * Map OpenAI-style messages → Gemini contents & extract a systemInstruction.
- * - We JOIN all `system` messages into one systemInstruction string (returned separately).
- * - We map role 'assistant' → 'model', keep 'user' as 'user'.
- * - We pass through parts if present, else convert {content} to parts: [{text: content}]
- *
- * @param {Array<{role: string, content?: string, parts?: Array}>} messages
- * @returns {{ contents: Array, systemText: string | undefined }}
- */
-function mapMessages(messages = []) {
-  let systemText = '';
-  const contents = [];
-
-  for (const m of messages) {
-    if (!m || typeof m !== 'object') continue;
-
-    const role = (m.role || 'user').toLowerCase();
-
-    // Collect system messages into systemText
-    if (role === 'system') {
-      const t = m.content ?? (m.parts?.map(p => p?.text).filter(Boolean).join('\n') || '');
-      if (t && typeof t === 'string') {
-        systemText += (systemText ? '\n\n' : '') + t;
-      }
-      continue;
-    }
-
-    // Convert assistant → model
-    const mappedRole = role === 'assistant' ? 'model' : 'user';
-
-    // If caller passed parts, keep them (they can include { text } and { inlineData } etc.)
-    // Else build from content (string) into { text }
-    let parts = [];
-    if (Array.isArray(m.parts) && m.parts.length) {
-      parts = m.parts.map(p => {
-        // Allow text and inlineData as-is
-        if (p && typeof p === 'object') return p;
-        return { text: String(p ?? '') };
-      });
-    } else if (typeof m.content === 'string') {
-      parts = [{ text: m.content }];
-    } else {
-      // Skip empty message
-      continue;
-    }
-
-    contents.push({ role: mappedRole, parts });
-  }
-
-  return { contents, systemText: systemText || undefined };
-}
-
-/**
- * Generate JSON from a single prompt.
- * - Sets responseMimeType to 'application/json' by default.
- * - Parses and returns JSON (throws if invalid).
- */
 async function generateJson(prompt, options = {}) {
   if (!prompt || typeof prompt !== 'string') {
     throw new Error('Prompt must be a non-empty string');
@@ -163,33 +101,13 @@ async function generateJson(prompt, options = {}) {
   }
 }
 
-/**
- * Generate text from an array of messages (chat-style) or from a single string.
- * - If messages is an array: maps to { contents } and uses systemInstruction.
- * - If messages is a string: treats it as a single user prompt.
- */
 async function generateText(messages, options = {}) {
-  // Single-prompt mode (string)
-  if (typeof messages === 'string') {
-    const model = createModel({ ...options, responseMimeType: 'text/plain' });
-    const req = { contents: [{ role: 'user', parts: [{ text: messages }]}] };
-    const resp = await model.generateContent(req);
-    const text = (resp?.response?.text?.() || '').trim();
-    if (!text) throw new Error('Gemini returned an empty response');
-    return text;
-  }
-
-  // Chat mode (array)
   if (!Array.isArray(messages) || messages.length === 0) {
     throw new Error('Messages must be a non-empty array or a non-empty string');
   }
 
-  const { contents, systemText } = mapMessages(messages);
-  if (contents.length === 0) throw new Error('No valid message contents to send');
-
   const model = createModel({
     ...options,
-    system: options.system || systemText, // prefer caller system; else derive from messages
     responseMimeType: 'text/plain',
   });
 
@@ -205,8 +123,4 @@ module.exports = {
   resolveApiKey,
   createModel,
   generateJson,
-  generateText,
-  // Expose helpers (optional)
-  mapMessages,
-  buildGenerationConfig,
 };
