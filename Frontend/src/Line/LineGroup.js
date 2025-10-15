@@ -4,7 +4,7 @@ import React, { useMemo, useState, useEffect, useCallback } from "react";
 import SendPanel from "./LineSend";
 import InboxPanel from "./LineInbox";
 import LineFlex from "./LineFlex"; // <<< เพิ่มแท็บ Flex
-import FlexDailyReportPanel from "../Components/FlexDailyReportPanel";
+import FlexDailyReportPanel from "./FlexDailyReportPanel";
 import LineFlexReminderManager from "./LineFlexReminderManager";
 import api from '../api'; // axios instance กลาง
 
