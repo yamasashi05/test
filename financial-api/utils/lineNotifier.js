@@ -274,9 +274,106 @@ async function sendInvoiceNotification({ connection, invoice, customer, company 
   };
 }
 
+async function buildQuotationMessages({ quotation, company, customer }) {
+  const ref = quotation.quotation_no || `QT-${quotation.id}`;
+  const amountText = formatCurrency(quotation.total || 0);
+  const dateText = formatDate(quotation.quotation_date || quotation.created_at);
+  const customerName = customer?.name || quotation.customer_name || '';
+  const companyName = company?.company_name || '';
+
+  const summaryLines = [
+    `📄 ส่งใบเสนอราคา ${ref}`,
+    amountText ? `ยอดรวม ${amountText}` : null,
+    dateText ? `วันที่ออกเอกสาร ${dateText}` : null,
+    customerName ? `ลูกค้า: ${customerName}` : null
+  ].filter(Boolean);
+
+  const textMessage = {
+    type: 'text',
+    text: summaryLines.join('\n').slice(0, 1000)
+  };
+
+  const altText = [`Quotation ${ref}`, amountText, dateText].filter(Boolean).join(' • ');
+
+  const detailRows = [
+    { label: 'อ้างอิง', value: ref },
+    amountText ? { label: 'ยอดรวม', value: amountText } : null,
+    dateText ? { label: 'วันที่ออกเอกสาร', value: dateText } : null,
+    customerName ? { label: 'ลูกค้า', value: customerName } : null
+  ].filter(Boolean);
+
+  const flexBubble = {
+    type: 'bubble',
+    body: {
+      type: 'box',
+      layout: 'vertical',
+      spacing: 'md',
+      contents: [
+        { type: 'text', text: companyName || 'แจ้งเตือนใบเสนอราคา', weight: 'bold', size: 'md', color: '#1E3A8A' },
+        { type: 'text', text: ref, weight: 'bold', size: 'lg', color: '#111827' },
+        { type: 'separator' },
+        ...detailRows.map(row => ({
+          type: 'box',
+          layout: 'baseline',
+          spacing: 'sm',
+          contents: [
+            { type: 'text', text: row.label, size: 'sm', color: '#6B7280', flex: 4 },
+            { type: 'text', text: row.value, size: 'sm', color: '#111827', flex: 6 }
+          ]
+        }))
+      ]
+    },
+    footer: {
+      type: 'box',
+      layout: 'vertical',
+      contents: [
+        {
+          type: 'text',
+          text: 'โปรดตรวจสอบอีเมลของคุณสำหรับเอกสารแนบ',
+          size: 'xs',
+          color: '#6B7280',
+          wrap: true
+        }
+      ]
+    },
+    styles: { footer: { separator: true } }
+  };
+
+  return [textMessage, { type: 'flex', altText, contents: flexBubble }];
+}
+
+async function sendQuotationNotification({ connection, quotation, customer, company }) {
+  if (!isEnabled()) {
+    return { attempted: false, ok: false, reason: 'disabled' };
+  }
+
+  const { peers, logs } = await lookupPeers(connection, { customer, company });
+  if (!peers.length) {
+    return { attempted: false, ok: false, reason: 'no_targets', lookup: logs };
+  }
+
+  const messages = await buildQuotationMessages({ quotation, customer, company });
+  const results = [];
+  let overallOk = true;
+  for (const peer of peers) {
+    try {
+      const result = await pushMessages(peer.peerId, messages);
+      if (!result.ok) overallOk = false;
+      results.push({ peerId: peer.peerId, label: peer.label, ok: result.ok, status: result.status });
+    } catch (err) {
+      overallOk = false;
+      results.push({ peerId: peer.peerId, ok: false, error: err.message });
+    }
+  }
+
+  return { attempted: true, ok: overallOk, lookup: logs, results };
+}
+
 module.exports = {
   isEnabled,
   buildInvoiceMessages,
   sendInvoiceNotification,
+  buildQuotationMessages,
+  sendQuotationNotification,
   lookupPeers
 };

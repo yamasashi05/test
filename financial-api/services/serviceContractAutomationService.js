@@ -208,7 +208,7 @@ async function buildAutomationPlan({
   const prompt = `You are an AI operations assistant that prepares monthly service contract tasks for an accounting team.
 Generate a structured action plan that helps a human operator complete the workflow for the given period.
 Focus on:
-1) Selecting the right companies.
+1) Selecting the right customers.
 2) Recommending which contract products (COA codes) to apply.
 3) Providing amount or allocation hints when possible.
 4) Guiding the operator to create invoices, generate receipts, and produce printable outputs.
@@ -221,7 +221,7 @@ Return ONLY JSON with the following structure:
   "actionPlan": [
     {
       "id": string,
-      "companyId": string,
+      "customerId": string,
       "title": string,
       "subtitle": string,
       "reason": string,
@@ -243,8 +243,8 @@ Return ONLY JSON with the following structure:
 
 Context for period ${month || '?'} / ${year || '?'} (requested by ${userDescriptor}):
 Selected products requested by user: ${focusProducts}.
-Companies:
-${companySummary}
+Customers:
+${customerSummary}
 
 Contract summary snapshot:
 ${contractSummary}

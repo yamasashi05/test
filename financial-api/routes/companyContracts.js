@@ -25,7 +25,7 @@ function normalizeUrl(s) {
 /* ===========================
  * GET: รายการที่ผูกไว้ (รวม source_url)
  * =========================== */
-router.get('/company-contracts/:companyId', authenticateToken, async (req, res) => {
+async function handleGetCompanyContracts(req, res) {
   const companyId = Number(req.params.companyId || 0);
   if (!companyId) return res.status(400).json({ error: 'invalid companyId' });
 
@@ -50,7 +50,7 @@ router.get('/company-contracts/:companyId', authenticateToken, async (req, res) 
       [companyId]
     );
 
-    res.json({
+    return res.json({
       company_id: companyId,
       source_url: head?.source_url || null,
       items: rows.map(r => ({
@@ -62,15 +62,20 @@ router.get('/company-contracts/:companyId', authenticateToken, async (req, res) 
     });
   } catch (err) {
     console.error('GET company-contracts error:', err);
-    res.status(500).json({ error: 'Database error' });
+    return res.status(500).json({ error: 'Database error' });
   }
-});
+}
+
+// Primary path
+router.get('/company-contracts/:companyId', authenticateToken, handleGetCompanyContracts);
+// Backward-compatible alias
+router.get('/customer-contracts/:companyId', authenticateToken, handleGetCompanyContracts);
 
 /* ===============================================
  * PUT: แทนที่ทั้งชุด + อัปเดต source_url ระดับหัว
  * Validate: รับเฉพาะ G1/G2
  * =============================================== */
-router.put('/company-contracts/:companyId', authenticateToken, async (req, res) => {
+async function handlePutCompanyContracts(req, res) {
   const companyId = Number(req.params.companyId || 0);
   const userId = req.user?.id || null;
 
@@ -78,6 +83,19 @@ router.put('/company-contracts/:companyId', authenticateToken, async (req, res) 
   const items = Array.isArray(req.body.items) ? req.body.items : [];
   const sourceUrlRaw = req.body.source_url;
   const sourceUrl = normalizeUrl(sourceUrlRaw); // normalize ให้ปลอดภัย (null ถ้าไม่ใช่ลิงก์)
+
+  // Optional: ensure monthly header for a specific period (year+month OR month=YYYY-MM)
+  // If provided, this endpoint will also upsert a monthly_tax_headers row for that period.
+  let ensureYear = null;
+  let ensureMonth = null;
+  if (req.body && typeof req.body.month === 'string' && /^\d{4}-\d{2}$/.test(req.body.month)) {
+    const [yStr, mStr] = String(req.body.month).split('-');
+    ensureYear = parseInt(yStr, 10);
+    ensureMonth = parseInt(mStr, 10);
+  } else if (req.body && Number.isFinite(parseInt(req.body.year, 10)) && Number.isFinite(parseInt(req.body.month, 10))) {
+    ensureYear = parseInt(req.body.year, 10);
+    ensureMonth = parseInt(req.body.month, 10);
+  }
 
   if (!companyId) return res.status(400).json({ error: 'invalid companyId' });
 
@@ -148,13 +166,105 @@ router.put('/company-contracts/:companyId', authenticateToken, async (req, res) 
     }
 
     await conn.commit();
-    res.json({ success: true, source_url: sourceUrl, items: filtered });
+
+    // Optionally ensure monthly header for (ensureYear, ensureMonth)
+    let ensuredHeaderId = null;
+    try {
+      if (Number.isFinite(ensureYear) && Number.isFinite(ensureMonth) && ensureMonth >= 1 && ensureMonth <= 12) {
+        // Check if header exists
+        const [[found]] = await db.promise().query(
+          `SELECT id, sme_company_id, invoice_by FROM monthly_tax_headers WHERE company_id = ? AND year = ? AND month = ? LIMIT 1`,
+          [companyId, ensureYear, ensureMonth]
+        );
+        if (!found) {
+          // Try to seed from previous header
+          const [[prev]] = await db.promise().query(
+            `SELECT sme_company_id, invoice_by FROM monthly_tax_headers
+             WHERE company_id = ? AND (year < ? OR (year = ? AND month < ?))
+             ORDER BY year DESC, month DESC LIMIT 1`,
+            [companyId, ensureYear, ensureYear, ensureMonth]
+          );
+          const smeToUse = (prev && prev.sme_company_id != null) ? prev.sme_company_id : null;
+          const invoiceByToUse = (prev && prev.invoice_by) ? prev.invoice_by : '';
+          const [ins] = await db.promise().query(
+            `INSERT INTO monthly_tax_headers (company_id, year, month, invoice_by, sme_company_id, created_by, updated_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [companyId, ensureYear, ensureMonth, invoiceByToUse, smeToUse, userId, userId]
+          );
+          ensuredHeaderId = ins.insertId;
+        } else {
+          ensuredHeaderId = found.id;
+        }
+      }
+    } catch (ensureErr) {
+      console.error('PUT company-contracts ensure header error:', ensureErr);
+      // do not fail the main response if header ensure fails
+    }
+
+    return res.json({ success: true, source_url: sourceUrl, items: filtered, header_id: ensuredHeaderId });
   } catch (err) {
     await conn.rollback();
     console.error('PUT company-contracts error:', err);
-    res.status(500).json({ error: 'Database error' });
+    return res.status(500).json({ error: 'Database error' });
   } finally {
     conn.release();
+  }
+}
+
+// Primary path
+router.put('/company-contracts/:companyId', authenticateToken, handlePutCompanyContracts);
+// Backward-compatible alias
+router.put('/customer-contracts/:companyId', authenticateToken, handlePutCompanyContracts);
+
+/* ===============================================
+ * GET: Summary of companies having contracts
+ * Returns: [{ customer_id, count }]
+ * Accepts optional year/month but currently not filtering by period
+ * =============================================== */
+router.get('/company-contracts/summary', authenticateToken, async (req, res) => {
+  try {
+    const [rows] = await db.promise().query(
+      `
+      SELECT company_id AS customer_id, COUNT(*) AS count
+      FROM company_contract_items
+      WHERE is_active = 1
+      GROUP BY company_id
+      `
+    );
+    const out = (Array.isArray(rows) ? rows : []).map(r => ({
+      company_id: r.customer_id,
+      customer_id: r.customer_id,
+      count: Number(r.count || 0),
+      has_contract: Number(r.count || 0) > 0
+    }));
+    return res.json(out);
+  } catch (err) {
+    console.error('GET company-contracts/summary error:', err);
+    return res.status(500).json({ error: 'Database error' });
+  }
+});
+
+// Backward-compatible alias for summary
+router.get('/customer-contracts/summary', authenticateToken, async (req, res) => {
+  try {
+    const [rows] = await db.promise().query(
+      `
+      SELECT company_id AS customer_id, COUNT(*) AS count
+      FROM company_contract_items
+      WHERE is_active = 1
+      GROUP BY company_id
+      `
+    );
+    const out = (Array.isArray(rows) ? rows : []).map(r => ({
+      company_id: r.customer_id,
+      customer_id: r.customer_id,
+      count: Number(r.count || 0),
+      has_contract: Number(r.count || 0) > 0
+    }));
+    return res.json(out);
+  } catch (err) {
+    console.error('GET customer-contracts/summary error:', err);
+    return res.status(500).json({ error: 'Database error' });
   }
 });
 
