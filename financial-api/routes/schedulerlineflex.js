@@ -552,6 +552,67 @@ router.post('/lineflex-service-contract-invoice/run-once', async (req, res) => {
   }
 });
 
+router.post('/lineflex-service-contract-invoice/preview', async (req, res) => {
+  try {
+    const targets = normalizeTargets(req.body?.targets || req.body?.params?.targets);
+    if (!targets.length) {
+      return res.status(400).json({ ok: false, error: 'targets required (companyId + peerId)' });
+    }
+
+    const baseDate = req.body?.date || ymdInTZ();
+    const monthOffsetRaw = req.body?.monthOffset ?? req.body?.month_offset ?? -1;
+    const monthOffsetVal = Number(monthOffsetRaw);
+    const targetYearMonth = shiftYearMonth(baseDate, Number.isFinite(monthOffsetVal) ? monthOffsetVal : -1);
+    if (!targetYearMonth) {
+      return res.status(400).json({ ok: false, error: 'invalid month for schedule' });
+    }
+
+    const companyIds = [...new Set(targets.map(t => t.companyId).filter((id) => Number.isFinite(Number(id))))];
+    if (!companyIds.length) {
+      return res.status(400).json({ ok: false, error: 'targets missing companyId' });
+    }
+
+    const invoiceStatus = req.body?.invoiceStatus ?? req.body?.invoice_status ?? 'issued';
+    const invoices = await fetchInvoicesForMonth(targetYearMonth, companyIds, { invoiceStatus });
+    const map = groupInvoicesByCompany(invoices);
+
+    const template = req.body?.messageTemplate ?? req.body?.message_template;
+    const periodLabel = req.body?.periodLabel ?? req.body?.period_label ?? targetYearMonth;
+
+    const summary = {
+      totalInvoices: invoices.length,
+      companiesWithInvoices: 0,
+      totalAmount: 0,
+    };
+
+    const targetsPreview = targets.map((target) => {
+      const list = map.get(Number(target.companyId)) || [];
+      const messages = list.map(inv => formatInvoiceMessage(inv, template, { period: periodLabel }));
+      const totalAmount = list.reduce((sum, inv) => sum + (Number(inv.total) || 0), 0);
+      if (list.length) {
+        summary.companiesWithInvoices += 1;
+        summary.totalAmount += totalAmount;
+      }
+      return {
+        target,
+        invoices: list,
+        messages,
+        totalAmount,
+      };
+    });
+
+    res.json({
+      ok: true,
+      month: targetYearMonth,
+      invoiceStatus,
+      summary,
+      targets: targetsPreview,
+    });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message || String(e) });
+  }
+});
+
 /* =============== Diagnostic (auth check) ================= */
 // GET /api/scheduler/diag/ts?date=YYYY-MM-DD
 router.get('/diag/ts', async (req, res) => {
