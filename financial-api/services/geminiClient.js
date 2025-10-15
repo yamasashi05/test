@@ -18,20 +18,10 @@ function createModel(options = {}) {
   const modelName = options.model
     || process.env.GEMINI_AUTOMATION_MODEL
     || process.env.GEMINI_MODEL
-    || 'gemini-1.5-flash';
+    || 'gemini-2.0-flash';
 
-<<<<<<< HEAD
-  const responseMimeType = typeof options.responseMimeType === 'string'
-    ? options.responseMimeType
-    : options.generationConfig?.responseMimeType
-      || 'application/json';
-
-  const generationConfig = {
-    responseMimeType,
-=======
   const generationConfig = {
     responseMimeType: 'application/json',
->>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
     temperature: typeof options.temperature === 'number' ? options.temperature : 0.3,
     topP: typeof options.topP === 'number' ? options.topP : 0.9,
     topK: typeof options.topK === 'number' ? options.topK : 32,
@@ -74,47 +64,8 @@ async function generateJson(prompt, options = {}) {
   }
 }
 
-<<<<<<< HEAD
-async function generateText(messages, options = {}) {
-  if (!Array.isArray(messages) || messages.length === 0) {
-    throw new Error('Messages must be a non-empty array');
-  }
-
-  const model = createModel({
-    ...options,
-    responseMimeType: 'text/plain',
-  });
-
-  const formatted = messages.map((msg) => {
-    if (!msg || typeof msg !== 'object') {
-      throw new Error('Each message must be an object');
-    }
-
-    const role = msg.role || 'user';
-    const parts = Array.isArray(msg.parts)
-      ? msg.parts
-      : [{ text: String(msg.content ?? '') }];
-
-    return { role, parts };
-  });
-
-  const response = await model.generateContent(formatted);
-  const rawText = (response?.response?.text() || '').trim();
-  if (!rawText) {
-    throw new Error('Gemini returned an empty response');
-  }
-
-  return rawText;
-}
-
-=======
->>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
 module.exports = {
   resolveApiKey,
   createModel,
   generateJson,
-<<<<<<< HEAD
-  generateText,
-=======
->>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
 };
