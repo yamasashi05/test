@@ -7,6 +7,7 @@ const db = require('../db');
 const authenticateToken = require('../middleware/authenticateToken');
 const { generateReceiptNo } = require('../utils/sequenceGenerator');
 const { ensureReceiptsForInvoice } = require('../services/receiptsService');
+const mailer = require('../utils/mailer');
 
 // 🔸 Multer สำหรับแนบไฟล์
 const storage = multer.diskStorage({
@@ -21,6 +22,15 @@ const storage = multer.diskStorage({
     }
 });
 const upload = multer({ storage });
+
+// In-memory uploader for email attachments (separate from disk uploads)
+const emailStorage = multer.memoryStorage();
+function emailFileFilter(_req, _file, cb) { cb(null, true); }
+const emailUpload = multer({
+  storage: emailStorage,
+  fileFilter: emailFileFilter,
+  limits: { fileSize: 10 * 1024 * 1024, files: 12 }
+});
 
 const toThaiDateOnly = (dateStr) => {
     if (!dateStr) return null;
@@ -257,7 +267,186 @@ router.get('/by-invoice/:id', async (req, res) => {
   res.json({ receipt: rows[0] });
 });
 
+// POST /api/receipts/:id/email-preview
+router.post('/:id/email-preview', authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const connection = await db.promise().getConnection();
 
+  try {
+    // Load receipt
+    const [[receipt]] = await connection.query(
+      'SELECT * FROM receipts WHERE id = ?',
+      [id]
+    );
+    if (!receipt) {
+      return res.status(404).json({ error: 'Receipt not found' });
+    }
 
+    // Load invoice (quotation row with is_invoice = 1)
+    const [[invoice]] = await connection.query(
+      'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+      [receipt.invoice_id]
+    );
+    if (!invoice) {
+      return res.status(404).json({ error: 'Invoice not found for this receipt' });
+    }
+
+    // Load customer + primary email
+    const [[customerRow]] = await connection.query(
+      `SELECT c.id, c.name, ce.email
+       FROM customers c
+       LEFT JOIN customer_emails ce ON ce.customer_id = c.id AND ce.is_primary = 1
+       WHERE c.id = ?`,
+      [invoice.customer_id]
+    );
+    if (!customerRow) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    // Load company
+    const [[companyRow]] = await connection.query(
+      'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
+       FROM sme_company WHERE id = ?',
+      [invoice.company_id]
+    );
+    if (!companyRow) {
+      return res.status(404).json({ error: 'Company not found' });
+    }
+
+    const gen = await mailer.generateWithGemini({
+      docType: 'receipt',
+      companyName: companyRow.company_name,
+      customerName: customerRow.name,
+      receiptRef: receipt.receipt_ref,
+      receiptDate: receipt.receipt_date,
+      paidAmount: receipt.amount,
+      paymentMethod: receipt.payment_method,
+      invoiceRef: invoice.invoice_ref,
+      company: companyRow,
+    });
+
+    if (!gen) {
+      return res.status(500).json({ error: 'Failed to generate email preview' });
+    }
+
+    res.json({ subject: gen.subject, body: gen.body });
+  } catch (err) {
+    console.error('❌ Email preview error (RECEIPT):', err.message);
+    res.status(500).json({ error: 'Failed to generate preview', details: err.message });
+  } finally {
+    connection.release();
+  }
+});
+
+// POST /api/receipts/:id/send-email
+router.post(
+  '/:id/send-email',
+  authenticateToken,
+  upload.fields([
+    { name: 'receipt_pdf', maxCount: 1 },
+    { name: 'attachments', maxCount: 10 },
+  ]),
+  async (req, res) => {
+    const { id } = req.params;
+    const connection = await db.promise().getConnection();
+
+    try {
+      // Load receipt
+      const [[receipt]] = await connection.query(
+        'SELECT * FROM receipts WHERE id = ?',
+        [id]
+      );
+      if (!receipt) {
+        return res.status(404).json({ error: 'Receipt not found' });
+      }
+
+      // Load invoice row
+      const [[invoice]] = await connection.query(
+        'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+        [receipt.invoice_id]
+      );
+      if (!invoice) {
+        return res.status(404).json({ error: 'Invoice not found for this receipt' });
+      }
+
+      // Load customer (with primary email if any)
+      const [[customerRow]] = await connection.query(
+        `SELECT c.id, c.name, ce.email
+        FROM customers c
+        LEFT JOIN customer_emails ce ON ce.customer_id = c.id AND ce.is_primary = 1
+        WHERE c.id = ?`,
+        [invoice.customer_id]
+      );
+      if (!customerRow) {
+        return res.status(404).json({ error: 'Customer not found' });
+      }   
+
+      const bodyTo = req.body.to ? String(req.body.to).trim() : '';
+      const customerEmail = customerRow.email ? String(customerRow.email).trim() : '';
+
+      // Company
+      const [[companyRow]] = await connection.query(
+        'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
+         FROM sme_company WHERE id = ?',
+        [invoice.company_id]
+      );
+      if (!companyRow) {
+        return res.status(404).json({ error: 'Company not found' });
+      }
+
+      // Items (from invoice)
+      const [itemsRows] = await connection.query(
+        'SELECT * FROM quotation_items WHERE quotation_id = ?',
+        [invoice.id]
+      );
+
+      const targetEmail = bodyTo || customerEmail;
+      if (!targetEmail) {
+        return res.status(400).json({ error: 'No recipient email', code: 'NO_EMAIL', hint: 'Provide "to" in request body.' });
+      }
+
+      // Prepare attachments
+      const attachments = [];
+      const mainPdf = (req.files['receipt_pdf'] && req.files['receipt_pdf'][0]) || null;
+      if (mainPdf) {
+        attachments.push({
+          filename: `${receipt.receipt_ref || 'receipt'}.pdf`,
+          content: mainPdf.buffer,
+          contentType: 'application/pdf',
+        });
+      }
+      if (req.files['attachments']) {
+        req.files['attachments'].forEach((file) => {
+          attachments.push({
+            filename: file.originalname || `attachment_${attachments.length + 1}`,
+            content: file.buffer,
+            contentType: file.mimetype || 'application/octet-stream',
+          });
+        });
+      }
+
+      const emailBody = req.body.body || '';
+      const subject = req.body.subject || `Receipt ${receipt.receipt_ref}`;
+
+      await mailer.sendReceiptEmail({
+        to: targetEmail,
+        subject: subject,
+        body: emailBody,
+        quotation: invoice,
+        company: companyRow,
+        items: itemsRows,
+        copyType: 'ต้นฉบับ',
+        attachments,
+      });
+
+      res.json({ success: true, message: 'Receipt email sent' });
+    } catch (err) {
+      console.error('❌ Send receipt email error:', err.message);
+      res.status(500).json({ error: 'Failed to send receipt email', details: err.message });
+    } finally {
+      connection.release();
+    }
+  }
+);
 
 module.exports = router;

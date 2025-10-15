@@ -23,13 +23,13 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                 const pageNumberStyle = {
                     position: "absolute",
                     right: 24,
-                    bottom: 5,
+                    bottom: 24,
                     fontSize: 12,
                     opacity: 0.85,
-                    zIndex: 9999,
+                  
                     pointerEvents: "none",
                 };
-                const fillerRowTarget = Math.max(chunkSize, 10);
+                const fillerRowTarget = Math.max(chunkSize, 8);
                 const emptyRowCount = Math.max(0, fillerRowTarget - pageItems.length);
                 return (
                 <div key={pageIndex} className="idoc-a4-paper" style={{ position: "relative" }}>
@@ -201,6 +201,11 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                     <div className="idoc-summary-row idoc-net"><span>ยอดชำระ</span><span>{fmt(quotation.total)} บาท</span></div>
                                 </div>
                             </div>
+                            {console.log("Invoice QR debug:", {
+                                bank: company.bank,
+                                qr_code: company.qr_code,
+                                total: quotation.total
+                                })}
 
                             {(quotation.notes || company.bank) && (
                                 <div className="idoc-row-remark idoc-remark">

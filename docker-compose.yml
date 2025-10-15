@@ -23,6 +23,11 @@ services:
       TZ: Asia/Bangkok                 # ✅ เวลาในหน้า phpMyAdmin จะตรง
       PMA_HOST: mysql
       MYSQL_ROOT_PASSWORD: 2314
+      UPLOAD_LIMIT: 64M         # <— add this line
+      MEMORY_LIMIT: 512M        # optional, prevents memory issues
+      MAX_EXECUTION_TIME: 300   # optional
+    depends_on:
+      - mysql
 
   backend:
     build: ./financial-api

@@ -97,13 +97,17 @@ function buildEmvPayload(baseEmv, {
   decimals = 2,
   removeIfNull = false,
 } = {}) {
+  console.log("baseEmv", baseEmv);
   let emv = ensureEndsWith6304(baseEmv);
+  console.log("after ensureEndsWith6304", emv);
 
   if (amount === null || amount === undefined) {
     if (removeIfNull) emv = removeTag54(emv);
+    console.log("after removeTag54", emv);
   } else {
     const amt = formatAmount(amount, decimals);
     emv = upsertTag54(emv, amt);
+    console.log("after upsertTag54", emv);
   }
 
   const crc = crc16ccitt(emv);

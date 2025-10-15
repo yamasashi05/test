@@ -1,6 +1,6 @@
 // React & Router
 import React from 'react';
-import { useNavigate, BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { useNavigate, useLocation, BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 
 // CSS & Bootstrap
 import 'bootstrap/dist/css/bootstrap.min.css';
@@ -8,21 +8,22 @@ import './App.css';
 import './index.css'; // หรือ App.css ที่มี dark-mode styles
 
 // Components - General
-import Dashboard from './Components/Dashboard';
+import Dashboard from './Accounting/Dashboard';
 import Login from './Components/AuthForm';
 import Logout from './Components/Logout';
-import OCRDropzone from './Components/OCRDropzone';
-import OCRResults from './Components/OcrResultsPage';
-import OcrResultTaxCert from './Components/OcrResultTaxCert';
-import OcrResultDocs from './Components/OcrResultDocs';
+import OCRDropzone from './OCR/OCRDropzone';
+import OCRResults from './OCR/OcrResultsPage';
+import OcrResultTaxCert from './OCR/OcrResultTaxCert';
+import OcrResultDocs from './OCR/OcrResultDocs';
 import Employee from './Components/Employee';
 import ComparePage from './Components/ComparePage';
 import AdminUserPage from './Components/AdminUserPage';
-import OcrCreditTransactionsPage from './Components/OcrCreditTransactionsPage';
+import OcrCreditTransactionsPage from './OCR/OcrCreditTransactionsPage';
 import AdminChat from './Components/AdminChat';
-import OCRUploader from './Components/OCRUploader';
-import HistoryBank from './Components/HistoryBank';
-import DashboardForMonth from './Components/DashboardForMonth';
+import OCRUploader from './OCR/OCRUploader';
+import HistoryBank from './OCR/HistoryBank';
+import DashboardForMonth from './Accounting/DashboardForMonth';
+import ServiceContract from './Accounting/ServiceContract';
 import UploadPreviewExcel from './Components/UploadPreviewExcel';
 import VerifyEmailPage from './Components/VerifyEmailPage'; // หรือที่คุณเก็บไว้
 import ResetPasswordPage from './Components/ResetPasswordPage';
@@ -45,7 +46,10 @@ import NavDashboard from './Dev/TabNavigation '; // Assuming you have a NavbarWi
 import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDashboard component
 
 //Registration
-import Registration from './registration/Registration'
+import Registration from './Accounting/Registration'
+
+// Experience
+import AIAgent from './Ai/AIAgent';
 
 // Sales Pages
 import QuotationPage from './pages/sales/QuotationPage';
@@ -58,6 +62,22 @@ import ReceiptPaperPage from './pages/sales/ReceiptPaperPage';
 import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
 import CustomersPage from './pages/sales/CustomersPage';
 import LineGroup from './pages/sales/LineGroup'; // Assuming you have a LineGroup component
+import AIAssistantPage from './Ai/AIAssistantPage';
+
+const HIDE_AI_AGENT_PATHS = [
+  '/login',
+  '/logout',
+  '/settings',
+  '/user-profile',
+  '/team-management',
+  '/CRUDSMECompany',
+  '/ChartOfAccounts',
+  '/ChartOfAccountSub',
+  '/CustomerCRUD',
+  '/logsviewer',
+  '/manage-users',
+  '/ai-assistant',
+];
 
 
 // import Sidebar from './Components/Sidebar';
@@ -70,6 +90,14 @@ function App() {
   const token = localStorage.getItem('token');
   const role = localStorage.getItem('role');
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const shouldShowAIAgent = React.useMemo(() => {
+    const currentPath = location.pathname || '';
+    return !HIDE_AI_AGENT_PATHS.some((path) =>
+      currentPath === path || currentPath.startsWith(`${path}/`)
+    );
+  }, [location.pathname]);
 
 
 
@@ -90,11 +118,13 @@ function App() {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/" element={<Navigate to="/my-timesheet" />} />
         <Route path="/logout" element={<Logout />} />
+        <Route path="/ai-assistant" element={token ? <AIAssistantPage /> : <Navigate to="/login" />} />
         <Route path="*" element={<NotFound />} />
 
         {/* Dashboard & SME */}
         <Route path="/dashboard/:year" element={token ? (role === 'admin' ? <Dashboard /> : <Employee />) : <Navigate to="/login" />} />
         <Route path="/dashboardformonth" element={token ? <DashboardForMonth /> : <Navigate to="/login" />} />
+        <Route path="/service-contract" element={token ? <ServiceContract /> : <Navigate to="/login" />} />
         <Route path="/team-management" element={token ? <Dashboardsme /> : <Navigate to="/login" />} />
         <Route path="/ChartOfAccounts" element={token ? <ChartOfAccounts /> : <Navigate to="/login" />} />
         <Route path="/ChartOfAccountSub" element={token ? <ChartOfAccountSub /> : <Navigate to="/login" />} />
@@ -146,6 +176,7 @@ function App() {
         <Route path="/:id/sales/customers" element={token ? <CustomerPage /> : <Navigate to="/login" />} />
         */}
       </Routes>
+      {shouldShowAIAgent && <AIAgent />}
     </div>
   );
   // return (

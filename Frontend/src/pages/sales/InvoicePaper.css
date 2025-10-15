@@ -102,7 +102,7 @@
   align-items: center;
   gap: 13px;
   min-width: 0;
-  margin-top: 0;
+  margin-top: 10px;
 }
 
 .idoc-col-logo-company {
@@ -492,7 +492,7 @@ b { font-size: 12px; }
 /* --- REMARK --- */
 .idoc-row-remark {
   width: 100%;
-  margin: -50px 0 -40px 0;
+  margin: -30px 0 -40px 0;
 }
 
 /* --- SIGNATURE --- */
@@ -636,15 +636,10 @@ b { font-size: 12px; }
     page-break-inside: avoid !important;
   }
 
-  .idoc-row-company,
-  .idoc-row-logo-company,
-  .idoc-header {
-    margin-top: 0 !important;
-  }
 
 
   /* Trim tall gaps in print to prevent overflow */
-  .idoc-header { margin-bottom: 8px !important; }
+  .idoc-header { margin-bottom: 10px !important; }
   .idoc-row-company { margin-bottom: 8px !important; }
   .idoc-summary { margin-top: 8px !important; }
   .idoc-payment { margin: 10px 0 6px 0 !important; }   /* override any large inline margins */
