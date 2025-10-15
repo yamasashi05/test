@@ -102,10 +102,10 @@ router.post('/upload', upload.array('files'), async (req, res) => {
       let response;
       const form = new FormData();
       form.append('file', fs.createReadStream(file.path));
-
+        
       try {
         if (documentType === 'invoice') {
-          console.time(`[OCR][${file.originalname}]`);
+          console.time(`[OCR][${file.originalname}][${Date.now()}]`);
           console.log(`\n[OCR] ===== Start invoice OCR =====`);
           console.log(`[OCR] file        : ${file.originalname}`);
           console.log(`[OCR] mimetype    : ${file.mimetype}`);
@@ -120,6 +120,7 @@ router.post('/upload', upload.array('files'), async (req, res) => {
             timeout: 60000,
             maxBodyLength: Infinity
           });
+          
 
           // ── วิเคราะห์ response ──
           const processed = getProcessed(response?.data);
