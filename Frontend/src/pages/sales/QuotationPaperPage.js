@@ -20,6 +20,8 @@ export default function QuotationPaperPage() {
     const [showEmailModal, setShowEmailModal] = useState(false);
     const [emailData, setEmailData] = useState({
         to: '',
+        cc: '',
+        bcc: '',
         subject: '',
         message: '',
     });
@@ -42,6 +44,8 @@ export default function QuotationPaperPage() {
                 // Initialize emailData and fetch customer email
                 const initialEmailData = {
                     to: '',
+                    cc: '',
+                    bcc: '',
                     subject: `Quotation ${q.quotation_no || ''}`.trim(),
                     message: '',
                 };
@@ -157,6 +161,8 @@ export default function QuotationPaperPage() {
         setSending(true);
         const formData = new FormData();
         formData.append('to', to);
+        formData.append('cc', emailData.cc);
+        formData.append('bcc', emailData.bcc);
         formData.append('subject', subject);
         formData.append('body', message);
 
@@ -288,24 +294,50 @@ export default function QuotationPaperPage() {
                                 <Spinner animation="border" size="sm" /> กำลังส่งอีเมล...
                             </Alert>
                         )}
-                        <div>
-                            <label>ถึง:</label>
-                            <input
-                                type="email"
-                                name="to"
-                                value={emailData.to}
-                                onChange={(e) =>
-                                    setEmailData((prev) => ({ ...prev, to: e.target.value }))
-                                }
-                                className="form-control mb-2"
-                                placeholder="ระบุอีเมลผู้รับ"
-                            />
-                        </div>
-                        <div>
-                            <label>หัวข้อ:</label>
-                            <input
-                                type="text"
-                                name="subject"
+        <div>
+            <label>ถึง:</label>
+            <input
+                type="email"
+                name="to"
+                value={emailData.to}
+                onChange={(e) =>
+                    setEmailData((prev) => ({ ...prev, to: e.target.value }))
+                }
+                className="form-control mb-2"
+                placeholder="ระบุอีเมลผู้รับ"
+            />
+        </div>
+        <div>
+            <label>สำเนา (Cc):</label>
+            <input
+                type="email"
+                name="cc"
+                value={emailData.cc}
+                onChange={(e) =>
+                    setEmailData((prev) => ({ ...prev, cc: e.target.value }))
+                }
+                className="form-control mb-2"
+                placeholder="ใส่อีเมล Cc (คั่นด้วย , หากหลายคน)"
+            />
+        </div>
+        <div>
+            <label>ซ่อนสำเนา (Bcc):</label>
+            <input
+                type="email"
+                name="bcc"
+                value={emailData.bcc}
+                onChange={(e) =>
+                    setEmailData((prev) => ({ ...prev, bcc: e.target.value }))
+                }
+                className="form-control mb-2"
+                placeholder="ใส่อีเมล Bcc (คั่นด้วย , หากหลายคน)"
+            />
+        </div>
+        <div>
+            <label>หัวข้อ:</label>
+            <input
+                type="text"
+                name="subject"
                                 value={emailData.subject}
                                 onChange={(e) =>
                                     setEmailData((prev) => ({ ...prev, subject: e.target.value }))

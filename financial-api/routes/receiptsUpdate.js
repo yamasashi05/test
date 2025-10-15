@@ -427,9 +427,13 @@ router.post(
 
       const emailBody = req.body.body || '';
       const subject = req.body.subject || `Receipt ${receipt.receipt_ref}`;
+      const cc = req.body.cc ? String(req.body.cc).trim() : '';
+      const bcc = req.body.bcc ? String(req.body.bcc).trim() : '';
 
       await mailer.sendReceiptEmail({
         to: targetEmail,
+        cc: cc || undefined,
+        bcc: bcc || undefined,
         subject: subject,
         body: emailBody,
         quotation: invoice,

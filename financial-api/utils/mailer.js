@@ -201,7 +201,7 @@ const transporter = nodemailer.createTransport({
 /* ──────────────────────────────────────────────
  * Send Invoice Email
  * ────────────────────────────────────────────── */
-async function sendInvoiceEmail({ to, subject, body, attachments = [] }) {
+async function sendInvoiceEmail({ to, cc, bcc, subject, body, attachments = [] }) {
   if (!to) return;
 
   const fromAddr = process.env.EMAIL_FROM || process.env.EMAIL_USER;
@@ -212,6 +212,8 @@ async function sendInvoiceEmail({ to, subject, body, attachments = [] }) {
   await transporter.sendMail({
     from: fromAddr,
     to,
+    ...(cc ? { cc } : {}),
+    ...(bcc ? { bcc } : {}),
     subject,
     body: body,
     html: `
@@ -233,7 +235,7 @@ async function sendInvoiceEmail({ to, subject, body, attachments = [] }) {
 /* ──────────────────────────────────────────────
  * Send Receipt Email
  * ────────────────────────────────────────────── */
-async function sendReceiptEmail({ to, subject, body, attachments = [] }) {
+async function sendReceiptEmail({ to, cc, bcc, subject, body, attachments = [] }) {
   if (!to) return;
 
   const fromAddr = process.env.EMAIL_FROM || process.env.EMAIL_USER;
@@ -244,6 +246,8 @@ async function sendReceiptEmail({ to, subject, body, attachments = [] }) {
   await transporter.sendMail({
     from: fromAddr,
     to,
+    ...(cc ? { cc } : {}),
+    ...(bcc ? { bcc } : {}),
     subject,
     body: body,
     html: `
