@@ -169,53 +169,77 @@ export default function InvoicePaperPage() {
     };
 
     const handleSendEmail = async () => {
-  const { to, subject, message } = emailData;
+    const { to, cc, bcc, subject, message } = emailData;
 
-  if (!to) {
-    alert('Please enter recipient email');
-    return;
-  }
-
-  setSending(true);
-
-  const formData = new FormData();
-  formData.append('to', to);
-  formData.append('cc', emailData.cc);
-  formData.append('bcc', emailData.bcc); 
-  formData.append('subject', subject);
-  formData.append('body', message); 
-
-  // Generate PDF attachment from invoice
-  if (printRef.current) {
-    try {
-      const pdfBlob = await html2pdf()
-        .from(printRef.current)
-        .set({
-          margin: [0, 0, 0, 0],
-          filename: `${subject || 'invoice'}.pdf`,
-          html2canvas: { scale: 2 },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        })
-        .output('blob');
-
-      const pdfFile = new File(
-        [pdfBlob],
-        `${subject || 'invoice'}.pdf`,
-        { type: 'application/pdf' }
-      );
-      formData.append('attachments', pdfFile);
-    } catch (err) {
-      console.error('PDF generation error:', err);
-      alert('เกิดข้อผิดพลาดในการสร้าง PDF');
-      setSending(false);
-      return;
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    
+    // Validate 'to' field
+    if (!to || !emailRegex.test(to)) {
+        alert('Please enter a valid recipient email');
+        return;
     }
-  }
 
-  // Add any manually attached files
-  attachedFiles.forEach((file) => {
-    formData.append('attachments', file);
-  });
+    // Validate 'cc' and 'bcc' if provided
+    const validateEmails = (emails, fieldName) => {
+        if (emails) {
+            const emailArray = emails.split(',').map(email => email.trim());
+            for (const email of emailArray) {
+                if (!emailRegex.test(email)) {
+                    alert(`Please enter valid email(s) in ${fieldName}`);
+                    return false;
+                }
+            }
+            return emailArray;
+        }
+        return [];
+    };
+
+    const ccEmails = validateEmails(cc, 'CC');
+    const bccEmails = validateEmails(bcc, 'BCC');
+    if (ccEmails === false || bccEmails === false) {
+        return;
+    }
+
+    setSending(true);
+
+    const formData = new FormData();
+    formData.append('to', to);
+    formData.append('cc', emailData.cc);
+    formData.append('bcc', emailData.bcc); 
+    formData.append('subject', subject);
+    formData.append('body', message); 
+
+    // Generate PDF attachment from invoice
+    if (printRef.current) {
+        try {
+        const pdfBlob = await html2pdf()
+            .from(printRef.current)
+            .set({
+            margin: [0, 0, 0, 0],
+            filename: `${subject || 'invoice'}.pdf`,
+            html2canvas: { scale: 2 },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            })
+            .output('blob');
+
+        const pdfFile = new File(
+            [pdfBlob],
+            `${subject || 'invoice'}.pdf`,
+            { type: 'application/pdf' }
+        );
+        formData.append('attachments', pdfFile);
+        } catch (err) {
+        console.error('PDF generation error:', err);
+        alert('เกิดข้อผิดพลาดในการสร้าง PDF');
+        setSending(false);
+        return;
+        }
+    }
+
+    // Add any manually attached files
+    attachedFiles.forEach((file) => {
+        formData.append('attachments', file);
+    });
 
   try {
     await axios.post(
@@ -386,29 +410,29 @@ const handleFileChange = (e) => {
                 />
                 </div>
                 <div>
-                <label>Cc:</label>
-                <input
-                    type="email"
-                    name="cc"
-                    value={emailData.cc}
-                    onChange={(e) =>
-                        setEmailData((prev) => ({ ...prev, cc: e.target.value }))
-                    }
-                    className="form-control mb-2"
-                    placeholder="Set CC email"
-                />
+                    <label>Cc:</label>
+                    <input
+                        type="text" // Change to text to allow comma-separated emails
+                        name="cc"
+                        value={emailData.cc}
+                        onChange={(e) =>
+                            setEmailData((prev) => ({ ...prev, cc: e.target.value }))
+                        }
+                        className="form-control mb-2"
+                        placeholder="Enter CC emails (comma-separated)"
+                    />
                 </div>
                 <div>
                     <label>Bcc:</label>
                     <input
-                        type="email"
+                        type="text" // Change to text to allow comma-separated emails
                         name="bcc"
                         value={emailData.bcc}
                         onChange={(e) =>
                             setEmailData((prev) => ({ ...prev, bcc: e.target.value }))
                         }
                         className="form-control mb-2"
-                        placeholder="Set BCC email"
+                        placeholder="Enter BCC emails (comma-separated)"
                     />
                 </div>
                 <div>
