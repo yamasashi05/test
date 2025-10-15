@@ -6,6 +6,7 @@ import InboxPanel from "./LineInbox";
 import LineFlex from "./LineFlex"; // <<< เพิ่มแท็บ Flex
 import FlexDailyReportPanel from "./FlexDailyReportPanel";
 import LineFlexReminderManager from "./LineFlexReminderManager";
+import ServiceContractInvoicePanel from "./ServiceContractInvoicePanel";
 import api from '../api'; // axios instance กลาง
 
 /* ----------------------------------------------------------------
@@ -234,7 +235,7 @@ export default function LineGroupPage() {
 
   const [showSettings, setShowSettings] = useState(false);
   const oaConnected = !!botInfo && !botInfoErr;
-  const [subTab, setSubTab] = useState('holiday'); // 'holiday' | 'daily'
+  const [subTab, setSubTab] = useState('holiday'); // 'holiday' | 'daily' | 'reminder' | 'service-contract'
 
   return (
     <div className="bg-light min-vh-100">
@@ -354,9 +355,18 @@ export default function LineGroupPage() {
                 <button className={`btn btn-sm ${subTab === 'reminder' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setSubTab('reminder')}>
                   เตือนความจำ
                 </button>
+                <button className={`btn btn-sm ${subTab === 'service-contract' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setSubTab('service-contract')}>
+                  ใบแจ้งหนี้บริการ
+                </button>
               </div>
               <p></p>
-              {subTab === 'holiday' ? <LineFlex /> : subTab === 'daily' ? <FlexDailyReportPanel /> : <LineFlexReminderManager />}
+              {subTab === 'holiday'
+                ? <LineFlex />
+                : subTab === 'daily'
+                  ? <FlexDailyReportPanel />
+                  : subTab === 'reminder'
+                    ? <LineFlexReminderManager />
+                    : <ServiceContractInvoicePanel />}
             </div>)}
 
       </main>
