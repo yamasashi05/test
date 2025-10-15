@@ -29,6 +29,20 @@ router.get('/company-contracts/:companyId', authenticateToken, async (req, res) 
   const companyId = Number(req.params.companyId || 0);
   if (!companyId) return res.status(400).json({ error: 'invalid companyId' });
 
+  // Optional period query (?month=YYYY-MM or ?year=YYYY&month=MM) to hydrate header info
+  let headerYear = null;
+  let headerMonth = null;
+  if (typeof req.query.month === 'string' && /^\d{4}-\d{2}$/.test(req.query.month)) {
+    const [yStr, mStr] = req.query.month.split('-');
+    headerYear = parseInt(yStr, 10);
+    headerMonth = parseInt(mStr, 10);
+  } else {
+    const year = parseInt(req.query.year, 10);
+    const month = parseInt(req.query.month, 10);
+    if (Number.isFinite(year)) headerYear = year;
+    if (Number.isFinite(month)) headerMonth = month;
+  }
+
   try {
     // ดึงรายการหัวข้อที่ active + ชื่อจาก COA
     const [rows] = await db.promise().query(
@@ -50,9 +64,30 @@ router.get('/company-contracts/:companyId', authenticateToken, async (req, res) 
       [companyId]
     );
 
+    let header = null;
+    if (
+      Number.isFinite(headerYear) &&
+      Number.isFinite(headerMonth) &&
+      headerMonth >= 1 &&
+      headerMonth <= 12
+    ) {
+      const [[foundHeader]] = await db.promise().query(
+        `SELECT id AS header_id, company_id, year, month, invoice_by, sme_company_id, invoice_ref, invoice_id, invoice_date, due_date
+         FROM monthly_tax_headers
+         WHERE company_id = ? AND year = ? AND month = ?
+         LIMIT 1`,
+        [companyId, headerYear, headerMonth]
+      );
+      if (foundHeader) {
+        header = foundHeader;
+      }
+    }
+
     res.json({
       company_id: companyId,
       source_url: head?.source_url || null,
+      sme_company_id: header?.sme_company_id ?? null,
+      header,
       items: rows.map(r => ({
         product_code: r.product_code,
         amount: Number(r.amount || 0),

@@ -561,7 +561,8 @@ export default function ServiceContract() {
     const results = await Promise.allSettled(
       companyIds.map(async (id) => {
         const res = await axios.get(`/api/company-contracts/${id}`, {
-          headers: { Authorization: `Bearer ${token}` }
+          headers: { Authorization: `Bearer ${token}` },
+          params: { year: period.year, month: period.month }
         });
         return [id, res.data || {}];
       })
@@ -591,7 +592,7 @@ export default function ServiceContract() {
     }
 
     return map;
-  }, [setContractHeaders, token]);
+  }, [period.month, period.year, setContractHeaders, token]);
 
   const fetchContractSummary = useCallback(async (year, month, companyList = []) => {
     if (!token) return;
@@ -1744,7 +1745,8 @@ export default function ServiceContract() {
       // Skip header ensure here; header will be created on save if needed.
 
       const res = await axios.get(`/api/company-contracts/${company.id}`, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
+        params: { year: period.year, month: period.month }
       });
       const data = res.data || {};
       const headerFromData = extractContractHeaderFromDetail(company.id, data);
@@ -1777,7 +1779,7 @@ export default function ServiceContract() {
     } finally {
       setContractBusy(false);
     }
-  }, [catalog.length, resetContractFormState, token]);
+  }, [catalog.length, period.month, period.year, resetContractFormState, token]);
 
   useEffect(() => {
     if (!companies.length) return;
