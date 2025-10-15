@@ -66,57 +66,10 @@ async function handleGetCompanyContracts(req, res) {
   }
 }
 
-// Summary routes should not be shadowed by :companyId
-router.get('/company-contracts/summary', authenticateToken, async (req, res) => {
-  try {
-    const [rows] = await db.promise().query(
-      `
-      SELECT company_id AS customer_id, COUNT(*) AS count
-      FROM company_contract_items
-      WHERE is_active = 1
-      GROUP BY company_id
-      `
-    );
-    const out = (Array.isArray(rows) ? rows : []).map(r => ({
-      company_id: r.customer_id,
-      customer_id: r.customer_id,
-      count: Number(r.count || 0),
-      has_contract: Number(r.count || 0) > 0
-    }));
-    return res.json(out);
-  } catch (err) {
-    console.error('GET company-contracts/summary error:', err);
-    return res.status(500).json({ error: 'Database error' });
-  }
-});
-// Backward-compatible alias for summary
-router.get('/customer-contracts/summary', authenticateToken, async (req, res) => {
-  try {
-    const [rows] = await db.promise().query(
-      `
-      SELECT company_id AS customer_id, COUNT(*) AS count
-      FROM company_contract_items
-      WHERE is_active = 1
-      GROUP BY company_id
-      `
-    );
-    const out = (Array.isArray(rows) ? rows : []).map(r => ({
-      company_id: r.customer_id,
-      customer_id: r.customer_id,
-      count: Number(r.count || 0),
-      has_contract: Number(r.count || 0) > 0
-    }));
-    return res.json(out);
-  } catch (err) {
-    console.error('GET customer-contracts/summary error:', err);
-    return res.status(500).json({ error: 'Database error' });
-  }
-});
-
-// Primary path: restrict :companyId to digits to avoid matching 'summary'
-router.get('/company-contracts/:companyId(\\d+)', authenticateToken, handleGetCompanyContracts);
+// Primary path
+router.get('/company-contracts/:companyId', authenticateToken, handleGetCompanyContracts);
 // Backward-compatible alias
-router.get('/customer-contracts/:companyId(\\d+)', authenticateToken, handleGetCompanyContracts);
+router.get('/customer-contracts/:companyId', authenticateToken, handleGetCompanyContracts);
 
 /* ===============================================
  * PUT: แทนที่ทั้งชุด + อัปเดต source_url ระดับหัว
@@ -258,11 +211,61 @@ async function handlePutCompanyContracts(req, res) {
   }
 }
 
-// Primary path (also restrict to digits)
-router.put('/company-contracts/:companyId(\\d+)', authenticateToken, handlePutCompanyContracts);
+// Primary path
+router.put('/company-contracts/:companyId', authenticateToken, handlePutCompanyContracts);
 // Backward-compatible alias
-router.put('/customer-contracts/:companyId(\\d+)', authenticateToken, handlePutCompanyContracts);
+router.put('/customer-contracts/:companyId', authenticateToken, handlePutCompanyContracts);
 
-// (moved summary routes above to avoid shadowing)
+/* ===============================================
+ * GET: Summary of companies having contracts
+ * Returns: [{ customer_id, count }]
+ * Accepts optional year/month but currently not filtering by period
+ * =============================================== */
+router.get('/company-contracts/summary', authenticateToken, async (req, res) => {
+  try {
+    const [rows] = await db.promise().query(
+      `
+      SELECT company_id AS customer_id, COUNT(*) AS count
+      FROM company_contract_items
+      WHERE is_active = 1
+      GROUP BY company_id
+      `
+    );
+    const out = (Array.isArray(rows) ? rows : []).map(r => ({
+      company_id: r.customer_id,
+      customer_id: r.customer_id,
+      count: Number(r.count || 0),
+      has_contract: Number(r.count || 0) > 0
+    }));
+    return res.json(out);
+  } catch (err) {
+    console.error('GET company-contracts/summary error:', err);
+    return res.status(500).json({ error: 'Database error' });
+  }
+});
+
+// Backward-compatible alias for summary
+router.get('/customer-contracts/summary', authenticateToken, async (req, res) => {
+  try {
+    const [rows] = await db.promise().query(
+      `
+      SELECT company_id AS customer_id, COUNT(*) AS count
+      FROM company_contract_items
+      WHERE is_active = 1
+      GROUP BY company_id
+      `
+    );
+    const out = (Array.isArray(rows) ? rows : []).map(r => ({
+      company_id: r.customer_id,
+      customer_id: r.customer_id,
+      count: Number(r.count || 0),
+      has_contract: Number(r.count || 0) > 0
+    }));
+    return res.json(out);
+  } catch (err) {
+    console.error('GET customer-contracts/summary error:', err);
+    return res.status(500).json({ error: 'Database error' });
+  }
+});
 
 module.exports = router;
