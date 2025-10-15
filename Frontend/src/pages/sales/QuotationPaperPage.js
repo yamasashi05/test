@@ -57,9 +57,19 @@ export default function QuotationPaperPage() {
                             headers: { Authorization: `Bearer ${token}` }
                         })
                         .then((customerRes) => {
+                            let customerEmail = '';
+                            if (customerRes.data.primary_email) {
+                                customerEmail = customerRes.data.primary_email;
+                            } else if (Array.isArray(customerRes.data.emails)) {
+                                const primary = customerRes.data.emails.find(e => e.is_primary === 1 && e.is_active === 1);
+                                const firstActive = customerRes.data.emails.find(e => e.is_active === 1);
+                                customerEmail = (primary && primary.email) || (firstActive && firstActive.email) || '';
+                            } else if (customerRes.data.email) {
+                                customerEmail = customerRes.data.email;
+                            }
                             setEmailData((prev) => ({
                                 ...prev,
-                                to: customerRes.data.email || '',
+                                to: customerEmail,
                             }));
                         })
                         .catch((err) => {

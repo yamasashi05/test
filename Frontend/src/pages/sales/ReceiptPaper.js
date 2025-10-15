@@ -172,7 +172,7 @@ export default function ReceiptPaper({
       bottom: -10, // safely above page cut line
       fontSize: 12,
       opacity: 0.85,
-      zIndex: 9999,
+      zIndex: 1,
       pointerEvents: "none",
     };
 
