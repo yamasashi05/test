@@ -70,6 +70,7 @@ const formatCurrency = (value) => {
 const customerName = (customer) =>
   String(
     customer?.name ||
+    customer?.company_name ||
     customer?.customer_name ||
     customer?.customerName ||
     ''
@@ -377,7 +378,7 @@ export default function ServiceContract() {
         headers: { Authorization: `Bearer ${token}` },
       });
       const opts = (Array.isArray(res.data) ? res.data : []).map(r => {
-        const labelBase = String(r.customer_name || r.name || "").trim() || `#${r.id}`;
+        const labelBase = String(r.company_name || r.name || r.customer_name || "").trim() || `#${r.id}`;
         const taxPart = r.tax_id ? ` (${r.tax_id})` : "";
         return {
           value: String(r.id),
@@ -470,7 +471,7 @@ export default function ServiceContract() {
       const normalized = list
         .map(item => ({
           ...item,
-          name: item.name || item.customer_name || item.customerName || '',
+          name: item.name || item.company_name || item.customer_name || item.customerName || '',
           tax_id: item.tax_id ?? item.taxid ?? item.taxId ?? ''
         }))
         .sort((a, b) => customerName(a).localeCompare(customerName(b)));
@@ -563,7 +564,7 @@ export default function ServiceContract() {
     if (!token || !customerId) return null;
     try {
       const payload = {
-        customer_id: customerId,
+        company_id: customerId,
         year: period.year,
         month: period.month,
         ...overrides,
