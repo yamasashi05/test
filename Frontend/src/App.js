@@ -7,52 +7,29 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import './App.css';
 import './index.css'; // หรือ App.css ที่มี dark-mode styles
 
-//Accounting
-
-import Registration from './Accounting/Registration'
-import ServiceContract from './Accounting/ServiceContract';
-import DashboardForMonth from './Accounting/DashboardForMonth';
-import Dashboard from './Accounting/Dashboard';
-
-//AI
-import AIAgent from './Ai/AIAgent';
-import AIAssistantPage from './Ai/AIAssistantPage';
-
-
 // Components - General
-
+import Dashboard from './Accounting/Dashboard';
 import Login from './Components/AuthForm';
 import Logout from './Components/Logout';
-import Employee from './Components/Employee';
-import ComparePage from './Components/ComparePage';
-import AdminUserPage from './Components/AdminUserPage';
-import AdminChat from './Components/AdminChat';
-import UploadPreviewExcel from './Components/UploadPreviewExcel';
-import VerifyEmailPage from './Components/VerifyEmailPage'; // หรือที่คุณเก็บไว้
-import ResetPasswordPage from './Components/ResetPasswordPage';
-import NotFound from './Components/NotFound';
-
-//Line
-
-import LineGroup from './Line/LineGroup';
-
-//OCR
-
 import OCRDropzone from './OCR/OCRDropzone';
 import OCRResults from './OCR/OcrResultsPage';
 import OcrResultTaxCert from './OCR/OcrResultTaxCert';
 import OcrResultDocs from './OCR/OcrResultDocs';
+import Employee from './Components/Employee';
+import ComparePage from './Components/ComparePage';
+import AdminUserPage from './Components/AdminUserPage';
 import OcrCreditTransactionsPage from './OCR/OcrCreditTransactionsPage';
+import AdminChat from './Components/AdminChat';
 import OCRUploader from './OCR/OCRUploader';
 import HistoryBank from './OCR/HistoryBank';
-
-// Report
-
+import DashboardForMonth from './Accounting/DashboardForMonth';
+import ServiceContract from './Accounting/ServiceContract';
+import UploadPreviewExcel from './Components/UploadPreviewExcel';
+import VerifyEmailPage from './Components/VerifyEmailPage'; // หรือที่คุณเก็บไว้
+import ResetPasswordPage from './Components/ResetPasswordPage';
 import MyTimesheetPage from "./Report/MyTimesheetPage";
 import TimesheetDashboard from './Report/TimesheetDashboard';
-
-// Settings
-
+import NotFound from './Components/NotFound';
 import SettingsPage from './Setting/SettingsPage';
 import UserProfilePage from './Setting/UserProfilePage';
 
@@ -65,10 +42,16 @@ import CustomerCRUD from './Sme/CustomerCRUD';
 import LogViewer from './Sme/LogViewer'; // Assuming you have a LogViewer component  
 import CompanyDashboard from './Sme/CompanyDashboard'; // Assuming you have a CompanyDashboard component
 import TeamUsers from './Sme/TeamUsers'; // Assuming you have a TeamUsers component
+import NavDashboard from './Dev/TabNavigation '; // Assuming you have a NavbarWithSidebar component
 import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDashboard component
 
+//Registration
+import Registration from './Accounting/Registration'
 
-// Finance
+// Experience
+import AIAgent from './Ai/AIAgent';
+
+// Sales Pages
 import QuotationPage from './pages/sales/QuotationPage';
 import InvoicePage from './pages/sales/InvoicePage';
 import ReceiptPage from './pages/sales/ReceiptPage';
@@ -78,9 +61,9 @@ import InvoicePaperPage from './pages/sales/InvoicePaperPage';
 import ReceiptPaperPage from './pages/sales/ReceiptPaperPage';
 import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
 import CustomersPage from './pages/sales/CustomersPage';
-import NavDashboard from './Dev/TabNavigation ';
+import LineGroup from './Line/LineGroup'; // Assuming you have a LineGroup component
+import AIAssistantPage from './Ai/AIAssistantPage';
 
-// Define paths where the AI Agent should be hidden
 const HIDE_AI_AGENT_PATHS = [
   '/login',
   '/logout',
@@ -130,43 +113,36 @@ function App() {
 
       <Routes>
         {/* Auth & Main */}
-        <Route path="/" element={token ? <Navigate to="/my-timesheet" /> : <Navigate to="/login" />} />
-        <Route path="*" element={<NotFound />} />
         <Route path="/login" element={<Login onAuthSuccess={() => navigate('/my-timesheet')} />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/" element={<Navigate to="/my-timesheet" />} />
         <Route path="/logout" element={<Logout />} />
-
-        {/* Accounting */}
-        <Route path="/registration" element={token ? <Registration /> : <Navigate to="/login" />} />
-        <Route path="/service-contract" element={token ? <ServiceContract /> : <Navigate to="/login" />} />
-        <Route path="/dashboardformonth" element={token ? <DashboardForMonth /> : <Navigate to="/login" />} />
-        <Route path="/dashboard/:year" element={token ? (role === 'admin' ? <Dashboard /> : <Employee />) : <Navigate to="/login" />} />
-
-
-        {/* AI */}
         <Route path="/ai-assistant" element={token ? <AIAssistantPage /> : <Navigate to="/login" />} />
+        <Route path="*" element={<NotFound />} />
 
-
-        
-
-        {/*Settings */}
-        <Route path="/settings" element={token ? <SettingsPage /> : <Navigate to="/login" />} />
-        <Route path="/user-profile" element={token ? <UserProfilePage /> : <Navigate to="/login" />} />
-        <Route path="/manage-users" element={token ? <AdminUserPage /> : <Navigate to="/login" />} />
-        <Route path="/logsviewer" element={token ? <LogViewer /> : <Navigate to="/login" />} />
+        {/* Dashboard & SME */}
+        <Route path="/dashboard/:year" element={token ? (role === 'admin' ? <Dashboard /> : <Employee />) : <Navigate to="/login" />} />
+        <Route path="/dashboardformonth" element={token ? <DashboardForMonth /> : <Navigate to="/login" />} />
+        <Route path="/service-contract" element={token ? <ServiceContract /> : <Navigate to="/login" />} />
+        <Route path="/team-management" element={token ? <Dashboardsme /> : <Navigate to="/login" />} />
         <Route path="/ChartOfAccounts" element={token ? <ChartOfAccounts /> : <Navigate to="/login" />} />
         <Route path="/ChartOfAccountSub" element={token ? <ChartOfAccountSub /> : <Navigate to="/login" />} />
         <Route path="/CRUDSMECompany" element={token ? <CRUDSMECompany /> : <Navigate to="/login" />} />
         <Route path="/CustomerCRUD" element={token ? <CustomerCRUD /> : <Navigate to="/login" />} />
-        <Route path="/team-management" element={token ? <Dashboardsme /> : <Navigate to="/login" />} />
-
-        {/* Report */}         
+        <Route path="/:companyId/sme-dashboard" element={<CompanyDashboard />} />
+        <Route path="/team-users" element={token ? <TeamUsers /> : <Navigate to="/login" />} />
+        <Route path="/manage-users" element={token ? <AdminUserPage /> : <Navigate to="/login" />} />
+        <Route path="/logsviewer" element={token ? <LogViewer /> : <Navigate to="/login" />} />
+        <Route path="/adminchat" element={token ? <AdminChat /> : <Navigate to="/login" />} />
+        <Route path="/:companyId/navdashboard" element={<NavDashboard />} />
+        <Route path="/teams/dashboardt" element={<TeamDashboard />} />
         <Route path="/my-timesheet" element={token ? <MyTimesheetPage /> : <Navigate to="/login" />} />
         <Route path="/timesheet-dashboard" element={token ? <TimesheetDashboard /> : <Navigate to="/login" />} />
-        
-        
-        {/* OCR */}
+        <Route path="/registration" element={token ? <Registration /> : <Navigate to="/login" />} />
+        <Route path="/settings" element={token ? <SettingsPage /> : <Navigate to="/login" />} />
+        <Route path="/user-profile" element={token ? <UserProfilePage /> : <Navigate to="/login" />} />
+        {/* OCR & Compare */}
         <Route path="/ocr" element={token ? <OCRDropzone /> : <Navigate to="/login" />} />
         <Route path="/ocr-results" element={token ? <OCRResults /> : <Navigate to="/login" />} />
         <Route path="/ocr-results-taxcert" element={token ? <OcrResultTaxCert /> : <Navigate to="/login" />} />
@@ -178,9 +154,7 @@ function App() {
         <Route path="/history/:bankType" element={token ? <HistoryBank /> : <Navigate to="/login" />} />
 
 
-        {/* Finance */}
-        <Route path="/:companyId/navdashboard" element={<NavDashboard />} />
-        <Route path="/:companyId/sme-dashboard" element={<CompanyDashboard />} />
+        {/* Sales Pages */}
         <Route path="/:companyId/sales/quotations" element={token ? <QuotationPage /> : <Navigate to="/login" />} />
         <Route path="/:companyId/sales/invoices" element={token ? <InvoicePage /> : <Navigate to="/login" />} />
         <Route path="/:companyId/sales/receipts" element={token ? <ReceiptPage /> : <Navigate to="/login" />} />
@@ -191,13 +165,8 @@ function App() {
         <Route path="/receipt/:id/print" element={<ReceiptPaperPage />} />
         <Route path="/credit-note/:id/print" element={<CreditNotePaperPage />} />
 
-        {/* Line */}
+        {/* {LineGroup} */}
         <Route path="/linegroup" element={token ? <LineGroup /> : <Navigate to="/login" />} />
-
-        {/*Teams*/}
-        <Route path="/team-users" element={token ? <TeamUsers /> : <Navigate to="/login" />} />
-        <Route path="/adminchat" element={token ? <AdminChat /> : <Navigate to="/login" />} />
-        <Route path="/teams/dashboardt" element={<TeamDashboard />} />
 
 
         {/*
