@@ -8,7 +8,7 @@ router.post('/service-contract/plan', async (req, res) => {
   try {
     const payload = {
       period: req.body?.period || {},
-      companies: Array.isArray(req.body?.companies) ? req.body.companies : [],
+      customers: Array.isArray(req.body?.customers) ? req.body.customers : [],
       selectedProductCodes: Array.isArray(req.body?.selectedProductCodes) ? req.body.selectedProductCodes : [],
       summary: req.body?.summary || {},
       details: req.body?.details || {},

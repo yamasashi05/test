@@ -216,8 +216,9 @@ export default function CustomerCRUD() {
       }
     } catch (err) {
       const msg = err.response?.status === 409
-        ? 'อีเมลนี้ถูกใช้กับลูกค้ารายนี้อยู่แล้ว'
-        : (err.response?.data?.error || err.message);
+  ? 'อีเมลนี้ถูกใช้กับลูกค้ารายนี้อยู่แล้ว'
+  : (err.response?.data?.details || err.response?.data?.error || err.message);
+
       Swal.fire('บันทึกอีเมลไม่สำเร็จ', msg, 'error');
     }
   };
@@ -312,7 +313,7 @@ export default function CustomerCRUD() {
       handleCloseModal();
       fetchCustomers();
     } catch (err) {
-      const msg = err.response?.data?.error || err.message;
+      const msg = err.response?.data?.details || err.response?.data?.error || err.message;
       Swal.fire('เกิดข้อผิดพลาด', msg, 'error');
     } finally {
       setIsSaving(false);
