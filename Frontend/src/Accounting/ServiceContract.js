@@ -24,6 +24,7 @@ import {
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
 import ReceiptForm from '../pages/sales/ReceiptForm';
+import './ServiceContract.css';
 
 const MySwal = withReactContent(Swal);
 
@@ -263,6 +264,8 @@ export default function ServiceContract() {
   const [contractAmount, setContractAmount] = useState({});
   const [contractSourceUrl, setContractSourceUrl] = useState('');
   const [contractSearch, setContractSearch] = useState('');
+  const [contractInvoiceDate, setContractInvoiceDate] = useState('');
+  const [contractDueDate, setContractDueDate] = useState('');
   const [showContractPicker, setShowContractPicker] = useState(false);
   const [showContractModal, setShowContractModal] = useState(false);
   const [contractModalMode, setContractModalMode] = useState('manage');
@@ -328,6 +331,8 @@ export default function ServiceContract() {
   const aiAutopilotTimerRef = useRef(null);
   const smeLinkSyncRef = useRef(null);
   const receiptsLoadedRef = useRef(new Set());
+  const dueDateManuallyEditedRef = useRef(false);
+  const lastInvoiceDateRef = useRef('');
 
   useEffect(() => () => {
     if (aiAutopilotTimerRef.current) {
@@ -812,6 +817,50 @@ export default function ServiceContract() {
         confirmButtonText: 'สร้างใบแจ้งหนี้',
         cancelButtonText: 'ยกเลิก',
         focusConfirm: false,
+        didOpen: (popup) => {
+          const invoiceInput = popup.querySelector('#contract_iv_date');
+          const dueInput = popup.querySelector('#contract_iv_due');
+          if (!invoiceInput || !dueInput) return;
+
+          const syncDue = () => {
+            const invoiceValue = invoiceInput.value || '';
+            const isManual = dueInput.dataset.manual === '1';
+            dueInput.min = invoiceValue || '';
+            if (isManual) {
+              if (invoiceValue && dueInput.value && dueInput.value < invoiceValue) {
+                dueInput.value = invoiceValue;
+                dueInput.dataset.manual = '';
+              }
+              return;
+            }
+            if (invoiceValue) {
+              dueInput.value = invoiceValue;
+            } else if (!dueInput.dataset.manual) {
+              dueInput.value = '';
+            }
+          };
+
+          const handleDueChange = () => {
+            const invoiceValue = invoiceInput.value || '';
+            const dueValue = dueInput.value || '';
+            if (!dueValue || dueValue === invoiceValue) {
+              dueInput.dataset.manual = '';
+            } else {
+              dueInput.dataset.manual = '1';
+            }
+            if (invoiceValue && dueValue && dueValue < invoiceValue) {
+              dueInput.value = invoiceValue;
+              dueInput.dataset.manual = '';
+            }
+          };
+
+          invoiceInput.addEventListener('input', syncDue);
+          invoiceInput.addEventListener('change', syncDue);
+          dueInput.addEventListener('input', handleDueChange);
+          dueInput.addEventListener('change', handleDueChange);
+          syncDue();
+          handleDueChange();
+        },
         preConfirm: () => {
           const invoiceDate = document.getElementById('contract_iv_date')?.value;
           const dueDate = document.getElementById('contract_iv_due')?.value;
@@ -1693,10 +1742,44 @@ export default function ServiceContract() {
     setContractAmount({});
     setContractSourceUrl('');
     setContractSearch('');
+    setContractInvoiceDate('');
+    setContractDueDate('');
     setSmeSelected(null);
     setSmeSaving(false);
     setShowContractPicker(false);
     setContractBusy(false);
+    dueDateManuallyEditedRef.current = false;
+    lastInvoiceDateRef.current = '';
+  }, []);
+
+  const handleInvoiceDateInputChange = useCallback((event) => {
+    const value = event?.target?.value || '';
+    setContractInvoiceDate(value);
+    setContractDueDate(prev => {
+      const previous = prev || '';
+      const shouldSync =
+        !dueDateManuallyEditedRef.current ||
+        !previous ||
+        previous === lastInvoiceDateRef.current ||
+        previous < value;
+      if (shouldSync) {
+        dueDateManuallyEditedRef.current = false;
+        return value;
+      }
+      return previous;
+    });
+    lastInvoiceDateRef.current = value;
+  }, []);
+
+  const handleDueDateInputChange = useCallback((event) => {
+    const value = event?.target?.value || '';
+    if (lastInvoiceDateRef.current && value && value < lastInvoiceDateRef.current) {
+      dueDateManuallyEditedRef.current = false;
+      setContractDueDate(lastInvoiceDateRef.current);
+      return;
+    }
+    setContractDueDate(value);
+    dueDateManuallyEditedRef.current = !!value && value !== lastInvoiceDateRef.current;
   }, []);
 
   const openContractModal = useCallback(async (company, mode = 'manage') => {
@@ -2268,6 +2351,16 @@ export default function ServiceContract() {
   const dueDateDefault =
     activeContractHeader?.due_date || addDays(invoiceDateDefault, 0);
 
+  useEffect(() => {
+    if (!showContractModal) return;
+    const nextInvoice = invoiceDateDefault || '';
+    const nextDue = dueDateDefault || nextInvoice || '';
+    lastInvoiceDateRef.current = nextInvoice;
+    dueDateManuallyEditedRef.current = !!nextDue && nextDue !== nextInvoice;
+    setContractInvoiceDate(prev => (prev === nextInvoice ? prev : nextInvoice));
+    setContractDueDate(prev => (prev === nextDue ? prev : nextDue));
+  }, [dueDateDefault, invoiceDateDefault, showContractModal]);
+
   return (
     <div className="d-flex">
       <Sidebar />
@@ -2733,12 +2826,13 @@ export default function ServiceContract() {
               <>
             <Row className="g-3 mb-3">
 
-             <Col md={6}>
+              <Col md={6}>
                 <Form.Label className="fw-semibold">Invoice Date</Form.Label>
                 <Form.Control
                   id="contract_iv_date"
                   type="date"
-                  defaultValue={invoiceDateDefault}
+                  value={contractInvoiceDate || ''}
+                  onChange={handleInvoiceDateInputChange}
                 />
               </Col>
 
@@ -2747,7 +2841,9 @@ export default function ServiceContract() {
                 <Form.Control
                   id="contract_iv_due"
                   type="date"
-                  defaultValue={dueDateDefault}
+                  value={contractDueDate || ''}
+                  onChange={handleDueDateInputChange}
+                  min={contractInvoiceDate || undefined}
                 />
               </Col>
             </Row>
@@ -3042,19 +3138,6 @@ export default function ServiceContract() {
                         role="button"
                         tabIndex={0}
                         className={`contract-option ${checked ? 'selected' : ''}`}
-                        style={{
-                          borderRadius: '12px',
-                          border: checked ? '2px solid #0d6efd' : '1px solid #dee2e6',
-                          padding: '10px 12px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '12px',
-                          backgroundColor: checked ? 'rgba(13,110,253,0.08)' : '#ffffff',
-                          boxShadow: checked ? '0 2px 6px rgba(13,110,253,0.18)' : '0 1px 3px rgba(15,23,42,0.08)',
-                          transition: 'all 0.15s ease-in-out',
-                          cursor: 'pointer'
-                        }}
                         onClick={() => updateContractSelection(item.code, !checked)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
@@ -3163,19 +3246,6 @@ export default function ServiceContract() {
                         role="button"
                         tabIndex={0}
                         className={`contract-option ${picked ? 'selected' : ''}`}
-                        style={{
-                          borderRadius: '12px',
-                          border: picked ? '2px solid #0d6efd' : '1px solid #dee2e6',
-                          padding: '10px 12px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '12px',
-                          backgroundColor: picked ? 'rgba(13,110,253,0.08)' : '#ffffff',
-                          boxShadow: picked ? '0 2px 6px rgba(13,110,253,0.18)' : '0 1px 3px rgba(15,23,42,0.08)',
-                          transition: 'all 0.15s ease-in-out',
-                          cursor: 'pointer'
-                        }}
                         onClick={() => toggleProductSelection(item.code)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {

@@ -1,12 +1,12 @@
 // pages/LineGroup.js — LINE Group Sender (App + utils merged)
-import Sidebar from '../../Components/Sidebar';
+import Sidebar from '../Components/Sidebar';
 import React, { useMemo, useState, useEffect, useCallback } from "react";
-import SendPanel from "../../Components/LineSend";
-import InboxPanel from "../../Components/LineInbox";
-import LineFlex from "../../Components/LineFlex"; // <<< เพิ่มแท็บ Flex
-import FlexDailyReportPanel from "../../Components/FlexDailyReportPanel";
-import LineFlexReminderManager from "../../Components/LineFlexReminderManager";
-import api from '../../api'; // axios instance กลาง
+import SendPanel from "./LineSend";
+import InboxPanel from "./LineInbox";
+import LineFlex from "./LineFlex"; // <<< เพิ่มแท็บ Flex
+import FlexDailyReportPanel from "../Components/FlexDailyReportPanel";
+import LineFlexReminderManager from "./LineFlexReminderManager";
+import api from '../api'; // axios instance กลาง
 
 /* ----------------------------------------------------------------
    utils.js (merged here)

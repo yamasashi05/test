@@ -61,7 +61,7 @@ import InvoicePaperPage from './pages/sales/InvoicePaperPage';
 import ReceiptPaperPage from './pages/sales/ReceiptPaperPage';
 import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
 import CustomersPage from './pages/sales/CustomersPage';
-import LineGroup from './pages/sales/LineGroup'; // Assuming you have a LineGroup component
+import LineGroup from './Line/LineGroup'; // Assuming you have a LineGroup component
 import AIAssistantPage from './Ai/AIAssistantPage';
 
 const HIDE_AI_AGENT_PATHS = [
