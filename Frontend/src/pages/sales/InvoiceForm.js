@@ -12,6 +12,49 @@ function InvoiceForm({ quotation, onClose }) {
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+    const [customers, setCustomers] = useState([]);
+
+    useEffect(() => {
+        const fetchCustomers = async () => {
+            try {
+            const res = await fetch(`${process.env.REACT_APP_API_URL}/api/customers`, {
+                headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+            });
+            if (!res.ok) throw new Error("Failed to fetch customers");
+            const data = await res.json();
+            setCustomers(data || []);
+            } catch (err) {
+            console.error("Failed to fetch customers:", err);
+            }
+        };
+        fetchCustomers();
+        }, []);
+
+    function formatCustomerName(customer) {
+        if (!customer) return '';
+        switch (customer.business_type) {
+            case 'บริษัทจำกัด':
+            return `บริษัท ${customer.name} จำกัด`;
+            case 'ห้างหุ้นส่วนจำกัด':
+            return `ห้างหุ้นส่วนจำกัด ${customer.name}`;
+            case 'สมาคม':
+            return `สมาคม ${customer.name}`;
+            case 'มูลนิธิ':
+            return `มูลนิธิ ${customer.name}`;
+            case 'บุคคลธรรมดา':
+            return `${customer.prefix || ''} ${customer.name || ''} ${customer.surname || ''}`.replace(/\s+/g, ' ').trim();
+            case 'บริษัทมหาชนจำกัด':
+            return `บริษัท ${customer.name} จำกัด(มหาชน)`;
+            default:
+            return customer.name || '';
+        }
+    }
+
+    const customerOptions = customers.map(cust => ({
+        value: cust.id,
+        label: formatCustomerName(cust),
+        ...cust
+        }));
 
     useEffect(() => {
         // Mock: load items from quotation
@@ -52,6 +95,21 @@ function InvoiceForm({ quotation, onClose }) {
         setSaving(true);
         setError('');
         try {
+            const payload = {
+                customer_id: selectedCustomer,
+                invoice_date: invoiceDate,
+                due_date: dueDate,
+                payment_method: paymentMethod,
+                items: items.map(i => ({
+                    ...i,
+                    qty: Number(i.qty),
+                    price: Number(i.price),
+                    vatPercent: Number(i.vatPercent),
+                    whtPercent: Number(i.whtPercent),
+                    whtAmount: Number(i.whtAmount)
+                }))
+                };
+
             // ส่งข้อมูล items พร้อม VAT/WHT ไป backend
             // await axios.put(...);
             Swal.fire({
@@ -77,6 +135,40 @@ function InvoiceForm({ quotation, onClose }) {
                 </h4>
                 {error && <Alert variant="danger">{error}</Alert>}
                 <Form onSubmit={handleSubmit}>
+                    <Row className="mb-3">
+                        <Col md={6}>
+                            <Form.Label>ลูกค้า</Form.Label>
+                            <Select
+                            options={customerOptions}
+                            isClearable
+                            placeholder="เลือกชื่อลูกค้า"
+                            onChange={opt => {
+                                if (opt && opt.value) {
+                                // Selecting existing customer
+                                const fullAddress = [
+                                    opt.address || '',
+                                    opt.subdistrict ? `แขวง/ตำบล ${opt.subdistrict}` : '',
+                                    opt.district ? `เขต/อำเภอ ${opt.district}` : '',
+                                    opt.province ? `จังหวัด ${opt.province}` : '',
+                                    opt.zipcode || ''
+                                ].filter(Boolean).join(' ');
+
+                                // Update form state
+                                setSelectedCustomer(opt.value);
+                                // Optionally: auto-fill fields
+                                setInvoiceCustomer({
+                                    name: formatCustomerName(opt),
+                                    tax_id: opt.tax_id || '',
+                                    address: fullAddress
+                                });
+                                } else {
+                                setSelectedCustomer(null);
+                                }
+                            }}
+                            />
+                        </Col>
+                        </Row>
+
                     <Row className="mb-3">
                         <Col md={4}>
                             <Form.Label>วันที่ออกใบแจ้งหนี้</Form.Label>

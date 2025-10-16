@@ -18,11 +18,14 @@ export default function InvoicePaperPage() {
     const [showEmailModal, setShowEmailModal] = useState(false);
     const [emailData, setEmailData] = useState({
         to: '',
+        cc: '', 
+        bcc: '', 
         subject: '',
         message: '',
     });
     const [attachedFiles, setAttachedFiles] = useState([]); // New state for attached files
     const [sending, setSending] = useState(false);
+    const [modalLoading, setModalLoading] = useState(false);   
 
     useEffect(() => {
     setLoading(true);
@@ -40,6 +43,8 @@ export default function InvoicePaperPage() {
             // Initialize emailData with empty to field
             const initialEmailData = {
                 to: '',
+                cc: '', 
+                bcc: '', 
                 subject: `Invoice ${q.invoice_ref || q.quotation_no || ''}`.trim(),
                 message: '',
             };
@@ -53,14 +58,30 @@ export default function InvoicePaperPage() {
                         headers: { Authorization: `Bearer ${token}` }
                     })
                     .then((customerRes) => {
-                        console.log('Customer API response:', customerRes.data); // Log API response
-                        const customerEmail = customerRes.data.email || '';
+                        console.log('Customer API response:', customerRes.data);
+
+                        // get primary email, fallback to first active, fallback empty
+                        let customerEmail = '';
+
+                        // first use API's top-level primary_email if present
+                        if (customerRes.data.primary_email) {
+                        customerEmail = customerRes.data.primary_email;
+                        } 
+                        // fallback: check emails[] array if API includes it in the future
+                        else if (Array.isArray(customerRes.data.emails)) {
+                        const primary = customerRes.data.emails.find(e => e.is_primary === 1 && e.is_active === 1);
+                        const firstActive = customerRes.data.emails.find(e => e.is_active === 1);
+                        customerEmail = primary?.email || firstActive?.email || '';
+                        }
+
+
                         setEmailData((prev) => {
                             const updated = { ...prev, to: customerEmail };
-                            console.log('Updated emailData:', updated); // Log updated emailData
+                            console.log('Updated emailData:', updated);
                             return updated;
                         });
                     })
+
                     .catch((err) => {
                         console.error('Customer fetch error:', err.response?.data || err.message);
                         // Keep to field empty for manual input
@@ -121,6 +142,7 @@ export default function InvoicePaperPage() {
             alert('ไม่สามารถส่งอีเมลได้ เนื่องจากใบแจ้งหนี้ยังไม่ถูกสร้าง');
             return;
         }
+        setModalLoading(true);
         try {
             const response = await axios.post(
                 `${process.env.REACT_APP_API_URL}/api/invoices/${id}/email-preview`,
@@ -133,6 +155,8 @@ export default function InvoicePaperPage() {
                         due_date: quotation.due_date,
                     },
                     company: company || {},
+                    cc: emailData.cc, 
+                    bcc: emailData.bcc, 
                 },
                 { headers: { Authorization: `Bearer ${token}` } }
             );
@@ -143,6 +167,7 @@ export default function InvoicePaperPage() {
                 ...prev,
                 message: response.data.body || '', // Use body instead of message
             }));
+            setShowEmailModal(true);
         } catch (err) {
             console.error('Email preview error:', {
                 status: err.response?.status,
@@ -151,7 +176,7 @@ export default function InvoicePaperPage() {
             });
             setEmailData((prev) => ({ ...prev, message: '' }));
         }
-        setShowEmailModal(true);
+        setModalLoading(false);
     };
 
     const handleCloseEmailModal = () => {
@@ -171,8 +196,10 @@ export default function InvoicePaperPage() {
 
   const formData = new FormData();
   formData.append('to', to);
+  formData.append('cc', emailData.cc);
+  formData.append('bcc', emailData.bcc); 
   formData.append('subject', subject);
-  formData.append('body', message); // 👈 send Gemini preview (or edited) body directly
+  formData.append('body', message); 
 
   // Generate PDF attachment from invoice
   if (printRef.current) {
@@ -306,16 +333,21 @@ const handleFileChange = (e) => {
 
     return (
         <>
+            {modalLoading && (
+                <Alert variant="info" className="text-center" style={{ fontWeight: 'bold' }}>
+                    <Spinner animation="border" size="sm" /> Loading send email...
+                </Alert>
+            )}
             <div className="d-flex justify-content-end mb-3 gap-2 no-print" style={{ background: '#f8f9fa' }}>
                 <ButtonGroup>
                     <Button variant="success" onClick={handleDownloadPDF}>
                         <i className="bi bi-file-earmark-arrow-down"></i> ดาวน์โหลด PDF
                     </Button>
-                    <Button variant="warning" onClick={handleShowEmailModal} disabled={!quotation?.invoice_ref}>
-                        <i className="bi bi-envelope"></i> ส่งอีเมล
-                    </Button>
                     <Button variant="primary" onClick={handlePrint}>
                         <i className="bi bi-printer"></i> พิมพ์
+                    </Button>
+                    <Button variant="warning" onClick={handleShowEmailModal} disabled={!quotation?.invoice_ref|| modalLoading}>
+                        <i className="bi bi-envelope"></i> ส่งอีเมล
                     </Button>
                 </ButtonGroup>
             </div>
@@ -368,6 +400,32 @@ const handleFileChange = (e) => {
                     className="form-control mb-2"
                     placeholder="Set an email"
                 />
+                </div>
+                <div>
+                <label>Cc:</label>
+                <input
+                    type="email"
+                    name="cc"
+                    value={emailData.cc}
+                    onChange={(e) =>
+                        setEmailData((prev) => ({ ...prev, cc: e.target.value }))
+                    }
+                    className="form-control mb-2"
+                    placeholder="Set CC email"
+                />
+                </div>
+                <div>
+                    <label>Bcc:</label>
+                    <input
+                        type="email"
+                        name="bcc"
+                        value={emailData.bcc}
+                        onChange={(e) =>
+                            setEmailData((prev) => ({ ...prev, bcc: e.target.value }))
+                        }
+                        className="form-control mb-2"
+                        placeholder="Set BCC email"
+                    />
                 </div>
                 <div>
                 <label>Subject:</label>

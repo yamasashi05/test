@@ -27,7 +27,7 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
         bottom: 5,
         fontSize: 12,
         opacity: 0.85,
-        zIndex: 9999,
+        zIndex: 1,
         pointerEvents: "none",
       };
       const emptyRowCount = Math.max(0, chunkSize - pageItems.length);
@@ -37,9 +37,8 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
       <div className="qdoc-row qdoc-header">
         <div className="qdoc-row-logo-company">
           <img src={logo} alt="Logo" className="qdoc-logo-big" />
-          <div className="qdoc-company"style={{
-                        maxWidth: 300,
-                        zIndex: 9999,
+          <div className="qdoc-company" style={{
+                        maxWidth: 300
                     }}>{company.name_en}</div>
         </div>
 

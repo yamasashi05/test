@@ -4,7 +4,20 @@ const db = require('../db');
 const authenticateToken = require('../middleware/authenticateToken');
 const { generateQuotationNoPerCompanyTeam } = require('../utils/sequenceGenerator');
 const { generateInvoiceNo } = require('../utils/sequenceGenerator');
+const { sendQuotationNotification } = require('../utils/lineNotifier');
 const ExcelJS = require('exceljs');
+// Email + upload (memory) for preview/send
+const mailer = require('../utils/mailer');
+const multer = require('multer');
+
+// Keep attachments in memory for emailing
+const emailStorage = multer.memoryStorage();
+function emailFileFilter(_req, _file, cb) { cb(null, true); }
+const upload = multer({
+  storage: emailStorage,
+  fileFilter: emailFileFilter,
+  limits: { fileSize: 10 * 1024 * 1024, files: 12 }
+});
 
 /* ────────────────────────────────────────────────────────────
  * Helpers
@@ -1155,9 +1168,10 @@ router.get('/by-ref/:ref', authenticateToken, async (req, res) => {
         q.is_invoice, q.invoice_ref, q.invoice_status,
         q.quotation_no, q.quotation_status
       FROM quotations q
-      WHERE q.invoice_ref = ? OR q.quotation_no = ?
+      WHERE UPPER(TRIM(q.invoice_ref)) = UPPER(TRIM(?))
+         OR UPPER(TRIM(q.quotation_no)) = UPPER(TRIM(?))
       ORDER BY 
-        (q.invoice_ref = ?) DESC,        -- ให้ match invoice_ref สำคัญกว่า
+        (UPPER(TRIM(q.invoice_ref)) = UPPER(TRIM(?))) DESC, -- ให้ match invoice_ref สำคัญกว่า
         q.updated_at DESC
       LIMIT 1
       `,
@@ -1191,6 +1205,202 @@ router.get('/by-ref/:ref', authenticateToken, async (req, res) => {
     res.status(500).json({ error: 'internal error' });
   }
 });
+
+
+// POST /api/quotations/:id/email-preview
+router.post('/:id/email-preview', authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const connection = await db.promise().getConnection();
+
+  try {
+    // Load quotation (not invoice)
+    const [[quotation]] = await connection.query(
+      'SELECT * FROM quotations WHERE id = ?',
+      [id]
+    );
+    if (!quotation) {
+      return res.status(404).json({ error: 'Quotation not found' });
+    }
+
+    // Load customer (with primary email if any)
+    const [[customerRow]] = await connection.query(
+      `SELECT c.id, c.name, ce.email
+       FROM customers c
+       LEFT JOIN customer_emails ce ON ce.customer_id = c.id AND ce.is_primary = 1
+       WHERE c.id = ?`,
+      [quotation.customer_id]
+    );
+    if (!customerRow) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    // Load company
+    const [[companyRow]] = await connection.query(
+      'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
+       FROM sme_company WHERE id = ?',
+      [quotation.company_id]
+    );
+    if (!companyRow) {
+      return res.status(404).json({ error: 'Company not found' });
+    }
+
+    // Use Gemini to generate subject + body for quotation
+    const gen = await mailer.generateWithGemini({
+      docType: 'quotation',
+      companyName: companyRow.company_name,
+      customerName: customerRow.name,
+      quotationRef: quotation.quotation_no,
+      quotationDate: quotation.quotation_date,
+      expireDate: quotation.expire_date,
+      total: quotation.total,
+      company: companyRow,
+    });
+
+    if (!gen) {
+      return res.status(500).json({ error: 'Failed to generate email preview' });
+    }
+
+    res.json({ subject: gen.subject, body: gen.body });
+  } catch (err) {
+    console.error('❌ Email preview error (QTN):', err.message);
+    res.status(500).json({ error: 'Failed to generate preview', details: err.message });
+  } finally {
+    connection.release();
+  }
+});
+
+// POST /api/quotations/:id/send-email
+router.post(
+  '/:id/send-email',
+  authenticateToken,
+  upload.fields([
+    { name: 'invoice_pdf', maxCount: 1 },
+    { name: 'attachments', maxCount: 10 },
+  ]),
+  async (req, res) => {
+    const { id } = req.params;
+    const connection = await db.promise().getConnection();
+
+    try {
+      // Get quotation (not invoice)
+      const [[quotation]] = await connection.query(
+        'SELECT * FROM quotations WHERE id = ?',
+        [id]
+      );
+      if (!quotation) {
+        return res.status(404).json({ error: 'Quotation not found' });
+      }
+
+      // Load customer (with primary email if any)
+      const [[customerRow]] = await connection.query(
+        `SELECT c.id, c.name, ce.email
+        FROM customers c
+        LEFT JOIN customer_emails ce ON ce.customer_id = c.id AND ce.is_primary = 1
+        WHERE c.id = ?`,
+        [quotation.customer_id]
+      );
+      if (!customerRow) {
+        return res.status(404).json({ error: 'Customer not found' });
+      }
+
+      // Allow FE to override recipient
+      const bodyTo = req.body.to ? String(req.body.to).trim() : '';
+      const customerEmail = customerRow.email ? String(customerRow.email).trim() : '';
+
+      // Company info
+      const [[companyRow]] = await connection.query(
+        'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
+         FROM sme_company WHERE id = ?',
+        [quotation.company_id]
+      );
+      if (!companyRow) {
+        return res.status(404).json({ error: 'Company not found' });
+      }
+
+      // Items
+      const [itemsRows] = await connection.query(
+        'SELECT * FROM quotation_items WHERE quotation_id = ?',
+        [id]
+      );
+
+      // Determine recipient
+      const targetEmail = bodyTo || customerEmail;
+      if (!targetEmail) {
+        return res.status(400).json({ error: 'No recipient email', code: 'NO_EMAIL', hint: 'Provide "to" in request body.' });
+      }
+
+      // Prepare attachments
+      const attachments = [];
+      if (req.files['invoice_pdf'] && req.files['invoice_pdf'].length > 0) {
+        attachments.push({
+          filename: `${quotation.quotation_no || 'quotation'}.pdf`,
+          content: req.files['invoice_pdf'][0].buffer,
+          contentType: 'application/pdf',
+        });
+      }
+      if (req.files['attachments']) {
+        req.files['attachments'].forEach((file) => {
+          attachments.push({
+            filename: file.originalname || `attachment_${attachments.length + 1}`,
+            content: file.buffer,
+            contentType: file.mimetype || 'application/octet-stream',
+          });
+        });
+      }
+
+      // Email body and subject
+      const emailBody = req.body.body || '';
+      const subject = req.body.subject || `Quotation ${quotation.quotation_no || ''}`;
+      // Optional cc/bcc from frontend
+      const cc = req.body.cc ? String(req.body.cc).trim() : '';
+      const bcc = req.body.bcc ? String(req.body.bcc).trim() : '';
+
+      // Send email
+      await mailer.sendInvoiceEmail({
+        to: targetEmail,
+        cc: cc || undefined,
+        bcc: bcc || undefined,
+        subject: subject,
+        body: emailBody,
+        quotation,
+        company: companyRow,
+        items: itemsRows,
+        copyType: 'ต้นฉบับ',
+        attachments,
+      });
+
+      res.json({ success: true, message: 'Quotation email sent' });
+      sendQuotationNotification({
+        connection,
+        quotation,
+        customer: customerRow,
+        company: companyRow,
+      })
+        .then((result) => {
+          if (!result.ok) {
+            console.warn(
+              `⚠️ LINE quotation notify failed for ${quotation.quotation_no}:`,
+              result.reason || JSON.stringify(result)
+            );
+          } else {
+            console.log(
+              `✅ LINE quotation notify sent to ${result.results
+                .map((r) => r.label)
+                .join(', ')}`
+            );
+          }
+        })
+        .catch((err) => {
+          console.error('❌ LINE quotation notify error:', err.message);
+        });
+    } catch (err) {
+      console.error('❌ Send quotation email error:', err.message);
+      res.status(500).json({ error: 'Failed to send quotation email', details: err.message });
+    } finally {
+      connection.release();
+    }
+  }
+);
 
 
 module.exports = router;

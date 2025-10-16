@@ -3,18 +3,18 @@ import axios from 'axios';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 import './Dashboard.css';
-import CardList from './CardList';
-import EditModal from './EditModal';
-import StatusChart from './StatusChart';
-import MergeModal from './MergeModal';
+import CardList from '../Components/CardList';
+import EditModal from '../Components/EditModal';
+import StatusChart from '../Components/StatusChart';
+import MergeModal from '../Components/MergeModal';
 import { io } from 'socket.io-client';
-import NotificationToast from './NotificationToast';
-import OcrDropzone from './OCRDropzone';
+import NotificationToast from '../Components/NotificationToast';
+import OcrDropzone from '../OCR/OCRDropzone';
 import { useNavigate, useParams } from 'react-router-dom';
-import LineChat from './LineChat';
+import LineChat from '../Line/LineChat';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
-import Sidebar from './Sidebar';
+import Sidebar from '../Components/Sidebar';
 
 const MySwal = withReactContent(Swal);
 

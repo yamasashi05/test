@@ -8,6 +8,7 @@
   height: 100dvh; /* Dynamic viewport height is better for mobile browsers */
   width: 260px;
   padding: 0.75rem;
+  box-sizing: border-box;
   background-color: var(--bs-tertiary-bg);
   border-right: 1px solid var(--bs-border-color-translucent);
   transition: width 0.3s ease-in-out;

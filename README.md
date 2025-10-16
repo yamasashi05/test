@@ -484,7 +484,11 @@ If no route matches:
 - [WIP] Service Contract 70% - Owner: `<Jack>`  `<Dd>`
 - [Todo] Automation Create Invoice Service Contract
 - [Todo] Create Receipt By ServiceContractPage
+<<<<<<< HEAD
 - [Todo] Automation Create Receipt Service Contract
+=======
+- [Todo] Automation Create Receipt Servicce Contract
+>>>>>>> parent of 59019dd (Revert "Merge remote-tracking branch 'origin/feature/prefix-frontend' into feature/financeemail")
 - [WIP] Print&Sending Files IV,QT,RE Automation by Nodemail & OA Line 40% `<M>`
 - [Todo] Ai Agent
 - [Todo] Link `Registration Work` > `Finance (Invoice,TaxInvoice,Receipt)`
