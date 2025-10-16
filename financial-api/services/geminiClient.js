@@ -60,10 +60,16 @@ function createModel(options = {}) {
 
   const generationConfig = buildGenerationConfig(options);
 
-  return genAI.getGenerativeModel({
+  const modelOptions = {
     model: modelName,
     generationConfig,
-  });
+  };
+
+  if (systemInstruction) {
+    modelOptions.systemInstruction = systemInstruction;
+  }
+
+  return genAI.getGenerativeModel(modelOptions);
 }
 
 async function generateJson(prompt, options = {}) {
@@ -102,8 +108,9 @@ async function generateJson(prompt, options = {}) {
 }
 
 async function generateText(messages, options = {}) {
-  if (!Array.isArray(messages) || messages.length === 0) {
-    throw new Error('Messages must be a non-empty array or a non-empty string');
+  const isArray = Array.isArray(messages);
+  if (!isArray || messages.length === 0) {
+    throw new Error('Messages must be a non-empty array');
   }
 
   const model = createModel({
@@ -111,7 +118,7 @@ async function generateText(messages, options = {}) {
     responseMimeType: 'text/plain',
   });
 
-  const req = { contents };
+  const req = { contents: messages };
   const resp = await model.generateContent(req);
   const text = (resp?.response?.text?.() || '').trim();
   if (!text) throw new Error('Gemini returned an empty response');
