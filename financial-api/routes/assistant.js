@@ -156,6 +156,20 @@ router.post('/query', authenticateToken, upload.array('files', 5), async (req, r
       },
     });
   } catch (error) {
+    if (error?.code === 'GEMINI_PROMPT_BLOCKED') {
+      return res.status(429).json({
+        error: 'Gemini blocked this prompt for safety reasons. Please rephrase and try again.',
+        details: error?.promptFeedback || null,
+      });
+    }
+    if (error?.code === 'GEMINI_NO_CANDIDATE') {
+      return res.status(503).json({
+        error: 'Gemini did not return a usable response. Please try again in a moment.',
+        details: {
+          finishReason: error?.finishReason,
+        },
+      });
+    }
     if (error?.code === 'GEMINI_MISSING_KEY') {
       return res.status(503).json({ error: 'Gemini API key is not configured on the server.' });
     }

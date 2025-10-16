@@ -120,14 +120,59 @@ async function generateText(messages, options = {}) {
 
   const req = { contents: messages };
   const resp = await model.generateContent(req);
-  const text = (resp?.response?.text?.() || '').trim();
-  if (!text) throw new Error('Gemini returned an empty response');
+  const response = resp?.response;
 
-  return text;
+  if (!response) {
+    throw new Error('Gemini returned no response payload');
+  }
+
+  const partsText = typeof response.text === 'function' ? (response.text() || '').trim() : '';
+  const candidateText = extractCandidateText(response.candidates);
+  const text = partsText || candidateText;
+
+  if (text) {
+    return text;
+  }
+
+  const promptFeedback = response.promptFeedback;
+  if (promptFeedback?.blockReason) {
+    const error = new Error(`Gemini blocked the prompt: ${promptFeedback.blockReason}`);
+    error.code = 'GEMINI_PROMPT_BLOCKED';
+    error.promptFeedback = promptFeedback;
+    throw error;
+  }
+
+  const finishReason = response.candidates?.[0]?.finishReason;
+  if (finishReason && finishReason !== 'STOP') {
+    const error = new Error(`Gemini did not return content (finish reason: ${finishReason})`);
+    error.code = 'GEMINI_NO_CANDIDATE';
+    error.finishReason = finishReason;
+    error.candidates = response.candidates;
+    throw error;
+  }
+
+  const error = new Error('Gemini returned an empty response');
+  error.candidates = response.candidates;
+  throw error;
+}
+
+function extractCandidateText(candidates) {
+  if (!Array.isArray(candidates)) return '';
+  for (const candidate of candidates) {
+    const parts = candidate?.content?.parts;
+    if (!Array.isArray(parts)) continue;
+    for (const part of parts) {
+      if (typeof part?.text === 'string' && part.text.trim()) {
+        return part.text.trim();
+      }
+    }
+  }
+  return '';
 }
 
 module.exports = {
   resolveApiKey,
   createModel,
   generateJson,
+  generateText,
 };
