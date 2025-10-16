@@ -1,5 +1,7 @@
 const express = require('express');
 const router = express.Router();
+const path = require('path');
+const fs = require('fs');
 const db = require('../db');
 const authenticateToken = require('../middleware/authenticateToken');
 const { generateInvoiceNoPerCompanyTeam } = require('../utils/sequenceGenerator');
@@ -55,6 +57,33 @@ function formatThaiAddress({ address, subdistrict, district, province, country, 
   }
 
   return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+const LINE_ATTACHMENT_BUTTON_LIMIT = 20;
+const LINE_INVOICE_UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'line', 'invoices');
+const HTTPS_URL_REGEX = /^https:\/\//i;
+
+function sanitizeFilenameSegment(value, fallback = 'invoice') {
+  if (!value) return fallback;
+  try {
+    const normalized = String(value)
+      .normalize('NFKD')
+      .replace(/[^\w\s-]/g, '')
+      .trim();
+    const collapsed = normalized.replace(/\s+/g, '-');
+    const cleaned = collapsed.replace(/-+/g, '-').replace(/^-|-$/g, '');
+    return (cleaned || fallback).slice(0, 64) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function buildLineAttachmentLabels(invoiceRef) {
+  const base = invoiceRef ? `ดาวน์โหลด ${invoiceRef}` : 'ดาวน์โหลดใบแจ้งหนี้';
+  const buttonLabel = base.length > LINE_ATTACHMENT_BUTTON_LIMIT
+    ? `${base.slice(0, LINE_ATTACHMENT_BUTTON_LIMIT - 1)}…`
+    : base;
+  return { label: base, buttonLabel };
 }
 
 
@@ -389,6 +418,76 @@ router.post('/:id/email-preview', authenticateToken, async (req, res) => {
   }
 });
 
+router.post('/:id/line-preview', authenticateToken, async (req, res) => {
+  if (typeof lineNotifier.isEnabled === 'function' && !lineNotifier.isEnabled()) {
+    return res.status(503).json({ error: 'LINE messaging is not configured' });
+  }
+
+  const { id } = req.params;
+  const connection = await db.promise().getConnection();
+
+  try {
+    const [[invoice]] = await connection.query(
+      'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+      [id]
+    );
+    if (!invoice) {
+      return res.status(404).json({ error: 'Invoice not found' });
+    }
+
+    const [[customerRow]] = await connection.query(
+      `SELECT c.id, c.name, c.tax_id, c.customer_code
+         FROM customers c
+        WHERE c.id = ?`,
+      [invoice.customer_id]
+    );
+    if (!customerRow) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    const [[companyRow]] = await connection.query(
+      'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
+       FROM sme_company WHERE id = ?',
+      [invoice.company_id]
+    );
+    if (!companyRow) {
+      return res.status(404).json({ error: 'Company not found' });
+    }
+
+    const peerLookup = await lineNotifier.lookupPeers(connection, {
+      customer: customerRow,
+      company: { ...companyRow, id: invoice.company_id }
+    });
+
+    const gen = await mailer.generateWithGemini({
+      docType: 'invoice',
+      companyName: companyRow.company_name,
+      customerName: customerRow.name,
+      invoiceRef: invoice.invoice_ref,
+      invoiceDate: invoice.invoice_date,
+      dueDate: invoice.due_date,
+      total: invoice.total,
+      company: companyRow,
+    });
+
+    if (!gen?.body) {
+      return res.status(500).json({ error: 'Failed to generate LINE preview' });
+    }
+
+    res.json({
+      message: gen.body,
+      lineEnabled: true,
+      targets: peerLookup?.peers || [],
+      lookup: peerLookup?.logs || [],
+    });
+  } catch (err) {
+    console.error('❌ LINE preview error:', err.message);
+    res.status(500).json({ error: 'Failed to generate LINE preview', details: err.message });
+  } finally {
+    connection.release();
+  }
+});
+
 // POST /api/invoices/:id/send-email
 router.post(
     '/:id/send-email',
@@ -525,6 +624,145 @@ router.post(
             connection.release();
         }
     }
+);
+
+
+
+router.post(
+  '/:id/send-line',
+  authenticateToken,
+  upload.single('invoice_pdf'),
+  async (req, res) => {
+    if (typeof lineNotifier.isEnabled === 'function' && !lineNotifier.isEnabled()) {
+      return res.status(503).json({ error: 'LINE messaging is not configured' });
+    }
+
+    const { id } = req.params;
+    const message = String(req.body?.message || '').trim();
+    if (!message) {
+      return res.status(400).json({ error: 'Message is required' });
+    }
+
+    if (!req.file || !req.file.buffer || !req.file.buffer.length) {
+      return res.status(400).json({ error: 'Invoice PDF is required', code: 'NO_PDF' });
+    }
+
+    const baseUrl = (process.env.BASE_URL || '').trim().replace(/\/$/, '');
+    if (!baseUrl) {
+      return res.status(400).json({ error: 'BASE_URL is not configured; cannot attach invoice PDF to LINE message.' });
+    }
+    if (!HTTPS_URL_REGEX.test(baseUrl)) {
+      return res.status(400).json({ error: 'BASE_URL must be HTTPS to deliver files via LINE.' });
+    }
+
+    const connection = await db.promise().getConnection();
+    try {
+      const [[invoice]] = await connection.query(
+        'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+        [id]
+      );
+      if (!invoice) {
+        return res.status(404).json({ error: 'Invoice not found' });
+      }
+
+      const [[customerRow]] = await connection.query(
+        `SELECT c.id, c.name, c.tax_id, c.customer_code
+           FROM customers c
+          WHERE c.id = ?`,
+        [invoice.customer_id]
+      );
+      if (!customerRow) {
+        return res.status(404).json({ error: 'Customer not found' });
+      }
+
+      const [[companyRow]] = await connection.query(
+        'SELECT id, company_name, tax_id, email, address, tel, website, bank, account_name, account_id, qr_code \
+         FROM sme_company WHERE id = ?',
+        [invoice.company_id]
+      );
+      if (!companyRow) {
+        return res.status(404).json({ error: 'Company not found' });
+      }
+
+      await fs.promises.mkdir(LINE_INVOICE_UPLOAD_DIR, { recursive: true });
+      const invoiceLabel = invoice.invoice_ref || invoice.quotation_no || `INV-${invoice.id}`;
+      const safeBase = sanitizeFilenameSegment(invoiceLabel, 'invoice');
+      const timeSuffix = Date.now();
+      const fileName = `${safeBase}-${timeSuffix}.pdf`;
+      const absolutePath = path.join(LINE_INVOICE_UPLOAD_DIR, fileName);
+      await fs.promises.writeFile(absolutePath, req.file.buffer);
+
+      const publicUrl = `${baseUrl}/uploads/line/invoices/${encodeURIComponent(fileName)}`;
+      const { label, buttonLabel } = buildLineAttachmentLabels(invoiceLabel);
+      const attachments = [{
+        url: publicUrl,
+        label,
+        buttonLabel,
+        fileName,
+        size: req.file.size || req.file.buffer.length || 0,
+      }];
+
+      let manualPeerIds = [];
+      if (req.body?.manual_line_ids) {
+        try {
+          if (Array.isArray(req.body.manual_line_ids)) {
+            manualPeerIds = req.body.manual_line_ids;
+          } else {
+            manualPeerIds = JSON.parse(req.body.manual_line_ids);
+          }
+        } catch {
+          manualPeerIds = String(req.body.manual_line_ids)
+            .split(/[\n,]/)
+            .map(s => s.trim())
+            .filter(Boolean);
+        }
+      }
+
+      let lineDelivery = { attempted: false, ok: false, reason: 'not_attempted' };
+      try {
+        lineDelivery = await lineNotifier.sendInvoiceNotification({
+          connection,
+          invoice,
+          customer: customerRow,
+          company: { ...companyRow, id: invoice.company_id },
+          attachments,
+          customMessage: message,
+          manualPeerIds,
+        });
+
+        if (lineDelivery.attempted && !lineDelivery.ok) {
+          console.error('⚠️ LINE invoice notification failed', {
+            invoiceId: invoice.id,
+            invoiceRef: invoice.invoice_ref,
+            results: lineDelivery.results
+          });
+        }
+      } catch (lineErr) {
+        console.error('❌ LINE send error:', lineErr);
+        lineDelivery = {
+          attempted: true,
+          ok: false,
+          error: lineErr.message || 'unknown_error'
+        };
+      }
+
+      res.json({
+        success: lineDelivery.ok,
+        message: lineDelivery.ok ? 'LINE notification sent' : 'LINE notification attempted',
+        line: lineDelivery,
+        attachment: {
+          url: publicUrl,
+          fileName,
+        },
+        manual: manualPeerIds,
+      });
+    } catch (err) {
+      console.error('❌ Send LINE invoice error:', err.message);
+      res.status(500).json({ error: 'Failed to send LINE invoice', details: err.message });
+    } finally {
+      connection.release();
+    }
+  }
 );
 
 
