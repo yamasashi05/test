@@ -670,16 +670,6 @@ const handleFileChange = (e) => {
                             <Spinner animation="border" size="sm" /> Sending via LINE...
                         </Alert>
                     )}
-                        <div className="mb-3">
-                        <label>Message</label>
-                        <textarea
-                            className="form-control"
-                            rows={6}
-                            value={lineData.message}
-                            onChange={handleLineMessageChange}
-                            placeholder="Add message for LINE..."
-                        />
-                    </div>
                     {lineTargets.length > 0 && (
                         <div className="mb-3">
                             <label>Recipients</label>
@@ -711,6 +701,16 @@ const handleFileChange = (e) => {
                             placeholder="Enter LINE user IDs, separated by comma or new line"
                         />
                         <small className="text-muted">Manual IDs will be included along with detected recipients.</small>
+                    </div>
+                    <div className="mb-3">
+                        <label>Message</label>
+                        <textarea
+                            className="form-control"
+                            rows={6}
+                            value={lineData.message}
+                            onChange={handleLineMessageChange}
+                            placeholder="Add message for LINE..."
+                        />
                     </div>
                     <small className="text-muted">Invoice PDF will be generated automatically.</small>
                 </Modal.Body>
