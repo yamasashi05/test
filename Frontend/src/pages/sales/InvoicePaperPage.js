@@ -355,6 +355,11 @@ const handleFileChange = (e) => {
         );
     }
 
+    const handleSendLine = async () => {
+    // Add your Line sending logic here, e.g., API call or Line SDK integration
+    console.log('Sending via Line:', quotation);
+};
+
     return (
         <>
             {modalLoading && (
@@ -373,6 +378,9 @@ const handleFileChange = (e) => {
                     <Button variant="warning" onClick={handleShowEmailModal} disabled={!quotation?.invoice_ref|| modalLoading}>
                         <i className="bi bi-envelope"></i> ส่งอีเมล
                     </Button>
+                    <Button variant="info" onClick={handleSendLine} disabled={!quotation?.invoice_ref || modalLoading}>
+                    <i className="bi bi-line"></i> Line
+                </Button>
                 </ButtonGroup>
             </div>
             <div className="d-flex justify-content-end mb-2 no-print">
