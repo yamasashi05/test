@@ -11,7 +11,7 @@ import { io } from 'socket.io-client';
 import NotificationToast from '../Components/NotificationToast';
 import OcrDropzone from '../OCR/OCRDropzone';
 import { useNavigate, useParams } from 'react-router-dom';
-import LineChat from '../Components/LineChat';
+import LineChat from '../Line/LineChat';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
 import Sidebar from '../Components/Sidebar';

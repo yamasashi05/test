@@ -315,6 +315,15 @@ const STR = {
   },
 };
 
+const readLangFromStorage = () => {
+  if (typeof window === "undefined") return "th";
+  return (
+    localStorage.getItem("language") ||
+    localStorage.getItem("ui_lang") ||
+    "th"
+  );
+};
+
 const today = () => dayjs().format("YYYY-MM-DD");
 const toISO = (d) => dayjs(d).format("YYYY-MM-DDTHH:mm:ss");
 const toSQL = (d) => dayjs(d).format("YYYY-MM-DD HH:mm:ss");
@@ -614,7 +623,7 @@ function PortalModal({ open, onClose, children, size = "modal-lg" }) {
 
 
 export default function MyTimesheetPage() {
-  const [lang, setLang] = useState(localStorage.getItem("ui_lang") || "th");
+  const [lang, setLang] = useState(readLangFromStorage);
   const [me, setMe] = useState(null);
   const [loading, setLoading] = useState(true);
   const [entries, setEntries] = useState([]);
@@ -681,8 +690,39 @@ export default function MyTimesheetPage() {
   const [startPanelOpen, setStartPanelOpen] = useState(false);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onLangEvt = (e) => {
+      const next = e?.detail || readLangFromStorage();
+      setLang((prev) => (next && prev !== next ? next : prev));
+    };
+    const onStorage = (e) => {
+      if (e.key === "language" || e.key === "ui_lang") {
+        const next = e.newValue || readLangFromStorage();
+        setLang((prev) => (next && prev !== next ? next : prev));
+      }
+    };
+    window.addEventListener("language-changed", onLangEvt);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("language-changed", onLangEvt);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!lang) return;
     dayjs.locale(lang === "th" ? "th" : "en");
+    const prevLang = localStorage.getItem("language");
     localStorage.setItem("ui_lang", lang);
+    localStorage.setItem("language", lang);
+    if (prevLang !== lang) {
+      try {
+        window.dispatchEvent(
+          new CustomEvent("language-changed", { detail: lang })
+        );
+      } catch (err) {}
+    }
   }, [lang]);
 
   useEffect(() => {
@@ -2281,7 +2321,7 @@ export default function MyTimesheetPage() {
           </div>
 
           <div className="card-body">
-            <div className="table-responsive table-mobile">
+            <div className="table-responsive table-mobile table-stack">
               <table className="table table-sm align-middle">
                 <thead className="table-light" style={{ borderBottom: "2px solid #e5e7eb" }}>
                   <tr>
@@ -2330,10 +2370,17 @@ export default function MyTimesheetPage() {
                           <td data-label={STR[lang].priority} style={{ textAlign: "center" }}>
                             <span className={`badge ${prioCls}`}>{a.priority || "-"}</span>
                           </td>
-                          <td data-label={STR[lang].due} className={overdue ? "text-danger fw-semibold" : ""} style={{ textAlign: "center" }}>
+                          <td
+                            data-label={STR[lang].due}
+                            className={overdue ? "text-danger fw-semibold" : ""}
+                            style={{ textAlign: "center" }}
+                          >
                             {a.due_date ? dayjs(a.due_date).format("DD MMM") : "-"}
                           </td>
-                          <td className="text-end" data-label=" ">
+                          <td
+                            className="text-end"
+                            data-label={lang === "th" ? "จัดการ" : "Actions"}
+                          >
                             <div className="btn-group">
                               <button
                                 className="btn btn-sm btn-outline-success"
@@ -2687,7 +2734,7 @@ export default function MyTimesheetPage() {
           </div>
         </div>
 
-        <div className="table-responsive table-mobile" style={{ maxHeight: 520 }}>
+        <div className="table-responsive table-mobile table-stack" style={{ maxHeight: 520 }}>
           <table className="table table-sm align-middle mb-0">
             <thead className="table-light sticky-top">
               <tr>
@@ -2780,7 +2827,10 @@ export default function MyTimesheetPage() {
                           {e.assignment_id ? "assignment" : e.source || "-"}
                         </span>
                       </td>
-                      <td className="text-end" data-label=" ">
+                      <td
+                        className="text-end"
+                        data-label={lang === "th" ? "จัดการ" : "Actions"}
+                      >
                         <ActionCell
                           e={e}
                           lang={lang}

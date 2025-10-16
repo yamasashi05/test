@@ -1,0 +1,28 @@
+.contract-option {
+  border: 1px solid #dee2e6;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  transition: all 0.15s ease-in-out;
+  cursor: pointer;
+}
+
+.contract-option:hover {
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+}
+
+.contract-option.selected {
+  border: 2px solid #0d6efd;
+  background-color: rgba(13, 110, 253, 0.08);
+  box-shadow: 0 2px 6px rgba(13, 110, 253, 0.18);
+}
+
+.contract-option:focus-visible {
+  outline: 3px solid rgba(13, 110, 253, 0.45);
+  outline-offset: 2px;
+}
