@@ -674,9 +674,28 @@ async function createInvoiceFromMonthlyTax({
     }
 
     if (hdr.invoice_ref) {
-      await conn.commit();
-      transactionActive = false;
-      return { success: true, id: hdr.invoice_id || null, invoice_ref: hdr.invoice_ref, already_exists: true };
+      const [[existingInvoice]] = await conn.query(
+        `SELECT id FROM quotations WHERE invoice_ref = ? LIMIT 1`,
+        [hdr.invoice_ref]
+      );
+
+      if (existingInvoice) {
+        await conn.commit();
+        transactionActive = false;
+        return { success: true, id: existingInvoice.id, invoice_ref: hdr.invoice_ref, already_exists: true };
+      }
+
+      await conn.query(
+        `UPDATE monthly_tax_headers
+         SET invoice_id = NULL, invoice_ref = NULL, invoice_date = NULL, due_date = NULL
+         WHERE id = ?`,
+        [headerId]
+      );
+
+      hdr.invoice_ref = null;
+      hdr.invoice_id = null;
+      hdr.invoice_date = null;
+      hdr.due_date = null;
     }
 
     let resolvedTeamId = teamId;
@@ -823,6 +842,7 @@ async function createInvoiceFromMonthlyTax({
       team_id: resolvedTeamId,
       invoice_date: invoiceDate,
       due_date: dueDate || null,
+      customer_id: hdr.company_id,
       customer_name: displayName,
       customer_tax_id: hdr.customer_tax_id || '',
       customer_address: customerAddress,

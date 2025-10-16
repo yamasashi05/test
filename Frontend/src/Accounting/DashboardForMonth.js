@@ -6,7 +6,7 @@ import withReactContent from 'sweetalert2-react-content';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import ReactPaginate from 'react-paginate';
 import Sidebar from '../Components/Sidebar';
-import LineChat from '../Components/LineChat';
+import LineChat from '../Line/LineChat';
 import Calendar from '../Components/Calendar';
 import { io } from 'socket.io-client';
 import TaxMonthly from './TaxMonthly';

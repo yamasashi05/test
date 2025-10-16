@@ -371,6 +371,26 @@ router.post('/headers/ensure', authenticateToken, async (req, res) => {
       [header_id]
     );
 
+    if (hdr?.invoice_ref) {
+      const [[existing]] = await db.promise().query(
+        `SELECT id FROM quotations WHERE invoice_ref = ? LIMIT 1`,
+        [hdr.invoice_ref]
+      );
+
+      if (!existing) {
+        await db.promise().query(
+          `UPDATE monthly_tax_headers
+             SET invoice_id = NULL, invoice_ref = NULL, invoice_date = NULL, due_date = NULL
+           WHERE id = ?`,
+          [hdr.header_id]
+        );
+        hdr.invoice_id = null;
+        hdr.invoice_ref = null;
+        hdr.invoice_date = null;
+        hdr.due_date = null;
+      }
+    }
+
     res.json({ success: true, header: hdr });
   } catch (err) {
     // กัน race: ถ้า insert ชน unique ให้ select ใหม่
@@ -382,6 +402,27 @@ router.post('/headers/ensure', authenticateToken, async (req, res) => {
          WHERE company_id = ? AND year = ? AND month = ?`,
         [company_id, year, month]
       );
+
+      if (hdr?.invoice_ref) {
+        const [[existing]] = await db.promise().query(
+          `SELECT id FROM quotations WHERE invoice_ref = ? LIMIT 1`,
+          [hdr.invoice_ref]
+        );
+
+        if (!existing) {
+          await db.promise().query(
+            `UPDATE monthly_tax_headers
+               SET invoice_id = NULL, invoice_ref = NULL, invoice_date = NULL, due_date = NULL
+             WHERE id = ?`,
+            [hdr.header_id]
+          );
+          hdr.invoice_id = null;
+          hdr.invoice_ref = null;
+          hdr.invoice_date = null;
+          hdr.due_date = null;
+        }
+      }
+
       return res.json({ success: true, header: hdr, dedup: true });
     }
     console.error('POST /monthly-tax-checklists/headers/ensure error:', err);
@@ -395,6 +436,13 @@ router.post('/headers/ensure', authenticateToken, async (req, res) => {
 // optional: invoice_by, sme_company_id
 router.get('/headers/ensure', authenticateToken, async (req, res) => {
   try {
+    res.set({
+      'Cache-Control': 'no-store, max-age=0',
+      'Pragma': 'no-cache',
+      'Expires': '0',
+      'Surrogate-Control': 'no-store'
+    });
+
     const userId = req.user?.id || null;
     const { company_id, invoice_by, sme_company_id } = req.query || {};
 
@@ -483,6 +531,26 @@ router.get('/headers/ensure', authenticateToken, async (req, res) => {
        FROM monthly_tax_headers WHERE id = ?`,
       [header_id]
     );
+
+    if (hdr?.invoice_ref) {
+      const [[existing]] = await db.promise().query(
+        `SELECT id FROM quotations WHERE invoice_ref = ? LIMIT 1`,
+        [hdr.invoice_ref]
+      );
+
+      if (!existing) {
+        await db.promise().query(
+          `UPDATE monthly_tax_headers
+             SET invoice_id = NULL, invoice_ref = NULL, invoice_date = NULL, due_date = NULL
+           WHERE id = ?`,
+          [hdr.header_id]
+        );
+        hdr.invoice_id = null;
+        hdr.invoice_ref = null;
+        hdr.invoice_date = null;
+        hdr.due_date = null;
+      }
+    }
 
     return res.json({ success: true, header: hdr, method: 'GET' });
   } catch (err) {

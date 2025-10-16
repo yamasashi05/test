@@ -6,7 +6,7 @@ import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import Sidebar from '../Components/Sidebar';
-import LineChat from '../Components/LineChat';
+import LineChat from '../Line/LineChat';
 
 const MySwal = withReactContent(Swal);
 const socket = io(`${process.env.REACT_APP_API_URL}`);

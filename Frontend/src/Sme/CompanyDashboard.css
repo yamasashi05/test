@@ -1,0 +1,247 @@
+.dashboard-section {
+  padding: 16px;
+  background: #f5f6fa;
+  min-height: 100vh;
+}
+
+.dashboard-section__title {
+  color: #3a3a3a;
+  margin-bottom: 8px;
+  font-size: 1.5rem;
+}
+
+.dashboard-section__content {
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+  margin-top: -100px;
+  flex-wrap: wrap;
+}
+
+.dashboard-section__chart {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.dashboard-panel {
+  flex: 0 0 420px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px #eee;
+  padding: 24px;
+}
+
+.dashboard-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dashboard-panel__title {
+  color: #3a3a3a;
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.dashboard-panel__controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.dashboard-panel__control {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  font-size: 14px;
+  background: #fff;
+  min-width: fit-content;
+}
+
+.dashboard-panel__list {
+  overflow-y: auto;
+  max-height: 600px;
+  padding-right: 8px;
+}
+
+.dashboard-panel__item {
+  margin-bottom: 24px;
+  margin-right: 16px;
+}
+
+.dashboard-panel__item-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+  color: #222;
+  gap: 12px;
+}
+
+.dashboard-panel__item-amount {
+  font-weight: 600;
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.dashboard-panel__item-currency {
+  font-size: 14px;
+  color: #888;
+}
+
+.dashboard-panel__item-progress {
+  height: 6px;
+  background: #e5e7eb;
+  border-radius: 3px;
+  margin: 8px 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.dashboard-panel__item-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  background: linear-gradient(90deg, #4ade80 60%, #22c55e 100%);
+  border-radius: 3px;
+  transition: width 0.3s;
+}
+
+.dashboard-panel__item-count {
+  color: #888;
+  font-size: 15px;
+}
+
+.dashboard-row-center {
+  justify-content: center;
+}
+
+.dashboard-tabs__list {
+  display: flex;
+  gap: 3rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.dashboard-tabs__button {
+  padding: 0.8rem 2rem;
+  border: none;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: #000000c1;
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+  min-width: 200px;
+}
+
+.dashboard-tabs__button--active {
+  background: #ff6b6b;
+  color: #fff;
+}
+
+@media (max-width: 1200px) {
+  .dashboard-section__content {
+    gap: 24px;
+    margin-top: -60px;
+  }
+
+  .dashboard-panel {
+    flex: 0 0 360px;
+  }
+}
+
+@media (max-width: 992px) {
+  .dashboard-section__content {
+    margin-top: 0;
+  }
+
+  .dashboard-panel {
+    flex: 1 1 100%;
+    padding: 20px;
+  }
+
+  .dashboard-tabs__list {
+    gap: 1.5rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .dashboard-section {
+    padding: 12px 8px 24px;
+    min-height: auto;
+  }
+
+  .dashboard-section__title {
+    font-size: 1.4rem;
+  }
+
+  .dashboard-tabs__list {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    margin: 0 -8px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .dashboard-tabs__button {
+    min-width: 140px;
+    padding: 0.65rem 1.25rem;
+    font-size: 1rem;
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 576px) {
+  .dashboard-section__title {
+    font-size: 1.3rem;
+  }
+
+  .dashboard-panel {
+    padding: 16px;
+  }
+
+  .dashboard-panel__controls {
+    gap: 6px;
+  }
+
+  .dashboard-panel__control {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 120px;
+  }
+
+  .dashboard-panel__list {
+    max-height: none;
+  }
+
+  .dashboard-panel__item-title {
+    font-size: 14px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .dashboard-panel__item-amount {
+    font-size: 16px;
+  }
+
+  .dashboard-tabs__button {
+    min-width: 120px;
+  }
+}
+
+@media (max-width: 420px) {
+  .dashboard-panel__control {
+    flex: 1 1 100%;
+  }
+
+  .dashboard-tabs__button {
+    min-width: 110px;
+  }
+}

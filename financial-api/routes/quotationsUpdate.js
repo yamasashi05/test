@@ -1168,9 +1168,10 @@ router.get('/by-ref/:ref', authenticateToken, async (req, res) => {
         q.is_invoice, q.invoice_ref, q.invoice_status,
         q.quotation_no, q.quotation_status
       FROM quotations q
-      WHERE q.invoice_ref = ? OR q.quotation_no = ?
+      WHERE UPPER(TRIM(q.invoice_ref)) = UPPER(TRIM(?))
+         OR UPPER(TRIM(q.quotation_no)) = UPPER(TRIM(?))
       ORDER BY 
-        (q.invoice_ref = ?) DESC,        -- ให้ match invoice_ref สำคัญกว่า
+        (UPPER(TRIM(q.invoice_ref)) = UPPER(TRIM(?))) DESC, -- ให้ match invoice_ref สำคัญกว่า
         q.updated_at DESC
       LIMIT 1
       `,
