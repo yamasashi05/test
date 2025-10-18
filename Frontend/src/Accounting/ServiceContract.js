@@ -23,7 +23,7 @@ import {
 } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
-import ReceiptForm from '../pages/sales/ReceiptForm';
+import ReceiptForm from '../Finance/ReceiptForm';
 
 const MySwal = withReactContent(Swal);
 

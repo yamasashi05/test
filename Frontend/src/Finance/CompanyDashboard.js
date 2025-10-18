@@ -7,7 +7,7 @@ import Swal from "sweetalert2";
 import io from "socket.io-client";
 import { Container, Row, Col, Card, Spinner } from "react-bootstrap";
 
-import NavbarWithSidebar from "../Sme/NavbarWithSidebar";
+import NavbarWithSidebar from "./NavbarWithSidebar";
 import QuotationPage from "../pages/sales/QuotationPage";
 import InvoicePage from "../pages/sales/InvoicePage";
 import ReceiptPage from "../pages/sales/ReceiptPage";
