@@ -20,7 +20,7 @@ import QuotationSidebar from "./QuotationSidebar";
 import NavbarWithSidebar from "./NavbarWithSidebar";
 import QuotationChart from "./QuotationChart";
 import ExportModal from "./ExportModal";
-import socket from "../../socket";
+import socket from "../socket";
 import { motion } from "framer-motion";
 import dayjs from "dayjs";
 import { Dropdown, ButtonGroup } from "react-bootstrap";

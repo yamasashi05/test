@@ -8,11 +8,11 @@ import io from "socket.io-client";
 import { Container, Row, Col, Card, Spinner } from "react-bootstrap";
 
 import NavbarWithSidebar from "./NavbarWithSidebar";
-import QuotationPage from "../pages/sales/QuotationPage";
-import InvoicePage from "../pages/sales/InvoicePage";
-import ReceiptPage from "../pages/sales/ReceiptPage";
-import CreditNotePage from "../pages/sales/CreditNotePage";
-import CustomersPage from "../pages/sales/CustomersPage";
+import QuotationPage from "./QuotationPage";
+import InvoicePage from "./InvoicePage";
+import ReceiptPage from "./ReceiptPage";
+import CreditNotePage from "./CreditNotePage";
+import CustomersPage from "./CustomersPage";
 import Graph from "../Components/DashboardGraph";
 import PChart from "../Components/PieChart";
 import DebtorsTracked from "../Components/DebtorsTracked";
