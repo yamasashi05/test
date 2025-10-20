@@ -32,17 +32,31 @@ function formatDate(dateStr) {
   }
 }
 
-function buildInvoiceMessages({ invoice, company, customer }) {
+function sanitizeCustomMessage(message) {
+  if (!message) return null;
+  const text = String(message)
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .trim();
+  if (!text) return null;
+  return text.slice(0, 1000);
+}
+
+function buildInvoiceMessages({ invoice, company, customer, attachments = [], customMessage = null }) {
   const ref = invoice.invoice_ref || invoice.quotation_no || `INV-${invoice.id}`;
   const amountText = formatCurrency(invoice.total || 0);
   const dueText = formatDate(invoice.due_date);
   const customerName = customer?.name || invoice.customer_name || '';
   const companyName = company?.company_name || '';
+  const attachmentList = Array.isArray(attachments) ? attachments.filter(att => att && att.url) : [];
+  const primaryAttachment = attachmentList[0] || null;
+  const attachmentText = primaryAttachment ? `ดาวน์โหลดใบแจ้งหนี้ (PDF): ${primaryAttachment.url}` : null;
   const summaryLines = [
     `📬 ส่งใบแจ้งหนี้ ${ref}`,
     amountText ? `ยอดสุทธิ ${amountText}` : null,
     dueText ? `ครบกำหนด ${dueText}` : null,
-    customerName ? `ลูกค้า: ${customerName}` : null
+    customerName ? `ลูกค้า: ${customerName}` : null,
+    attachmentText
   ].filter(Boolean);
 
   const textMessage = {
@@ -50,7 +64,12 @@ function buildInvoiceMessages({ invoice, company, customer }) {
     text: summaryLines.join('\n').slice(0, 1000)
   };
 
-  const altText = [`Invoice ${ref}`, amountText, dueText ? `Due ${dueText}` : null]
+  const altText = [
+    `Invoice ${ref}`,
+    amountText,
+    dueText ? `Due ${dueText}` : null,
+    primaryAttachment ? 'PDF' : null
+  ]
     .filter(Boolean)
     .join(' • ')
     .slice(0, 400) || 'Invoice notification';
@@ -102,22 +121,64 @@ function buildInvoiceMessages({ invoice, company, customer }) {
     footer: {
       type: 'box',
       layout: 'vertical',
-      contents: [
-        {
-          type: 'text',
-          text: 'โปรดตรวจสอบอีเมลสำหรับเอกสารแนบ',
-          size: 'xs',
-          color: '#6B7280',
-          wrap: true
+      contents: (() => {
+        const contents = [
+          {
+            type: 'text',
+            text: primaryAttachment
+              ? 'แตะปุ่มด้านล่างเพื่อดาวน์โหลดใบแจ้งหนี้ (PDF)'
+              : 'โปรดตรวจสอบอีเมลสำหรับเอกสารแนบ',
+            size: 'xs',
+            color: '#6B7280',
+            wrap: true
+          }
+        ];
+
+        if (primaryAttachment) {
+          const buttonLabel = String(primaryAttachment.buttonLabel || primaryAttachment.label || 'ดาวน์โหลด PDF')
+            .slice(0, 20) || 'ดาวน์โหลด PDF';
+          contents.push({
+            type: 'button',
+            style: 'link',
+            height: 'sm',
+            action: {
+              type: 'uri',
+              label: buttonLabel,
+              uri: primaryAttachment.url
+            }
+          });
+
+          if (Number(primaryAttachment.size || 0) > 0) {
+            const sizeMB = (Number(primaryAttachment.size) / (1024 * 1024)).toFixed(2);
+            contents.push({
+              type: 'text',
+              text: `ขนาดไฟล์ประมาณ ${sizeMB} MB`,
+              size: 'xs',
+              color: '#9CA3AF',
+              wrap: true
+            });
+          }
         }
-      ]
+
+        return contents;
+      })()
     },
     styles: {
       footer: { separator: true }
     }
   };
 
-  return [textMessage, { type: 'flex', altText, contents: flexBubble }];
+  const messages = [];
+  const customText = sanitizeCustomMessage(customMessage);
+  if (customText) {
+    messages.push({
+      type: 'text',
+      text: customText
+    });
+  }
+  messages.push(textMessage, { type: 'flex', altText, contents: flexBubble });
+
+  return messages;
 }
 
 async function pushMessages(to, messages, attempt = 1) {
@@ -233,20 +294,56 @@ async function lookupPeers(connection, { customer, company }) {
   return { peers, logs };
 }
 
-async function sendInvoiceNotification({ connection, invoice, customer, company }) {
+function normalizeManualPeers(manualPeerIds = []) {
+  if (!manualPeerIds) return [];
+  const list = Array.isArray(manualPeerIds) ? manualPeerIds : [manualPeerIds];
+  const seen = new Set();
+  const peers = [];
+  for (const candidate of list) {
+    const peerId = String(candidate || '').trim();
+    if (!peerId) continue;
+    if (seen.has(peerId)) continue;
+    seen.add(peerId);
+    peers.push({
+      peerId,
+      label: peerId,
+      type: 'manual',
+      source: 'manual'
+    });
+  }
+  return peers;
+}
+
+async function sendInvoiceNotification({ connection, invoice, customer, company, attachments = [], customMessage = null, manualPeerIds = [] }) {
   if (!isEnabled()) {
     return { attempted: false, ok: false, reason: 'disabled', lineToken: Boolean(LINE_TOKEN) };
   }
 
   const { peers, logs } = await lookupPeers(connection, { customer, company });
-  if (!peers.length) {
-    return { attempted: false, ok: false, reason: 'no_targets', lookup: logs };
+  const manualPeers = normalizeManualPeers(manualPeerIds);
+  const seen = new Set(peers.map(p => String(p.peerId)));
+  const combinedPeers = [...peers];
+  for (const manual of manualPeers) {
+    if (!seen.has(manual.peerId)) {
+      combinedPeers.push(manual);
+      seen.add(manual.peerId);
+    }
   }
 
-  const messages = buildInvoiceMessages({ invoice, customer, company });
+  if (!combinedPeers.length) {
+    return {
+      attempted: false,
+      ok: false,
+      reason: 'no_targets',
+      lookup: logs,
+      manualPeerIds: manualPeers.map(p => p.peerId)
+    };
+  }
+
+  const messages = buildInvoiceMessages({ invoice, customer, company, attachments, customMessage });
   const results = [];
   let overallOk = true;
-  for (const peer of peers) {
+  for (const peer of combinedPeers) {
     try {
       const result = await pushMessages(peer.peerId, messages);
       if (!result.ok) overallOk = false;

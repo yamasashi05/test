@@ -18,14 +18,18 @@ export default function InvoicePaperPage() {
     const [showEmailModal, setShowEmailModal] = useState(false);
     const [emailData, setEmailData] = useState({
         to: '',
-        cc: '', 
-        bcc: '', 
         subject: '',
         message: '',
     });
     const [attachedFiles, setAttachedFiles] = useState([]); // New state for attached files
     const [sending, setSending] = useState(false);
-    const [modalLoading, setModalLoading] = useState(false);   
+    const [previewLoading, setPreviewLoading] = useState(null); // 'email' | 'line'
+    const [showLineModal, setShowLineModal] = useState(false);
+    const [lineData, setLineData] = useState({ message: '' });
+    const [sendingLine, setSendingLine] = useState(false);
+    const [lineDisabledReason, setLineDisabledReason] = useState(null);
+    const [lineTargets, setLineTargets] = useState([]);
+    const [lineManualIds, setLineManualIds] = useState('');
 
     useEffect(() => {
     setLoading(true);
@@ -43,8 +47,6 @@ export default function InvoicePaperPage() {
             // Initialize emailData with empty to field
             const initialEmailData = {
                 to: '',
-                cc: '', 
-                bcc: '', 
                 subject: `Invoice ${q.invoice_ref || q.quotation_no || ''}`.trim(),
                 message: '',
             };
@@ -137,12 +139,31 @@ export default function InvoicePaperPage() {
             .save();
     };
 
+    const generateInvoicePdfFile = async (fileLabel = 'invoice.pdf') => {
+        if (!printRef.current) {
+            throw new Error('Invoice preview is not ready for PDF generation.');
+        }
+
+        const targetName = fileLabel.endsWith('.pdf') ? fileLabel : `${fileLabel}.pdf`;
+        const pdfBlob = await html2pdf()
+            .from(printRef.current)
+            .set({
+                margin: [0, 0, 0, 0],
+                filename: targetName,
+                html2canvas: { scale: 2 },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            })
+            .output('blob');
+
+        return new File([pdfBlob], targetName, { type: 'application/pdf' });
+    };
+
     const handleShowEmailModal = async () => {
         if (!quotation?.invoice_ref) {
-            alert('ไม่สามารถส่งอีเมลได้ เนื่องจากใบแจ้งหนี้ยังไม่ถูกสร้าง');
+            alert('Please create an invoice before sending email');
             return;
         }
-        setModalLoading(true);
+        setPreviewLoading('email');
         try {
             const response = await axios.post(
                 `${process.env.REACT_APP_API_URL}/api/invoices/${id}/email-preview`,
@@ -155,8 +176,6 @@ export default function InvoicePaperPage() {
                         due_date: quotation.due_date,
                     },
                     company: company || {},
-                    cc: emailData.cc, 
-                    bcc: emailData.bcc, 
                 },
                 { headers: { Authorization: `Bearer ${token}` } }
             );
@@ -176,7 +195,93 @@ export default function InvoicePaperPage() {
             });
             setEmailData((prev) => ({ ...prev, message: '' }));
         }
-        setModalLoading(false);
+        setPreviewLoading(null);
+    };
+
+    const handleShowLineModal = async () => {
+        if (!quotation?.invoice_ref) {
+            alert('Please create an invoice before sending via LINE');
+            return;
+        }
+        setPreviewLoading('line');
+        try {
+            const response = await axios.post(
+                `${process.env.REACT_APP_API_URL}/api/invoices/${id}/line-preview`,
+                {},
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+            setLineDisabledReason(null);
+            setLineData({ message: response.data?.message || '' });
+            setLineTargets(Array.isArray(response.data?.targets) ? response.data.targets : []);
+            setLineManualIds('');
+            setShowLineModal(true);
+        } catch (err) {
+            console.error('LINE preview error:', {
+                status: err.response?.status,
+                data: err.response?.data,
+                message: err.message,
+            });
+            const apiMessage = err.response?.data?.error || 'Unable to generate LINE message preview';
+            alert(apiMessage);
+            if (err.response?.status === 503) {
+                setLineDisabledReason(apiMessage);
+            }
+            setLineData({ message: '' });
+        } finally {
+            setPreviewLoading(null);
+        }
+    };
+
+    const handleCloseLineModal = () => {
+        setShowLineModal(false);
+        setLineManualIds('');
+        setLineTargets([]);
+    };
+
+    const handleLineMessageChange = (e) => {
+        setLineData({ message: e.target.value });
+    };
+
+    const handleSendLine = async () => {
+        const message = (lineData.message || '').trim();
+        if (!message) {
+            alert('Please enter a message before sending via LINE');
+            return;
+        }
+        setSendingLine(true);
+        try {
+            const baseLabel = quotation?.invoice_ref || quotation?.quotation_no || 'invoice';
+            const pdfFile = await generateInvoicePdfFile(baseLabel);
+            const formData = new FormData();
+            formData.append('message', message);
+            formData.append('invoice_pdf', pdfFile);
+            const manualList = lineManualIds
+              .split(/[\n,]/)
+              .map((s) => s.trim())
+              .filter(Boolean);
+            if (manualList.length > 0) {
+              formData.append('manual_line_ids', JSON.stringify(manualList));
+            }
+            await axios.post(
+                `${process.env.REACT_APP_API_URL}/api/invoices/${id}/send-line`,
+                formData,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        'Content-Type': 'multipart/form-data',
+                    },
+                }
+            );
+            alert('LINE message sent successfully');
+            setLineManualIds('');
+            setLineTargets([]);
+            setShowLineModal(false);
+        } catch (err) {
+            console.error('LINE send error:', err.response?.data || err.message);
+            alert(err.response?.data?.error || err.message || 'Failed to send LINE message');
+        } finally {
+            setSendingLine(false);
+        }
     };
 
     const handleCloseEmailModal = () => {
@@ -185,77 +290,35 @@ export default function InvoicePaperPage() {
     };
 
     const handleSendEmail = async () => {
-    const { to, cc, bcc, subject, message } = emailData;
+  const { to, subject, message } = emailData;
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    
-    // Validate 'to' field
-    if (!to || !emailRegex.test(to)) {
-        alert('Please enter a valid recipient email');
-        return;
-    }
+  if (!to) {
+    alert('Please enter recipient email');
+    return;
+  }
 
-    // Validate 'cc' and 'bcc' if provided
-    const validateEmails = (emails, fieldName) => {
-        if (emails) {
-            const emailArray = emails.split(',').map(email => email.trim());
-            for (const email of emailArray) {
-                if (!emailRegex.test(email)) {
-                    alert(`Please enter valid email(s) in ${fieldName}`);
-                    return false;
-                }
-            }
-            return emailArray;
-        }
-        return [];
-    };
+  setSending(true);
 
-    const ccEmails = validateEmails(cc, 'CC');
-    const bccEmails = validateEmails(bcc, 'BCC');
-    if (ccEmails === false || bccEmails === false) {
-        return;
-    }
+  const formData = new FormData();
+  formData.append('to', to);
+  formData.append('subject', subject);
+  formData.append('body', message); // 👈 send Gemini preview (or edited) body directly
 
-    setSending(true);
+  // Generate PDF attachment from invoice
+  try {
+    const pdfFile = await generateInvoicePdfFile(subject || 'invoice');
+    formData.append('attachments', pdfFile);
+  } catch (err) {
+    console.error('PDF generation error:', err);
+    alert('Failed to generate PDF');
+    setSending(false);
+    return;
+  }
 
-    const formData = new FormData();
-    formData.append('to', to);
-    formData.append('cc', emailData.cc);
-    formData.append('bcc', emailData.bcc); 
-    formData.append('subject', subject);
-    formData.append('body', message); 
-
-    // Generate PDF attachment from invoice
-    if (printRef.current) {
-        try {
-        const pdfBlob = await html2pdf()
-            .from(printRef.current)
-            .set({
-            margin: [0, 0, 0, 0],
-            filename: `${subject || 'invoice'}.pdf`,
-            html2canvas: { scale: 2 },
-            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-            })
-            .output('blob');
-
-        const pdfFile = new File(
-            [pdfBlob],
-            `${subject || 'invoice'}.pdf`,
-            { type: 'application/pdf' }
-        );
-        formData.append('attachments', pdfFile);
-        } catch (err) {
-        console.error('PDF generation error:', err);
-        alert('เกิดข้อผิดพลาดในการสร้าง PDF');
-        setSending(false);
-        return;
-        }
-    }
-
-    // Add any manually attached files
-    attachedFiles.forEach((file) => {
-        formData.append('attachments', file);
-    });
+  // Add any manually attached files
+  attachedFiles.forEach((file) => {
+    formData.append('attachments', file);
+  });
 
   try {
     await axios.post(
@@ -355,16 +418,12 @@ const handleFileChange = (e) => {
         );
     }
 
-    const handleSendLine = async () => {
-    // Add your Line sending logic here, e.g., API call or Line SDK integration
-    console.log('Sending via Line:', quotation);
-};
-
     return (
         <>
-            {modalLoading && (
+            {previewLoading && (
                 <Alert variant="info" className="text-center" style={{ fontWeight: 'bold' }}>
-                    <Spinner animation="border" size="sm" /> Loading send email...
+                    <Spinner animation="border" size="sm" />{' '}
+                    {previewLoading === 'line' ? 'Preparing LINE preview...' : 'Preparing email preview...'}
                 </Alert>
             )}
             <div className="d-flex justify-content-end mb-3 gap-2 no-print" style={{ background: '#f8f9fa' }}>
@@ -375,12 +434,17 @@ const handleFileChange = (e) => {
                     <Button variant="primary" onClick={handlePrint}>
                         <i className="bi bi-printer"></i> พิมพ์
                     </Button>
-                    <Button variant="warning" onClick={handleShowEmailModal} disabled={!quotation?.invoice_ref|| modalLoading}>
+                    <Button
+                        variant="info"
+                        onClick={handleShowLineModal}
+                        disabled={!quotation?.invoice_ref || previewLoading === 'line' || Boolean(lineDisabledReason)}
+                        title={lineDisabledReason || undefined}
+                    >
+                        <i className="bi bi-chat-dots"></i> LINE
+                    </Button>
+                    <Button variant="warning" onClick={handleShowEmailModal} disabled={!quotation?.invoice_ref || previewLoading === 'email'}>
                         <i className="bi bi-envelope"></i> ส่งอีเมล
                     </Button>
-                    <Button variant="info" onClick={handleSendLine} disabled={!quotation?.invoice_ref || modalLoading}>
-                    <i className="bi bi-line"></i> Line
-                </Button>
                 </ButtonGroup>
             </div>
             <div className="d-flex justify-content-end mb-2 no-print">
@@ -432,32 +496,6 @@ const handleFileChange = (e) => {
                     className="form-control mb-2"
                     placeholder="Set an email"
                 />
-                </div>
-                <div>
-                    <label>Cc:</label>
-                    <input
-                        type="text" // Change to text to allow comma-separated emails
-                        name="cc"
-                        value={emailData.cc}
-                        onChange={(e) =>
-                            setEmailData((prev) => ({ ...prev, cc: e.target.value }))
-                        }
-                        className="form-control mb-2"
-                        placeholder="Enter CC emails (comma-separated)"
-                    />
-                </div>
-                <div>
-                    <label>Bcc:</label>
-                    <input
-                        type="text" // Change to text to allow comma-separated emails
-                        name="bcc"
-                        value={emailData.bcc}
-                        onChange={(e) =>
-                            setEmailData((prev) => ({ ...prev, bcc: e.target.value }))
-                        }
-                        className="form-control mb-2"
-                        placeholder="Enter BCC emails (comma-separated)"
-                    />
                 </div>
                 <div>
                 <label>Subject:</label>
@@ -621,6 +659,71 @@ const handleFileChange = (e) => {
                 </Button>
             </Modal.Footer>
             </Modal>
+            {/* LINE Modal */}
+            <Modal show={showLineModal} onHide={handleCloseLineModal}>
+                <Modal.Header closeButton>
+                    <Modal.Title>Send via LINE</Modal.Title>
+                </Modal.Header>
+                <Modal.Body>
+                    {sendingLine && (
+                        <Alert variant="info" className="mb-3">
+                            <Spinner animation="border" size="sm" /> Sending via LINE...
+                        </Alert>
+                    )}
+                    {lineTargets.length > 0 && (
+                        <div className="mb-3">
+                            <label>Recipients</label>
+                            <ul className="list-unstyled small mb-0">
+                                {lineTargets.map((target, idx) => {
+                                    const key = `${target.source || 'manual'}:${target.peerId || idx}`;
+                                    return (
+                                        <li key={key}>
+                                            <span className="fw-semibold">{target.label || target.peerId || 'Unknown recipient'}</span>
+                                            {target.peerId && target.peerId !== target.label && (
+                                                <span className="text-muted"> ({target.peerId})</span>
+                                            )}
+                                            {target.source && (
+                                                <span className="text-muted"> (source: {target.source})</span>
+                                            )}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
+                    )}
+                    <div className="mb-3">
+                        <label>Additional LINE IDs</label>
+                        <textarea
+                            className="form-control"
+                            rows={3}
+                            value={lineManualIds}
+                            onChange={(e) => setLineManualIds(e.target.value)}
+                            placeholder="Enter LINE user IDs, separated by comma or new line"
+                        />
+                        <small className="text-muted">Manual IDs will be included along with detected recipients.</small>
+                    </div>
+                    <div className="mb-3">
+                        <label>Message</label>
+                        <textarea
+                            className="form-control"
+                            rows={6}
+                            value={lineData.message}
+                            onChange={handleLineMessageChange}
+                            placeholder="Add message for LINE..."
+                        />
+                    </div>
+                    <small className="text-muted">Invoice PDF will be generated automatically.</small>
+                </Modal.Body>
+                <Modal.Footer style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <Button variant="secondary" onClick={handleCloseLineModal}>
+                        Cancel
+                    </Button>
+                    <Button variant="success" onClick={handleSendLine} disabled={sendingLine}>
+                        Send LINE
+                    </Button>
+                </Modal.Footer>
+            </Modal>
+
         </>
         );
 }
