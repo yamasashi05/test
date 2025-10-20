@@ -10,9 +10,10 @@ jest.mock('../db', () => require('./mocks/dbMock'));
 const db = require('../db');
 
 jest.mock('../utils/sequenceGenerator', () => ({
-  generateInvoiceNoPerCompanyTeam: jest.fn(async () => 'INV-TEST-0100'),
+  generateInvoiceNoPerCompanyTeam: jest.fn().mockResolvedValue('INV-TEST-0100'),
 }));
 
+const sequenceGenerator = require('../utils/sequenceGenerator');
 const invoicesRouter = require('../routes/invoicesUpdate');
 
 function buildApp() {
@@ -24,15 +25,20 @@ function buildApp() {
 }
 
 describe('Invoices routes', () => {
+  beforeEach(() => {
+    sequenceGenerator.generateInvoiceNoPerCompanyTeam.mockReset().mockResolvedValue('INV-TEST-0100');
+  });
+
   test('POST /api/invoices creates invoice with items', async () => {
     const app = buildApp();
 
     // teams_users check
     db.__setDbQuerySequence([[{ one: 1 }]]);
 
-    // Connection sequence: insert invoice, insert 2 items, select invoice
+    // Connection sequence: fetch customer, insert invoice, insert 2 items, select invoice
     db.__setConnQuerySequence([
-      [{ insertId: 501 }],
+      [{ name: 'ACME', tax_id: '1234567890', address: 'Somewhere' }],
+      { insertId: 501 },
       [{}], [{}],
       [{ id: 501, invoice_ref: 'INV-TEST-0100' }],
     ]);
@@ -45,12 +51,13 @@ describe('Invoices routes', () => {
         team_id: 2,
         invoice_date: '2025-08-01',
         due_date: '2025-08-15',
-        customer_name: 'ACME',
+        customer_id: 99,
         items: [
           { description: 'X', quantity: 1, unit_price: 10, item_vat_percent: 7 },
           { description: 'Y', quantity: 2, unit_price: 5, item_vat_percent: 7 },
         ],
       });
+    expect(sequenceGenerator.generateInvoiceNoPerCompanyTeam).toHaveBeenCalled();
     expect(res.status).toBe(200);
     expect(res.body.invoice_ref).toBe('INV-TEST-0100');
   });
@@ -58,6 +65,8 @@ describe('Invoices routes', () => {
   test('GET /api/invoices lists invoices', async () => {
     const app = buildApp();
     db.__setDbQuerySequence([
+      // team check
+      [{ one: 1 }],
       // rows
       [{ id: 1, invoice_ref: 'INV-1' }],
       // count
@@ -91,6 +100,7 @@ describe('Invoices routes', () => {
 
   test('DELETE /api/invoices/:id cancels invoice when no receipts', async () => {
     const app = buildApp();
+    const ioMock = app.get('io');
 
     // ensureInvoiceAccess: team and membership
     db.__setDbQuerySequence([
@@ -107,7 +117,7 @@ describe('Invoices routes', () => {
     db.__setConnQuerySequence([
       [{ rc: 0 }],
       [{ id: 55, company_id: 1, team_id: 2, is_invoice: 1, invoice_ref: 'INV-0001', subtotal: 100, vat: 7, total: 107 }],
-      [{ insertId: 10 }],
+      { insertId: 10 },
       [],
       [],
     ]);
@@ -118,6 +128,7 @@ describe('Invoices routes', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
+    expect(ioMock.emit).toHaveBeenCalledWith('invoiceStatusUpdated', { id: 55, status: 'cancelled' });
   });
 
   test('PUT /api/invoices/:id updates invoice and items', async () => {
@@ -148,6 +159,61 @@ describe('Invoices routes', () => {
       });
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
+  });
+
+  test('PUT /api/invoices/:id/status restores invoice to issued', async () => {
+    const app = buildApp();
+    const ioMock = app.get('io');
+
+    db.__setDbQuerySequence([
+      [{ team_id: 2 }],
+      [{ one: 1 }],
+    ]);
+
+    db.__setConnQuerySequence([
+      [{ id: 9, invoice_status: 'cancelled' }],
+      [{}],
+      [],
+      [{ id: 9, invoice_status: 'issued' }],
+    ]);
+
+    const res = await request(app)
+      .put('/api/invoices/9/status')
+      .set('Authorization', 'Bearer token')
+      .send({ status: 'issued' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.status).toBe('issued');
+    expect(ioMock.emit).toHaveBeenCalledWith('invoiceStatusUpdated', { id: 9, status: 'issued' });
+  });
+
+  test('PUT /api/invoices/:id/status cancels invoice', async () => {
+    const app = buildApp();
+    const ioMock = app.get('io');
+
+    db.__setDbQuerySequence([
+      [{ team_id: 2 }],
+      [{ one: 1 }],
+    ]);
+
+    db.__setConnQuerySequence([
+      [{ rc: 0 }],
+      [{ id: 55, company_id: 1, team_id: 2, is_invoice: 1, invoice_ref: 'INV-0001', subtotal: 100, vat: 7, total: 107 }],
+      { insertId: 10 },
+      [],
+      [],
+    ]);
+
+    const res = await request(app)
+      .put('/api/invoices/55/status')
+      .set('Authorization', 'Bearer token')
+      .send({ status: 'cancelled' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.status).toBe('cancelled');
+    expect(ioMock.emit).toHaveBeenCalledWith('invoiceStatusUpdated', { id: 55, status: 'cancelled' });
   });
 
   test('DELETE /api/invoices/:id/items/:itemId deletes item', async () => {

@@ -4,6 +4,7 @@ const crypto = require('crypto');
 
 const LINE_TOKEN = (process.env.LINE_CHANNEL_ACCESS_TOKEN || '').trim();
 const ENABLE_INVOICE_LINE = /^(1|true|yes|on)$/i.test((process.env.ENABLE_LINE_INVOICE_NOTIFICATIONS || '').trim());
+const MAX_LINE_FILE_MESSAGES = 2;
 
 const fetchImpl = (...args) => (global.fetch ? global.fetch(...args) : import('node-fetch').then(({ default: f }) => f(...args)));
 
@@ -42,6 +43,39 @@ function sanitizeCustomMessage(message) {
   return text.slice(0, 1000);
 }
 
+function isPdfAttachment(att = {}) {
+  if (!att) return false;
+  const mime = String(att.mimeType || '').toLowerCase();
+  if (mime === 'application/pdf') return true;
+  const nameCandidate = String(att.displayName || att.fileName || '').toLowerCase();
+  if (nameCandidate.endsWith('.pdf')) return true;
+  const url = String(att.url || '').toLowerCase();
+  return url.includes('.pdf');
+}
+
+function sanitizeLineFileName(name, fallback = 'document.pdf', extensionHint = '.pdf') {
+  const fallbackName = fallback || 'document.pdf';
+  const raw = name ? String(name) : '';
+  const cleaned = raw.replace(/[\x00-\x1F<>:"/\\|?*]+/g, '').trim();
+  let result = cleaned || fallbackName;
+
+  if (extensionHint && extensionHint.startsWith('.') && !result.toLowerCase().endsWith(extensionHint.toLowerCase())) {
+    result = `${result.replace(/\.+$/, '')}${extensionHint}`;
+  }
+
+  if (result.length > 255) {
+    const extMatch = result.match(/\.[^.]+$/);
+    if (extMatch && extMatch[0].length < 255) {
+      const baseLength = 255 - extMatch[0].length;
+      result = `${result.slice(0, baseLength)}${extMatch[0]}`;
+    } else {
+      result = result.slice(0, 255);
+    }
+  }
+
+  return result || fallbackName;
+}
+
 function buildInvoiceMessages({ invoice, company, customer, attachments = [], customMessage = null }) {
   const ref = invoice.invoice_ref || invoice.quotation_no || `INV-${invoice.id}`;
   const amountText = formatCurrency(invoice.total || 0);
@@ -49,8 +83,12 @@ function buildInvoiceMessages({ invoice, company, customer, attachments = [], cu
   const customerName = customer?.name || invoice.customer_name || '';
   const companyName = company?.company_name || '';
   const attachmentList = Array.isArray(attachments) ? attachments.filter(att => att && att.url) : [];
+  const fileAttachmentList = attachmentList.filter(isPdfAttachment);
   const primaryAttachment = attachmentList[0] || null;
-  const attachmentText = primaryAttachment ? `ดาวน์โหลดใบแจ้งหนี้ (PDF): ${primaryAttachment.url}` : null;
+  const hasFileMessages = fileAttachmentList.length > 0;
+  const attachmentText = hasFileMessages
+    ? (fileAttachmentList.length > 1 ? 'แนบไฟล์ PDF หลายไฟล์ในแชทนี้' : 'แนบไฟล์ PDF ในแชทนี้')
+    : (primaryAttachment ? `ดาวน์โหลดใบแจ้งหนี้ (PDF): ${primaryAttachment.url}` : null);
   const summaryLines = [
     `📬 ส่งใบแจ้งหนี้ ${ref}`,
     amountText ? `ยอดสุทธิ ${amountText}` : null,
@@ -64,11 +102,12 @@ function buildInvoiceMessages({ invoice, company, customer, attachments = [], cu
     text: summaryLines.join('\n').slice(0, 1000)
   };
 
+  const hasAttachmentForAlt = hasFileMessages || Boolean(primaryAttachment);
   const altText = [
     `Invoice ${ref}`,
     amountText,
     dueText ? `Due ${dueText}` : null,
-    primaryAttachment ? 'PDF' : null
+    hasAttachmentForAlt ? 'PDF' : null
   ]
     .filter(Boolean)
     .join(' • ')
@@ -125,7 +164,11 @@ function buildInvoiceMessages({ invoice, company, customer, attachments = [], cu
         const contents = [
           {
             type: 'text',
-            text: primaryAttachment
+            text: hasFileMessages
+              ? (fileAttachmentList.length > 1
+                ? 'ระบบได้แนบไฟล์ใบแจ้งหนี้ (PDF) หลายไฟล์ไว้บนแชทนี้แล้ว'
+                : 'ระบบได้แนบไฟล์ใบแจ้งหนี้ (PDF) ไว้บนแชทนี้แล้ว')
+              : primaryAttachment
               ? 'แตะปุ่มด้านล่างเพื่อดาวน์โหลดใบแจ้งหนี้ (PDF)'
               : 'โปรดตรวจสอบอีเมลสำหรับเอกสารแนบ',
             size: 'xs',
@@ -134,7 +177,21 @@ function buildInvoiceMessages({ invoice, company, customer, attachments = [], cu
           }
         ];
 
-        if (primaryAttachment) {
+        if (hasFileMessages) {
+          const sizeToReport = Number(fileAttachmentList[0]?.size || 0);
+          if (Number.isFinite(sizeToReport) && sizeToReport > 0) {
+            const sizeMB = (sizeToReport / (1024 * 1024)).toFixed(2);
+            contents.push({
+              type: 'text',
+              text: `ขนาดไฟล์ประมาณ ${sizeMB} MB`,
+              size: 'xs',
+              color: '#9CA3AF',
+              wrap: true
+            });
+          }
+        }
+
+        if (primaryAttachment && !hasFileMessages) {
           const buttonLabel = String(primaryAttachment.buttonLabel || primaryAttachment.label || 'ดาวน์โหลด PDF')
             .slice(0, 20) || 'ดาวน์โหลด PDF';
           contents.push({
@@ -169,6 +226,25 @@ function buildInvoiceMessages({ invoice, company, customer, attachments = [], cu
   };
 
   const messages = [];
+  if (hasFileMessages) {
+    const fileMessages = fileAttachmentList.slice(0, MAX_LINE_FILE_MESSAGES).map((att, idx) => {
+      const sequenceSuffix = fileAttachmentList.length > 1 ? `-${idx + 1}` : '';
+      const fallback = `${ref}${sequenceSuffix || ''}.pdf`;
+      const sanitizedName = sanitizeLineFileName(att.displayName || att.fileName || fallback, fallback, '.pdf');
+      const sizeValue = Number(att.size || 0);
+      const fileMessage = {
+        type: 'file',
+        fileName: sanitizedName,
+        fileUrl: att.url
+      };
+      if (Number.isFinite(sizeValue) && sizeValue > 0) {
+        fileMessage.fileSize = Math.round(sizeValue);
+      }
+      return fileMessage;
+    });
+    messages.push(...fileMessages);
+  }
+
   const customText = sanitizeCustomMessage(customMessage);
   if (customText) {
     messages.push({

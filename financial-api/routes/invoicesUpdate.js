@@ -167,6 +167,202 @@ async function ensureInvoiceAccess(req, res, next) {
   }
 }
 
+async function cancelInvoiceById({ invoiceId, reason = null, userId = null, io = null }) {
+  const id = Number(invoiceId);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw createHttpError(400, 'invalid id');
+  }
+
+  const connection = await db.promise().getConnection();
+  let transactionStarted = false;
+
+  try {
+    const [[chk]] = await connection.query(
+      `SELECT (SELECT COUNT(*) FROM receipts r WHERE r.invoice_id = q.id) AS rc
+         FROM quotations q WHERE q.id = ? AND q.is_invoice = 1`,
+      [id]
+    );
+    if (!chk) throw createHttpError(404, 'ไม่พบใบแจ้งหนี้');
+    if (Number(chk.rc) > 0) {
+      throw createHttpError(400, 'มีใบเสร็จผูกอยู่ ไม่สามารถยกเลิกใบแจ้งหนี้ได้');
+    }
+
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const [[inv]] = await connection.query(
+      'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+      [id]
+    );
+    if (!inv) {
+      throw createHttpError(404, 'ไม่พบใบแจ้งหนี้');
+    }
+
+    const cancelled_reason = reason ? String(reason).slice(0, 255) : null;
+    const cancelled_by = userId || null;
+
+    const [insArch] = await connection.query(
+      `INSERT INTO cancelled_invoices (
+         orig_invoice_id, company_id, team_id,
+         invoice_ref, invoice_date, due_date, payment_method,
+         customer_name, customer_tax_id, customer_address,
+         contact_name, contact_phone, project_name,
+         sales_channel, sales_person,
+         notes, subtotal, discount, vat_percent, vat, total,
+         wht_mode, withholding_percent, withholding_amount,
+         quotation_status, invoice_status, is_invoice,
+         created_by, approveIVBy, original_created_at,
+         cancelled_by, cancelled_reason
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        inv.id, inv.company_id, inv.team_id,
+        inv.invoice_ref, inv.invoice_date, inv.due_date, inv.payment_method || '',
+        inv.customer_name, inv.customer_tax_id || '', inv.customer_address || '',
+        inv.contact_name || '', inv.contact_phone || '', inv.project_name || '',
+        inv.sales_channel || '', inv.sales_person || '',
+        inv.notes || '', inv.subtotal || 0, inv.discount || 0, inv.vat_percent, inv.vat || 0, inv.total || 0,
+        inv.wht_mode || 'none', inv.withholding_percent || 0, inv.withholding_amount || 0,
+        inv.quotation_status || 'approved', 'cancelled', 1,
+        inv.created_by || null, inv.approveIVBy || null, inv.created_at || null,
+        cancelled_by, cancelled_reason
+      ]
+    );
+    const cancelledInvoiceId = insArch.insertId;
+
+    const [items] = await connection.query(
+      'SELECT * FROM quotation_items WHERE quotation_id = ?',
+      [id]
+    );
+    for (const it of items) {
+      await connection.query(
+        `INSERT INTO cancelled_invoice_items (
+           cancelled_invoice_id, product_code, description, quantity, unit_price, remark,
+           item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          cancelledInvoiceId, it.product_code || '', it.description || '',
+          it.quantity || 0, it.unit_price || 0, it.remark || '',
+          it.item_discount || 0, it.item_wht_mode || 'none', it.item_wht_value || 0,
+          it.item_vat_percent || 0, it.item_vat_amount || 0
+        ]
+      );
+    }
+
+    await connection.query(
+      'UPDATE quotations SET invoice_status = ?, updated_at = NOW() WHERE id = ? AND is_invoice = 1',
+      ['cancelled', id]
+    );
+
+    await connection.commit();
+    transactionStarted = false;
+
+    if (io && typeof io.emit === 'function') {
+      io.emit('invoiceStatusUpdated', { id, status: 'cancelled' });
+    }
+
+    return {
+      message: '🚫 ยกเลิกใบแจ้งหนี้แล้ว',
+      cancelledInvoiceId,
+      invoice: inv
+    };
+  } catch (err) {
+    if (transactionStarted) {
+      try {
+        await connection.rollback();
+      } catch (rollbackErr) {
+        console.error('Rollback failed:', rollbackErr);
+      }
+    }
+    throw err;
+  } finally {
+    connection.release();
+  }
+}
+
+async function restoreInvoiceById({ invoiceId, userId = null, io = null }) {
+  const id = Number(invoiceId);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw createHttpError(400, 'invalid id');
+  }
+
+  const connection = await db.promise().getConnection();
+  let transactionStarted = false;
+
+  try {
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const [[invoice]] = await connection.query(
+      'SELECT id, invoice_status FROM quotations WHERE id = ? AND is_invoice = 1',
+      [id]
+    );
+    if (!invoice) {
+      throw createHttpError(404, 'Invoice not found');
+    }
+
+    const statusNow = String(invoice.invoice_status || '').toLowerCase();
+
+    if (statusNow === 'issued') {
+      const [[current]] = await connection.query(
+        'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+        [id]
+      );
+      await connection.commit();
+      transactionStarted = false;
+      if (io && typeof io.emit === 'function') {
+        io.emit('invoiceStatusUpdated', { id, status: 'issued' });
+      }
+      return { invoice: current || invoice, alreadyIssued: true };
+    }
+
+    await connection.query(
+      'UPDATE quotations SET invoice_status = ?, quotation_status = ?, approveIVBy = ?, updated_at = NOW() WHERE id = ? AND is_invoice = 1',
+      ['issued', 'approved', userId || null, id]
+    );
+
+    const [archived] = await connection.query(
+      'SELECT id FROM cancelled_invoices WHERE orig_invoice_id = ?',
+      [id]
+    );
+    if (archived.length) {
+      const ids = archived.map((row) => row.id);
+      await connection.query(
+        'DELETE FROM cancelled_invoice_items WHERE cancelled_invoice_id IN (?)',
+        [ids]
+      );
+      await connection.query(
+        'DELETE FROM cancelled_invoices WHERE id IN (?)',
+        [ids]
+      );
+    }
+
+    const [[updated]] = await connection.query(
+      'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+      [id]
+    );
+
+    await connection.commit();
+    transactionStarted = false;
+
+    if (io && typeof io.emit === 'function') {
+      io.emit('invoiceStatusUpdated', { id, status: 'issued' });
+    }
+
+    return { invoice: updated, alreadyIssued: false };
+  } catch (err) {
+    if (transactionStarted) {
+      try {
+        await connection.rollback();
+      } catch (rollbackErr) {
+        console.error('Rollback failed:', rollbackErr);
+      }
+    }
+    throw err;
+  } finally {
+    connection.release();
+  }
+}
+
 /* ────────────────────────────────────────────────────────────
  * Insert Invoice with per-company sequence (retry on dup)
  * ──────────────────────────────────────────────────────────── */
@@ -474,11 +670,25 @@ router.post('/:id/line-preview', authenticateToken, async (req, res) => {
       return res.status(500).json({ error: 'Failed to generate LINE preview' });
     }
 
+    const invoiceLabel = invoice.invoice_ref || invoice.quotation_no || `INV-${invoice.id}`;
+    const safeBase = sanitizeFilenameSegment(invoiceLabel, 'invoice');
+    const { label, buttonLabel } = buildLineAttachmentLabels(invoiceLabel);
+    const attachments = [{
+      source: 'invoice',
+      willGenerate: true,
+      label,
+      buttonLabel,
+      displayName: `${invoiceLabel || 'invoice'}.pdf`,
+      fileName: `${safeBase}.pdf`,
+      mimeType: 'application/pdf'
+    }];
+
     res.json({
       message: gen.body,
       lineEnabled: true,
       targets: peerLookup?.peers || [],
       lookup: peerLookup?.logs || [],
+      attachments
     });
   } catch (err) {
     console.error('❌ LINE preview error:', err.message);
@@ -694,12 +904,19 @@ router.post(
 
       const publicUrl = `${baseUrl}/uploads/line/invoices/${encodeURIComponent(fileName)}`;
       const { label, buttonLabel } = buildLineAttachmentLabels(invoiceLabel);
+      const originalUploadName = (() => {
+        const raw = req.file?.originalname ? String(req.file.originalname).trim() : '';
+        if (!raw) return null;
+        return path.basename(raw).replace(/[<>:"/\\|?*\x00-\x1F]/g, '').slice(0, 180) || null;
+      })();
       const attachments = [{
         url: publicUrl,
         label,
         buttonLabel,
         fileName,
+        displayName: originalUploadName || `${safeBase}.pdf`,
         size: req.file.size || req.file.buffer.length || 0,
+        mimeType: req.file.mimetype || 'application/pdf',
       }];
 
       let manualPeerIds = [];
@@ -1339,93 +1556,74 @@ router.get('/outstanding', authenticateToken, async (req, res) => {
 });
 
 
+// 🔁 PUT /api/invoices/:id/status — เปลี่ยนสถานะใบแจ้งหนี้ (approve / cancel)
+router.put('/:id/status', authenticateToken, ensureInvoiceAccess, async (req, res) => {
+  const { id } = req.params;
+  const targetStatus = String(req.body?.status || '').trim().toLowerCase();
+  const io = req.app.get('io');
+
+  try {
+    if (targetStatus === 'issued') {
+      const result = await restoreInvoiceById({
+        invoiceId: id,
+        userId: req.user?.id || null,
+        io
+      });
+      return res.json({
+        success: true,
+        status: 'issued',
+        data: result.invoice,
+        alreadyIssued: Boolean(result.alreadyIssued)
+      });
+    }
+
+    if (targetStatus === 'cancelled') {
+      const result = await cancelInvoiceById({
+        invoiceId: id,
+        reason: req.body?.reason || null,
+        userId: req.user?.id || null,
+        io
+      });
+      return res.json({
+        success: true,
+        status: 'cancelled',
+        message: result.message,
+        cancelled_invoice_id: result.cancelledInvoiceId
+      });
+    }
+
+    return res.status(400).json({ error: 'Invalid status' });
+  } catch (err) {
+    if (err?.status) {
+      return res.status(err.status).json({ error: err.message || 'Failed to update invoice status' });
+    }
+    console.error('❌ Update invoice status error:', err);
+    return res.status(500).json({ error: 'Failed to update invoice status' });
+  }
+});
+
 // 🗑️ DELETE /api/invoices/:id — ยกเลิกใบแจ้งหนี้ (Soft-cancel)
 router.delete('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   const { id } = req.params;
-  const connection = await db.promise().getConnection();
-
   try {
-    // ถ้ามีใบเสร็จแล้ว ไม่อนุญาตให้ยกเลิก (คงกติกาเดิม)
-    const [[chk]] = await connection.query(
-      `SELECT (SELECT COUNT(*) FROM receipts r WHERE r.invoice_id = q.id) AS rc
-         FROM quotations q WHERE q.id = ? AND q.is_invoice = 1`,
-      [id]
-    );
-    if (!chk) return res.status(404).json({ error: 'ไม่พบใบแจ้งหนี้' });
-    if (Number(chk.rc) > 0) {
-      return res.status(400).json({ error: 'มีใบเสร็จผูกอยู่ ไม่สามารถยกเลิกใบแจ้งหนี้ได้' });
-    }
+    const result = await cancelInvoiceById({
+      invoiceId: id,
+      reason: req.body?.reason || null,
+      userId: req.user?.id || null,
+      io: req.app.get('io')
+    });
 
-    await connection.beginTransaction();
-
-    // Archive snapshot of invoice before cancellation
-    const [[inv]] = await connection.query(
-      'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
-      [id]
-    );
-    if (!inv) {
-      await connection.rollback();
-      return res.status(404).json({ error: 'ไม่พบใบแจ้งหนี้' });
-    }
-
-    // Insert archive header
-    const cancelled_reason = (req.body && req.body.reason) ? String(req.body.reason).slice(0, 255) : null;
-    const cancelled_by = req.user && req.user.id ? req.user.id : null;
-
-    const [insArch] = await connection.query(
-      `INSERT INTO cancelled_invoices (
-         orig_invoice_id, company_id, team_id,
-         invoice_ref, invoice_date, due_date, payment_method,
-         customer_name, customer_tax_id, customer_address,
-         contact_name, contact_phone, project_name,
-         sales_channel, sales_person,
-         notes, subtotal, discount, vat_percent, vat, total,
-         wht_mode, withholding_percent, withholding_amount,
-         quotation_status, invoice_status, is_invoice,
-         created_by, approveIVBy, original_created_at,
-         cancelled_by, cancelled_reason
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        inv.id, inv.company_id, inv.team_id,
-        inv.invoice_ref, inv.invoice_date, inv.due_date, inv.payment_method || '',
-        inv.customer_name, inv.customer_tax_id || '', inv.customer_address || '',
-        inv.contact_name || '', inv.contact_phone || '', inv.project_name || '',
-        inv.sales_channel || '', inv.sales_person || '',
-        inv.notes || '', inv.subtotal || 0, inv.discount || 0, inv.vat_percent, inv.vat || 0, inv.total || 0,
-        inv.wht_mode || 'none', inv.withholding_percent || 0, inv.withholding_amount || 0,
-        inv.quotation_status || 'approved', 'cancelled', 1,
-        inv.created_by || null, inv.approveIVBy || null, inv.created_at || null,
-        cancelled_by, cancelled_reason
-      ]
-    );
-
-    const cancelled_invoice_id = insArch.insertId;
-
-    // Copy items
-    const [items] = await connection.query('SELECT * FROM quotation_items WHERE quotation_id = ?', [id]);
-    for (const it of items) {
-      await connection.query(
-        `INSERT INTO cancelled_invoice_items (
-           cancelled_invoice_id, product_code, description, quantity, unit_price, remark,
-           item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          cancelled_invoice_id, it.product_code || '', it.description || '',
-          it.quantity || 0, it.unit_price || 0, it.remark || '',
-          it.item_discount || 0, it.item_wht_mode || 'none', it.item_wht_value || 0,
-          it.item_vat_percent || 0, it.item_vat_amount || 0
-        ]
-      );
-    }
-    await connection.query('UPDATE quotations SET invoice_status = ? WHERE id = ? AND is_invoice = 1', ['cancelled', id]);
-    await connection.commit();
-    res.json({ success: true, message: '🚫 ยกเลิกใบแจ้งหนี้แล้ว' });
+    res.json({
+      success: true,
+      message: result.message,
+      cancelled_invoice_id: result.cancelledInvoiceId
+    });
   } catch (err) {
-    await connection.rollback();
+    if (err?.status) {
+      return res.status(err.status).json({ error: err.message });
+    }
     console.error('❌ Cancel invoice error:', err);
     res.status(500).json({ error: 'เกิดข้อผิดพลาดในการยกเลิกใบแจ้งหนี้' });
-  } finally {
-    connection.release();
   }
 });
 
