@@ -586,8 +586,6 @@ async function prepareInvoicePdfAttachment({ invoiceId, invoiceRef }) {
       : labelBase,
     size: pdfInfo.size || 0,
     fileName: pdfInfo.fileName,
-    displayName: pdfInfo.fileName,
-    mimeType: 'application/pdf',
   };
 }
 
@@ -634,8 +632,6 @@ async function notifyInvoiceToCustomer({ invoiceId, header, companyId, invoiceRe
         buttonLabel: attachment.buttonLabel || null,
         size: attachment.size || 0,
         fileName: attachment.fileName || null,
-        displayName: attachment.displayName || attachment.fileName || null,
-        mimeType: attachment.mimeType || 'application/pdf',
       });
     }
 
