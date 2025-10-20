@@ -355,7 +355,7 @@ export default function ServiceContractInvoicePanel() {
 
       <section className="mb-4">
         <h6 className="fw-semibold">1. เลือกบริษัทและปลายทาง LINE</h6>
-        <div className="row g-3 align-items-end">
+        <div className="row g-3"> 
           <div className="col-md-4">
             <label className="form-label">ค้นหาบริษัท</label>
             <input
@@ -402,6 +402,7 @@ export default function ServiceContractInvoicePanel() {
             {destLoading && <div className="form-text text-muted">กำลังโหลดปลายทาง...</div>}
           </div>
           <div className="col-md-1 d-grid">
+            <label className="form-label invisible">&nbsp;</label> 
             <button className="btn btn-primary" type="button" onClick={handleAddTarget}>
               เพิ่ม
             </button>
