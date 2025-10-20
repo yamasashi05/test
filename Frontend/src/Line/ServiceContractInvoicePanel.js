@@ -401,12 +401,11 @@ export default function ServiceContractInvoicePanel() {
             </select>
             {destLoading && <div className="form-text text-muted">กำลังโหลดปลายทาง...</div>}
           </div>
-          <div className="col-md-1 d-grid">
-            <label className="form-label invisible">&nbsp;</label> 
-            <button className="btn btn-primary" type="button" onClick={handleAddTarget}>
-              เพิ่ม
-            </button>
-          </div>
+          <div className="col-md-1 d-flex align-items-center"> {/* Change from "col-md-1 d-grid" */}
+          <button className="btn btn-primary" type="button" onClick={handleAddTarget}>
+            เพิ่ม
+          </button>
+        </div>
         </div>
 
         <div className="mt-3">
