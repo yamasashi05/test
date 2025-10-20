@@ -30,6 +30,16 @@ export default function InvoicePaperPage() {
     const [lineDisabledReason, setLineDisabledReason] = useState(null);
     const [lineTargets, setLineTargets] = useState([]);
     const [lineManualIds, setLineManualIds] = useState('');
+    const [lineManualInput, setLineManualInput] = useState('');
+    const [lineAttachments, setLineAttachments] = useState([]);
+    const manualLineList = React.useMemo(
+        () =>
+            lineManualIds
+                .split(/[\n,]/)
+                .map((s) => s.trim())
+                .filter(Boolean),
+        [lineManualIds]
+    );
 
     useEffect(() => {
     setLoading(true);
@@ -214,6 +224,8 @@ export default function InvoicePaperPage() {
             setLineData({ message: response.data?.message || '' });
             setLineTargets(Array.isArray(response.data?.targets) ? response.data.targets : []);
             setLineManualIds('');
+            setLineManualInput('');
+            setLineAttachments(Array.isArray(response.data?.attachments) ? response.data.attachments : []);
             setShowLineModal(true);
         } catch (err) {
             console.error('LINE preview error:', {
@@ -227,6 +239,7 @@ export default function InvoicePaperPage() {
                 setLineDisabledReason(apiMessage);
             }
             setLineData({ message: '' });
+            setLineAttachments([]);
         } finally {
             setPreviewLoading(null);
         }
@@ -236,10 +249,38 @@ export default function InvoicePaperPage() {
         setShowLineModal(false);
         setLineManualIds('');
         setLineTargets([]);
+        setLineManualInput('');
+        setLineAttachments([]);
     };
 
     const handleLineMessageChange = (e) => {
         setLineData({ message: e.target.value });
+    };
+
+    const handleAddManualLine = () => {
+        const candidate = lineManualInput.trim();
+        if (!candidate) {
+            return;
+        }
+        if (manualLineList.includes(candidate)) {
+            setLineManualInput('');
+            return;
+        }
+        const updated = [...manualLineList, candidate];
+        setLineManualIds(updated.join('\n'));
+        setLineManualInput('');
+    };
+
+    const handleManualLineKeyDown = (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            handleAddManualLine();
+        }
+    };
+
+    const handleRemoveManualLine = (target) => {
+        const updated = manualLineList.filter((item) => item !== target);
+        setLineManualIds(updated.join('\n'));
     };
 
     const handleSendLine = async () => {
@@ -255,12 +296,8 @@ export default function InvoicePaperPage() {
             const formData = new FormData();
             formData.append('message', message);
             formData.append('invoice_pdf', pdfFile);
-            const manualList = lineManualIds
-              .split(/[\n,]/)
-              .map((s) => s.trim())
-              .filter(Boolean);
-            if (manualList.length > 0) {
-              formData.append('manual_line_ids', JSON.stringify(manualList));
+            if (manualLineList.length > 0) {
+              formData.append('manual_line_ids', JSON.stringify(manualLineList));
             }
             await axios.post(
                 `${process.env.REACT_APP_API_URL}/api/invoices/${id}/send-line`,
@@ -274,7 +311,9 @@ export default function InvoicePaperPage() {
             );
             alert('LINE message sent successfully');
             setLineManualIds('');
+            setLineManualInput('');
             setLineTargets([]);
+            setLineAttachments([]);
             setShowLineModal(false);
         } catch (err) {
             console.error('LINE send error:', err.response?.data || err.message);
@@ -691,16 +730,66 @@ const handleFileChange = (e) => {
                             </ul>
                         </div>
                     )}
+                    {lineAttachments.length > 0 && (
+                        <div className="mb-3">
+                            <label>Attachments</label>
+                            <ul className="list-unstyled small mb-0">
+                                {lineAttachments.map((attachment, idx) => {
+                                    const key = attachment.fileName || attachment.displayName || idx;
+                                    const primaryLabel = attachment.displayName || attachment.label || attachment.fileName || `Attachment ${idx + 1}`;
+                                    return (
+                                        <li key={key} className="border rounded px-2 py-1 mb-1">
+                                            <div className="fw-semibold">{primaryLabel}</div>
+                                            {attachment.label && attachment.label !== primaryLabel && (
+                                                <div className="text-muted">{attachment.label}</div>
+                                            )}
+                                            {attachment.url ? (
+                                                <a href={attachment.url} target="_blank" rel="noopener noreferrer">
+                                                    Open
+                                                </a>
+                                            ) : (
+                                                attachment.willGenerate && (
+                                                    <div className="text-muted">Generated when sending</div>
+                                                )
+                                            )}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
+                    )}
                     <div className="mb-3">
-                        <label>Additional LINE IDs</label>
-                        <textarea
-                            className="form-control"
-                            rows={3}
-                            value={lineManualIds}
-                            onChange={(e) => setLineManualIds(e.target.value)}
-                            placeholder="Enter LINE user IDs, separated by comma or new line"
-                        />
-                        <small className="text-muted">Manual IDs will be included along with detected recipients.</small>
+                        <label>Add LINE usernames or IDs</label>
+                        <div className="d-flex gap-2">
+                            <input
+                                type="text"
+                                className="form-control"
+                                value={lineManualInput}
+                                onChange={(e) => setLineManualInput(e.target.value)}
+                                onKeyDown={handleManualLineKeyDown}
+                                placeholder="Enter LINE username and press Enter"
+                            />
+                            <Button variant="outline-primary" onClick={handleAddManualLine}>
+                                Add
+                            </Button>
+                        </div>
+                        {manualLineList.length > 0 && (
+                            <ul className="list-unstyled small mt-2 mb-0">
+                                {manualLineList.map((item) => (
+                                    <li key={item} className="d-flex align-items-center justify-content-between border rounded px-2 py-1 mb-1">
+                                        <span className="me-2">{item}</span>
+                                        <Button
+                                            variant="link"
+                                            className="p-0 text-danger"
+                                            onClick={() => handleRemoveManualLine(item)}
+                                        >
+                                            Remove
+                                        </Button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                        <small className="text-muted">Manual usernames or IDs will be included along with detected recipients.</small>
                     </div>
                     <div className="mb-3">
                         <label>Message</label>
@@ -712,7 +801,7 @@ const handleFileChange = (e) => {
                             placeholder="Add message for LINE..."
                         />
                     </div>
-                    <small className="text-muted">Invoice PDF will be generated automatically.</small>
+                    <small className="text-muted">Invoice PDF attachment will be generated automatically when sending.</small>
                 </Modal.Body>
                 <Modal.Footer style={{ display: 'flex', justifyContent: 'flex-end' }}>
                     <Button variant="secondary" onClick={handleCloseLineModal}>

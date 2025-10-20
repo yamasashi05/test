@@ -5,8 +5,8 @@ let dbQueryQueue = [];
 let connQueryQueue = [];
 
 function wrapRows(rows) {
-  // Most routes use either [rows] or [[row]] destructuring
-  return [Array.isArray(rows) ? rows : [rows]];
+  // Mimic mysql2: queries resolve to [rows]
+  return [rows];
 }
 
 const connection = {
