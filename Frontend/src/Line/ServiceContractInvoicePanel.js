@@ -29,6 +29,61 @@ const normalizeTargetsForPayload = (targets = []) =>
     .filter((t) => t.companyId != null && t.peerId);
 
 const ensureHHmm = (time) => (/^([01]\d|2[0-3]):([0-5]\d)$/.test(String(time || "")) ? time : "09:00");
+const pad2 = (value) => String(value).padStart(2, "0");
+const parseDateInput = (value) => {
+  if (!value || typeof value !== "string") return null;
+  const parts = value.split("-");
+  if (parts.length !== 3) return null;
+  const [yearStr, monthStr, dayStr] = parts;
+  const year = Number(yearStr);
+  const month = Number(monthStr) - 1;
+  const day = Number(dayStr);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return null;
+  return new Date(year, month, day);
+};
+const daysInMonth = (year, monthIndex) => new Date(year, monthIndex + 1, 0).getDate();
+const formatDateTimeThai = (date) =>
+  date
+    ? new Intl.DateTimeFormat("th-TH", {
+        dateStyle: "full",
+        timeStyle: "short",
+      }).format(date)
+    : "";
+const deriveYearMonth = (date) => `${date.getFullYear()}-${pad2(date.getMonth() + 1)}`;
+const computeMonthlyTarget = (baseDate, offset = 0) => {
+  if (!(baseDate instanceof Date) || Number.isNaN(baseDate.getTime())) return null;
+  const adjusted = new Date(baseDate);
+  adjusted.setHours(0, 0, 0, 0);
+  adjusted.setDate(1);
+  adjusted.setMonth(adjusted.getMonth() + offset);
+  return deriveYearMonth(adjusted);
+};
+const computeTargetMonthFromString = (dateStr, offset = 0) => {
+  const base = parseDateInput(dateStr);
+  const offsetNum = Number(offset);
+  if (!base || !Number.isFinite(offsetNum)) return null;
+  return computeMonthlyTarget(base, offsetNum);
+};
+const computeNextMonthlyRun = (day, hhmm, reference = new Date()) => {
+  const dayNum = Number(day);
+  if (!Number.isFinite(dayNum) || dayNum < 1 || dayNum > 31) return null;
+  if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(String(hhmm || ""))) return null;
+  const [hour, minute] = hhmm.split(":").map((part) => Number(part));
+  const nextRun = new Date(reference);
+  nextRun.setSeconds(0, 0);
+  nextRun.setMinutes(minute);
+  nextRun.setHours(hour);
+  nextRun.setDate(1);
+  const safeDayCurrent = Math.min(dayNum, daysInMonth(nextRun.getFullYear(), nextRun.getMonth()));
+  nextRun.setDate(safeDayCurrent);
+  if (nextRun <= reference) {
+    nextRun.setMonth(nextRun.getMonth() + 1);
+    const safeDayNext = Math.min(dayNum, daysInMonth(nextRun.getFullYear(), nextRun.getMonth()));
+    nextRun.setDate(safeDayNext);
+    nextRun.setHours(hour, minute, 0, 0);
+  }
+  return nextRun;
+};
 
 export default function ServiceContractInvoicePanel() {
   const [destinations, setDestinations] = useState([]);
@@ -120,6 +175,21 @@ export default function ServiceContractInvoicePanel() {
   }, [companyQuery, loadCompanies]);
 
   const targetsPayload = useMemo(() => normalizeTargetsForPayload(targets), [targets]);
+  const monthOffsetNumber = useMemo(() => {
+    const value = Number(monthOffset);
+    return Number.isFinite(value) ? value : 0;
+  }, [monthOffset]);
+  const scheduleSummary = useMemo(() => {
+    const hhmm = ensureHHmm(schedTime);
+    const nextRun = computeNextMonthlyRun(dayOfMonth, hhmm);
+    if (!nextRun) return null;
+    const invoiceMonth = computeMonthlyTarget(nextRun, monthOffsetNumber);
+    return {
+      nextRun,
+      invoiceMonth,
+    };
+  }, [dayOfMonth, schedTime, monthOffsetNumber]);
+  const manualTargetMonth = useMemo(() => computeTargetMonthFromString(manualDate, monthOffsetNumber), [manualDate, monthOffsetNumber]);
 
   const handleAddTarget = () => {
     const company = companies.find((c) => String(c.id) === String(selectedCompanyId));
@@ -162,6 +232,7 @@ export default function ServiceContractInvoicePanel() {
     setTargets([]);
     setIsActive(true);
     setEditingId(null);
+    setManualDate(defaultMonthBase());
   };
 
   const loadScheduleToForm = (schedule) => {
@@ -209,7 +280,7 @@ export default function ServiceContractInvoicePanel() {
     const payload = {
       time: schedTime,
       dayOfMonth: day,
-      monthOffset: Number(monthOffset) || 0,
+      monthOffset: monthOffsetNumber,
       invoiceStatus,
       notificationDisabled,
       targets: targetList,
@@ -311,12 +382,18 @@ export default function ServiceContractInvoicePanel() {
   const handleRunOnce = async () => {
     const payload = buildManualPayload();
     if (!payload) return;
+    const offsetLabel = Number.isFinite(monthOffsetNumber) ? (monthOffsetNumber > 0 ? `+${monthOffsetNumber}` : monthOffsetNumber) : null;
     const { isConfirmed } = await MySwal.fire({
       icon: "question",
       title: "ยืนยันส่งใบแจ้งหนี้ไปยัง LINE?",
-      html: `จะส่งให้บริษัท <b>${targets.length}</b> รายการ`,
+      html: [
+        `จะส่งให้บริษัท <b>${targets.length}</b> รายการ`,
+        manualTargetMonth ? `รอบข้อมูลใบแจ้งหนี้: <b>${manualTargetMonth}</b>${offsetLabel != null ? ` (offset ${offsetLabel})` : ""}` : null,
+      ]
+        .filter(Boolean)
+        .join("<br/>"),
       showCancelButton: true,
-      confirmButtonText: "ส่งเลย",
+      confirmButtonText: "ส่งทันที",
       cancelButtonText: "ยกเลิก",
     });
     if (!isConfirmed) return;
@@ -534,6 +611,13 @@ export default function ServiceContractInvoicePanel() {
           </div>
         </div>
 
+        {scheduleSummary && (
+          <div className="alert alert-secondary mt-3">
+            <div className="fw-semibold">รอบการส่งถัดไป: {formatDateTimeThai(scheduleSummary.nextRun)}</div>
+            {scheduleSummary.invoiceMonth && <div>จะดึงใบแจ้งหนี้ของเดือน: {scheduleSummary.invoiceMonth}</div>}
+          </div>
+        )}
+
         <div className="d-flex gap-2 mt-3">
           <button className="btn btn-success" type="button" onClick={handleSaveSchedule} disabled={scheduleSaving}>
             {scheduleSaving ? "กำลังบันทึก..." : editingId ? "บันทึกการแก้ไข" : "สร้างตารางเวลา"}
@@ -557,13 +641,19 @@ export default function ServiceContractInvoicePanel() {
               value={manualDate}
               onChange={(e) => setManualDate(e.target.value)}
             />
+            {manualTargetMonth && (
+              <div className="form-text">
+                จะใช้ใบแจ้งหนี้เดือน {manualTargetMonth}
+                {Number.isFinite(monthOffsetNumber) ? ` (offset ${monthOffsetNumber > 0 ? `+${monthOffsetNumber}` : monthOffsetNumber})` : ""}
+              </div>
+            )}
           </div>
           <div className="col-md-9 d-flex gap-2">
             <button className="btn btn-outline-primary" type="button" onClick={handlePreview} disabled={previewLoading}>
               {previewLoading ? "กำลังพรีวิว..." : "พรีวิวข้อความ"}
             </button>
             <button className="btn btn-primary" type="button" onClick={handleRunOnce} disabled={runLoading}>
-              {runLoading ? "กำลังส่ง..." : "ส่งเลย (Run Once)"}
+              {runLoading ? "กำลังส่ง..." : "ส่งทันที"}
             </button>
           </div>
         </div>
