@@ -7,11 +7,7 @@ const MySwal = withReactContent(Swal);
 const DEFAULT_TEMPLATE = "ใบแจ้งหนี้ {invoiceRef} สำหรับ {customerName} ยอดสุทธิ {amountTHB} กำหนดชำระ {dueDate}";
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
-const defaultMonthBase = () => {
-  const d = new Date();
-  d.setMonth(d.getMonth() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-};
+const defaultMonthBase = () => todayStr();
 
 const toCurrency = (amount) => {
   const num = Number(amount || 0);
