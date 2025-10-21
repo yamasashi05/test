@@ -1,5 +1,4 @@
 // pages/LineGroup.js — LINE Group Sender (App + utils merged)
-import Sidebar from '../Components/Sidebar';
 import React, { useMemo, useState, useEffect, useCallback } from "react";
 import SendPanel from "./LineSend";
 import InboxPanel from "./LineInbox";
@@ -243,7 +242,6 @@ export default function LineGroupPage() {
         <div className="container-fluid py-3 d-flex align-items-center justify-content-between">
           <div className="d-flex align-items-center gap-3">
             <div className="bg-success bg-gradient rounded-3 d-inline-flex align-items-center justify-content-center" style={{ width: 36, height: 36 }}>
-              <div ><Sidebar /></div>
               <i className="bi bi-chat-dots text-white" />
             </div>
             <div>

@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import * as XLSX from 'xlsx';
 import { Table, Button, Container, Spinner } from 'react-bootstrap';
-import Sidebar from '../Components/Sidebar';
 export default function OcrCreditDocsPage() {
     const [docs, setDocs] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -74,7 +73,6 @@ export default function OcrCreditDocsPage() {
 
     return (
         <Container className="py-4">
-            <Sidebar />
             <h3 className="mb-4">💳 รายการใบแจ้งยอดบัตรเครดิต (OCR)</h3>
             <div className="d-flex justify-content-between mb-3">
                 <Button variant="outline-primary" onClick={fetchDocs}>🔄 โหลดข้อมูลใหม่</Button>
