@@ -191,10 +191,17 @@
 }
 
 .dashboard-section__grid--analytics {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   align-items: stretch;
+}
+
+@media (min-width: 1200px) {
+  .dashboard-section__grid--analytics {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
 }
 
 .dashboard-card {
@@ -207,18 +214,30 @@
   gap: 1.25rem;
 }
 
-.dashboard-card--kpis {
-  flex: 1 1 280px;
-  max-width: 360px;
+.dashboard-card--compact {
+  padding: 1.1rem 1.25rem;
+  border-radius: 16px;
+  gap: 1rem;
+}
+
+.dashboard-card--compact .dashboard-card__title {
+  font-size: 1.1rem;
+}
+
+.dashboard-card--compact .dashboard-card__subtitle {
+  font-size: 0.85rem;
+}
+
+.dashboard-card--kpis,
+.dashboard-card--pie,
+.dashboard-card--panel,
+.dashboard-card--graph,
+.dashboard-card--debtors {
+  width: 100%;
 }
 
 .dashboard-card--panel {
-  flex: 1 1 320px;
-  min-height: 420px;
-}
-
-.dashboard-card--pie {
-  flex: 1 1 320px;
+  min-height: 0;
 }
 
 .dashboard-card--pie .dashboard-card__body {
@@ -230,10 +249,124 @@
 }
 
 .dashboard-card--graph {
-  flex: 2 1 480px;
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  grid-column: 1 / -1;
+}
+
+.dashboard-card--debtors {
+  grid-column: 1 / -1;
+}
+
+.dashboard-card--debtors .debtors-tracked {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.dashboard-card--debtors .debtors-tracked__header {
+  margin-bottom: 0 !important;
+  gap: 0.75rem !important;
+}
+
+.dashboard-card--debtors .debtors-tracked__summary {
+  border-radius: 14px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0;
+  background: rgba(15, 23, 42, 0.03);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.dashboard-card--debtors .debtors-tracked__cards {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.dashboard-card--debtors .debtors-card {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.08), rgba(14, 165, 233, 0.08));
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 14px;
+  padding: 1rem 1.1rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  text-align: left;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.dashboard-card--debtors .debtors-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(59, 130, 246, 0.4);
+  box-shadow: 0 14px 28px rgba(148, 163, 184, 0.25);
+}
+
+.dashboard-card--debtors .debtors-card:focus-visible {
+  outline: 2px solid rgba(59, 130, 246, 0.6);
+  outline-offset: 3px;
+}
+
+.dashboard-card--debtors .debtors-card__name {
+  grid-column: 1 / -1;
+  font-weight: 600;
+  font-size: 1rem;
+  color: #1e293b;
+}
+
+.dashboard-card--debtors .debtors-card__metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.dashboard-card--debtors .debtors-card__metric-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #38bdf8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dashboard-card--debtors .debtors-card__metric-label--overdue {
+  color: #f97316;
+}
+
+.dashboard-card--debtors .debtors-card__metric-value {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.dashboard-card--debtors .debtors-card__metric-value--overdue {
+  color: #c2410c;
+}
+
+.dashboard-card--debtors .debtors-card__metric-count {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.dashboard-card--debtors .debtors-card__divider {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .dashboard-card--debtors .debtors-card {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .dashboard-card--debtors .debtors-card__divider {
+    display: block;
+    width: 1px;
+    background: rgba(148, 163, 184, 0.35);
+    grid-row: span 2;
+    justify-self: center;
+    margin: 0 0.25rem;
+  }
 }
 
 .dashboard-card--full {
@@ -277,6 +410,28 @@
   color: #94a3b8;
   margin: 0;
   font-size: 0.9rem;
+}
+
+@media (min-width: 1200px) {
+  .dashboard-card--kpis {
+    grid-column: 1 / span 6;
+  }
+
+  .dashboard-card--pie {
+    grid-column: 7 / span 6;
+  }
+
+  .dashboard-card--graph {
+    grid-column: 1 / span 12;
+  }
+
+  .dashboard-card--panel {
+    grid-column: 1 / span 6;
+  }
+
+  .dashboard-card--debtors {
+    grid-column: 7 / span 6;
+  }
 }
 
 .dashboard-kpis {
