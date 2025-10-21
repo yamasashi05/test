@@ -246,6 +246,7 @@ export default function Sidebar() {
 
   useEffect(() => {
     document.documentElement.setAttribute("data-bs-theme", darkMode ? "dark" : "light");
+    document.documentElement.style.colorScheme = darkMode ? "dark" : "light";
     localStorage.setItem("darkMode", JSON.stringify(darkMode));
   }, [darkMode]);
 
