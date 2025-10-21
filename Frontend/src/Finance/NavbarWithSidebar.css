@@ -9,6 +9,8 @@
   justify-content: space-between;
   gap: 1.5rem;
   margin-bottom: 1.5rem;
+  position: relative;
+  z-index: 5;
 }
 
 .navbar-with-sidebar__left {
@@ -71,6 +73,10 @@
   display: flex;
   align-items: center;
   gap: 0.35rem;
+}
+
+.navbar-with-sidebar__dropdown {
+  position: relative;
 }
 
 .navbar-with-sidebar__toggle {
