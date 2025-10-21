@@ -77,6 +77,12 @@ const HIDE_AI_AGENT_PATHS = [
   '/logsviewer',
   '/manage-users',
   '/ai-assistant',
+  '/verify-email',
+  '/reset-password',
+  '/invoice',
+  '/quotation',
+  '/receipt',
+  '/credit-note',
 ];
 
 
