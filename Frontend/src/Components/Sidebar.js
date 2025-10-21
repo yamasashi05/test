@@ -333,6 +333,13 @@ export default function Sidebar() {
     });
   }, [language, navigate]);
 
+  const handleToggleCollapse = useCallback(() => {
+    setIsCollapsed((prev) => !prev);
+    setOpenDropdown(null);
+    setFloatingMenuStyles(null);
+    setProfileOpen(false);
+  }, []);
+
   const toggleLanguage = () => {
     const newLang = language === "th" ? "en" : "th";
     setLanguage(newLang);
@@ -718,7 +725,7 @@ export default function Sidebar() {
                   <button
                     type="button"
                     className="profile-collapse-btn"
-                    onClick={() => setIsCollapsed((prev) => !prev)}
+                    onClick={handleToggleCollapse}
                     title={'Collapse sidebar'}
                     aria-label={'Collapse sidebar'}
                   >
@@ -795,7 +802,7 @@ export default function Sidebar() {
                 <button
                   type="button"
                   className="menu-item"
-                  onClick={() => setIsCollapsed((prev) => !prev)}
+                  onClick={handleToggleCollapse}
                   title={'Expand sidebar'}
                   aria-label={'Expand sidebar'}
                 >
