@@ -9,7 +9,6 @@ import StatusUpdate from '../Sme/StatusUpdate'
 import { TasksProvider } from '../Sme/TasksContext';
 import SummaryChart from '../Sme/SummaryChart';
 import { useTasks } from '../Sme/TasksContext';
-import Sidebar from '../Components/Sidebar';
 
 function TeamUsers() {
   const [teams, setTeams] = useState([]);
@@ -79,7 +78,6 @@ function TeamUsers() {
 
   return (
     <>
-      <Sidebar />
       <Container>
 
       <h4>👥 จัดการสมาชิกในทีม (Team Members)</h4>

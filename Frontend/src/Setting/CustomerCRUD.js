@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Table, Button, Modal, Form, Row, Col, Spinner, InputGroup } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import axios from 'axios';
-import Sidebar from '../Components/Sidebar';
 
 // -------------------------------
 // Config & Helpers
@@ -325,7 +324,6 @@ export default function CustomerCRUD() {
   // -------------------------------
   return (
     <div>
-      <Sidebar />
 
       <div className="d-flex justify-content-between align-items-center mb-2">
         <h5 className="m-0">รายชื่อลูกค้า</h5>
