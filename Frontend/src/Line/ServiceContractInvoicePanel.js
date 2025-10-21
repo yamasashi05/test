@@ -99,12 +99,12 @@ export default function ServiceContractInvoicePanel() {
   const [destinations, setDestinations] = useState([]);
   const [destLoading, setDestLoading] = useState(false);
 
-  const [companies, setCompanies] = useState([]);
-  const [companyQuery, setCompanyQuery] = useState("");
-  const [companyLoading, setCompanyLoading] = useState(false);
+  const [customers, setCustomers] = useState([]);
+  const [customerQuery, setCustomerQuery] = useState("");
+  const [customerLoading, setCustomerLoading] = useState(false);
 
   const [targets, setTargets] = useState([]);
-  const [selectedCompanyId, setSelectedCompanyId] = useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [selectedPeerId, setSelectedPeerId] = useState("");
 
   const [schedTime, setSchedTime] = useState("09:00");
@@ -139,8 +139,8 @@ export default function ServiceContractInvoicePanel() {
     }
   }, []);
 
-  const loadCompanies = useCallback(async (q = "") => {
-    setCompanyLoading(true);
+  const loadCustomers = useCallback(async (q = "") => {
+    setCustomerLoading(true);
     try {
       const params = q ? { q } : {};
       const { data } = await api.get("/customers/search", { params });
@@ -150,12 +150,12 @@ export default function ServiceContractInvoicePanel() {
         name: c.name || "",
         taxId: c.tax_id || "",
       }));
-      setCompanies(mapped);
+      setCustomers(mapped);
     } catch (e) {
-      console.error("Failed to load companies", e);
-      MySwal.fire("โหลดรายชื่อบริษัทไม่สำเร็จ", e?.response?.data?.error || e?.message || "Error", "error");
+      console.error("Failed to load customers", e);
+      MySwal.fire("โหลดรายชื่อลูกค้าไม่สำเร็จ", e?.response?.data?.error || e?.message || "Error", "error");
     } finally {
-      setCompanyLoading(false);
+      setCustomerLoading(false);
     }
   }, []);
 
@@ -175,16 +175,16 @@ export default function ServiceContractInvoicePanel() {
 
   useEffect(() => {
     loadDestinations();
-    loadCompanies("");
+    loadCustomers("");
     loadSchedules();
-  }, [loadDestinations, loadCompanies, loadSchedules]);
+  }, [loadDestinations, loadCustomers, loadSchedules]);
 
   useEffect(() => {
     const handle = setTimeout(() => {
-      loadCompanies(companyQuery);
+      loadCustomers(customerQuery);
     }, 400);
     return () => clearTimeout(handle);
-  }, [companyQuery, loadCompanies]);
+  }, [customerQuery, loadCustomers]);
 
   const targetsPayload = useMemo(() => normalizeTargetsForPayload(targets), [targets]);
   const scheduleDayOfMonth = useMemo(() => {
@@ -209,7 +209,7 @@ export default function ServiceContractInvoicePanel() {
   );
 
   const handleAddTarget = () => {
-    const customer = companies.find((c) => String(c.id) === String(selectedCompanyId));
+    const customer = customers.find((c) => String(c.id) === String(selectedCustomerId));
     const dest = destinations.find((d) => String(d.id) === String(selectedPeerId));
     if (!customer) {
       return MySwal.fire("ยังไม่เลือกบริษัท", "กรุณาเลือกบริษัทจากรายการ", "warning");
@@ -224,14 +224,13 @@ export default function ServiceContractInvoicePanel() {
         {
           customerId: Number(customer.id),
           customerName: customer.name,
-          companyName: customer.name,
           peerId: dest.id,
           destinationLabel: dest.label || dest.id,
           destinationType: dest.type,
         },
       ];
     });
-    setSelectedCompanyId("");
+    setSelectedCustomerId("");
     setSelectedPeerId("");
   };
 
@@ -266,12 +265,11 @@ export default function ServiceContractInvoicePanel() {
     setTargets(
       mappedTargets.map((t) => {
         const customerId = t.customerId ?? t.companyId;
-        const customer = companies.find((c) => String(c.id) === String(customerId));
+        const customer = customers.find((c) => String(c.id) === String(customerId));
         const dest = destinations.find((d) => String(d.id) === String(t.peerId));
         return {
           customerId: customerId,
           customerName: customer?.name || `Customer ${customerId}`,
-          companyName: customer?.name || `Customer ${customerId}`,
           peerId: t.peerId,
           destinationLabel: dest?.label || t.peerId,
           destinationType: dest?.type || "unknown",
@@ -460,27 +458,27 @@ export default function ServiceContractInvoicePanel() {
               type="text"
               className="form-control"
               placeholder="พิมพ์เพื่อค้นหา"
-              value={companyQuery}
-              onChange={(e) => setCompanyQuery(e.target.value)}
+              value={customerQuery}
+              onChange={(e) => setCustomerQuery(e.target.value)}
             />
           </div>
           <div className="col-md-4">
             <label className="form-label">เลือกบริษัท</label>
             <select
               className="form-select"
-              value={selectedCompanyId}
-              onChange={(e) => setSelectedCompanyId(e.target.value)}
-              disabled={companyLoading}
+              value={selectedCustomerId}
+              onChange={(e) => setSelectedCustomerId(e.target.value)}
+              disabled={customerLoading}
             >
               <option value="">— เลือกบริษัท —</option>
-              {companies.map((c) => (
+              {customers.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                   {c.taxId ? ` (${c.taxId})` : ""}
                 </option>
               ))}
             </select>
-            {companyLoading && <div className="form-text text-muted">กำลังโหลดรายชื่อ...</div>}
+            {customerLoading && <div className="form-text text-muted">กำลังโหลดรายชื่อ...</div>}
           </div>
           <div className="col-md-3">
             <label className="form-label">ปลายทาง LINE</label>
@@ -522,7 +520,7 @@ export default function ServiceContractInvoicePanel() {
                   {targets.map((t) => (
                     <tr key={t.customerId}>
                       <td>
-                        <div className="fw-semibold">{t.companyName}</div>
+                        <div className="fw-semibold">{t.customerName}</div>
                         <div className="text-muted small">ID: {t.customerId}</div>
                       </td>
                       <td>
@@ -689,7 +687,7 @@ export default function ServiceContractInvoicePanel() {
                 <div className="card mb-3" key={`${entry.target.customerId ?? entry.target.companyId}-${entry.target.peerId}-${idx}`}>
                   <div className="card-header d-flex justify-content-between align-items-center">
                     <div>
-                      <div className="fw-semibold">{meta.companyName || `Customer ${entry.target.customerId ?? entry.target.companyId}`}</div>
+                      <div className="fw-semibold">{meta.customerName ?? meta.companyName ?? `Customer ${entry.target.customerId ?? entry.target.companyId}`}</div>
                       <div className="small text-muted">ส่งไปที่ {meta.destinationLabel || entry.target.peerId}</div>
                     </div>
                     <span className={`badge ${hasInvoices ? "bg-success" : "bg-secondary"}`}>
