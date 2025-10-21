@@ -174,58 +174,6 @@ function PChart({
       [data, total]
     );
 
-    if (loading) {
-      return (
-        <div
-          style={{
-            width: cardWidth,
-            background: "var(--app-surface-bg)",
-            borderRadius: 12,
-            boxShadow: "0 2px 8px var(--app-shadow-soft)",
-            padding: 24,
-            border: "1px solid var(--app-border-color)",
-          }}
-        >
-          <div
-            style={{
-              height: 280,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "var(--app-muted-color)",
-            }}
-          >
-            กำลังโหลดข้อมูล…
-          </div>
-        </div>
-      );
-    }
-
-    return (
-      <div
-        style={{
-          width: "100%",
-          maxWidth: cardWidth,
-          background: "var(--app-surface-bg)",
-          borderRadius: 12,
-          boxShadow: "0 2px 8px var(--app-shadow-soft)",
-          padding: 24,
-          display: "flex",
-          flexDirection: "column",
-          gap: 16,
-          minHeight: 360,
-          flex: wrapCharts ? "0 1 auto" : 1,
-          border: "1px solid var(--app-border-color)",
-        }}
-        aria-label={title}
-      >
-        {/* Header */}
-        <div style={{ display: "flex", alignItems: "center", marginBottom: 16, minHeight: 32 }}>
-          <h2 style={{ color: "var(--app-body-color)", margin: 0, fontSize: 20, fontWeight: 600 }}>{title}</h2>
-          <span
-            style={{ color: "var(--app-muted-color)", marginLeft: 8, cursor: "pointer", fontSize: 18 }}
-            title="ข้อมูลรวมตามช่วงเวลา"
-          >
     const cardSurfaceStyle = buildCardSurfaceStyle();
     const titleStyle = {
       color: isDashboard ? "#1e293b" : "#3a3a3a",
@@ -357,23 +305,6 @@ function PChart({
           </span>
         </div>
 
-        {/* Period select (dummy UI) */}
-        {showPeriodSelect && (
-          <div style={{ display: "flex", gap: 12, minHeight: 44, width: 180 }}>
-            <select
-              style={{
-                flex: 1,
-                padding: "8px 12px",
-                borderRadius: 6,
-                border: "1px solid var(--app-border-color)",
-                fontSize: 16,
-                appearance: "auto",
-                color: "var(--app-body-color)",
-                background: "var(--app-surface-bg)",
-              }}
-              onChange={() => {}}
-              value="เดือนนี้"
-            >
         {showPeriod && (
           <div style={selectWrapperStyle}>
             <select style={selectStyle} onChange={() => {}} value="เดือนนี้">
@@ -427,31 +358,6 @@ function PChart({
             <div style={totalBlockStyle}>
               <span style={totalLabelStyle}>{totalLabel}</span>
               <span
-                style={{
-                  color: "var(--app-muted-color)",
-                  fontWeight: 400,
-                  fontSize: 16,
-                }}
-              >
-                {totalLabel}
-              </span>
-              <span
-                style={{
-                  fontWeight: 600,
-                  color: "var(--app-body-color)",
-                  textAlign: "right",
-                  fontSize: 26,
-                  lineHeight: 1.2,
-                }}
-                title={isMoney ? `${fmtMoney(total)} บาท` : fmtInt(total)}
-              >
-                {isMoney ? fmtMoney(total) : fmtInt(total)}{" "}
-                <span style={{ fontSize: 16, color: "var(--app-muted-color)" }}>{isMoney ? "บาท" : ""}</span>
-              </span>
-            </div>
-
-            {/* รายการ + จุดสี + มูลค่า + % */}
-            {withPct.length === 0 && <div style={{ color: "var(--app-muted-color)", fontSize: 14 }}>ไม่มีข้อมูล</div>}
                 style={totalValueStyle}
                 title={isMoney ? `${fmtMoney(total)} บาท` : fmtInt(total)}
               >
@@ -476,28 +382,6 @@ function PChart({
                       display: "inline-block",
                     }}
                   />
-                  <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
-                    <span
-                      style={{
-                        color: "var(--app-body-color)",
-                        fontWeight: 400,
-                        fontSize: 14,
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        maxWidth: 220,
-                      }}
-                      title={row.name}
-                    >
-                      {row.name}
-                    </span>
-                    <span
-                      style={{ fontWeight: 500, color: "var(--app-body-color)", fontSize: 14 }}
-                      title={`${row.percent.toFixed(1)}%`}
-                    >
-                      {isMoney ? fmtMoney(row.value) : fmtInt(row.value)}{" "}
-                      <span style={{ fontSize: 12, color: "var(--app-muted-color)" }}>{isMoney ? "บาท" : ""}</span>{" "}
-                      <span style={{ fontSize: 12, color: "#14b8a6" }}>({row.percent.toFixed(1)}%)</span>
                   <div style={rowDetailStyle}>
                     <span style={rowNameStyle} title={row.name}>
                       {row.name}
@@ -519,28 +403,6 @@ function PChart({
 
   if (loading) {
     return (
-      <div style={{ padding: 32, background: "var(--app-surface-subtle)" }}>
-        <div style={{ display: "flex", gap: 24, justifyContent: "center", flexWrap: "wrap" }}>
-          {["ขายอะไรดีที่สุด", "ขายใครได้มากที่สุด", "รายได้อะไรมากที่สุด"].map((t) => (
-            <div
-              key={t}
-              style={{
-                width: cardWidth,
-                background: "var(--app-surface-bg)",
-                borderRadius: 12,
-                boxShadow: "0 2px 8px var(--app-shadow-soft)",
-                padding: 24,
-                height: 280,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "var(--app-muted-color)",
-                border: "1px solid var(--app-border-color)",
-              }}
-            >
-              กำลังโหลด {t}…
-            </div>
-          ))}
       <div style={outerWrapperStyle}>
         <div style={innerWrapperStyle}>
           {["ขายอะไรดีที่สุด", "ขายใครได้มากที่สุด", "รายได้อะไรมากที่สุด"].map((t) => {
@@ -565,18 +427,6 @@ function PChart({
   }
 
   return (
-    <div style={{ padding: 24, background: "var(--app-surface-subtle)", minHeight: "10vh" }}>
-      <div
-        style={{
-          display: "flex",
-          gap: 32,
-          justifyContent: wrapCharts ? "center" : "space-between",
-          marginTop: 32,
-          flexWrap: wrapCharts ? "wrap" : "nowrap",
-          overflowX: wrapCharts ? "visible" : "auto",
-          paddingBottom: wrapCharts ? 0 : 16,
-        }}
-      >
     <div style={outerWrapperStyle}>
       <div style={innerWrapperStyle}>
         <Card

@@ -115,12 +115,11 @@ function DashboardGraph({
     <div
       style={{
         width: "100%",
-        background: "var(--app-surface-bg)",
+        background: "#fff",
         borderRadius: 16,
-        boxShadow: "0 2px 8px var(--app-shadow-soft)",
+        boxShadow: "0 2px 8px #eee",
         padding: 32,
         minWidth: 0,
-        border: "1px solid var(--app-border-color)",
       }}
     >
       <div
@@ -132,7 +131,7 @@ function DashboardGraph({
           flexWrap: "wrap",
         }}
       >
-        <label style={{ fontSize: 14, color: "var(--app-muted-color)" }}>ปี</label>
+        <label style={{ fontSize: 14, color: "#6b7280" }}>ปี</label>
         <select
           value={year}
           onChange={(e) => {
@@ -143,10 +142,9 @@ function DashboardGraph({
           style={{
             padding: "6px 12px",
             borderRadius: 6,
-            border: "1px solid var(--app-border-color)",
+            border: "1px solid #d1d5db",
             fontSize: 14,
-            background: "var(--app-surface-bg)",
-            color: "var(--app-body-color)",
+            background: "#fff",
           }}
         >
           {yearsForSelect.map((y) => (
@@ -159,7 +157,7 @@ function DashboardGraph({
 
       <div style={{ width: "100%", height: 420 }}>
         {loading ? (
-          <div style={{ height: 420, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--app-muted-color)" }}>
+          <div style={{ height: 420, display: "flex", alignItems: "center", justifyContent: "center", color: "#6b7280" }}>
             กำลังโหลดกราฟ…
           </div>
         ) : (
@@ -193,7 +191,7 @@ function DashboardGraph({
         )}
 
         {!loading && showNoData && (
-          <div style={{ marginTop: 12, color: "var(--app-muted-color)", fontSize: 14 }}>ไม่มีข้อมูลสำหรับปี {year}</div>
+          <div style={{ marginTop: 12, color: "#6b7280", fontSize: 14 }}>ไม่มีข้อมูลสำหรับปี {year}</div>
         )}
       </div>
 
@@ -211,7 +209,7 @@ function DashboardGraph({
           <div>ยอดใบเสนอราคารวมปี {year}</div>
           <div style={{ fontWeight: "bold", fontSize: 20 }}>{toBaht(totals.quotations_total)} บาท</div>
           {totals.quotations_count > 0 && (
-            <div style={{ color: "var(--app-muted-color)", fontSize: 13 }}>
+            <div style={{ color: "#6b7280", fontSize: 13 }}>
               {totals.quotations_count.toLocaleString("th-TH")} รายการ
             </div>
           )}
@@ -220,7 +218,7 @@ function DashboardGraph({
           <div>ยอดใบแจ้งหนี้รวมปี {year}</div>
           <div style={{ fontWeight: "bold", fontSize: 20 }}>{toBaht(totals.invoices_total)} บาท</div>
           {totals.invoices_count > 0 && (
-            <div style={{ color: "var(--app-muted-color)", fontSize: 13 }}>
+            <div style={{ color: "#6b7280", fontSize: 13 }}>
               {totals.invoices_count.toLocaleString("th-TH")} รายการ
             </div>
           )}
@@ -230,7 +228,7 @@ function DashboardGraph({
             <div>ยอดใบเสร็จรวมปี {year}</div>
             <div style={{ fontWeight: "bold", fontSize: 20 }}>{toBaht(totals.receipts_total)} บาท</div>
             {totals.receipts_count > 0 && (
-              <div style={{ color: "var(--app-muted-color)", fontSize: 13 }}>
+              <div style={{ color: "#6b7280", fontSize: 13 }}>
                 {totals.receipts_count.toLocaleString("th-TH")} รายการ
               </div>
             )}

@@ -444,11 +444,10 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             <div
               className="d-flex flex-wrap justify-content-center gap-2 py-2 mb-3 shadow-sm rounded-pill"
               style={{
-                background: "var(--app-surface-subtle)",
+                background: "#f6faff",
                 borderRadius: 32,
                 minWidth: 330,
-                boxShadow: "0 2px 12px var(--app-shadow-soft)",
-                border: "1px solid var(--app-border-color)",
+                boxShadow: "0 2px 12px #d3e0f6",
               }}
             >
               <Button
@@ -505,14 +504,14 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             <div
               className="text-center shadow-sm"
               style={{
-                background: "var(--app-surface-bg)",
-                border: "1px solid var(--app-border-color)",
+                background: "#fff",
+                border: "1px solid #e4e9f2",
                 borderRadius: 18,
                 padding: "12px 32px",
                 display: "inline-block",
                 fontSize: 16,
                 marginTop: 0,
-                boxShadow: "0 2px 8px var(--app-shadow-soft)",
+                boxShadow: "0 2px 8px #f3f5fb",
               }}
             >
               <span style={{ color: "#0d6efd", fontWeight: "bold" }}>
@@ -543,7 +542,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             hover
             responsive
             className="shadow-sm"
-            style={{ borderRadius: 16, overflow: "hidden", background: "var(--app-surface-bg)" }}
+            style={{ borderRadius: 16, overflow: "hidden", background: "#fcfcfd" }}
           >
             <thead style={{ background: "#e8f0fe" }}>
               <tr className="align-middle text-center" style={{ fontSize: 16, fontWeight: 600 }}>
