@@ -8,6 +8,7 @@ const DEFAULT_TEMPLATE = "ใบแจ้งหนี้ {invoiceRef} สำห�
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
 const defaultMonthBase = () => todayStr();
+const defaultScheduleDate = () => todayStr();
 
 const toCurrency = (amount) => {
   const num = Number(amount || 0);
@@ -84,6 +85,15 @@ const computeNextMonthlyRun = (day, hhmm, reference = new Date()) => {
   }
   return nextRun;
 };
+const fallbackScheduleDate = (day) => {
+  const dayNum = Number(day);
+  if (!Number.isFinite(dayNum) || dayNum < 1 || dayNum > 31) return defaultScheduleDate();
+  const now = new Date();
+  const base = new Date(now.getFullYear(), now.getMonth(), 1);
+  const safeDay = Math.min(dayNum, daysInMonth(base.getFullYear(), base.getMonth()));
+  base.setDate(safeDay);
+  return base.toISOString().slice(0, 10);
+};
 
 export default function ServiceContractInvoicePanel() {
   const [destinations, setDestinations] = useState([]);
@@ -98,8 +108,7 @@ export default function ServiceContractInvoicePanel() {
   const [selectedPeerId, setSelectedPeerId] = useState("");
 
   const [schedTime, setSchedTime] = useState("09:00");
-  const [dayOfMonth, setDayOfMonth] = useState(5);
-  const [monthOffset, setMonthOffset] = useState(-1);
+  const [scheduleDate, setScheduleDate] = useState(defaultScheduleDate());
   const [invoiceStatus, setInvoiceStatus] = useState("issued");
   const [notificationDisabled, setNotificationDisabled] = useState(false);
   const [messageTemplate, setMessageTemplate] = useState(DEFAULT_TEMPLATE);
@@ -175,21 +184,26 @@ export default function ServiceContractInvoicePanel() {
   }, [companyQuery, loadCompanies]);
 
   const targetsPayload = useMemo(() => normalizeTargetsForPayload(targets), [targets]);
-  const monthOffsetNumber = useMemo(() => {
-    const value = Number(monthOffset);
-    return Number.isFinite(value) ? value : 0;
-  }, [monthOffset]);
+  const scheduleDayOfMonth = useMemo(() => {
+    const parsed = parseDateInput(scheduleDate);
+    return parsed ? parsed.getDate() : null;
+  }, [scheduleDate]);
+  const monthOffsetNumber = 0;
   const scheduleSummary = useMemo(() => {
     const hhmm = ensureHHmm(schedTime);
-    const nextRun = computeNextMonthlyRun(dayOfMonth, hhmm);
+    if (!scheduleDayOfMonth) return null;
+    const nextRun = computeNextMonthlyRun(scheduleDayOfMonth, hhmm);
     if (!nextRun) return null;
     const invoiceMonth = computeMonthlyTarget(nextRun, monthOffsetNumber);
     return {
       nextRun,
       invoiceMonth,
     };
-  }, [dayOfMonth, schedTime, monthOffsetNumber]);
-  const manualTargetMonth = useMemo(() => computeTargetMonthFromString(manualDate, monthOffsetNumber), [manualDate, monthOffsetNumber]);
+  }, [scheduleDayOfMonth, schedTime, monthOffsetNumber]);
+  const manualTargetMonth = useMemo(
+    () => computeTargetMonthFromString(manualDate, monthOffsetNumber),
+    [manualDate, monthOffsetNumber]
+  );
 
   const handleAddTarget = () => {
     const company = companies.find((c) => String(c.id) === String(selectedCompanyId));
@@ -223,8 +237,7 @@ export default function ServiceContractInvoicePanel() {
 
   const resetForm = () => {
     setSchedTime("09:00");
-    setDayOfMonth(5);
-    setMonthOffset(-1);
+    setScheduleDate(defaultScheduleDate());
     setInvoiceStatus("issued");
     setNotificationDisabled(false);
     setMessageTemplate(DEFAULT_TEMPLATE);
@@ -237,8 +250,8 @@ export default function ServiceContractInvoicePanel() {
 
   const loadScheduleToForm = (schedule) => {
     setSchedTime(ensureHHmm(schedule.time));
-    setDayOfMonth(schedule.dayOfMonth ?? schedule.params?.dayOfMonth ?? 5);
-    setMonthOffset(schedule.params?.monthOffset ?? 0);
+    const scheduleDay = schedule.dayOfMonth ?? schedule.params?.dayOfMonth ?? 5;
+    setScheduleDate(schedule.params?.scheduleDate || fallbackScheduleDate(scheduleDay));
     setInvoiceStatus(schedule.params?.invoiceStatus || "issued");
     setNotificationDisabled(schedule.params?.notificationDisabled === true);
     setMessageTemplate(schedule.params?.messageTemplate || DEFAULT_TEMPLATE);
@@ -272,9 +285,14 @@ export default function ServiceContractInvoicePanel() {
       MySwal.fire("เวลาไม่ถูกต้อง", "กรุณากำหนดเวลาเป็นรูปแบบ HH:mm", "warning");
       return null;
     }
-    const day = Number(dayOfMonth);
-    if (!Number.isFinite(day) || day < 1 || day > 31) {
-      MySwal.fire("วันที่ในเดือนไม่ถูกต้อง", "กรุณาระบุวันที่ 1-31", "warning");
+    const scheduleDateObj = parseDateInput(scheduleDate);
+    if (!scheduleDateObj) {
+      MySwal.fire("วันที่ยังไม่ถูกต้อง", "กรุณาเลือกวันที่ที่จะใช้เป็นวันส่ง", "warning");
+      return null;
+    }
+    const day = Number(scheduleDateObj.getDate());
+    if (!Number.isFinite(day)) {
+      MySwal.fire("วันที่ในเดือนไม่ถูกต้อง", "กรุณาเลือกวันที่ใหม่", "warning");
       return null;
     }
     const payload = {
@@ -287,6 +305,7 @@ export default function ServiceContractInvoicePanel() {
       params: {
         messageTemplate,
         periodLabel: periodLabel || undefined,
+        scheduleDate,
       },
       active: isActive,
     };
@@ -338,13 +357,14 @@ export default function ServiceContractInvoicePanel() {
       await api.put(`/scheduler/lineflex-service-contract-invoice/${schedule.id}`, {
         time: ensureHHmm(schedule.time),
         dayOfMonth: schedule.dayOfMonth ?? schedule.params?.dayOfMonth ?? 5,
-        monthOffset: schedule.params?.monthOffset ?? 0,
+        monthOffset: 0,
         invoiceStatus: schedule.params?.invoiceStatus || "issued",
         notificationDisabled: schedule.params?.notificationDisabled === true,
         targets: normalizeTargetsForPayload(schedule.targets || schedule.params?.targets || []),
         params: {
           messageTemplate: schedule.params?.messageTemplate,
           periodLabel: schedule.params?.periodLabel,
+          scheduleDate: schedule.params?.scheduleDate,
         },
         active: !schedule.active,
       });
@@ -382,13 +402,12 @@ export default function ServiceContractInvoicePanel() {
   const handleRunOnce = async () => {
     const payload = buildManualPayload();
     if (!payload) return;
-    const offsetLabel = Number.isFinite(monthOffsetNumber) ? (monthOffsetNumber > 0 ? `+${monthOffsetNumber}` : monthOffsetNumber) : null;
     const { isConfirmed } = await MySwal.fire({
       icon: "question",
       title: "ยืนยันส่งใบแจ้งหนี้ไปยัง LINE?",
       html: [
         `จะส่งให้บริษัท <b>${targets.length}</b> รายการ`,
-        manualTargetMonth ? `รอบข้อมูลใบแจ้งหนี้: <b>${manualTargetMonth}</b>${offsetLabel != null ? ` (offset ${offsetLabel})` : ""}` : null,
+        manualTargetMonth ? `รอบข้อมูลใบแจ้งหนี้: <b>${manualTargetMonth}</b>` : null,
       ]
         .filter(Boolean)
         .join("<br/>"),
@@ -530,26 +549,15 @@ export default function ServiceContractInvoicePanel() {
             <label className="form-label">ส่งเวลา</label>
             <input type="time" className="form-control" value={schedTime} onChange={(e) => setSchedTime(e.target.value)} />
           </div>
-          <div className="col-md-3">
-            <label className="form-label">วันที่ในเดือน</label>
+          <div className="col-md-4">
+            <label className="form-label">เลือกวันที่ส่ง</label>
             <input
-              type="number"
+              type="date"
               className="form-control"
-              min={1}
-              max={31}
-              value={dayOfMonth}
-              onChange={(e) => setDayOfMonth(e.target.value)}
+              value={scheduleDate}
+              onChange={(e) => setScheduleDate(e.target.value)}
             />
-            <div className="form-text">เช่น 5 คือส่งทุกวันที่ 5</div>
-          </div>
-          <div className="col-md-3">
-            <label className="form-label">เลื่อนเดือน (month offset)</label>
-            <select className="form-select" value={monthOffset} onChange={(e) => setMonthOffset(Number(e.target.value))}>
-              <option value={-1}>-1 (เดือนก่อน)</option>
-              <option value={0}>0 (เดือนปัจจุบัน)</option>
-              <option value={1}>+1 (เดือนถัดไป)</option>
-            </select>
-            <div className="form-text">ระบบจะใช้วันที่ฐานจากวันรัน + offset นี้</div>
+            <div className="form-text">ระบบจะส่งอัตโนมัติทุกเดือนในวันที่เลือก</div>
           </div>
           <div className="col-md-3">
             <label className="form-label">สถานะใบแจ้งหนี้</label>
@@ -644,7 +652,6 @@ export default function ServiceContractInvoicePanel() {
             {manualTargetMonth && (
               <div className="form-text">
                 จะใช้ใบแจ้งหนี้เดือน {manualTargetMonth}
-                {Number.isFinite(monthOffsetNumber) ? ` (offset ${monthOffsetNumber > 0 ? `+${monthOffsetNumber}` : monthOffsetNumber})` : ""}
               </div>
             )}
           </div>
@@ -731,8 +738,7 @@ export default function ServiceContractInvoicePanel() {
                 <tr>
                   <th>ID</th>
                   <th>เวลา</th>
-                  <th>วันที่ในเดือน</th>
-                  <th>Offset</th>
+                  <th>วันที่ส่ง</th>
                   <th>สถานะใบแจ้งหนี้</th>
                   <th>Targets</th>
                   <th>เปิดใช้งาน</th>
@@ -745,8 +751,11 @@ export default function ServiceContractInvoicePanel() {
                   <tr key={sch.id}>
                     <td>#{sch.id}</td>
                     <td>{sch.time}</td>
-                    <td>{sch.dayOfMonth ?? sch.params?.dayOfMonth ?? "-"}</td>
-                    <td>{sch.params?.monthOffset ?? 0}</td>
+                    <td>
+                      {sch.params?.scheduleDate
+                        ? `${sch.params.scheduleDate} (ทุกเดือน)`
+                        : sch.dayOfMonth ?? sch.params?.dayOfMonth ?? "-"}
+                    </td>
                     <td>{sch.params?.invoiceStatus || "issued"}</td>
                     <td>{Array.isArray(sch.targets) ? sch.targets.length : 0}</td>
                     <td>
