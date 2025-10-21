@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Container, Table, Button, Modal, Form, Row, Col, InputGroup } from 'react-bootstrap';
 import axios from 'axios';
 import Swal from 'sweetalert2';
-import Sidebar from '../Components/Sidebar';
 
 function ChartOfAccountSub() {
   const [subAccounts, setSubAccounts] = useState([]);
@@ -134,7 +133,6 @@ function ChartOfAccountSub() {
 
   return (
     <Container className="py-4">
-      <Sidebar />
       <h4>📒 บัญชีย่อยสินค้า/บริการ (Chart of Account Sub)</h4>
       <Row className="mb-3 align-items-end">
         <Col md={4}>

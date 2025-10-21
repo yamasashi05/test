@@ -5,7 +5,6 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import 'animate.css';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
-import Sidebar from '../Components/Sidebar';
 
 const MySwal = withReactContent(Swal);
 const API_BASE = process.env.REACT_APP_API_URL;
@@ -174,7 +173,6 @@ export default function OcrDropzone() {
 
   return (
     <div className="container py-5 animate__animated animate__fadeIn">
-      <Sidebar />
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
         <h4 className="mb-0">📤 อัปโหลดไฟล์ OCR</h4>
         <div className="d-flex flex-wrap gap-2">

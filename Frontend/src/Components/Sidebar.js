@@ -17,6 +17,7 @@ import {
   BsChevronDown,
   BsFileEarmarkText,
   BsSun,
+  BsX,
 } from "react-icons/bs";
 import { MdAttachMoney, MdCalendarMonth} from "react-icons/md";
 import { AiOutlineReconciliation, AiOutlineTeam } from "react-icons/ai";
@@ -149,9 +150,16 @@ export default function Sidebar() {
     JSON.parse(localStorage.getItem("darkMode") || "false")
   );
 
-  const [openDropdown, setOpenDropdown] = useState(() => localStorage.getItem("openDropdown") || null); // tracks which dropdown is open
+  const [openDropdown, setOpenDropdown] = useState(() =>
+    localStorage.getItem("openDropdown") || null
+  ); // tracks which dropdown is open
   const [profileOpen, setProfileOpen] = useState(false); // profile panel open state
   const dropdownRef = useRef(null);
+  const dropdownButtonRefs = useRef({});
+  const floatingMenuRef = useRef(null);
+  const [floatingMenuStyles, setFloatingMenuStyles] = useState(null);
+  const mobileToggleRef = useRef(null);
+  const navId = "primary-sidebar-navigation";
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -160,12 +168,67 @@ export default function Sidebar() {
     const handleClickOutside = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setOpenDropdown(null);
-  setProfileOpen(false);
+        setProfileOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  const updateFloatingMenuPosition = useCallback(() => {
+    if (!isCollapsed || !openDropdown) {
+      setFloatingMenuStyles((prev) => (prev ? null : prev));
+      return;
+    }
+
+    const triggerEl = dropdownButtonRefs.current[openDropdown];
+    const menuEl = floatingMenuRef.current;
+
+    if (!triggerEl || !menuEl) return;
+
+    const triggerRect = triggerEl.getBoundingClientRect();
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+    const margin = 16;
+    const naturalHeight = menuEl.scrollHeight;
+    const maxHeight = Math.min(Math.max(viewportHeight - margin * 2, 120), naturalHeight);
+
+    let top = triggerRect.top;
+    if (top + maxHeight > viewportHeight - margin) {
+      top = Math.max(margin, viewportHeight - margin - maxHeight);
+    }
+    if (top < margin) {
+      top = margin;
+    }
+
+    const left = triggerRect.right + 12;
+
+    setFloatingMenuStyles((prev) => {
+      if (prev && prev.top === top && prev.left === left && prev.maxHeight === maxHeight) {
+        return prev;
+      }
+      return { top, left, maxHeight };
+    });
+  }, [isCollapsed, openDropdown]);
+
+  useLayoutEffect(() => {
+    updateFloatingMenuPosition();
+  }, [updateFloatingMenuPosition, isCollapsed, openDropdown]);
+
+  useEffect(() => {
+    if (!isCollapsed || !openDropdown) return;
+
+    const handleReposition = () => {
+      updateFloatingMenuPosition();
+    };
+
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
+
+    return () => {
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
+    };
+  }, [isCollapsed, openDropdown, updateFloatingMenuPosition]);
 
   useEffect(() => {
     const handleLanguageChange = (e) =>
@@ -183,6 +246,7 @@ export default function Sidebar() {
 
   useEffect(() => {
     document.documentElement.setAttribute("data-bs-theme", darkMode ? "dark" : "light");
+    document.documentElement.style.colorScheme = darkMode ? "dark" : "light";
     localStorage.setItem("darkMode", JSON.stringify(darkMode));
   }, [darkMode]);
 
@@ -268,6 +332,13 @@ export default function Sidebar() {
       }
     });
   }, [language, navigate]);
+
+  const handleToggleCollapse = useCallback(() => {
+    setIsCollapsed((prev) => !prev);
+    setOpenDropdown(null);
+    setFloatingMenuStyles(null);
+    setProfileOpen(false);
+  }, []);
 
   const toggleLanguage = () => {
     const newLang = language === "th" ? "en" : "th";
@@ -382,31 +453,50 @@ export default function Sidebar() {
     "/user-profile",
   ], []);
 
-  const handleNavigate = (path, opts = {}) => {
-    const { keepDropdownOpen = false } = opts || {};
+  const closeMobileSidebar = useCallback(() => {
+    setIsMobileOpen((prev) => {
+      if (prev) {
+        const focusToggle = () => {
+          mobileToggleRef.current?.focus();
+        };
+        if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+          window.requestAnimationFrame(focusToggle);
+        } else {
+          setTimeout(focusToggle, 0);
+        }
+      }
+      return false;
+    });
+  }, []);
+
+  const handleNavigate = (path) => {
     if (path) {
       navigate(path);
-      setIsMobileOpen(false);
-      if (!keepDropdownOpen) setOpenDropdown(null);
+      closeMobileSidebar();
     }
   };
 
-  const handleMenuItemClick = (item, opts = {}) => {
+  const handleMenuItemClick = (item, { shouldCloseDropdown = true } = {}) => {
     setSettingsNavOpen(false);
 
     if (item?.action === "open-ai") {
       handleNavigate("/ai-assistant");
+      if (shouldCloseDropdown) setOpenDropdown(null);
       return;
     }
 
     if (typeof item?.onClick === "function") {
       item.onClick();
-      setIsMobileOpen(false);
-      setOpenDropdown(null);
+      closeMobileSidebar();
+      if (shouldCloseDropdown) setOpenDropdown(null);
       return;
     }
 
-    handleNavigate(item?.path, opts);
+    handleNavigate(item?.path);
+
+    if (shouldCloseDropdown) {
+      setOpenDropdown(null);
+    }
   };
 
   return (
@@ -420,14 +510,17 @@ export default function Sidebar() {
         type="button"
         className="mobile-sidebar-toggle"
         onClick={() => setIsMobileOpen(true)}
+        ref={mobileToggleRef}
         aria-label="Open sidebar"
+        aria-controls={navId}
+        aria-expanded={isMobileOpen}
       >
         <BsList size={24} />
       </button>
 
       <div
         className={`sidebar-backdrop ${isMobileOpen ? "show" : ""}`}
-        onClick={() => setIsMobileOpen(false)}
+        onClick={closeMobileSidebar}
       />
 
       <nav
@@ -435,6 +528,7 @@ export default function Sidebar() {
           isMobileOpen ? "open" : ""
         }`}
         ref={dropdownRef}
+        id={navId}
       >
         <div className="sidebar-header">
           {/* Logo: click navigates to "/"; drag opens ornthai.com */}
@@ -461,17 +555,21 @@ export default function Sidebar() {
               style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: '60%' }}
             />
           </a>
+          <button
+            type="button"
+            className="sidebar-close"
+            onClick={closeMobileSidebar}
+            aria-label="Close sidebar"
+            aria-controls={navId}
+            aria-expanded={isMobileOpen}
+          >
+            <BsX size={24} aria-hidden="true" />
+          </button>
         </div>
 
         <div className="sidebar-menu-wrapper">
           <ul className="sidebar-menu">
             {navItems.map((item, idx) => {
-              const isAccountingDropdown = (() => {
-                if (!item?.isDropdown) return false;
-                if (item?.label === 'Accounting') return true;
-                const accPaths = ['/registration', '/dashboardformonth'];
-                return Array.isArray(item?.subItems) && item.subItems.some(si => accPaths.includes(si?.path));
-              })();
               const isSettingsDropdown = item.isDropdown && Array.isArray(item.subItems) && item.subItems.some((si) => settingsPaths.includes(si.path));
               if (isSettingsDropdown) {
                 const isActiveSettings = settingsNavOpen || location.pathname === "/settings";
@@ -501,6 +599,13 @@ export default function Sidebar() {
                       setOpenDropdown((prev) => (prev === item.label ? null : item.label));
                     }}
                     title={isCollapsed ? item.label : undefined}
+                    ref={(node) => {
+                      if (node) {
+                        dropdownButtonRefs.current[item.label] = node;
+                      } else {
+                        delete dropdownButtonRefs.current[item.label];
+                      }
+                    }}
                   >
                     <span className="menu-icon">{item.icon}</span>
                     <span className="menu-label">{item.label}</span>
@@ -525,7 +630,7 @@ export default function Sidebar() {
                             }`}
                             onClick={() =>
                               handleMenuItemClick(subItem, {
-                                keepDropdownOpen: isAccountingDropdown,
+                                shouldCloseDropdown: isCollapsed || isMobileOpen,
                               })
                             }
                           >
@@ -539,7 +644,20 @@ export default function Sidebar() {
 
                   {/* Collapsed Mode */}
                   {isCollapsed && openDropdown === item.label && (
-                    <ul className="sidebar-submenu floating-submenu">
+                    <ul
+                      className="sidebar-submenu floating-submenu"
+                      data-floating="true"
+                      ref={floatingMenuRef}
+                      style={
+                        floatingMenuStyles
+                          ? {
+                              top: floatingMenuStyles.top,
+                              left: floatingMenuStyles.left,
+                              maxHeight: floatingMenuStyles.maxHeight,
+                            }
+                          : undefined
+                      }
+                    >
                       {item.subItems.map((subItem, subIdx) => (
                         <li key={subIdx}>
                           <button
@@ -549,7 +667,7 @@ export default function Sidebar() {
                             }`}
                             onClick={() =>
                               handleMenuItemClick(subItem, {
-                                keepDropdownOpen: isAccountingDropdown,
+                                shouldCloseDropdown: isCollapsed || isMobileOpen,
                               })
                             }
                           >
@@ -582,7 +700,7 @@ export default function Sidebar() {
           <ul className="sidebar-menu">
             {/* Profile button that opens the combined panel */}
             <li className="profile-footer-item">
-              <div className="profile-wrapper" style={{ position: "relative" }}>
+              <div className="profile-wrapper">
                 <button
                   type="button"
                   className="menu-item profile-toggle"
@@ -590,7 +708,7 @@ export default function Sidebar() {
                   onClick={() => setProfileOpen((v) => !v)}
                   title={isCollapsed ? user.name : undefined}
                 >
-                  <span className="menu-icon" style={{ display: "flex", alignItems: "center" }}>
+                  <span className="menu-icon">
                     {user.avatar ? (
                       <img src={user.avatar} alt="avatar" className="avatar-img" />
                     ) : (
@@ -607,7 +725,7 @@ export default function Sidebar() {
                   <button
                     type="button"
                     className="profile-collapse-btn"
-                    onClick={() => setIsCollapsed((prev) => !prev)}
+                    onClick={handleToggleCollapse}
                     title={'Collapse sidebar'}
                     aria-label={'Collapse sidebar'}
                   >
@@ -616,41 +734,26 @@ export default function Sidebar() {
                 )}
 
                 {profileOpen && (
-                  <div
-                    className="profile-panel"
-                    style={{
-                      position: "absolute",
-                      left: -13,
-                      bottom: 60,
-                      marginLeft: 0,
-                      width: 260,
-                      background: "var(--bs-body-bg, #ffffffff)",
-                      border: "1px solid rgba(0,0,0,0.08)",
-                      boxShadow: "0 6px 18px rgba(0,0,0,0.08)",
-                      borderRadius: 8,
-                      padding: 12,
-                      zIndex: 60,
-                    }}
-                  >
-                    <div style={{ display: "flex", gap: 12, alignItems: "center", paddingBottom: 8, borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
+                  <div className="profile-panel">
+                    <div className="profile-panel__header">
                       {user.avatar ? (
-                        <img src={user.avatar} alt="avatar" style={{ width: 35, height: 35, borderRadius: "50%" }} />
+                        <img src={user.avatar} alt="avatar" className="profile-panel__avatar-img" />
                       ) : (
-                        <div style={{ width: 35, height: 35, borderRadius: "50%", background: "#dee2e6", display: "flex", alignItems: "center", justifyContent: "center", color: "#495057", fontWeight: 600 }}>
+                        <div className="profile-panel__avatar-fallback">
                           {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
                         </div>
                       )}
-                      <div style={{ overflow: "hidden" }}>
-                        <div style={{ fontWeight: 600, whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>{user.name}</div>
-                        <div style={{ fontSize: 12, color: "#6c757d", whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>{user.email || fetchedEmail}</div>
+                      <div className="profile-panel__details">
+                        <div className="profile-panel__name">{user.name}</div>
+                        <div className="profile-panel__email">{user.email || fetchedEmail}</div>
                       </div>
                     </div>
 
-                    <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+                    <div className="profile-panel__actions">
                       {settingsItem && (
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-secondary"
+                          className="btn btn-sm profile-panel__action-btn"
                           onClick={() => {
                             setSettingsNavOpen(true);
                             setOpenDropdown(null);
@@ -659,29 +762,33 @@ export default function Sidebar() {
                           }}
                           title={settingsItem.label || "Setting"}
                         >
-                          <GrSettingsOption style={{ marginRight: 8 }} /> {settingsItem.label || "Setting"}
+                          <GrSettingsOption /> {settingsItem.label || "Setting"}
                         </button>
                       )}
-                      <button type="button" className="btn btn-sm btn-outline-secondary" onClick={toggleLanguage}>
-                        <BsGlobe style={{ marginRight: 8 }} /> {lang[language].toggleLanguage}
+                      <button
+                        type="button"
+                        className="btn btn-sm profile-panel__action-btn"
+                        onClick={toggleLanguage}
+                      >
+                        <BsGlobe /> {lang[language].toggleLanguage}
                       </button>
 
                       <button
                         type="button"
-                        className="btn btn-sm btn-outline-secondary"
+                        className="btn btn-sm profile-panel__action-btn"
                         onClick={() => setDarkMode((v) => !v)}
                         title={darkMode ? lang[language].lightMode : lang[language].darkMode}
                       >
-                        {darkMode ? (
-                          <BsSun style={{ marginRight: 8 }} />
-                        ) : (
-                          <BsMoonStars style={{ marginRight: 8 }} />
-                        )}
+                        {darkMode ? <BsSun /> : <BsMoonStars />}
                         {darkMode ? lang[language].lightMode : lang[language].darkMode}
                       </button>
 
-                      <button type="button" className="btn btn-sm btn-secondary" onClick={logoutItem ? logoutItem.onClick : handleLogout}>
-                        <BsBoxArrowRight style={{ marginRight: 8 }} /> {logoutItem ? logoutItem.label : lang[language].logoutButton}
+                      <button
+                        type="button"
+                        className="btn btn-sm profile-panel__action-btn profile-panel__action-btn--primary"
+                        onClick={logoutItem ? logoutItem.onClick : handleLogout}
+                      >
+                        <BsBoxArrowRight /> {logoutItem ? logoutItem.label : lang[language].logoutButton}
                       </button>
                     </div>
                   </div>
@@ -695,7 +802,7 @@ export default function Sidebar() {
                 <button
                   type="button"
                   className="menu-item"
-                  onClick={() => setIsCollapsed((prev) => !prev)}
+                  onClick={handleToggleCollapse}
                   title={'Expand sidebar'}
                   aria-label={'Expand sidebar'}
                 >

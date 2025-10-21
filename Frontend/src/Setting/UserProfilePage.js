@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import Sidebar from '../Components/Sidebar';
 
 export default function UserProfilePage() {
   const API = process.env.REACT_APP_API_URL;
@@ -122,7 +121,6 @@ const onUploadAvatar = async () => {
 
   return (
     <div className="container py-4" style={{ maxWidth: 900, marginTop: 80 }}>
-      <Sidebar />
       <h4 className="mb-3">{L.title}</h4>
       {loading ? (
         <div>Loading...</div>

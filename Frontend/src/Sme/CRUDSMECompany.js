@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Container, Row, Col, Card, Button, Modal, Form, Table } from 'react-bootstrap';
 import axios from 'axios';
 import Swal from 'sweetalert2';
-import Sidebar from '../Components/Sidebar';
 
 // ✅ สร้าง axios instance ผูก baseURL + token อัตโนมัติ
 const API_BASE = process.env.REACT_APP_API_URL || 'http://localhost:3000';
@@ -110,7 +109,6 @@ function CRUDSMECompany() {
 
   return (
     <Container className="py-4">
-      <Sidebar />
       <Row className="mb-3">
         <Col><h4>🏢 บริษัท SME</h4></Col>
         <Col className="text-end">
