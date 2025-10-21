@@ -17,6 +17,7 @@ import {
   BsChevronDown,
   BsFileEarmarkText,
   BsSun,
+  BsX,
 } from "react-icons/bs";
 import { MdAttachMoney, MdCalendarMonth} from "react-icons/md";
 import { AiOutlineReconciliation, AiOutlineTeam } from "react-icons/ai";
@@ -152,6 +153,8 @@ export default function Sidebar() {
   const [openDropdown, setOpenDropdown] = useState(() => localStorage.getItem("openDropdown") || null); // tracks which dropdown is open
   const [profileOpen, setProfileOpen] = useState(false); // profile panel open state
   const dropdownRef = useRef(null);
+  const mobileToggleRef = useRef(null);
+  const navId = "primary-sidebar-navigation";
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -382,11 +385,27 @@ export default function Sidebar() {
     "/user-profile",
   ], []);
 
+  const closeMobileSidebar = useCallback(() => {
+    setIsMobileOpen((prev) => {
+      if (prev) {
+        const focusToggle = () => {
+          mobileToggleRef.current?.focus();
+        };
+        if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+          window.requestAnimationFrame(focusToggle);
+        } else {
+          setTimeout(focusToggle, 0);
+        }
+      }
+      return false;
+    });
+  }, []);
+
   const handleNavigate = (path, opts = {}) => {
     const { keepDropdownOpen = false } = opts || {};
     if (path) {
       navigate(path);
-      setIsMobileOpen(false);
+      closeMobileSidebar();
       if (!keepDropdownOpen) setOpenDropdown(null);
     }
   };
@@ -401,7 +420,7 @@ export default function Sidebar() {
 
     if (typeof item?.onClick === "function") {
       item.onClick();
-      setIsMobileOpen(false);
+      closeMobileSidebar();
       setOpenDropdown(null);
       return;
     }
@@ -420,14 +439,17 @@ export default function Sidebar() {
         type="button"
         className="mobile-sidebar-toggle"
         onClick={() => setIsMobileOpen(true)}
+        ref={mobileToggleRef}
         aria-label="Open sidebar"
+        aria-controls={navId}
+        aria-expanded={isMobileOpen}
       >
         <BsList size={24} />
       </button>
 
       <div
         className={`sidebar-backdrop ${isMobileOpen ? "show" : ""}`}
-        onClick={() => setIsMobileOpen(false)}
+        onClick={closeMobileSidebar}
       />
 
       <nav
@@ -435,6 +457,7 @@ export default function Sidebar() {
           isMobileOpen ? "open" : ""
         }`}
         ref={dropdownRef}
+        id={navId}
       >
         <div className="sidebar-header">
           {/* Logo: click navigates to "/"; drag opens ornthai.com */}
@@ -461,6 +484,16 @@ export default function Sidebar() {
               style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: '60%' }}
             />
           </a>
+          <button
+            type="button"
+            className="sidebar-close"
+            onClick={closeMobileSidebar}
+            aria-label="Close sidebar"
+            aria-controls={navId}
+            aria-expanded={isMobileOpen}
+          >
+            <BsX size={24} aria-hidden="true" />
+          </button>
         </div>
 
         <div className="sidebar-menu-wrapper">
