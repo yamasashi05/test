@@ -25,29 +25,6 @@ async function getCustomerIdByCode(code) {
  * Customers (with primary_email projection)
  * ───────────────────────── */
 
-// GET /customers/search?q=
-router.get('/search', authenticateToken, async (req, res) => {
-  try {
-    const q = String(req.query.q || '').trim();
-    const params = [];
-    let sql = `
-      SELECT id, name, tax_id
-        FROM customers
-    `;
-    if (q) {
-      const like = `%${q}%`;
-      sql += ` WHERE name LIKE ? OR tax_id LIKE ? OR customer_code LIKE ?`;
-      params.push(like, like, like);
-    }
-    sql += ` ORDER BY name ASC LIMIT 200`;
-    const [rows] = await db.promise().query(sql, params);
-    res.json({ items: rows });
-  } catch (err) {
-    console.error('GET /customers/search error:', err);
-    res.status(500).json({ error: 'Failed to search customers' });
-  }
-});
-
 // GET ทั้งหมด (แนบ primary_email)
 router.get('/', authenticateToken, async (req, res) => {
   try {
