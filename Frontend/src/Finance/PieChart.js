@@ -66,6 +66,7 @@ function PChart({
   loading = false,
   onSliceClick,
   cardWidth = 500,
+  wrapCharts = true,
 }) {
   // สี (คงโทนเดียวกับ code2)
   const pieColors1 = ["#3dd9e3", "#aaf2fa", "#bdf7fa", "#bdbdbd"];
@@ -175,6 +176,7 @@ function PChart({
           flexDirection: "column",
           gap: 16,
           minHeight: 360,
+          flex: wrapCharts ? "0 1 auto" : 1,
         }}
         aria-label={title}
       >
@@ -390,9 +392,11 @@ function PChart({
         style={{
           display: "flex",
           gap: 32,
-          justifyContent: "center",
+          justifyContent: wrapCharts ? "center" : "space-between",
           marginTop: 32,
-          flexWrap: "wrap",
+          flexWrap: wrapCharts ? "wrap" : "nowrap",
+          overflowX: wrapCharts ? "visible" : "auto",
+          paddingBottom: wrapCharts ? 0 : 16,
         }}
       >
         <Card
@@ -432,6 +436,7 @@ PChart.propTypes = {
   loading: PropTypes.bool,
   onSliceClick: PropTypes.func,
   cardWidth: PropTypes.number,
+  wrapCharts: PropTypes.bool,
 };
 
 export default React.memo(PChart);

@@ -677,6 +677,8 @@ function CompanyDashboard() {
                   limit={5}
                   loading={loadingDashboard}
                   onSliceClick={() => {}}
+                  cardWidth={320}
+                  wrapCharts={false}
                 />
               </div>
             </div>
