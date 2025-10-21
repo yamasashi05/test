@@ -84,8 +84,8 @@
 
 body {
   font-family: var(--bs-font-sans-serif);
-  background-color: #f5f5f5;
-
+  background-color: var(--app-body-bg);
+  color: var(--app-body-color);
 }
 
 .sidebar-layout {
@@ -127,25 +127,6 @@ body {
   100% {
     transform: rotate(360deg);
   }
-}
-
-body.dark-mode {
-  background-color: #121212 !important;
-  color: #f1f1f1 !important;
-}
-
-body.dark-mode .modal-content {
-  background-color: #1e1e1e !important;
-  color: white;
-}
-
-body.dark-mode .bg-light {
-  background-color: #2c2c2c !important;
-  color: white;
-}
-
-body.dark-mode .text-primary {
-  color: #ffc107 !important;
 }
 
 /* Add this to your GLOBAL CSS file (e.g., index.css) */
