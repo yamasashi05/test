@@ -7,11 +7,8 @@ const MySwal = withReactContent(Swal);
 const DEFAULT_TEMPLATE = "ใบแจ้งหนี้ {invoiceRef} สำหรับ {customerName} ยอดสุทธิ {amountTHB} กำหนดชำระ {dueDate}";
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
-const defaultMonthBase = () => {
-  const d = new Date();
-  d.setMonth(d.getMonth() - 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-};
+const defaultMonthBase = () => todayStr();
+const defaultScheduleDate = () => todayStr();
 
 const toCurrency = (amount) => {
   const num = Number(amount || 0);
@@ -22,33 +19,96 @@ const toCurrency = (amount) => {
 const normalizeTargetsForPayload = (targets = []) =>
   targets
     .map((t) => {
-      const rawId = t.companyId ?? t.company_id;
-      const companyId = Number(rawId);
+      const rawId = t.customerId ?? t.customer_id ?? t.companyId ?? t.company_id;
+      const customerId = Number(rawId);
       const peer = t.peerId ?? t.peer_id;
       return {
-        companyId: Number.isFinite(companyId) ? companyId : rawId,
+        customerId: Number.isFinite(customerId) ? customerId : rawId,
         peerId: peer != null ? String(peer) : "",
       };
     })
-    .filter((t) => t.companyId != null && t.peerId);
+    .filter((t) => t.customerId != null && t.peerId);
 
 const ensureHHmm = (time) => (/^([01]\d|2[0-3]):([0-5]\d)$/.test(String(time || "")) ? time : "09:00");
+const pad2 = (value) => String(value).padStart(2, "0");
+const parseDateInput = (value) => {
+  if (!value || typeof value !== "string") return null;
+  const parts = value.split("-");
+  if (parts.length !== 3) return null;
+  const [yearStr, monthStr, dayStr] = parts;
+  const year = Number(yearStr);
+  const month = Number(monthStr) - 1;
+  const day = Number(dayStr);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return null;
+  return new Date(year, month, day);
+};
+const daysInMonth = (year, monthIndex) => new Date(year, monthIndex + 1, 0).getDate();
+const formatDateTimeThai = (date) =>
+  date
+    ? new Intl.DateTimeFormat("th-TH", {
+        dateStyle: "full",
+        timeStyle: "short",
+      }).format(date)
+    : "";
+const deriveYearMonth = (date) => `${date.getFullYear()}-${pad2(date.getMonth() + 1)}`;
+const computeMonthlyTarget = (baseDate, offset = 0) => {
+  if (!(baseDate instanceof Date) || Number.isNaN(baseDate.getTime())) return null;
+  const adjusted = new Date(baseDate);
+  adjusted.setHours(0, 0, 0, 0);
+  adjusted.setDate(1);
+  adjusted.setMonth(adjusted.getMonth() + offset);
+  return deriveYearMonth(adjusted);
+};
+const computeTargetMonthFromString = (dateStr, offset = 0) => {
+  const base = parseDateInput(dateStr);
+  const offsetNum = Number(offset);
+  if (!base || !Number.isFinite(offsetNum)) return null;
+  return computeMonthlyTarget(base, offsetNum);
+};
+const computeNextMonthlyRun = (day, hhmm, reference = new Date()) => {
+  const dayNum = Number(day);
+  if (!Number.isFinite(dayNum) || dayNum < 1 || dayNum > 31) return null;
+  if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(String(hhmm || ""))) return null;
+  const [hour, minute] = hhmm.split(":").map((part) => Number(part));
+  const nextRun = new Date(reference);
+  nextRun.setSeconds(0, 0);
+  nextRun.setMinutes(minute);
+  nextRun.setHours(hour);
+  nextRun.setDate(1);
+  const safeDayCurrent = Math.min(dayNum, daysInMonth(nextRun.getFullYear(), nextRun.getMonth()));
+  nextRun.setDate(safeDayCurrent);
+  if (nextRun <= reference) {
+    nextRun.setMonth(nextRun.getMonth() + 1);
+    const safeDayNext = Math.min(dayNum, daysInMonth(nextRun.getFullYear(), nextRun.getMonth()));
+    nextRun.setDate(safeDayNext);
+    nextRun.setHours(hour, minute, 0, 0);
+  }
+  return nextRun;
+};
+const fallbackScheduleDate = (day) => {
+  const dayNum = Number(day);
+  if (!Number.isFinite(dayNum) || dayNum < 1 || dayNum > 31) return defaultScheduleDate();
+  const now = new Date();
+  const base = new Date(now.getFullYear(), now.getMonth(), 1);
+  const safeDay = Math.min(dayNum, daysInMonth(base.getFullYear(), base.getMonth()));
+  base.setDate(safeDay);
+  return base.toISOString().slice(0, 10);
+};
 
 export default function ServiceContractInvoicePanel() {
   const [destinations, setDestinations] = useState([]);
   const [destLoading, setDestLoading] = useState(false);
 
-  const [companies, setCompanies] = useState([]);
-  const [companyQuery, setCompanyQuery] = useState("");
-  const [companyLoading, setCompanyLoading] = useState(false);
+  const [customers, setCustomers] = useState([]);
+  const [customerQuery, setCustomerQuery] = useState("");
+  const [customerLoading, setCustomerLoading] = useState(false);
 
   const [targets, setTargets] = useState([]);
-  const [selectedCompanyId, setSelectedCompanyId] = useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [selectedPeerId, setSelectedPeerId] = useState("");
 
   const [schedTime, setSchedTime] = useState("09:00");
-  const [dayOfMonth, setDayOfMonth] = useState(5);
-  const [monthOffset, setMonthOffset] = useState(-1);
+  const [scheduleDate, setScheduleDate] = useState(defaultScheduleDate());
   const [invoiceStatus, setInvoiceStatus] = useState("issued");
   const [notificationDisabled, setNotificationDisabled] = useState(false);
   const [messageTemplate, setMessageTemplate] = useState(DEFAULT_TEMPLATE);
@@ -79,20 +139,23 @@ export default function ServiceContractInvoicePanel() {
     }
   }, []);
 
-  const loadCompanies = useCallback(async (q = "") => {
-    setCompanyLoading(true);
+  const loadCustomers = useCallback(async (q = "") => {
+    setCustomerLoading(true);
     try {
       const params = q ? { q } : {};
-      const { data } = await api.get("/assign/companies", { params });
-      const mapped = Array.isArray(data)
-        ? data.map((c) => ({ id: c.company_id, name: c.company_name, taxId: c.tax_id }))
-        : [];
-      setCompanies(mapped);
+      const { data } = await api.get("/customers/search", { params });
+      const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+      const mapped = items.map((c) => ({
+        id: c.id,
+        name: c.name || "",
+        taxId: c.tax_id || "",
+      }));
+      setCustomers(mapped);
     } catch (e) {
-      console.error("Failed to load companies", e);
-      MySwal.fire("โหลดรายชื่อบริษัทไม่สำเร็จ", e?.response?.data?.error || e?.message || "Error", "error");
+      console.error("Failed to load customers", e);
+      MySwal.fire("โหลดรายชื่อลูกค้าไม่สำเร็จ", e?.response?.data?.error || e?.message || "Error", "error");
     } finally {
-      setCompanyLoading(false);
+      setCustomerLoading(false);
     }
   }, []);
 
@@ -112,53 +175,72 @@ export default function ServiceContractInvoicePanel() {
 
   useEffect(() => {
     loadDestinations();
-    loadCompanies("");
+    loadCustomers("");
     loadSchedules();
-  }, [loadDestinations, loadCompanies, loadSchedules]);
+  }, [loadDestinations, loadCustomers, loadSchedules]);
 
   useEffect(() => {
     const handle = setTimeout(() => {
-      loadCompanies(companyQuery);
+      loadCustomers(customerQuery);
     }, 400);
     return () => clearTimeout(handle);
-  }, [companyQuery, loadCompanies]);
+  }, [customerQuery, loadCustomers]);
 
   const targetsPayload = useMemo(() => normalizeTargetsForPayload(targets), [targets]);
+  const scheduleDayOfMonth = useMemo(() => {
+    const parsed = parseDateInput(scheduleDate);
+    return parsed ? parsed.getDate() : null;
+  }, [scheduleDate]);
+  const monthOffsetNumber = 0;
+  const scheduleSummary = useMemo(() => {
+    const hhmm = ensureHHmm(schedTime);
+    if (!scheduleDayOfMonth) return null;
+    const nextRun = computeNextMonthlyRun(scheduleDayOfMonth, hhmm);
+    if (!nextRun) return null;
+    const invoiceMonth = computeMonthlyTarget(nextRun, monthOffsetNumber);
+    return {
+      nextRun,
+      invoiceMonth,
+    };
+  }, [scheduleDayOfMonth, schedTime, monthOffsetNumber]);
+  const manualTargetMonth = useMemo(
+    () => computeTargetMonthFromString(manualDate, monthOffsetNumber),
+    [manualDate, monthOffsetNumber]
+  );
 
   const handleAddTarget = () => {
-    const company = companies.find((c) => String(c.id) === String(selectedCompanyId));
+    const customer = customers.find((c) => String(c.id) === String(selectedCustomerId));
     const dest = destinations.find((d) => String(d.id) === String(selectedPeerId));
-    if (!company) {
+    if (!customer) {
       return MySwal.fire("ยังไม่เลือกบริษัท", "กรุณาเลือกบริษัทจากรายการ", "warning");
     }
     if (!dest) {
       return MySwal.fire("ยังไม่เลือกปลายทาง", "กรุณาเลือก LINE ปลายทาง", "warning");
     }
     setTargets((prev) => {
-      const filtered = prev.filter((t) => String(t.companyId) !== String(company.id));
+      const filtered = prev.filter((t) => String(t.customerId) !== String(customer.id));
       return [
         ...filtered,
         {
-          companyId: Number(company.id),
-          companyName: company.name,
+          customerId: Number(customer.id),
+          customerName: customer.name,
           peerId: dest.id,
           destinationLabel: dest.label || dest.id,
           destinationType: dest.type,
         },
       ];
     });
-    setSelectedCompanyId("");
+    setSelectedCustomerId("");
     setSelectedPeerId("");
   };
 
-  const handleRemoveTarget = (companyId) => {
-    setTargets((prev) => prev.filter((t) => String(t.companyId) !== String(companyId)));
+  const handleRemoveTarget = (customerId) => {
+    setTargets((prev) => prev.filter((t) => String(t.customerId) !== String(customerId)));
   };
 
   const resetForm = () => {
     setSchedTime("09:00");
-    setDayOfMonth(5);
-    setMonthOffset(-1);
+    setScheduleDate(defaultScheduleDate());
     setInvoiceStatus("issued");
     setNotificationDisabled(false);
     setMessageTemplate(DEFAULT_TEMPLATE);
@@ -166,12 +248,13 @@ export default function ServiceContractInvoicePanel() {
     setTargets([]);
     setIsActive(true);
     setEditingId(null);
+    setManualDate(defaultMonthBase());
   };
 
   const loadScheduleToForm = (schedule) => {
     setSchedTime(ensureHHmm(schedule.time));
-    setDayOfMonth(schedule.dayOfMonth ?? schedule.params?.dayOfMonth ?? 5);
-    setMonthOffset(schedule.params?.monthOffset ?? 0);
+    const scheduleDay = schedule.dayOfMonth ?? schedule.params?.dayOfMonth ?? 5;
+    setScheduleDate(schedule.params?.scheduleDate || fallbackScheduleDate(scheduleDay));
     setInvoiceStatus(schedule.params?.invoiceStatus || "issued");
     setNotificationDisabled(schedule.params?.notificationDisabled === true);
     setMessageTemplate(schedule.params?.messageTemplate || DEFAULT_TEMPLATE);
@@ -181,11 +264,12 @@ export default function ServiceContractInvoicePanel() {
     const mappedTargets = Array.isArray(schedule.targets) ? schedule.targets : [];
     setTargets(
       mappedTargets.map((t) => {
-        const company = companies.find((c) => String(c.id) === String(t.companyId));
+        const customerId = t.customerId ?? t.companyId;
+        const customer = customers.find((c) => String(c.id) === String(customerId));
         const dest = destinations.find((d) => String(d.id) === String(t.peerId));
         return {
-          companyId: t.companyId,
-          companyName: company?.name || `Company ${t.companyId}`,
+          customerId: customerId,
+          customerName: customer?.name || `Customer ${customerId}`,
           peerId: t.peerId,
           destinationLabel: dest?.label || t.peerId,
           destinationType: dest?.type || "unknown",
@@ -205,21 +289,27 @@ export default function ServiceContractInvoicePanel() {
       MySwal.fire("เวลาไม่ถูกต้อง", "กรุณากำหนดเวลาเป็นรูปแบบ HH:mm", "warning");
       return null;
     }
-    const day = Number(dayOfMonth);
-    if (!Number.isFinite(day) || day < 1 || day > 31) {
-      MySwal.fire("วันที่ในเดือนไม่ถูกต้อง", "กรุณาระบุวันที่ 1-31", "warning");
+    const scheduleDateObj = parseDateInput(scheduleDate);
+    if (!scheduleDateObj) {
+      MySwal.fire("วันที่ยังไม่ถูกต้อง", "กรุณาเลือกวันที่ที่จะใช้เป็นวันส่ง", "warning");
+      return null;
+    }
+    const day = Number(scheduleDateObj.getDate());
+    if (!Number.isFinite(day)) {
+      MySwal.fire("วันที่ในเดือนไม่ถูกต้อง", "กรุณาเลือกวันที่ใหม่", "warning");
       return null;
     }
     const payload = {
       time: schedTime,
       dayOfMonth: day,
-      monthOffset: Number(monthOffset) || 0,
+      monthOffset: monthOffsetNumber,
       invoiceStatus,
       notificationDisabled,
       targets: targetList,
       params: {
         messageTemplate,
         periodLabel: periodLabel || undefined,
+        scheduleDate,
       },
       active: isActive,
     };
@@ -271,13 +361,14 @@ export default function ServiceContractInvoicePanel() {
       await api.put(`/scheduler/lineflex-service-contract-invoice/${schedule.id}`, {
         time: ensureHHmm(schedule.time),
         dayOfMonth: schedule.dayOfMonth ?? schedule.params?.dayOfMonth ?? 5,
-        monthOffset: schedule.params?.monthOffset ?? 0,
+        monthOffset: 0,
         invoiceStatus: schedule.params?.invoiceStatus || "issued",
         notificationDisabled: schedule.params?.notificationDisabled === true,
         targets: normalizeTargetsForPayload(schedule.targets || schedule.params?.targets || []),
         params: {
           messageTemplate: schedule.params?.messageTemplate,
           periodLabel: schedule.params?.periodLabel,
+          scheduleDate: schedule.params?.scheduleDate,
         },
         active: !schedule.active,
       });
@@ -318,9 +409,14 @@ export default function ServiceContractInvoicePanel() {
     const { isConfirmed } = await MySwal.fire({
       icon: "question",
       title: "ยืนยันส่งใบแจ้งหนี้ไปยัง LINE?",
-      html: `จะส่งให้บริษัท <b>${targets.length}</b> รายการ`,
+      html: [
+        `จะส่งให้บริษัท <b>${targets.length}</b> รายการ`,
+        manualTargetMonth ? `รอบข้อมูลใบแจ้งหนี้: <b>${manualTargetMonth}</b>` : null,
+      ]
+        .filter(Boolean)
+        .join("<br/>"),
       showCancelButton: true,
-      confirmButtonText: "ส่งเลย",
+      confirmButtonText: "ส่งทันที",
       cancelButtonText: "ยกเลิก",
     });
     if (!isConfirmed) return;
@@ -340,7 +436,7 @@ export default function ServiceContractInvoicePanel() {
   };
 
   const findTargetMeta = useCallback(
-    (target) => targets.find((t) => String(t.companyId) === String(target.companyId) && String(t.peerId) === String(target.peerId)),
+    (target) => targets.find((t) => String(t.customerId) === String(target.customerId ?? target.companyId) && String(t.peerId) === String(target.peerId)),
     [targets]
   );
 
@@ -355,34 +451,34 @@ export default function ServiceContractInvoicePanel() {
 
       <section className="mb-4">
         <h6 className="fw-semibold">1. เลือกบริษัทและปลายทาง LINE</h6>
-        <div className="row g-3 align-items-end">
+        <div className="row g-3"> 
           <div className="col-md-4">
             <label className="form-label">ค้นหาบริษัท</label>
             <input
               type="text"
               className="form-control"
               placeholder="พิมพ์เพื่อค้นหา"
-              value={companyQuery}
-              onChange={(e) => setCompanyQuery(e.target.value)}
+              value={customerQuery}
+              onChange={(e) => setCustomerQuery(e.target.value)}
             />
           </div>
           <div className="col-md-4">
             <label className="form-label">เลือกบริษัท</label>
             <select
               className="form-select"
-              value={selectedCompanyId}
-              onChange={(e) => setSelectedCompanyId(e.target.value)}
-              disabled={companyLoading}
+              value={selectedCustomerId}
+              onChange={(e) => setSelectedCustomerId(e.target.value)}
+              disabled={customerLoading}
             >
               <option value="">— เลือกบริษัท —</option>
-              {companies.map((c) => (
+              {customers.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                   {c.taxId ? ` (${c.taxId})` : ""}
                 </option>
               ))}
             </select>
-            {companyLoading && <div className="form-text text-muted">กำลังโหลดรายชื่อ...</div>}
+            {customerLoading && <div className="form-text text-muted">กำลังโหลดรายชื่อ...</div>}
           </div>
           <div className="col-md-3">
             <label className="form-label">ปลายทาง LINE</label>
@@ -401,11 +497,11 @@ export default function ServiceContractInvoicePanel() {
             </select>
             {destLoading && <div className="form-text text-muted">กำลังโหลดปลายทาง...</div>}
           </div>
-          <div className="col-md-1 d-grid">
-            <button className="btn btn-primary" type="button" onClick={handleAddTarget}>
-              เพิ่ม
-            </button>
-          </div>
+          <div className="col-md-1 d-flex align-items-center"> {/* Change from "col-md-1 d-grid" */}
+          <button className="btn btn-primary" type="button" onClick={handleAddTarget}>
+            เพิ่ม
+          </button>
+        </div>
         </div>
 
         <div className="mt-3">
@@ -422,10 +518,10 @@ export default function ServiceContractInvoicePanel() {
                 </thead>
                 <tbody>
                   {targets.map((t) => (
-                    <tr key={t.companyId}>
+                    <tr key={t.customerId}>
                       <td>
-                        <div className="fw-semibold">{t.companyName}</div>
-                        <div className="text-muted small">ID: {t.companyId}</div>
+                        <div className="fw-semibold">{t.customerName}</div>
+                        <div className="text-muted small">ID: {t.customerId}</div>
                       </td>
                       <td>
                         <div>{t.destinationLabel}</div>
@@ -434,7 +530,7 @@ export default function ServiceContractInvoicePanel() {
                       <td className="text-center">
                         <button
                           className="btn btn-outline-danger btn-sm"
-                          onClick={() => handleRemoveTarget(t.companyId)}
+                          onClick={() => handleRemoveTarget(t.customerId)}
                         >
                           <i className="bi bi-trash" />
                         </button>
@@ -457,26 +553,15 @@ export default function ServiceContractInvoicePanel() {
             <label className="form-label">ส่งเวลา</label>
             <input type="time" className="form-control" value={schedTime} onChange={(e) => setSchedTime(e.target.value)} />
           </div>
-          <div className="col-md-3">
-            <label className="form-label">วันที่ในเดือน</label>
+          <div className="col-md-4">
+            <label className="form-label">เลือกวันที่ส่ง</label>
             <input
-              type="number"
+              type="date"
               className="form-control"
-              min={1}
-              max={31}
-              value={dayOfMonth}
-              onChange={(e) => setDayOfMonth(e.target.value)}
+              value={scheduleDate}
+              onChange={(e) => setScheduleDate(e.target.value)}
             />
-            <div className="form-text">เช่น 5 คือส่งทุกวันที่ 5</div>
-          </div>
-          <div className="col-md-3">
-            <label className="form-label">เลื่อนเดือน (month offset)</label>
-            <select className="form-select" value={monthOffset} onChange={(e) => setMonthOffset(Number(e.target.value))}>
-              <option value={-1}>-1 (เดือนก่อน)</option>
-              <option value={0}>0 (เดือนปัจจุบัน)</option>
-              <option value={1}>+1 (เดือนถัดไป)</option>
-            </select>
-            <div className="form-text">ระบบจะใช้วันที่ฐานจากวันรัน + offset นี้</div>
+            <div className="form-text">ระบบจะส่งอัตโนมัติทุกเดือนในวันที่เลือก</div>
           </div>
           <div className="col-md-3">
             <label className="form-label">สถานะใบแจ้งหนี้</label>
@@ -538,6 +623,13 @@ export default function ServiceContractInvoicePanel() {
           </div>
         </div>
 
+        {scheduleSummary && (
+          <div className="alert alert-secondary mt-3">
+            <div className="fw-semibold">รอบการส่งถัดไป: {formatDateTimeThai(scheduleSummary.nextRun)}</div>
+            {scheduleSummary.invoiceMonth && <div>จะดึงใบแจ้งหนี้ของเดือน: {scheduleSummary.invoiceMonth}</div>}
+          </div>
+        )}
+
         <div className="d-flex gap-2 mt-3">
           <button className="btn btn-success" type="button" onClick={handleSaveSchedule} disabled={scheduleSaving}>
             {scheduleSaving ? "กำลังบันทึก..." : editingId ? "บันทึกการแก้ไข" : "สร้างตารางเวลา"}
@@ -561,13 +653,18 @@ export default function ServiceContractInvoicePanel() {
               value={manualDate}
               onChange={(e) => setManualDate(e.target.value)}
             />
+            {manualTargetMonth && (
+              <div className="form-text">
+                จะใช้ใบแจ้งหนี้เดือน {manualTargetMonth}
+              </div>
+            )}
           </div>
           <div className="col-md-9 d-flex gap-2">
             <button className="btn btn-outline-primary" type="button" onClick={handlePreview} disabled={previewLoading}>
               {previewLoading ? "กำลังพรีวิว..." : "พรีวิวข้อความ"}
             </button>
             <button className="btn btn-primary" type="button" onClick={handleRunOnce} disabled={runLoading}>
-              {runLoading ? "กำลังส่ง..." : "ส่งเลย (Run Once)"}
+              {runLoading ? "กำลังส่ง..." : "ส่งทันที"}
             </button>
           </div>
         </div>
@@ -579,7 +676,7 @@ export default function ServiceContractInvoicePanel() {
               <div>สถานะใบแจ้งหนี้: {previewResult.invoiceStatus}</div>
               <div>จำนวนใบแจ้งหนี้ทั้งหมด: {previewResult.summary?.totalInvoices || 0}</div>
               <div>
-                บริษัทที่มีใบแจ้งหนี้: {previewResult.summary?.companiesWithInvoices || 0} / {targets.length}
+                บริษัทที่มีใบแจ้งหนี้: {(previewResult.summary?.customersWithInvoices ?? previewResult.summary?.companiesWithInvoices ?? 0)} / {targets.length}
               </div>
               <div>มูลค่ารวม: {toCurrency(previewResult.summary?.totalAmount || 0)}</div>
             </div>
@@ -587,10 +684,10 @@ export default function ServiceContractInvoicePanel() {
               const meta = findTargetMeta(entry.target) || entry.target;
               const hasInvoices = Array.isArray(entry.invoices) && entry.invoices.length > 0;
               return (
-                <div className="card mb-3" key={`${entry.target.companyId}-${entry.target.peerId}-${idx}`}>
+                <div className="card mb-3" key={`${entry.target.customerId ?? entry.target.companyId}-${entry.target.peerId}-${idx}`}>
                   <div className="card-header d-flex justify-content-between align-items-center">
                     <div>
-                      <div className="fw-semibold">{meta.companyName || `Company ${entry.target.companyId}`}</div>
+                      <div className="fw-semibold">{meta.customerName ?? meta.companyName ?? `Customer ${entry.target.customerId ?? entry.target.companyId}`}</div>
                       <div className="small text-muted">ส่งไปที่ {meta.destinationLabel || entry.target.peerId}</div>
                     </div>
                     <span className={`badge ${hasInvoices ? "bg-success" : "bg-secondary"}`}>
@@ -645,8 +742,7 @@ export default function ServiceContractInvoicePanel() {
                 <tr>
                   <th>ID</th>
                   <th>เวลา</th>
-                  <th>วันที่ในเดือน</th>
-                  <th>Offset</th>
+                  <th>วันที่ส่ง</th>
                   <th>สถานะใบแจ้งหนี้</th>
                   <th>Targets</th>
                   <th>เปิดใช้งาน</th>
@@ -659,8 +755,11 @@ export default function ServiceContractInvoicePanel() {
                   <tr key={sch.id}>
                     <td>#{sch.id}</td>
                     <td>{sch.time}</td>
-                    <td>{sch.dayOfMonth ?? sch.params?.dayOfMonth ?? "-"}</td>
-                    <td>{sch.params?.monthOffset ?? 0}</td>
+                    <td>
+                      {sch.params?.scheduleDate
+                        ? `${sch.params.scheduleDate} (ทุกเดือน)`
+                        : sch.dayOfMonth ?? sch.params?.dayOfMonth ?? "-"}
+                    </td>
                     <td>{sch.params?.invoiceStatus || "issued"}</td>
                     <td>{Array.isArray(sch.targets) ? sch.targets.length : 0}</td>
                     <td>

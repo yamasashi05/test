@@ -3,8 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import * as XLSX from 'xlsx';
 import CreatableSelect from 'react-select/creatable';
+import Sidebar from '../Components/Sidebar';
 import LineChat from '../Line/LineChat';
-import NotificationToast from '../Components/NotificationToast';
 import {
   Container,
   Row,
@@ -79,7 +79,6 @@ const companyTaxId = (company) =>
 const LOCAL_STORAGE_KEY = 'serviceContractSelectedProducts';
 const AUTOMATION_MODE_KEY = 'serviceContractAutomationMode';
 const EXPORT_FIELDS_STORAGE_KEY = 'serviceContractExportFields';
-const NOTIFICATION_LOG_KEY = 'serviceContractNotificationLog';
 
 const EXPORT_FIELD_DEFINITIONS = [
   { key: 'Company Name', label: 'ชื่อบริษัท', width: 36 },
@@ -218,76 +217,6 @@ export default function ServiceContract() {
   const [aiPendingCount, setAiPendingCount] = useState(0);
   const isCreateMode = contractModalMode === 'create';
 
-  const [notifications, setNotifications] = useState([]);
-  const [notificationLog, setNotificationLog] = useState(() => {
-    try {
-      const saved = localStorage.getItem(NOTIFICATION_LOG_KEY);
-      const parsed = JSON.parse(saved || '[]');
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
-  const [showAllNotifications, setShowAllNotifications] = useState(false);
-
-  const addNotification = useCallback((message, type = 'info') => {
-    const entry = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      message,
-      type,
-      timestamp: new Date().toISOString()
-    };
-    setNotifications(prev => {
-      const next = [...prev, entry];
-      return next.slice(-4);
-    });
-    setNotificationLog(prev => {
-      const next = [...prev, entry];
-      const limited = next.slice(-50);
-      try {
-        localStorage.setItem(NOTIFICATION_LOG_KEY, JSON.stringify(limited));
-      } catch {
-        /* ignore */
-      }
-      return limited;
-    });
-  }, []);
-
-  const removeNotification = useCallback((id) => {
-    setNotifications(prev => prev.filter(item => item.id !== id));
-  }, []);
-
-  const clearNotificationLog = useCallback(() => {
-    setNotificationLog([]);
-    try {
-      localStorage.removeItem(NOTIFICATION_LOG_KEY);
-    } catch {
-      try {
-        localStorage.setItem(NOTIFICATION_LOG_KEY, '[]');
-      } catch {
-        /* ignore */
-      }
-    }
-  }, []);
-
-  const formatLogTimestamp = useCallback((isoString) => {
-    if (!isoString) return '';
-    try {
-      return new Date(isoString).toLocaleString('th-TH', { hour12: false });
-    } catch {
-      return '';
-    }
-  }, []);
-
-  const sanitizeLogMessage = useCallback((text = '') => (
-    String(text || '')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&amp;/g, '&')
-      .replace(/&#39;/g, "'")
-      .replace(/&quot;/g, '"')
-  ), []);
-
   const appendAiLog = useCallback((message, level = "info") => {
     setAiLog(prev => {
       const entry = {
@@ -302,15 +231,7 @@ export default function ServiceContract() {
       }
       return next;
     });
-    const safeMessage = esc(message);
-    if (level === 'success') {
-      addNotification(safeMessage, 'success');
-    } else if (level === 'error') {
-      addNotification(safeMessage, 'danger');
-    } else if (level === 'warning') {
-      addNotification(safeMessage, 'warning');
-    }
-  }, [addNotification]);
+  }, []);
 
   const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [receiptCompany, setReceiptCompany] = useState(null);
@@ -673,6 +594,25 @@ export default function ServiceContract() {
     }
   }, [loadReceiptsForHeaders, period.month, period.year, token]);
 
+  const autoScheduleInvoice = useCallback(async ({ invoiceId, invoiceRef, invoiceDate, companyId }) => {
+    if (!token || (!invoiceId && !invoiceRef)) return null;
+    try {
+      const payload = {
+        invoice_id: invoiceId,
+        invoice_ref: invoiceRef,
+        invoice_date: invoiceDate,
+        customer_id: companyId
+      };
+      const { data } = await axios.post('/api/scheduler/lineflex-service-contract-invoice/auto', payload, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      return data;
+    } catch (error) {
+      console.error('autoScheduleInvoice error:', error);
+      return null;
+    }
+  }, [token]);
+
   useEffect(() => {
     const ids = Object.keys(contractDetails || {});
     if (!ids.length) return;
@@ -777,37 +717,15 @@ export default function ServiceContract() {
       } catch (error) {
         if (error?.code === 'already') {
           MySwal.fire('สร้างใบแจ้งหนี้แล้ว', `เลขที่: ${esc(error?.invoiceRef || '')}`, 'info');
-          const invoiceRef = esc(error?.invoiceRef || '-');
-          addNotification(
-            `พบใบแจ้งหนี้เดิม\n${esc(companyName(company) || '-')}\n${invoiceRef}`,
-            'info'
-          );
         } else if (error?.code === 'missing_sme') {
           MySwal.fire(error?.message || 'โปรดเชื่อมบริษัท SME ผู้ออกบิลก่อน', '', 'warning');
-          addNotification(
-            `ต้องเชื่อมบริษัท SME ก่อน\n${esc(companyName(company) || '-')}`,
-            'warning'
-          );
         } else if (error?.code === 'no_contracts') {
           MySwal.fire(error?.message || 'ไม่มีรายการสัญญาจ้างที่เป็นจำนวนเงิน', '', 'warning');
-          addNotification(
-            `ไม่พบรายการสัญญาที่เป็นจำนวนเงิน\n${esc(companyName(company) || '-')}`,
-            'warning'
-          );
         } else if (error?.code === 'no_header') {
           MySwal.fire(error?.message || 'ไม่พบข้อมูลหัวข้อของเดือนนี้', '', 'error');
-          addNotification(
-            `ไม่มีข้อมูลหัวข้อสำหรับเดือนนี้\n${esc(companyName(company) || '-')}`,
-            'danger'
-          );
         } else {
           console.error('prepareInvoiceData error:', error);
           MySwal.fire('❌ สร้างใบแจ้งหนี้ไม่สำเร็จ', error?.message || '', 'error');
-          const message = esc(error?.message || 'เกิดข้อผิดพลาด');
-          addNotification(
-            `สร้างใบแจ้งหนี้ไม่สำเร็จ\n${esc(companyName(company) || '-')}\n${message}`,
-            'danger'
-          );
         }
         return;
       }
@@ -899,11 +817,22 @@ export default function ServiceContract() {
           ivRef ? `เลขที่: ${esc(ivRef)}` : '',
           already ? 'info' : 'success'
         );
-        const companyLabel = esc(companyName(company) || '-');
-        if (already) {
-          addNotification(`มีใบแจ้งหนี้อยู่แล้ว\n${companyLabel}\n${esc(ivRef || '-')}`, 'info');
-        } else {
-          addNotification(`สร้างใบแจ้งหนี้สำเร็จ\n${companyLabel}\n${esc(ivRef || '-')}`, 'success');
+
+        const scheduleResult = await autoScheduleInvoice({
+          invoiceId: response?.data?.id,
+          invoiceRef: ivRef,
+          invoiceDate: invoice_date,
+          companyId
+        });
+        if (scheduleResult?.ok) {
+          console.info('[ServiceContract] Auto-scheduled invoice', scheduleResult);
+          const scheduleText = scheduleResult.scheduleDate
+            ? `กำหนดส่งวันที่ ${scheduleResult.scheduleDate}`
+            : 'จะมีการส่งแจ้งเตือน LINE ตามตารางที่สร้างไว้';
+          MySwal.fire('Scheduled for LINE notification', scheduleText, 'success');
+        } else if (scheduleResult && scheduleResult.reason === 'no_targets') {
+          console.warn('[ServiceContract] Auto schedule skipped (no LINE targets)', scheduleResult);
+          MySwal.fire('No Line ID for customer', 'กรุณากำหนด LINE recipient ใน Service Contract Invoice Scheduler ก่อนส่งแจ้งเตือน', 'warning');
         }
 
         const refreshed = await ensureContractHeader(companyId);
@@ -915,11 +844,6 @@ export default function ServiceContract() {
       } catch (error) {
         console.error('handleCreateInvoice error:', error);
         MySwal.fire('❌ สร้างใบแจ้งหนี้ไม่สำเร็จ', error?.response?.data?.error || '', 'error');
-        const detail = esc(error?.response?.data?.error || error?.message || 'เกิดข้อผิดพลาด');
-        addNotification(
-          `สร้างใบแจ้งหนี้ไม่สำเร็จ\n${esc(companyName(company) || '-')}\n${detail}`,
-          'danger'
-        );
       }
     } finally {
       setInvoiceCreatingId(null);
@@ -929,13 +853,13 @@ export default function ServiceContract() {
     companies,
     ensureContractHeader,
     fetchContractSummary,
+    autoScheduleInvoice,
     lastDayOfMonth,
     loadReceiptsForHeaders,
     period.month,
     period.year,
     prepareInvoiceData,
-    token,
-    addNotification
+    token
   ]);
 
   const defaultInvoiceDate = useMemo(
@@ -1105,10 +1029,6 @@ export default function ServiceContract() {
     setShowReceiptModal(false);
     setReceiptInvoiceId(null);
     setReceiptCompany(null);
-    addNotification(
-      `บันทึกใบเสร็จสำเร็จ\n${company?.id ? esc(companyName(company) || '-') : ''}`.trim(),
-      'success'
-    );
   }, [
     companies,
     ensureContractHeader,
@@ -1116,8 +1036,7 @@ export default function ServiceContract() {
     loadReceiptsForHeaders,
     period.month,
     period.year,
-    receiptCompany,
-    addNotification
+    receiptCompany
   ]);
 
   const closeReceiptModal = useCallback(() => {
@@ -1896,20 +1815,11 @@ export default function ServiceContract() {
         { headers: { Authorization: `Bearer ${token}` } }
       );
       MySwal.fire('✅ บันทึกสัญญาจ้างสำเร็จ', '', 'success');
-      addNotification(
-        `บันทึกสัญญาจ้างสำเร็จ\n${esc(companyName(contractModalCompany) || '-')}`,
-        'success'
-      );
       await fetchContractSummary(period.year, period.month, companies);
       closeContractModal();
     } catch (error) {
       console.error('save contracts error:', error);
       MySwal.fire('❌ บันทึกไม่สำเร็จ', error?.response?.data?.error || '', 'error');
-      const detail = esc(error?.response?.data?.error || error?.message || 'เกิดข้อผิดพลาด');
-      addNotification(
-        `บันทึกสัญญาจ้างไม่สำเร็จ\n${esc(companyName(contractModalCompany) || '-')}\n${detail}`,
-        'danger'
-      );
     } finally {
       setContractBusy(false);
     }
@@ -1922,8 +1832,7 @@ export default function ServiceContract() {
     fetchContractSummary,
     period,
     token,
-    closeContractModal,
-    addNotification
+    closeContractModal
   ]);
 
   const handleSaveSmeLink = useCallback(async () => {
@@ -1955,23 +1864,13 @@ export default function ServiceContract() {
       }
       const label = smeId != null ? (smeSelected?.label || `#${smeId}`) : "ลบการเชื่อมแล้ว";
       MySwal.fire("เชื่อมบริษัทสำเร็จ", label, "success");
-      const companyLabel = esc(companyName(contractModalCompany) || '-');
-      addNotification(
-        `${smeId == null ? 'ลบการเชื่อมบริษัทผู้ออกบิล' : 'อัปเดตบริษัทผู้ออกบิล'}\n${companyLabel}\n${esc(label)}`,
-        'success'
-      );
     } catch (error) {
       console.error("handleSaveSmeLink error:", error);
       MySwal.fire("เกิดข้อผิดพลาดในการเชื่อมบริษัท", error?.response?.data?.error || "", "error");
-      const detail = esc(error?.response?.data?.error || error?.message || 'เกิดข้อผิดพลาด');
-      addNotification(
-        `เชื่อมบริษัทผู้ออกบิลไม่สำเร็จ\n${esc(companyName(contractModalCompany) || '-')}\n${detail}`,
-        'danger'
-      );
     } finally {
       setSmeSaving(false);
     }
-  }, [contractModalCompany, ensureContractHeader, smeSelected, addNotification]);
+  }, [contractModalCompany, ensureContractHeader, smeSelected]);
 
   const handleManageContracts = useCallback((company, mode = 'manage') => {
     if (!company) return;
@@ -2290,68 +2189,10 @@ export default function ServiceContract() {
     return sum + (Number.isNaN(value) ? 0 : value);
   }, 0);
 
-  const notificationCount = notificationLog.length;
-  const notificationBadgeLabel = notificationCount > 99 ? '99+' : String(notificationCount || '');
-
   return (
     <div className="d-flex">
+      <Sidebar />
       <Container className="mt-4">
-        <div className="custom-toast-container position-fixed bottom-0 end-0 p-3" style={{ zIndex: 1100 }}>
-          {notifications.map(notification => (
-            <NotificationToast
-              key={notification.id}
-              id={notification.id}
-              message={notification.message}
-              type={notification.type}
-              onRemove={removeNotification}
-            />
-          ))}
-        </div>
-
-        {showAllNotifications && (
-          <div
-            className="position-fixed top-0 end-0 mt-5 me-3"
-            style={{ width: 340, zIndex: 1100 }}
-          >
-            <Card className="shadow">
-              <Card.Header className="d-flex justify-content-between align-items-center">
-                <div className="fw-semibold">
-                  <i className="bi bi-bell-fill me-2" /> แจ้งเตือนล่าสุด
-                </div>
-                <div className="d-flex align-items-center gap-2">
-                  {notificationLog.length > 0 && (
-                    <Button variant="outline-danger" size="sm" onClick={clearNotificationLog}>
-                      ล้าง
-                    </Button>
-                  )}
-                  <Button variant="outline-secondary" size="sm" onClick={() => setShowAllNotifications(false)}>
-                    ปิด
-                  </Button>
-                </div>
-              </Card.Header>
-              <ListGroup variant="flush" style={{ maxHeight: 360, overflowY: 'auto' }}>
-                {notificationLog.length === 0 ? (
-                  <ListGroup.Item className="text-muted small">ไม่มีแจ้งเตือน</ListGroup.Item>
-                ) : (
-                  [...notificationLog]
-                    .reverse()
-                    .map(entry => (
-                      <ListGroup.Item key={entry.id}>
-                        <div className="d-flex justify-content-between align-items-start gap-2">
-                          <Badge bg={entry.type === 'danger' ? 'danger' : entry.type === 'warning' ? 'warning' : entry.type === 'success' ? 'success' : 'info'}>
-                            {entry.type === 'danger' ? 'Error' : entry.type === 'warning' ? 'Warning' : entry.type === 'success' ? 'Success' : 'Info'}
-                          </Badge>
-                          <div className="text-muted small">{formatLogTimestamp(entry.timestamp)}</div>
-                        </div>
-                        <div className="small mt-1" style={{ whiteSpace: 'pre-wrap' }}>{sanitizeLogMessage(entry.message)}</div>
-                      </ListGroup.Item>
-                    ))
-                )}
-              </ListGroup>
-            </Card>
-          </div>
-        )}
-
         <div className="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
           <div>
             <h2 className="mb-1">สัญญาการบริการ</h2>
@@ -2367,18 +2208,6 @@ export default function ServiceContract() {
               disabled={loadingCompanies}
             >
               <i className="bi bi-arrow-repeat me-1" /> รีเฟรช
-            </Button>
-            <Button
-              variant={showAllNotifications ? 'primary' : 'outline-primary'}
-              size="sm"
-              onClick={() => setShowAllNotifications(prev => !prev)}
-            >
-              <i className="bi bi-bell me-1" /> แจ้งเตือน
-              {notificationCount > 0 && (
-                <Badge bg="danger" pill className="ms-2">
-                  {notificationBadgeLabel}
-                </Badge>
-              )}
             </Button>
           </div>
 
