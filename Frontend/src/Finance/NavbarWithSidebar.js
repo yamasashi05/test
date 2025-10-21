@@ -143,49 +143,9 @@ function NavbarWithSidebar() {
                         </Dropdown.Menu>
                     </Dropdown>
 
-                    <Button
-                        variant="primary"
-                        className="navbar-with-sidebar__quick-action"
-                        onClick={() => {
-                            const targetCompanyId = companyId || companies[0]?.id;
-                            if (targetCompanyId) {
-                                navigate(`/${targetCompanyId}/sales/quotations`);
-                            } else {
-                                navigate('/my-timesheet');
-                            }
-                        }}
-                    >
-                        <i className="bi bi-plus-circle me-2" />สร้างเอกสาร
-                    </Button>
+                   
 
-                    <Dropdown align="end" className="navbar-with-sidebar__user">
-                        <Dropdown.Toggle
-                            variant="light"
-                            className="navbar-with-sidebar__user-toggle"
-                            id="user-dropdown"
-                        >
-                            {loadingUser ? (
-                                <Spinner animation="border" size="sm" />
-                            ) : (
-                                <>
-                                    <span className="navbar-with-sidebar__avatar">{userInitials}</span>
-                                    <span className="navbar-with-sidebar__user-info">
-                                        <span className="navbar-with-sidebar__user-name">{userLabel}</span>
-                                        {userSecondary && (
-                                            <span className="navbar-with-sidebar__user-sub">{userSecondary}</span>
-                                        )}
-                                    </span>
-                                </>
-                            )}
-                        </Dropdown.Toggle>
-                        <Dropdown.Menu align="end">
-                            <Dropdown.Header>{userLabel}</Dropdown.Header>
-                            {userSecondary && <Dropdown.Item disabled>{userSecondary}</Dropdown.Item>}
-                            <Dropdown.Divider />
-                            <Dropdown.Item onClick={() => navigate('/settings')}>ไปยังการตั้งค่า</Dropdown.Item>
-                            <Dropdown.Item onClick={() => navigate('/logout')}>ออกจากระบบ</Dropdown.Item>
-                        </Dropdown.Menu>
-                    </Dropdown>
+                    
                 </div>
             </Navbar>
 

@@ -13,9 +13,9 @@ import InvoicePage from "./InvoicePage";
 import ReceiptPage from "./ReceiptPage";
 import CreditNotePage from "./CreditNotePage";
 import CustomersPage from "./CustomersPage";
-import Graph from "../Components/DashboardGraph";
-import PChart from "../Components/PieChart";
-import DebtorsTracked from "../Components/DebtorsTracked";
+import Graph from "./DashboardGraph";
+import PChart from "./PieChart";
+import DebtorsTracked from "./DebtorsTracked";
 import "./CompanyDashboard.css";
 
 const socket = io(process.env.REACT_APP_API_URL);
