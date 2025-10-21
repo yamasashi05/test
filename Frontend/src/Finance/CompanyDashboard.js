@@ -22,6 +22,97 @@ const socket = io(process.env.REACT_APP_API_URL);
 
 const TH_MONTHS = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
+const DashboardSummaryCard = ({ tone, icon, label, value, helper }) => (
+  <article className={`dashboard-summary__card dashboard-summary__card--${tone}`}>
+    <div className="dashboard-summary__icon">
+      <i className={`bi ${icon}`} />
+    </div>
+    <div className="dashboard-summary__content">
+      <span className="dashboard-summary__label">{label}</span>
+      <strong className="dashboard-summary__value">{value} บาท</strong>
+      <span className="dashboard-summary__helper">{helper}</span>
+    </div>
+  </article>
+);
+
+const DashboardSummary = ({ cards }) => (
+  <section className="dashboard-summary">
+    {cards.map((card) => (
+      <DashboardSummaryCard key={card.key} {...card} />
+    ))}
+  </section>
+);
+
+const DashboardSelect = ({ label, value, onChange, children }) => (
+  <label className="dashboard-select">
+    <span>{label}</span>
+    <select value={value} onChange={onChange}>{children}</select>
+  </label>
+);
+
+const DashboardCard = ({ className = "", title, subtitle, actions, children }) => (
+  <div className={`dashboard-card ${className}`.trim()}>
+    {(title || subtitle || actions) && (
+      <div
+        className={`dashboard-card__header ${
+          actions ? "dashboard-card__header--with-actions" : ""
+        }`.trim()}
+      >
+        <div>
+          {title && <h3 className="dashboard-card__title">{title}</h3>}
+          {subtitle && <p className="dashboard-card__subtitle">{subtitle}</p>}
+        </div>
+        {actions && <div className="dashboard-card__actions">{actions}</div>}
+      </div>
+    )}
+    <div className="dashboard-card__body">{children}</div>
+  </div>
+);
+
+const DashboardKpis = ({ items }) => (
+  <div className="dashboard-kpis">
+    {items.map((item) => (
+      <div key={item.key} className="dashboard-kpis__item">
+        <div className="dashboard-kpis__icon">
+          <i className={item.icon} />
+        </div>
+        <div className="dashboard-kpis__meta">
+          <span className="dashboard-kpis__label">{item.title}</span>
+          <strong className="dashboard-kpis__value">{item.amount} บาท</strong>
+          <span className="dashboard-kpis__count">{item.count} รายการ</span>
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
+const DocumentPanelList = ({ items, totalCount, fmtMoney, fmtInt }) => (
+  <div className="document-panel__list">
+    {items.length === 0 ? (
+      <p className="document-panel__empty">ยังไม่มีข้อมูลสำหรับช่วงเวลานี้</p>
+    ) : (
+      items.map((item) => {
+        const progress = totalCount > 0 ? Math.round((item.count / totalCount) * 100) : 0;
+        return (
+          <div key={item.key} className="document-panel__item">
+            <div className="document-panel__item-head">
+              <span className="document-panel__item-label">{item.label}</span>
+              <span className="document-panel__item-amount">{fmtMoney(item.amount)} บาท</span>
+            </div>
+            <div className="document-panel__progress">
+              <div
+                className="document-panel__progress-bar"
+                style={{ width: `${Math.min(progress, 100)}%` }}
+              />
+            </div>
+            <div className="document-panel__item-foot">{fmtInt(item.count)} รายการ</div>
+          </div>
+        );
+      })
+    )}
+  </div>
+);
+
 function CompanyDashboard() {
   const { companyId } = useParams();
 
@@ -533,6 +624,7 @@ function CompanyDashboard() {
     ];
 
     const totalCount = panelItems.reduce((sum, item) => sum + (item.count || 0), 0);
+    const periodLabel = selectedMonth ? `${TH_MONTHS[selectedMonth]} ${selectedYear}` : `ปี ${selectedYear}`;
 
     return (
       <section className="dashboard-section">
@@ -546,37 +638,33 @@ function CompanyDashboard() {
             </p>
           </div>
           <div className="dashboard-section__filters">
-            <label className="dashboard-select">
-              <span>ปี</span>
-              <select
-                value={selectedYear}
-                onChange={(e) => {
-                  const y = Number(e.target.value);
-                  setSelectedYear(y);
-                  setSelectedMonth(0);
-                }}
-              >
-                {[thisYear, thisYear - 1, thisYear - 2].map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="dashboard-select">
-              <span>เดือน</span>
-              <select
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(Number(e.target.value))}
-              >
-                <option value={0}>ทั้งปี</option>
-                {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                  <option key={m} value={m}>
-                    {TH_MONTHS[m]}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <DashboardSelect
+              label="ปี"
+              value={selectedYear}
+              onChange={(e) => {
+                const y = Number(e.target.value);
+                setSelectedYear(y);
+                setSelectedMonth(0);
+              }}
+            >
+              {[thisYear, thisYear - 1, thisYear - 2].map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </DashboardSelect>
+            <DashboardSelect
+              label="เดือน"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(Number(e.target.value))}
+            >
+              <option value={0}>ทั้งปี</option>
+              {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                <option key={m} value={m}>
+                  {TH_MONTHS[m]}
+                </option>
+              ))}
+            </DashboardSelect>
           </div>
         </div>
 
@@ -588,18 +676,19 @@ function CompanyDashboard() {
         ) : (
           <>
             <div className="dashboard-section__grid dashboard-section__grid--analytics">
-              <div className="dashboard-card dashboard-card--kpis">
-                <div className="dashboard-card__header">
-                  <h3 className="dashboard-card__title">สรุปยอดรวม</h3>
-                  <p className="dashboard-card__subtitle">
-                    {selectedMonth ? `${TH_MONTHS[selectedMonth]} ${selectedYear}` : `ปี ${selectedYear}`}
-                  </p>
-                </div>
-                 <div className="dashboard-card dashboard-card--pie">
-                <div className="dashboard-card__header">
-                  <h3 className="dashboard-card__title">รายการยอดนิยม</h3>
-                  <p className="dashboard-card__subtitle">สินค้า ลูกค้า และรายได้สูงสุด</p>
-                </div>
+              <DashboardCard
+                className="dashboard-card--kpis"
+                title="สรุปยอดรวม"
+                subtitle={periodLabel}
+              >
+                <DashboardKpis items={kpiSummary} />
+              </DashboardCard>
+
+              <DashboardCard
+                className="dashboard-card--pie"
+                title="รายการยอดนิยม"
+                subtitle="สินค้า ลูกค้า และรายได้สูงสุด"
+              >
                 <PChart
                   topProducts={tops.products}
                   topCustomers={tops.customers}
@@ -608,49 +697,17 @@ function CompanyDashboard() {
                   loading={loadingDashboard}
                   onSliceClick={() => {}}
                   cardWidth={320}
-                  wrapCharts={false}
-                />
-              </div>
-            </div>
-
-                <div className="dashboard-kpis">
-                  {kpiSummary.map((item) => (
-                    <div key={item.key} className="dashboard-kpis__item">
-                      <div className="dashboard-kpis__icon">
-                        <i className={item.icon} />
-                      </div>
-                      <div className="dashboard-kpis__meta">
-                        <span className="dashboard-kpis__label">{item.title}</span>
-                        <strong className="dashboard-kpis__value">{item.amount} บาท</strong>
-                        <span className="dashboard-kpis__count">{item.count} รายการ</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="dashboard-card dashboard-card--pie">
-                <PChart
-                  topProducts={tops.products}
-                  topCustomers={tops.customers}
-                  topRevenue={tops.revenue}
-                  limit={5}
-                  loading={loadingDashboard}
-                  onSliceClick={() => {}}
-                  cardWidth={260}
                   wrapCharts
                   variant="dashboard"
                   showPeriodSelect={false}
                 />
-              </div>
+              </DashboardCard>
 
-              <div className="dashboard-card dashboard-card--graph">
-                <div className="dashboard-card__header">
-                  <h3 className="dashboard-card__title">กราฟภาพรวมการขาย</h3>
-                  <p className="dashboard-card__subtitle">
-                    {selectedMonth ? `${TH_MONTHS[selectedMonth]} ${selectedYear}` : `ปี ${selectedYear}`}
-                  </p>
-                </div>
+              <DashboardCard
+                className="dashboard-card--graph"
+                title="กราฟภาพรวมการขาย"
+                subtitle={periodLabel}
+              >
                 <div className="dashboard-graph">
                   <Graph
                     key={`${selectedYear}-${isTeam ? selectedTeamId : 'all'}`}
@@ -664,53 +721,43 @@ function CompanyDashboard() {
                     }}
                   />
                 </div>
-              </div>
+              </DashboardCard>
 
-              <div className="dashboard-card dashboard-card--panel">
+              <DashboardCard
+                className="dashboard-card--panel"
+                title="เอกสารที่ออก"
+                subtitle="สถานะโดยละเอียดตามประเภทเอกสาร"
+                actions={
+                  <DashboardSelect
+                    label="ประเภท"
+                    value={docCategory}
+                    onChange={(e) => setDocCategory(e.target.value)}
+                  >
+                    <option value="quotation">ใบเสนอราคา</option>
+                    <option value="invoice">ใบแจ้งหนี้</option>
+                    <option value="receipt">ใบเสร็จ</option>
+                    <option value="creditnote">ใบลดหนี้</option>
+                  </DashboardSelect>
+                }
+              >
                 <div className="document-panel">
-                  <div className="document-panel__header">
-                    <div>
-                      <h3 className="document-panel__title">เอกสารที่ออก</h3>
-                      <p className="document-panel__subtitle">สถานะโดยละเอียดตามประเภทเอกสาร</p>
-                    </div>
-                    <label className="dashboard-select">
-                      <span>ประเภท</span>
-                      <select value={docCategory} onChange={(e) => setDocCategory(e.target.value)}>
-                        <option value="quotation">ใบเสนอราคา</option>
-                        <option value="invoice">ใบแจ้งหนี้</option>
-                        <option value="receipt">ใบเสร็จ</option>
-                        <option value="creditnote">ใบลดหนี้</option>
-                      </select>
-                    </label>
-                  </div>
-                  <div className="document-panel__list">
-                    {panelItems.length === 0 ? (
-                      <p className="document-panel__empty">ยังไม่มีข้อมูลสำหรับช่วงเวลานี้</p>
-                    ) : (
-                      panelItems.map((item) => {
-                        const progress = totalCount > 0 ? Math.round((item.count / totalCount) * 100) : 0;
-                        return (
-                          <div key={item.key} className="document-panel__item">
-                            <div className="document-panel__item-head">
-                              <span className="document-panel__item-label">{item.label}</span>
-                              <span className="document-panel__item-amount">{fmtMoney(item.amount)} บาท</span>
-                            </div>
-                            <div className="document-panel__progress">
-                              <div className="document-panel__progress-bar" style={{ width: `${Math.min(progress, 100)}%` }} />
-                            </div>
-                            <div className="document-panel__item-foot">{fmtInt(item.count)} รายการ</div>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
+                  <DocumentPanelList
+                    items={panelItems}
+                    totalCount={totalCount}
+                    fmtMoney={fmtMoney}
+                    fmtInt={fmtInt}
+                  />
                 </div>
-              </div>
-
-             
-            <div className="dashboard-card dashboard-card--full">
-              <DebtorsTracked companyId={companyId} teamId={isTeam ? selectedTeamId : null} year={selectedYear} />
+              </DashboardCard>
             </div>
+
+            <DashboardCard className="dashboard-card--full">
+              <DebtorsTracked
+                companyId={companyId}
+                teamId={isTeam ? selectedTeamId : null}
+                year={selectedYear}
+              />
+            </DashboardCard>
           </>
         )}
       </section>
@@ -735,23 +782,7 @@ function CompanyDashboard() {
 
         {summary.company_name && (
           <>
-            <section className="dashboard-summary">
-              {summaryCards.map((card) => (
-                <article
-                  key={card.key}
-                  className={`dashboard-summary__card dashboard-summary__card--${card.tone}`}
-                >
-                  <div className="dashboard-summary__icon">
-                    <i className={`bi ${card.icon}`} />
-                  </div>
-                  <div className="dashboard-summary__content">
-                    <span className="dashboard-summary__label">{card.label}</span>
-                    <strong className="dashboard-summary__value">{card.value} บาท</strong>
-                    <span className="dashboard-summary__helper">{card.helper}</span>
-                  </div>
-                </article>
-              ))}
-            </section>
+            <DashboardSummary cards={summaryCards} />
 
             {renderDashboardSection(
               true,
