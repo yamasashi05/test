@@ -35,15 +35,15 @@ import UserProfilePage from './Setting/UserProfilePage';
 import SidebarLayout from './Components/SidebarLayout';
 
 // Sme Components
-import Dashboardsme from './Sme/Dashboardsme';
-import ChartOfAccounts from './Sme/ChartOfAccounts';
-import ChartOfAccountSub from './Sme/ChartOfAccountSub';
-import CRUDSMECompany from './Sme/CRUDSMECompany';
-import CustomerCRUD from './Sme/CustomerCRUD';
-import LogViewer from './Sme/LogViewer'; // Assuming you have a LogViewer component  
-import CompanyDashboard from './Sme/CompanyDashboard'; // Assuming you have a CompanyDashboard component
-import TeamUsers from './Sme/TeamUsers'; // Assuming you have a TeamUsers component
-import NavDashboard from './Dev/TabNavigation '; // Assuming you have a NavbarWithSidebar component
+import Dashboardsme from './Setting/Dashboardsme';
+import ChartOfAccounts from './Setting/ChartOfAccounts';
+import ChartOfAccountSub from './Setting/ChartOfAccountSub';
+import CRUDSMECompany from './Setting/CRUDSMECompany';
+import CustomerCRUD from './Setting/CustomerCRUD';
+import LogViewer from './Setting/LogViewer'; // Assuming you have a LogViewer component  
+import CompanyDashboard from './Finance/CompanyDashboard'; // Assuming you have a CompanyDashboard component
+import TeamUsers from './Setting/TeamUsers'; // Assuming you have a TeamUsers component
+import NavDashboard from './Finance/TabNavigation '; // Assuming you have a NavbarWithSidebar component
 import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDashboard component
 
 //Registration
@@ -53,15 +53,15 @@ import Registration from './Accounting/Registration'
 import AIAgent from './Ai/AIAgent';
 
 // Sales Pages
-import QuotationPage from './pages/sales/QuotationPage';
-import InvoicePage from './pages/sales/InvoicePage';
-import ReceiptPage from './pages/sales/ReceiptPage';
-import CreditNotePage from './pages/sales/CreditNotePage';
-import QuotationPaperPage from './pages/sales/QuotationPaperPage';
-import InvoicePaperPage from './pages/sales/InvoicePaperPage';
-import ReceiptPaperPage from './pages/sales/ReceiptPaperPage';
-import CreditNotePaperPage from './pages/sales/CreditNotePaperPage';
-import CustomersPage from './pages/sales/CustomersPage';
+import QuotationPage from './Finance/QuotationPage';
+import InvoicePage from './Finance/InvoicePage';
+import ReceiptPage from './Finance/ReceiptPage';
+import CreditNotePage from './Finance/CreditNotePage';
+import QuotationPaperPage from './Finance/QuotationPaperPage';
+import InvoicePaperPage from './Finance/InvoicePaperPage';
+import ReceiptPaperPage from './Finance/ReceiptPaperPage';
+import CreditNotePaperPage from './Finance/CreditNotePaperPage';
+import CustomersPage from './Finance/CustomersPage';
 import LineGroup from './Line/LineGroup'; // Assuming you have a LineGroup component
 import AIAssistantPage from './Ai/AIAssistantPage';
 
