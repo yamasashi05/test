@@ -429,7 +429,7 @@ body.sidebar-collapsed.settings-nav-open {
   position: absolute;
   inset-inline-start: 0;
   bottom: calc(100% + 0.75rem);
-  width: clamp(220px, 70vw, 280px);
+  width: clamp(200px, 70vw, 255px);
   padding: clamp(0.75rem, 2.5vw, 1rem);
   background-color: var(--bs-body-bg);
   border: 1px solid var(--bs-border-color-translucent);
@@ -439,11 +439,12 @@ body.sidebar-collapsed.settings-nav-open {
   flex-direction: column;
   gap: clamp(0.75rem, 2vw, 1rem);
   z-index: 60;
+  margin-left: -0.7rem;
 }
 
 .gemini-sidebar.collapsed .profile-panel {
   inset-inline-start: 50%;
-  transform: translateX(-50%);
+  transform: translateX(-10%);
 }
 
 .profile-panel__header {
