@@ -682,13 +682,6 @@ function CompanyDashboard() {
                 subtitle={periodLabel}
               >
                 <DashboardKpis items={kpiSummary} />
-              </DashboardCard>
-
-              <DashboardCard
-                className="dashboard-card--pie dashboard-card--compact"
-                title="รายการยอดนิยม"
-                subtitle="สินค้า ลูกค้า และรายได้สูงสุด"
-              >
                 <PChart
                   topProducts={tops.products}
                   topCustomers={tops.customers}
@@ -702,6 +695,14 @@ function CompanyDashboard() {
                   showPeriodSelect={false}
                 />
               </DashboardCard>
+              <DashboardCard className="dashboard-card--debtors dashboard-card--compact">
+                <DebtorsTracked
+                  companyId={companyId}
+                  teamId={isTeam ? selectedTeamId : null}
+                  year={selectedYear}
+                />
+              </DashboardCard>
+              
 
               <DashboardCard
                 className="dashboard-card--graph dashboard-card--compact"
@@ -722,7 +723,6 @@ function CompanyDashboard() {
                   />
                 </div>
               </DashboardCard>
-
               <DashboardCard
                 className="dashboard-card--panel dashboard-card--compact"
                 title="เอกสารที่ออก"
@@ -750,13 +750,9 @@ function CompanyDashboard() {
                 </div>
               </DashboardCard>
 
-              <DashboardCard className="dashboard-card--debtors dashboard-card--compact">
-                <DebtorsTracked
-                  companyId={companyId}
-                  teamId={isTeam ? selectedTeamId : null}
-                  year={selectedYear}
-                />
-              </DashboardCard>
+              
+
+              
             </div>
           </>
         )}

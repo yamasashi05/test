@@ -115,7 +115,7 @@ function PChart({
 
   const buildCardSurfaceStyle = () => ({
     width: isDashboard ? "100%" : cardWidth,
-    maxWidth: isDashboard ? cardWidth : undefined,
+    maxWidth: isDashboard ? undefined : undefined,
     background: isDashboard ? "rgba(255, 255, 255, 0.94)" : "#fff",
     borderRadius: isDashboard ? 16 : 12,
     boxShadow: isDashboard ? "0 18px 34px rgba(15, 23, 42, 0.08)" : "0 2px 8px #eee",
@@ -123,8 +123,9 @@ function PChart({
     display: "flex",
     flexDirection: "column",
     gap: 16,
-    minHeight: isDashboard ? 300 : 360,
-    flex: wrapCharts ? (isDashboard ? "1 1 220px" : "0 1 auto") : 1,
+    minHeight: isDashboard ? 340 : 360,
+    flex: wrapCharts ? (isDashboard ? "1 1 480px" : "0 1 auto") : 1,
+    minWidth: wrapCharts && isDashboard ? 460 : undefined,
   });
 
   const outerWrapperStyle = isDashboard
@@ -205,31 +206,61 @@ function PChart({
       appearance: "auto",
     };
 
-    const contentWrapperStyle = {
-      display: "flex",
-      flexWrap: "wrap",
-      gap: isDashboard ? 16 : 24,
-      alignItems: "center",
-      justifyContent: isDashboard ? "flex-start" : "space-between",
-    };
+    const shouldWrapContent = !isDashboard && wrapCharts;
 
-    const pieWrapperStyle = {
-      flex: "0 0 160px",
-      width: isDashboard ? 160 : 200,
-      height: isDashboard ? 160 : 200,
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-    };
+    const contentWrapperStyle = isDashboard
+      ? {
+          display: "flex",
+          flexWrap: "nowrap",
+          gap: 20,
+          alignItems: "center",
+          justifyContent: "space-between",
+        }
+      : {
+          display: "flex",
+          flexWrap: shouldWrapContent ? "wrap" : "nowrap",
+          gap: 24,
+          alignItems: "center",
+          justifyContent: shouldWrapContent ? "space-between" : "flex-start",
+        };
 
-    const summaryWrapperStyle = {
-      flex: 1,
-      minWidth: isDashboard ? 180 : 220,
-      display: "flex",
-      flexDirection: "column",
-      alignItems: isDashboard ? "flex-start" : "flex-end",
-      gap: 16,
-    };
+    const pieWrapperStyle = isDashboard
+      ? {
+          flex: "0 0 180px",
+          width: 180,
+          height: 180,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }
+      : {
+          flex: "0 0 200px",
+          width: 200,
+          height: 200,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        };
+
+    const summaryWrapperStyle = isDashboard
+      ? {
+          flex: "1 1 0%",
+          minWidth: 240,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "flex-start",
+          justifyContent: "center",
+          gap: 16,
+        }
+      : {
+          flex: 1,
+          minWidth: 220,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "flex-end",
+          justifyContent: "center",
+          gap: 16,
+        };
 
     const totalBlockStyle = {
       display: "flex",
@@ -271,29 +302,70 @@ function PChart({
       flexDirection: "column",
       alignItems: isDashboard ? "flex-start" : "flex-end",
       gap: 4,
+      width: "100%",
     };
 
-    const rowNameStyle = {
+    const adjustFontSize = (text = "", { base, medium, small, mediumAt, smallAt }) => {
+      const len = String(text ?? "").length;
+      if (len > smallAt) return small;
+      if (len > mediumAt) return medium;
+      return base;
+    };
+
+    const rowNameBaseStyle = {
       color: "#1f2937",
       fontWeight: 500,
-      fontSize: 14,
-      whiteSpace: "nowrap",
+      whiteSpace: "normal",
       overflow: "hidden",
       textOverflow: "ellipsis",
-      maxWidth: isDashboard ? 220 : 240,
+      maxWidth: "100%",
+      transition: "font-size 0.2s ease",
+      wordBreak: "break-word",
     };
 
-    const rowValueStyle = {
+    const rowValueBaseStyle = {
       fontWeight: 500,
       color: "#111827",
-      fontSize: 14,
       textAlign: isDashboard ? "left" : "right",
+      whiteSpace: "normal",
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      maxWidth: "100%",
+      display: "flex",
+      flexWrap: "wrap",
+      alignItems: "baseline",
+      columnGap: 4,
+      rowGap: 2,
+      transition: "font-size 0.2s ease",
+      wordBreak: "break-word",
     };
+
+    const getRowNameStyle = (name) => ({
+      ...rowNameBaseStyle,
+      fontSize: adjustFontSize(name, {
+        base: isDashboard ? 14 : 16,
+        medium: isDashboard ? 13 : 15,
+        small: isDashboard ? 12 : 14,
+        mediumAt: 24,
+        smallAt: 36,
+      }),
+    });
+
+    const getRowValueStyle = (valueText) => ({
+      ...rowValueBaseStyle,
+      fontSize: adjustFontSize(valueText, {
+        base: 14,
+        medium: 13,
+        small: 12,
+        mediumAt: 18,
+        smallAt: 26,
+      }),
+    });
 
     const percentStyle = {
       fontSize: 12,
       color: "#14b8a6",
-      marginLeft: 4,
+      marginLeft: 0,
     };
 
     return (
@@ -379,10 +451,15 @@ function PChart({
                       }}
                     />
                     <div style={rowDetailStyle}>
-                      <span style={rowNameStyle} title={row.name}>
+                      <span style={getRowNameStyle(row.name)} title={row.name}>
                         {row.name}
                       </span>
-                      <span style={rowValueStyle} title={`${row.percent.toFixed(1)}%`}>
+                      <span
+                        style={getRowValueStyle(
+                          `${isMoney ? fmtMoney(row.value) : fmtInt(row.value)}${isMoney ? " บาท" : ""}`
+                        )}
+                        title={`${row.percent.toFixed(1)}%`}
+                      >
                         {isMoney ? fmtMoney(row.value) : fmtInt(row.value)}{" "}
                         <span style={{ fontSize: 12, color: "#9ca3af" }}>{isMoney ? "บาท" : ""}</span>
                         <span style={percentStyle}>({row.percent.toFixed(1)}%)</span>
