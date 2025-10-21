@@ -466,26 +466,30 @@ export default function Sidebar() {
     if (path) {
       navigate(path);
       closeMobileSidebar();
-      setOpenDropdown(null);
     }
   };
 
-  const handleMenuItemClick = (item) => {
+  const handleMenuItemClick = (item, { shouldCloseDropdown = true } = {}) => {
     setSettingsNavOpen(false);
 
     if (item?.action === "open-ai") {
       handleNavigate("/ai-assistant");
+      if (shouldCloseDropdown) setOpenDropdown(null);
       return;
     }
 
     if (typeof item?.onClick === "function") {
       item.onClick();
       closeMobileSidebar();
-      setOpenDropdown(null);
+      if (shouldCloseDropdown) setOpenDropdown(null);
       return;
     }
 
     handleNavigate(item?.path);
+
+    if (shouldCloseDropdown) {
+      setOpenDropdown(null);
+    }
   };
 
   return (
@@ -617,7 +621,11 @@ export default function Sidebar() {
                             className={`menu-item w-100 ${
                               isActive(subItem.path) ? "active" : ""
                             }`}
-                            onClick={() => handleMenuItemClick(subItem)}
+                            onClick={() =>
+                              handleMenuItemClick(subItem, {
+                                shouldCloseDropdown: isCollapsed || isMobileOpen,
+                              })
+                            }
                           >
                             <span className="menu-icon">{subItem.icon}</span>
                             <span className="menu-label">{subItem.label}</span>
@@ -650,7 +658,11 @@ export default function Sidebar() {
                             className={`menu-item w-100 ${
                               isActive(subItem.path) ? "active" : ""
                             }`}
-                            onClick={() => handleMenuItemClick(subItem)}
+                            onClick={() =>
+                              handleMenuItemClick(subItem, {
+                                shouldCloseDropdown: isCollapsed || isMobileOpen,
+                              })
+                            }
                           >
                             <span className="menu-icon">{subItem.icon}</span>
                             <span className="menu-label">{subItem.label}</span>
