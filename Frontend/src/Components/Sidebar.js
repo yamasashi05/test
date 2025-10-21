@@ -150,9 +150,14 @@ export default function Sidebar() {
     JSON.parse(localStorage.getItem("darkMode") || "false")
   );
 
-  const [openDropdown, setOpenDropdown] = useState(() => localStorage.getItem("openDropdown") || null); // tracks which dropdown is open
+  const [openDropdown, setOpenDropdown] = useState(() =>
+    localStorage.getItem("openDropdown") || null
+  ); // tracks which dropdown is open
   const [profileOpen, setProfileOpen] = useState(false); // profile panel open state
   const dropdownRef = useRef(null);
+  const dropdownButtonRefs = useRef({});
+  const floatingMenuRef = useRef(null);
+  const [floatingMenuStyles, setFloatingMenuStyles] = useState(null);
   const mobileToggleRef = useRef(null);
   const navId = "primary-sidebar-navigation";
 
@@ -163,12 +168,67 @@ export default function Sidebar() {
     const handleClickOutside = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setOpenDropdown(null);
-  setProfileOpen(false);
+        setProfileOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  const updateFloatingMenuPosition = useCallback(() => {
+    if (!isCollapsed || !openDropdown) {
+      setFloatingMenuStyles((prev) => (prev ? null : prev));
+      return;
+    }
+
+    const triggerEl = dropdownButtonRefs.current[openDropdown];
+    const menuEl = floatingMenuRef.current;
+
+    if (!triggerEl || !menuEl) return;
+
+    const triggerRect = triggerEl.getBoundingClientRect();
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+    const margin = 16;
+    const naturalHeight = menuEl.scrollHeight;
+    const maxHeight = Math.min(Math.max(viewportHeight - margin * 2, 120), naturalHeight);
+
+    let top = triggerRect.top;
+    if (top + maxHeight > viewportHeight - margin) {
+      top = Math.max(margin, viewportHeight - margin - maxHeight);
+    }
+    if (top < margin) {
+      top = margin;
+    }
+
+    const left = triggerRect.right + 12;
+
+    setFloatingMenuStyles((prev) => {
+      if (prev && prev.top === top && prev.left === left && prev.maxHeight === maxHeight) {
+        return prev;
+      }
+      return { top, left, maxHeight };
+    });
+  }, [isCollapsed, openDropdown]);
+
+  useLayoutEffect(() => {
+    updateFloatingMenuPosition();
+  }, [updateFloatingMenuPosition, isCollapsed, openDropdown]);
+
+  useEffect(() => {
+    if (!isCollapsed || !openDropdown) return;
+
+    const handleReposition = () => {
+      updateFloatingMenuPosition();
+    };
+
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
+
+    return () => {
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
+    };
+  }, [isCollapsed, openDropdown, updateFloatingMenuPosition]);
 
   useEffect(() => {
     const handleLanguageChange = (e) =>
@@ -534,6 +594,13 @@ export default function Sidebar() {
                       setOpenDropdown((prev) => (prev === item.label ? null : item.label));
                     }}
                     title={isCollapsed ? item.label : undefined}
+                    ref={(node) => {
+                      if (node) {
+                        dropdownButtonRefs.current[item.label] = node;
+                      } else {
+                        delete dropdownButtonRefs.current[item.label];
+                      }
+                    }}
                   >
                     <span className="menu-icon">{item.icon}</span>
                     <span className="menu-label">{item.label}</span>
@@ -575,6 +642,16 @@ export default function Sidebar() {
                     <ul
                       className="sidebar-submenu floating-submenu"
                       data-floating="true"
+                      ref={floatingMenuRef}
+                      style={
+                        floatingMenuStyles
+                          ? {
+                              top: floatingMenuStyles.top,
+                              left: floatingMenuStyles.left,
+                              maxHeight: floatingMenuStyles.maxHeight,
+                            }
+                          : undefined
+                      }
                     >
                       {item.subItems.map((subItem, subIdx) => (
                         <li key={subIdx}>
