@@ -677,7 +677,7 @@ function CompanyDashboard() {
           <>
             <div className="dashboard-section__grid dashboard-section__grid--analytics">
               <DashboardCard
-                className="dashboard-card--kpis"
+                className="dashboard-card--kpis dashboard-card--compact"
                 title="สรุปยอดรวม"
                 subtitle={periodLabel}
               >
@@ -685,7 +685,7 @@ function CompanyDashboard() {
               </DashboardCard>
 
               <DashboardCard
-                className="dashboard-card--pie"
+                className="dashboard-card--pie dashboard-card--compact"
                 title="รายการยอดนิยม"
                 subtitle="สินค้า ลูกค้า และรายได้สูงสุด"
               >
@@ -704,7 +704,7 @@ function CompanyDashboard() {
               </DashboardCard>
 
               <DashboardCard
-                className="dashboard-card--graph"
+                className="dashboard-card--graph dashboard-card--compact"
                 title="กราฟภาพรวมการขาย"
                 subtitle={periodLabel}
               >
@@ -724,7 +724,7 @@ function CompanyDashboard() {
               </DashboardCard>
 
               <DashboardCard
-                className="dashboard-card--panel"
+                className="dashboard-card--panel dashboard-card--compact"
                 title="เอกสารที่ออก"
                 subtitle="สถานะโดยละเอียดตามประเภทเอกสาร"
                 actions={
@@ -749,15 +749,15 @@ function CompanyDashboard() {
                   />
                 </div>
               </DashboardCard>
-            </div>
 
-            <DashboardCard className="dashboard-card--full">
-              <DebtorsTracked
-                companyId={companyId}
-                teamId={isTeam ? selectedTeamId : null}
-                year={selectedYear}
-              />
-            </DashboardCard>
+              <DashboardCard className="dashboard-card--debtors dashboard-card--compact">
+                <DebtorsTracked
+                  companyId={companyId}
+                  teamId={isTeam ? selectedTeamId : null}
+                  year={selectedYear}
+                />
+              </DashboardCard>
+            </div>
           </>
         )}
       </section>
