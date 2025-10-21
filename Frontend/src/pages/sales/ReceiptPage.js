@@ -18,10 +18,10 @@ import { useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import * as XLSX from "xlsx";
 import QuotationSidebar from "./QuotationSidebar";
-import NavbarWithSidebar from "./NavbarWithSidebar";
+import NavbarWithSidebar from "../../Sme/NavbarWithSidebar";
 import QuotationChart from "./QuotationChart";
 import ExportModal from "./ExportModal";
-import socket from "../socket";
+import socket from "../../socket";
 import { motion } from "framer-motion";
 import dayjs from "dayjs";
 

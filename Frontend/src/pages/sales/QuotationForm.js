@@ -5,7 +5,7 @@ import {
 } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import axios from 'axios';
-import socket from '../socket';
+import socket from '../../socket';
 import dayjs from 'dayjs';
 import ItemListModal from './ItemListModal'; // ต้องมีไฟล์นี้หรือแทนที่ตามโครงสร้างโปรเจกต์ของคุณ
 import Select from 'react-select';

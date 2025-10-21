@@ -123,5 +123,4 @@ module.exports = {
   resolveApiKey,
   createModel,
   generateJson,
-  generateText,
 };

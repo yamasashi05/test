@@ -242,8 +242,7 @@ async function lookupPeers(connection, { customer, company }) {
              COALESCE(NULLIF(lu.display_name,''), lu.user_id) AS label,
              'user' AS type
         FROM customers c
-        JOIN financialsubmission2024 f ON f.customer_code = c.customer_code
-        JOIN line_users lu ON lu.company_id = f.id
+        JOIN line_users lu ON lu.company_id = c.id
        WHERE c.id = ?
     `, [customer.id]);
     logs.push({ step: 'customer.customer_code', ok: result.ok, count: result.rows.length, error: result.error || null });
@@ -254,9 +253,9 @@ async function lookupPeers(connection, { customer, company }) {
         SELECT DISTINCT lu.user_id AS peerId,
                COALESCE(NULLIF(lu.display_name,''), lu.user_id) AS label,
                'user' AS type
-          FROM financialsubmission2024 f
-          JOIN line_users lu ON lu.company_id = f.id
-         WHERE f.tax_id = ?
+          FROM customers c
+          JOIN line_users lu ON lu.company_id = c.id
+         WHERE c.tax_id = ?
       `, [customer.tax_id]);
       logs.push({ step: 'customer.tax_id', ok: fallback.ok, count: fallback.rows.length, error: fallback.error || null });
       if (fallback.ok) fallback.rows.forEach(row => pushPeer(row, 'customer.tax_id'));
@@ -270,8 +269,8 @@ async function lookupPeers(connection, { customer, company }) {
              COALESCE(NULLIF(lu.display_name,''), lu.user_id) AS label,
              'user' AS type
         FROM sme_company sc
-        JOIN financialsubmission2024 f ON (f.tax_id = sc.tax_id OR f.company_name = sc.company_name)
-        JOIN line_users lu ON lu.company_id = f.id
+        JOIN customers c ON (c.tax_id = sc.tax_id OR c.name = sc.company_name OR c.short_name = sc.company_name)
+        JOIN line_users lu ON lu.company_id = c.id
        WHERE sc.id = ?
     `, [company.id]);
     logs.push({ step: 'company.match', ok: result.ok, count: result.rows.length, error: result.error || null });
@@ -282,9 +281,9 @@ async function lookupPeers(connection, { customer, company }) {
         SELECT DISTINCT lu.user_id AS peerId,
                COALESCE(NULLIF(lu.display_name,''), lu.user_id) AS label,
                'user' AS type
-          FROM financialsubmission2024 f
-          JOIN line_users lu ON lu.company_id = f.id
-         WHERE f.tax_id = ?
+          FROM customers c
+          JOIN line_users lu ON lu.company_id = c.id
+         WHERE c.tax_id = ?
       `, [companyTax]);
       logs.push({ step: 'company.tax_id', ok: fallback.ok, count: fallback.rows.length, error: fallback.error || null });
       if (fallback.ok) fallback.rows.forEach(row => pushPeer(row, 'company.tax_id'));

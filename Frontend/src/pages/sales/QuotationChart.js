@@ -3,7 +3,7 @@ import { Row, Col, Card, Spinner } from 'react-bootstrap';
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer } from 'recharts';
 import axios from 'axios';
 import 'bootstrap-icons/font/bootstrap-icons.css';
-import socket from '../socket'; // ✅ นำเข้า socket.io client
+import socket from '../../socket'; // ✅ นำเข้า socket.io client
 
 const COLORS = ['#ffc107', '#28a745', '#dc3545', '#17a2b8'];
 
