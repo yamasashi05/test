@@ -595,6 +595,24 @@ function CompanyDashboard() {
                     {selectedMonth ? `${TH_MONTHS[selectedMonth]} ${selectedYear}` : `ปี ${selectedYear}`}
                   </p>
                 </div>
+                 <div className="dashboard-card dashboard-card--pie">
+                <div className="dashboard-card__header">
+                  <h3 className="dashboard-card__title">รายการยอดนิยม</h3>
+                  <p className="dashboard-card__subtitle">สินค้า ลูกค้า และรายได้สูงสุด</p>
+                </div>
+                <PChart
+                  topProducts={tops.products}
+                  topCustomers={tops.customers}
+                  topRevenue={tops.revenue}
+                  limit={5}
+                  loading={loadingDashboard}
+                  onSliceClick={() => {}}
+                  cardWidth={320}
+                  wrapCharts={false}
+                />
+              </div>
+            </div>
+
                 <div className="dashboard-kpis">
                   {kpiSummary.map((item) => (
                     <div key={item.key} className="dashboard-kpis__item">
@@ -665,24 +683,7 @@ function CompanyDashboard() {
                 </div>
               </div>
 
-              <div className="dashboard-card dashboard-card--pie">
-                <div className="dashboard-card__header">
-                  <h3 className="dashboard-card__title">รายการยอดนิยม</h3>
-                  <p className="dashboard-card__subtitle">สินค้า ลูกค้า และรายได้สูงสุด</p>
-                </div>
-                <PChart
-                  topProducts={tops.products}
-                  topCustomers={tops.customers}
-                  topRevenue={tops.revenue}
-                  limit={5}
-                  loading={loadingDashboard}
-                  onSliceClick={() => {}}
-                  cardWidth={320}
-                  wrapCharts={false}
-                />
-              </div>
-            </div>
-
+             
             <div className="dashboard-card dashboard-card--full">
               <DebtorsTracked companyId={companyId} teamId={isTeam ? selectedTeamId : null} year={selectedYear} />
             </div>
