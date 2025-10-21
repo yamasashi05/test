@@ -441,10 +441,11 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                 <div
                     className="d-flex flex-wrap justify-content-center gap-2 py-2 mb-3 shadow-sm rounded-pill"
                     style={{
-                        background: "#f6faff",
+                        background: "var(--app-surface-subtle)",
                         borderRadius: 32,
                         minWidth: 330,
-                        boxShadow: "0 2px 12px #ffffff",
+                        boxShadow: "0 2px 12px var(--app-shadow-soft)",
+                        border: "1px solid var(--app-border-color)",
                     }}
                 >
                     <Button
@@ -501,14 +502,14 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                 <div
                     className="text-center shadow-sm"
                     style={{
-                        background: "#fff",
-                        border: "1px solid #012974ff",
+                        background: "var(--app-surface-bg)",
+                        border: "1px solid var(--app-border-color)",
                         borderRadius: 18,
                         padding: "12px 32px",
                         display: "inline-block",
                         fontSize: 16,
                         marginTop: 0,
-                        boxShadow: "0 2px 8px #f3f5fb",
+                        boxShadow: "0 2px 8px var(--app-shadow-soft)",
                     }}
                 >
                     <span style={{ color: "#0d6efd", fontWeight: "bold" }}>
