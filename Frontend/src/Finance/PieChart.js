@@ -165,13 +165,16 @@ function PChart({
     return (
       <div
         style={{
-          width: cardWidth,
+          width: "100%",
+          maxWidth: cardWidth,
           background: "#fff",
           borderRadius: 12,
           boxShadow: "0 2px 8px #eee",
           padding: 24,
-          height: 450,
-          width: 500,
+          display: "flex",
+          flexDirection: "column",
+          gap: 16,
+          minHeight: 360,
         }}
         aria-label={title}
       >
@@ -188,7 +191,7 @@ function PChart({
 
         {/* Period select (dummy UI) */}
         {showPeriodSelect && (
-          <div style={{ display: "flex", gap: 16, marginBottom: 16, minHeight: 44, width: 180 }}>
+          <div style={{ display: "flex", gap: 12, minHeight: 44, width: 180 }}>
             <select
               style={{
                 flex: 1,
@@ -208,25 +211,34 @@ function PChart({
           </div>
         )}
 
-        <div style={{ display: "flex", gap: 0 }}>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 24,
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
           {/* Pie 200x200 ตาม code2 */}
           <div
             style={{
+              flex: "0 0 200px",
               width: 200,
               height: 200,
-              
-              marginLeft: -35,
-              marginTop: 30,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
             }}
           >
-            <ResponsiveContainer width="135%" height="100%">
-              <PieChart>
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart margin={{ top: 4, bottom: 4 }}>
                 <Pie
                   data={data}
                   dataKey="value"
                   nameKey="name"
-                  innerRadius={50}
-                  outerRadius={100}
+                  innerRadius={55}
+                  outerRadius={90}
                   paddingAngle={2}
                   label={false}
                   onClick={(_, idx) => {
@@ -257,96 +269,82 @@ function PChart({
           </div>
 
           {/* Summary ขวา หน้าตา + ระยะห่างแบบ code2 */}
-          <div style={{ flex: 1, textAlign: "right", marginTop: -75 }}>
-            <div style={{ marginTop: 8, textAlign: "right", marginTop: -45 }}>
+          <div
+            style={{
+              flex: 1,
+              minWidth: 220,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "flex-end",
+              gap: 16,
+            }}
+          >
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
               {/* total */}
-              <div>
-                <span
-                  style={{
-                    flex: 1,
-                    color: "#222",
-                    fontWeight: 300,
-                    textAlign: "right",
-                    fontSize: 24,
-                  }}
-                >
-                  {totalLabel}
-                </span>
-              </div>
-              <div
+              <span
                 style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "flex-end",
+                  color: "#6b7280",
+                  fontWeight: 400,
+                  fontSize: 16,
                 }}
               >
-                <span
-                  style={{
-                    fontWeight: 500,
-                    color: "#222",
-                    textAlign: "right",
-                    marginBottom: 24,
-                    fontSize: 24,
-                    marginTop: 6,
-                  }}
-                  title={isMoney ? `${fmtMoney(total)} บาท` : fmtInt(total)}
-                >
-                  {isMoney ? fmtMoney(total) : fmtInt(total)}{" "}
-                  <span style={{ fontSize: 18, color: "#888" }}>{isMoney ? "บาท" : ""}</span>
-                </span>
-              </div>
+                {totalLabel}
+              </span>
+              <span
+                style={{
+                  fontWeight: 600,
+                  color: "#222",
+                  textAlign: "right",
+                  fontSize: 26,
+                  lineHeight: 1.2,
+                }}
+                title={isMoney ? `${fmtMoney(total)} บาท` : fmtInt(total)}
+              >
+                {isMoney ? fmtMoney(total) : fmtInt(total)}{" "}
+                <span style={{ fontSize: 16, color: "#9ca3af" }}>{isMoney ? "บาท" : ""}</span>
+              </span>
+            </div>
 
-              {/* รายการ + จุดสี + มูลค่า + % */}
-              {withPct.length === 0 && <div style={{ color: "#888", fontSize: 14 }}>ไม่มีข้อมูล</div>}
+            {/* รายการ + จุดสี + มูลค่า + % */}
+            {withPct.length === 0 && <div style={{ color: "#9ca3af", fontSize: 14 }}>ไม่มีข้อมูล</div>}
 
+            <div style={{ display: "flex", flexDirection: "column", gap: 12, width: "100%" }}>
               {withPct.map((row, idx) => (
-                <div key={`${title}-row-${idx}`} style={{ marginBottom: 8 }}>
-                  <div title={row.name}>
+                <div
+                  key={`${title}-row-${idx}`}
+                  style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: 12, alignItems: "center" }}
+                >
+                  <span
+                    style={{
+                      width: 12,
+                      height: 12,
+                      borderRadius: 6,
+                      background: colors[idx % colors.length],
+                      display: "inline-block",
+                    }}
+                  />
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
                     <span
                       style={{
-                        color: "#222",
-                        fontWeight: 300,
-                        textAlign: "right",
+                        color: "#1f2937",
+                        fontWeight: 400,
                         fontSize: 14,
                         whiteSpace: "nowrap",
                         overflow: "hidden",
                         textOverflow: "ellipsis",
-                        display: "inline-block",
-                        maxWidth: 250,
+                        maxWidth: 220,
                       }}
+                      title={row.name}
                     >
                       {row.name}
                     </span>
-                  </div>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      marginBottom: -5,
-                      justifyContent: "flex-end",
-                      gap: 8,
-                    }}
-                  >
                     <span
-                      style={{
-                        width: 12,
-                        height: 12,
-                        borderRadius: 6,
-                        background: colors[idx % colors.length],
-                        display: "inline-block",
-                        marginRight: 8,
-                      }}
-                    />
-                    <span
-                      style={{ fontWeight: 500, color: "#222", textAlign: "right" }}
+                      style={{ fontWeight: 500, color: "#111827", fontSize: 14 }}
                       title={`${row.percent.toFixed(1)}%`}
                     >
                       {isMoney ? fmtMoney(row.value) : fmtInt(row.value)}{" "}
-                      <span style={{ fontSize: 13, color: "#888" }}>{isMoney ? "บาท" : ""}</span>{" "}
-                        <span style={{ fontSize: 13, color: row.percent < 0 ? "#e53935" : "#43a047" }}>
-                          ({row.percent.toFixed(1)}%)
-                        </span>
+                      <span style={{ fontSize: 12, color: "#9ca3af" }}>{isMoney ? "บาท" : ""}</span>{" "}
+                      <span style={{ fontSize: 12, color: "#14b8a6" }}>({row.percent.toFixed(1)}%)</span>
                     </span>
                   </div>
                 </div>
@@ -387,11 +385,11 @@ function PChart({
   }
 
   return (
-    <div style={{ padding: "32px", background: "#f5f6fa", minHeight: "10vh" }}>
+    <div style={{ padding: 24, background: "#f5f6fa", minHeight: "10vh" }}>
       <div
         style={{
           display: "flex",
-          gap: 75,
+          gap: 32,
           justifyContent: "center",
           marginTop: 32,
           flexWrap: "wrap",
