@@ -2,7 +2,7 @@
 import React, { useMemo } from "react";
 import PropTypes from "prop-types";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
-
+import "./PieChart.css";
 
 /** ===== Helper เดิม: รวม "อื่น ๆ" + เลือกคีย์ชื่อ + ฯลฯ ===== */
 function toPieData(
@@ -138,69 +138,24 @@ function PChart({
 
     if (loading) {
       return (
-        <div
-          style={{
-            width: cardWidth,
-            background: "#fff",
-            borderRadius: 12,
-            boxShadow: "0 2px 8px #eee",
-            padding: 24,
-          }}
-        >
-          <div
-            style={{
-              height: 280,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "#888",
-            }}
-          >
-            กำลังโหลดข้อมูล…
-          </div>
+        <div className="pchart-card pchart-card--loading" style={{ width: "100%", maxWidth: cardWidth }}>
+          <div>กำลังโหลดข้อมูล…</div>
         </div>
       );
     }
 
     return (
-      <div
-        style={{
-          width: cardWidth,
-          background: "#fff",
-          borderRadius: 12,
-          boxShadow: "0 2px 8px #eee",
-          padding: 24,
-          height: 450,
-          width: 500,
-        }}
-        aria-label={title}
-      >
-        {/* Header */}
-        <div style={{ display: "flex", alignItems: "center", marginBottom: 16, minHeight: 32 }}>
-          <h2 style={{ color: "#3a3a3a", margin: 0, fontSize: 20, fontWeight: 600 }}>{title}</h2>
-          <span
-            style={{ color: "#bdbdbd", marginLeft: 8, cursor: "pointer", fontSize: 18 }}
-            title="ข้อมูลรวมตามช่วงเวลา"
-          >
+      <div className="pchart-card" style={{ width: "100%", maxWidth: cardWidth }} aria-label={title}>
+        <div className="pchart-card__header">
+          <h3 className="pchart-card__title">{title}</h3>
+          <span className="pchart-card__hint" title="ข้อมูลรวมตามช่วงเวลา">
             ?
           </span>
         </div>
 
-        {/* Period select (dummy UI) */}
         {showPeriodSelect && (
-          <div style={{ display: "flex", gap: 16, marginBottom: 16, minHeight: 44, width: 180 }}>
-            <select
-              style={{
-                flex: 1,
-                padding: "8px 12px",
-                borderRadius: 6,
-                border: "1px solid #d1d5db",
-                fontSize: 16,
-                appearance: "auto",
-              }}
-              onChange={() => {}}
-              value="เดือนนี้"
-            >
+          <div className="pchart-card__filters">
+            <select className="pchart-card__select" onChange={() => {}} value="เดือนนี้">
               <option>เดือนนี้</option>
               <option>เดือนที่แล้ว</option>
               <option>ปีนี้</option>
@@ -208,25 +163,16 @@ function PChart({
           </div>
         )}
 
-        <div style={{ display: "flex", gap: 0 }}>
-          {/* Pie 200x200 ตาม code2 */}
-          <div
-            style={{
-              width: 200,
-              height: 200,
-              
-              marginLeft: -35,
-              marginTop: 30,
-            }}
-          >
-            <ResponsiveContainer width="135%" height="100%">
+        <div className="pchart-card__content">
+          <div className="pchart-card__chart">
+            <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={data}
                   dataKey="value"
                   nameKey="name"
-                  innerRadius={50}
-                  outerRadius={100}
+                  innerRadius={55}
+                  outerRadius={95}
                   paddingAngle={2}
                   label={false}
                   onClick={(_, idx) => {
@@ -256,98 +202,29 @@ function PChart({
             </ResponsiveContainer>
           </div>
 
-          {/* Summary ขวา หน้าตา + ระยะห่างแบบ code2 */}
-          <div style={{ flex: 1, textAlign: "right", marginTop: -75 }}>
-            <div style={{ marginTop: 8, textAlign: "right", marginTop: -45 }}>
-              {/* total */}
-              <div>
-                <span
-                  style={{
-                    flex: 1,
-                    color: "#222",
-                    fontWeight: 300,
-                    textAlign: "right",
-                    fontSize: 24,
-                  }}
-                >
-                  {totalLabel}
-                </span>
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "flex-end",
-                }}
-              >
-                <span
-                  style={{
-                    fontWeight: 500,
-                    color: "#222",
-                    textAlign: "right",
-                    marginBottom: 24,
-                    fontSize: 24,
-                    marginTop: 6,
-                  }}
-                  title={isMoney ? `${fmtMoney(total)} บาท` : fmtInt(total)}
-                >
-                  {isMoney ? fmtMoney(total) : fmtInt(total)}{" "}
-                  <span style={{ fontSize: 18, color: "#888" }}>{isMoney ? "บาท" : ""}</span>
-                </span>
-              </div>
+          <div className="pchart-card__summary">
+            <div className="pchart-card__total">
+              <span className="pchart-card__total-label">{totalLabel}</span>
+              <span className="pchart-card__total-value" title={isMoney ? `${fmtMoney(total)} บาท` : fmtInt(total)}>
+                {isMoney ? fmtMoney(total) : fmtInt(total)}
+                {" "}
+                {isMoney && <span className="pchart-card__total-currency">บาท</span>}
+              </span>
+            </div>
 
-              {/* รายการ + จุดสี + มูลค่า + % */}
-              {withPct.length === 0 && <div style={{ color: "#888", fontSize: 14 }}>ไม่มีข้อมูล</div>}
+            <div className="pchart-card__list">
+              {withPct.length === 0 && <div className="pchart-card__empty">ไม่มีข้อมูล</div>}
 
               {withPct.map((row, idx) => (
-                <div key={`${title}-row-${idx}`} style={{ marginBottom: 8 }}>
-                  <div title={row.name}>
-                    <span
-                      style={{
-                        color: "#222",
-                        fontWeight: 300,
-                        textAlign: "right",
-                        fontSize: 14,
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        display: "inline-block",
-                        maxWidth: 250,
-                      }}
-                    >
-                      {row.name}
-                    </span>
+                <div key={`${title}-row-${idx}`} className="pchart-card__list-item">
+                  <div className="pchart-card__list-label" title={row.name}>
+                    <span className="pchart-card__dot" style={{ background: colors[idx % colors.length] }} />
+                    <span className="pchart-card__name">{row.name}</span>
                   </div>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      marginBottom: -5,
-                      justifyContent: "flex-end",
-                      gap: 8,
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: 12,
-                        height: 12,
-                        borderRadius: 6,
-                        background: colors[idx % colors.length],
-                        display: "inline-block",
-                        marginRight: 8,
-                      }}
-                    />
-                    <span
-                      style={{ fontWeight: 500, color: "#222", textAlign: "right" }}
-                      title={`${row.percent.toFixed(1)}%`}
-                    >
-                      {isMoney ? fmtMoney(row.value) : fmtInt(row.value)}{" "}
-                      <span style={{ fontSize: 13, color: "#888" }}>{isMoney ? "บาท" : ""}</span>{" "}
-                        <span style={{ fontSize: 13, color: row.percent < 0 ? "#e53935" : "#43a047" }}>
-                          ({row.percent.toFixed(1)}%)
-                        </span>
-                    </span>
+                  <div className="pchart-card__list-value" title={`${row.percent.toFixed(1)}%`}>
+                    {isMoney ? fmtMoney(row.value) : fmtInt(row.value)}
+                    {isMoney && <span className="pchart-card__currency">บาท</span>}
+                    <span className="pchart-card__percent">({row.percent.toFixed(1)}%)</span>
                   </div>
                 </div>
               ))}
@@ -360,43 +237,19 @@ function PChart({
 
   if (loading) {
     return (
-      <div style={{ padding: 32, background: "#f5f6fa" }}>
-        <div style={{ display: "flex", gap: 24, justifyContent: "center", flexWrap: "wrap" }}>
-          {["ขายอะไรดีที่สุด", "ขายใครได้มากที่สุด", "รายได้อะไรมากที่สุด"].map((t) => (
-            <div
-              key={t}
-              style={{
-                width: cardWidth,
-                background: "#fff",
-                borderRadius: 12,
-                boxShadow: "0 2px 8px #eee",
-                padding: 24,
-                height: 280,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#888",
-              }}
-            >
-              กำลังโหลด {t}…
-            </div>
-          ))}
-        </div>
+      <div className="pchart pchart--loading">
+        {["ขายอะไรดีที่สุด", "ขายใครได้มากที่สุด", "รายได้อะไรมากที่สุด"].map((t) => (
+          <div key={t} className="pchart-card pchart-card--loading" style={{ width: "100%", maxWidth: cardWidth }}>
+            <div>กำลังโหลด {t}…</div>
+          </div>
+        ))}
       </div>
     );
   }
 
   return (
-    <div style={{ padding: "32px", background: "#f5f6fa", minHeight: "10vh" }}>
-      <div
-        style={{
-          display: "flex",
-          gap: 75,
-          justifyContent: "center",
-          marginTop: 32,
-          flexWrap: "wrap",
-        }}
-      >
+    <div className="pchart">
+      <div className="pchart__row">
         <Card
           title="ขายอะไรดีที่สุด"
           type="products"
