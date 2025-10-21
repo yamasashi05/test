@@ -376,16 +376,33 @@ body.sidebar-collapsed.settings-nav-open {
   margin: 0;
   border-radius: 1rem;
   background-color: var(--bs-body-bg);
-  box-shadow: var(--bs-box-shadow-lg, 0 1rem 3rem rgba(0, 0, 0, 0.175));
+  background-color: color-mix(in srgb, var(--bs-body-bg) 88%, transparent);
+  box-shadow: 0 20px 35px rgba(15, 23, 42, 0.18);
   border: 1px solid var(--bs-border-color-translucent);
   z-index: 1050;
   overflow-y: auto;
   max-height: calc(100dvh - 32px);
   overscroll-behavior: contain;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  animation: floatingSubmenuFade 0.22s ease-out;
+  transform-origin: top left;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.gemini-sidebar.collapsed .floating-submenu[data-floating="true"]::-webkit-scrollbar {
+  display: none;
+}
+
+.gemini-sidebar.collapsed .floating-submenu[data-floating="true"] li + li {
+  margin-top: 0.25rem;
 }
 
 .gemini-sidebar.collapsed .floating-submenu[data-floating="true"] .menu-item {
   justify-content: flex-start;
+  transition: transform 0.18s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: none;
 }
 
 .gemini-sidebar.collapsed .floating-submenu[data-floating="true"] .menu-label,
@@ -394,6 +411,22 @@ body.sidebar-collapsed.settings-nav-open {
   width: auto;
   position: static;
   pointer-events: auto;
+}
+
+.gemini-sidebar.collapsed .floating-submenu[data-floating="true"] .menu-item:hover {
+  transform: translateX(4px);
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.12);
+}
+
+@keyframes floatingSubmenuFade {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 

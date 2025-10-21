@@ -461,16 +461,15 @@ export default function Sidebar() {
     });
   }, []);
 
-  const handleNavigate = (path, opts = {}) => {
-    const { keepDropdownOpen = false } = opts || {};
+  const handleNavigate = (path) => {
     if (path) {
       navigate(path);
       closeMobileSidebar();
-      if (!keepDropdownOpen) setOpenDropdown(null);
+      setOpenDropdown(null);
     }
   };
 
-  const handleMenuItemClick = (item, opts = {}) => {
+  const handleMenuItemClick = (item) => {
     setSettingsNavOpen(false);
 
     if (item?.action === "open-ai") {
@@ -485,7 +484,7 @@ export default function Sidebar() {
       return;
     }
 
-    handleNavigate(item?.path, opts);
+    handleNavigate(item?.path);
   };
 
   return (
@@ -559,12 +558,6 @@ export default function Sidebar() {
         <div className="sidebar-menu-wrapper">
           <ul className="sidebar-menu">
             {navItems.map((item, idx) => {
-              const isAccountingDropdown = (() => {
-                if (!item?.isDropdown) return false;
-                if (item?.label === 'Accounting') return true;
-                const accPaths = ['/registration', '/dashboardformonth'];
-                return Array.isArray(item?.subItems) && item.subItems.some(si => accPaths.includes(si?.path));
-              })();
               const isSettingsDropdown = item.isDropdown && Array.isArray(item.subItems) && item.subItems.some((si) => settingsPaths.includes(si.path));
               if (isSettingsDropdown) {
                 const isActiveSettings = settingsNavOpen || location.pathname === "/settings";
@@ -623,11 +616,7 @@ export default function Sidebar() {
                             className={`menu-item w-100 ${
                               isActive(subItem.path) ? "active" : ""
                             }`}
-                            onClick={() =>
-                              handleMenuItemClick(subItem, {
-                                keepDropdownOpen: isAccountingDropdown,
-                              })
-                            }
+                            onClick={() => handleMenuItemClick(subItem)}
                           >
                             <span className="menu-icon">{subItem.icon}</span>
                             <span className="menu-label">{subItem.label}</span>
@@ -660,11 +649,7 @@ export default function Sidebar() {
                             className={`menu-item w-100 ${
                               isActive(subItem.path) ? "active" : ""
                             }`}
-                            onClick={() =>
-                              handleMenuItemClick(subItem, {
-                                keepDropdownOpen: isAccountingDropdown,
-                              })
-                            }
+                            onClick={() => handleMenuItemClick(subItem)}
                           >
                             <span className="menu-icon">{subItem.icon}</span>
                             <span className="menu-label">{subItem.label}</span>
