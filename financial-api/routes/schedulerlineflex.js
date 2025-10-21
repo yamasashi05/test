@@ -739,36 +739,36 @@ router.post('/lineflex-daily-report/run-once', async (req, res) => {
 
 router.post('/lineflex-service-contract-invoice/run-once', async (req, res) => {
   try {
-    const targets = normalizeTargets(req.body?.targets || req.body?.params?.targets);
-    if (!targets.length) {
+    const rawTargets = req.body?.targets || req.body?.params?.targets;
+    const normalizedTargets = normalizeTargets(rawTargets);
+    if (!normalizedTargets.length) {
       return res.status(400).json({ ok: false, error: 'targets required (customerId + peerId)' });
     }
 
-    const baseDate = req.body?.date || ymdInTZ();
-    const monthOffsetRaw = req.body?.monthOffset ?? req.body?.month_offset ?? 0;
-    const monthOffsetVal = Number(monthOffsetRaw);
-    const targetYearMonth = shiftYearMonth(baseDate, Number.isFinite(monthOffsetVal) ? monthOffsetVal : 0);
-    if (!targetYearMonth) {
+    const batch = await prepareServiceContractInvoiceBatch({
+      targets: normalizedTargets,
+      date: req.body?.date || ymdInTZ(),
+      monthOffset: req.body?.monthOffset ?? req.body?.month_offset,
+      invoiceStatus: req.body?.invoiceStatus ?? req.body?.invoice_status,
+    });
+
+    if (!batch.targetYearMonth) {
       return res.status(400).json({ ok: false, error: 'invalid month for schedule' });
     }
 
-    const customerIds = [...new Set(targets.map(t => t.customerId))];
-    if (!customerIds.length) {
+    if (!batch.customerIds.length) {
       return res.status(400).json({ ok: false, error: 'targets missing customerId' });
     }
 
-    const invoiceStatus = req.body?.invoiceStatus ?? req.body?.invoice_status ?? 'issued';
-    const invoices = await fetchInvoicesForMonth(targetYearMonth, customerIds, { invoiceStatus });
-    if (!invoices.length) {
-      return res.status(400).json({ ok: false, error: `no invoices for ${targetYearMonth}` });
+    if (!batch.invoices.length) {
+      return res.status(400).json({ ok: false, error: `no invoices for ${batch.targetYearMonth}` });
     }
 
-    const map = groupInvoicesByCustomer(invoices);
     const template = req.body?.messageTemplate ?? req.body?.message_template;
-    const periodLabel = req.body?.periodLabel ?? req.body?.period_label ?? targetYearMonth;
+    const periodLabel = req.body?.periodLabel ?? req.body?.period_label ?? batch.targetYearMonth;
     const notificationDisabled = req.body?.notificationDisabled === true;
 
-    await pushInvoicesToTargets(targets, map, {
+    await pushInvoicesToTargets(batch.targets, batch.map, {
       template,
       periodLabel,
       notificationDisabled,
@@ -777,10 +777,10 @@ router.post('/lineflex-service-contract-invoice/run-once', async (req, res) => {
 
     res.json({
       ok: true,
-      month: targetYearMonth,
-      customers: customerIds.length,
-      companies: customerIds.length,
-      invoices: invoices.length,
+      month: batch.targetYearMonth,
+      customers: batch.customerIds.length,
+      companies: batch.customerIds.length,
+      invoices: batch.invoices.length,
     });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message || String(e) });
@@ -789,39 +789,38 @@ router.post('/lineflex-service-contract-invoice/run-once', async (req, res) => {
 
 router.post('/lineflex-service-contract-invoice/preview', async (req, res) => {
   try {
-    const targets = normalizeTargets(req.body?.targets || req.body?.params?.targets);
-    if (!targets.length) {
+    const rawTargets = req.body?.targets || req.body?.params?.targets;
+    const normalizedTargets = normalizeTargets(rawTargets);
+    if (!normalizedTargets.length) {
       return res.status(400).json({ ok: false, error: 'targets required (customerId + peerId)' });
     }
 
-    const baseDate = req.body?.date || ymdInTZ();
-    const monthOffsetRaw = req.body?.monthOffset ?? req.body?.month_offset ?? 0;
-    const monthOffsetVal = Number(monthOffsetRaw);
-    const targetYearMonth = shiftYearMonth(baseDate, Number.isFinite(monthOffsetVal) ? monthOffsetVal : 0);
-    if (!targetYearMonth) {
+    const batch = await prepareServiceContractInvoiceBatch({
+      targets: normalizedTargets,
+      date: req.body?.date || ymdInTZ(),
+      monthOffset: req.body?.monthOffset ?? req.body?.month_offset,
+      invoiceStatus: req.body?.invoiceStatus ?? req.body?.invoice_status,
+    });
+
+    if (!batch.targetYearMonth) {
       return res.status(400).json({ ok: false, error: 'invalid month for schedule' });
     }
 
-    const customerIds = [...new Set(targets.map(t => t.customerId).filter((id) => Number.isFinite(Number(id))))];
-    if (!customerIds.length) {
+    if (!batch.customerIds.length) {
       return res.status(400).json({ ok: false, error: 'targets missing customerId' });
     }
 
-    const invoiceStatus = req.body?.invoiceStatus ?? req.body?.invoice_status ?? 'issued';
-    const invoices = await fetchInvoicesForMonth(targetYearMonth, customerIds, { invoiceStatus });
-    const map = groupInvoicesByCustomer(invoices);
-
     const template = req.body?.messageTemplate ?? req.body?.message_template;
-    const periodLabel = req.body?.periodLabel ?? req.body?.period_label ?? targetYearMonth;
+    const periodLabel = req.body?.periodLabel ?? req.body?.period_label ?? batch.targetYearMonth;
 
     const summary = {
-      totalInvoices: invoices.length,
+      totalInvoices: batch.invoices.length,
       customersWithInvoices: 0,
       totalAmount: 0,
     };
 
-    const targetsPreview = targets.map((target) => {
-      const list = map.get(Number(target.customerId)) || [];
+    const targetsPreview = batch.targets.map((target) => {
+      const list = batch.map.get(Number(target.customerId)) || [];
       const messages = list.map(inv => formatInvoiceMessage(inv, template, { period: periodLabel }));
       const totalAmount = list.reduce((sum, inv) => sum + (Number(inv.total) || 0), 0);
       if (list.length) {
@@ -840,8 +839,8 @@ router.post('/lineflex-service-contract-invoice/preview', async (req, res) => {
 
     res.json({
       ok: true,
-      month: targetYearMonth,
-      invoiceStatus,
+      month: batch.targetYearMonth,
+      invoiceStatus: batch.invoiceStatus,
       summary,
       targets: targetsPreview,
     });
@@ -1003,6 +1002,58 @@ function groupInvoicesByCustomer(invoices = []) {
   return map;
 }
 
+async function prepareServiceContractInvoiceBatch({
+  targets,
+  date,
+  monthOffset,
+  invoiceStatus,
+} = {}) {
+  const normalizedTargets = normalizeTargets(targets);
+  const response = {
+    targets: normalizedTargets,
+    customerIds: [],
+    targetYearMonth: null,
+    invoices: [],
+    map: new Map(),
+    invoiceStatus: invoiceStatus || 'issued',
+    monthOffset: Number.isFinite(Number(monthOffset)) ? Number(monthOffset) : 0,
+  };
+
+  if (!normalizedTargets.length) {
+    return response;
+  }
+
+  const baseDate = date || ymdInTZ();
+  const targetYearMonth = shiftYearMonth(baseDate, response.monthOffset);
+  if (!targetYearMonth) {
+    return response;
+  }
+  response.targetYearMonth = targetYearMonth;
+
+  const customerIds = Array.from(
+    new Set(
+      normalizedTargets
+        .map((t) => Number(t.customerId))
+        .filter((id) => Number.isFinite(id) && id > 0)
+    )
+  );
+  if (!customerIds.length) {
+    return response;
+  }
+  response.customerIds = customerIds;
+
+  const status = String(response.invoiceStatus || 'issued').toLowerCase();
+  response.invoiceStatus = status || 'issued';
+
+  const invoices = await fetchInvoicesForMonth(targetYearMonth, customerIds, {
+    invoiceStatus: response.invoiceStatus,
+  });
+  response.invoices = invoices;
+  response.map = groupInvoicesByCustomer(invoices);
+
+  return response;
+}
+
 async function pushInvoicesToTargets(targets, invoicesByCustomer, { template, periodLabel, notificationDisabled, jobId } = {}) {
   for (const target of targets) {
     const customerInvoices = invoicesByCustomer.get(Number(target.customerId)) || [];
@@ -1044,33 +1095,36 @@ async function runServiceContractInvoiceSchedules({ hhmm, date, day }) {
       const targetDay = normalizeDayOfMonth(params.dayOfMonth, 5);
       if (day !== targetDay) continue;
 
-      const targets = normalizeTargets(params.targets);
-      if (!targets.length) {
+      const batch = await prepareServiceContractInvoiceBatch({
+        targets: params.targets,
+        date,
+        monthOffset: params.monthOffset,
+        invoiceStatus: params.invoiceStatus,
+      });
+
+      if (!batch.targets.length) {
         console.warn(`[Scheduler] Service contract job ${sch.id} has no targets`);
         continue;
       }
 
-      const customerIds = [...new Set(targets.map(t => t.customerId))];
-      if (!customerIds.length) continue;
-
-      const monthOffsetVal = Number(params.monthOffset);
-      const targetYearMonth = shiftYearMonth(date, Number.isFinite(monthOffsetVal) ? monthOffsetVal : 0);
-      if (!targetYearMonth) {
+      if (!batch.targetYearMonth) {
         console.warn(`[Scheduler] Invalid month for job ${sch.id}`);
         continue;
       }
 
-      const invoiceStatus = params.invoiceStatus || 'issued';
-      const invoices = await fetchInvoicesForMonth(targetYearMonth, customerIds, { invoiceStatus });
-      if (!invoices.length) {
-        console.warn(`[Scheduler] ${targetYearMonth} no invoices for job ${sch.id}`);
+      if (!batch.customerIds.length) {
+        console.warn(`[Scheduler] Service contract job ${sch.id} missing customer ids`);
         continue;
       }
 
-      const map = groupInvoicesByCustomer(invoices);
-      await pushInvoicesToTargets(targets, map, {
+      if (!batch.invoices.length) {
+        console.warn(`[Scheduler] ${batch.targetYearMonth} no invoices for job ${sch.id}`);
+        continue;
+      }
+
+      await pushInvoicesToTargets(batch.targets, batch.map, {
         template: params.messageTemplate || params.message_template,
-        periodLabel: params.periodLabel || params.period_label || targetYearMonth,
+        periodLabel: params.periodLabel || params.period_label || batch.targetYearMonth,
         notificationDisabled: params.notificationDisabled === true,
         jobId: sch.id,
       });
