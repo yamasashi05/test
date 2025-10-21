@@ -3,7 +3,6 @@ import axios from 'axios';
 import { Modal, Button } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
-import Sidebar from '../Components/Sidebar'; // Import the Sidebar component
 
 const MySwal = withReactContent(Swal);
 
@@ -98,7 +97,6 @@ export default function OcrResultTaxCert() {
 
     return (
         <div className="container mt-4">
-            <Sidebar /> {/* Sidebar component added */}
             <h4 className="mb-3">📄 รายการใบหักภาษี ณ ที่จ่าย (OCR)</h4>
 
             <input

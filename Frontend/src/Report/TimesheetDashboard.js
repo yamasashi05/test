@@ -12,7 +12,6 @@ import dayjs from "dayjs";
 import Swal from "sweetalert2";
 import "dayjs/locale/th";
 import "./TimesheetDashboard.css";
-import Sidebar from "../Components/Sidebar";
 import Select from "react-select";
 import AsyncSelect from "react-select/async";
 import useAssignmentsSocket from "./useAssignmentsSocket";
@@ -253,7 +252,6 @@ export default function TimesheetDashboard() {
 
   return (
     <div className="container py-4" style={{ maxWidth: 1240, marginTop: 80 }}>
-      <Sidebar />
       <header className="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-2">
         <div>
           <h4 className="mb-0">

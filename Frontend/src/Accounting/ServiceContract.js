@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import * as XLSX from 'xlsx';
 import CreatableSelect from 'react-select/creatable';
-import Sidebar from '../Components/Sidebar';
 import LineChat from '../Line/LineChat';
 import {
   Container,
@@ -2154,7 +2153,6 @@ export default function ServiceContract() {
 
   return (
     <div className="d-flex">
-      <Sidebar />
       <Container className="mt-4">
         <div className="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
           <div>

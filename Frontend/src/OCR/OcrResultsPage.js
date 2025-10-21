@@ -25,7 +25,6 @@ import ExportExpensesButton from "../Components/ExportExpensesButton";
 import ExportCustomerButton from "../Components/ExportCustomerButton";
 import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
-import Sidebar from "../Components/Sidebar";
 
 export default function OcrResultPage() {
   const [invoices, setInvoices] = useState([]);
@@ -353,7 +352,6 @@ export default function OcrResultPage() {
 
   return (
     <div className="container py-4">
-      <Sidebar />
       <h3 className="mb-3">📄 OCR Invoice List</h3>
 
       {/* Search */}

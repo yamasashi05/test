@@ -14,7 +14,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import LineChat from '../Line/LineChat';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
-import Sidebar from '../Components/Sidebar';
 
 const MySwal = withReactContent(Swal);
 
@@ -638,7 +637,6 @@ ${changes.join('\n')}
 
 
         <div className="dashboard-container">
-            <Sidebar />
 
             <div className="custom-toast-container position-fixed bottom-0 end-0 p-3" style={{ zIndex: 9999 }}>
                 {notifications.map(n => (

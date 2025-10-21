@@ -4,7 +4,6 @@ import axios from 'axios';
 import Swal from 'sweetalert2';
 //import CRUDSMECompany from './CRUDSMECompany';
 //import ChartOfAccounts from './ChartOfAccounts';
-import Sidebar from '../Components/Sidebar';
 //import ChartOfAccountSub from './ChartOfAccountSub';
 //import CustomerCRUD from './CustomerCRUD';
 
@@ -205,7 +204,6 @@ const handleRemoveMember = async (teamId, userId) => {
 
   return (
     <>
-      <Sidebar />
       <Container className="py-4">
         <Row className="mb-3">
           <Col><h4>🧑‍🤝‍🧑 จัดการทีม</h4></Col>
