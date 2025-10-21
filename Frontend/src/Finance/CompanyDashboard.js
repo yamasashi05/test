@@ -447,22 +447,7 @@ function CompanyDashboard() {
     }
   };
 
-  const renderDashboardSection = (
-    isTeam,
-    monthlyChartData,
-    receiptsMonthlyData,
-    tops,
-    docCategory,
-    setDocCategory,
-    qNoInvM,
-    qInvM,
-    qExpiredM,
-    iPaidM,
-    iUnpaidM,
-    iOverdueM,
-    kpiForPanel,
-    panelItems
-  ) => {
+  const renderDashboardSection = (isTeam, monthlyChartData, receiptsMonthlyData, tops, docCategory, setDocCategory, qNoInvM, qInvM, qExpiredM, iPaidM, iUnpaidM, iOverdueM, kpiForPanel, panelItems) => {
     const highlightMetrics = [
       {
         key: "quotation",
@@ -488,9 +473,7 @@ function CompanyDashboard() {
     ];
 
     return (
-      <section
-        className={`dashboard-section ${isTeam ? "dashboard-section--team" : "dashboard-section--all"}`}
-      >
+      <section className="dashboard-section">
         <div className="dashboard-section__heading">
           <div>
             <p className="dashboard-section__eyebrow">{isTeam ? "ทีม" : "ภาพรวมบริษัท"}</p>
@@ -660,41 +643,7 @@ function CompanyDashboard() {
 
         {summary.company_name && (
           <div className="dashboard-body">
-            <div className="dashboard-sections-grid">
-              {renderDashboardSection(
-                true,
-                teamMonthlyChartData,
-                teamReceiptsMonthly,
-                teamTops,
-                teamDocCategory,
-                setTeamDocCategory,
-                teamQNoInvM,
-                teamQInvM,
-                teamQExpiredM,
-                teamIPaidM,
-                teamIUnpaidM,
-                teamIOverdueM,
-                teamKpiForPanel,
-                teamPanelItems
-              )}
-
-              {renderDashboardSection(
-                false,
-                allMonthlyChartData,
-                allReceiptsMonthly,
-                allTops,
-                allDocCategory,
-                setAllDocCategory,
-                allQNoInvM,
-                allQInvM,
-                allQExpiredM,
-                allIPaidM,
-                allIUnpaidM,
-                allIOverdueM,
-                allKpiForPanel,
-                allPanelItems
-              )}
-            </div>
+            {renderDashboardSection(true, teamMonthlyChartData, teamReceiptsMonthly, teamTops, teamDocCategory, setTeamDocCategory, teamQNoInvM, teamQInvM, teamQExpiredM, teamIPaidM, teamIUnpaidM, teamIOverdueM, teamKpiForPanel, teamPanelItems)}
 
             <section className="dashboard-card dashboard-tabs">
               <div className="dashboard-tabs__list">
@@ -717,6 +666,7 @@ function CompanyDashboard() {
               </div>
             </section>
 
+            {renderDashboardSection(false, allMonthlyChartData, allReceiptsMonthly, allTops, allDocCategory, setAllDocCategory, allQNoInvM, allQInvM, allQExpiredM, allIPaidM, allIUnpaidM, allIOverdueM, allKpiForPanel, allPanelItems)}
           </div>
         )}
       </Container>
