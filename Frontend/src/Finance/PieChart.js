@@ -357,44 +357,41 @@ function PChart({
           <div style={summaryWrapperStyle}>
             <div style={totalBlockStyle}>
               <span style={totalLabelStyle}>{totalLabel}</span>
-              <span
-                style={totalValueStyle}
-                title={isMoney ? `${fmtMoney(total)} บาท` : fmtInt(total)}
-              >
-                {isMoney ? fmtMoney(total) : fmtInt(total)} {" "}
-                <span style={{ fontSize: 14, color: "#9ca3af" }}>{isMoney ? "บาท" : ""}</span>
+              <span style={totalValueStyle} title={isMoney ? `${fmtMoney(total)} บาท` : fmtInt(total)}>
+                {isMoney ? fmtMoney(total) : fmtInt(total)}{" "}
+                <span style={{ fontSize: 12, color: "#9ca3af" }}>{isMoney ? "บาท" : ""}</span>
               </span>
             </div>
 
-            {withPct.length === 0 && (
+            {withPct.length === 0 ? (
               <div style={{ color: "#9ca3af", fontSize: 14 }}>ไม่มีข้อมูล</div>
-            )}
-
-            <div style={listWrapperStyle}>
-              {withPct.map((row, idx) => (
-                <div key={`${title}-row-${idx}`} style={listRowStyle}>
-                  <span
-                    style={{
-                      width: 12,
-                      height: 12,
-                      borderRadius: 6,
-                      background: colors[idx % colors.length],
-                      display: "inline-block",
-                    }}
-                  />
-                  <div style={rowDetailStyle}>
-                    <span style={rowNameStyle} title={row.name}>
-                      {row.name}
-                    </span>
-                    <span style={rowValueStyle} title={`${row.percent.toFixed(1)}%`}>
-                      {isMoney ? fmtMoney(row.value) : fmtInt(row.value)} {" "}
-                      <span style={{ fontSize: 12, color: "#9ca3af" }}>{isMoney ? "บาท" : ""}</span>
-                      <span style={percentStyle}>({row.percent.toFixed(1)}%)</span>
-                    </span>
+            ) : (
+              <div style={listWrapperStyle}>
+                {withPct.map((row, idx) => (
+                  <div key={`${title}-row-${idx}`} style={listRowStyle}>
+                    <span
+                      style={{
+                        width: 12,
+                        height: 12,
+                        borderRadius: 6,
+                        background: colors[idx % colors.length],
+                        display: "inline-block",
+                      }}
+                    />
+                    <div style={rowDetailStyle}>
+                      <span style={rowNameStyle} title={row.name}>
+                        {row.name}
+                      </span>
+                      <span style={rowValueStyle} title={`${row.percent.toFixed(1)}%`}>
+                        {isMoney ? fmtMoney(row.value) : fmtInt(row.value)}{" "}
+                        <span style={{ fontSize: 12, color: "#9ca3af" }}>{isMoney ? "บาท" : ""}</span>
+                        <span style={percentStyle}>({row.percent.toFixed(1)}%)</span>
+                      </span>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
