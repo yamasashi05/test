@@ -587,8 +587,8 @@ function CompanyDashboard() {
           </div>
         ) : (
           <>
-            <div className="dashboard-section__grid">
-              <div className="dashboard-card dashboard-card--wide">
+            <div className="dashboard-section__grid dashboard-section__grid--analytics">
+              <div className="dashboard-card dashboard-card--kpis">
                 <div className="dashboard-card__header">
                   <h3 className="dashboard-card__title">สรุปยอดรวม</h3>
                   <p className="dashboard-card__subtitle">
@@ -608,6 +608,30 @@ function CompanyDashboard() {
                       </div>
                     </div>
                   ))}
+                </div>
+              </div>
+
+              <div className="dashboard-card dashboard-card--pie">
+                <PChart
+                  topProducts={tops.products}
+                  topCustomers={tops.customers}
+                  topRevenue={tops.revenue}
+                  limit={5}
+                  loading={loadingDashboard}
+                  onSliceClick={() => {}}
+                  cardWidth={260}
+                  wrapCharts
+                  variant="dashboard"
+                  showPeriodSelect={false}
+                />
+              </div>
+
+              <div className="dashboard-card dashboard-card--graph">
+                <div className="dashboard-card__header">
+                  <h3 className="dashboard-card__title">กราฟภาพรวมการขาย</h3>
+                  <p className="dashboard-card__subtitle">
+                    {selectedMonth ? `${TH_MONTHS[selectedMonth]} ${selectedYear}` : `ปี ${selectedYear}`}
+                  </p>
                 </div>
                 <div className="dashboard-graph">
                   <Graph
@@ -663,23 +687,6 @@ function CompanyDashboard() {
                     )}
                   </div>
                 </div>
-              </div>
-
-              <div className="dashboard-card dashboard-card--pie">
-                <div className="dashboard-card__header">
-                  <h3 className="dashboard-card__title">รายการยอดนิยม</h3>
-                  <p className="dashboard-card__subtitle">สินค้า ลูกค้า และรายได้สูงสุด</p>
-                </div>
-                <PChart
-                  topProducts={tops.products}
-                  topCustomers={tops.customers}
-                  topRevenue={tops.revenue}
-                  limit={5}
-                  loading={loadingDashboard}
-                  onSliceClick={() => {}}
-                  cardWidth={320}
-                  wrapCharts={false}
-                />
               </div>
             </div>
 

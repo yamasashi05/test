@@ -9,6 +9,8 @@
   justify-content: space-between;
   gap: 1.5rem;
   margin-bottom: 1.5rem;
+  position: relative;
+  z-index: 5;
 }
 
 .navbar-with-sidebar__left {
@@ -73,6 +75,10 @@
   gap: 0.35rem;
 }
 
+.navbar-with-sidebar__dropdown {
+  position: relative;
+}
+
 .navbar-with-sidebar__toggle {
   background: #f3f4f6;
   color: #1f2937;
@@ -120,6 +126,7 @@
 .navbar-with-sidebar__menu {
   max-height: 320px;
   overflow-y: auto;
+  z-index: 1010;
 }
 
 @media (max-width: 992px) {
