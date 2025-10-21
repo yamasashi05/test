@@ -19,15 +19,15 @@ const toCurrency = (amount) => {
 const normalizeTargetsForPayload = (targets = []) =>
   targets
     .map((t) => {
-      const rawId = t.companyId ?? t.company_id;
-      const companyId = Number(rawId);
+      const rawId = t.customerId ?? t.customer_id ?? t.companyId ?? t.company_id;
+      const customerId = Number(rawId);
       const peer = t.peerId ?? t.peer_id;
       return {
-        companyId: Number.isFinite(companyId) ? companyId : rawId,
+        customerId: Number.isFinite(customerId) ? customerId : rawId,
         peerId: peer != null ? String(peer) : "",
       };
     })
-    .filter((t) => t.companyId != null && t.peerId);
+    .filter((t) => t.customerId != null && t.peerId);
 
 const ensureHHmm = (time) => (/^([01]\d|2[0-3]):([0-5]\d)$/.test(String(time || "")) ? time : "09:00");
 const pad2 = (value) => String(value).padStart(2, "0");
@@ -143,10 +143,13 @@ export default function ServiceContractInvoicePanel() {
     setCompanyLoading(true);
     try {
       const params = q ? { q } : {};
-      const { data } = await api.get("/assign/companies", { params });
-      const mapped = Array.isArray(data)
-        ? data.map((c) => ({ id: c.company_id, name: c.company_name, taxId: c.tax_id }))
-        : [];
+      const { data } = await api.get("/customers/search", { params });
+      const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+      const mapped = items.map((c) => ({
+        id: c.id,
+        name: c.name || "",
+        taxId: c.tax_id || "",
+      }));
       setCompanies(mapped);
     } catch (e) {
       console.error("Failed to load companies", e);
@@ -206,21 +209,22 @@ export default function ServiceContractInvoicePanel() {
   );
 
   const handleAddTarget = () => {
-    const company = companies.find((c) => String(c.id) === String(selectedCompanyId));
+    const customer = companies.find((c) => String(c.id) === String(selectedCompanyId));
     const dest = destinations.find((d) => String(d.id) === String(selectedPeerId));
-    if (!company) {
+    if (!customer) {
       return MySwal.fire("ยังไม่เลือกบริษัท", "กรุณาเลือกบริษัทจากรายการ", "warning");
     }
     if (!dest) {
       return MySwal.fire("ยังไม่เลือกปลายทาง", "กรุณาเลือก LINE ปลายทาง", "warning");
     }
     setTargets((prev) => {
-      const filtered = prev.filter((t) => String(t.companyId) !== String(company.id));
+      const filtered = prev.filter((t) => String(t.customerId) !== String(customer.id));
       return [
         ...filtered,
         {
-          companyId: Number(company.id),
-          companyName: company.name,
+          customerId: Number(customer.id),
+          customerName: customer.name,
+          companyName: customer.name,
           peerId: dest.id,
           destinationLabel: dest.label || dest.id,
           destinationType: dest.type,
@@ -231,8 +235,8 @@ export default function ServiceContractInvoicePanel() {
     setSelectedPeerId("");
   };
 
-  const handleRemoveTarget = (companyId) => {
-    setTargets((prev) => prev.filter((t) => String(t.companyId) !== String(companyId)));
+  const handleRemoveTarget = (customerId) => {
+    setTargets((prev) => prev.filter((t) => String(t.customerId) !== String(customerId)));
   };
 
   const resetForm = () => {
@@ -261,11 +265,13 @@ export default function ServiceContractInvoicePanel() {
     const mappedTargets = Array.isArray(schedule.targets) ? schedule.targets : [];
     setTargets(
       mappedTargets.map((t) => {
-        const company = companies.find((c) => String(c.id) === String(t.companyId));
+        const customerId = t.customerId ?? t.companyId;
+        const customer = companies.find((c) => String(c.id) === String(customerId));
         const dest = destinations.find((d) => String(d.id) === String(t.peerId));
         return {
-          companyId: t.companyId,
-          companyName: company?.name || `Company ${t.companyId}`,
+          customerId: customerId,
+          customerName: customer?.name || `Customer ${customerId}`,
+          companyName: customer?.name || `Customer ${customerId}`,
           peerId: t.peerId,
           destinationLabel: dest?.label || t.peerId,
           destinationType: dest?.type || "unknown",
@@ -432,7 +438,7 @@ export default function ServiceContractInvoicePanel() {
   };
 
   const findTargetMeta = useCallback(
-    (target) => targets.find((t) => String(t.companyId) === String(target.companyId) && String(t.peerId) === String(target.peerId)),
+    (target) => targets.find((t) => String(t.customerId) === String(target.customerId ?? target.companyId) && String(t.peerId) === String(target.peerId)),
     [targets]
   );
 
@@ -514,10 +520,10 @@ export default function ServiceContractInvoicePanel() {
                 </thead>
                 <tbody>
                   {targets.map((t) => (
-                    <tr key={t.companyId}>
+                    <tr key={t.customerId}>
                       <td>
                         <div className="fw-semibold">{t.companyName}</div>
-                        <div className="text-muted small">ID: {t.companyId}</div>
+                        <div className="text-muted small">ID: {t.customerId}</div>
                       </td>
                       <td>
                         <div>{t.destinationLabel}</div>
@@ -526,7 +532,7 @@ export default function ServiceContractInvoicePanel() {
                       <td className="text-center">
                         <button
                           className="btn btn-outline-danger btn-sm"
-                          onClick={() => handleRemoveTarget(t.companyId)}
+                          onClick={() => handleRemoveTarget(t.customerId)}
                         >
                           <i className="bi bi-trash" />
                         </button>
@@ -672,7 +678,7 @@ export default function ServiceContractInvoicePanel() {
               <div>สถานะใบแจ้งหนี้: {previewResult.invoiceStatus}</div>
               <div>จำนวนใบแจ้งหนี้ทั้งหมด: {previewResult.summary?.totalInvoices || 0}</div>
               <div>
-                บริษัทที่มีใบแจ้งหนี้: {previewResult.summary?.companiesWithInvoices || 0} / {targets.length}
+                บริษัทที่มีใบแจ้งหนี้: {(previewResult.summary?.customersWithInvoices ?? previewResult.summary?.companiesWithInvoices ?? 0)} / {targets.length}
               </div>
               <div>มูลค่ารวม: {toCurrency(previewResult.summary?.totalAmount || 0)}</div>
             </div>
@@ -680,10 +686,10 @@ export default function ServiceContractInvoicePanel() {
               const meta = findTargetMeta(entry.target) || entry.target;
               const hasInvoices = Array.isArray(entry.invoices) && entry.invoices.length > 0;
               return (
-                <div className="card mb-3" key={`${entry.target.companyId}-${entry.target.peerId}-${idx}`}>
+                <div className="card mb-3" key={`${entry.target.customerId ?? entry.target.companyId}-${entry.target.peerId}-${idx}`}>
                   <div className="card-header d-flex justify-content-between align-items-center">
                     <div>
-                      <div className="fw-semibold">{meta.companyName || `Company ${entry.target.companyId}`}</div>
+                      <div className="fw-semibold">{meta.companyName || `Customer ${entry.target.customerId ?? entry.target.companyId}`}</div>
                       <div className="small text-muted">ส่งไปที่ {meta.destinationLabel || entry.target.peerId}</div>
                     </div>
                     <span className={`badge ${hasInvoices ? "bg-success" : "bg-secondary"}`}>
