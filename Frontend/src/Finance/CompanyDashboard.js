@@ -5,7 +5,7 @@ import { useParams } from "react-router-dom";
 import axios from "axios";
 import Swal from "sweetalert2";
 import io from "socket.io-client";
-import { Container, Row, Col, Card, Spinner } from "react-bootstrap";
+import { Container, Spinner } from "react-bootstrap";
 
 import NavbarWithSidebar from "./NavbarWithSidebar";
 import QuotationPage from "./QuotationPage";
@@ -447,178 +447,230 @@ function CompanyDashboard() {
     }
   };
 
-  const renderDashboardSection = (isTeam, kpis, monthlyChartData, receiptsMonthlyData, tops, docCategory, setDocCategory, qNoInvM, qInvM, qExpiredM, iPaidM, iUnpaidM, iOverdueM, kpiForPanel, panelItems) => (
-    <div className="dashboard-section">
-      <h2 className="dashboard-section__title">{isTeam ? "กราฟทีม" : "กราฟทั้งหมด"}</h2>
-      {loadingDashboard || (isTeam && !selectedTeamId) ? (
-        <div className="text-center p-5">
-          <Spinner animation="border" />
-          <p className="mt-2">{isTeam && !selectedTeamId ? "กรุณาเลือกทีม" : "กำลังโหลดข้อมูล..."}</p>
+  const renderDashboardSection = (isTeam, monthlyChartData, receiptsMonthlyData, tops, docCategory, setDocCategory, qNoInvM, qInvM, qExpiredM, iPaidM, iUnpaidM, iOverdueM, kpiForPanel, panelItems) => {
+    const highlightMetrics = [
+      {
+        key: "quotation",
+        label: "มูลค่าใบเสนอราคา",
+        amount: fmtMoney(kpiForPanel.quotations_total),
+        count: fmtInt(kpiForPanel.quotations_count),
+        accent: "blue",
+      },
+      {
+        key: "invoice",
+        label: "มูลค่าใบแจ้งหนี้",
+        amount: fmtMoney(kpiForPanel.invoices_total),
+        count: fmtInt(kpiForPanel.invoices_count),
+        accent: "purple",
+      },
+      {
+        key: "receipt",
+        label: "มูลค่าใบเสร็จ",
+        amount: fmtMoney(kpiForPanel.receipts_total),
+        count: fmtInt(kpiForPanel.receipts_count),
+        accent: "green",
+      },
+    ];
+
+    return (
+      <section className="dashboard-section">
+        <div className="dashboard-section__heading">
+          <div>
+            <p className="dashboard-section__eyebrow">{isTeam ? "ทีม" : "ภาพรวมบริษัท"}</p>
+            <h2 className="dashboard-section__title">{isTeam ? "สรุปผลการทำงานของทีม" : "ผลประกอบการทั้งหมด"}</h2>
+          </div>
+          <div className="dashboard-section__highlights">
+            {highlightMetrics.map((metric) => (
+              <div key={metric.key} className={`dashboard-highlight dashboard-highlight--${metric.accent}`}>
+                <span className="dashboard-highlight__label">{metric.label}</span>
+                <span className="dashboard-highlight__value">{metric.amount}</span>
+                <span className="dashboard-highlight__meta">{metric.count} รายการ</span>
+              </div>
+            ))}
+          </div>
         </div>
-      ) : (
-        <>
-          <PChart
-            topProducts={tops.products}
-            topCustomers={tops.customers}
-            topRevenue={tops.revenue}
-            limit={5}
-            loading={loadingDashboard}
-            onSliceClick={(type, item) => {
-              console.log("slice clicked:", type, item);
-            }}
-          />
-          <div className="dashboard-section__content">
-            <div className="dashboard-section__chart">
-              <Graph
-                key={`${selectedYear}-${isTeam ? selectedTeamId : 'all'}`}
-                data={monthlyChartData}
-                receiptsData={receiptsMonthlyData}
-                loading={loadingDashboard}
-                initialYear={selectedYear}
-                onFiltersChange={({ year }) => {
-                  setSelectedYear(year);
-                  setSelectedMonth(0);
-                }}
-              />
-            </div>
-            <div className="dashboard-panel">
-              <div className="dashboard-panel__header">
-                <h2 className="dashboard-panel__title">เอกสารที่ออก</h2>
-                <div className="dashboard-panel__controls">
-                  <select
-                    value={docCategory}
-                    onChange={(e) => setDocCategory(e.target.value)}
-                    className="dashboard-panel__control"
-                  >
-                    <option value="quotation">ใบเสนอราคา</option>
-                    <option value="invoice">ใบแจ้งหนี้</option>
-                    <option value="receipt">ใบเสร็จ</option>
-                    <option value="creditnote">ใบลดหนี้</option>
-                  </select>
-                  <select
-                    value={selectedYear}
-                    onChange={(e) => {
-                      const y = Number(e.target.value);
-                      setSelectedYear(y);
-                      setSelectedMonth(0);
-                    }}
-                    className="dashboard-panel__control"
-                    title="ปี"
-                  >
-                    {[thisYear, thisYear - 1, thisYear - 2].map((y) => (
-                      <option key={y} value={y}>{y}</option>
-                    ))}
-                  </select>
-                  <select
-                    value={selectedMonth}
-                    onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                    className="dashboard-panel__control"
-                    title="เดือน"
-                  >
-                    <option value={0}>ทั้งปี</option>
-                    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                      <option key={m} value={m}>{TH_MONTHS[m]}</option>
-                    ))}
-                  </select>
+
+        {loadingDashboard || (isTeam && !selectedTeamId) ? (
+          <div className="dashboard-section__loading">
+            <Spinner animation="border" />
+            <p className="mt-2">{isTeam && !selectedTeamId ? "กรุณาเลือกทีม" : "กำลังโหลดข้อมูล..."}</p>
+          </div>
+        ) : (
+          <>
+            <div className="dashboard-section__insights">
+              <div className="dashboard-section__chart">
+                <Graph
+                  key={`${selectedYear}-${isTeam ? selectedTeamId : 'all'}`}
+                  data={monthlyChartData}
+                  receiptsData={receiptsMonthlyData}
+                  loading={loadingDashboard}
+                  initialYear={selectedYear}
+                  onFiltersChange={({ year }) => {
+                    setSelectedYear(year);
+                    setSelectedMonth(0);
+                  }}
+                />
+              </div>
+              <div className="dashboard-panel">
+                <div className="dashboard-panel__header">
+                  <div>
+                    <h3 className="dashboard-panel__title">เอกสารที่ออก</h3>
+                    <p className="dashboard-panel__subtitle">สำรวจสถานะเอกสารและมูลค่ารวมในช่วงเวลาที่เลือก</p>
+                  </div>
+                  <div className="dashboard-panel__controls">
+                    <select
+                      value={docCategory}
+                      onChange={(e) => setDocCategory(e.target.value)}
+                      className="dashboard-panel__control"
+                    >
+                      <option value="quotation">ใบเสนอราคา</option>
+                      <option value="invoice">ใบแจ้งหนี้</option>
+                      <option value="receipt">ใบเสร็จ</option>
+                      <option value="creditnote">ใบลดหนี้</option>
+                    </select>
+                    <select
+                      value={selectedYear}
+                      onChange={(e) => {
+                        const y = Number(e.target.value);
+                        setSelectedYear(y);
+                        setSelectedMonth(0);
+                      }}
+                      className="dashboard-panel__control"
+                      title="ปี"
+                    >
+                      {[thisYear, thisYear - 1, thisYear - 2].map((y) => (
+                        <option key={y} value={y}>{y}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={selectedMonth}
+                      onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                      className="dashboard-panel__control"
+                      title="เดือน"
+                    >
+                      <option value={0}>ทั้งปี</option>
+                      {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                        <option key={m} value={m}>{TH_MONTHS[m]}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className="dashboard-panel__list">
+                  {(() => {
+                    const totalCount = panelItems.reduce((sum, item) => sum + item.count, 0);
+                    return panelItems.map((item) => (
+                      <div key={item.key} className="dashboard-panel__item">
+                        <div className="dashboard-panel__item-title">
+                          <span>{item.label}</span>
+                          <span className="dashboard-panel__item-amount">
+                            {fmtMoney(item.amount)} <span className="dashboard-panel__item-currency">บาท</span>
+                          </span>
+                        </div>
+                        <div className="dashboard-panel__item-progress">
+                          {totalCount > 0 && (
+                            <div
+                              className="dashboard-panel__item-bar"
+                              style={{ width: `${Math.min(100, Math.round((item.count / totalCount) * 100))}%` }}
+                            />
+                          )}
+                        </div>
+                        <div className="dashboard-panel__item-count">{fmtInt(item.count)} รายการ</div>
+                      </div>
+                    ));
+                  })()}
                 </div>
               </div>
-              <div className="dashboard-panel__list">
-                {(() => {
-                  const totalCount = panelItems.reduce((sum, item) => sum + item.count, 0);
-                  return panelItems.map((item) => (
-                    <div key={item.key} className="dashboard-panel__item">
-                      <div className="dashboard-panel__item-title">
-                        <span>{item.label}</span>
-                        <span className="dashboard-panel__item-amount">
-                          {fmtMoney(item.amount)} <span className="dashboard-panel__item-currency">บาท</span>
-                        </span>
-                      </div>
-                      <div className="dashboard-panel__item-progress">
-                        {totalCount > 0 && (
-                          <div
-                            className="dashboard-panel__item-bar"
-                            style={{ width: `${Math.min(100, Math.round((item.count / totalCount) * 100))}%` }}
-                          />
-                        )}
-                      </div>
-                      <div className="dashboard-panel__item-count">{fmtInt(item.count)} รายการ</div>
-                    </div>
-                  ));
-                })()}
+            </div>
+
+            <div className="dashboard-section__split">
+              <div className="dashboard-section__card">
+                <h3 className="dashboard-section__card-title">สินค้ายอดนิยม</h3>
+                <PChart
+                  topProducts={tops.products}
+                  topCustomers={tops.customers}
+                  topRevenue={tops.revenue}
+                  limit={5}
+                  loading={loadingDashboard}
+                  onSliceClick={(type, item) => {
+                    console.log("slice clicked:", type, item);
+                  }}
+                />
+              </div>
+              <div className="dashboard-section__card">
+                <h3 className="dashboard-section__card-title">ลูกหนี้ที่ต้องติดตาม</h3>
+                <DebtorsTracked companyId={companyId} teamId={isTeam ? selectedTeamId : null} year={selectedYear} />
               </div>
             </div>
-          </div>
-          <DebtorsTracked companyId={companyId} teamId={isTeam ? selectedTeamId : null} year={selectedYear} />
-        </>
-      )}
-    </div>
-  );
+          </>
+        )}
+      </section>
+    );
+  };
+
+  const summaryCards = [
+    { key: "sales_today", label: "ยอดขายวันนี้", value: fmtMoney(summary.sales_today) },
+    { key: "sales_month", label: "ยอดขายเดือนนี้", value: fmtMoney(summary.sales_month) },
+    { key: "sales_year", label: "ยอดขายปีนี้", value: fmtMoney(summary.sales_year) },
+    { key: "net_income", label: "กำไรสุทธิ", value: fmtMoney(summary.net_income) },
+  ];
 
   return (
-    <Container fluid className="py-5" style={{ maxWidth: "98vw", width: "100%" }}>
+    <div className="company-dashboard">
       <NavbarWithSidebar />
-      <h1 className="text-center mb-4 mt-2">
-        🏢 {summary.company_name || "กรุณาเลือกบริษัท"}
-      </h1>
-
-      {summary.company_name && (
-        <>
-          {/* Team Dashboard */}
-            {renderDashboardSection(true, teamKpis, teamMonthlyChartData, teamReceiptsMonthly, teamTops, teamDocCategory, setTeamDocCategory, teamQNoInvM, teamQInvM, teamQExpiredM, teamIPaidM, teamIUnpaidM, teamIOverdueM, teamKpiForPanel, teamPanelItems)}
-
-          {/* Tables */}
-          <Row className="mb-3 dashboard-row-center">
-            <Col xs={12} style={{ maxWidth: "1400px" }}>
-              <h4
-                className="p-2"
-                style={{
-                  background: "#ffffffff",
-                  border: "none",
-                  borderRadius: "1rem",
-                  boxShadow: "0 4px 16px 0 rgba(0,0,0,0.10)",
-                  width: "100%",
-                  margin: "0 auto",
-                  maxWidth: "1300px",
-                }}
-              >
-                <div className="dashboard-tabs__list">
-                  {tabs.map((tab) => (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setActiveTab(tab.key)}
-                      className={`dashboard-tabs__button ${activeTab === tab.key ? "dashboard-tabs__button--active" : ""}`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
+      <Container fluid className="dashboard-container">
+        <section className="dashboard-hero">
+          <div className="dashboard-hero__background" />
+          <div className="dashboard-hero__content">
+            <div>
+              <p className="dashboard-hero__eyebrow">ศูนย์ควบคุมธุรกิจ</p>
+              <h1 className="dashboard-hero__title">
+                🏢 {summary.company_name || "กรุณาเลือกบริษัท"}
+              </h1>
+              <p className="dashboard-hero__subtitle">
+                ติดตามยอดขายและสถานะเอกสารทั้งหมดในที่เดียว พร้อมข้อมูลเชิงลึกเพื่อการตัดสินใจที่แม่นยำ
+              </p>
+            </div>
+            <div className="dashboard-summary">
+              {summaryCards.map((card) => (
+                <div key={card.key} className="dashboard-summary__card">
+                  <span className="dashboard-summary__label">{card.label}</span>
+                  <span className="dashboard-summary__value">{card.value}</span>
                 </div>
-              </h4>
-            </Col>
-          </Row>
-          <Row className="dashboard-row-center">
-            <Col xs={11} style={{ maxWidth: "2000px" }}>
-              <div
-                style={{
-                  borderRadius: "1rem",
-                  boxShadow: "0 2px 8px #eee",
-                  width: "100%",
-                  margin: "0 auto",
-                  maxWidth: "2000px",
-                }}
-              >
-                <Card.Body style={{ minHeight: "300px" }}>
-                  {renderTabContent()}
-                </Card.Body>
-              </div>
-            </Col>
-          </Row>
+              ))}
+            </div>
+          </div>
+        </section>
 
-          {/* Dashboard for all */}
-          {renderDashboardSection(false, allKpis, allMonthlyChartData, allReceiptsMonthly, allTops, allDocCategory, setAllDocCategory, allQNoInvM, allQInvM, allQExpiredM, allIPaidM, allIUnpaidM, allIOverdueM, allKpiForPanel, allPanelItems)}
-        </>
-      )}
-    </Container>
+        {summary.company_name && (
+          <div className="dashboard-body">
+            {renderDashboardSection(true, teamMonthlyChartData, teamReceiptsMonthly, teamTops, teamDocCategory, setTeamDocCategory, teamQNoInvM, teamQInvM, teamQExpiredM, teamIPaidM, teamIUnpaidM, teamIOverdueM, teamKpiForPanel, teamPanelItems)}
+
+            <section className="dashboard-card dashboard-tabs">
+              <div className="dashboard-tabs__list">
+                {tabs.map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`dashboard-tabs__button ${activeTab === tab.key ? "dashboard-tabs__button--active" : ""}`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section className="dashboard-card">
+              <div className="dashboard-card__body">
+                {renderTabContent()}
+              </div>
+            </section>
+
+            {renderDashboardSection(false, allMonthlyChartData, allReceiptsMonthly, allTops, allDocCategory, setAllDocCategory, allQNoInvM, allQInvM, allQExpiredM, allIPaidM, allIUnpaidM, allIOverdueM, allKpiForPanel, allPanelItems)}
+          </div>
+        )}
+      </Container>
+    </div>
   );
 }
 
