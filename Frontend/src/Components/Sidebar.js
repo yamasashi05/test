@@ -539,7 +539,10 @@ export default function Sidebar() {
 
                   {/* Collapsed Mode */}
                   {isCollapsed && openDropdown === item.label && (
-                    <ul className="sidebar-submenu floating-submenu">
+                    <ul
+                      className="sidebar-submenu floating-submenu"
+                      data-floating="true"
+                    >
                       {item.subItems.map((subItem, subIdx) => (
                         <li key={subIdx}>
                           <button
