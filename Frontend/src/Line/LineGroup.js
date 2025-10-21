@@ -290,7 +290,7 @@ export default function LineGroupPage() {
         </div>
       </header>
 
-      <div className=" " style={{ marginTop: "30px", marginBottom: "-30px" }}>
+      <div className=" " style={{ marginTop: "50px", marginBottom: "-30px" }}>
         <div className="container-xxl py-2">
           <ul className="nav nav-pills gap-2">
             <li className="nav-item">
