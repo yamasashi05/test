@@ -618,7 +618,7 @@ export default function Sidebar() {
           <ul className="sidebar-menu">
             {/* Profile button that opens the combined panel */}
             <li className="profile-footer-item">
-              <div className="profile-wrapper" style={{ position: "relative" }}>
+              <div className="profile-wrapper">
                 <button
                   type="button"
                   className="menu-item profile-toggle"
@@ -626,7 +626,7 @@ export default function Sidebar() {
                   onClick={() => setProfileOpen((v) => !v)}
                   title={isCollapsed ? user.name : undefined}
                 >
-                  <span className="menu-icon" style={{ display: "flex", alignItems: "center" }}>
+                  <span className="menu-icon">
                     {user.avatar ? (
                       <img src={user.avatar} alt="avatar" className="avatar-img" />
                     ) : (
@@ -652,41 +652,26 @@ export default function Sidebar() {
                 )}
 
                 {profileOpen && (
-                  <div
-                    className="profile-panel"
-                    style={{
-                      position: "absolute",
-                      left: -13,
-                      bottom: 60,
-                      marginLeft: 0,
-                      width: 260,
-                      background: "var(--bs-body-bg, #ffffffff)",
-                      border: "1px solid rgba(0,0,0,0.08)",
-                      boxShadow: "0 6px 18px rgba(0,0,0,0.08)",
-                      borderRadius: 8,
-                      padding: 12,
-                      zIndex: 60,
-                    }}
-                  >
-                    <div style={{ display: "flex", gap: 12, alignItems: "center", paddingBottom: 8, borderBottom: "1px solid rgba(0,0,0,0.06)" }}>
+                  <div className="profile-panel">
+                    <div className="profile-panel__header">
                       {user.avatar ? (
-                        <img src={user.avatar} alt="avatar" style={{ width: 35, height: 35, borderRadius: "50%" }} />
+                        <img src={user.avatar} alt="avatar" className="profile-panel__avatar-img" />
                       ) : (
-                        <div style={{ width: 35, height: 35, borderRadius: "50%", background: "#dee2e6", display: "flex", alignItems: "center", justifyContent: "center", color: "#495057", fontWeight: 600 }}>
+                        <div className="profile-panel__avatar-fallback">
                           {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
                         </div>
                       )}
-                      <div style={{ overflow: "hidden" }}>
-                        <div style={{ fontWeight: 600, whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>{user.name}</div>
-                        <div style={{ fontSize: 12, color: "#6c757d", whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>{user.email || fetchedEmail}</div>
+                      <div className="profile-panel__details">
+                        <div className="profile-panel__name">{user.name}</div>
+                        <div className="profile-panel__email">{user.email || fetchedEmail}</div>
                       </div>
                     </div>
 
-                    <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+                    <div className="profile-panel__actions">
                       {settingsItem && (
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-secondary"
+                          className="btn btn-sm profile-panel__action-btn"
                           onClick={() => {
                             setSettingsNavOpen(true);
                             setOpenDropdown(null);
@@ -695,29 +680,33 @@ export default function Sidebar() {
                           }}
                           title={settingsItem.label || "Setting"}
                         >
-                          <GrSettingsOption style={{ marginRight: 8 }} /> {settingsItem.label || "Setting"}
+                          <GrSettingsOption /> {settingsItem.label || "Setting"}
                         </button>
                       )}
-                      <button type="button" className="btn btn-sm btn-outline-secondary" onClick={toggleLanguage}>
-                        <BsGlobe style={{ marginRight: 8 }} /> {lang[language].toggleLanguage}
+                      <button
+                        type="button"
+                        className="btn btn-sm profile-panel__action-btn"
+                        onClick={toggleLanguage}
+                      >
+                        <BsGlobe /> {lang[language].toggleLanguage}
                       </button>
 
                       <button
                         type="button"
-                        className="btn btn-sm btn-outline-secondary"
+                        className="btn btn-sm profile-panel__action-btn"
                         onClick={() => setDarkMode((v) => !v)}
                         title={darkMode ? lang[language].lightMode : lang[language].darkMode}
                       >
-                        {darkMode ? (
-                          <BsSun style={{ marginRight: 8 }} />
-                        ) : (
-                          <BsMoonStars style={{ marginRight: 8 }} />
-                        )}
+                        {darkMode ? <BsSun /> : <BsMoonStars />}
                         {darkMode ? lang[language].lightMode : lang[language].darkMode}
                       </button>
 
-                      <button type="button" className="btn btn-sm btn-secondary" onClick={logoutItem ? logoutItem.onClick : handleLogout}>
-                        <BsBoxArrowRight style={{ marginRight: 8 }} /> {logoutItem ? logoutItem.label : lang[language].logoutButton}
+                      <button
+                        type="button"
+                        className="btn btn-sm profile-panel__action-btn profile-panel__action-btn--primary"
+                        onClick={logoutItem ? logoutItem.onClick : handleLogout}
+                      >
+                        <BsBoxArrowRight /> {logoutItem ? logoutItem.label : lang[language].logoutButton}
                       </button>
                     </div>
                   </div>
