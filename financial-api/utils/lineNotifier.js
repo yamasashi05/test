@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { text } = require('stream/consumers');
 
 const LINE_TOKEN = (process.env.LINE_CHANNEL_ACCESS_TOKEN || '').trim();
 const ENABLE_INVOICE_LINE = /^(1|true|yes|on)$/i.test((process.env.ENABLE_LINE_INVOICE_NOTIFICATIONS || '').trim());
@@ -42,141 +43,22 @@ function sanitizeCustomMessage(message) {
   return text.slice(0, 1000);
 }
 
-function buildInvoiceMessages({ invoice, company, customer, attachments = [], customMessage = null }) {
-  const ref = invoice.invoice_ref || invoice.quotation_no || `INV-${invoice.id}`;
-  const amountText = formatCurrency(invoice.total || 0);
-  const dueText = formatDate(invoice.due_date);
-  const customerName = customer?.name || invoice.customer_name || '';
-  const companyName = company?.company_name || '';
+function buildInvoiceMessages({ attachments = [], customMessage = null }) {
   const attachmentList = Array.isArray(attachments) ? attachments.filter(att => att && att.url) : [];
-  const primaryAttachment = attachmentList[0] || null;
-  const attachmentText = primaryAttachment ? `ดาวน์โหลดใบแจ้งหนี้ (PDF): ${primaryAttachment.url}` : null;
-  const summaryLines = [
-    `📬 ส่งใบแจ้งหนี้ ${ref}`,
-    amountText ? `ยอดสุทธิ ${amountText}` : null,
-    dueText ? `ครบกำหนด ${dueText}` : null,
-    customerName ? `ลูกค้า: ${customerName}` : null,
-    attachmentText
-  ].filter(Boolean);
-
-  const textMessage = {
-    type: 'text',
-    text: summaryLines.join('\n').slice(0, 1000)
-  };
-
-  const altText = [
-    `Invoice ${ref}`,
-    amountText,
-    dueText ? `Due ${dueText}` : null,
-    primaryAttachment ? 'PDF' : null
-  ]
-    .filter(Boolean)
-    .join(' • ')
-    .slice(0, 400) || 'Invoice notification';
-
-  const detailRows = [
-    { label: 'อ้างอิง', value: ref },
-    amountText ? { label: 'ยอดสุทธิ', value: amountText } : null,
-    dueText ? { label: 'ครบกำหนด', value: dueText } : null,
-    customerName ? { label: 'ลูกค้า', value: customerName } : null
-  ].filter(Boolean);
-
-  const flexBubble = {
-    type: 'bubble',
-    body: {
-      type: 'box',
-      layout: 'vertical',
-      spacing: 'md',
-      contents: [
-        {
-          type: 'text',
-          text: companyName || 'แจ้งเตือนใบแจ้งหนี้',
-          weight: 'bold',
-          size: 'md',
-          color: '#1E3A8A',
-          wrap: true
-        },
-        {
-          type: 'text',
-          text: ref,
-          weight: 'bold',
-          size: 'lg',
-          color: '#111827',
-          wrap: true
-        },
-        {
-          type: 'separator'
-        },
-        ...detailRows.map(row => ({
-          type: 'box',
-          layout: 'baseline',
-          spacing: 'sm',
-          contents: [
-            { type: 'text', text: row.label, size: 'sm', color: '#6B7280', flex: 4, wrap: true },
-            { type: 'text', text: row.value, size: 'sm', color: '#111827', flex: 6, wrap: true }
-          ]
-        }))
-      ]
-    },
-    footer: {
-      type: 'box',
-      layout: 'vertical',
-      contents: (() => {
-        const contents = [
-          {
-            type: 'text',
-            text: primaryAttachment
-              ? 'แตะปุ่มด้านล่างเพื่อดาวน์โหลดใบแจ้งหนี้ (PDF)'
-              : 'โปรดตรวจสอบอีเมลสำหรับเอกสารแนบ',
-            size: 'xs',
-            color: '#6B7280',
-            wrap: true
-          }
-        ];
-
-        if (primaryAttachment) {
-          const buttonLabel = String(primaryAttachment.buttonLabel || primaryAttachment.label || 'ดาวน์โหลด PDF')
-            .slice(0, 20) || 'ดาวน์โหลด PDF';
-          contents.push({
-            type: 'button',
-            style: 'link',
-            height: 'sm',
-            action: {
-              type: 'uri',
-              label: buttonLabel,
-              uri: primaryAttachment.url
-            }
-          });
-
-          if (Number(primaryAttachment.size || 0) > 0) {
-            const sizeMB = (Number(primaryAttachment.size) / (1024 * 1024)).toFixed(2);
-            contents.push({
-              type: 'text',
-              text: `ขนาดไฟล์ประมาณ ${sizeMB} MB`,
-              size: 'xs',
-              color: '#9CA3AF',
-              wrap: true
-            });
-          }
-        }
-
-        return contents;
-      })()
-    },
-    styles: {
-      footer: { separator: true }
-    }
-  };
+  const attachmentText = attachmentList.map(
+    (att, i) => `ดาวน์โหลดใบแจ้งหนี้ (PDF) ${attachmentList.length > 1 ? i + 1 : ''}: ${att.url}`
+  );
 
   const messages = [];
   const customText = sanitizeCustomMessage(customMessage);
+  const textMessage = [customText, ...attachmentText].join('\n');
   if (customText) {
     messages.push({
       type: 'text',
-      text: customText
+      text: textMessage,
+
     });
   }
-  messages.push(textMessage, { type: 'flex', altText, contents: flexBubble });
 
   return messages;
 }
@@ -339,7 +221,7 @@ async function sendInvoiceNotification({ connection, invoice, customer, company,
     };
   }
 
-  const messages = buildInvoiceMessages({ invoice, customer, company, attachments, customMessage });
+  const messages = buildInvoiceMessages({ attachments, customMessage });
   const results = [];
   let overallOk = true;
   for (const peer of combinedPeers) {
