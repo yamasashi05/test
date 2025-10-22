@@ -187,6 +187,7 @@ export default function ServiceContract() {
   const [contractSelected, setContractSelected] = useState([]);
   const [contractAmount, setContractAmount] = useState({});
   const [contractSourceUrl, setContractSourceUrl] = useState('');
+  const [contractNumber, setContractNumber] = useState('');
   const [contractSearch, setContractSearch] = useState('');
   const [showContractPicker, setShowContractPicker] = useState(false);
   const [showContractModal, setShowContractModal] = useState(false);
@@ -2681,6 +2682,16 @@ export default function ServiceContract() {
                   onChange={(event) => setBatchDueDate(event.target.value)}
                   disabled={batchCreateSubmitting}
                 />
+              </Col>
+              <Col md={6}>
+                <Form.Group controlId="contractNumber">
+                  <Form.Label>เลขที่สัญญา</Form.Label>
+                  <Form.Control
+                    type="text"
+                    value={contractNumber}
+                    onChange={(e) => setContractNumber(e.target.value)}
+                  />
+                </Form.Group>
               </Col>
             </Row>
             <div className="bg-light border rounded-4 p-3 p-md-4 mb-4">
