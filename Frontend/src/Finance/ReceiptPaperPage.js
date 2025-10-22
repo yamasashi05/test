@@ -19,6 +19,8 @@ export default function ReceiptPrintPage() {
     const [showEmailModal, setShowEmailModal] = useState(false);
     const [emailData, setEmailData] = useState({
         to: '',
+        cc: '',
+        bcc: '',
         subject: '',
         message: '',
     });
@@ -35,10 +37,15 @@ export default function ReceiptPrintPage() {
             })
             .then((res) => {
                 setReceipt(res.data);
-                setEmailData((prev) => ({
-                    ...prev,
-                    subject: `Receipt ${res.data.receipt_ref || 'Unknown'}`.trim(), // Line 49: 'res' is defined here
-                }));
+                // Initialize email fields with defaults based on receipt_ref
+                const initialEmailData = {
+                    to: '',
+                    cc: '',
+                    bcc: '',
+                    subject: `Receipt ${res.data.receipt_ref || 'Unknown'}`.trim(),
+                    message: '',
+                };
+                setEmailData(initialEmailData);
                 return axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${res.data.invoice_id}`, {
                     headers: { Authorization: `Bearer ${token}` }
                 });
@@ -51,9 +58,19 @@ export default function ReceiptPrintPage() {
                             headers: { Authorization: `Bearer ${token}` }
                         })
                         .then((customerRes) => {
+                            let customerEmail = '';
+                            if (customerRes.data.primary_email) {
+                                customerEmail = customerRes.data.primary_email;
+                            } else if (Array.isArray(customerRes.data.emails)) {
+                                const primary = customerRes.data.emails.find(e => e.is_primary === 1 && e.is_active === 1);
+                                const firstActive = customerRes.data.emails.find(e => e.is_active === 1);
+                                customerEmail = (primary && primary.email) || (firstActive && firstActive.email) || '';
+                            } else if (customerRes.data.email) {
+                                customerEmail = customerRes.data.email;
+                            }
                             setEmailData((prev) => ({
                                 ...prev,
-                                to: customerRes.data.email || '',
+                                to: customerEmail,
                             }));
                         })
                         .catch((err) => {
@@ -142,6 +159,8 @@ export default function ReceiptPrintPage() {
         setSending(true);
         const formData = new FormData();
         formData.append('to', to);
+        formData.append('cc', emailData.cc);
+        formData.append('bcc', emailData.bcc);
         formData.append('subject', subject);
         formData.append('body', message);
 
@@ -288,6 +307,32 @@ export default function ReceiptPrintPage() {
                         />
                     </div>
                     <div>
+                        <label>สำเนา (Cc):</label>
+                        <input
+                            type="email"
+                            name="cc"
+                            value={emailData.cc}
+                            onChange={(e) =>
+                                setEmailData((prev) => ({ ...prev, cc: e.target.value }))
+                            }
+                            className="form-control mb-2"
+                            placeholder="ใส่อีเมล Cc (คั่นด้วย , หากหลายคน)"
+                        />
+                    </div>
+                    <div>
+                        <label>ซ่อนสำเนา (Bcc):</label>
+                        <input
+                            type="email"
+                            name="bcc"
+                            value={emailData.bcc}
+                            onChange={(e) =>
+                                setEmailData((prev) => ({ ...prev, bcc: e.target.value }))
+                            }
+                            className="form-control mb-2"
+                            placeholder="ใส่อีเมล Bcc (คั่นด้วย , หากหลายคน)"
+                        />
+                    </div>
+                    <div>
                         <label>หัวข้อ:</label>
                         <input
                             type="text"
@@ -295,7 +340,7 @@ export default function ReceiptPrintPage() {
                             value={emailData.subject}
                             onChange={(e) =>
                                 setEmailData((prev) => ({ ...prev, subject: e.target.value }))
-                            }s
+                            }
                             className="form-control mb-2"
                             placeholder="ระบุหัวข้อ"
                         />

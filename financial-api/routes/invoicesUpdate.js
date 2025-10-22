@@ -568,6 +568,9 @@ router.post(
 
             // Prepare email body (use body from frontend)
             const emailBody = req.body.body || '';
+            // Optional cc/bcc from frontend (comma-separated or single email)
+            const cc = req.body.cc ? String(req.body.cc).trim() : '';
+            const bcc = req.body.bcc ? String(req.body.bcc).trim() : '';
             console.log('email body: ',emailBody);
 
             const emailSubject = req.body.subject || `Invoice ${invoice.invoice_ref || invoice.quotation_no || ''}`;
@@ -575,6 +578,8 @@ router.post(
             // Send email
             await mailer.sendInvoiceEmail({
                 to: targetEmail,
+                cc: cc || undefined,
+                bcc: bcc || undefined,
                 subject: emailSubject,
                 body: emailBody,
                 quotation: invoice,
