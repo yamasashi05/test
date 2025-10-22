@@ -254,6 +254,17 @@ export default function ServiceContract() {
   const smeLinkSyncRef = useRef(null);
   const receiptsLoadedRef = useRef(new Set());
 
+  useEffect(() => {
+    if (batchInvoiceDate) {
+      const contractDate = new Date(batchInvoiceDate);
+      if (!isNaN(contractDate.getTime())) {
+        const dueDate = new Date(contractDate);
+        dueDate.setFullYear(dueDate.getFullYear() + 1);
+        setBatchDueDate(dueDate.toISOString().split('T')[0]); 
+      }
+    }
+  }, [batchInvoiceDate]); 
+
   useEffect(() => () => {
     if (aiAutopilotTimerRef.current) {
       clearTimeout(aiAutopilotTimerRef.current);
@@ -2654,7 +2665,7 @@ export default function ServiceContract() {
               <>
             <Row className="g-3 mb-3">
               <Col md={6}>
-                <Form.Label className="fw-semibold">Invoice Date</Form.Label>
+                <Form.Label className="fw-semibold">Contract Date</Form.Label>
                 <Form.Control
                   type="date"
                   value={batchInvoiceDate}
