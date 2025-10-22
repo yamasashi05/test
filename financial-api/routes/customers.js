@@ -113,6 +113,7 @@ router.post('/', authenticateToken, async (req, res) => {
   try {
     const {
       customer_code, nationality, tax_id, branch, entity_type, business_type,
+      customer_group,
       prefix, name, surname, short_name, contact_name,
       address, subdistrict, district, province, country, zipcode,
       emails // [{email, type, is_primary, is_active}]
@@ -135,12 +136,13 @@ router.post('/', authenticateToken, async (req, res) => {
 
     const [ins] = await conn.query(
       `INSERT INTO customers
-       (customer_code, nationality, tax_id, branch, entity_type, business_type,
+       (customer_code, nationality, tax_id, branch, entity_type, business_type, customer_group,
         prefix, name, surname, short_name, contact_name, address, subdistrict, district, province, country, zipcode)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         customer_code, nationality || null, tax_id || null, branch || null,
-        entity_type || null, business_type || null, prefix || null, name,
+        entity_type || null, business_type || null, customer_group || null,
+        prefix || null, name,
         surname || null, short_name || null,
         contact_name || null, address || null,
         subdistrict || null, district || null, province || null,
@@ -187,6 +189,7 @@ router.put('/:customer_code', authenticateToken, async (req, res) => {
 
     const allowed = [
       'nationality', 'tax_id', 'branch', 'entity_type', 'business_type',
+      'customer_group',
       'prefix', 'name', 'surname', 'short_name',
       'contact_name', 'address', 'subdistrict', 'district', 'province', 'country', 'zipcode'
     ];

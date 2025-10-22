@@ -61,7 +61,6 @@ const lang = {
         isDropdown: true,
         subItems: [
           { icon: <FaRegEdit />, label: "การลงทะเบียน", path: "/registration" },
-          { icon: <TbContract />, label: "สัญญาการบริการ", path: "/service-contract" },
           { icon: <MdCalendarMonth />, label: "แดชบอร์ดรายเดือน", path: "/dashboardformonth" },
           { icon: <FaChartPie />, label: "ปีงบประมาณ", path: "/dashboard/2024" },
           
@@ -76,7 +75,8 @@ const lang = {
         label: "การตั้งค่า",
         isDropdown: true,
         subItems: [
-          { icon: <AiOutlineTeam />, label: "การจัดการทีม", path: "/dashboardsme" },
+          { icon: <TbContract />, label: "สัญญาการบริการ", path: "/service-contract" },
+          { icon: <AiOutlineTeam />, label: "การจัดการทีม", path: "/team-management" },
           { icon: <FaRegBuilding />, label: "การจัดการบริษัท", path: "/CRUDSMECompany" },
           { icon: <TbChartRadar />, label: "ผังบัญชี", path: "/ChartOfAccounts" },
           { icon: <FaChartBar />, label: "ผังบัญชีย่อย", path: "/ChartOfAccountSub" },
@@ -108,7 +108,6 @@ const lang = {
         isDropdown: true,
         subItems: [
           { icon: <FaRegEdit />, label: "Registration", path: "/registration" },
-          { icon: <TbContract />, label: "Service Contract", path: "/service-contract" },
           { icon: <MdCalendarMonth />, label: "Monthly Dashboard", path: "/dashboardformonth" },
           { icon: <FaChartPie />, label: "Finance Year", path: "/dashboard/2024" },
           
@@ -123,6 +122,7 @@ const lang = {
         label: "Setting",
         isDropdown: true,
         subItems: [
+          { icon: <TbContract />, label: "Service Contract", path: "/service-contract" },
           { icon: <AiOutlineTeam />, label: "Team Management", path: "/team-management" },
           { icon: <FaRegBuilding />, label: "Company Management", path: "/CRUDSMECompany" },
           { icon: <TbChartRadar />, label: "Chart of Accounts", path: "/ChartOfAccounts" },
@@ -416,6 +416,7 @@ export default function Sidebar() {
     const allItems = lang[language].menuItems || [];
     const logoutLabel = allItems[allItems.length - 1]?.label;
     const SETTINGS_PATHS = [
+      "/service-contract",
       "/team-management",
       "/CRUDSMECompany",
       "/ChartOfAccounts",
@@ -443,6 +444,7 @@ export default function Sidebar() {
 
   // Settings routes (show secondary nav here)
   const settingsPaths = useMemo(() => [
+    "/service-contract",
     "/team-management",
     "/CRUDSMECompany",
     "/ChartOfAccounts",
