@@ -8,6 +8,7 @@ const axios = require('axios');
 const https = require('https');
 const cron = require('node-cron');
 const jwt = require('jsonwebtoken');
+const mailer = require('../utils/mailer');
 const lineNotifier = require('../utils/lineNotifier');
 require('dotenv').config();
 
@@ -252,6 +253,46 @@ function formatInvoiceMessage(invoice, template, context = {}) {
   return tpl.replace(/\{(\w+)\}/g, (_match, key) =>
     placeholders[key] != null ? String(placeholders[key]) : ''
   );
+}
+
+async function buildInvoiceMessageText(invoice, { template, period } = {}) {
+  const fallback = () => formatInvoiceMessage(invoice, template, { period });
+
+  if (!mailer?.generateWithGemini) {
+    return fallback();
+  }
+
+  try {
+    const gen = await mailer.generateWithGemini({
+      docType: 'invoice',
+      companyName: invoice.issuer_company_name || invoice.company_name || '',
+      customerName: invoice.customer_name || invoice.company_name || '',
+      invoiceRef: invoice.invoice_ref,
+      invoiceDate: invoice.invoice_date,
+      dueDate: invoice.due_date,
+      total: invoice.total,
+      company: {
+        bank: invoice.issuer_bank,
+        account_name: invoice.issuer_account_name,
+        account_id: invoice.issuer_account_id,
+        email: invoice.issuer_email,
+        tel: invoice.issuer_tel,
+        website: invoice.issuer_website,
+      },
+    });
+
+    if (gen?.body) {
+      const text = String(gen.body).trim();
+      if (text) return text;
+    }
+  } catch (err) {
+    console.error(
+      `[Scheduler] Gemini invoice message failed (${invoice.invoice_ref || invoice.id || 'unknown'})`,
+      err?.message || err
+    );
+  }
+
+  return fallback();
 }
 
 function sanitizeServiceContractParams(rawParams = {}, extras = {}) {
@@ -819,23 +860,26 @@ router.post('/lineflex-service-contract-invoice/preview', async (req, res) => {
       totalAmount: 0,
     };
 
-    const targetsPreview = batch.targets.map((target) => {
+    const targetsPreview = [];
+    for (const target of batch.targets) {
       const list = batch.map.get(Number(target.customerId)) || [];
-      const messages = list.map(inv => formatInvoiceMessage(inv, template, { period: periodLabel }));
+      const messages = list.length
+        ? await Promise.all(
+            list.map((inv) => buildInvoiceMessageText(inv, { template, period: periodLabel }))
+          )
+        : [];
       const totalAmount = list.reduce((sum, inv) => sum + (Number(inv.total) || 0), 0);
       if (list.length) {
         summary.customersWithInvoices += 1;
         summary.totalAmount += totalAmount;
       }
-      return {
+      targetsPreview.push({
         target,
         invoices: list,
         messages,
         totalAmount,
-      };
-    });
-
-    summary.companiesWithInvoices = summary.customersWithInvoices;
+      });
+    }
 
     res.json({
       ok: true,
@@ -953,7 +997,8 @@ async function runDailyReportSchedules({ hhmm, dow, date }) {
 async function fetchInvoicesForMonth(yearMonth, customerIds = [], { invoiceStatus } = {}) {
   if (!yearMonth) return [];
   const params = [yearMonth];
-  const where = [`DATE_FORMAT(q.invoice_date, '%Y-%m') = ?`];
+  const monthExpr = `DATE_FORMAT(COALESCE(q.invoice_date, q.due_date), '%Y-%m')`;
+  const where = [`${monthExpr} = ?`];
   if (Array.isArray(customerIds) && customerIds.length) {
     const placeholders = customerIds.map(() => '?').join(',');
     where.push(`(q.customer_id IN (${placeholders}) OR q.company_id IN (${placeholders}))`);
@@ -980,9 +1025,19 @@ async function fetchInvoicesForMonth(yearMonth, customerIds = [], { invoiceStatu
            q.due_date,
            q.total,
            q.customer_name,
-           COALESCE(cust.name, q.customer_name) AS company_name
+           COALESCE(cust.name, q.customer_name) AS company_name,
+           cust.name AS customer_full_name,
+           cust.tax_id AS customer_tax_id,
+           sc.company_name AS issuer_company_name,
+           sc.email AS issuer_email,
+           sc.tel AS issuer_tel,
+           sc.website AS issuer_website,
+           sc.bank AS issuer_bank,
+           sc.account_name AS issuer_account_name,
+           sc.account_id AS issuer_account_id
       FROM quotations q
       LEFT JOIN customers cust ON cust.id = q.customer_id
+      LEFT JOIN sme_company sc ON sc.id = q.company_id
      WHERE ${where.join(' AND ')}
      ORDER BY q.customer_id, q.invoice_date, q.id
   `;
@@ -1063,7 +1118,7 @@ async function pushInvoicesToTargets(targets, invoicesByCustomer, { template, pe
     }
 
     for (const inv of customerInvoices) {
-      const message = formatInvoiceMessage(inv, template, { period: periodLabel });
+      const message = await buildInvoiceMessageText(inv, { template, period: periodLabel });
       try {
         await axios.post(
           `${API_URL}/linegroup/push`,
