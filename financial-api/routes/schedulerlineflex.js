@@ -10,7 +10,8 @@ const cron = require('node-cron');
 const jwt = require('jsonwebtoken');
 const mailer = require('../utils/mailer');
 const lineNotifier = require('../utils/lineNotifier');
-const { prepareInvoicePdfAttachment } = require('./serviceContractInvoiceScheduler');
+const fs = require('fs');
+const path = require('path');
 require('dotenv').config();
 
 /* ========================= CONFIG ========================= */
@@ -44,6 +45,10 @@ const TS_AUTH_HEADER_VAL = process.env.TS_AUTH_HEADER_VAL || '';
 if (!/^https:\/\//i.test(BASE_URL)) {
   console.warn('[Scheduler] WARNING: BASE_URL is not HTTPS — LINE media/links may fail.');
 }
+
+const fsAsync = fs.promises;
+const LINE_ATTACHMENT_BUTTON_LIMIT = 20;
+const LINE_INVOICE_UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'line', 'invoices');
 
 /* ======================= DB Helper ======================== */
 function q(sql, params = []) {
@@ -128,6 +133,85 @@ function safeJSONParse(v, fallback) {
     return s;
   }
 }
+
+function sanitizeFilenameSegment(value, fallback = 'invoice') {
+  if (!value) return fallback;
+  try {
+    const normalized = String(value)
+      .normalize('NFKD')
+      .replace(/[^\w\s-]/g, '')
+      .trim();
+    const collapsed = normalized.replace(/\s+/g, '-');
+    const cleaned = collapsed.replace(/-+/g, '-').replace(/^-|-$/g, '');
+    return (cleaned || fallback).slice(0, 64) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function buildLineAttachmentLabels(invoiceRef) {
+  const base = invoiceRef ? `ดาวน์โหลด ${invoiceRef}` : 'ดาวน์โหลดใบแจ้งหนี้';
+  const buttonLabel = base.length > LINE_ATTACHMENT_BUTTON_LIMIT
+    ? `${base.slice(0, LINE_ATTACHMENT_BUTTON_LIMIT - 1)}…`
+    : base;
+  return { label: base, buttonLabel };
+}
+
+async function prepareInvoiceAttachmentFromUploads(invoice) {
+  if (!invoice?.id) return null;
+  if (!BASE_URL || !/^https:\/\//i.test(BASE_URL)) {
+    return null;
+  }
+
+  const invoiceLabel = invoice.invoice_ref || invoice.quotation_no || `INV-${invoice.id}`;
+  const safeBase = sanitizeFilenameSegment(invoiceLabel, 'invoice');
+
+  let dirEntries;
+  try {
+    dirEntries = await fsAsync.readdir(LINE_INVOICE_UPLOAD_DIR, { withFileTypes: true });
+  } catch (err) {
+    if (err?.code === 'ENOENT') {
+      return null;
+    }
+    console.error('[Scheduler] Failed to read invoice upload directory', err.message);
+    return null;
+  }
+
+  let latestName = null;
+  let latestStat = null;
+  for (const entry of dirEntries) {
+    if (!entry.isFile()) continue;
+    const name = entry.name;
+    if (!name.toLowerCase().endsWith('.pdf')) continue;
+    if (!name.startsWith(safeBase)) continue;
+
+    const filePath = path.join(LINE_INVOICE_UPLOAD_DIR, name);
+    let stat;
+    try {
+      stat = await fsAsync.stat(filePath);
+    } catch {
+      continue;
+    }
+
+    if (!latestStat || (stat.mtimeMs || 0) > (latestStat.mtimeMs || 0)) {
+      latestName = name;
+      latestStat = stat;
+    }
+  }
+
+  if (!latestName) return null;
+
+  const publicUrl = `${BASE_URL}/uploads/line/invoices/${encodeURIComponent(latestName)}`;
+  const { label, buttonLabel } = buildLineAttachmentLabels(invoiceLabel);
+  return {
+    url: publicUrl,
+    label,
+    buttonLabel,
+    fileName: latestName,
+    size: latestStat?.size || 0,
+  };
+}
+
 function ymdInTZ(tz = TZ, d = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
@@ -1203,9 +1287,11 @@ async function sendInvoicesToTargetsWithAttachments(targets, invoicesByCustomer,
     return row || null;
   };
 
-  const loadAttachment = async (invoiceId, invoiceRef) => {
+  const loadAttachment = async (invoiceRow) => {
+    const invoiceId = invoiceRow?.id;
+    if (!invoiceId) return null;
     if (attachmentCache.has(invoiceId)) return attachmentCache.get(invoiceId);
-    const attachment = await prepareInvoicePdfAttachment({ invoiceId, invoiceRef });
+    const attachment = await prepareInvoiceAttachmentFromUploads(invoiceRow);
     attachmentCache.set(invoiceId, attachment || null);
     return attachment || null;
   };
@@ -1271,7 +1357,7 @@ async function sendInvoicesToTargetsWithAttachments(targets, invoicesByCustomer,
 
         const attachments = [];
         try {
-          const attachment = await loadAttachment(invoiceRow.id, invoiceRow.invoice_ref);
+          const attachment = await loadAttachment(invoiceRow);
           if (attachment?.url) {
             attachments.push(attachment);
             summary.attachments += 1;
