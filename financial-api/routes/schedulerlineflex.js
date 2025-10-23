@@ -10,6 +10,7 @@ const cron = require('node-cron');
 const jwt = require('jsonwebtoken');
 const mailer = require('../utils/mailer');
 const lineNotifier = require('../utils/lineNotifier');
+const { prepareInvoicePdfAttachment } = require('./serviceContractInvoiceScheduler');
 require('dotenv').config();
 
 /* ========================= CONFIG ========================= */
@@ -809,12 +810,25 @@ router.post('/lineflex-service-contract-invoice/run-once', async (req, res) => {
     const periodLabel = req.body?.periodLabel ?? req.body?.period_label ?? batch.targetYearMonth;
     const notificationDisabled = req.body?.notificationDisabled === true;
 
-    await pushInvoicesToTargets(batch.targets, batch.map, {
-      template,
-      periodLabel,
-      notificationDisabled,
-      jobId: 'manual',
-    });
+    const lineEnabled = typeof lineNotifier.isEnabled === 'function' ? lineNotifier.isEnabled() : false;
+    let deliverySummary = null;
+
+    if (lineEnabled) {
+      deliverySummary = await sendInvoicesToTargetsWithAttachments(batch.targets, batch.map, {
+        template,
+        periodLabel,
+        notificationDisabled,
+        jobId: 'manual',
+      });
+    } else {
+      console.warn('[Scheduler] LINE notifier disabled; falling back to legacy push without attachments.');
+      await pushInvoicesToTargets(batch.targets, batch.map, {
+        template,
+        periodLabel,
+        notificationDisabled,
+        jobId: 'manual',
+      });
+    }
 
     res.json({
       ok: true,
@@ -822,6 +836,7 @@ router.post('/lineflex-service-contract-invoice/run-once', async (req, res) => {
       customers: batch.customerIds.length,
       companies: batch.customerIds.length,
       invoices: batch.invoices.length,
+      ...(deliverySummary ? { line: deliverySummary } : {}),
     });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message || String(e) });
@@ -1135,6 +1150,185 @@ async function pushInvoicesToTargets(targets, invoicesByCustomer, { template, pe
       }
     }
   }
+}
+
+async function sendInvoicesToTargetsWithAttachments(targets, invoicesByCustomer, { template, periodLabel, notificationDisabled, jobId } = {}) {
+  const summary = {
+    attempted: 0,
+    sent: 0,
+    failed: 0,
+    skippedCustomers: 0,
+    attachments: 0,
+  };
+
+  if (!Array.isArray(targets) || !targets.length) {
+    return summary;
+  }
+
+  const connection = await db.promise().getConnection();
+  const invoiceCache = new Map();
+  const customerCache = new Map();
+  const companyCache = new Map();
+  const attachmentCache = new Map();
+
+  const loadInvoice = async (invoiceId) => {
+    if (invoiceCache.has(invoiceId)) return invoiceCache.get(invoiceId);
+    const [[row]] = await connection.query(
+      'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+      [invoiceId]
+    );
+    invoiceCache.set(invoiceId, row || null);
+    return row || null;
+  };
+
+  const loadCustomer = async (customerId) => {
+    if (!customerId) return null;
+    if (customerCache.has(customerId)) return customerCache.get(customerId);
+    const [[row]] = await connection.query(
+      'SELECT id, name, tax_id, customer_code FROM customers WHERE id = ? LIMIT 1',
+      [customerId]
+    );
+    customerCache.set(customerId, row || null);
+    return row || null;
+  };
+
+  const loadCompany = async (companyId) => {
+    if (!companyId) return null;
+    if (companyCache.has(companyId)) return companyCache.get(companyId);
+    const [[row]] = await connection.query(
+      'SELECT id, company_name, tax_id, email, address, tel, website, bank, account_name, account_id, qr_code FROM sme_company WHERE id = ? LIMIT 1',
+      [companyId]
+    );
+    companyCache.set(companyId, row || null);
+    return row || null;
+  };
+
+  const loadAttachment = async (invoiceId, invoiceRef) => {
+    if (attachmentCache.has(invoiceId)) return attachmentCache.get(invoiceId);
+    const attachment = await prepareInvoicePdfAttachment({ invoiceId, invoiceRef });
+    attachmentCache.set(invoiceId, attachment || null);
+    return attachment || null;
+  };
+
+  try {
+    for (const target of targets) {
+      const customerKey = Number(target.customerId);
+      if (!Number.isFinite(customerKey)) {
+        console.warn(`[Scheduler] job ${jobId || 'manual'} invalid customerId for target`, target);
+        summary.skippedCustomers += 1;
+        continue;
+      }
+
+      const customerInvoices = invoicesByCustomer.get(customerKey) || [];
+      if (!customerInvoices.length) {
+        console.warn(`[Scheduler] job ${jobId || 'manual'} customer ${target.customerId} has no invoices`);
+        summary.skippedCustomers += 1;
+        continue;
+      }
+
+      const manualPeerIds = target.peerId ? [String(target.peerId)] : [];
+
+      for (const inv of customerInvoices) {
+        summary.attempted += 1;
+
+        const invoiceId = Number(inv.id);
+        if (!Number.isFinite(invoiceId)) {
+          console.warn(`[Scheduler] job ${jobId || 'manual'} invoice missing id`, inv);
+          summary.failed += 1;
+          continue;
+        }
+
+        let invoiceRow;
+        try {
+          invoiceRow = await loadInvoice(invoiceId);
+        } catch (err) {
+          console.error(`[Scheduler] job ${jobId || 'manual'} load invoice ${invoiceId} failed`, err.message);
+          summary.failed += 1;
+          continue;
+        }
+
+        if (!invoiceRow) {
+          console.warn(`[Scheduler] job ${jobId || 'manual'} invoice ${invoiceId} not found`);
+          summary.failed += 1;
+          continue;
+        }
+
+        const customMessage = await buildInvoiceMessageText(inv, { template, period: periodLabel });
+
+        let customerRow = null;
+        try {
+          customerRow = await loadCustomer(Number(invoiceRow.customer_id));
+        } catch (err) {
+          console.error(`[Scheduler] job ${jobId || 'manual'} load customer ${invoiceRow.customer_id} failed`, err.message);
+        }
+
+        let companyRow = null;
+        try {
+          companyRow = await loadCompany(Number(invoiceRow.company_id));
+        } catch (err) {
+          console.error(`[Scheduler] job ${jobId || 'manual'} load company ${invoiceRow.company_id} failed`, err.message);
+        }
+
+        const attachments = [];
+        try {
+          const attachment = await loadAttachment(invoiceRow.id, invoiceRow.invoice_ref);
+          if (attachment?.url) {
+            attachments.push(attachment);
+            summary.attachments += 1;
+          }
+        } catch (err) {
+          console.error(`[Scheduler] job ${jobId || 'manual'} invoice ${invoiceRow.id} PDF attachment error`, err.message);
+        }
+
+        try {
+          const outcome = await lineNotifier.sendInvoiceNotification({
+            connection,
+            invoice: invoiceRow,
+            customer: customerRow,
+            company: companyRow ? { ...companyRow, id: invoiceRow.company_id } : null,
+            attachments,
+            customMessage,
+            manualPeerIds,
+            notificationDisabled: !!notificationDisabled,
+          });
+
+          if (!outcome) {
+            summary.failed += 1;
+            console.error(`[Scheduler] job ${jobId || 'manual'} invoice ${invoiceRow.id} LINE notification returned no result`);
+            continue;
+          }
+
+          if (!outcome.attempted) {
+            summary.failed += 1;
+            const reason = outcome.reason || 'not_attempted';
+            console.warn(`[Scheduler] job ${jobId || 'manual'} invoice ${invoiceRow.id} notification skipped (${reason})`);
+            continue;
+          }
+
+          if (outcome.ok) {
+            summary.sent += 1;
+            console.log(`[Scheduler] job ${jobId || 'manual'} invoice ${invoiceRow.invoice_ref || invoiceRow.id} sent via LINE`);
+          } else {
+            summary.failed += 1;
+            console.error(
+              `[Scheduler] job ${jobId || 'manual'} invoice ${invoiceRow.invoice_ref || invoiceRow.id} LINE push failed`,
+              outcome.results || outcome.error || outcome.reason || 'unknown_error'
+            );
+          }
+        } catch (err) {
+          summary.failed += 1;
+          console.error(
+            `[Scheduler] job ${jobId || 'manual'} invoice ${invoiceRow.invoice_ref || invoiceRow.id} LINE notification error`,
+            err.message
+          );
+        }
+      }
+    }
+  } finally {
+    connection.release();
+  }
+
+  return summary;
 }
 
 async function runServiceContractInvoiceSchedules({ hhmm, date, day }) {

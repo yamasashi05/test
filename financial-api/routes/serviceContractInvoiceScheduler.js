@@ -814,5 +814,6 @@ function startServiceContractInvoiceCron({ io = null } = {}) {
 module.exports = {
   startServiceContractInvoiceCron,
   runServiceContractInvoiceJob,
+  prepareInvoicePdfAttachment,
 };
 

@@ -63,7 +63,7 @@ function buildInvoiceMessages({ attachments = [], customMessage = null }) {
   return messages;
 }
 
-async function pushMessages(to, messages, attempt = 1) {
+async function pushMessages(to, messages, attempt = 1, options = {}) {
   const retryKey = crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex');
   const res = await fetchImpl('https://api.line.me/v2/bot/message/push', {
     method: 'POST',
@@ -72,7 +72,11 @@ async function pushMessages(to, messages, attempt = 1) {
       'Content-Type': 'application/json; charset=utf-8',
       'X-Line-Retry-Key': retryKey
     },
-    body: JSON.stringify({ to, messages })
+    body: JSON.stringify({
+      to,
+      messages,
+      ...(options.notificationDisabled ? { notificationDisabled: true } : {})
+    })
   });
 
   const text = await res.text();
@@ -81,7 +85,7 @@ async function pushMessages(to, messages, attempt = 1) {
 
   if ((res.status === 429 || res.status >= 500) && attempt < 3) {
     await new Promise(resolve => setTimeout(resolve, 300 * attempt));
-    return pushMessages(to, messages, attempt + 1);
+    return pushMessages(to, messages, attempt + 1, options);
   }
 
   return {
@@ -195,7 +199,16 @@ function normalizeManualPeers(manualPeerIds = []) {
   return peers;
 }
 
-async function sendInvoiceNotification({ connection, invoice, customer, company, attachments = [], customMessage = null, manualPeerIds = [] }) {
+async function sendInvoiceNotification({
+  connection,
+  invoice,
+  customer,
+  company,
+  attachments = [],
+  customMessage = null,
+  manualPeerIds = [],
+  notificationDisabled = false
+}) {
   if (!isEnabled()) {
     return { attempted: false, ok: false, reason: 'disabled', lineToken: Boolean(LINE_TOKEN) };
   }
@@ -226,7 +239,7 @@ async function sendInvoiceNotification({ connection, invoice, customer, company,
   let overallOk = true;
   for (const peer of combinedPeers) {
     try {
-      const result = await pushMessages(peer.peerId, messages);
+      const result = await pushMessages(peer.peerId, messages, 1, { notificationDisabled });
       if (!result.ok) overallOk = false;
       results.push({ peerId: peer.peerId, label: peer.label, type: peer.type, source: peer.source, ...result });
     } catch (err) {
