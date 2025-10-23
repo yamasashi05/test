@@ -23,7 +23,7 @@ import AdminChat from './Components/AdminChat';
 import OCRUploader from './OCR/OCRUploader';
 import HistoryBank from './OCR/HistoryBank';
 import DashboardForMonth from './Accounting/DashboardForMonth';
-import ServiceContract from './Accounting/ServiceContract';
+import ServiceContract from './Setting/ServiceContract';
 import UploadPreviewExcel from './Components/UploadPreviewExcel';
 import VerifyEmailPage from './Components/VerifyEmailPage'; // หรือที่คุณเก็บไว้
 import ResetPasswordPage from './Components/ResetPasswordPage';
@@ -137,10 +137,7 @@ function App() {
           path="/registration"
           element={renderProtected(<Registration />)}
         />
-        <Route
-          path="/service-contract"
-          element={renderProtected(<ServiceContract />)}
-        />
+        
         <Route
           path="/dashboardformonth"
           element={renderProtected(<DashboardForMonth />)}
@@ -161,6 +158,10 @@ function App() {
         
 
         {/*Settings */}
+        <Route
+          path="/service-contract"
+          element={renderProtected(<ServiceContract />)}
+        />
         <Route
           path="/settings"
           element={renderProtected(<SettingsPage />)}
