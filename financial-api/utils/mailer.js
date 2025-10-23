@@ -210,7 +210,7 @@ async function sendInvoiceEmail({ to, cc, bcc, subject, body, attachments = [] }
   .replace(/\s\s+/g, ' '); // optional: collapse extra spaces
 
   await transporter.sendMail({
-    from: fromAddr,
+    from: `"Oaoffice " <${fromAddr}>`,
     to,
     ...(cc ? { cc } : {}),
     ...(bcc ? { bcc } : {}),
@@ -244,7 +244,7 @@ async function sendReceiptEmail({ to, cc, bcc, subject, body, attachments = [] }
     .replace(/\s\s+/g, ' ');
 
   await transporter.sendMail({
-    from: fromAddr,
+    from: `"Oaoffice " <${fromAddr}>`,
     to,
     ...(cc ? { cc } : {}),
     ...(bcc ? { bcc } : {}),
