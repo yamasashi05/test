@@ -173,6 +173,7 @@
   border-color: #d8def8;
   background-color: #f9fbff;
   box-shadow: none;
+  margin-bottom: 20px;
 }
 
 .form-control-modern:focus {
@@ -181,7 +182,7 @@
 }
 
 .btn-add-target {
-  height: 100%;
+  height: auto;
   border-radius: 14px;
   box-shadow: 0 10px 20px -12px rgba(67, 97, 238, 0.6);
 }
@@ -293,4 +294,14 @@
   .hero-stat {
     min-width: 120px;
   }
+}
+
+/* Align the manual run action buttons to the same level as the date input */
+.panel-card .row.align-items-end .col-lg-9.col-md-8.d-flex.flex-wrap.gap-2 {
+  align-self: center;
+}
+
+/* Ensure button heights are consistent */
+.panel-card .row.align-items-end .col-lg-9.col-md-8.d-flex.flex-wrap.gap-2 .btn {
+  line-height: 1.25;
 }
