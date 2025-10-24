@@ -672,7 +672,7 @@ export default function SendPanel({
 
         <div className="row g-4 linesend-main">
           {/* Left: ส่งข้อความ */}
-          <section className="col-12 col-lg-6">
+          <section className="col-12 col-lg-5">
             <div className="card linesend-card shadow-sm h-100">
               <div className="card-header linesend-card-header d-flex align-items-center justify-content-between">
                 <div className="d-flex align-items-center gap-3">
@@ -850,7 +850,7 @@ export default function SendPanel({
           </section>
 
           {/* Right: ปลายทางรวม */}
-          <section className="col-12 col-lg-6">
+          <section className="col-12 col-lg-7">
             <div className="card linesend-card shadow-sm mb-3">
               <div className="card-header linesend-card-header d-flex align-items-center justify-content-between">
                 <div className="d-flex align-items-center gap-3">
