@@ -111,7 +111,7 @@ async function generateText(messages, options = {}) {
     responseMimeType: 'text/plain',
   });
 
-  const req = { contents };
+  const req = { contents: messages };
   const resp = await model.generateContent(req);
   const text = (resp?.response?.text?.() || '').trim();
   if (!text) throw new Error('Gemini returned an empty response');
