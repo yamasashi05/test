@@ -237,85 +237,151 @@ export default function LineGroupPage() {
   const [subTab, setSubTab] = useState('holiday'); // 'holiday' | 'daily' | 'reminder' | 'service-contract'
 
   return (
-    <div className="bg-light min-vh-100">
-      <header className="border-bottom bg-white sticky-top" style={{ marginTop: "-56px" }}>
-        <div className="container-fluid py-3 d-flex align-items-center justify-content-between">
-          <div className="d-flex align-items-center gap-3">
-            <div className="bg-success bg-gradient rounded-3 d-inline-flex align-items-center justify-content-center" style={{ width: 36, height: 36 }}>
-              <i className="bi bi-chat-dots text-white" />
-            </div>
-            <div>
-              <div className="fw-semibold">LINE Group Sender</div>
-              <div className="text-muted small">ส่งข้อความไปยังหลายปลายทาง (Group/User) พร้อมกัน</div>
-            </div>
-          </div>
-
-          <div className="d-flex align-items-center gap-3">
-            <div className="d-flex align-items-center gap-2 small">
-              <span
-                className={`badge rounded-pill ${oaConnected ? 'text-bg-success' : (botInfoErr ? 'text-bg-danger' : 'text-bg-secondary')}`}
-                title={botInfoErr || (oaConnected ? 'เชื่อมต่อสำเร็จ' : 'ยังไม่เชื่อมต่อ')}
+    <div
+      className="min-vh-100"
+      style={{
+        background: "linear-gradient(135deg, #eef2ff 0%, #f8fbff 48%, #f2fffb 100%)",
+      }}
+    >
+      <header
+        className="py-4 position-sticky top-0"
+        style={{
+          marginTop: "-56px",
+          zIndex: 1020,
+          background: "linear-gradient(135deg, rgba(238,242,255,0.92) 0%, rgba(248,251,255,0.9) 55%, rgba(242,255,251,0.92) 100%)",
+          backdropFilter: "blur(14px)",
+        }}
+      >
+        <div className="container-xxl">
+          <div
+            className="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-4 rounded-4 shadow-sm p-4 p-lg-5 bg-white bg-opacity-75"
+            style={{
+              border: "1px solid rgba(255, 255, 255, 0.6)",
+              boxShadow: "0 18px 40px rgba(79,70,229,0.08)",
+              backdropFilter: "blur(16px)",
+            }}
+          >
+            <div className="d-flex align-items-center gap-3">
+              <div
+                className="rounded-circle d-inline-flex align-items-center justify-content-center shadow-sm"
+                style={{
+                  width: 56,
+                  height: 56,
+                  background: "linear-gradient(135deg, #4f46e5, #22d3ee)",
+                }}
               >
-                {checkingOA ? (
-                  <>
-                    <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true" />
-                    ตรวจสอบ…
-                  </>
-                ) : oaConnected ? 'เชื่อม OA แล้ว' : (botInfoErr ? 'เชื่อม OA ไม่สำเร็จ' : 'ยังไม่เชื่อม')}
-              </span>
-
-              {oaConnected && (
-                <div className="d-flex align-items-center gap-2">
-                  {botInfo.pictureUrl ? (
-                    <img src={botInfo.pictureUrl} alt="OA" width={28} height={28} className="rounded-circle object-fit-cover" style={{ objectFit: "cover" }} />
-                  ) : (
-                    <div className="rounded-circle d-inline-flex align-items-center justify-content-center" style={{ width: 28, height: 28, background: "rgba(0,0,0,.08)" }}>
-                      <i className="bi bi-person-badge" />
-                    </div>
-                  )}
-                  <div className="d-flex flex-column">
-                    <span className="fw-semibold text-truncate" style={{ maxWidth: 200 }}>
-                      {botInfo.displayName || "LINE OA"}
-                    </span>
-                    <span className="text-muted">{botInfo.basicId}</span>
-                  </div>
-                </div>
-              )}
+                <i className="bi bi-chat-text text-white fs-4" />
+              </div>
+              <div>
+                <div className="fw-semibold fs-4 text-dark">LINE Group Sender</div>
+                <div className="text-muted small">ส่งข้อความไปยังหลายปลายทาง (Group/User) พร้อมกัน</div>
+              </div>
             </div>
 
-            <button className="btn btn-outline-secondary btn-sm" aria-label="Settings" onClick={() => setShowSettings(true)}>
-              <i className="bi bi-gear" />
-            </button>
+            <div className="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center gap-3 ms-lg-auto">
+              <div
+                className="d-flex align-items-center gap-2 px-3 py-2 rounded-pill shadow-sm"
+                style={{ background: "rgba(79,70,229,0.08)" }}
+              >
+                <span
+                  className={`badge rounded-pill ${oaConnected ? 'text-bg-success' : (botInfoErr ? 'text-bg-danger' : 'text-bg-secondary')}`}
+                  title={botInfoErr || (oaConnected ? 'เชื่อมต่อสำเร็จ' : 'ยังไม่เชื่อมต่อ')}
+                >
+                  {checkingOA ? (
+                    <>
+                      <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true" />
+                      ตรวจสอบ…
+                    </>
+                  ) : oaConnected ? 'เชื่อม OA แล้ว' : (botInfoErr ? 'เชื่อม OA ไม่สำเร็จ' : 'ยังไม่เชื่อม')}
+                </span>
+
+                {oaConnected && (
+                  <div className="d-flex align-items-center gap-2">
+                    {botInfo.pictureUrl ? (
+                      <img
+                        src={botInfo.pictureUrl}
+                        alt="OA"
+                        width={32}
+                        height={32}
+                        className="rounded-circle object-fit-cover shadow-sm"
+                        style={{ objectFit: "cover" }}
+                      />
+                    ) : (
+                      <div
+                        className="rounded-circle d-inline-flex align-items-center justify-content-center"
+                        style={{ width: 32, height: 32, background: "rgba(0,0,0,.08)" }}
+                      >
+                        <i className="bi bi-person-badge" />
+                      </div>
+                    )}
+                    <div className="d-flex flex-column">
+                      <span className="fw-semibold text-truncate" style={{ maxWidth: 180 }}>
+                        {botInfo.displayName || "LINE OA"}
+                      </span>
+                      <span className="text-muted small">{botInfo.basicId}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <button
+                className="btn btn-outline-primary btn-sm d-flex align-items-center justify-content-center gap-2 shadow-sm"
+                aria-label="Settings"
+                onClick={() => setShowSettings(true)}
+              >
+                <i className="bi bi-gear" />
+                <span className="fw-semibold">ตั้งค่า</span>
+              </button>
+            </div>
           </div>
         </div>
       </header>
 
-      <div className=" " style={{ marginTop: "50px", marginBottom: "-30px" }}>
-        <div className="container-xxl py-2">
-          <ul className="nav nav-pills gap-2">
-            <li className="nav-item">
-              <button className={`nav-link ${tab === 'send' ? 'active' : ''}`} onClick={() => setTab('send')}>
+      <div className="container-xxl mt-5">
+        <div
+          className="rounded-4 shadow-sm bg-white bg-opacity-75 p-3 p-lg-4"
+          style={{
+            border: "1px solid rgba(255, 255, 255, 0.65)",
+            backdropFilter: "blur(18px)",
+          }}
+        >
+          <div className="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+            <div className="text-muted small fw-semibold text-uppercase" style={{ letterSpacing: "0.08em" }}>
+              เมนูการทำงาน
+            </div>
+            <div className="d-flex flex-wrap gap-2 justify-content-center">
+              <button
+                className={`btn btn-sm px-3 py-2 rounded-pill fw-semibold ${tab === 'send' ? 'btn-primary shadow-sm text-white' : 'btn-light text-primary border-0'}`}
+                onClick={() => setTab('send')}
+              >
                 <i className="bi bi-send me-1" /> ส่งข้อความ
               </button>
-            </li>
-            <li className="nav-item">
-              <button className={`nav-link ${tab === 'inbox' ? 'active' : ''}`} onClick={() => setTab('inbox')}>
+              <button
+                className={`btn btn-sm px-3 py-2 rounded-pill fw-semibold ${tab === 'inbox' ? 'btn-primary shadow-sm text-white' : 'btn-light text-primary border-0'}`}
+                onClick={() => setTab('inbox')}
+              >
                 <i className="bi bi-inbox me-1" /> กล่องข้อความ
               </button>
-            </li>
-            <li className="nav-item">
-              <button className={`nav-link ${tab === 'flex' ? 'active' : ''}`} onClick={() => setTab('flex')}>
-                <i className="bi bi-ui-checks-grid me-1" />Line Flex {/* เปลี่ยนชื่อแท็บ */}
+              <button
+                className={`btn btn-sm px-3 py-2 rounded-pill fw-semibold ${tab === 'flex' ? 'btn-primary shadow-sm text-white' : 'btn-light text-primary border-0'}`}
+                onClick={() => setTab('flex')}
+              >
+                <i className="bi bi-ui-checks-grid me-1" /> LINE Flex
               </button>
-            </li>
-          </ul>
+            </div>
+          </div>
         </div>
       </div>
 
       <main className="container-xxl py-5">
-        {
-
-          tab === 'send' ? (
+        <div
+          className="rounded-4 shadow-sm bg-white bg-opacity-75 p-4 p-lg-5"
+          style={{
+            border: "1px solid rgba(255, 255, 255, 0.65)",
+            backdropFilter: "blur(18px)",
+          }}
+        >
+          {tab === 'send' ? (
             <SendPanel
               token=""
               groups={groups} setGroups={setGroups}
@@ -327,7 +393,7 @@ export default function LineGroupPage() {
               utils={{ fmtBytes, useDebouncedValue, idType, humanizeResult }}
             />
           ) : tab === 'inbox' ? (
-            <div className="row g-3">
+            <div className="row g-4">
               <section className="col-12">
                 <InboxPanel
                   token={token}
@@ -341,46 +407,78 @@ export default function LineGroupPage() {
               </section>
             </div>
           ) : (
-            // tab === 'flex'
-            <div className="mb-3">
-              <div className="btn-group">
-                <button className={`btn btn-sm ${subTab === 'holiday' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setSubTab('holiday')}>
+            <div className="d-flex flex-column gap-4">
+              <div className="d-flex flex-wrap gap-2">
+                <button
+                  className={`btn btn-sm px-3 py-2 rounded-pill fw-semibold ${subTab === 'holiday' ? 'btn-primary shadow-sm text-white' : 'btn-outline-primary border-0 bg-white text-primary'}`}
+                  onClick={() => setSubTab('holiday')}
+                >
                   แจ้งวันหยุด
                 </button>
-                <button className={`btn btn-sm ${subTab === 'daily' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setSubTab('daily')}>
+                <button
+                  className={`btn btn-sm px-3 py-2 rounded-pill fw-semibold ${subTab === 'daily' ? 'btn-primary shadow-sm text-white' : 'btn-outline-primary border-0 bg-white text-primary'}`}
+                  onClick={() => setSubTab('daily')}
+                >
                   รายงานรายวัน
                 </button>
-                <button className={`btn btn-sm ${subTab === 'reminder' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setSubTab('reminder')}>
+                <button
+                  className={`btn btn-sm px-3 py-2 rounded-pill fw-semibold ${subTab === 'reminder' ? 'btn-primary shadow-sm text-white' : 'btn-outline-primary border-0 bg-white text-primary'}`}
+                  onClick={() => setSubTab('reminder')}
+                >
                   เตือนความจำ
                 </button>
-                <button className={`btn btn-sm ${subTab === 'service-contract' ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setSubTab('service-contract')}>
+                <button
+                  className={`btn btn-sm px-3 py-2 rounded-pill fw-semibold ${subTab === 'service-contract' ? 'btn-primary shadow-sm text-white' : 'btn-outline-primary border-0 bg-white text-primary'}`}
+                  onClick={() => setSubTab('service-contract')}
+                >
                   ใบแจ้งหนี้บริการ
                 </button>
               </div>
-              <p></p>
-              {subTab === 'holiday'
-                ? <LineFlex />
-                : subTab === 'daily'
-                  ? <FlexDailyReportPanel />
-                  : subTab === 'reminder'
-                    ? <LineFlexReminderManager />
-                    : <ServiceContractInvoicePanel />}
-            </div>)}
-
+              <div className="border-top pt-3">
+                {subTab === 'holiday'
+                  ? <LineFlex />
+                  : subTab === 'daily'
+                    ? <FlexDailyReportPanel />
+                    : subTab === 'reminder'
+                      ? <LineFlexReminderManager />
+                      : <ServiceContractInvoicePanel />}
+              </div>
+            </div>
+          )}
+        </div>
       </main>
 
       {showSettings && (
-        <div className="modal fade show" style={{ display: "block", background: "rgba(0,0,0,0.5)" }} role="dialog" aria-modal="true" aria-labelledby="settings-title">
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content shadow">
-              <div className="modal-header">
-                <h5 id="settings-title" className="modal-title"><i className="bi bi-gear me-2" />ตั้งค่าระบบ</h5>
+        <div
+          className="modal fade show"
+          style={{ display: "block", background: "rgba(15,23,42,0.45)" }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-title"
+        >
+          <div className="modal-dialog modal-dialog-centered modal-lg">
+            <div className="modal-content rounded-4 border-0 shadow-lg">
+              <div className="modal-header border-0 pb-0">
+                <div className="d-flex align-items-center gap-2">
+                  <div
+                    className="rounded-circle d-inline-flex align-items-center justify-content-center"
+                    style={{ width: 44, height: 44, background: "linear-gradient(135deg,#4f46e5,#22d3ee)", color: "#fff" }}
+                  >
+                    <i className="bi bi-gear" />
+                  </div>
+                  <div>
+                    <h5 id="settings-title" className="modal-title mb-0">ตั้งค่าระบบ</h5>
+                    <div className="text-muted small">ตรวจสอบและดูรายละเอียดการเชื่อมต่อ LINE OA</div>
+                  </div>
+                </div>
                 <button type="button" className="btn-close" onClick={() => setShowSettings(false)} />
               </div>
-              <div className="modal-body">
-                <div className="d-flex align-items-center justify-content-between border rounded p-3 mb-3">
-                  <div className="d-flex align-items-center gap-2">
-                    <i className="bi bi-plug"></i>
+              <div className="modal-body pt-4">
+                <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 border rounded-4 p-3 p-md-4 mb-4 bg-light bg-opacity-50">
+                  <div className="d-flex align-items-center gap-3">
+                    <div className="rounded-circle d-inline-flex align-items-center justify-content-center bg-white shadow-sm" style={{ width: 48, height: 48 }}>
+                      <i className="bi bi-plug fs-5 text-primary"></i>
+                    </div>
                     <div>
                       <div className="fw-semibold">สถานะการเชื่อมต่อ LINE OA</div>
                       <div className="text-muted small">
@@ -396,23 +494,25 @@ export default function LineGroupPage() {
                   </div>
                 </div>
 
-                <div className="mb-2">
-                  <label className="form-label">ชื่อ OA</label>
-                  <input className="form-control" value={botInfo?.displayName || ''} placeholder="—" readOnly />
+                <div className="row g-3">
+                  <div className="col-12 col-md-6">
+                    <label className="form-label text-muted small text-uppercase" style={{ letterSpacing: "0.08em" }}>ชื่อ OA</label>
+                    <input className="form-control" value={botInfo?.displayName || ''} placeholder="—" readOnly />
+                  </div>
+                  <div className="col-12 col-md-6">
+                    <label className="form-label text-muted small text-uppercase" style={{ letterSpacing: "0.08em" }}>Basic ID</label>
+                    <input className="form-control" value={botInfo?.basicId || ''} placeholder="—" readOnly />
+                  </div>
                 </div>
-                <div className="mb-2">
-                  <label className="form-label">Basic ID</label>
-                  <input className="form-control" value={botInfo?.basicId || ''} placeholder="—" readOnly />
-                </div>
-                <div className="form-text">
+                <div className="form-text mt-3">
                   * ค่า API_BASE จะอ่านจาก <code>REACT_APP_API_URL</code> ผ่านไฟล์ <code>src/api.js</code>
                 </div>
               </div>
-              <div className="modal-footer">
-                <button type="button" className="btn btn-outline-secondary" onClick={() => setShowSettings(false)}>
-                  ปิด
+              <div className="modal-footer border-0 pt-0">
+                <button type="button" className="btn btn-light" onClick={() => setShowSettings(false)}>
+                  ปิดหน้าต่าง
                 </button>
-                <button type="button" className="btn btn-primary" onClick={loadBotInfo} disabled={checkingOA}>
+                <button type="button" className="btn btn-primary shadow-sm" onClick={loadBotInfo} disabled={checkingOA}>
                   {checkingOA ? (
                     <>
                       <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
