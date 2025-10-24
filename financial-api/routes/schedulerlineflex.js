@@ -1425,6 +1425,8 @@ async function runServiceContractInvoiceSchedules({ hhmm, date, day }) {
     );
     if (!rows.length) return;
 
+    const lineEnabled = typeof lineNotifier.isEnabled === 'function' ? lineNotifier.isEnabled() : false;
+
     for (const sch of rows) {
       const params = sanitizeServiceContractParams(safeJSONParse(sch.params, {}) || {});
       const targetDay = normalizeDayOfMonth(params.dayOfMonth, 5);
@@ -1457,12 +1459,18 @@ async function runServiceContractInvoiceSchedules({ hhmm, date, day }) {
         continue;
       }
 
-      await pushInvoicesToTargets(batch.targets, batch.map, {
+      const options = {
         template: params.messageTemplate || params.message_template,
         periodLabel: params.periodLabel || params.period_label || batch.targetYearMonth,
         notificationDisabled: params.notificationDisabled === true,
         jobId: sch.id,
-      });
+      };
+
+      if (lineEnabled) {
+        await sendInvoicesToTargetsWithAttachments(batch.targets, batch.map, options);
+      } else {
+        await pushInvoicesToTargets(batch.targets, batch.map, options);
+      }
     }
   } catch (err) {
     console.error('[Scheduler] Service contract job error', err.message);
