@@ -35,19 +35,9 @@ const AIAssistantPage = () => {
   }, [navigate]);
 
   return (
-    <div className="ai-assistant-page-container ai-assistant-page-container--modern">
-      <section className="ai-assistant-page__welcome" aria-hidden="true">
-        <div className="ai-assistant-page__welcome-inner">
-          <p className="ai-assistant-page__eyebrow">Introducing</p>
-          <h1 className="ai-assistant-page__title">OA Workspace Copilot</h1>
-          <p className="ai-assistant-page__blurb">
-            A calmer, more focused canvas for exploring insights, reviewing history, and collaborating with
-            the assistant.
-          </p>
-        </div>
-      </section>
+    <div className="ai-assistant-page-container">
       <main
-        className="ai-assistant-page flex-grow-1 ai-assistant-page--modern"
+        className="ai-assistant-page flex-grow-1"
         aria-label="AI assistant conversation page"
       >
         <AIAssistantChat onClose={handleClose} variant="page" />
