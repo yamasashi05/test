@@ -695,8 +695,12 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
     }
   };
 
-  const wrapperClassName = isOverlay ? 'ai-assistant-overlay' : 'ai-assistant-page-wrapper';
-  const panelClassName = isOverlay ? 'ai-assistant-panel' : 'ai-assistant-panel ai-assistant-panel--page';
+  const wrapperClassName = `${
+    isOverlay ? 'ai-assistant-overlay' : 'ai-assistant-page-wrapper'
+  } ai-assistant-modern`;
+  const panelClassName = `${
+    isOverlay ? 'ai-assistant-panel' : 'ai-assistant-panel ai-assistant-panel--page'
+  } ai-assistant-panel--modern`;
   const wrapperProps = isOverlay
     ? { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'OA Assistant chat panel' }
     : { role: 'region', 'aria-label': 'OA Assistant chat panel' };
@@ -705,46 +709,49 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
     <div className={wrapperClassName} {...wrapperProps}>
       <div className={panelClassName}>
         <header className="ai-assistant-header">
-          <div>
+          <div className="ai-assistant-header__intro">
             <p className="ai-assistant-header__eyebrow">OA Assistant</p>
-            <h3 className="ai-assistant-header__title">Workspace AI</h3>
+            <h3 className="ai-assistant-header__title">Workspace Copilot</h3>
+            <p className="ai-assistant-header__subtitle">
+              A focused space for quick answers, trend summaries, and file insights.
+            </p>
           </div>
 
-          
-
-        <div className="ai-assistant-header__actions">
-          <button
-            type="button"
-            className="ai-assistant-sidebar__icon-button"
-            onClick={handleStartNewConversation}
-            title="Start a new chat"
-          >
-            <FaPlus aria-hidden="true" />
-
-          </button>
-          <div className="ai-assistant-history-toggle">
+          <div className="ai-assistant-header__actions">
             <button
               type="button"
-              className="ai-assistant-history-toggle__button"
+              className="ai-assistant-header__action ai-assistant-header__action--primary"
+              onClick={handleStartNewConversation}
+            >
+              <FaPlus aria-hidden="true" />
+              <span>New chat</span>
+            </button>
+            <button
+              type="button"
+              className={
+                isHistoryOpen
+                  ? 'ai-assistant-header__action ai-assistant-header__action--active'
+                  : 'ai-assistant-header__action'
+              }
               onClick={() => setIsHistoryOpen(true)}
               aria-expanded={isHistoryOpen ? 'true' : 'false'}
               aria-controls="assistant-history-drawer"
             >
               <FaHistory aria-hidden="true" />
+              <span>History</span>
             </button>
-          </div>
-          
-          {isOverlay && (
-            <button
-              type="button"
-              className="ai-assistant-header__open"
-              onClick={handleOpenAssistantPage}
-              aria-label="Open conversation in full page"
-            >
-              <FaExpand aria-hidden="true" />
 
-            </button>
-          )}
+            {isOverlay && (
+              <button
+                type="button"
+                className="ai-assistant-header__action ai-assistant-header__action--ghost"
+                onClick={handleOpenAssistantPage}
+              >
+                <FaExpand aria-hidden="true" />
+                <span>Expand</span>
+              </button>
+            )}
+
             {onClose && (
               <button type="button" className="ai-assistant-header__close" onClick={onClose} aria-label="Close assistant">
                 <FaTimes />
