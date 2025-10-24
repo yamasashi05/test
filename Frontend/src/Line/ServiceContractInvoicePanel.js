@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
 import api from "../api";
+import "./ServiceContractInvoicePanel.css";
 
 const MySwal = withReactContent(Swal);
 const DEFAULT_TEMPLATE = "ใบแจ้งหนี้ {invoiceRef} สำหรับ {customerName} ยอดสุทธิ {amountTHB} กำหนดชำระ {dueDate}";
@@ -441,99 +442,428 @@ export default function ServiceContractInvoicePanel() {
   );
 
   return (
-    <div className="mt-3">
-      <h5 className="mb-3">📄 Service Contract Invoice Scheduler</h5>
-
-      <div className="alert alert-info">
-        ระบบนี้จะดึงใบแจ้งหนี้จากฐานข้อมูล (ตาราง quotations) ตามเดือนที่กำหนด แล้วส่งข้อความผ่าน LINE OA ไปยังลูกค้าที่เลือกไว้
-        โดยใช้รูปแบบข้อความจาก Template ที่ตั้งค่าได้
-      </div>
-
-      <section className="mb-4">
-        <h6 className="fw-semibold">1. เลือกบริษัทและปลายทาง LINE</h6>
-        <div className="row g-3"> 
-          <div className="col-md-4">
-            <label className="form-label">ค้นหาบริษัท</label>
-            <input
-              type="text"
-              className="form-control"
-              placeholder="พิมพ์เพื่อค้นหา"
-              value={customerQuery}
-              onChange={(e) => setCustomerQuery(e.target.value)}
-            />
+    <div className="service-invoice-panel py-4">
+      <div className="container-xl panel-container">
+        <div className="panel-hero mb-4">
+          <div className="hero-copy">
+            <span className="hero-pill">LINE Automation</span>
+            <h1 className="hero-title">Service Contract Invoice Scheduler</h1>
+            <p className="hero-subtitle">
+              จัดการการส่งใบแจ้งหนี้อัตโนมัติให้ดูเป็นมืออาชีพ ควบคุมทุกขั้นตอนได้ในที่เดียว พร้อมพรีวิวข้อความก่อนส่งจริง
+            </p>
+            <div className="hero-stats">
+              <div className="hero-stat">
+                <span className="stat-label">บริษัทที่เลือก</span>
+                <span className="stat-value">{targets.length}</span>
+              </div>
+              <div className="hero-stat">
+                <span className="stat-label">ปลายทางทั้งหมด</span>
+                <span className="stat-value">{destinations.length}</span>
+              </div>
+              {scheduleSummary?.nextRun && (
+                <div className="hero-stat">
+                  <span className="stat-label">รอบถัดไป</span>
+                  <span className="stat-value">{formatDateTimeThai(scheduleSummary.nextRun)}</span>
+                </div>
+              )}
+            </div>
           </div>
-          <div className="col-md-4">
-            <label className="form-label">เลือกบริษัท</label>
-            <select
-              className="form-select"
-              value={selectedCustomerId}
-              onChange={(e) => setSelectedCustomerId(e.target.value)}
-              disabled={customerLoading}
-            >
-              <option value="">— เลือกบริษัท —</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                  {c.taxId ? ` (${c.taxId})` : ""}
-                </option>
-              ))}
-            </select>
-            {customerLoading && <div className="form-text text-muted">กำลังโหลดรายชื่อ...</div>}
+          <div className="hero-illustration d-none d-md-flex" aria-hidden="true">
+            <div className="bubble bubble-lg" />
+            <div className="bubble bubble-md" />
+            <div className="bubble bubble-sm" />
           </div>
-          <div className="col-md-3">
-            <label className="form-label">ปลายทาง LINE</label>
-            <select
-              className="form-select"
-              value={selectedPeerId}
-              onChange={(e) => setSelectedPeerId(e.target.value)}
-              disabled={destLoading}
-            >
-              <option value="">— เลือกปลายทาง —</option>
-              {destinations.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.label || d.id} ({d.type})
-                </option>
-              ))}
-            </select>
-            {destLoading && <div className="form-text text-muted">กำลังโหลดปลายทาง...</div>}
-          </div>
-          <div className="col-md-1 d-flex align-items-center"> {/* Change from "col-md-1 d-grid" */}
-          <button className="btn btn-primary" type="button" onClick={handleAddTarget}>
-            เพิ่ม
-          </button>
-        </div>
         </div>
 
-        <div className="mt-3">
-          <div className="fw-semibold mb-2">รายชื่อที่เลือก ({targets.length})</div>
-          {targets.length ? (
-            <div className="table-responsive">
-              <table className="table table-sm table-bordered align-middle">
-                <thead className="table-light">
+        <div className="panel-info mb-4">
+          <i className="bi bi-magic me-2" aria-hidden="true" />
+          <span>
+            ระบบจะดึงใบแจ้งหนี้จากฐานข้อมูล (ตาราง quotations) ตามเดือนที่กำหนด แล้วส่งข้อความผ่าน LINE OA ไปยังลูกค้าที่เลือกไว้
+            โดยใช้รูปแบบข้อความจาก Template ที่ตั้งค่าได้
+          </span>
+        </div>
+
+        <section className="panel-card mb-4">
+          <div className="section-heading">
+            <div>
+              <span className="section-chip">ขั้นตอนที่ 1</span>
+              <h5 className="section-title">เลือกบริษัทและปลายทาง LINE</h5>
+              <p className="section-subtitle">ค้นหาและเลือกบริษัทที่ต้องการส่ง พร้อมกำหนด LINE ปลายทางของแต่ละบริษัท</p>
+            </div>
+          </div>
+
+          <div className="row g-3 align-items-end">
+            <div className="col-lg-4 col-md-6">
+              <label className="form-label">ค้นหาบริษัท</label>
+              <input
+                type="text"
+                className="form-control form-control-modern"
+                placeholder="พิมพ์เพื่อค้นหา"
+                value={customerQuery}
+                onChange={(e) => setCustomerQuery(e.target.value)}
+              />
+            </div>
+            <div className="col-lg-4 col-md-6">
+              <label className="form-label">เลือกบริษัท</label>
+              <select
+                className="form-select form-control-modern"
+                value={selectedCustomerId}
+                onChange={(e) => setSelectedCustomerId(e.target.value)}
+                disabled={customerLoading}
+              >
+                <option value="">— เลือกบริษัท —</option>
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                    {c.taxId ? ` (${c.taxId})` : ""}
+                  </option>
+                ))}
+              </select>
+              {customerLoading && <div className="form-text text-muted">กำลังโหลดรายชื่อ...</div>}
+            </div>
+            <div className="col-lg-3 col-md-6">
+              <label className="form-label">ปลายทาง LINE</label>
+              <select
+                className="form-select form-control-modern"
+                value={selectedPeerId}
+                onChange={(e) => setSelectedPeerId(e.target.value)}
+                disabled={destLoading}
+              >
+                <option value="">— เลือกปลายทาง —</option>
+                {destinations.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.label || d.id} ({d.type})
+                  </option>
+                ))}
+              </select>
+              {destLoading && <div className="form-text text-muted">กำลังโหลดปลายทาง...</div>}
+            </div>
+            <div className="col-lg-1 col-md-6 d-grid">
+              <button className="btn btn-primary btn-add-target" type="button" onClick={handleAddTarget}>
+                เพิ่ม
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+              <div className="fw-semibold text-muted text-uppercase small tracking-wide">รายชื่อที่เลือก</div>
+              <span className="badge badge-soft-primary rounded-pill">{targets.length} บริษัท</span>
+            </div>
+            {targets.length ? (
+              <div className="table-responsive panel-table">
+                <table className="table table-modern align-middle">
+                  <thead>
+                    <tr>
+                      <th>บริษัท</th>
+                      <th>ปลายทาง LINE</th>
+                      <th className="text-center" style={{ width: 100 }}>ลบ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {targets.map((t) => (
+                      <tr key={t.customerId}>
+                        <td>
+                          <div className="fw-semibold">{t.customerName}</div>
+                          <div className="text-muted small">ID: {t.customerId}</div>
+                        </td>
+                        <td>
+                          <div>{t.destinationLabel}</div>
+                          <div className="text-muted small">{t.peerId} ({t.destinationType})</div>
+                        </td>
+                        <td className="text-center">
+                          <button
+                            className="btn btn-outline-danger btn-sm"
+                            onClick={() => handleRemoveTarget(t.customerId)}
+                          >
+                            <i className="bi bi-trash" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="empty-state">
+                <i className="bi bi-people" aria-hidden="true" />
+                <div>ยังไม่มีบริษัทที่เลือก</div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="panel-card mb-4">
+          <div className="section-heading">
+            <div>
+              <span className="section-chip">ขั้นตอนที่ 2</span>
+              <h5 className="section-title">ตั้งค่าการส่ง</h5>
+              <p className="section-subtitle">กำหนดวันที่ เวลา สถานะใบแจ้งหนี้ และข้อความที่จะส่งถึงลูกค้า</p>
+            </div>
+          </div>
+
+          <div className="row g-3">
+            <div className="col-lg-3 col-md-4">
+              <label className="form-label">ส่งเวลา</label>
+              <input
+                type="time"
+                className="form-control form-control-modern"
+                value={schedTime}
+                onChange={(e) => setSchedTime(e.target.value)}
+              />
+            </div>
+            <div className="col-lg-4 col-md-5">
+              <label className="form-label">เลือกวันที่ส่ง</label>
+              <input
+                type="date"
+                className="form-control form-control-modern"
+                value={scheduleDate}
+                onChange={(e) => setScheduleDate(e.target.value)}
+              />
+              <div className="form-text">ระบบจะส่งอัตโนมัติทุกเดือนในวันที่เลือก</div>
+            </div>
+            <div className="col-lg-3 col-md-4">
+              <label className="form-label">สถานะใบแจ้งหนี้</label>
+              <input
+                type="text"
+                className="form-control form-control-modern"
+                value={invoiceStatus}
+                onChange={(e) => setInvoiceStatus(e.target.value)}
+              />
+              <div className="form-text">เช่น issued, draft</div>
+            </div>
+          </div>
+
+          <div className="row g-3 mt-1">
+            <div className="col-lg-6">
+              <label className="form-label">Template ข้อความ</label>
+              <textarea
+                className="form-control form-control-modern"
+                rows={3}
+                value={messageTemplate}
+                onChange={(e) => setMessageTemplate(e.target.value)}
+              />
+              <div className="form-text">
+                ตัวแปรที่ใช้ได้: {'{invoiceRef}'}, {'{invoiceDate}'}, {'{dueDate}'}, {'{customerName}'}, {'{companyName}'}, {'{amount}'}, {'{amountTHB}'}, {'{period}'}
+              </div>
+            </div>
+            <div className="col-lg-3 col-md-6">
+              <label className="form-label">ป้ายกำกับช่วง (Period Label)</label>
+              <input
+                type="text"
+                className="form-control form-control-modern"
+                value={periodLabel}
+                onChange={(e) => setPeriodLabel(e.target.value)}
+                placeholder="เช่น 2026-05"
+              />
+              <div className="form-text">ถ้าเว้นว่าง ระบบจะใช้เดือนที่คำนวณได้อัตโนมัติ</div>
+            </div>
+            <div className="col-lg-3 col-md-6">
+              <div className="form-check mt-4 pt-2">
+                <input
+                  className="form-check-input"
+                  type="checkbox"
+                  id="notifyOff"
+                  checked={notificationDisabled}
+                  onChange={(e) => setNotificationDisabled(e.target.checked)}
+                />
+                <label className="form-check-label" htmlFor="notifyOff">ปิดการแจ้งเตือน (notificationDisabled)</label>
+              </div>
+              <div className="form-check mt-2">
+                <input
+                  className="form-check-input"
+                  type="checkbox"
+                  id="scheduleActive"
+                  checked={isActive}
+                  onChange={(e) => setIsActive(e.target.checked)}
+                />
+                <label className="form-check-label" htmlFor="scheduleActive">เปิดใช้งานตารางเวลา</label>
+              </div>
+            </div>
+          </div>
+
+          {scheduleSummary && (
+            <div className="highlight-card mt-4">
+              <div className="fw-semibold">รอบการส่งถัดไป: {formatDateTimeThai(scheduleSummary.nextRun)}</div>
+              {scheduleSummary.invoiceMonth && <div>จะดึงใบแจ้งหนี้ของเดือน: {scheduleSummary.invoiceMonth}</div>}
+            </div>
+          )}
+
+          <div className="d-flex flex-wrap gap-2 mt-4">
+            <button className="btn btn-success" type="button" onClick={handleSaveSchedule} disabled={scheduleSaving}>
+              {scheduleSaving ? "กำลังบันทึก..." : editingId ? "บันทึกการแก้ไข" : "สร้างตารางเวลา"}
+            </button>
+            {editingId && (
+              <button className="btn btn-outline-secondary" type="button" onClick={resetForm}>
+                ยกเลิกการแก้ไข
+              </button>
+            )}
+          </div>
+        </section>
+
+        <section className="panel-card mb-4">
+          <div className="section-heading">
+            <div>
+              <span className="section-chip">ขั้นตอนที่ 3</span>
+              <h5 className="section-title">ทดลองรัน / ส่งทันที</h5>
+              <p className="section-subtitle">ทดลองพรีวิวข้อความก่อนส่งจริง หรือส่งทันทีสำหรับรอบปัจจุบัน</p>
+            </div>
+          </div>
+
+          <div className="row g-3 align-items-end">
+            <div className="col-lg-3 col-md-4">
+              <label className="form-label">วันที่ฐาน (สำหรับคำนวณเดือน)</label>
+              <input
+                type="date"
+                className="form-control form-control-modern"
+                value={manualDate}
+                onChange={(e) => setManualDate(e.target.value)}
+              />
+              {manualTargetMonth && <div className="form-text">จะใช้ใบแจ้งหนี้เดือน {manualTargetMonth}</div>}
+            </div>
+            <div className="col-lg-9 col-md-8 d-flex flex-wrap gap-2">
+              <button className="btn btn-outline-primary" type="button" onClick={handlePreview} disabled={previewLoading}>
+                {previewLoading ? "กำลังพรีวิว..." : "พรีวิวข้อความ"}
+              </button>
+              <button className="btn btn-primary" type="button" onClick={handleRunOnce} disabled={runLoading}>
+                {runLoading ? "กำลังส่ง..." : "ส่งทันที"}
+              </button>
+            </div>
+          </div>
+
+          {previewResult && (
+            <div className="mt-4">
+              <div className="highlight-card neutral">
+                <div className="fw-semibold">พรีวิวเดือน {previewResult.month}</div>
+                <div>สถานะใบแจ้งหนี้: {previewResult.invoiceStatus}</div>
+                <div>จำนวนใบแจ้งหนี้ทั้งหมด: {previewResult.summary?.totalInvoices || 0}</div>
+                <div>
+                  บริษัทที่มีใบแจ้งหนี้: {(previewResult.summary?.customersWithInvoices ?? previewResult.summary?.companiesWithInvoices ?? 0)} / {targets.length}
+                </div>
+                <div>มูลค่ารวม: {toCurrency(previewResult.summary?.totalAmount || 0)}</div>
+              </div>
+              {previewResult.targets.map((entry, idx) => {
+                const meta = findTargetMeta(entry.target) || entry.target;
+                const hasInvoices = Array.isArray(entry.invoices) && entry.invoices.length > 0;
+                return (
+                  <div
+                    className="panel-subcard mb-3"
+                    key={`${entry.target.customerId ?? entry.target.companyId}-${entry.target.peerId}-${idx}`}
+                  >
+                    <div className="panel-subcard__header">
+                      <div>
+                        <div className="fw-semibold">
+                          {meta.customerName ?? meta.companyName ?? `Customer ${entry.target.customerId ?? entry.target.companyId}`}
+                        </div>
+                        <div className="small text-muted">ส่งไปที่ {meta.destinationLabel || entry.target.peerId}</div>
+                      </div>
+                      <span className={`badge ${hasInvoices ? "bg-success" : "bg-secondary"}`}>
+                        {hasInvoices ? `${entry.invoices.length} รายการ` : "ไม่มีใบแจ้งหนี้"}
+                      </span>
+                    </div>
+                    <div className="panel-subcard__body">
+                      {hasInvoices ? (
+                        <div className="table-responsive panel-table">
+                          <table className="table table-modern table-sm">
+                            <thead>
+                              <tr>
+                                <th>เลขที่</th>
+                                <th>วันที่</th>
+                                <th>กำหนดชำระ</th>
+                                <th>ยอดสุทธิ</th>
+                                <th>ข้อความที่จะส่ง</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {entry.invoices.map((inv, i) => (
+                                <tr key={inv.id || i}>
+                                  <td>{inv.invoice_ref || inv.id}</td>
+                                  <td>{inv.invoice_date ? String(inv.invoice_date).slice(0, 10) : "-"}</td>
+                                  <td>{inv.due_date ? String(inv.due_date).slice(0, 10) : "-"}</td>
+                                  <td>{toCurrency(inv.total)}</td>
+                                  <td>
+                                    <code className="small">{entry.messages?.[i] || ""}</code>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <div className="empty-state">
+                          <i className="bi bi-inboxes" aria-hidden="true" />
+                          <div>ไม่มีใบแจ้งหนี้สำหรับบริษัทนี้ในเดือนที่เลือก</div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section className="panel-card mb-4">
+          <div className="section-heading">
+            <div>
+              <span className="section-chip">ภาพรวม</span>
+              <h5 className="section-title">ตารางเวลาที่มีอยู่</h5>
+              <p className="section-subtitle">ติดตามสถานะของตารางเวลาที่ตั้งไว้ และจัดการได้อย่างรวดเร็ว</p>
+            </div>
+          </div>
+
+          {scheduleLoading ? (
+            <div className="empty-state">
+              <div className="spinner-border text-primary" role="status">
+                <span className="visually-hidden">กำลังโหลด...</span>
+              </div>
+              <div>กำลังโหลด...</div>
+            </div>
+          ) : schedules.length ? (
+            <div className="table-responsive panel-table">
+              <table className="table table-modern table-sm align-middle">
+                <thead>
                   <tr>
-                    <th>บริษัท</th>
-                    <th>ปลายทาง LINE</th>
-                    <th className="text-center" style={{ width: 100 }}>ลบ</th>
+                    <th>ID</th>
+                    <th>เวลา</th>
+                    <th>วันที่ส่ง</th>
+                    <th>สถานะใบแจ้งหนี้</th>
+                    <th>Targets</th>
+                    <th>เปิดใช้งาน</th>
+                    <th>อัปเดตล่าสุด</th>
+                    <th style={{ width: 180 }}>การจัดการ</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {targets.map((t) => (
-                    <tr key={t.customerId}>
+                  {schedules.map((sch) => (
+                    <tr key={sch.id}>
+                      <td>#{sch.id}</td>
+                      <td>{sch.time}</td>
                       <td>
-                        <div className="fw-semibold">{t.customerName}</div>
-                        <div className="text-muted small">ID: {t.customerId}</div>
+                        {sch.params?.scheduleDate
+                          ? `${sch.params.scheduleDate} (ทุกเดือน)`
+                          : sch.dayOfMonth ?? sch.params?.dayOfMonth ?? "-"}
                       </td>
+                      <td>{sch.params?.invoiceStatus || "issued"}</td>
+                      <td>{Array.isArray(sch.targets) ? sch.targets.length : 0}</td>
                       <td>
-                        <div>{t.destinationLabel}</div>
-                        <div className="text-muted small">{t.peerId} ({t.destinationType})</div>
+                        <span className={`badge ${sch.active ? "bg-success" : "bg-secondary"}`}>
+                          {sch.active ? "เปิด" : "ปิด"}
+                        </span>
                       </td>
-                      <td className="text-center">
-                        <button
-                          className="btn btn-outline-danger btn-sm"
-                          onClick={() => handleRemoveTarget(t.customerId)}
-                        >
-                          <i className="bi bi-trash" />
-                        </button>
+                      <td>{sch.updated_at ? new Date(sch.updated_at).toLocaleString() : "-"}</td>
+                      <td>
+                        <div className="d-flex flex-wrap gap-2">
+                          <button className="btn btn-sm btn-outline-primary" onClick={() => loadScheduleToForm(sch)}>
+                            แก้ไข
+                          </button>
+                          <button className="btn btn-sm btn-outline-secondary" onClick={() => toggleScheduleActive(sch)}>
+                            {sch.active ? "ปิด" : "เปิด"}
+                          </button>
+                          <button className="btn btn-sm btn-outline-danger" onClick={() => handleDeleteSchedule(sch)}>
+                            ลบ
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -541,255 +871,13 @@ export default function ServiceContractInvoicePanel() {
               </table>
             </div>
           ) : (
-            <div className="text-muted">— ยังไม่มีบริษัทที่เลือก —</div>
+            <div className="empty-state">
+              <i className="bi bi-calendar2-check" aria-hidden="true" />
+              <div>ยังไม่มีตารางเวลาที่สร้างไว้</div>
+            </div>
           )}
-        </div>
-      </section>
-
-      <section className="mb-4">
-        <h6 className="fw-semibold">2. ตั้งค่าการส่ง</h6>
-        <div className="row g-3">
-          <div className="col-md-3">
-            <label className="form-label">ส่งเวลา</label>
-            <input type="time" className="form-control" value={schedTime} onChange={(e) => setSchedTime(e.target.value)} />
-          </div>
-          <div className="col-md-4">
-            <label className="form-label">เลือกวันที่ส่ง</label>
-            <input
-              type="date"
-              className="form-control"
-              value={scheduleDate}
-              onChange={(e) => setScheduleDate(e.target.value)}
-            />
-            <div className="form-text">ระบบจะส่งอัตโนมัติทุกเดือนในวันที่เลือก</div>
-          </div>
-          <div className="col-md-3">
-            <label className="form-label">สถานะใบแจ้งหนี้</label>
-            <input
-              type="text"
-              className="form-control"
-              value={invoiceStatus}
-              onChange={(e) => setInvoiceStatus(e.target.value)}
-            />
-            <div className="form-text">เช่น issued, draft</div>
-          </div>
-        </div>
-
-        <div className="row g-3 mt-1">
-          <div className="col-md-6">
-            <label className="form-label">Template ข้อความ</label>
-            <textarea
-              className="form-control"
-              rows={3}
-              value={messageTemplate}
-              onChange={(e) => setMessageTemplate(e.target.value)}
-            />
-            <div className="form-text">
-              ตัวแปรที่ใช้ได้: {'{invoiceRef}'}, {'{invoiceDate}'}, {'{dueDate}'}, {'{customerName}'}, {'{companyName}'}, {'{amount}'}, {'{amountTHB}'}, {'{period}'}
-            </div>
-          </div>
-          <div className="col-md-3">
-            <label className="form-label">ป้ายกำกับช่วง (Period Label)</label>
-            <input
-              type="text"
-              className="form-control"
-              value={periodLabel}
-              onChange={(e) => setPeriodLabel(e.target.value)}
-              placeholder="เช่น 2024-05"
-            />
-            <div className="form-text">ถ้าเว้นว่าง ระบบจะใช้เดือนที่คำนวณได้อัตโนมัติ</div>
-          </div>
-          <div className="col-md-3">
-            <div className="form-check mt-4 pt-2">
-              <input
-                className="form-check-input"
-                type="checkbox"
-                id="notifyOff"
-                checked={notificationDisabled}
-                onChange={(e) => setNotificationDisabled(e.target.checked)}
-              />
-              <label className="form-check-label" htmlFor="notifyOff">ปิดการแจ้งเตือน (notificationDisabled)</label>
-            </div>
-            <div className="form-check mt-2">
-              <input
-                className="form-check-input"
-                type="checkbox"
-                id="scheduleActive"
-                checked={isActive}
-                onChange={(e) => setIsActive(e.target.checked)}
-              />
-              <label className="form-check-label" htmlFor="scheduleActive">เปิดใช้งานตารางเวลา</label>
-            </div>
-          </div>
-        </div>
-
-        {scheduleSummary && (
-          <div className="alert alert-secondary mt-3">
-            <div className="fw-semibold">รอบการส่งถัดไป: {formatDateTimeThai(scheduleSummary.nextRun)}</div>
-            {scheduleSummary.invoiceMonth && <div>จะดึงใบแจ้งหนี้ของเดือน: {scheduleSummary.invoiceMonth}</div>}
-          </div>
-        )}
-
-        <div className="d-flex gap-2 mt-3">
-          <button className="btn btn-success" type="button" onClick={handleSaveSchedule} disabled={scheduleSaving}>
-            {scheduleSaving ? "กำลังบันทึก..." : editingId ? "บันทึกการแก้ไข" : "สร้างตารางเวลา"}
-          </button>
-          {editingId && (
-            <button className="btn btn-outline-secondary" type="button" onClick={resetForm}>
-              ยกเลิกการแก้ไข
-            </button>
-          )}
-        </div>
-      </section>
-
-      <section className="mb-4">
-        <h6 className="fw-semibold">3. ทดลองรัน / ส่งทันที</h6>
-        <div className="row g-3 align-items-end">
-          <div className="col-md-3">
-            <label className="form-label">วันที่ฐาน (สำหรับคำนวณเดือน)</label>
-            <input
-              type="date"
-              className="form-control"
-              value={manualDate}
-              onChange={(e) => setManualDate(e.target.value)}
-            />
-            {manualTargetMonth && (
-              <div className="form-text">
-                จะใช้ใบแจ้งหนี้เดือน {manualTargetMonth}
-              </div>
-            )}
-          </div>
-          <div className="col-md-9 d-flex gap-2">
-            <button className="btn btn-outline-primary" type="button" onClick={handlePreview} disabled={previewLoading}>
-              {previewLoading ? "กำลังพรีวิว..." : "พรีวิวข้อความ"}
-            </button>
-            <button className="btn btn-primary" type="button" onClick={handleRunOnce} disabled={runLoading}>
-              {runLoading ? "กำลังส่ง..." : "ส่งทันที"}
-            </button>
-          </div>
-        </div>
-
-        {previewResult && (
-          <div className="mt-3">
-            <div className="alert alert-secondary">
-              <div className="fw-semibold">พรีวิวเดือน {previewResult.month}</div>
-              <div>สถานะใบแจ้งหนี้: {previewResult.invoiceStatus}</div>
-              <div>จำนวนใบแจ้งหนี้ทั้งหมด: {previewResult.summary?.totalInvoices || 0}</div>
-              <div>
-                บริษัทที่มีใบแจ้งหนี้: {(previewResult.summary?.customersWithInvoices ?? previewResult.summary?.companiesWithInvoices ?? 0)} / {targets.length}
-              </div>
-              <div>มูลค่ารวม: {toCurrency(previewResult.summary?.totalAmount || 0)}</div>
-            </div>
-            {previewResult.targets.map((entry, idx) => {
-              const meta = findTargetMeta(entry.target) || entry.target;
-              const hasInvoices = Array.isArray(entry.invoices) && entry.invoices.length > 0;
-              return (
-                <div className="card mb-3" key={`${entry.target.customerId ?? entry.target.companyId}-${entry.target.peerId}-${idx}`}>
-                  <div className="card-header d-flex justify-content-between align-items-center">
-                    <div>
-                      <div className="fw-semibold">{meta.customerName ?? meta.companyName ?? `Customer ${entry.target.customerId ?? entry.target.companyId}`}</div>
-                      <div className="small text-muted">ส่งไปที่ {meta.destinationLabel || entry.target.peerId}</div>
-                    </div>
-                    <span className={`badge ${hasInvoices ? "bg-success" : "bg-secondary"}`}>
-                      {hasInvoices ? `${entry.invoices.length} รายการ` : "ไม่มีใบแจ้งหนี้"}
-                    </span>
-                  </div>
-                  <div className="card-body">
-                    {hasInvoices ? (
-                      <div className="table-responsive">
-                        <table className="table table-sm">
-                          <thead>
-                            <tr>
-                              <th>เลขที่</th>
-                              <th>วันที่</th>
-                              <th>กำหนดชำระ</th>
-                              <th>ยอดสุทธิ</th>
-                              <th>ข้อความที่จะส่ง</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {entry.invoices.map((inv, i) => (
-                              <tr key={inv.id || i}>
-                                <td>{inv.invoice_ref || inv.id}</td>
-                                <td>{inv.invoice_date ? String(inv.invoice_date).slice(0, 10) : "-"}</td>
-                                <td>{inv.due_date ? String(inv.due_date).slice(0, 10) : "-"}</td>
-                                <td>{toCurrency(inv.total)}</td>
-                                <td><code className="small">{entry.messages?.[i] || ""}</code></td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : (
-                      <div className="text-muted">ไม่มีใบแจ้งหนี้สำหรับบริษัทนี้ในเดือนที่เลือก</div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      <section className="mb-4">
-        <h6 className="fw-semibold">4. ตารางเวลาที่มีอยู่</h6>
-        {scheduleLoading ? (
-          <div className="text-muted">กำลังโหลด...</div>
-        ) : schedules.length ? (
-          <div className="table-responsive">
-            <table className="table table-bordered table-sm align-middle">
-              <thead className="table-light">
-                <tr>
-                  <th>ID</th>
-                  <th>เวลา</th>
-                  <th>วันที่ส่ง</th>
-                  <th>สถานะใบแจ้งหนี้</th>
-                  <th>Targets</th>
-                  <th>เปิดใช้งาน</th>
-                  <th>อัปเดตล่าสุด</th>
-                  <th style={{ width: 160 }}>การจัดการ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {schedules.map((sch) => (
-                  <tr key={sch.id}>
-                    <td>#{sch.id}</td>
-                    <td>{sch.time}</td>
-                    <td>
-                      {sch.params?.scheduleDate
-                        ? `${sch.params.scheduleDate} (ทุกเดือน)`
-                        : sch.dayOfMonth ?? sch.params?.dayOfMonth ?? "-"}
-                    </td>
-                    <td>{sch.params?.invoiceStatus || "issued"}</td>
-                    <td>{Array.isArray(sch.targets) ? sch.targets.length : 0}</td>
-                    <td>
-                      <span className={`badge ${sch.active ? "bg-success" : "bg-secondary"}`}>
-                        {sch.active ? "เปิด" : "ปิด"}
-                      </span>
-                    </td>
-                    <td>{sch.updated_at ? new Date(sch.updated_at).toLocaleString() : "-"}</td>
-                    <td>
-                      <div className="d-flex gap-2">
-                        <button className="btn btn-sm btn-outline-primary" onClick={() => loadScheduleToForm(sch)}>
-                          แก้ไข
-                        </button>
-                        <button className="btn btn-sm btn-outline-secondary" onClick={() => toggleScheduleActive(sch)}>
-                          {sch.active ? "ปิด" : "เปิด"}
-                        </button>
-                        <button className="btn btn-sm btn-outline-danger" onClick={() => handleDeleteSchedule(sch)}>
-                          ลบ
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="text-muted">— ยังไม่มีตารางเวลา —</div>
-        )}
-      </section>
+        </section>
+      </div>
     </div>
   );
 }

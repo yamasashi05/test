@@ -48,7 +48,7 @@ router.post('/register', async (req, res) => {
     const confirmUrl = `https://${process.env.CLIENT_URL}/verify-email?token=${token}`;
 
     await transporter.sendMail({
-      from: `"Oaoffice Devs" <${process.env.EMAIL_USER}>`,
+      from: `"Oaoffice" <${process.env.EMAIL_USER}>`,
       to: email,
       subject: 'ยืนยันอีเมลการสมัครสมาชิก',
       html: `
@@ -56,6 +56,13 @@ router.post('/register', async (req, res) => {
         <p>กรุณาคลิกลิงก์เพื่อยืนยันอีเมลของคุณ:</p>
         <a href="${confirmUrl}">${confirmUrl}</a>
         <p>หากคุณไม่ได้สมัครสมาชิก โปรดละเว้นอีเมลนี้</p>
+        <p>ขอแสดงความนับถือ<br>ทีม Oaoffice</p>
+        <hr />
+        <p>Welcome <strong>${username}</strong>!</p>
+        <p>Please click the link below to verify your email address:</p>
+        <a href="${confirmUrl}">${confirmUrl}</a>
+        <p>If you did not create an account, please ignore this email.</p>
+        <p>Sincerely,<br />Oaoffice Team</p>
       `
     });
 
