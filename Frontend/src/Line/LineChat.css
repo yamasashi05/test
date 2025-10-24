@@ -37,7 +37,9 @@
     gap: 10px;
     background: rgba(255, 255, 255, 0.12);
     border-radius: 999px;
-    padding: 8px 14px;
+    /* Make the search box smaller and ensure vertical centering */
+    height: 36px;
+    padding: 0 12px;
     color: rgba(255, 255, 255, 0.75);
 }
 
@@ -52,6 +54,10 @@
     color: #fff;
     font-size: 0.9rem;
     width: 100%;
+    /* Ensure text sits nicely centered vertically */
+    padding: 6px 0;
+    line-height: 1.2;
+    display: block;
 }
 
 .line-chat-search input::placeholder {
