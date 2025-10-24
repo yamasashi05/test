@@ -1376,6 +1376,7 @@ async function sendInvoicesToTargetsWithAttachments(targets, invoicesByCustomer,
             customMessage,
             manualPeerIds,
             notificationDisabled: !!notificationDisabled,
+            manualPeerOverride: true,
           });
 
           if (!outcome) {

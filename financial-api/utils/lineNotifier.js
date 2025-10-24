@@ -207,7 +207,8 @@ async function sendInvoiceNotification({
   attachments = [],
   customMessage = null,
   manualPeerIds = [],
-  notificationDisabled = false
+  notificationDisabled = false,
+  manualPeerOverride = false
 }) {
   if (!isEnabled()) {
     return { attempted: false, ok: false, reason: 'disabled', lineToken: Boolean(LINE_TOKEN) };
@@ -215,13 +216,22 @@ async function sendInvoiceNotification({
 
   const { peers, logs } = await lookupPeers(connection, { customer, company });
   const manualPeers = normalizeManualPeers(manualPeerIds);
-  const seen = new Set(peers.map(p => String(p.peerId)));
-  const combinedPeers = [...peers];
-  for (const manual of manualPeers) {
-    if (!seen.has(manual.peerId)) {
-      combinedPeers.push(manual);
-      seen.add(manual.peerId);
-    }
+  const combinedPeers = [];
+  const seen = new Set();
+
+  const appendPeer = (peer) => {
+    if (!peer || peer.peerId == null) return;
+    const id = String(peer.peerId);
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    combinedPeers.push(peer);
+  };
+
+  if (manualPeerOverride && manualPeers.length) {
+    manualPeers.forEach(appendPeer);
+  } else {
+    peers.forEach(appendPeer);
+    manualPeers.forEach(appendPeer);
   }
 
   if (!combinedPeers.length) {
