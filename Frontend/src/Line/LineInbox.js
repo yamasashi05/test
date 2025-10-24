@@ -683,6 +683,7 @@ export default function InboxPanel({
                 className="input-group input-group-sm shadow-sm rounded-pill"
                 style={{
                   width: 280,
+                  height: 40,
                   overflow: "hidden",
                   background: "rgba(255,255,255,0.18)",
                   backdropFilter: "blur(8px)",
@@ -690,14 +691,21 @@ export default function InboxPanel({
               >
                 <span
                   className="input-group-text border-0 bg-transparent px-3"
-                  style={{ color: "rgba(255,255,255,0.8)" }}
+                  style={{ color: "rgba(255,255,255,0.8)", height: 40, display: "flex", alignItems: "center" }}
                 >
                   <i className="bi bi-search" />
                 </span>
                 <input
                   type="text"
                   className="form-control border-0 bg-transparent text-white"
-                  style={{ boxShadow: "none", outline: "none", caretColor: "#fff" }}
+                  style={{
+                    height: 40,
+                    paddingTop: 0,
+                    paddingBottom: 0,
+                    boxShadow: "none",
+                    outline: "none",
+                    caretColor: "#fff",
+                  }}
                   placeholder="ค้นหา… (กด Enter)"
                   value={searchQ}
                   onChange={onSearchInput}
@@ -706,7 +714,7 @@ export default function InboxPanel({
                 <button
                   type="button"
                   className="btn btn-sm text-white px-3"
-                  style={{ background: "rgba(255,255,255,0.24)", border: 0 }}
+                  style={{ background: "rgba(255,255,255,0.24)", border: 0, height: 40, display: "flex", alignItems: "center" }}
                   onClick={openSearch}
                   title="แสดงผลลัพธ์การค้นหา"
                 >
