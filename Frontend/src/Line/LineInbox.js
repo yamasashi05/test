@@ -680,30 +680,38 @@ export default function InboxPanel({
             <div className="d-flex flex-wrap align-items-center gap-2 justify-content-lg-end">
               {/* Search input */}
               <div
-                className="input-group input-group-sm shadow-sm"
+                className="input-group input-group-sm shadow-sm rounded-pill"
                 style={{
                   width: 280,
-                  borderRadius: 999,
                   overflow: "hidden",
                   background: "rgba(255,255,255,0.18)",
                   backdropFilter: "blur(8px)",
                 }}
               >
                 <span
-                  className="input-group-text border-0 bg-transparent"
-                  style={{ color: "rgba(255,255,255,0.75)" }}
+                  className="input-group-text border-0 bg-transparent px-3"
+                  style={{ color: "rgba(255,255,255,0.8)" }}
                 >
                   <i className="bi bi-search" />
                 </span>
                 <input
                   type="text"
                   className="form-control border-0 bg-transparent text-white"
+                  style={{ boxShadow: "none", outline: "none", caretColor: "#fff" }}
                   placeholder="ค้นหา… (กด Enter)"
                   value={searchQ}
                   onChange={onSearchInput}
                   onKeyDown={(e) => { if (e.key === "Enter") runSearch(searchQ, searchPeerOnly); }}
                 />
-                <button className="btn btn-light text-primary" onClick={openSearch}>ผลลัพธ์</button>
+                <button
+                  type="button"
+                  className="btn btn-sm text-white px-3"
+                  style={{ background: "rgba(255,255,255,0.24)", border: 0 }}
+                  onClick={openSearch}
+                  title="แสดงผลลัพธ์การค้นหา"
+                >
+                  ผลลัพธ์
+                </button>
               </div>
               <div className="form-check form-check-inline m-0" style={{ color: "rgba(255,255,255,0.75)" }}>
                 <input
