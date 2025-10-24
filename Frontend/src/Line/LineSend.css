@@ -14,7 +14,8 @@
 }
 
 .linesend-shell {
-  max-width: 1280px;
+  /* widen to allow two columns comfortably */
+  max-width: 1440px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
