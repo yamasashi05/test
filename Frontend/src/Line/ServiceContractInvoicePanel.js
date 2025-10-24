@@ -184,7 +184,10 @@ export default function ServiceContractInvoicePanel() {
     const handle = setTimeout(() => {
       loadCustomers(customerQuery);
     }, 400);
-    return (
+    return () => clearTimeout(handle);
+  }, [customerQuery, loadCustomers]);
+
+  return (
     <div className="invoice-panel">
       <div className="panel-header">
         <div>
