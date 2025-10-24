@@ -597,6 +597,25 @@ export default function InboxPanel({
     }
   }, [pushToast]);
 
+  const theme = useMemo(
+    () => ({
+      background: "#f4f7fb",
+      surface: "#ffffff",
+      subtleSurface: "#f1f5f9",
+      highlight: "#dbeafe",
+      gradient: "linear-gradient(135deg, #2563eb 0%, #7c3aed 100%)",
+      gradientSoft: "linear-gradient(180deg, rgba(37,99,235,0.08) 0%, rgba(124,58,237,0.08) 100%)",
+      accent: "#2563eb",
+      textMuted: "#64748b",
+    }),
+    []
+  );
+
+  const cardShadow = "0 22px 45px rgba(15, 23, 42, 0.08)";
+
+  const activeInfo = useMemo(() => inbox.find((x) => x.peerId === active), [inbox, active]);
+  const activeAvatar = active ? avatarCache?.[active]?.url || activeInfo?.pictureUrl : null;
+
   // ===== UI =====
   return (
     <>
@@ -636,135 +655,242 @@ export default function InboxPanel({
         ))}
       </div>
 
-      <div className="card shadow-sm">
-        <div className="card-header bg-white d-flex align-items-center justify-content-between">
-          <div className="d-flex align-items-center gap-2">
-            <i className="bi bi-inbox" />
-            <span className="fw-semibold">กล่องข้อความ</span>
-          </div>
-
-          <div className="d-flex flex-wrap align-items-center gap-2">
-            {/* Search input */}
-            <div className="input-group input-group-sm" style={{ width: 280 }}>
-              <span className="input-group-text"><i className="bi bi-search" /></span>
-              <input
-                type="text"
-                className="form-control"
-                placeholder="ค้นหา… (กด Enter)"
-                value={searchQ}
-                onChange={onSearchInput}
-                onKeyDown={(e) => { if (e.key === "Enter") runSearch(searchQ, searchPeerOnly); }}
-              />
-              <button className="btn btn-outline-secondary" onClick={openSearch}>ผลลัพธ์</button>
+      <div
+        className="card border-0 overflow-hidden"
+        style={{ borderRadius: 24, background: theme.surface, boxShadow: cardShadow }}
+      >
+        <div
+          className="card-header border-0"
+          style={{ background: theme.gradient, color: "#fff", padding: "1.5rem" }}
+        >
+          <div className="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+            <div className="d-flex align-items-center gap-3">
+              <div
+                className="d-inline-flex align-items-center justify-content-center rounded-circle bg-white bg-opacity-25"
+                style={{ width: 48, height: 48 }}
+              >
+                <i className="bi bi-inbox-fill fs-4" />
+              </div>
+              <div>
+                <div className="fw-semibold fs-5">กล่องข้อความ</div>
+                <div className="small text-white-50">จัดการบทสนทนาได้อย่างราบรื่นและตอบกลับได้ทันที</div>
+              </div>
             </div>
-            <div className="form-check form-check-inline">
-              <input
-                className="form-check-input"
-                type="checkbox"
-                id="searchPeerOnly"
-                checked={searchPeerOnly}
-                onChange={(e) => {
-                  setSearchPeerOnly(e.target.checked);
-                  if (searchQ) runSearch(searchQ, e.target.checked);
+
+            <div className="d-flex flex-wrap align-items-center gap-2 justify-content-lg-end">
+              {/* Search input */}
+              <div
+                className="input-group input-group-sm shadow-sm"
+                style={{
+                  width: 280,
+                  borderRadius: 999,
+                  overflow: "hidden",
+                  background: "rgba(255,255,255,0.18)",
+                  backdropFilter: "blur(8px)",
                 }}
-                title="ค้นหาเฉพาะบทสนทนาที่เลือก"
-              />
-              <label className="form-check-label small" htmlFor="searchPeerOnly">เฉพาะห้องนี้</label>
-            </div>
+              >
+                <span
+                  className="input-group-text border-0 bg-transparent"
+                  style={{ color: "rgba(255,255,255,0.75)" }}
+                >
+                  <i className="bi bi-search" />
+                </span>
+                <input
+                  type="text"
+                  className="form-control border-0 bg-transparent text-white"
+                  placeholder="ค้นหา… (กด Enter)"
+                  value={searchQ}
+                  onChange={onSearchInput}
+                  onKeyDown={(e) => { if (e.key === "Enter") runSearch(searchQ, searchPeerOnly); }}
+                />
+                <button className="btn btn-light text-primary" onClick={openSearch}>ผลลัพธ์</button>
+              </div>
+              <div className="form-check form-check-inline m-0" style={{ color: "rgba(255,255,255,0.75)" }}>
+                <input
+                  className="form-check-input"
+                  type="checkbox"
+                  id="searchPeerOnly"
+                  checked={searchPeerOnly}
+                  onChange={(e) => {
+                    setSearchPeerOnly(e.target.checked);
+                    if (searchQ) runSearch(searchQ, e.target.checked);
+                  }}
+                  title="ค้นหาเฉพาะบทสนทนาที่เลือก"
+                />
+                <label className="form-check-label small" htmlFor="searchPeerOnly">เฉพาะห้องนี้</label>
+              </div>
 
-            {/* Files button */}
-            <button
-              className="btn btn-sm btn-outline-primary"
-              onClick={openFilesModal}
-              disabled={!active}
-              title="เปิดดูไฟล์ทั้งหมดของบทสนทนานี้"
-            >
-              <i className="bi bi-folder2-open me-1" />
-              ไฟล์ทั้งหมด
-            </button>
+              {/* Files button */}
+              <button
+                className="btn btn-sm btn-light text-primary"
+                style={{ borderRadius: 999 }}
+                onClick={openFilesModal}
+                disabled={!active}
+                title="เปิดดูไฟล์ทั้งหมดของบทสนทนานี้"
+              >
+                <i className="bi bi-folder2-open me-1" />
+                ไฟล์ทั้งหมด
+              </button>
 
-            {/* Poll & Unread */}
-            <div className="form-check form-switch me-2">
-              <input
-                className="form-check-input"
-                type="checkbox"
-                id="pollingToggle"
-                checked={poll}
-                onChange={(e) => setPoll(e.target.checked)}
-                title="เปิด/ปิดรีเฟรชอัตโนมัติทุก 10 วินาที"
-              />
-              <label className="form-check-label small" htmlFor="pollingToggle">
-                โพลลิ่ง
-              </label>
-            </div>
+              {/* Poll & Unread */}
+              <div className="d-flex align-items-center gap-2" style={{ color: "rgba(255,255,255,0.75)" }}>
+                <div className="form-check form-switch m-0">
+                  <input
+                    className="form-check-input"
+                    type="checkbox"
+                    id="pollingToggle"
+                    checked={poll}
+                    onChange={(e) => setPoll(e.target.checked)}
+                    title="เปิด/ปิดรีเฟรชอัตโนมัติทุก 10 วินาที"
+                  />
+                  <label className="form-check-label small" htmlFor="pollingToggle">
+                    โพลลิ่ง
+                  </label>
+                </div>
 
-            <div className="form-check me-2">
-              <input
-                className="form-check-input"
-                type="checkbox"
-                id="unreadOnlyToggle"
-                checked={unreadOnly}
-                onChange={(e) => {
-                  setUnreadOnly(e.target.checked);
-                  setTimeout(fetchInbox, 0);
+                <div className="form-check m-0">
+                  <input
+                    className="form-check-input"
+                    type="checkbox"
+                    id="unreadOnlyToggle"
+                    checked={unreadOnly}
+                    onChange={(e) => {
+                      setUnreadOnly(e.target.checked);
+                      setTimeout(fetchInbox, 0);
+                    }}
+                    title="แสดงเฉพาะบทสนทนาที่ยังไม่ได้อ่าน"
+                  />
+                  <label className="form-check-label small" htmlFor="unreadOnlyToggle">
+                    เฉพาะที่ยังไม่ได้อ่าน
+                  </label>
+                </div>
+              </div>
+
+              <button
+                className="btn btn-sm btn-outline-light text-white"
+                style={{ borderRadius: 999 }}
+                onClick={() => {
+                  fetchInbox();
+                  if (active) fetchThread(active);
+                  pushToast("info", "อัปเดตรายการล่าสุดแล้ว", "รีเฟรช");
                 }}
-                title="แสดงเฉพาะบทสนทนาที่ยังไม่ได้อ่าน"
-              />
-              <label className="form-check-label small" htmlFor="unreadOnlyToggle">
-                เฉพาะที่ยังไม่ได้อ่าน
-              </label>
+                disabled={loading}
+              >
+                <i className="bi bi-arrow-repeat me-1" /> รีเฟรช
+              </button>
             </div>
-
-            <button
-              className="btn btn-sm btn-outline-secondary"
-              onClick={() => {
-                fetchInbox();
-                if (active) fetchThread(active);
-                pushToast("info", "อัปเดตรายการล่าสุดแล้ว", "รีเฟรช");
-              }}
-              disabled={loading}
-            >
-              <i className="bi bi-arrow-repeat me-1" /> รีเฟรช
-            </button>
           </div>
         </div>
 
-        <div className="card-body">
-          <div className="row g-3">
+        <div className="card-body" style={{ background: theme.gradientSoft }}>
+          <div className="row g-4">
             {/* ซ้าย: รายชื่อบทสนทนา */}
             <div className="col-12 col-lg-4">
-              <div className="list-group" style={{ maxHeight: 480, overflow: "auto" }}>
-                {inbox.length === 0 && (
-                  <div className="text-muted small p-2">ยังไม่มีข้อความเข้า</div>
-                )}
-                {inbox.map((it) => {
-                  const selected = active === it.peerId;
-                  const ava = avatarCache?.[it.peerId]?.url || it.pictureUrl;
-                  return (
-                    <button
-                      key={it.peerId}
-                      className={`list-group-item list-group-item-action d-flex align-items-center gap-2 ${selected ? "active" : ""}`}
-                      onClick={() => setActive(it.peerId)}
+              <div
+                className="h-100 d-flex flex-column gap-3"
+                style={{
+                  background: theme.surface,
+                  borderRadius: 20,
+                  padding: "1.25rem",
+                  boxShadow: "0 18px 40px rgba(15,23,42,0.06)",
+                  minHeight: 480,
+                }}
+              >
+                <div className="d-flex align-items-center justify-content-between">
+                  <div className="fw-semibold text-secondary">บทสนทนา</div>
+                  <span className="badge rounded-pill text-bg-light text-primary border border-light">
+                    {inbox.length}
+                  </span>
+                </div>
+                <div className="small" style={{ color: theme.textMuted }}>
+                  เลือกบทสนทนาที่ต้องการเพื่อตรวจสอบรายละเอียดและตอบกลับ
+                </div>
+                <div
+                  style={{ maxHeight: 420, overflow: "auto", paddingRight: 4 }}
+                  className="d-flex flex-column gap-2"
+                >
+                  {inbox.length === 0 && (
+                    <div
+                      className="text-muted small text-center py-4 rounded"
+                      style={{ background: theme.subtleSurface }}
                     >
-                      {ava ? (
-                        <img src={ava} alt="" width={28} height={28} className="rounded-circle object-fit-cover" />
-                      ) : (
-                        <div
-                          className="rounded-circle d-inline-flex align-items-center justify-content-center"
-                          style={{ width: 28, height: 28, background: "rgba(0,0,0,.08)" }}
-                        >
-                          <i className={`bi ${it.type === "group" ? "bi-people" : "bi-person"}`} />
+                      ยังไม่มีข้อความเข้า
+                    </div>
+                  )}
+                  {inbox.map((it) => {
+                    const selected = active === it.peerId;
+                    const ava = avatarCache?.[it.peerId]?.url || it.pictureUrl;
+                    return (
+                      <button
+                        key={it.peerId}
+                        className="w-100 border-0 text-start p-3 d-flex align-items-center gap-3"
+                        onClick={() => setActive(it.peerId)}
+                        style={{
+                          borderRadius: 18,
+                          background: selected
+                            ? "linear-gradient(135deg, rgba(37,99,235,0.16), rgba(124,58,237,0.18))"
+                            : "rgba(241,245,249,0.85)",
+                          boxShadow: selected
+                            ? "0 12px 30px rgba(37,99,235,0.25)"
+                            : "0 8px 22px rgba(15,23,42,0.08)",
+                          color: "#0f172a",
+                          transition: "transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease",
+                          transform: selected ? "translateY(-2px)" : "translateY(0)",
+                        }}
+                      >
+                        {ava ? (
+                          <img
+                            src={ava}
+                            alt=""
+                            width={44}
+                            height={44}
+                            className="rounded-circle object-fit-cover"
+                            style={{ boxShadow: "0 6px 18px rgba(15,23,42,0.18)" }}
+                          />
+                        ) : (
+                          <div
+                            className="rounded-circle d-inline-flex align-items-center justify-content-center"
+                            style={{
+                              width: 44,
+                              height: 44,
+                              background: selected ? "rgba(255,255,255,0.4)" : "rgba(148,163,184,0.25)",
+                              color: selected ? "#1d4ed8" : "#475569",
+                              boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.3)",
+                            }}
+                          >
+                            <i className={`bi ${it.type === "group" ? "bi-people" : "bi-person"}`} />
+                          </div>
+                        )}
+                        <div className="text-start" style={{ flex: 1, minWidth: 0 }}>
+                          <div className="fw-semibold text-truncate">{it.label || "ไม่ระบุ"}</div>
+                          <div
+                            className="small text-truncate"
+                            style={{ color: selected ? "rgba(15,23,42,0.7)" : theme.textMuted }}
+                          >
+                            {it.lastText || "—"}
+                          </div>
                         </div>
-                      )}
-                      <div className="text-start" style={{ flex: 1, minWidth: 0 }}>
-                        <div className="fw-semibold text-truncate">{it.label || "ไม่ระบุ"}</div>
-                        <div className={`small ${selected ? "text-white-50" : "text-muted"}`}>{it.lastText || "—"}</div>
-                      </div>
-                      <div className={`small ${selected ? "text-white-50" : "text-muted"}`}>{fmt(it.lastAt)}</div>
-                      {it.unread ? <span className="badge rounded-pill bg-danger ms-2">{it.unread}</span> : null}
-                    </button>
-                  );
-                })}
+                        <div className="text-end">
+                          <div className="small" style={{ color: selected ? "rgba(15,23,42,0.65)" : theme.textMuted }}>
+                            {fmt(it.lastAt)}
+                          </div>
+                          {it.unread ? (
+                            <span
+                              className="badge rounded-pill"
+                              style={{
+                                background: "linear-gradient(135deg, #ef4444, #f97316)",
+                                color: "#fff",
+                                boxShadow: "0 10px 25px rgba(239,68,68,0.35)",
+                              }}
+                            >
+                              {it.unread}
+                            </span>
+                          ) : null}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
@@ -772,18 +898,59 @@ export default function InboxPanel({
             <div className="col-12 col-lg-8">
               {active ? (
                 <>
-                  <div className="d-flex justify-content-between align-items-center mb-2">
-                    <div className="small text-muted">
-                      กำลังสนทนากับ:{" "}
-                      <span className="fw-semibold">
-                        {inbox.find((x) => x.peerId === active)?.label || active}
-                      </span>
+                  <div
+                    className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3 mb-3"
+                    style={{
+                      background: theme.surface,
+                      borderRadius: 18,
+                      padding: "1rem 1.25rem",
+                      boxShadow: "0 16px 32px rgba(15,23,42,0.08)",
+                    }}
+                  >
+                    <div className="d-flex align-items-center gap-3">
+                      <div
+                        className="rounded-circle d-inline-flex align-items-center justify-content-center"
+                        style={{
+                          width: 58,
+                          height: 58,
+                          background: "linear-gradient(135deg, rgba(37,99,235,0.2), rgba(124,58,237,0.2))",
+                          boxShadow: "0 10px 25px rgba(37,99,235,0.25)",
+                          overflow: "hidden",
+                        }}
+                      >
+                        {activeAvatar ? (
+                          <img
+                            src={activeAvatar}
+                            alt=""
+                            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                          />
+                        ) : (
+                          <i className={`bi ${activeInfo?.type === "group" ? "bi-people" : "bi-person"} fs-4 text-primary`} />
+                        )}
+                      </div>
+                      <div>
+                        <div className="fw-semibold fs-5">{activeInfo?.label || active}</div>
+                        <div className="small" style={{ color: theme.textMuted }}>
+                          {activeInfo?.type === "group" ? "ห้องแชทกลุ่ม" : "การสนทนาส่วนตัว"}
+                          {activeInfo?.lastAt ? (
+                            <span> · อัปเดตล่าสุด {fmt(activeInfo.lastAt)}</span>
+                          ) : null}
+                        </div>
+                      </div>
                     </div>
-                    <div className="d-flex gap-2">
-                      <button className="btn btn-sm btn-outline-secondary" onClick={markActiveAsRead}>
+                    <div className="d-flex flex-wrap gap-2">
+                      <button
+                        className="btn btn-sm btn-outline-primary"
+                        style={{ borderRadius: 999, boxShadow: "0 6px 18px rgba(37,99,235,0.18)", background: "#fff" }}
+                        onClick={markActiveAsRead}
+                      >
                         <i className="bi bi-envelope-open me-1" /> ทำเครื่องหมายว่าอ่านแล้ว
                       </button>
-                      <button className="btn btn-sm btn-outline-danger" onClick={deleteActivePeer}>
+                      <button
+                        className="btn btn-sm btn-outline-danger"
+                        style={{ borderRadius: 999 }}
+                        onClick={deleteActivePeer}
+                      >
                         <i className="bi bi-trash me-1" /> ลบคู่สนทนา
                       </button>
                     </div>
@@ -791,8 +958,15 @@ export default function InboxPanel({
 
                   <div
                     ref={threadBoxRef}
-                    className="border rounded p-2"
-                    style={{ height: 420, overflow: "auto", background: "#fafafa" }}
+                    style={{
+                      height: 420,
+                      overflow: "auto",
+                      borderRadius: 24,
+                      padding: "1.5rem",
+                      background: "linear-gradient(180deg, rgba(255,255,255,0.95) 0%, rgba(226,232,240,0.75) 100%)",
+                      border: "1px solid rgba(148,163,184,0.16)",
+                      boxShadow: "inset 0 1px 0 rgba(255,255,255,0.6)",
+                    }}
                     onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }}
                     onDrop={(e) => {
                       e.preventDefault();
@@ -800,17 +974,34 @@ export default function InboxPanel({
                     }}
                   >
                     {thread.length === 0 && (
-                      <div className="text-muted small">ยังไม่มีข้อความในบทสนทนานี้</div>
+                      <div className="text-center text-muted py-5">
+                        <i className="bi bi-chat-square-dots display-6 d-block mb-2" />
+                        <div className="fw-semibold">ยังไม่มีข้อความในบทสนทนานี้</div>
+                        <div className="small">เริ่มต้นการสนทนาโดยพิมพ์ข้อความด้านล่าง</div>
+                      </div>
                     )}
                     {thread.map((m) => {
                       const isOut = m.dir === "out";
-                      const bubbleBase =
-                        "p-2 rounded position-relative " + (isOut ? "bg-success text-white" : "bg-white border");
-                      const bubbleClass =
-                        m.status === "error"
-                          ? bubbleBase + " border border-danger"
-                          : bubbleBase;
                       const isHighlighted = highlightId === m.id;
+                      const bubbleStyle = {
+                        maxWidth: "70%",
+                        background: isOut
+                          ? "linear-gradient(135deg, rgba(37,99,235,0.85), rgba(14,116,144,0.85))"
+                          : "rgba(255,255,255,0.92)",
+                        color: isOut ? "#fff" : "#0f172a",
+                        padding: "12px 16px",
+                        borderRadius: isOut ? "18px 18px 4px 18px" : "18px 18px 18px 4px",
+                        boxShadow: isOut
+                          ? "0 18px 35px rgba(37,99,235,0.25)"
+                          : "0 12px 24px rgba(15,23,42,0.08)",
+                        border: m.status === "error"
+                          ? "1px solid rgba(239,68,68,0.7)"
+                          : "1px solid rgba(148,163,184,0.18)",
+                        backdropFilter: "blur(6px)",
+                        outline: isHighlighted ? "2px solid rgba(250,204,21,0.65)" : "none",
+                        transition: "transform 0.25s ease, box-shadow 0.25s ease, outline 0.25s ease",
+                        transform: isHighlighted ? "translateY(-2px)" : "translateY(0)",
+                      };
 
                       return (
                         <div
@@ -818,17 +1009,17 @@ export default function InboxPanel({
                           data-mid={m.id}
                           className={`d-flex ${isOut ? "justify-content-end" : ""} mb-2`}
                         >
-                          <div
-                            className={bubbleClass + (isHighlighted ? " shadow" : "")}
-                            style={{
-                              maxWidth: "75%",
-                              outline: isHighlighted ? "2px solid #ffcd39" : "none",
-                              transition: "outline 0.2s ease",
-                            }}
-                          >
+                          <div style={bubbleStyle} className="position-relative">
                             {/* action bar */}
-                            <div className="d-flex align-items-center gap-2 mb-1" style={{ opacity: 0.7 }}>
-                              <span className="badge bg-light text-dark">
+                            <div className="d-flex align-items-center gap-2 mb-2" style={{ opacity: isOut ? 0.85 : 0.65 }}>
+                              <span
+                                className="badge rounded-pill"
+                                style={{
+                                  background: isOut ? "rgba(255,255,255,0.25)" : "rgba(148,163,184,0.2)",
+                                  color: isOut ? "#fff" : "#475569",
+                                  border: "none",
+                                }}
+                              >
                                 {m.messageType === "image" ? "รูป" :
                                   m.messageType === "audio" ? "เสียง" :
                                     m.messageType === "video" ? "วิดีโอ" :
@@ -836,7 +1027,13 @@ export default function InboxPanel({
                               </span>
                               {!!m.text && (
                                 <button
-                                  className={`btn btn-xs btn-${isOut ? "light" : "outline-secondary"} py-0 px-1`}
+                                  className="btn btn-sm py-0 px-2"
+                                  style={{
+                                    background: isOut ? "rgba(255,255,255,0.22)" : "rgba(148,163,184,0.15)",
+                                    color: isOut ? "#fff" : "#475569",
+                                    border: "none",
+                                    borderRadius: 999,
+                                  }}
                                   title="คัดลอกข้อความ"
                                   onClick={() => copyText(m.text)}
                                 >
@@ -873,15 +1070,22 @@ export default function InboxPanel({
                                               width: 160,
                                               height: 110,
                                               objectFit: "cover",
-                                              borderRadius: 6,
-                                              border: "1px solid rgba(0,0,0,.1)",
+                                              borderRadius: 12,
+                                              border: "1px solid rgba(148,163,184,0.25)",
+                                              boxShadow: "0 8px 20px rgba(15,23,42,0.12)",
                                             }}
                                           />
                                         </button>
                                         <a
                                           href={a.url}
                                           download={a.downloadName || a.name}
-                                          className={`btn btn-sm mt-1 ${isOut ? "btn-light" : "btn-outline-secondary"}`}
+                                          className="btn btn-sm mt-1"
+                                          style={{
+                                            borderRadius: 999,
+                                            background: isOut ? "rgba(255,255,255,0.25)" : "rgba(148,163,184,0.15)",
+                                            color: isOut ? "#fff" : "#334155",
+                                            border: "none",
+                                          }}
                                         >
                                           <i className="bi bi-download me-1" /> ดาวน์โหลด
                                         </a>
@@ -894,7 +1098,13 @@ export default function InboxPanel({
                                         <audio controls src={a.url} style={{ width: 260 }} />
                                         <div className="mt-1 d-flex gap-1">
                                           <a
-                                            className={`btn btn-sm ${isOut ? "btn-light" : "btn-outline-secondary"}`}
+                                            className="btn btn-sm"
+                                            style={{
+                                              borderRadius: 999,
+                                              background: isOut ? "rgba(255,255,255,0.25)" : "rgba(148,163,184,0.15)",
+                                              color: isOut ? "#fff" : "#334155",
+                                              border: "none",
+                                            }}
                                             href={a.url}
                                             download={a.downloadName || a.name}
                                           >
@@ -909,13 +1119,25 @@ export default function InboxPanel({
                                         <div className="small mb-1">{a.downloadName || a.name || "video.mp4"}</div>
                                         <div className="d-flex gap-1">
                                           <button
-                                            className={`btn btn-sm ${isOut ? "btn-light" : "btn-outline-secondary"}`}
+                                            className="btn btn-sm"
+                                            style={{
+                                              borderRadius: 999,
+                                              background: isOut ? "rgba(255,255,255,0.25)" : "rgba(148,163,184,0.15)",
+                                              color: isOut ? "#fff" : "#334155",
+                                              border: "none",
+                                            }}
                                             onClick={() => setVideoMeta({ url: a.url, name: a.downloadName || a.name })}
                                           >
                                             <i className="bi bi-play-circle me-1" /> เล่น
                                           </button>
                                           <a
-                                            className={`btn btn-sm ${isOut ? "btn-light" : "btn-outline-secondary"}`}
+                                            className="btn btn-sm"
+                                            style={{
+                                              borderRadius: 999,
+                                              background: isOut ? "rgba(255,255,255,0.25)" : "rgba(148,163,184,0.15)",
+                                              color: isOut ? "#fff" : "#334155",
+                                              border: "none",
+                                            }}
                                             href={a.url}
                                             download={a.downloadName || a.name}
                                           >
@@ -928,12 +1150,18 @@ export default function InboxPanel({
                                   // file (pdf/อื่นๆ)
                                   const isPdf = (a.downloadName || a.name || "").toLowerCase().endsWith(".pdf");
                                   return (
-                                    <div key={idx} className="d-flex align-items-center gap-2">
+                                    <div key={idx} className="d-flex align-items-center gap-2 flex-wrap">
                                       <a
                                         href={a.url}
                                         target="_blank"
                                         rel="noreferrer"
-                                        className={`btn btn-sm ${isOut ? "btn-light" : "btn-outline-secondary"}`}
+                                        className="btn btn-sm"
+                                        style={{
+                                          borderRadius: 999,
+                                          background: isOut ? "rgba(255,255,255,0.25)" : "rgba(148,163,184,0.15)",
+                                          color: isOut ? "#fff" : "#334155",
+                                          border: "none",
+                                        }}
                                         title="เปิดไฟล์"
                                       >
                                         <i className="bi bi-paperclip me-1" />
@@ -943,7 +1171,13 @@ export default function InboxPanel({
                                       </a>
                                       {isPdf && (
                                         <button
-                                          className={`btn btn-sm ${isOut ? "btn-light" : "btn-outline-secondary"}`}
+                                          className="btn btn-sm"
+                                          style={{
+                                            borderRadius: 999,
+                                            background: isOut ? "rgba(255,255,255,0.25)" : "rgba(148,163,184,0.15)",
+                                            color: isOut ? "#fff" : "#334155",
+                                            border: "none",
+                                          }}
                                           onClick={() => setViewerMeta({ url: a.url, name: a.downloadName || a.name })}
                                         >
                                           <i className="bi bi-eye me-1" /> ดูในหน้า
@@ -952,7 +1186,13 @@ export default function InboxPanel({
                                       <a
                                         href={a.url}
                                         download={a.downloadName || a.name}
-                                        className={`btn btn-sm ${isOut ? "btn-light" : "btn-outline-secondary"}`}
+                                        className="btn btn-sm"
+                                        style={{
+                                          borderRadius: 999,
+                                          background: isOut ? "rgba(255,255,255,0.25)" : "rgba(148,163,184,0.15)",
+                                          color: isOut ? "#fff" : "#334155",
+                                          border: "none",
+                                        }}
                                       >
                                         <i className="bi bi-download" />
                                       </a>
@@ -964,11 +1204,13 @@ export default function InboxPanel({
 
                             {/* เวลา & สถานะ */}
                             <div className="d-flex align-items-center gap-2 mt-1">
-                              <div className={`small ${isOut ? "text-white-50" : "text-muted"}`}>{fmt(m.at)}</div>
+                              <div className="small" style={{ color: isOut ? "rgba(255,255,255,0.75)" : theme.textMuted }}>
+                                {fmt(m.at)}
+                              </div>
                               {isOut && m.status === "sending" && (
                                 <span className="small d-inline-flex align-items-center gap-1">
                                   <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
-                                  <span className={isOut ? "text-white-75" : "text-muted"}>กำลังส่ง…</span>
+                                  <span style={{ color: isOut ? "rgba(255,255,255,0.75)" : theme.textMuted }}>กำลังส่ง…</span>
                                 </span>
                               )}
                               {isOut && m.status === "error" && (
@@ -976,7 +1218,13 @@ export default function InboxPanel({
                                   <span className="badge text-bg-danger">ส่งไม่สำเร็จ</span>
                                   <button
                                     type="button"
-                                    className={`btn btn-sm ${isOut ? "btn-light" : "btn-outline-danger"}`}
+                                    className="btn btn-sm"
+                                    style={{
+                                      borderRadius: 999,
+                                      background: "rgba(248,113,113,0.2)",
+                                      color: "#b91c1c",
+                                      border: "none",
+                                    }}
                                     onClick={() => retrySend(m)}
                                   >
                                     <i className="bi bi-arrow-repeat me-1" />
@@ -992,14 +1240,26 @@ export default function InboxPanel({
                   </div>
 
                   {/* ตอบกลับ + แนบไฟล์ */}
-                  <div className="mt-2">
+                  <div className="mt-3">
                     {/* ไฟล์ที่จะแนบ */}
                     {replyFiles.length > 0 && (
-                      <div className="mb-2 d-flex flex-wrap gap-2">
+                      <div className="mb-3 d-flex flex-wrap gap-2">
                         {replyFiles.map((f) => (
-                          <div key={f.id} className="border rounded p-2 d-flex align-items-center gap-2 bg-white">
+                          <div
+                            key={f.id}
+                            className="rounded-4 p-2 d-flex align-items-center gap-2"
+                            style={{
+                              background: "rgba(15,23,42,0.04)",
+                              border: "1px solid rgba(148,163,184,0.2)",
+                              minWidth: 220,
+                            }}
+                          >
                             {f.kind === "image" ? (
-                              <img src={f.dataUrl} alt={f.name} style={{ width: 68, height: 48, objectFit: "cover", borderRadius: 4 }} />
+                              <img
+                                src={f.dataUrl}
+                                alt={f.name}
+                                style={{ width: 68, height: 48, objectFit: "cover", borderRadius: 8 }}
+                              />
                             ) : f.kind === "video" ? (
                               <i className="bi bi-camera-video" />
                             ) : f.kind === "audio" ? (
@@ -1011,15 +1271,30 @@ export default function InboxPanel({
                               <div className="text-truncate" style={{ maxWidth: 180 }}>{f.name}</div>
                               <div className="text-muted">{Math.round(f.size / 1024)} KB</div>
                             </div>
-                            <button className="btn btn-sm btn-outline-danger ms-1" onClick={() => removeReplyFile(f.id)} title="เอาไฟล์นี้ออก">ลบ</button>
+                            <button
+                              className="btn btn-sm btn-outline-danger ms-1"
+                              style={{ borderRadius: 999 }}
+                              onClick={() => removeReplyFile(f.id)}
+                              title="เอาไฟล์นี้ออก"
+                            >
+                              ลบ
+                            </button>
                           </div>
                         ))}
                       </div>
                     )}
 
-                    <div className="d-flex gap-2">
+                    <div
+                      className="d-flex flex-wrap gap-2 align-items-end"
+                      style={{
+                        background: theme.surface,
+                        borderRadius: 18,
+                        padding: "1rem",
+                        boxShadow: "0 16px 34px rgba(15,23,42,0.08)",
+                      }}
+                    >
                       <input
-                        className="form-control"
+                        className="form-control border-0"
                         placeholder="พิมพ์ข้อความตอบกลับ… (ลากไฟล์มาวางได้)"
                         value={reply}
                         onChange={(e) => setReply(e.target.value)}
@@ -1036,20 +1311,57 @@ export default function InboxPanel({
                           e.target.value = "";
                         }}
                       />
-                      <button className="btn btn-outline-secondary" onClick={() => fileInputRef.current?.click()} title="แนบไฟล์" disabled={sending}>
+                      <button
+                        className="btn btn-outline-secondary"
+                        style={{ borderRadius: 999 }}
+                        onClick={() => fileInputRef.current?.click()}
+                        title="แนบไฟล์"
+                        disabled={sending}
+                      >
                         <i className="bi bi-paperclip" />
                       </button>
-                      <button className="btn btn-outline-secondary" onClick={clearReplyArea} title="ล้างช่องพิมพ์และไฟล์ที่จะแนบ" disabled={sending || (!reply && replyFiles.length === 0)}>
+                      <button
+                        className="btn btn-outline-secondary"
+                        style={{ borderRadius: 999 }}
+                        onClick={clearReplyArea}
+                        title="ล้างช่องพิมพ์และไฟล์ที่จะแนบ"
+                        disabled={sending || (!reply && replyFiles.length === 0)}
+                      >
                         <i className="bi bi-x-circle" />
                       </button>
-                      <button className="btn btn-primary" onClick={sendReply} disabled={sending}>
-                        {sending ? (<><span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />กำลังส่ง…</>) : (<><i className="bi bi-cursor-fill me-1" /> ส่ง</>)}
+                      <button
+                        className="btn btn-primary"
+                        style={{ borderRadius: 999, boxShadow: "0 12px 24px rgba(37,99,235,0.35)" }}
+                        onClick={sendReply}
+                        disabled={sending}
+                      >
+                        {sending ? (
+                          <>
+                            <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />กำลังส่ง…
+                          </>
+                        ) : (
+                          <>
+                            <i className="bi bi-cursor-fill me-1" /> ส่ง
+                          </>
+                        )}
                       </button>
                     </div>
                   </div>
                 </>
               ) : (
-                <div className="text-muted small">เลือกบทสนทนาทางฝั่งซ้ายเพื่อดูข้อความค่ะ</div>
+                <div
+                  className="text-center text-muted"
+                  style={{
+                    background: theme.surface,
+                    borderRadius: 20,
+                    padding: "3rem 1.5rem",
+                    boxShadow: "0 18px 40px rgba(15,23,42,0.08)",
+                  }}
+                >
+                  <i className="bi bi-chat-left-text display-6 d-block mb-3 text-primary" />
+                  <div className="fw-semibold">เลือกบทสนทนาด้านซ้ายเพื่อเริ่มต้น</div>
+                  <div className="small">เราได้จัดเรียงบทสนทนาทั้งหมดไว้ให้แล้ว</div>
+                </div>
               )}
             </div>
           </div>
