@@ -365,69 +365,36 @@ export default function LineFlexDailyReportFull() {
     const net = +r.net_minutes || 0;
     const firstHM = timeHHmm(r.first_start);
     const lastHM  = timeHHmm(r.last_end);
+     // keep typescript style out, just JS
     const lines = Array.isArray(r.desc_preview) ? r.desc_preview : [];
     const todosShown = lines.length || (+r.todos_count || 0);
     const widthPct = Math.max(6, Math.round((net * 100) / Math.max(1, maxNet)));
 
-    const palette = {
-      header: "linear-gradient(135deg, #FCEABB 0%, #F8B500 100%)",
-      track: "rgba(255,255,255,0.45)",
-      bar: "#92400E",
-    };
-    if (widthPct >= 66) {
-      palette.header = "linear-gradient(135deg, #A1C4FD 0%, #C2E9FB 100%)";
-      palette.bar = "#1D4ED8";
-    } else if (widthPct >= 33) {
-      palette.header = "linear-gradient(135deg, #C3F6F1 0%, #90E0EF 100%)";
-      palette.bar = "#0284C7";
-    }
+    // สีตาม strength
+    let headerBg = "#FF6B6E", barBg = "#DE5658", trackBg = "#FAD2A76E";
+    if (widthPct >= 66) { headerBg = "#A17DF5"; barBg = "#7D51E4"; trackBg = "#9FD8E36E"; }
+    else if (widthPct >= 33) { headerBg = "#27ACB2"; barBg = "#0D8186"; trackBg = "#9FD8E36E"; }
 
     return (
       <div
-        className="rounded-4 shadow-sm border-0 overflow-hidden bg-white"
-        style={{ minWidth: 260, maxWidth: 320 }}
-        role="group"
-        aria-label={`รายงานของ ${username}`}
+        className="border rounded-3 overflow-hidden"
+        style={{minWidth: 260, maxWidth: 320}}
+        role="group" aria-label={`รายงานของ ${username}`}
       >
-        <div className="p-3" style={{ background: palette.header, color: "#0F172A" }}>
-          <div className="d-flex justify-content-between align-items-start gap-2">
-            <div>
-              <div className="fw-semibold text-truncate">{username}</div>
-              <div className="small opacity-75">{mmToHHmm(net)} net</div>
-            </div>
-            <span
-              className="badge rounded-pill fw-semibold shadow-sm"
-              style={{ background: "rgba(255,255,255,0.85)", color: palette.bar, border: `1px solid ${palette.bar}22` }}
-            >
-              {widthPct}%
-            </span>
-          </div>
-          <div className="mt-3" style={{ background: palette.track, height: 6, borderRadius: 999 }}>
-            <div
-              style={{ width: `${widthPct}%`, height: 6, background: palette.bar, borderRadius: 999 }}
-            />
+        <div className="p-3" style={{ background: headerBg, color: "#fff" }}>
+          <div className="fw-semibold">{username}</div>
+          <div className="small opacity-75">{mmToHHmm(net)}</div>
+          <div className="mt-2" style={{ background: trackBg, height: 6, borderRadius: 4 }}>
+            <div style={{ width: `${widthPct}%`, height: 6, background: barBg, borderRadius: 4 }} />
           </div>
         </div>
         <div className="p-3">
-          <div className="d-flex flex-wrap gap-3 small text-muted">
-            <div className="d-flex align-items-center gap-2">
-              <i className="bi bi-check2-circle text-success" aria-hidden="true" />
-              <span>{todosShown} todos</span>
-            </div>
-            <div className="d-flex align-items-center gap-2">
-              <i className="bi bi-sunrise text-warning" aria-hidden="true" />
-              <span>{firstHM}</span>
-            </div>
-            <div className="d-flex align-items-center gap-2">
-              <i className="bi bi-sunset text-primary" aria-hidden="true" />
-              <span>{lastHM}</span>
-            </div>
+          <div className="small text-muted">
+            {"todos : "}{todosShown}{"  first: "}{firstHM}{" • last: "}{lastHM}
           </div>
           {lines.length > 0 && (
-            <ul className="small mt-3 mb-0 text-muted" style={{ paddingLeft: "1.1rem" }}>
-              {lines.map((t, i) => (
-                <li key={i}>{t}</li>
-              ))}
+            <ul className="small mt-2 mb-0" style={{ paddingLeft: "1.1rem" }}>
+              {lines.map((t, i) => <li key={i} className="text-muted">{t}</li>)}
             </ul>
           )}
         </div>
@@ -435,311 +402,174 @@ export default function LineFlexDailyReportFull() {
     );
   };
 
-  const Section = ({ title, subtitle, icon, actions, children }) => (
-    <section className="mb-4">
-      <div className="bg-white rounded-4 shadow-sm p-4 h-100">
-        <div className="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
-          <div>
-            <div className="d-flex align-items-center gap-2 text-primary fw-semibold">
-              {icon && <i className={`bi ${icon} fs-5`} aria-hidden="true" />}
-              <span>{title}</span>
-            </div>
-            {subtitle && <p className="text-muted small mb-0">{subtitle}</p>}
-          </div>
-          {actions && <div className="d-flex flex-wrap gap-2">{actions}</div>}
-        </div>
-        <div>{children}</div>
-      </div>
-    </section>
-  );
-
-  const StatPill = ({ label, value, icon, tone = "primary" }) => (
-    <div className="d-flex align-items-center gap-3 bg-white rounded-4 shadow-sm px-3 py-2 flex-grow-1" style={{ minWidth: 180 }}>
-      <span className={`rounded-circle d-inline-flex align-items-center justify-content-center bg-${tone}-subtle text-${tone}`} style={{ width: 40, height: 40 }}>
-        <i className={`bi ${icon}`} aria-hidden="true" />
-      </span>
-      <div>
-        <div className={`fw-semibold fs-5 text-${tone}`}>{value}</div>
-        <div className="text-muted small">{label}</div>
-      </div>
-    </div>
-  );
-
   /* ---------- UI ---------- */
   return (
-    <div className="card border-0 shadow-lg rounded-4 overflow-hidden">
-      <div
-        className="card-header border-0 text-white"
-        style={{ background: "linear-gradient(135deg, #0f172a 0%, #1d4ed8 45%, #60a5fa 100%)", padding: "1.75rem" }}
-      >
-        <div className="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
-          <div>
-            <div className="d-flex align-items-center gap-3">
-              <span className="rounded-circle bg-white bg-opacity-10 p-2 d-inline-flex align-items-center justify-content-center">
-                <i className="bi bi-graph-up-arrow fs-4 text-white" aria-hidden="true" />
-              </span>
-              <div>
-                <h2 className="h5 mb-1 text-white">Line Flex รายงานรายวัน</h2>
-                <p className="mb-0 text-white-50 small">พรีวิว • ส่งเดี๋ยวนี้ • ตั้งเวลาส่งอัตโนมัติ</p>
-              </div>
-            </div>
+    <div className="card shadow-sm">
+      <div className="card-header d-flex flex-wrap gap-2 align-items-center justify-content-between">
+        <div>
+          <div className="fw-semibold">Line Flex รายงานรายวัน (ต่อผู้ใช้)</div>
+          <div className="text-muted small">Preview • ส่งเดี๋ยวนี้ • ตั้งเวลาส่งอัตโนมัติ</div>
+        </div>
+        <div className="d-flex align-items-center gap-2 ms-auto">
+          <button className="btn btn-outline-secondary btn-sm" onClick={loadDestinations} disabled={destLoading} aria-label="รีเฟรชปลายทาง">
+            {destLoading ? <span className="spinner-border spinner-border-sm me-1" /> : <i className="bi bi-people me-1" />}
+            รีเฟรชปลายทาง
+          </button>
+        </div>
+      </div>
+
+      <div className="card-body">
+        {/* Controls */}
+        <div className="row g-3 align-items-end">
+          <div className="col-12 col-md-4">
+            <label className="form-label" htmlFor="reportDate">วันที่</label>
+            <input id="reportDate" type="date" className="form-control" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
-          <div className="d-flex flex-wrap gap-2">
-            <button
-              className="btn btn-light btn-sm"
-              onClick={loadDestinations}
-              disabled={destLoading}
-              aria-label="รีเฟรชปลายทาง"
-            >
-              {destLoading ? (
-                <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
-              ) : (
-                <i className="bi bi-people me-2" aria-hidden="true" />
-              )}
-              รีเฟรชปลายทาง
+          <div className="col-12 col-md-4">
+            <button className="btn btn-primary w-100" onClick={loadDay} disabled={loading}>
+              {loading ? <><span className="spinner-border spinner-border-sm me-2" />กำลังโหลด…</> : <>โหลดจาก Timesheet</>}
             </button>
           </div>
         </div>
-      </div>
 
-      <div
-        className="card-body p-4 p-lg-5"
-        style={{ background: "linear-gradient(180deg, #f5f9ff 0%, #ffffff 60%)" }}
-      >
-        <Section
-          title="ตั้งค่ารายงาน"
-          subtitle="เลือกวันที่และดึงข้อมูลสรุปจาก Timesheet"
-          icon="bi-calendar-event"
-        >
-          <div className="row g-3 align-items-end">
-            <div className="col-12 col-md-4 col-lg-3">
-              <label className="form-label" htmlFor="reportDate">วันที่</label>
-              <input
-                id="reportDate"
-                type="date"
-                className="form-control"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </div>
-            <div className="col-12 col-md-4 col-lg-3">
-              <button className="btn btn-primary w-100" onClick={loadDay} disabled={loading}>
-                {loading ? (
-                  <>
-                    <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />กำลังโหลด…
-                  </>
-                ) : (
-                  <>โหลดจาก Timesheet</>
-                )}
-              </button>
-            </div>
-          </div>
+        {/* Summary */}
+        <div className="mt-3 text-muted small" aria-live="polite">
+          ผู้ใช้: <b>{totalUsers}</b> | total(min): <b>{sumTotal}</b> | net(min): <b>{sumNet}</b>
+        </div>
 
-          <div className="mt-4">
-            <div className="d-flex flex-wrap gap-3">
-              <StatPill label="ผู้ใช้ทั้งหมด" value={totalUsers} icon="bi-people" tone="primary" />
-              <StatPill label="เวลารวม (Total)" value={`${mmToHHmm(sumTotal)} ชม.`} icon="bi-hourglass-split" tone="info" />
-              <StatPill label="เวลาทำงาน (Net)" value={`${mmToHHmm(sumNet)} ชม.`} icon="bi-lightning-charge" tone="success" />
-            </div>
-          </div>
-        </Section>
-
-        <Section
-          title="เลือกปลายทาง"
-          subtitle="ค้นหาและเลือกผู้รับที่จะได้รับรายงาน"
-          icon="bi-people-fill"
-          actions={(
-            <>
-              <button className="btn btn-outline-success btn-sm" onClick={selectAllVisible}>
-                <i className="bi bi-check2-square me-1" aria-hidden="true" /> เลือกที่แสดงทั้งหมด
-              </button>
-              <button className="btn btn-outline-secondary btn-sm" onClick={clearSelection}>
-                <i className="bi bi-eraser me-1" aria-hidden="true" /> ล้างเลือก
-              </button>
-            </>
-          )}
-        >
-          <div className="row g-3 align-items-end">
-            <div className="col-12 col-md-6 col-lg-4">
-              <label className="form-label small text-muted" htmlFor="destSearch">ค้นหาชื่อหรือ ID</label>
-              <div className="input-group input-group-sm">
-                <span className="input-group-text"><i className="bi bi-search" aria-hidden="true" /></span>
+        {/* Destinations */}
+        <div className="mt-3">
+          <div className="d-flex flex-wrap gap-2 align-items-end justify-content-between">
+            <div className="fw-semibold">เลือกปลายทาง</div>
+            <div className="d-flex flex-wrap gap-2 ms-auto">
+              {/* ✅ ค้นหา + กรองชนิด */}
+              <div className="input-group input-group-sm" style={{ maxWidth: 260 }}>
+                <span className="input-group-text"><i className="bi bi-search" /></span>
                 <input
-                  id="destSearch"
                   type="text"
                   className="form-control"
-                  placeholder="ค้นหาปลายทาง"
-                  value={destQ}
-                  onChange={(e) => setDestQ(e.target.value)}
+                  placeholder="ค้นหาชื่อ/ID"
+                  value={destQ} onChange={(e) => setDestQ(e.target.value)}
                 />
               </div>
-            </div>
-            <div className="col-12 col-sm-6 col-lg-3">
-              <label className="form-label small text-muted" htmlFor="destType">ชนิด</label>
-              <select
-                id="destType"
-                className="form-select form-select-sm"
-                value={destType}
-                onChange={e => setDestType(e.target.value)}
-              >
+              <select className="form-select form-select-sm" value={destType} onChange={e => setDestType(e.target.value)}>
                 <option value="all">ทุกชนิด</option>
                 <option value="user">user</option>
                 <option value="group">group</option>
                 <option value="room">room</option>
               </select>
+              <button className="btn btn-outline-success btn-sm" onClick={selectAllVisible}>
+                <i className="bi bi-check2-square me-1" /> เลือกที่แสดงทั้งหมด
+              </button>
+              <button className="btn btn-outline-secondary btn-sm" onClick={clearSelection}>
+                ล้างเลือก
+              </button>
             </div>
           </div>
 
-          <div className="row g-3 mt-2">
-            {destFiltered.map((d) => {
-              const isActive = selected.includes(d.id);
-              return (
-                <div className="col-12 col-sm-6 col-lg-4 col-xl-3" key={d.id}>
-                  <label
-                    className={`w-100 rounded-4 shadow-sm px-3 py-3 d-flex align-items-center gap-3 border ${isActive ? "border-primary bg-primary-subtle" : "border-0 bg-light"}`}
-                    role="button"
-                  >
-                    <input
-                      type="checkbox"
-                      className="form-check-input m-0"
-                      checked={isActive}
-                      onChange={() => toggleSelect(d.id)}
-                      aria-label={`เลือกปลายทาง ${d.label || d.id}`}
-                    />
-                    {d.pictureUrl ? (
-                      <img
-                        src={d.pictureUrl}
-                        alt=""
-                        width={36}
-                        height={36}
-                        className="rounded-circle object-fit-cover shadow-sm"
-                      />
-                    ) : (
-                      <span
-                        className="rounded-circle d-inline-flex align-items-center justify-content-center bg-primary bg-opacity-10 text-primary"
-                        style={{ width: 36, height: 36 }}
-                      >
-                        <i className="bi bi-person" aria-hidden="true" />
-                      </span>
-                    )}
-                    <div className="flex-grow-1 min-w-0">
-                      <div className="fw-semibold text-truncate" title={d.label || d.id}>{d.label || d.id}</div>
-                      <div className="text-muted small text-truncate">{d.id}</div>
-                    </div>
-                    <span className="badge text-uppercase bg-white border text-muted shadow-sm">{d.type}</span>
-                  </label>
-                </div>
-              );
-            })}
-            {!destinations.length && (
-              <div className="col-12">
-                <div className="text-center text-muted py-4 border rounded-4 bg-white">— ไม่มีปลายทาง —</div>
+          <div className="row g-2 mt-2">
+            {destFiltered.map((d) => (
+              <div className="col-12 col-sm-6 col-md-4 col-lg-3" key={d.id}>
+                <label className="border rounded p-2 w-100 d-flex align-items-center gap-2" role="button">
+                  <input
+                    type="checkbox"
+                    className="form-check-input me-2"
+                    checked={selected.includes(d.id)}
+                    onChange={() => toggleSelect(d.id)}
+                    aria-label={`เลือกปลายทาง ${d.label || d.id}`}
+                  />
+                  {d.pictureUrl ? (
+                    <img src={d.pictureUrl} alt="" width={28} height={28} className="rounded-circle object-fit-cover" />
+                  ) : (
+                    <span className="rounded-circle d-inline-flex align-items-center justify-content-center"
+                      style={{ width: 28, height: 28, background: "rgba(0,0,0,.08)" }}>
+                      <i className="bi bi-person" />
+                    </span>
+                  )}
+                  <span className="text-truncate" title={d.label || d.id}>{d.label || d.id}</span>
+                  <span className="badge bg-light text-dark ms-auto">{d.type}</span>
+                </label>
               </div>
-            )}
+            ))}
+            {!destinations.length && <div className="text-muted">— ไม่มีปลายทาง —</div>}
           </div>
-        </Section>
+        </div>
 
-        <Section
-          title="พรีวิวหน้าตา"
-          subtitle="เห็นโทนสีและเนื้อหาก่อนกดส่งจริง"
-          icon="bi-columns-gap"
-          actions={(
+        {/* Visual Preview */}
+        <div className="mt-4">
+          <div className="d-flex align-items-center justify-content-between">
+            <div className="fw-semibold">พรีวิวหน้าตา (ประมาณการ)</div>
             <div className="d-flex align-items-center gap-2">
-              <label className="small text-muted mb-0" htmlFor="previewLimit">แสดงคารูเซล</label>
-              <select
-                id="previewLimit"
-                className="form-select form-select-sm"
-                style={{ width: 90 }}
-                value={previewLimit}
-                onChange={e => setPreviewLimit(+e.target.value)}
-              >
-                {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
+              <label className="small text-muted">แสดงคารูเซล</label>
+              <select className="form-select form-select-sm" style={{width: 90}}
+                value={previewLimit} onChange={e => setPreviewLimit(+e.target.value)}>
+                {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}
               </select>
             </div>
-          )}
-        >
+          </div>
           {rows.length ? (
-            <div className="d-flex flex-wrap gap-3">
-              {rows.slice(0, previewLimit * 10).map((r, i) => (
-                <BubbleCard r={r} key={i} />
-              ))}
+            <div className="d-flex flex-wrap gap-3 mt-2">
+              {rows.slice(0, previewLimit * 10).map((r, i) => <BubbleCard r={r} key={i} />)}
             </div>
           ) : (
-            <div className="text-muted small">— โหลดข้อมูลแล้วจะมีพรีวิวที่นี่ —</div>
+            <div className="text-muted small mt-2">— โหลดข้อมูลแล้วจะมีพรีวิวที่นี่ —</div>
           )}
-        </Section>
+        </div>
 
-        <Section
-          title="JSON ที่จะส่งให้ LINE"
-          subtitle="Flex carousel (แสดงเพียงหน้าแรก)"
-          icon="bi-code-slash"
-          actions={(
-            <div className="d-flex flex-wrap gap-2">
+        {/* JSON Preview from BE */}
+        <div className="mt-4">
+          <div className="d-flex align-items-center justify-content-between">
+            <div className="fw-semibold">ตัวอย่าง Flex JSON (จาก BE Builder)</div>
+            <div className="d-flex gap-2">
               <button
-                className="btn btn-outline-primary btn-sm"
+                className="btn btn-outline-secondary btn-sm"
                 onClick={() => {
-                  if (!preview?.carousels?.length) return;
-                  navigator.clipboard.writeText(
-                    JSON.stringify({ type: "carousel", contents: preview.carousels[0].contents }, null, 2)
-                  );
-                  MySwal.fire("ก็อปปี้แล้ว", "คัดลอก JSON ไปยังคลิปบอร์ด", "success");
+                  if (!preview?.carousels) return;
+                  const json = JSON.stringify({ type: "carousel", contents: preview.carousels?.[0]?.contents || [] }, null, 2);
+                  navigator.clipboard?.writeText(json).then(() => {
+                    MySwal.fire({ icon: "success", title: "คัดลอก JSON แล้ว", timer: 1200, showConfirmButton: false });
+                  });
                 }}
                 disabled={!preview?.carousels?.length}
               >
-                <i className="bi bi-clipboard-check me-1" aria-hidden="true" /> คัดลอก JSON
+                คัดลอก JSON
               </button>
               <button
                 className="btn btn-outline-secondary btn-sm"
                 onClick={() => {
-                  if (!preview?.carousels?.length) return;
-                  const blob = new Blob([
-                    JSON.stringify({ type: "carousel", contents: preview.carousels[0].contents }, null, 2),
-                  ], { type: "application/json" });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement("a");
-                  a.href = url;
-                  a.download = `lineflex-daily-${date}.json`;
-                  a.click();
-                  URL.revokeObjectURL(url);
+                    if (!preview?.carousels) return;
+                    const blob = new Blob([JSON.stringify({ type: "carousel", contents: preview.carousels?.[0]?.contents || [] }, null, 2)], { type: "application/json" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url; a.download = `flex_daily_${date}.json`; a.click(); URL.revokeObjectURL(url);
                 }}
                 disabled={!preview?.carousels?.length}
               >
-                <i className="bi bi-download me-1" aria-hidden="true" /> ดาวน์โหลด JSON (หน้าแรก)
+                <i className="bi bi-download me-1" /> ดาวน์โหลด JSON (หน้าแรก)
               </button>
             </div>
-          )}
-        >
-          <pre className="bg-body-tertiary p-3 rounded-4 small" style={{ maxHeight: 320, overflow: "auto" }}>
+          </div>
+          <pre className="mt-2 bg-light p-3 rounded small" style={{ maxHeight: 320, overflow: "auto" }}>
             {preview?.carousels?.length
               ? JSON.stringify({ type: "carousel", contents: preview.carousels[0].contents }, null, 2)
               : "// โหลดข้อมูลแล้วจะมีตัวอย่าง JSON ที่นี่"}
           </pre>
-        </Section>
+        </div>
 
-        <Section
-          title="ส่งทันที"
-          subtitle="พร้อมแล้วกดส่งรายงานไปยังปลายทางที่เลือก"
-          icon="bi-send-check"
-        >
-          <div className="d-flex flex-wrap gap-3 align-items-center">
-            <button
-              className="btn btn-success btn-lg px-4"
-              onClick={pushFlex}
-              disabled={loading || !rows.length || !selected.length}
-            >
-              <i className="bi bi-send-check me-2" aria-hidden="true" /> ส่ง Flex ไปยัง {selected.length} ปลายทาง
-            </button>
-            <div className="text-muted small">
-              * เกิน 10 คน ระบบจะแบ่งเป็นหลายคารูเซลอัตโนมัติ
-            </div>
+        {/* Actions: Send now */}
+        <div className="mt-3 d-flex flex-wrap gap-2">
+          <button className="btn btn-success" onClick={pushFlex} disabled={loading || !rows.length || !selected.length}>
+            <i className="bi bi-send-check me-1" /> ส่ง Flex ไปยัง {selected.length} ปลายทาง
+          </button>
+          <div className="text-muted small align-self-center">
+            * เกิน 10 คนจะแบ่งเป็นหลายคารูเซลอัตโนมัติ
           </div>
-        </Section>
+        </div>
 
-        <Section
-          title="ตั้งเวลาส่งอัตโนมัติ"
-          subtitle="เลือกวันและเวลาเพื่อส่งรายงานแบบอัตโนมัติ"
-          icon="bi-alarm"
-        >
+        {/* Scheduler */}
+        <div className="mt-4 border rounded-3 p-3">
+          <div className="fw-semibold mb-2">ตั้งเวลาส่งอัตโนมัติ</div>
+          <div className="small text-muted mb-2">ระบุวัน (จ/อ/พ/พฤ/ศ/ส/อา) และเวลา (24 ชม.) เช่น 17:45</div>
           <div className="d-flex flex-wrap gap-2">
             {DOWS.map(d => (
               <button
@@ -757,55 +587,43 @@ export default function LineFlexDailyReportFull() {
             <input
               type="time"
               className="form-control form-control-sm"
-              style={{ width: 120 }}
+              style={{width: 120}}
               value={schedTime}
-              onChange={e => setSchedTime(e.target.value)}
+              onChange={e=>setSchedTime(e.target.value)}
               aria-label="เวลา"
             />
           </div>
 
-          <div className="mt-3 small text-muted" aria-live="polite">
-            RRULE:FREQ=WEEKLY;BYDAY={schedDays.join(",")};BYHOUR={Number((schedTime || "00:00").split(":")[0])};BYMINUTE={Number((schedTime || "00:00").split(":")[1])};BYSECOND=0
+          {/* RRULE preview */}
+          <div className="mt-2 small text-muted" aria-live="polite">
+            RRULE:FREQ=WEEKLY;BYDAY={schedDays.join(",")};BYHOUR={Number((schedTime||"00:00").split(":")[0])};BYMINUTE={Number((schedTime||"00:00").split(":")[1])};BYSECOND=0
           </div>
 
-          <div className="mt-3 d-flex flex-wrap gap-3 align-items-center">
-            <button
-              className="btn btn-warning"
-              onClick={createSchedule}
-              disabled={scheduleSaving || !selected.length || !schedDays.length}
-            >
-              {scheduleSaving ? (
-                <>
-                  <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />กำลังบันทึก…
-                </>
-              ) : (
-                <>
-                  <i className="bi bi-alarm me-2" aria-hidden="true" /> ตั้งเวลา
-                </>
-              )}
+          <div className="mt-3 d-flex flex-wrap gap-2">
+            <button className="btn btn-warning" onClick={createSchedule} disabled={scheduleSaving || !selected.length || !schedDays.length}>
+              {scheduleSaving ? <><span className="spinner-border spinner-border-sm me-2" />กำลังบันทึก…</> : <><i className="bi bi-alarm me-1" /> ตั้งเวลา</>}
             </button>
-            <div className="text-muted small">
-              จะส่งเข้า {selected.length} ปลายทาง เวลา {schedTime} ทุก {schedDays.map(labelOfDow).join(", ")} (Asia/Bangkok)
+            <div className="text-muted small align-self-center">
+              จะส่งเข้า {selected.length} ปลายทาง เวลา {schedTime} ทุก {schedDays.map(labelOfDow).join(", ")} (เขตเวลา Asia/Bangkok)
             </div>
           </div>
 
+          {/* Schedule List */}
           <div className="mt-4">
-            <div className="fw-semibold mb-3">ตารางงานที่ตั้งไว้</div>
+            <div className="fw-semibold mb-2">ตารางงานที่ตั้งไว้</div>
             {schedLoading ? (
-              <div className="text-muted small">
-                <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />กำลังโหลดตารางงาน…
-              </div>
+              <div className="text-muted small"><span className="spinner-border spinner-border-sm me-2" />กำลังโหลดตารางงาน…</div>
             ) : schedules.length ? (
               <div className="table-responsive">
                 <table className="table table-sm align-middle">
                   <thead>
                     <tr>
-                      <th style={{ width: 80 }}>ID</th>
+                      <th style={{width: 80}}>ID</th>
                       <th>วัน</th>
-                      <th style={{ width: 90 }}>เวลา</th>
-                      <th style={{ width: 120 }}>ปลายทาง</th>
-                      <th style={{ width: 90 }}>สถานะ</th>
-                      <th style={{ width: 120 }} />
+                      <th style={{width: 90}}>เวลา</th>
+                      <th style={{width: 120}}>ปลายทาง</th>
+                      <th style={{width: 90}}>สถานะ</th>
+                      <th style={{width: 120}} />
                     </tr>
                   </thead>
                   <tbody>
@@ -816,15 +634,11 @@ export default function LineFlexDailyReportFull() {
                         <td><code>{s.time}</code></td>
                         <td>{s.groupIds.length} รายการ</td>
                         <td>
-                          {s.active ? (
-                            <span className="badge bg-success-subtle text-success">active</span>
-                          ) : (
-                            <span className="badge bg-secondary-subtle text-secondary">inactive</span>
-                          )}
+                          {s.active ? <span className="badge bg-success">active</span> : <span className="badge bg-secondary">inactive</span>}
                         </td>
                         <td className="text-end">
                           <button className="btn btn-outline-danger btn-sm" onClick={() => deleteSchedule(s.id)}>
-                            <i className="bi bi-trash me-1" aria-hidden="true" /> ลบ
+                            <i className="bi bi-trash me-1" /> ลบ
                           </button>
                         </td>
                       </tr>
@@ -837,10 +651,10 @@ export default function LineFlexDailyReportFull() {
             )}
           </div>
 
-          <div className="small text-muted mt-3">
+          <div className="small text-muted mt-2">
             * ฝั่งเซิร์ฟเวอร์รับที่ <code>POST /api/scheduler/lineflex-daily-report</code> และ Cron จะดึง timesheet ณ เวลา run เพื่อ build + push
           </div>
-        </Section>
+        </div>
       </div>
     </div>
   );
