@@ -654,7 +654,7 @@ export default function ServiceContractInvoicePanel() {
                 className="form-control form-control-modern"
                 value={periodLabel}
                 onChange={(e) => setPeriodLabel(e.target.value)}
-                placeholder="เช่น 2024-05"
+                placeholder="เช่น 2026-05"
               />
               <div className="form-text">ถ้าเว้นว่าง ระบบจะใช้เดือนที่คำนวณได้อัตโนมัติ</div>
             </div>
