@@ -14,10 +14,12 @@ router.get('/company-contracts/summary', authenticateToken, async (req, res) => 
   try {
     const [rows] = await db.promise().query(
       `
-      SELECT company_id AS customer_id, COUNT(*) AS count
-      FROM company_contract_items
-      WHERE is_active = 1
-      GROUP BY company_id
+      SELECT c.company_id AS customer_id, COUNT(*) AS count
+      FROM company_contracts c
+      JOIN company_contract_items cci
+        ON cci.contract_id = c.id
+       AND cci.is_active = 1
+      GROUP BY c.company_id
       `
     );
     const out = (Array.isArray(rows) ? rows : []).map(r => ({
@@ -38,10 +40,12 @@ router.get('/customer-contracts/summary', authenticateToken, async (req, res) =>
   try {
     const [rows] = await db.promise().query(
       `
-      SELECT company_id AS customer_id, COUNT(*) AS count
-      FROM company_contract_items
-      WHERE is_active = 1
-      GROUP BY company_id
+      SELECT c.company_id AS customer_id, COUNT(*) AS count
+      FROM company_contracts c
+      JOIN company_contract_items cci
+        ON cci.contract_id = c.id
+       AND cci.is_active = 1
+      GROUP BY c.company_id
       `
     );
     const out = (Array.isArray(rows) ? rows : []).map(r => ({
@@ -83,35 +87,49 @@ async function handleGetCompanyContracts(req, res) {
   if (!companyId) return res.status(400).json({ error: 'invalid companyId' });
 
   try {
-    // ดึงรายการหัวข้อที่ active + ชื่อจาก COA
-    const [rows] = await db.promise().query(
+    const [[head]] = await db.promise().query(
       `
-      SELECT cci.product_code, cci.amount, cci.sub_account_id,
-             s.product_name
-      FROM company_contract_items cci
-      LEFT JOIN chart_of_accounts_sub s
-             ON s.product_code = cci.product_code
-      WHERE cci.company_id = ? AND cci.is_active = 1
-      ORDER BY s.product_name, cci.product_code
+      SELECT id, contract_ref, source_url
+      FROM company_contracts
+      WHERE company_id = ?
+      ORDER BY updated_at DESC, id DESC
+      LIMIT 1
       `,
       [companyId]
     );
 
-    // ดึง source_url ระดับหัว
-    const [[head]] = await db.promise().query(
-      `SELECT source_url FROM company_contracts WHERE company_id = ?`,
-      [companyId]
-    );
-
-    return res.json({
-      company_id: companyId,
-      source_url: head?.source_url || null,
-      items: rows.map(r => ({
+    let items = [];
+    if (head?.id) {
+      const [rows] = await db.promise().query(
+        `
+        SELECT cci.product_code,
+               cci.amount,
+               cci.sub_account_id,
+               s.product_name
+        FROM company_contract_items cci
+        LEFT JOIN chart_of_accounts_sub s
+               ON s.product_code = cci.product_code
+        WHERE cci.contract_id = ? AND cci.is_active = 1
+        ORDER BY s.product_name, cci.product_code
+        `,
+        [head.id]
+      );
+      items = rows.map(r => ({
         product_code: r.product_code,
         amount: Number(r.amount || 0),
         sub_account_id: r.sub_account_id,
-        product_name: r.product_name || r.product_code
-      }))
+        product_name: r.product_name || r.product_code,
+        contract_id: head.id,
+        contract_ref: head.contract_ref || null
+      }));
+    }
+
+    return res.json({
+      company_id: companyId,
+      contract_id: head?.id || null,
+      contract_ref: head?.contract_ref || null,
+      source_url: head?.source_url || null,
+      items
     });
   } catch (err) {
     console.error('GET company-contracts error:', err);
@@ -130,12 +148,35 @@ router.get('/customer-contracts/:companyId', authenticateToken, handleGetCompany
  * =============================================== */
 async function handlePutCompanyContracts(req, res) {
   const companyId = Number(req.params.companyId || 0);
-  const userId = req.user?.id || null;
+  const userId = Number(req.user?.id || req.user?.user_id || 0);
 
-  // body: { source_url?: string, items: [{product_code, amount}] }
   const items = Array.isArray(req.body.items) ? req.body.items : [];
-  const sourceUrlRaw = req.body.source_url;
-  const sourceUrl = normalizeUrl(sourceUrlRaw); // normalize ให้ปลอดภัย (null ถ้าไม่ใช่ลิงก์)
+  const body = req.body || {};
+
+  const getField = (...keys) => {
+    for (const key of keys) {
+      if (Object.prototype.hasOwnProperty.call(body, key)) {
+        return { present: true, value: body[key] };
+      }
+    }
+    return { present: false, value: undefined };
+  };
+
+  const sourceField = getField('source_url', 'sourceUrl');
+  const contractRefField = getField('contract_ref', 'contractRef', 'contract_no', 'contractNo');
+  const contractIdField = getField('contract_id', 'contractId');
+
+  let contractId = Number(contractIdField.value);
+  if (!Number.isFinite(contractId)) {
+    contractId = null;
+  }
+
+  const normalizeContractRef = (value) => {
+    if (value == null) return null;
+    const trimmed = String(value).trim();
+    if (!trimmed) return null;
+    return trimmed.slice(0, 100);
+  };
 
   // Optional: ensure monthly header for a specific period (year+month OR month=YYYY-MM)
   // If provided, this endpoint will also upsert a monthly_tax_headers row for that period.
@@ -159,27 +200,90 @@ async function handlePutCompanyContracts(req, res) {
   try {
     await conn.beginTransaction();
 
-    /* 1) อัปเดตหัว: UPSERT source_url */
-    // ถ้ายังไม่มีแถวใน company_contracts ให้สร้าง, ถ้ามีให้ UPDATE
-    await conn.query(
-      `
-      INSERT INTO company_contracts (company_id, source_url, created_by, updated_by)
-      VALUES (?, ?, ?, ?)
-      ON DUPLICATE KEY UPDATE
-        source_url = VALUES(source_url),
-        updated_by = VALUES(updated_by)
-      `,
-      [companyId, sourceUrl, userId, userId]
-    );
+    let currentHead = null;
+    if (contractId) {
+      const [[row]] = await conn.query(
+        `
+        SELECT id, company_id, contract_ref, source_url
+        FROM company_contracts
+        WHERE id = ? AND company_id = ?
+        LIMIT 1
+        `,
+        [contractId, companyId]
+      );
+      if (!row) {
+        await conn.rollback();
+        return res.status(404).json({ error: 'ไม่พบสัญญาสำหรับบริษัทนี้' });
+      }
+      currentHead = row;
+    } else {
+      const [[row]] = await conn.query(
+        `
+        SELECT id, company_id, contract_ref, source_url
+        FROM company_contracts
+        WHERE company_id = ?
+        ORDER BY updated_at DESC, id DESC
+        LIMIT 1
+        `,
+        [companyId]
+      );
+      if (row) {
+        contractId = row.id;
+        currentHead = row;
+      }
+    }
+
+    const nextSourceUrl = sourceField.present
+      ? normalizeUrl(sourceField.value)
+      : (currentHead ? currentHead.source_url : null);
+
+    const nextContractRef = contractRefField.present
+      ? normalizeContractRef(contractRefField.value)
+      : (currentHead ? currentHead.contract_ref : null);
+
+    if (contractId) {
+      await conn.query(
+        `
+        UPDATE company_contracts
+           SET source_url = ?,
+               contract_ref = ?,
+               updated_by = ?
+         WHERE id = ?
+        `,
+        [nextSourceUrl, nextContractRef, userId, contractId]
+      );
+    } else {
+      const [ins] = await conn.query(
+        `
+        INSERT INTO company_contracts (company_id, contract_ref, source_url, created_by, updated_by)
+        VALUES (?, ?, ?, ?, ?)
+        `,
+        [companyId, nextContractRef, nextSourceUrl, userId, userId]
+      );
+      contractId = ins.insertId;
+    }
+
+    currentHead = {
+      id: contractId,
+      company_id: companyId,
+      contract_ref: nextContractRef,
+      source_url: nextSourceUrl
+    };
 
     /* 2) กรณีไม่มี items (ผู้ใช้ล้างรายการทั้งหมด) */
     if (codes.length === 0) {
       await conn.query(
-        `UPDATE company_contract_items SET is_active = 0, updated_by = ? WHERE company_id = ?`,
-        [userId, companyId]
+        `UPDATE company_contract_items SET is_active = 0, updated_by = ? WHERE contract_id = ?`,
+        [userId, contractId]
       );
       await conn.commit();
-      return res.json({ success: true, source_url: sourceUrl, items: [] });
+      return res.json({
+        success: true,
+        contract_id: contractId,
+        contract_ref: currentHead.contract_ref,
+        source_url: currentHead.source_url,
+        items: []
+      });
     }
 
     /* 3) ตรวจสิทธิ์ code ต้องอยู่ใน G1/G2 เท่านั้น */
@@ -198,8 +302,8 @@ async function handlePutCompanyContracts(req, res) {
 
     /* 4) disable ทั้งหมดก่อน แล้ว upsert เฉพาะที่ส่งมา */
     await conn.query(
-      `UPDATE company_contract_items SET is_active = 0, updated_by = ? WHERE company_id = ?`,
-      [userId, companyId]
+      `UPDATE company_contract_items SET is_active = 0, updated_by = ? WHERE contract_id = ?`,
+      [userId, contractId]
     );
 
     for (const it of filtered) {
@@ -207,14 +311,14 @@ async function handlePutCompanyContracts(req, res) {
       await conn.query(
         `
         INSERT INTO company_contract_items
-          (company_id, sub_account_id, product_code, amount, is_active, created_by, updated_by)
-        VALUES (?, ?, ?, ?, 1, ?, ?)
+          (contract_id, company_id, sub_account_id, product_code, amount, is_active, created_by, updated_by)
+        VALUES (?, ?, ?, ?, ?, 1, ?, ?)
         ON DUPLICATE KEY UPDATE
           amount     = VALUES(amount),
           is_active  = 1,
           updated_by = VALUES(updated_by)
         `,
-        [companyId, sub, it.code, it.amount, userId, userId]
+        [contractId, companyId, sub, it.code, it.amount, userId, userId]
       );
     }
 
@@ -254,7 +358,14 @@ async function handlePutCompanyContracts(req, res) {
       // do not fail the main response if header ensure fails
     }
 
-    return res.json({ success: true, source_url: sourceUrl, items: filtered, header_id: ensuredHeaderId });
+    return res.json({
+      success: true,
+      contract_id: contractId,
+      contract_ref: currentHead.contract_ref,
+      source_url: currentHead.source_url,
+      items: filtered,
+      header_id: ensuredHeaderId
+    });
   } catch (err) {
     await conn.rollback();
     console.error('PUT company-contracts error:', err);

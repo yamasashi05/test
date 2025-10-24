@@ -984,26 +984,44 @@ async function createInvoiceFromMonthlyTax({
         contractRows = [];
       } else if (codes && codes.length > 0) {
         const [rows] = await conn.query(
-          `SELECT cc.product_code, cc.amount, s.product_name, s.sub_account_id
-         FROM company_contract_items cc
-    LEFT JOIN chart_of_accounts_sub s ON s.product_code = cc.product_code
-        WHERE cc.company_id = ?
-          AND cc.amount > 0
-          AND s.sub_account_id IN ('G1','G2')
-          AND cc.product_code IN (?)
-      ORDER BY s.sub_account_id, COALESCE(s.product_name, s.product_code)`,
+          `
+          SELECT cci.product_code,
+                 cci.amount,
+                 s.product_name,
+                 s.sub_account_id
+          FROM company_contract_items cci
+          JOIN company_contracts c
+            ON c.id = cci.contract_id
+          LEFT JOIN chart_of_accounts_sub s
+                 ON s.product_code = cci.product_code
+         WHERE c.company_id = ?
+           AND cci.is_active = 1
+           AND cci.amount > 0
+           AND s.sub_account_id IN ('G1','G2')
+           AND cci.product_code IN (?)
+         ORDER BY s.sub_account_id, COALESCE(s.product_name, s.product_code)
+          `,
           [hdr.company_id, codes]
         );
         contractRows = rows;
       } else {
         const [rows] = await conn.query(
-          `SELECT cc.product_code, cc.amount, s.product_name, s.sub_account_id
-         FROM company_contract_items cc
-    LEFT JOIN chart_of_accounts_sub s ON s.product_code = cc.product_code
-        WHERE cc.company_id = ?
-          AND cc.amount > 0
-          AND s.sub_account_id IN ('G1','G2')
-      ORDER BY s.sub_account_id, COALESCE(s.product_name, s.product_code)`,
+          `
+          SELECT cci.product_code,
+                 cci.amount,
+                 s.product_name,
+                 s.sub_account_id
+          FROM company_contract_items cci
+          JOIN company_contracts c
+            ON c.id = cci.contract_id
+          LEFT JOIN chart_of_accounts_sub s
+                 ON s.product_code = cci.product_code
+         WHERE c.company_id = ?
+           AND cci.is_active = 1
+           AND cci.amount > 0
+           AND s.sub_account_id IN ('G1','G2')
+         ORDER BY s.sub_account_id, COALESCE(s.product_name, s.product_code)
+          `,
           [hdr.company_id]
         );
         contractRows = rows;
