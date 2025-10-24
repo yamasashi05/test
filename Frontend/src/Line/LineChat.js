@@ -410,7 +410,7 @@ export default function LineChat({ openCompanyId }) {
                             <div className="line-chat-sidebar-header">
                                 <div className="d-flex align-items-center justify-content-between">
                                     <h6 className="mb-0"><i className="bi bi-people-fill me-2" />รายชื่อผู้ใช้</h6>
-                                    <button className="btn btn-sm btn-outline-success" onClick={() => setShowCompanyPopup(true)}>
+                                    <button className="btn btn-sm btn-outline" onClick={() => setShowCompanyPopup(true)}>
                                         <i className="bi bi-building-add"></i>
                                     </button>
                                 </div>
@@ -418,6 +418,15 @@ export default function LineChat({ openCompanyId }) {
                                     <i className="bi bi-search" />
                                     <input
                                         type="text"
+                                        style={{
+                                            height: 20,
+                                            paddingTop: 0,
+                                            paddingBottom: 0,
+                                            boxShadow: "none",
+                                            outline: "none",
+                                            caretColor: "#fff",
+                                            marginBottom: 5,
+                                        }}
                                         placeholder="ค้นหาผู้ใช้..."
                                         value={searchTerm}
                                         onChange={(e) => setSearchTerm(e.target.value)}
