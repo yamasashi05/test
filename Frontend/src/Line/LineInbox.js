@@ -721,7 +721,7 @@ export default function InboxPanel({
                   ผลลัพธ์
                 </button>
               </div>
-              <div className="form-check form-check-inline m-0" style={{ color: "rgba(255,255,255,0.75)" }}>
+              <div className="form-check form-check-inline m-0 d-flex align-items-center" style={{ color: "rgba(255,255,255,0.75)" }}>
                 <input
                   className="form-check-input"
                   type="checkbox"
