@@ -692,7 +692,8 @@
 }
 
 .ai-assistant-history__item-trigger {
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   border: 1px solid transparent;
   border-radius: 0.95rem;
   padding: 0.8rem 0.9rem;
@@ -821,22 +822,28 @@
 
 .ai-assistant-scopes__options {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.65rem;
+  /* Keep all scope options on one row */
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  /* Allow horizontal scroll on very small viewports instead of wrapping */
+  overflow-x: auto;
 }
 
 .ai-assistant-checkbox {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.45rem 0.8rem;
+  gap: 0.35rem;
+  padding: 0.35rem 0.6rem;
   border-radius: 999px;
   border: 1px solid rgba(111, 59, 255, 0.18);
   background: rgba(111, 59, 255, 0.08);
-  font-size: 0.83rem;
+  font-size: 0.78rem;
   color: #2c2a7a;
   transition: background 0.2s ease, border-color 0.2s ease;
 }
+
+/* Prevent label text from wrapping to a new line */
+.ai-assistant-checkbox { white-space: nowrap; }
 
 .ai-assistant-checkbox:hover {
   background: rgba(111, 59, 255, 0.16);
@@ -845,6 +852,8 @@
 
 .ai-assistant-checkbox input {
   accent-color: #5a33d1;
+  transform: scale(0.9);
+  transform-origin: left center;
 }
 
 .ai-assistant-messages {
@@ -1149,3 +1158,17 @@
     height: 56px;
   }
 }
+
+/* --- Chat message overflow fixes --- */
+/* Prevent horizontal scrollbar in the chat messages area */
+.ai-assistant-messages {
+  overflow-x: hidden;
+}
+
+/* Break long words/URLs so bubbles never force horizontal scroll */
+.ai-assistant-message__bubble,
+.ai-assistant-message__text {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
