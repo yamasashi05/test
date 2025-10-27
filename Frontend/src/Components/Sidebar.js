@@ -373,11 +373,11 @@ export default function Sidebar() {
 
       const name = lsName || payload.username || payload.name || payload.preferred_username || "";
       const email = lsEmail || payload.email || "";
-      const avatar = null; // avatar not supplied by current login flow; keep null
+      const picture = null; // picture not supplied by current login flow; keep null
 
-      return { name, email, avatar };
+      return { name, email, picture };
     } catch (e) {
-      return { name: "", email: "", avatar: null };
+      return { name: "", email: "", picture: null };
     }
   }, []);
 
@@ -711,10 +711,10 @@ export default function Sidebar() {
                   title={isCollapsed ? user.name : undefined}
                 >
                   <span className="menu-icon">
-                    {user.avatar ? (
-                      <img src={user.avatar} alt="avatar" className="avatar-img" />
+                    {user.picture ? (
+                      <img src={user.picture} alt="picture" className="picture-img" />
                     ) : (
-                      <div className="avatar-fallback">
+                      <div className="picture-fallback">
                         {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
                       </div>
                     )}
@@ -738,10 +738,10 @@ export default function Sidebar() {
                 {profileOpen && (
                   <div className="profile-panel">
                     <div className="profile-panel__header">
-                      {user.avatar ? (
-                        <img src={user.avatar} alt="avatar" className="profile-panel__avatar-img" />
+                      {user.picture ? (
+                        <img src={user.picture} alt="picture" className="profile-panel__picture-img" />
                       ) : (
-                        <div className="profile-panel__avatar-fallback">
+                        <div className="profile-panel__picture-fallback">
                           {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
                         </div>
                       )}
