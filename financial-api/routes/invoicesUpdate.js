@@ -1270,6 +1270,28 @@ router.get('/', authenticateToken, async (req, res) => {
   }
 });
 
+// 📤 GET /api/invoices/public/:id — ดึงใบแจ้งหนี้ (สาธารณะ: เฉพาะการดู)
+router.get('/public/:id', async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const [[row]] = await db.promise().query('SELECT * FROM quotations WHERE id = ? AND is_invoice = 1', [id]);
+    if (!row) return res.status(404).json({ error: 'ไม่พบข้อมูลใบแจ้งหนี้' });
+
+    const fmt = (d) => (d instanceof Date ? d.toLocaleDateString('sv-SE') : toDateOnly(d));
+    row.invoice_date = fmt(row.invoice_date);
+    row.due_date = fmt(row.due_date);
+
+    const [items] = await db.promise().query('SELECT * FROM quotation_items WHERE quotation_id = ?', [id]);
+    row.items = items;
+
+    res.json(row);
+  } catch (err) {
+    console.error('Fetch invoice error:', err);
+    res.status(500).json({ error: 'เกิดข้อผิดพลาดในการดึงข้อมูลใบแจ้งหนี้' });
+  }
+});
+
 // 📤 GET /api/invoices/:id — ดึงใบแจ้งหนี้ (กันสิทธิ์)
 router.get('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   const { id } = req.params;
