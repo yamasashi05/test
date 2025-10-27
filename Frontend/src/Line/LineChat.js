@@ -92,6 +92,7 @@ export default function LineChat({ openCompanyId }) {
         return d.toLocaleString([], {
             day: '2-digit',
             month: '2-digit',
+            year: 'numeric',
             hour: '2-digit',
             minute: '2-digit'
         });
@@ -216,9 +217,17 @@ export default function LineChat({ openCompanyId }) {
             const isChatOpen = isOpen && selectedUserId === msg.user_id;
             if (isChatOpen) {
                 setMessages(prev => {
-                    const exists = prev.find(m => m.id === msg.id);
-                    if (!exists) return [...prev, msg];
-                    return prev;
+                    let next = prev;
+                    // Remove the earliest optimistic outgoing message when real one arrives
+                    if (msg.direction === 'out') {
+                        const idx = next.findIndex(m => m.status === 'sending' && m.direction === 'out');
+                        if (idx !== -1) {
+                            next = [...next.slice(0, idx), ...next.slice(idx + 1)];
+                        }
+                    }
+                    const exists = next.find(m => m.id === msg.id);
+                    if (!exists) return [...next, msg];
+                    return next;
                 });
             } else {
                 const sender = users.find(u => u.user_id === msg.user_id);
@@ -231,6 +240,19 @@ export default function LineChat({ openCompanyId }) {
                     }
                 });
             }
+            // Optimistically update users list latest preview/time
+            setUsers(prev => prev.map(u => {
+                if (u.user_id !== msg.user_id) return u;
+                let pv = msg.text;
+                if (!pv && msg.file_path) {
+                    if (isImage(msg.file_path)) pv = '📷 รูปภาพ';
+                    else if (isPdf(msg.file_path)) pv = '📄 PDF';
+                    else if (isExcel(msg.file_path)) pv = '📊 Excel';
+                    else if (isWord(msg.file_path)) pv = '📄 เอกสาร';
+                    else pv = '📎 ไฟล์';
+                }
+                return { ...u, last_message: pv || u.last_message, last_message_at: msg.timestamp || new Date().toISOString() };
+            }));
             fetchUsers();
         };
 
@@ -239,17 +261,64 @@ export default function LineChat({ openCompanyId }) {
     }, [selectedUserId, users, isOpen]);
 
     const sendMessage = async () => {
+        if (!selectedUserId) return;
         if (!text.trim() && !file) return;
+
+        // Optimistic message so the chat shows instantly
+        const tempId = `temp-${Date.now()}`;
+        let previewUrl = null;
+        if (file && isImage(file.name)) {
+            try {
+                previewUrl = URL.createObjectURL(file);
+            } catch (e) {
+                previewUrl = null;
+            }
+        }
+        const optimistic = {
+            id: tempId,
+            user_id: selectedUserId,
+            direction: 'out',
+            message_type: file ? 'file' : 'text',
+            text: file ? (text || file.name) : text,
+            file_path: null,
+            preview_url: previewUrl,
+            timestamp: new Date().toISOString(),
+            is_read: false,
+            status: 'sending'
+        };
+        setMessages(prev => [...prev, optimistic]);
+
+        // Also update sidebar latest preview/time immediately
+        setUsers(prev => prev.map(u => {
+            if (u.user_id !== selectedUserId) return u;
+            let pv = text?.trim();
+            if (!pv && file) {
+                if (isImage(file.name)) pv = '📷 รูปภาพ';
+                else if (isPdf(file.name)) pv = '📄 PDF';
+                else if (isExcel(file.name)) pv = '📊 Excel';
+                else if (isWord(file.name)) pv = '📄 เอกสาร';
+                else pv = '📎 ไฟล์';
+            }
+            return { ...u, last_message: pv || u.last_message, last_message_at: optimistic.timestamp };
+        }));
+
         const form = new FormData();
         form.append('userId', selectedUserId);
         if (text) form.append('text', text);
         if (file) form.append('file', file);
 
-        await axios.post(`${BASE_URL}/api/line/push`, form, {
-            headers: { Authorization: `Bearer ${token}` }
-        });
-        setText('');
-        setFile(null);
+        try {
+            await axios.post(`${BASE_URL}/api/line/push`, form, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            // Real message will arrive via socket and replace optimistic
+        } catch (err) {
+            setMessages(prev => prev.map(m => m.id === tempId ? { ...m, status: 'failed' } : m));
+            toast.error('❌ ส่งข้อความไม่สำเร็จ');
+        } finally {
+            setText('');
+            setFile(null);
+        }
     };
 
     const updateUserCompany = async () => {
@@ -453,11 +522,6 @@ export default function LineChat({ openCompanyId }) {
                                             <div className="line-chat-user-info">
                                                 <div className="line-chat-user-top">
                                                     <span className="name">{user.display_name}</span>
-                                                    <span className="time">
-                                                        {user.last_message_at
-                                                            ? new Date(user.last_message_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                                                            : ''}
-                                                    </span>
                                                 </div>
                                                 <div className="line-chat-user-bottom">
                                                     <span className="preview">{user.last_message || 'ยังไม่มีข้อความ'}</span>
@@ -514,44 +578,60 @@ export default function LineChat({ openCompanyId }) {
                                         <div key={msg.id} className={`message-row ${msg.direction === 'out' ? 'outgoing' : 'incoming'}`}>
                                             <div className={`message-bubble ${msg.direction === 'out' ? 'outgoing' : 'incoming'}`}>
                                                 {msg.message_type === 'text' && <div className="message-text">{msg.text}</div>}
-                                                {msg.file_path && (
+                                                {(msg.preview_url || msg.file_path || (msg.status === 'sending' && msg.message_type === 'file')) && (
                                                     <div className="message-attachment">
-                                                        {isImage(msg.file_path) ? (
-                                                            <a
-                                                                href={`${BASE_URL}${msg.file_path}`}
-                                                                target="_blank"
-                                                                rel="noreferrer"
-                                                            >
-                                                                <img
-                                                                    src={`${BASE_URL}${msg.file_path}`}
-                                                                    alt="uploaded"
-                                                                />
-                                                            </a>
-                                                        ) : (
-                                                            <div className="file-link">
-                                                                {renderFileIcon(msg.file_path)}
+                                                        {msg.preview_url ? (
+                                                            <img
+                                                                src={msg.preview_url}
+                                                                alt="preview"
+                                                            />
+                                                        ) : msg.file_path ? (
+                                                            isImage(msg.file_path) ? (
                                                                 <a
                                                                     href={`${BASE_URL}${msg.file_path}`}
                                                                     target="_blank"
                                                                     rel="noreferrer"
                                                                 >
-                                                                    {msg.file_path.split('/').pop()}
+                                                                    <img
+                                                                        src={`${BASE_URL}${msg.file_path}`}
+                                                                        alt="uploaded"
+                                                                    />
                                                                 </a>
+                                                            ) : (
+                                                                <div className="file-link">
+                                                                    {renderFileIcon(msg.file_path)}
+                                                                    <a
+                                                                        href={`${BASE_URL}${msg.file_path}`}
+                                                                        target="_blank"
+                                                                        rel="noreferrer"
+                                                                    >
+                                                                        {msg.file_path.split('/').pop()}
+                                                                    </a>
+                                                                </div>
+                                                            )
+                                                        ) : (
+                                                            <div className="file-link">
+                                                                {renderFileIcon(msg.text || '')}
+                                                                <span>{msg.text || 'ไฟล์แนบ'}</span>
                                                             </div>
                                                         )}
                                                     </div>
                                                 )}
                                             </div>
                                             <div className="message-meta">
-                                                <span>{formatTime(msg.timestamp)}</span>
-                                                {msg.direction === 'out' && (
+                                                {msg.direction === 'out' ? (
                                                     <span>
-                                                        {msg.is_read
-                                                            ? 'อ่านแล้ว'
-                                                            : msg.status === 'sending'
-                                                                ? 'กำลังส่ง'
-                                                                : 'ส่งแล้ว'}
+                                                        {msg.status === 'failed'
+                                                            ? 'ส่งไม่สำเร็จ'
+                                                            : msg.is_read
+                                                                ? 'อ่านแล้ว'
+                                                                : msg.status === 'sending'
+                                                                    ? 'กำลังส่ง'
+                                                                    : 'ส่งแล้ว'}
+                                                        {' '}•{' '}{formatTime(msg.timestamp)}
                                                     </span>
+                                                ) : (
+                                                    <span>{formatTime(msg.timestamp)}</span>
                                                 )}
                                             </div>
                                         </div>
