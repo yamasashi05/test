@@ -442,15 +442,37 @@ export default function LineFlexDailyReportFull() {
           <div className="d-flex flex-wrap gap-2 align-items-end justify-content-between">
             <div className="fw-semibold">เลือกปลายทาง</div>
             <div className="d-flex flex-wrap gap-2 ms-auto">
-              {/* ✅ ค้นหา + กรองชนิด */}
-              <div className="input-group input-group-sm" style={{ maxWidth: 260 }}>
-                <span className="input-group-text"><i className="bi bi-search" /></span>
+              {/* ✅ ค้นหา + กรองชนิด (ปรับดีไซน์) */}
+              <div className="input-group input-group-sm line-dest-search" style={{ maxWidth: 260 }}>
+                <span className="input-group-text bg-transparent border-0 ps-2">
+                  <i className="bi bi-search text-muted" />
+                </span>
                 <input
                   type="text"
-                  className="form-control"
+                  className="form-control border-0 bg-transparent"
                   placeholder="ค้นหาชื่อ/ID"
-                  value={destQ} onChange={(e) => setDestQ(e.target.value)}
+                  style={{
+                          paddingTop: 0,
+                          paddingBottom: 0,
+                          boxShadow: "none",
+                          outline: "none",
+                          caretColor: "#fff",
+                          marginBottom: 0,
+                          }}
+                  value={destQ}
+                  onChange={(e) => setDestQ(e.target.value)}
+                  aria-label="ค้นหา ปลายทางตามชื่อหรือไอดี"
                 />
+                {destQ && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-link px-2 text-muted border-0 shadow-none"
+                    onClick={() => setDestQ("")}
+                    aria-label="ล้างคำค้น"
+                  >
+                    <i className="bi bi-x-circle-fill" />
+                  </button>
+                )}
               </div>
               <select className="form-select form-select-sm" value={destType} onChange={e => setDestType(e.target.value)}>
                 <option value="all">ทุกชนิด</option>

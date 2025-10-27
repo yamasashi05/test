@@ -552,6 +552,8 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
                 <th>วันที่</th>
                 <th>เลขที่ใบแจ้งหนี้</th>
                 <th>ชื่อลูกค้า</th>
+                <th>รายละเอียด</th>
+                <th>รหัสสินค้า</th>
                 <th>ยอดรวม</th>
                 <th>ยอดสุทธิ</th>
               </tr>

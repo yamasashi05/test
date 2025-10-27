@@ -282,6 +282,10 @@ app.use((req, res, next) => {
 
   // อนุญาต path ที่เป็น public
   const p = req.path || '';
+  // เปิดสิทธิ์ให้อ่านใบแจ้งหนี้/ใบเสร็จได้โดยไม่ต้อง auth (เฉพาะ GET เท่านั้น)
+  if (req.method === 'GET' && (p.startsWith('/api/invoices') || p.startsWith('/api/receipts'))) {
+    return next();
+  }
   if (
     p.startsWith('/api/auth/login') ||
     p.startsWith('/api/auth/register') ||

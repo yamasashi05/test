@@ -647,6 +647,13 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
 
     setLoadingConversationId(conversationId);
 
+    // Clear input and attachments immediately after sending
+    setDraftForConversation(conversationId, '');
+    setPendingFilesForConversation(conversationId, []);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+
     try {
       const formData = new FormData();
       formData.append('question', question);
@@ -672,11 +679,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
         messages: [...conversation.messages, assistantMessage],
       }));
 
-      setDraftForConversation(conversationId, '');
-      setPendingFilesForConversation(conversationId, []);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
+      // no-op: already cleared optimistically above
     } catch (error) {
       const message = extractErrorMessage(error);
       applyConversationUpdate(conversationId, (conversation) => ({
@@ -1020,39 +1023,6 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
 
         <div className="ai-assistant-body">
           <div className="ai-assistant-main">
-            <section className="ai-assistant-scopes" aria-label="Context sources">
-              <p className="ai-assistant-scopes__title">Context to analyze</p>
-              <div className="ai-assistant-scopes__options">
-                <label className="ai-assistant-checkbox">
-                  <input
-                    type="checkbox"
-                    name="includeSiteMap"
-                    checked={scopes.includeSiteMap}
-                    onChange={handleScopeChange}
-                  />
-                  <span>Website pages</span>
-                </label>
-                <label className="ai-assistant-checkbox">
-                  <input
-                    type="checkbox"
-                    name="includeDatabase"
-                    checked={scopes.includeDatabase}
-                    onChange={handleScopeChange}
-                  />
-                  <span>Database snapshot</span>
-                </label>
-                <label className="ai-assistant-checkbox">
-                  <input
-                    type="checkbox"
-                    name="includeDocs"
-                    checked={scopes.includeDocs}
-                    onChange={handleScopeChange}
-                  />
-                  <span>Documentation</span>
-                </label>
-              </div>
-            </section>
-
             <div className="ai-assistant-messages" ref={messageListRef}>
               {messages.map((message) => (
                 <article key={message.id} className={`ai-assistant-message ai-assistant-message--${message.role}`}>
