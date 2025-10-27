@@ -455,3 +455,37 @@
         flex: 1;
     }
 }
+
+/* ---- FlexDailyReport: destination search (pill style) ---- */
+.line-dest-search {
+    background: #f8f9fa;
+    border: 1px solid rgba(0,0,0,0.08);
+    border-radius: 999px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    transition: box-shadow .15s ease, border-color .15s ease, background .15s ease;
+}
+
+.line-dest-search:focus-within {
+    background: #ffffff;
+    border-color: rgba(13,110,253,.35);
+    box-shadow: 0 0 0 .15rem rgba(13,110,253,.15);
+}
+
+.line-dest-search .input-group-text,
+.line-dest-search .form-control,
+.line-dest-search .btn {
+    background: transparent !important;
+    border: 0 !important;
+}
+
+.line-dest-search .form-control {
+    padding-left: 2px;
+}
+
+.line-dest-search .bi-search {
+    opacity: .7;
+}
+
+.line-dest-search .btn-link {
+    text-decoration: none;
+}
