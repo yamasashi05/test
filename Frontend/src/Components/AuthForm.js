@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
@@ -20,6 +20,12 @@ export default function AuthForm({ onAuthSuccess }) {
   const [loading, setLoading] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    if (typeof document === 'undefined') {
+      return false;
+    }
+    return document.documentElement.getAttribute('data-bs-theme') === 'dark';
+  });
   const navigate = useNavigate();
   const [language, setLanguage] = useState(() => localStorage.getItem("language") || "th");
 
@@ -118,6 +124,32 @@ export default function AuthForm({ onAuthSuccess }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+
+    const syncTheme = () => {
+      setIsDarkMode(document.documentElement.getAttribute('data-bs-theme') === 'dark');
+    };
+
+    syncTheme();
+
+    const handleThemeChanged = (event) => {
+      if (event?.detail) {
+        setIsDarkMode(event.detail === 'dark');
+        return;
+      }
+      syncTheme();
+    };
+
+    window.addEventListener('theme-changed', handleThemeChanged);
+
+    return () => {
+      window.removeEventListener('theme-changed', handleThemeChanged);
+    };
+  }, []);
+
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
@@ -154,6 +186,8 @@ export default function AuthForm({ onAuthSuccess }) {
       allowOutsideClick: false,
       didOpen: () => Swal.showLoading(),
       showConfirmButton: false,
+      background: isDarkMode ? '#0f172a' : '#fff',
+      color: isDarkMode ? '#e2e8f0' : undefined
     });
     try {
       const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/auth/forgot-password`, {
@@ -164,7 +198,9 @@ export default function AuthForm({ onAuthSuccess }) {
         icon: 'info',
         title: lang[language].resetLinkSent,
         text: res.data.message || '',
-        confirmButtonColor: '#00406A'
+        confirmButtonColor: '#00406A',
+        background: isDarkMode ? '#0f172a' : '#fff',
+        color: isDarkMode ? '#e2e8f0' : undefined
       });
       setForgotMode(false);
       setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
@@ -172,7 +208,7 @@ export default function AuthForm({ onAuthSuccess }) {
       Swal.close();
       const message = err.response?.data?.error || lang[language].generalError;
       setError(message);
-      Swal.fire({ icon: 'error', title: lang[language].errorTitle, text: message, confirmButtonColor: '#00406A' });
+      Swal.fire({ icon: 'error', title: lang[language].errorTitle, text: message, confirmButtonColor: '#00406A', background: isDarkMode ? '#0f172a' : undefined, color: isDarkMode ? '#e2e8f0' : undefined });
     } finally {
       setLoading(false);
     }
@@ -210,7 +246,9 @@ export default function AuthForm({ onAuthSuccess }) {
           icon: 'success',
           title: lang[language].registrationSuccess,
           text: lang[language].confirmEmail,
-          confirmButtonColor: '#00406A'
+          confirmButtonColor: '#00406A',
+          background: isDarkMode ? '#0f172a' : '#fff',
+          color: isDarkMode ? '#e2e8f0' : undefined
         });
         setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
       } else {
@@ -231,7 +269,8 @@ export default function AuthForm({ onAuthSuccess }) {
           text: `${lang[language].welcomeUserText}${res.data.user.username || ''}!`,
           timer: 900,
           showConfirmButton: false,
-          background: '#fff'
+          background: isDarkMode ? '#0f172a' : '#fff',
+          color: isDarkMode ? '#e2e8f0' : undefined
         });
         onAuthSuccess?.(res.data.user);
         navigate('/');
@@ -241,18 +280,76 @@ export default function AuthForm({ onAuthSuccess }) {
       const errorMessage = err.response?.data?.error || '';
       if (errorMessage.includes('User not found') || errorMessage.includes('ไม่พบผู้ใช้')) {
         setError(lang[language].userNotFound);
-        Swal.fire({ icon: 'error', title: lang[language].userNotFound, text: errorMessage, confirmButtonColor: '#00406A' });
+        Swal.fire({ icon: 'error', title: lang[language].userNotFound, text: errorMessage, confirmButtonColor: '#00406A', background: isDarkMode ? '#0f172a' : undefined, color: isDarkMode ? '#e2e8f0' : undefined });
       } else if (errorMessage.includes('Invalid password') || errorMessage.includes('รหัสผ่านไม่ถูกต้อง')) {
         setError(lang[language].wrongPassword);
-        Swal.fire({ icon: 'error', title: lang[language].wrongPassword, text: errorMessage, confirmButtonColor: '#00406A' });
+        Swal.fire({ icon: 'error', title: lang[language].wrongPassword, text: errorMessage, confirmButtonColor: '#00406A', background: isDarkMode ? '#0f172a' : undefined, color: isDarkMode ? '#e2e8f0' : undefined });
       } else {
         setError(lang[language].loginError);
-        Swal.fire({ icon: 'error', title: lang[language].loginError, text: errorMessage || lang[language].generalError, confirmButtonColor: '#300398ff' });
+        Swal.fire({ icon: 'error', title: lang[language].loginError, text: errorMessage || lang[language].generalError, confirmButtonColor: '#300398ff', background: isDarkMode ? '#0f172a' : undefined, color: isDarkMode ? '#e2e8f0' : undefined });
       }
     } finally {
       setLoading(false);
     }
   };
+
+  const palette = useMemo(() => (
+    isDarkMode
+      ? {
+          background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+          card: 'rgba(15, 23, 42, 0.92)',
+          surface: 'rgba(30, 41, 59, 0.86)',
+          shadow: '0 24px 55px rgba(8, 15, 34, 0.65)',
+          text: '#e2e8f0',
+          heading: '#f8fafc',
+          muted: 'rgba(203, 213, 225, 0.82)',
+          border: '1px solid rgba(148, 163, 184, 0.45)',
+          inputBg: 'rgba(15, 23, 42, 0.68)',
+          inputBorder: '1px solid rgba(148, 163, 184, 0.35)',
+          link: '#38bdf8',
+          buttonBg: '#0ea5e9',
+          buttonColor: '#0b1120',
+          buttonBorder: '1px solid rgba(14, 165, 233, 0.55)',
+          toggleGradient: 'linear-gradient(135deg, rgba(14, 165, 233, 0.75), rgba(59, 130, 246, 0.82))',
+          toggleText: 'rgba(226, 232, 240, 0.96)',
+          toggleTitle: '#f8fafc',
+          toggleSubtext: 'rgba(203, 213, 225, 0.88)',
+          error: '#f87171',
+          errorBg: 'rgba(248, 113, 113, 0.18)',
+          errorBorder: '1px solid rgba(248, 113, 113, 0.45)',
+          plainButtonBorder: '1px solid rgba(148, 163, 184, 0.4)',
+          plainButtonColor: '#e2e8f0',
+          overlay: 'rgba(15, 23, 42, 0.45)',
+          logoBorder: '2px solid rgba(14, 165, 233, 0.6)'
+        }
+      : {
+          background: 'linear-gradient(to right, #f9efefff, #c9d6ff)',
+          card: '#fff',
+          surface: '#fff',
+          shadow: '0 5px 15px rgba(0, 0, 0, 0.35)',
+          text: '#333',
+          heading: '#333',
+          muted: '#666',
+          border: 'none',
+          inputBg: '#eee',
+          inputBorder: '1px solid transparent',
+          link: '#333',
+          buttonBg: '#00406A',
+          buttonColor: '#fff',
+          buttonBorder: '1px solid transparent',
+          toggleGradient: 'linear-gradient(to right, #033c63c4, #00406A)',
+          toggleText: 'rgba(255, 255, 255, 0.9)',
+          toggleTitle: '#fff',
+          toggleSubtext: 'rgba(255, 255, 255, 0.9)',
+          error: '#ff6b6b',
+          errorBg: 'rgba(255, 107, 107, 0.1)',
+          errorBorder: '1px solid rgba(255, 107, 107, 0.3)',
+          plainButtonBorder: '2px solid rgba(255, 255, 255, 1)',
+          plainButtonColor: '#fff',
+          overlay: 'rgba(255, 255, 255, 0.6)',
+          logoBorder: '2px solid rgba(255, 255, 255, 1)'
+        }
+  ), [isDarkMode]);
 
   const CompanyLogo = () => (
     <img
@@ -263,7 +360,7 @@ export default function AuthForm({ onAuthSuccess }) {
         height: 'clamp(100px, 8.32vw, 62.4px)',
         borderRadius: '100%',
         marginBottom: 'clamp(15.6px, 3.12vw, 20.8px)',
-        border: '2px solid rgba(255, 255, 255, 1)',
+        border: palette.logoBorder,
       }}
     />
   );
@@ -272,21 +369,22 @@ export default function AuthForm({ onAuthSuccess }) {
       position: 'absolute',
       top: 0,
       left: 0,
-      width: '100vw', 
+      width: '100vw',
       minHeight: '100vh',
-      background: 'linear-gradient(to right, #f9efefff, #c9d6ff)',
+      background: palette.background,
       display: 'flex',
       alignItems: isMobile ? 'flex-start' : 'center',
       justifyContent: 'center',
       fontFamily: "'Montserrat', sans-serif",
       boxSizing: 'border-box',
       padding: isMobile ? '5vh 0' : '0',
-      overflowX: 'hidden', 
+      overflowX: 'hidden',
+      color: palette.text,
     },
     loginContainer: {
-      backgroundColor: '#fff',
+      backgroundColor: palette.card,
       borderRadius: 'clamp(20px, 4vw, 30px)',
-      boxShadow: '0 5px 15px rgba(0, 0, 0, 0.35)',
+      boxShadow: palette.shadow,
       position: 'relative',
       overflow: 'hidden',
       width: 'clamp(350px, 95vw, 900px)',
@@ -296,6 +394,7 @@ export default function AuthForm({ onAuthSuccess }) {
       display: 'flex',
       flexDirection: isMobile ? 'column' : 'row',
       margin: 'clamp(10px, 2vw, 20px)',
+      border: palette.border,
     },
     formContainerDesktop: {
       position: 'absolute', top: 0, left: 0, height: '100%', width: '50%',
@@ -312,23 +411,25 @@ export default function AuthForm({ onAuthSuccess }) {
         flex: 1,
     },
     formContent: {
-      backgroundColor: '#fff',
+      backgroundColor: palette.surface,
       display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column',
       padding: 'clamp(30px, 5vw, 50px)',
       width: '100%', height: '100%', boxSizing: 'border-box',
+      color: palette.text,
     },
     input: {
-      backgroundColor: '#eee', border: 'none',
+      backgroundColor: palette.inputBg, border: palette.inputBorder,
       margin: 'clamp(7px, 1.2vw, 9px) 0',
       padding: 'clamp(10px, 2.2vw, 12px) clamp(14px, 2.2vw, 18px)',
       fontSize: 'clamp(13.5px, 2.2vw, 14.5px)',
-      borderRadius: '8px', width: '100%', outline: 'none', boxSizing: 'border-box'
+      borderRadius: '8px', width: '100%', outline: 'none', boxSizing: 'border-box',
+      color: palette.text,
     },
     button: {
-      backgroundColor: '#00406A', color: '#fff',
+      backgroundColor: palette.buttonBg, color: palette.buttonColor,
       fontSize: 'clamp(12px, 2.2vw, 13px)',
       padding: 'clamp(10px, 2.2vw, 12px) clamp(40px, 6.5vw, 50px)',
-      border: '1px solid transparent', borderRadius: '8px',
+      border: palette.buttonBorder, borderRadius: '8px',
       fontWeight: '600', letterSpacing: '0.5px', textTransform: 'uppercase',
       marginTop: 'clamp(10px, 2.2vw, 12px)', cursor: 'pointer'
     },
@@ -346,14 +447,15 @@ export default function AuthForm({ onAuthSuccess }) {
       zIndex: 1000,
       transform: isMobile ? 'none' : (isRegister ? 'translateX(-100%)' : 'translateX(0)'),
       flexShrink: 0,
+      background: palette.overlay,
     },
     toggle: {
-      background: 'linear-gradient(to right, #033c63c4, #00406A)',
-      height: '100%', color: '#fff', position: 'relative',
+      background: palette.toggleGradient,
+      height: '100%', color: palette.toggleText, position: 'relative',
       left: isMobile ? '0' : '-100%',
       width: isMobile ? '100%' : '200%',
       transform: isMobile ? 'none' : (isRegister ? 'translateX(50%)' : 'translateX(0)'),
-      transition: 'all 0.6s ease-in-out'
+      transition: 'all 0.6s ease-in-out',
     },
     togglePanel: {
       position: isMobile ? 'relative' : 'absolute',
@@ -361,7 +463,8 @@ export default function AuthForm({ onAuthSuccess }) {
       height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column',
       padding: 'clamp(30px, 5vw, 40px)', textAlign: 'center',
       top: 0, transition: 'all 0.6s ease-in-out',
-      minHeight: isMobile ? '250px' : 'auto'
+      minHeight: isMobile ? '250px' : 'auto',
+      color: palette.toggleText,
     },
     toggleLeft: {
       display: isMobile ? (isRegister ? 'flex' : 'none') : 'flex',
@@ -373,13 +476,13 @@ export default function AuthForm({ onAuthSuccess }) {
       right: isMobile ? 'auto' : 0,
       transform: isMobile ? 'none' : (isRegister ? 'translateX(200%)' : 'translateX(0)'),
     },
-    hiddenButton: { backgroundColor: 'transparent', border: '2px solid #fff', color: '#fff' },
-    link: { color: '#333', fontSize: 'clamp(13px, 2.2vw, 14px)', textDecoration: 'none', margin: '15px 0 10px' },
-    span: { fontSize: 'clamp(12px, 2.2vw, 13px)', color: '#666', marginBottom: '20px' },
-    title: { fontSize: 'clamp(22px, 4.5vw, 28px)', fontWeight: 'bold', color: '#333', margin: '0 0 15px 0', padding: 0 },
-    toggleTitle: { fontSize: 'clamp(24px, 4.5vw, 32px)', fontWeight: 'bold', color: '#fff', margin: '0 0 15px 0', padding: 0 },
-    toggleText: { color: 'rgba(255, 255, 255, 0.9)', marginBottom: '25px', lineHeight: '1.5', fontSize: 'clamp(14px, 2.8vw, 15px)', margin: '0 0 25px 0', padding: '0 15px' },
-    errorText: { color: '#ff6b6b', fontSize: 'clamp(12px, 2.2vw, 13px)', marginTop: '10px', textAlign: 'center', backgroundColor: 'rgba(255, 107, 107, 0.1)', padding: '8px 12px', borderRadius: '6px', border: '1px solid rgba(255, 107, 107, 0.3)', maxWidth: '100%', wordWrap: 'break-word' }
+    hiddenButton: { backgroundColor: 'transparent', border: palette.plainButtonBorder, color: palette.plainButtonColor },
+    link: { color: palette.link, fontSize: 'clamp(13px, 2.2vw, 14px)', textDecoration: 'none', margin: '15px 0 10px' },
+    span: { fontSize: 'clamp(12px, 2.2vw, 13px)', color: palette.muted, marginBottom: '20px' },
+    title: { fontSize: 'clamp(22px, 4.5vw, 28px)', fontWeight: 'bold', color: palette.heading, margin: '0 0 15px 0', padding: 0 },
+    toggleTitle: { fontSize: 'clamp(24px, 4.5vw, 32px)', fontWeight: 'bold', color: palette.toggleTitle, margin: '0 0 15px 0', padding: 0 },
+    toggleText: { color: palette.toggleSubtext, marginBottom: '25px', lineHeight: '1.5', fontSize: 'clamp(14px, 2.8vw, 15px)', margin: '0 0 25px 0', padding: '0 15px' },
+    errorText: { color: palette.error, fontSize: 'clamp(12px, 2.2vw, 13px)', marginTop: '10px', textAlign: 'center', backgroundColor: palette.errorBg, padding: '8px 12px', borderRadius: '6px', border: palette.errorBorder, maxWidth: '100%', wordWrap: 'break-word' }
   });
 
   const styles = getStyles(isMobile, form.isRegister);

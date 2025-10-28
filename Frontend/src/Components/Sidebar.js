@@ -245,9 +245,18 @@ export default function Sidebar() {
   }, []);
 
   useEffect(() => {
-    document.documentElement.setAttribute("data-bs-theme", darkMode ? "dark" : "light");
-    document.documentElement.style.colorScheme = darkMode ? "dark" : "light";
+    const theme = darkMode ? "dark" : "light";
+    document.documentElement.setAttribute("data-bs-theme", theme);
+    document.documentElement.style.colorScheme = theme;
     localStorage.setItem("darkMode", JSON.stringify(darkMode));
+
+    if (typeof window !== "undefined") {
+      try {
+        window.dispatchEvent(new CustomEvent("theme-changed", { detail: theme }));
+      } catch (error) {
+        // Ignore dispatch failures (e.g. older browsers without CustomEvent support).
+      }
+    }
   }, [darkMode]);
 
   useEffect(() => {
