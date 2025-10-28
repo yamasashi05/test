@@ -3,6 +3,33 @@
   background-color: black;
 }
 
+.app-shell {
+  min-height: 100vh;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.app-shell.container-fluid {
+  padding-inline: clamp(1rem, 3vw, 2.5rem);
+  padding-block: clamp(1rem, 3vw, 2rem);
+}
+
+@media (max-width: 991.98px) {
+  .app-shell.container-fluid {
+    padding-inline: clamp(0.75rem, 4vw, 1.5rem);
+    padding-block: clamp(0.75rem, 4vw, 1.5rem);
+  }
+}
+
+@media (max-width: 575.98px) {
+  .app-shell.container-fluid {
+    padding-inline: clamp(0.75rem, 6vw, 1.25rem);
+    padding-top: clamp(0.75rem, 6vw, 1.1rem);
+    padding-bottom: clamp(1.25rem, 8vw, 1.75rem);
+  }
+}
+
 .App-logo {
   height: 40vmin;
   pointer-events: none;
@@ -86,6 +113,7 @@ body {
   font-family: var(--bs-font-sans-serif);
   background-color: var(--app-body-bg);
   color: var(--app-body-color);
+  transition: padding-left 0.3s ease-in-out, background-color 0.3s ease, color 0.3s ease;
 }
 
 .sidebar-layout {
@@ -97,6 +125,8 @@ body {
 .sidebar-layout__content {
   flex: 1;
   overflow-x: hidden;
+  width: 100%;
+  max-width: 100%;
 }
 
 .bubble {
@@ -129,12 +159,6 @@ body {
   }
 }
 
-/* Add this to your GLOBAL CSS file (e.g., index.css) */
-body {
-  /* Smoothly transition the padding */
-  transition: padding-left 0.3s ease-in-out;
-}
-
 /* When sidebar is expanded, push content to the right */
 body.sidebar-expanded {
   padding-left: 260px; /* Must match sidebar width */
@@ -145,11 +169,25 @@ body.sidebar-collapsed {
   padding-left: 80px; /* Must match collapsed sidebar width */
 }
 
-/* On mobile, remove the padding as the sidebar will be hidden */
-@media (max-width: 768px) {
+body.sidebar-expanded.settings-nav-open {
+  padding-left: 520px; /* 260 (main) + 260 (settings) */
+}
+
+body.sidebar-collapsed.settings-nav-open {
+  padding-left: 340px; /* 80 (main) + 260 (settings) */
+}
+
+/* On mobile and tablet, remove the padding as the sidebar will be hidden */
+@media (max-width: 991.98px) {
   body.sidebar-expanded,
-  body.sidebar-collapsed {
+  body.sidebar-collapsed,
+  body.sidebar-expanded.settings-nav-open,
+  body.sidebar-collapsed.settings-nav-open {
     padding-left: 0;
+  }
+
+  body.settings-nav-open {
+    overflow: hidden;
   }
 }
 .visually-hidden {
@@ -162,5 +200,15 @@ body.sidebar-collapsed {
   clip: rect(0, 0, 0, 0) !important;
   white-space: nowrap !important;
   border: 0 !important;
+}
+
+@media (max-width: 575.98px) {
+  .sidebar-layout {
+    padding-top: calc(44px + 1rem);
+  }
+
+  .sidebar-layout__content {
+    padding-bottom: 1.5rem;
+  }
 }
 
