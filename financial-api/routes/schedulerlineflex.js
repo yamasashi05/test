@@ -12,6 +12,7 @@ const mailer = require('../utils/mailer');
 const lineNotifier = require('../utils/lineNotifier');
 const fs = require('fs');
 const path = require('path');
+const puppeteer = require('puppeteer');
 require('dotenv').config();
 
 /* ========================= CONFIG ========================= */
@@ -210,6 +211,219 @@ async function prepareInvoiceAttachmentFromUploads(invoice) {
     fileName: latestName,
     size: latestStat?.size || 0,
   };
+}
+
+async function renderInvoicePdfBuffer({ url, invoice, customer, company }) {
+  if (!url || !invoice?.id) return null;
+
+  let browser;
+  try {
+    browser = await puppeteer.launch({
+      headless: true,
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+      ],
+    });
+
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1300, height: 1800, deviceScaleFactor: 2 });
+
+    // Pre-seed auth token for the front-end (mirrors login payload)
+    if (process.env.JWT_SECRET) {
+      const schedulerToken = jwt.sign(
+        {
+          id: 0,
+          username: 'scheduler',
+          role: 'system',
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: '10m' },
+      );
+      await page.evaluateOnNewDocument((token) => {
+        try {
+          window.localStorage.setItem('token', token);
+        } catch { /* ignore */ }
+      }, schedulerToken);
+    }
+
+    const invoicePath = `/api/quotations/${invoice.id}`;
+    const customerPath = customer?.id ? `/api/customers/id/${customer.id}` : null;
+    const companyPath = company?.id ? `/api/sme_company/${company.id}` : null;
+
+    await page.setRequestInterception(true);
+    page.on('request', (request) => {
+      const method = request.method();
+      if (method !== 'GET') {
+        request.continue().catch(() => {});
+        return;
+      }
+
+      let parsed;
+      try {
+        parsed = new URL(request.url());
+      } catch {
+        request.continue().catch(() => {});
+        return;
+      }
+
+      const pathname = parsed.pathname || '';
+
+      if (invoicePath && pathname === invoicePath) {
+        request.respond({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(invoice),
+        }).catch(() => {});
+        return;
+      }
+
+      if (customerPath && pathname === customerPath) {
+        request.respond({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(customer),
+        }).catch(() => {});
+        return;
+      }
+
+      if (companyPath && pathname === companyPath) {
+        request.respond({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(company),
+        }).catch(() => {});
+        return;
+      }
+
+      request.continue().catch(() => {});
+    });
+
+    await page.goto(url, { waitUntil: 'networkidle0', timeout: 120000 });
+    await page.waitForSelector('.idoc-a4-paper', { timeout: 60000 });
+    await page.waitForTimeout(600);
+
+    return await page.pdf({
+      format: 'A4',
+      printBackground: true,
+      margin: { top: '0mm', bottom: '0mm', left: '0mm', right: '0mm' },
+    });
+  } catch (err) {
+    console.error('[Scheduler] renderInvoicePdfBuffer error', err?.message || err);
+    return null;
+  } finally {
+    if (browser) {
+      try {
+        await browser.close();
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+}
+
+async function generateInvoicePdfToUploads(invoiceRow, { connection, customer, company } = {}) {
+  const invoiceId = Number(invoiceRow?.id);
+  if (!Number.isFinite(invoiceId)) return null;
+
+  const printBaseRaw = (process.env.INVOICE_PRINT_BASE_URL || BASE_URL || '').trim();
+  if (!printBaseRaw) {
+    console.warn('[Scheduler] INVOICE_PRINT_BASE_URL or BASE_URL is not configured for invoice PDF generation.');
+    return null;
+  }
+  const printBase = printBaseRaw.replace(/\/+$/, '');
+
+  let dbConnection = connection;
+  let releaseAfter = false;
+  if (!dbConnection) {
+    dbConnection = await db.promise().getConnection();
+    releaseAfter = true;
+  }
+
+  try {
+    const [[invoiceFull]] = await dbConnection.query(
+      `SELECT q.*, u.username AS created_by_username
+         FROM quotations q
+         LEFT JOIN users u ON q.created_by = u.id
+        WHERE q.id = ? AND q.is_invoice = 1`,
+      [invoiceId]
+    );
+    if (!invoiceFull) {
+      console.warn(`[Scheduler] Invoice ${invoiceId} not found for PDF generation.`);
+      return null;
+    }
+
+    const [items] = await dbConnection.query(
+      'SELECT * FROM quotation_items WHERE quotation_id = ? ORDER BY id',
+      [invoiceId]
+    );
+    invoiceFull.items = items;
+
+    let customerData = customer;
+    if (!customerData || customerData.id !== invoiceFull.customer_id || !Array.isArray(customerData.emails)) {
+      if (invoiceFull.customer_id) {
+        const [[customerRow]] = await dbConnection.query(
+          'SELECT * FROM customers WHERE id = ? LIMIT 1',
+          [invoiceFull.customer_id]
+        );
+        if (customerRow) {
+          const [emails] = await dbConnection.query(
+            'SELECT id, email, type, is_primary, is_active FROM customer_emails WHERE customer_id = ?',
+            [invoiceFull.customer_id]
+          );
+          customerRow.emails = emails;
+          customerData = customerRow;
+        }
+      }
+    }
+
+    let companyData = company;
+    if (!companyData || companyData.id !== invoiceFull.company_id || !companyData.company_name) {
+      if (invoiceFull.company_id) {
+        const [[companyRow]] = await dbConnection.query(
+          `SELECT id, company_name, name_en, tax_id, email, address, tel, website, bank, account_name, account_id, qr_code
+             FROM sme_company WHERE id = ? LIMIT 1`,
+          [invoiceFull.company_id]
+        );
+        if (companyRow) {
+          companyData = companyRow;
+        }
+      }
+    }
+
+    await fsAsync.mkdir(LINE_INVOICE_UPLOAD_DIR, { recursive: true });
+
+    const invoiceLabel = invoiceFull.invoice_ref || invoiceFull.quotation_no || `INV-${invoiceFull.id}`;
+    const safeBase = sanitizeFilenameSegment(invoiceLabel, 'invoice');
+    const timeSuffix = Date.now();
+    const fileName = `${safeBase}-${timeSuffix}.pdf`;
+    const absolutePath = path.join(LINE_INVOICE_UPLOAD_DIR, fileName);
+
+    console.log(`[Scheduler] Generating invoice PDF ${invoiceFull.invoice_ref || invoiceFull.id} via ${printBase}`);
+
+    const pdfBuffer = await renderInvoicePdfBuffer({
+      url: `${printBase}/invoice/${invoiceFull.id}/print`,
+      invoice: invoiceFull,
+      customer: customerData,
+      company: companyData,
+    });
+
+    if (!pdfBuffer || !pdfBuffer.length) {
+      console.warn(`[Scheduler] Invoice ${invoiceId} PDF generation returned empty buffer.`);
+      return null;
+    }
+
+    await fsAsync.writeFile(absolutePath, pdfBuffer);
+    return { fileName, absolutePath };
+  } catch (err) {
+    console.error(`[Scheduler] Invoice ${invoiceId} PDF generation error`, err.message);
+    return null;
+  } finally {
+    if (releaseAfter && dbConnection) {
+      dbConnection.release();
+    }
+  }
 }
 
 function ymdInTZ(tz = TZ, d = new Date()) {
@@ -1287,11 +1501,32 @@ async function sendInvoicesToTargetsWithAttachments(targets, invoicesByCustomer,
     return row || null;
   };
 
-  const loadAttachment = async (invoiceRow) => {
+  const loadAttachment = async (invoiceRow, { customer, company, jobId } = {}) => {
     const invoiceId = invoiceRow?.id;
     if (!invoiceId) return null;
     if (attachmentCache.has(invoiceId)) return attachmentCache.get(invoiceId);
-    const attachment = await prepareInvoiceAttachmentFromUploads(invoiceRow);
+    let attachment = await prepareInvoiceAttachmentFromUploads(invoiceRow);
+
+    if (!attachment) {
+      const generated = await generateInvoicePdfToUploads(invoiceRow, {
+        connection,
+        customer,
+        company,
+      });
+      if (generated) {
+        attachment = await prepareInvoiceAttachmentFromUploads(invoiceRow);
+        if (!attachment) {
+          console.warn(
+            `[Scheduler] job ${jobId || 'manual'} invoice ${invoiceId} PDF generated but attachment lookup still failed`
+          );
+        }
+      } else {
+        console.warn(
+          `[Scheduler] job ${jobId || 'manual'} invoice ${invoiceId} PDF auto-generation skipped or failed`
+        );
+      }
+    }
+
     attachmentCache.set(invoiceId, attachment || null);
     return attachment || null;
   };
@@ -1357,7 +1592,11 @@ async function sendInvoicesToTargetsWithAttachments(targets, invoicesByCustomer,
 
         const attachments = [];
         try {
-          const attachment = await loadAttachment(invoiceRow);
+          const attachment = await loadAttachment(invoiceRow, {
+            customer: customerRow,
+            company: companyRow,
+            jobId,
+          });
           if (attachment?.url) {
             attachments.push(attachment);
             summary.attachments += 1;
