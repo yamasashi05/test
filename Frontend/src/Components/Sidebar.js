@@ -160,7 +160,6 @@ export default function Sidebar() {
   const [floatingMenuStyles, setFloatingMenuStyles] = useState(null);
   const mobileToggleRef = useRef(null);
   const navId = "primary-sidebar-navigation";
-  const [avatarUrl, setAvatarUrl] = useState(null);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -243,21 +242,6 @@ export default function Sidebar() {
       window.removeEventListener("language-changed", handleLanguageChange);
       window.removeEventListener("storage", handleStorageChange);
     };
-  }, []);
-
-  // Fetch user avatar/picture_url for profile image
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await api.get('/me');
-        const url = res?.data?.avatar_url || res?.data?.picture_url || null;
-        if (!cancelled) setAvatarUrl(url);
-      } catch (_) {
-        // ignore
-      }
-    })();
-    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -726,15 +710,15 @@ export default function Sidebar() {
                   onClick={() => setProfileOpen((v) => !v)}
                   title={isCollapsed ? user.name : undefined}
                 >
-                    <span className="menu-icon">
-                      {(avatarUrl || user.picture) ? (
-                        <img src={avatarUrl || user.picture} alt="avatar" className="avatar-img" />
-                      ) : (
-                        <div className="avatar-fallback">
-                          {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
-                        </div>
-                      )}
-                    </span>
+                  <span className="menu-icon">
+                    {user.picture ? (
+                      <img src={user.picture} alt="picture" className="picture-img" />
+                    ) : (
+                      <div className="picture-fallback">
+                        {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
+                      </div>
+                    )}
+                  </span>
                   <span className="menu-label">{user.name}</span>
                 </button>
 
@@ -753,16 +737,14 @@ export default function Sidebar() {
 
                 {profileOpen && (
                   <div className="profile-panel">
-                      <div className="profile-panel__header">
-                        <div className="profile-panel__avatar">
-                          {(avatarUrl || user.picture) ? (
-                            <img src={avatarUrl || user.picture} alt="avatar" className="profile-panel__avatar-img" />
-                          ) : (
-                            <div className="profile-panel__avatar-fallback">
-                              {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
-                            </div>
-                          )}
+                    <div className="profile-panel__header">
+                      {user.picture ? (
+                        <img src={user.picture} alt="picture" className="profile-panel__picture-img" />
+                      ) : (
+                        <div className="profile-panel__picture-fallback">
+                          {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
                         </div>
+                      )}
                       <div className="profile-panel__details">
                         <div className="profile-panel__name">{user.name}</div>
                         <div className="profile-panel__email">{user.email || fetchedEmail}</div>
