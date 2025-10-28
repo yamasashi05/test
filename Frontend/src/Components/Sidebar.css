@@ -193,13 +193,6 @@
   font-weight: 600;
 }
 
-/* Remove the default focus outline from the profile toggle avatar button */
-.profile-toggle:focus,
-.profile-toggle:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
 
 .menu-label {
   overflow: hidden;
