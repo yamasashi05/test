@@ -257,6 +257,66 @@ body {
   color: var(--app-body-color);
 }
 
+:root[data-bs-theme='dark'] .sidebar-layout__content,
+:root[data-bs-theme='dark'] .container-fluid,
+:root[data-bs-theme='dark'] .container {
+  background-color: var(--app-body-bg) !important;
+  color: var(--app-body-color) !important;
+}
+
+:root[data-bs-theme='dark'] a {
+  color: #38bdf8;
+}
+
+:root[data-bs-theme='dark'] a:hover,
+:root[data-bs-theme='dark'] a:focus {
+  color: #7dd3fc;
+}
+
+:root[data-bs-theme='dark'] input,
+:root[data-bs-theme='dark'] textarea,
+:root[data-bs-theme='dark'] select {
+  background-color: rgba(15, 23, 42, 0.68);
+  color: var(--app-body-color);
+  border-color: var(--app-border-color);
+}
+
+:root[data-bs-theme='dark'] input::placeholder,
+:root[data-bs-theme='dark'] textarea::placeholder {
+  color: var(--app-muted-color);
+}
+
+:root[data-bs-theme='dark'] [style*="background: #fff"],
+:root[data-bs-theme='dark'] [style*="background:#fff"],
+:root[data-bs-theme='dark'] [style*="background: #ffffff"],
+:root[data-bs-theme='dark'] [style*="background:#ffffff"],
+:root[data-bs-theme='dark'] [style*="background-color: #fff"],
+:root[data-bs-theme='dark'] [style*="background-color:#fff"],
+:root[data-bs-theme='dark'] [style*="background-color: #ffffff"],
+:root[data-bs-theme='dark'] [style*="background-color:#ffffff"] {
+  background-color: var(--app-surface-bg) !important;
+  color: var(--app-body-color) !important;
+  border-color: var(--app-border-color) !important;
+}
+
+:root[data-bs-theme='dark'] [style*="#fffbe6"],
+:root[data-bs-theme='dark'] [style*="#FFFBE6"] {
+  background-color: rgba(250, 204, 21, 0.18) !important;
+  color: var(--app-body-color) !important;
+}
+
+:root[data-bs-theme='dark'] [style*="#fff3cd"],
+:root[data-bs-theme='dark'] [style*="#FFF3CD"] {
+  background-color: rgba(250, 204, 21, 0.24) !important;
+  color: var(--app-body-color) !important;
+}
+
+:root[data-bs-theme='dark'] [style*="#fff9c4"],
+:root[data-bs-theme='dark'] [style*="#FFF9C4"] {
+  background-color: rgba(254, 215, 170, 0.22) !important;
+  color: var(--app-body-color) !important;
+}
+
 body.ai-assistant-no-scroll {
   overflow: hidden;
   height: 100dvh;
