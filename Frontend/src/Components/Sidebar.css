@@ -299,9 +299,14 @@ body.sidebar-collapsed.settings-nav-open {
   body.sidebar-collapsed {
     padding-left: 0;
   }
+
   body.settings-nav-open {
     padding-left: 0; /* don't push on small screens */
   }
+}
+
+body.sidebar-mobile-open {
+  overflow: hidden;
 }
 
 .sidebar-backdrop {

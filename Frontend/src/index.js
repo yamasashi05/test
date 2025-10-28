@@ -28,9 +28,26 @@ const resolveInitialDarkMode = () => {
   return false;
 };
 
+const applyThemePreference = (isDarkMode) => {
+  if (typeof document === 'undefined') {
+    return;
+  }
+
+  const theme = isDarkMode ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-bs-theme', theme);
+  document.documentElement.style.colorScheme = theme;
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new CustomEvent('theme-changed', { detail: theme }));
+    } catch (error) {
+      // Silently ignore environments where CustomEvent dispatching is not supported.
+    }
+  }
+};
+
 const initialDarkMode = resolveInitialDarkMode();
-document.documentElement.setAttribute('data-bs-theme', initialDarkMode ? 'dark' : 'light');
-document.documentElement.style.colorScheme = initialDarkMode ? 'dark' : 'light';
+applyThemePreference(initialDarkMode);
 
 
 const root = ReactDOM.createRoot(document.getElementById('root'));

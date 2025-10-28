@@ -160,6 +160,7 @@ export default function Sidebar() {
   const [floatingMenuStyles, setFloatingMenuStyles] = useState(null);
   const mobileToggleRef = useRef(null);
   const navId = "primary-sidebar-navigation";
+  const [avatarUrl, setAvatarUrl] = useState(null);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -244,10 +245,34 @@ export default function Sidebar() {
     };
   }, []);
 
+  // Fetch user avatar/picture_url for profile image
   useEffect(() => {
-    document.documentElement.setAttribute("data-bs-theme", darkMode ? "dark" : "light");
-    document.documentElement.style.colorScheme = darkMode ? "dark" : "light";
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await api.get('/me');
+        const url = res?.data?.avatar_url || res?.data?.picture_url || null;
+        if (!cancelled) setAvatarUrl(url);
+      } catch (_) {
+        // ignore
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    const theme = darkMode ? "dark" : "light";
+    document.documentElement.setAttribute("data-bs-theme", theme);
+    document.documentElement.style.colorScheme = theme;
     localStorage.setItem("darkMode", JSON.stringify(darkMode));
+
+    if (typeof window !== "undefined") {
+      try {
+        window.dispatchEvent(new CustomEvent("theme-changed", { detail: theme }));
+      } catch (error) {
+        // Ignore dispatch failures (e.g. older browsers without CustomEvent support).
+      }
+    }
   }, [darkMode]);
 
   useEffect(() => {
@@ -373,11 +398,11 @@ export default function Sidebar() {
 
       const name = lsName || payload.username || payload.name || payload.preferred_username || "";
       const email = lsEmail || payload.email || "";
-      const avatar = null; // avatar not supplied by current login flow; keep null
+      const picture = null; // picture not supplied by current login flow; keep null
 
-      return { name, email, avatar };
+      return { name, email, picture };
     } catch (e) {
-      return { name: "", email: "", avatar: null };
+      return { name: "", email: "", picture: null };
     }
   }, []);
 
@@ -710,15 +735,15 @@ export default function Sidebar() {
                   onClick={() => setProfileOpen((v) => !v)}
                   title={isCollapsed ? user.name : undefined}
                 >
-                  <span className="menu-icon">
-                    {user.avatar ? (
-                      <img src={user.avatar} alt="avatar" className="avatar-img" />
-                    ) : (
-                      <div className="avatar-fallback">
-                        {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
-                      </div>
-                    )}
-                  </span>
+                    <span className="menu-icon">
+                      {(avatarUrl || user.picture) ? (
+                        <img src={avatarUrl || user.picture} alt="avatar" className="avatar-img" />
+                      ) : (
+                        <div className="avatar-fallback">
+                          {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
+                        </div>
+                      )}
+                    </span>
                   <span className="menu-label">{user.name}</span>
                 </button>
 
@@ -737,14 +762,16 @@ export default function Sidebar() {
 
                 {profileOpen && (
                   <div className="profile-panel">
-                    <div className="profile-panel__header">
-                      {user.avatar ? (
-                        <img src={user.avatar} alt="avatar" className="profile-panel__avatar-img" />
-                      ) : (
-                        <div className="profile-panel__avatar-fallback">
-                          {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
+                      <div className="profile-panel__header">
+                        <div className="profile-panel__avatar">
+                          {(avatarUrl || user.picture) ? (
+                            <img src={avatarUrl || user.picture} alt="avatar" className="profile-panel__avatar-img" />
+                          ) : (
+                            <div className="profile-panel__avatar-fallback">
+                              {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
+                            </div>
+                          )}
                         </div>
-                      )}
                       <div className="profile-panel__details">
                         <div className="profile-panel__name">{user.name}</div>
                         <div className="profile-panel__email">{user.email || fetchedEmail}</div>

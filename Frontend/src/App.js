@@ -122,7 +122,7 @@ function App() {
   };
 
   return (
-    <div className="container-fluid py-3">
+    <main className="app-shell container-fluid">
       <Routes>
         {/* Auth & Main */}
         <Route path="/" element={<Navigate to="/my-timesheet" />} />
@@ -291,7 +291,7 @@ function App() {
         */}
       </Routes>
       {shouldShowAIAgent && <AIAgent />}
-    </div>
+    </main>
   );
   // return (
   //     <Dashboard/>
