@@ -2187,150 +2187,257 @@ export default function ServiceContract() {
     const value = Number(contractAmount[code] ?? 0);
     return sum + (Number.isNaN(value) ? 0 : value);
   }, 0);
+  const todayLabel = useMemo(
+    () => new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' }),
+    []
+  );
+  const summaryCards = useMemo(() => ([
+    {
+      key: 'companies',
+      title: 'บริษัทที่แสดง',
+      value: formatNumber(summaryMetrics.totalCompanies),
+      description: `ทั้งหมด ${formatNumber(companies.length)} บริษัทในระบบ`,
+      footer: 'อัปเดตจากข้อมูลล่าสุด',
+      icon: 'bi-buildings-fill',
+      gradient: 'linear-gradient(135deg, rgba(13,110,253,0.95), rgba(32,201,151,0.85))',
+      textColor: '#ffffff'
+    },
+    {
+      key: 'contracts',
+      title: 'สถานะสัญญา',
+      value: formatNumber(summaryMetrics.withContracts),
+      description: `มียอด ${formatNumber(summaryMetrics.contractItems)} รายการสัญญา`,
+      footer: `ยังไม่มีสัญญา ${formatNumber(summaryMetrics.withoutContracts)} บริษัท`,
+      icon: 'bi-journal-text',
+      gradient: 'linear-gradient(135deg, rgba(111,66,193,0.9), rgba(13,110,253,0.9))',
+      textColor: '#ffffff'
+    },
+    {
+      key: 'invoices',
+      title: 'พร้อมสร้างใบแจ้งหนี้',
+      value: formatNumber(summaryMetrics.readyForInvoice),
+      description: `สร้างแล้ว ${formatNumber(summaryMetrics.withInvoice)} บริษัท`,
+      footer: `มีใบเสร็จแล้ว ${formatNumber(summaryMetrics.withReceipts)} บริษัท`,
+      icon: 'bi-receipt-cutoff',
+      gradient: 'linear-gradient(135deg, rgba(255,214,102,0.95), rgba(255,153,51,0.9))',
+      textColor: '#2d2a26'
+    },
+    {
+      key: 'amount',
+      title: 'ยอดสัญญารวม',
+      value: `${formatCurrency(summaryMetrics.totalAmount)} บาท`,
+      description: `เฉลี่ย ${formatCurrency(summaryMetrics.averageAmount)} บาท/รายการ`,
+      footer: 'เฉพาะรายการที่มีมูลค่า',
+      icon: 'bi-graph-up-arrow',
+      gradient: 'linear-gradient(135deg, rgba(32,201,151,0.9), rgba(13,110,253,0.9))',
+      textColor: '#ffffff'
+    }
+  ]), [summaryMetrics, companies.length]);
+  const automationProgressText = useMemo(() => {
+    if (autoInvoiceRunning) {
+      if (autoInvoiceProgress.total) {
+        return `กำลังประมวลผล ${autoInvoiceProgress.current.toLocaleString()}/${autoInvoiceProgress.total.toLocaleString()} บริษัท`;
+      }
+      return 'กำลังสร้างใบแจ้งหนี้...';
+    }
+    if (autoReceiptRunning) {
+      if (autoReceiptProgress.total) {
+        return `กำลังประมวลผล ${autoReceiptProgress.current.toLocaleString()}/${autoReceiptProgress.total.toLocaleString()} บริษัท`;
+      }
+      return 'กำลังสร้างใบเสร็จ...';
+    }
+    return '';
+  }, [
+    autoInvoiceProgress.current,
+    autoInvoiceProgress.total,
+    autoInvoiceRunning,
+    autoReceiptProgress.current,
+    autoReceiptProgress.total,
+    autoReceiptRunning
+  ]);
+  const activeProductLabel = useMemo(() => {
+    if (!activeProductFilter) return 'ทุกผลิตภัณฑ์ G1/G2';
+    const found = catalog.find(item => item.code === activeProductFilter);
+    const label = found?.name || found?.product_name || '';
+    return label ? `${label} (${activeProductFilter})` : activeProductFilter;
+  }, [activeProductFilter, catalog]);
 
   return (
-    <div className="d-flex">
-      <Container className="mt-4">
-        <div className="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
-          <div>
-            <h2 className="mb-1">สัญญาการบริการ</h2>
-            <div className="text-muted small">
-              จัดการรายการ COA กลุ่ม G1/G2 ที่ผูกกับแต่ละบริษัท
+    <div
+      className="service-contract-surface"
+      style={{
+        minHeight: '100vh',
+        background: 'linear-gradient(135deg, #f8faff 0%, #eef2ff 45%, #ffffff 100%)'
+      }}
+    >
+      <Container className="py-4 py-lg-5">
+        <div className="bg-white shadow-lg rounded-4 p-4 p-lg-5 mb-5 position-relative overflow-hidden">
+          <div
+            className="position-absolute top-0 end-0 translate-middle-y me-n5 d-none d-lg-block"
+            style={{
+              width: '220px',
+              height: '220px',
+              background: 'radial-gradient(circle at center, rgba(13,110,253,0.18), transparent 70%)'
+            }}
+          />
+          <div className="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-4 position-relative">
+            <div>
+              <span className="badge bg-primary-subtle text-primary fw-semibold rounded-pill px-3 py-2 mb-3">
+                Service Dashboard
+              </span>
+              <h1 className="fw-bold text-dark mb-3">สัญญาการบริการ</h1>
+              <p className="text-muted fs-6 mb-0">
+                จัดการรายการ COA กลุ่ม G1/G2 ที่ผูกกับแต่ละบริษัท พร้อมตรวจสอบสถานะใบแจ้งหนี้และใบเสร็จในที่เดียว
+              </p>
+              <div className="d-flex flex-wrap align-items-center gap-3 mt-4 text-muted small">
+                <div className="d-flex align-items-center gap-2">
+                  <i className="bi bi-calendar3 text-primary fs-5" />
+                  <span className="fw-semibold">รอบเดือน {monthValue}</span>
+                </div>
+                <div className="d-flex align-items-center gap-2">
+                  <i className="bi bi-clock-history text-primary fs-5" />
+                  <span>อัปเดตล่าสุด {todayLabel}</span>
+                </div>
+              </div>
+            </div>
+            <div className="d-flex flex-column align-items-lg-end gap-3">
+              {summaryLoading ? (
+                <div className="d-flex align-items-center gap-2 text-primary">
+                  <Spinner animation="border" size="sm" />
+                  <span className="small">กำลังสรุปข้อมูล...</span>
+                </div>
+              ) : (
+                <div className="text-muted small text-lg-end">
+                  แสดงข้อมูลสำหรับ {filteredCompanies.length.toLocaleString()} บริษัทที่มีสัญญาในเดือนนี้
+                </div>
+              )}
+              <div className="d-flex flex-wrap gap-2">
+                <Button
+                  variant="primary"
+                  className="rounded-pill px-4"
+                  size="sm"
+                  onClick={() => {
+                    const p = new URLSearchParams(location.search);
+                    fetchCustomers(p.get('company') || p.get('id'));
+                  }}
+                  disabled={loadingCompanies}
+                >
+                  <i className="bi bi-arrow-repeat me-2" /> รีเฟรชข้อมูล
+                </Button>
+                <Button
+                  variant="outline-primary"
+                  className="rounded-pill px-4"
+                  size="sm"
+                  onClick={startCreateMode}
+                >
+                  <i className="bi bi-plus-circle me-2" /> สร้างสัญญาใหม่
+                </Button>
+              </div>
             </div>
           </div>
-          <div className="d-flex align-items-center gap-2">
-            <Button
-              variant="outline-secondary"
-              size="sm"
-              onClick={() => { const p = new URLSearchParams(location.search); fetchCustomers(p.get('company') || p.get('id')); }}
-              disabled={loadingCompanies}
-            >
-              <i className="bi bi-arrow-repeat me-1" /> รีเฟรช
-            </Button>
-          </div>
-
         </div>
 
-        <Row className="g-3 mb-4">
-          <Col lg={3} md={6}>
-            <Card className="shadow-sm h-100 border-0">
-              <Card.Body>
-                <div className="d-flex justify-content-between align-items-start">
-                  <div>
-                    <div className="text-muted text-uppercase small fw-semibold">บริษัทที่แสดง</div>
-                    <div className="fs-2 fw-bold mb-1">{formatNumber(summaryMetrics.totalCompanies)}</div>
-                    <div className="text-muted small">
-                      ทั้งหมด {formatNumber(companies.length)} บริษัท
+        <Row className="g-4 mb-4">
+          {summaryCards.map(card => (
+            <Col lg={3} md={6} key={card.key}>
+              <Card
+                className="border-0 shadow-sm h-100 rounded-4 overflow-hidden"
+                style={{ background: card.gradient, color: card.textColor }}
+              >
+                <Card.Body className="p-4 d-flex flex-column gap-3">
+                  <div className="d-flex align-items-center justify-content-between">
+                    <div className="rounded-circle bg-white bg-opacity-25 p-3">
+                      <i className={`bi ${card.icon} fs-4`} />
                     </div>
                   </div>
-                  {summaryLoading && (
-                    <Spinner animation="border" size="sm" variant="primary" />
-                  )}
-                </div>
-              </Card.Body>
-            </Card>
-          </Col>
-          <Col lg={3} md={6}>
-            <Card className="shadow-sm h-100 border-0">
-              <Card.Body>
-                <div className="text-muted text-uppercase small fw-semibold">บริษัทที่มีสัญญสัญญาการบริการาจ้าง</div>
-                <div className="fs-2 fw-bold mb-1">{formatNumber(summaryMetrics.withContracts)}</div>
-                <div className="text-muted small mb-1">
-                  รวม {formatNumber(summaryMetrics.contractItems)} รายการสัญญา
-                </div>
-                <div className="text-muted small">
-                  ยังไม่มีสัญญา {formatNumber(summaryMetrics.withoutContracts)} บริษัท
-                </div>
-              </Card.Body>
-            </Card>
-          </Col>
-          <Col lg={3} md={6}>
-            <Card className="shadow-sm h-100 border-0">
-              <Card.Body>
-                <div className="text-muted text-uppercase small fw-semibold">พร้อมสร้างใบแจ้งหนี้</div>
-                <div className="fs-2 fw-bold mb-1">{formatNumber(summaryMetrics.readyForInvoice)}</div>
-                <div className="text-muted small mb-1">
-                  สร้างแล้ว {formatNumber(summaryMetrics.withInvoice)} บริษัท
-                </div>
-                <div className="text-muted small">
-                  มีใบเสร็จแล้ว {formatNumber(summaryMetrics.withReceipts)} บริษัท
-                </div>
-              </Card.Body>
-            </Card>
-          </Col>
-          <Col lg={3} md={6}>
-            <Card className="shadow-sm h-100 border-0">
-              <Card.Body>
-                <div className="text-muted text-uppercase small fw-semibold">ยอดสัญญาที่เป็นจำนวนเงิน</div>
-                <div className="fs-2 fw-bold mb-1">{formatCurrency(summaryMetrics.totalAmount)} บาท</div>
-                <div className="text-muted small">
-                  เฉลี่ย {formatCurrency(summaryMetrics.averageAmount)} บาท/รายการที่ชำระได้
-                </div>
-              </Card.Body>
-            </Card>
-          </Col>
+                  <div>
+                    <div className="text-uppercase small fw-semibold" style={{ opacity: 0.7 }}>
+                      {card.title}
+                    </div>
+                    <div className="display-6 fw-bold mt-2" style={{ lineHeight: 1 }}>
+                      {card.value}
+                    </div>
+                  </div>
+                  <div className="small fw-semibold" style={{ opacity: 0.85 }}>
+                    {card.description}
+                  </div>
+                  <div className="small" style={{ opacity: 0.7 }}>
+                    {card.footer}
+                  </div>
+                </Card.Body>
+              </Card>
+            </Col>
+          ))}
         </Row>
 
-        <Row className="g-3 align-items-end mb-3">
-          <Col md={4}>
-            <Form.Label>ค้นหาบริษัท</Form.Label>
-            <Form.Control
-              type="text"
-              placeholder="พิมพ์ชื่อบริษัทหรือเลขผู้เสียภาษี..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </Col>
-          <Col md={4}>
-            <Form.Label>รายการบริการ</Form.Label>
-            <div className="d-flex gap-2">
-              <Form.Select
-                value={activeProductFilter || ''}
-                onChange={(event) => setActiveProductFilter(event.target.value || null)}
-                className="flex-grow-1"
-              >
-                <option value="">บริการทั้งหมด</option>
-                {displayedProducts.map(item => (
-                  <option key={item.code} value={item.code}>
-                    {item.name || item.code}
-                  </option>
-                ))}
-              </Form.Select>
-              <Button
-                variant="outline-primary"
-                size="sm"
-                className="flex-shrink-0"
-                onClick={() => setShowProductPicker(true)}
-              >
-                <i className="bi bi-ui-checks-grid me-1" /> จัดการ
-              </Button>
-            </div>
-            <div className="form-text mt-1">
-              {selectedProductCodes.length > 0
-                ? `แสดงเฉพาะ ${selectedProductCodes.length.toLocaleString()} รายการที่เลือก`
-                : 'แสดงทุกผลิตภัณฑ์ G1/G2'}
-            </div>
-          </Col>
-          <Col md="auto" className="ms-auto">
-            <div className="d-flex gap-2 mt-2 mt-md-4">
-              <Button
-                variant="primary"
-                className="d-flex align-items-center"
-                onClick={startCreateMode}
-              >
-                <span className="me-2" role="img" aria-label="create">➕</span>
-                สร้าง
-              </Button>
-              <Button
-                variant="success"
-                className="d-flex align-items-center"
-                onClick={() => setShowExportModal(true)}
-              >
-                <i className="bi bi-file-earmark-excel me-2" /> ส่งออก Excel
-              </Button>
-            </div>
-          </Col>
-        </Row>
+        <Card className="border-0 shadow-sm rounded-4 mb-4">
+          <Card.Body className="p-4">
+            <Row className="g-4 align-items-end">
+              <Col lg={4} md={6}>
+                <Form.Label className="text-uppercase small fw-semibold text-muted">ค้นหาบริษัท</Form.Label>
+                <Form.Control
+                  type="text"
+                  placeholder="พิมพ์ชื่อบริษัทหรือเลขผู้เสียภาษี..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="rounded-3"
+                />
+              </Col>
+              <Col lg={4} md={6}>
+                <Form.Label className="text-uppercase small fw-semibold text-muted">รายการบริการ</Form.Label>
+                <div className="d-flex gap-2">
+                  <Form.Select
+                    value={activeProductFilter || ''}
+                    onChange={(event) => setActiveProductFilter(event.target.value || null)}
+                    className="flex-grow-1 rounded-3"
+                  >
+                    <option value="">บริการทั้งหมด</option>
+                    {displayedProducts.map(item => (
+                      <option key={item.code} value={item.code}>
+                        {item.name || item.code}
+                      </option>
+                    ))}
+                  </Form.Select>
+                  <Button
+                    variant="outline-primary"
+                    className="rounded-pill px-3 flex-shrink-0"
+                    size="sm"
+                    onClick={() => setShowProductPicker(true)}
+                  >
+                    <i className="bi bi-ui-checks-grid me-1" />
+                    จัดการ
+                  </Button>
+                </div>
+                <div className="text-muted small mt-2">
+                  {selectedProductCodes.length > 0
+                    ? `แสดงเฉพาะ ${selectedProductCodes.length.toLocaleString()} รายการที่เลือก`
+                    : 'แสดงทุกผลิตภัณฑ์ G1/G2'}
+                </div>
+              </Col>
+              <Col lg={4}>
+                <Form.Label className="text-uppercase small fw-semibold text-muted">การทำงานด่วน</Form.Label>
+                <div className="d-flex flex-wrap gap-2">
+                  <Button
+                    variant="primary"
+                    className="rounded-pill px-4 d-flex align-items-center"
+                    onClick={startCreateMode}
+                  >
+                    <i className="bi bi-pencil-square me-2" />
+                    เปิดฟอร์มสัญญา
+                  </Button>
+                  <Button
+                    variant="success"
+                    className="rounded-pill px-4 d-flex align-items-center"
+                    onClick={() => setShowExportModal(true)}
+                  >
+                    <i className="bi bi-file-earmark-excel me-2" />
+                    ส่งออก Excel
+                  </Button>
+                </div>
+              </Col>
+            </Row>
+          </Card.Body>
+        </Card>
         <Modal show={showExportModal} onHide={() => setShowExportModal(false)} centered>
           <Modal.Header closeButton>
             <Modal.Title>เลือกฟิลด์ที่จะส่งออก</Modal.Title>
@@ -2360,51 +2467,62 @@ export default function ServiceContract() {
           </Modal.Footer>
         </Modal>
 
-        <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-          <Button
-            variant="outline-primary"
-            className="d-flex align-items-center"
-            onClick={runInvoiceAutomation}
-            disabled={autoInvoiceRunning || autoReceiptRunning || !filteredCompanies.length}
-          >
-            {autoInvoiceRunning ? (
-              <>
-                <Spinner animation="border" size="sm" className="me-2" />
-                กำลังสร้างใบแจ้งหนี้...
-              </>
-            ) : (
-              <>
-                <i className="bi bi-robot me-2" /> สร้างใบแจ้งหนี้อัตโนมัติ
-              </>
-            )}
-          </Button>
-          <Button
-            variant="outline-success"
-            className="d-flex align-items-center"
-            onClick={runReceiptAutomation}
-            disabled={autoReceiptRunning || autoInvoiceRunning || !filteredCompanies.length}
-          >
-            {autoReceiptRunning ? (
-              <>
-                <Spinner animation="border" size="sm" className="me-2" />
-                กำลังสร้างใบเสร็จ...
-              </>
-            ) : (
-              <>
-                <i className="bi bi-cash-coin me-2" /> สร้างใบเสร็จอัตโนมัติ
-              </>
-            )}
-          </Button>
-          {(autoInvoiceRunning || autoReceiptRunning) && (
-            <div className="small text-muted ms-1">
-              {autoInvoiceRunning && autoInvoiceProgress.total
-                ? `กำลังประมวลผล ${autoInvoiceProgress.current.toLocaleString()}/${autoInvoiceProgress.total.toLocaleString()} บริษัท`
-                : autoReceiptRunning && autoReceiptProgress.total
-                  ? `กำลังประมวลผล ${autoReceiptProgress.current.toLocaleString()}/${autoReceiptProgress.total.toLocaleString()} บริษัท`
-                  : 'กำลังดำเนินการ...'}
+        <Card className="border-0 shadow-sm rounded-4 mb-4">
+          <Card.Body className="p-4">
+            <div className="d-flex flex-column flex-xl-row align-items-xl-center gap-3">
+              <div className="flex-grow-1">
+                <span className="badge bg-light text-primary fw-semibold rounded-pill px-3 py-2 mb-2">
+                  ระบบอัตโนมัติ
+                </span>
+                <div className="fw-semibold fs-5">เร่งงานเอกสารของคุณให้ไวขึ้น</div>
+                <div className="text-muted small">
+                  ให้ระบบช่วยสร้างใบแจ้งหนี้และใบเสร็จอัตโนมัติสำหรับบริษัทที่ผ่านเงื่อนไขทั้งหมด
+                </div>
+              </div>
+              <div className="d-flex flex-wrap align-items-center gap-2">
+                <Button
+                  variant="outline-primary"
+                  className="rounded-pill px-4 d-flex align-items-center"
+                  onClick={runInvoiceAutomation}
+                  disabled={autoInvoiceRunning || autoReceiptRunning || !filteredCompanies.length}
+                >
+                  {autoInvoiceRunning ? (
+                    <>
+                      <Spinner animation="border" size="sm" className="me-2" />
+                      กำลังสร้างใบแจ้งหนี้...
+                    </>
+                  ) : (
+                    <>
+                      <i className="bi bi-robot me-2" /> สร้างใบแจ้งหนี้อัตโนมัติ
+                    </>
+                  )}
+                </Button>
+                <Button
+                  variant="outline-success"
+                  className="rounded-pill px-4 d-flex align-items-center"
+                  onClick={runReceiptAutomation}
+                  disabled={autoReceiptRunning || autoInvoiceRunning || !filteredCompanies.length}
+                >
+                  {autoReceiptRunning ? (
+                    <>
+                      <Spinner animation="border" size="sm" className="me-2" />
+                      กำลังสร้างใบเสร็จ...
+                    </>
+                  ) : (
+                    <>
+                      <i className="bi bi-cash-coin me-2" /> สร้างใบเสร็จอัตโนมัติ
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
-          )}
-        </div>
+            {automationProgressText && (
+              <div className="small text-muted mt-3">
+                {automationProgressText}
+              </div>
+            )}
+          </Card.Body>
+        </Card>
 
 
 
@@ -2417,10 +2535,23 @@ export default function ServiceContract() {
         ) : filteredCompanies.length === 0 ? (
           <Alert variant="secondary">ไม่พบบริษัทที่ตรงกับเงื่อนไข</Alert>
         ) : (
-          <Card className="shadow-sm">
+          <Card className="shadow-lg border-0 rounded-4 overflow-hidden">
+            <Card.Header className="bg-white border-0 px-4 py-3">
+              <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
+                <div>
+                  <div className="fw-semibold">ภาพรวมสัญญาบริการ</div>
+                  <div className="text-muted small">
+                    บริษัทที่ตรงเงื่อนไข {filteredCompanies.length.toLocaleString()} แห่ง
+                  </div>
+                </div>
+                <div className="text-muted small">
+                  กำลังกรองด้วย: {activeProductLabel}
+                </div>
+              </div>
+            </Card.Header>
             <Card.Body className="p-0">
               <div className="table-responsive">
-                <Table striped hover responsive className="mb-0 align-middle">
+                <Table hover responsive className="mb-0 align-middle">
                   <thead className="table-light">
                     <tr>
                       <th style={{ width: '60px' }}>No.</th>
