@@ -39,6 +39,10 @@
   --ts-ghost-danger-hover: rgba(220,53,69,.12);
 
   --ts-kebab-hover: rgba(0,0,0,.06);
+
+  --ts-surface-subtle: #f1f3f5;
+  --ts-chip-border: rgba(0,0,0,.08);
+  --ts-badge-muted-bg: rgba(33,37,41,.08);
 }
 :root[data-bs-theme='dark'] {
   --ts-card-bg: rgba(255,255,255,.05);
@@ -64,6 +68,10 @@
   --ts-ghost-danger-hover: rgba(248,113,113,.26);
 
   --ts-kebab-hover: rgba(148,163,184,.24);
+
+  --ts-surface-subtle: rgba(148,163,184,.16);
+  --ts-chip-border: rgba(148,163,184,.35);
+  --ts-badge-muted-bg: rgba(148,163,184,.28);
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
@@ -198,6 +206,34 @@
 .btn-ghost.warning:hover{background:var(--ts-ghost-warning-hover)}
 .btn-ghost.primary:hover{background:var(--ts-ghost-primary-hover)}
 .btn-ghost.danger:hover{background:var(--ts-ghost-danger-hover)}
+
+.my-timesheet .ts-surface-subtle {
+  background: var(--ts-surface-subtle) !important;
+  color: var(--ts-card-fg);
+  border-color: var(--ts-chip-border) !important;
+}
+
+.my-timesheet .ts-chip {
+  background: var(--ts-surface-subtle) !important;
+  color: var(--ts-card-fg);
+  border-color: var(--ts-chip-border) !important;
+}
+
+.my-timesheet .badge.ts-badge-muted {
+  background: var(--ts-badge-muted-bg) !important;
+  color: var(--ts-card-fg) !important;
+}
+
+.my-timesheet .ts-chip .text-muted,
+.my-timesheet .ts-surface-subtle .text-muted {
+  color: var(--bs-secondary-color);
+  color: color-mix(in srgb, var(--ts-card-fg) 60%, transparent);
+}
+
+.my-timesheet .ts-chip .badge {
+  background: var(--ts-card-bg) !important;
+  color: var(--ts-card-fg);
+}
 
 .kebab{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
 .kebab:hover{background:var(--ts-kebab-hover)}
