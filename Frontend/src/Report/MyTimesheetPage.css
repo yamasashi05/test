@@ -21,15 +21,49 @@
   --ts-accent: #0d6efd;
   --ts-green: #20c997;
   --ts-danger: #dc3545;
+
+  --ts-seg-bg: rgba(0,0,0,.04);
+  --ts-seg-border: rgba(0,0,0,.08);
+  --ts-seg-hover-bg: rgba(255,255,255,.6);
+  --ts-seg-active-bg: #fff;
+
+  --ts-menu-bg: #fff;
+  --ts-menu-border: rgba(0,0,0,.08);
+  --ts-menu-shadow: 0 8px 32px rgba(0,0,0,.12);
+  --ts-menu-hover-bg: rgba(0,0,0,.04);
+
+  --ts-ghost-hover: rgba(0,0,0,.06);
+  --ts-ghost-success-hover: rgba(25,135,84,.12);
+  --ts-ghost-warning-hover: rgba(255,193,7,.18);
+  --ts-ghost-primary-hover: rgba(13,110,253,.12);
+  --ts-ghost-danger-hover: rgba(220,53,69,.12);
+
+  --ts-kebab-hover: rgba(0,0,0,.06);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ts-card-bg: rgba(255,255,255,.05);
-    --ts-card-fg: #e9ecef;
-    --ts-divider: rgba(255,255,255,.12);
-    --ts-shadow: 0 6px 18px rgba(0,0,0,.45);
-    --ts-shadow-lg: 0 10px 26px rgba(0,0,0,.55);
-  }
+:root[data-bs-theme='dark'] {
+  --ts-card-bg: rgba(255,255,255,.05);
+  --ts-card-fg: #e9ecef;
+  --ts-divider: rgba(255,255,255,.12);
+  --ts-shadow: 0 6px 18px rgba(0,0,0,.45);
+  --ts-shadow-lg: 0 10px 26px rgba(0,0,0,.55);
+
+  --ts-seg-bg: rgba(148,163,184,.18);
+  --ts-seg-border: rgba(148,163,184,.32);
+  --ts-seg-hover-bg: rgba(148,163,184,.24);
+  --ts-seg-active-bg: rgba(148,163,184,.26);
+
+  --ts-menu-bg: rgba(15,23,42,.92);
+  --ts-menu-border: rgba(148,163,184,.32);
+  --ts-menu-shadow: 0 18px 40px rgba(15,23,42,.55);
+  --ts-menu-hover-bg: rgba(148,163,184,.18);
+
+  --ts-ghost-hover: rgba(148,163,184,.18);
+  --ts-ghost-success-hover: rgba(34,197,94,.28);
+  --ts-ghost-warning-hover: rgba(250,204,21,.28);
+  --ts-ghost-primary-hover: rgba(59,130,246,.26);
+  --ts-ghost-danger-hover: rgba(248,113,113,.26);
+
+  --ts-kebab-hover: rgba(148,163,184,.24);
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
@@ -51,15 +85,12 @@
 
 /* ---------- Segmented Control ---------- */
 .ts-seg {
-  background: rgba(0,0,0,.04);
-  border: 1px solid rgba(0,0,0,.08);
+  background: var(--ts-seg-bg);
+  border: 1px solid var(--ts-seg-border);
   border-radius: 999px;
   padding: 3px;
   display: inline-flex;
   gap: 3px;
-}
-@media (prefers-color-scheme: dark) {
-  .ts-seg { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.15); }
 }
 .ts-seg-btn {
   appearance: none;
@@ -72,16 +103,10 @@
   color: var(--bs-body-color);
   transition: background-color .15s ease, box-shadow .15s ease, transform .05s ease;
 }
-.ts-seg-btn:is(:hover,:focus-visible) { background: rgba(255,255,255,.6); }
-@media (prefers-color-scheme: dark) {
-  .ts-seg-btn:is(:hover,:focus-visible) { background: rgba(255,255,255,.12); }
-}
+.ts-seg-btn:is(:hover,:focus-visible) { background: var(--ts-seg-hover-bg); }
 .ts-seg-btn.is-active {
-  background: #fff;
+  background: var(--ts-seg-active-bg);
   box-shadow: 0 1px 4px rgba(0,0,0,.10);
-}
-@media (prefers-color-scheme: dark) {
-  .ts-seg-btn.is-active { background: rgba(255,255,255,.16); }
 }
 
 /* ---------- Compact Form Grid (desktop 12 cols) ---------- */
@@ -168,23 +193,23 @@
 /* --- Minimal action styles --- */
 .action-bar{display:flex;gap:6px;justify-content:flex-end;align-items:center}
 .btn-ghost{border:0;background:transparent;padding:6px 8px;border-radius:10px;line-height:1}
-.btn-ghost:hover{background:rgba(0,0,0,.06)}
-.btn-ghost.success:hover{background:rgba(25,135,84,.12)}
-.btn-ghost.warning:hover{background:rgba(255,193,7,.18)}
-.btn-ghost.primary:hover{background:rgba(13,110,253,.12)}
-.btn-ghost.danger:hover{background:rgba(220,53,69,.12)}
+.btn-ghost:hover{background:var(--ts-ghost-hover)}
+.btn-ghost.success:hover{background:var(--ts-ghost-success-hover)}
+.btn-ghost.warning:hover{background:var(--ts-ghost-warning-hover)}
+.btn-ghost.primary:hover{background:var(--ts-ghost-primary-hover)}
+.btn-ghost.danger:hover{background:var(--ts-ghost-danger-hover)}
 
 .kebab{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
-.kebab:hover{background:rgba(0,0,0,.06)}
+.kebab:hover{background:var(--ts-kebab-hover)}
 
 .menu{position:relative}
 .menu-popup{
-  position:absolute;right:0;top:32px;background:#fff;
-  border:1px solid rgba(0,0,0,.08);box-shadow:0 8px 32px rgba(0,0,0,.12);
+  position:absolute;right:0;top:32px;background:var(--ts-menu-bg);
+  border:1px solid var(--ts-menu-border);box-shadow:var(--ts-menu-shadow);
   border-radius:12px;min-width:220px;z-index:5;overflow:hidden
 }
 .menu-item{display:flex;gap:10px;align-items:center;padding:10px 12px;cursor:pointer}
-.menu-item:hover{background:rgba(0,0,0,.04)}
+.menu-item:hover{background:var(--ts-menu-hover-bg)}
 .menu-item .hint{margin-left:auto;color:#6c757d;font-size:.75rem}
 
 .badge-chip{border-radius:999px;padding:.35rem .6rem;font-weight:600}
