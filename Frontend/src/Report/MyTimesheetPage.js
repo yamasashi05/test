@@ -2004,7 +2004,7 @@ export default function MyTimesheetPage() {
               {mode === "timer" && (
                 <>
                   {startPanelOpen && (
-                    <div id="assignStartForm" className="border rounded-3 p-3 ts-surface-subtle mt-2">
+                    <div id="assignStartForm" className="border rounded-3 p-3 bg-light mt-2">
                       <div className="row g-2">
                         <div className="col-12">
                           <label className="form-label small">{STR[lang].todo}</label>
@@ -2481,7 +2481,7 @@ export default function MyTimesheetPage() {
                   return (
                     <div
                       key={g.code}
-                      className="d-inline-flex align-items-center gap-2 px-3 py-2 border rounded-3 ts-chip"
+                      className="d-inline-flex align-items-center gap-2 px-3 py-2 border rounded-3 bg-light"
                     >
                       <strong>{label}</strong>
                       <span className="badge text-bg-primary">{g.count}</span>
@@ -2821,7 +2821,7 @@ export default function MyTimesheetPage() {
                         )}
                       </td>
                       <td data-label={STR[lang].source}>
-                        <span className="badge ts-badge-muted">
+                        <span className="badge text-bg-light">
                           {e.assignment_id ? "assignment" : e.source || "-"}
                         </span>
                       </td>
@@ -2916,7 +2916,7 @@ export default function MyTimesheetPage() {
 
                     {isOpenCk && (
                       <tr>
-                        <td colSpan={6} className="ts-surface-subtle">
+                        <td colSpan={6} className="bg-light">
                           <div className="p-3 rounded-3 border">
                             <div className="d-flex justify-content-between align-items-center mb-2">
                               <div className="d-flex align-items-center gap-2">
@@ -3212,7 +3212,7 @@ export default function MyTimesheetPage() {
                   </div>
                 </div>
 
-                <div className="p-3 rounded-3 border ts-surface-subtle">
+                <div className="p-3 rounded-3 border bg-light">
                   <div className="small text-muted mb-1">{STR[lang].detail}</div>
                   <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                     {linkify(modalAssign.description || "-")}
@@ -3224,12 +3224,12 @@ export default function MyTimesheetPage() {
           <div className="modal-footer d-flex justify-content-between">
             <div className="text-muted small">
               {modalAssign?.category_code && (
-                <span className="badge ts-badge-muted me-2">
+                <span className="badge text-bg-light me-2">
                   {modalAssign.category_code}
                 </span>
               )}
               {modalAssign?.priority && (
-                <span className="badge ts-badge-muted">
+                <span className="badge text-bg-light">
                   {STR[lang].priority}: {modalAssign.priority}
                 </span>
               )}
@@ -3299,7 +3299,7 @@ export default function MyTimesheetPage() {
 // === small stat chip ===
 function StatChip({ label, value }) {
   return (
-    <div className="d-inline-flex align-items-center gap-2 px-3 py-2 border rounded-3 ts-chip">
+    <div className="d-inline-flex align-items-center gap-2 px-3 py-2 border rounded-3 bg-light">
       <span className="text-muted small">{label}</span>
       <strong>{value}</strong>
     </div>
