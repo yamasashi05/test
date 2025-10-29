@@ -299,6 +299,16 @@ app.use((req, res, next) => {
   if ((req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') && (p.startsWith('/uploads') || p.startsWith('/media'))) {
     return next();
   }
+  // อนุญาตเส้นทางฟรอนท์เอนด์ที่ใช้สำหรับพิมพ์เอกสาร (React SPA)
+  if ((req.method === 'GET' || req.method === 'HEAD') && (
+    p.startsWith('/invoice/') ||
+    p.startsWith('/quotation/') ||
+    p.startsWith('/receipt/') ||
+    p.startsWith('/credit-note/') ||
+    p === '/favicon.ico'
+  )) {
+    return next();
+  }
   if (
     p.startsWith('/api/auth/login') ||
     p.startsWith('/api/auth/register') ||

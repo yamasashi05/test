@@ -230,6 +230,22 @@ async function renderInvoicePdfBuffer({ url, invoice, customer, company }) {
     const page = await browser.newPage();
     await page.setViewport({ width: 1300, height: 1800, deviceScaleFactor: 2 });
 
+    const logPrefix = `[Scheduler][print:${invoice.id}]`;
+    page.on('console', (msg) => {
+      try {
+        const type = typeof msg.type === 'function' ? msg.type() : 'log';
+        console.log(`${logPrefix} console ${type}: ${msg.text()}`);
+      } catch {
+        console.log(`${logPrefix} console: ${msg.text()}`);
+      }
+    });
+    page.on('pageerror', (err) => {
+      console.error(`${logPrefix} pageerror:`, err?.message || err);
+    });
+    page.on('requestfailed', (req) => {
+      console.error(`${logPrefix} request failed: ${req.url()} (${req.failure()?.errorText || 'unknown'})`);
+    });
+
     // Pre-seed auth token for the front-end (mirrors login payload)
     if (process.env.JWT_SECRET) {
       const schedulerToken = jwt.sign(
@@ -244,6 +260,7 @@ async function renderInvoicePdfBuffer({ url, invoice, customer, company }) {
       await page.evaluateOnNewDocument((token) => {
         try {
           window.localStorage.setItem('token', token);
+          window.localStorage.setItem('role', 'system');
         } catch { /* ignore */ }
       }, schedulerToken);
     }
@@ -253,6 +270,20 @@ async function renderInvoicePdfBuffer({ url, invoice, customer, company }) {
     const companyPath = company?.id ? `/api/sme_company/${company.id}` : null;
 
     await page.setRequestInterception(true);
+
+    const respondJson = (request, payload) => {
+      const origin = request.headers()['origin'] || '*';
+      request.respond({
+        status: 200,
+        contentType: 'application/json',
+        headers: {
+          'Access-Control-Allow-Origin': origin,
+          'Vary': 'Origin',
+        },
+        body: JSON.stringify(payload),
+      }).catch(() => {});
+    };
+
     page.on('request', (request) => {
       const method = request.method();
       if (method !== 'GET') {
@@ -271,38 +302,26 @@ async function renderInvoicePdfBuffer({ url, invoice, customer, company }) {
       const pathname = parsed.pathname || '';
 
       if (invoicePath && pathname === invoicePath) {
-        request.respond({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(invoice),
-        }).catch(() => {});
+        respondJson(request, invoice);
         return;
       }
 
       if (customerPath && pathname === customerPath) {
-        request.respond({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(customer),
-        }).catch(() => {});
+        respondJson(request, customer);
         return;
       }
 
       if (companyPath && pathname === companyPath) {
-        request.respond({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify(company),
-        }).catch(() => {});
+        respondJson(request, company);
         return;
       }
 
       request.continue().catch(() => {});
     });
 
-    await page.goto(url, { waitUntil: 'networkidle0', timeout: 120000 });
-    await page.waitForSelector('.idoc-a4-paper', { timeout: 60000 });
-    await page.waitForTimeout(600);
+    await page.goto(url, { waitUntil: 'networkidle2', timeout: 120000 });
+    await page.waitForSelector('.idoc-a4-paper, .quotation-a4-paper', { timeout: 70000 });
+    await new Promise((resolve) => setTimeout(resolve, 800));
 
     return await page.pdf({
       format: 'A4',
