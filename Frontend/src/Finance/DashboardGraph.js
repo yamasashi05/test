@@ -191,7 +191,7 @@ function DashboardGraph({
         )}
 
         {!loading && showNoData && (
-          <div style={{ marginTop: 12, color: "#6b7280", fontSize: 14 }}>ไม่มีข้อมูลสำหรับปี {year}</div>
+          <div style={{ marginTop: 1, color: "#6b7280", fontSize: 14 }}>ไม่มีข้อมูลสำหรับปี {year}</div>
         )}
       </div>
 

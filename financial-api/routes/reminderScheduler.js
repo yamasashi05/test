@@ -82,6 +82,7 @@ async function sendReminderEmail(username) {
     <p>ถึงเวลาอัปเดตสถานะงานของคุณสำหรับวันที่ <b>${date}</b></p>
     ${entries.length ? `<p>รายการล่าสุด:</p><ul>${itemsTh}</ul>` : `<p>ยังไม่มีรายการในวันนี้</p>`}
     <p><a href="${link}" style="background:#1a73e8;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;">เปิดอัปเดต Timesheet</a></p>
+    <p>ขอแสดงความนับถือ<br>ทีม Oaoffice</p>
 
     <hr style="border:none;border-top:1px solid #eee;margin:16px 0;">
 
@@ -90,6 +91,7 @@ async function sendReminderEmail(username) {
     <p>It's time to update your timesheet for <b>${date}</b>.</p>
     ${entries.length ? `<p>Recent entries:</p><ul>${itemsEn}</ul>` : `<p>No entries yet today.</p>`}
     <p><a href="${link}" style="background:#1a73e8;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;">Open Timesheet</a></p>
+    <p>Best regards,<br>Oaoffice Team</p>
 
     <p style="color:#777">เตือนทุกวัน 17:30 (เวลาไทย) / Daily at 17:30 (Asia/Bangkok)</p>
   </div>
@@ -97,7 +99,7 @@ async function sendReminderEmail(username) {
 
   // แนะนำให้ปรับ subject เป็น 2 ภาษาเช่นกัน
   await transporter.sendMail({
-    from: process.env.EMAIL_USER,
+    from: `"Oaoffice " <${process.env.EMAIL_USER}>`,
     to,
     subject: `[Reminder] อัปเดต Timesheet วันนี้ (${date}) / Update Timesheet (${date})`,
     html

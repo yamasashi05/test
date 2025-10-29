@@ -7,7 +7,6 @@ import withReactContent from 'sweetalert2-react-content';
 import ReconcileComponent from './ReconcileComponent';
 import LedgerUploader from './LedgerUploader';
 import PaymentUploader from './PaymentUploader';
-import Sidebar from './Sidebar';
 
 const MySwal = withReactContent(Swal);
 
@@ -71,7 +70,6 @@ export default function UploadPreviewExcel() {
 
     return (
         <Container fluid className="mt-4">
-            <Sidebar/>
             <LedgerUploader
                 data={data}
                 setData={setData}

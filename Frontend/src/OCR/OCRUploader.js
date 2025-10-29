@@ -3,7 +3,6 @@ import axios from 'axios';
 import { Button, Collapse, Form, Spinner } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import { useNavigate } from 'react-router-dom';
-import Sidebar from '../Components/Sidebar';
 import TutorialOCR from './TutorialOCR';
 
 import kbankLogo from './LogoBank/kbank.jpg';
@@ -312,7 +311,6 @@ export default function BankStatement() {
 
   return (
     <div className="container py-4 relative">
-      <Sidebar />
       <h2 className="mb-4 cursor-pointer text-2xl font-bold inline-flex items-center">
          📄{L.pageTitle}
         <span

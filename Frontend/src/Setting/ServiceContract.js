@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import * as XLSX from 'xlsx';
 import CreatableSelect from 'react-select/creatable';
-import Sidebar from '../Components/Sidebar';
 import LineChat from '../Line/LineChat';
 import {
   Container,
@@ -23,7 +22,7 @@ import {
 } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
-import ReceiptForm from '../pages/sales/ReceiptForm';
+import ReceiptForm from '../Finance/ReceiptForm';
 
 const MySwal = withReactContent(Swal);
 
@@ -594,6 +593,34 @@ export default function ServiceContract() {
     }
   }, [loadReceiptsForHeaders, period.month, period.year, token]);
 
+  const autoScheduleInvoice = useCallback(async ({
+    invoiceId,
+    invoiceRef,
+    invoiceDate,
+    dueDate,
+    scheduleDate,
+    companyId
+  }) => {
+    if (!token || (!invoiceId && !invoiceRef)) return null;
+    try {
+      const payload = {
+        invoice_id: invoiceId,
+        invoice_ref: invoiceRef,
+        invoice_date: invoiceDate,
+        schedule_date: scheduleDate || invoiceDate,
+        due_date: dueDate,
+        customer_id: companyId
+      };
+      const { data } = await axios.post('/api/scheduler/lineflex-service-contract-invoice/auto', payload, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      return data;
+    } catch (error) {
+      console.error('autoScheduleInvoice error:', error);
+      return null;
+    }
+  }, [token]);
+
   useEffect(() => {
     const ids = Object.keys(contractDetails || {});
     if (!ids.length) return;
@@ -799,6 +826,25 @@ export default function ServiceContract() {
           already ? 'info' : 'success'
         );
 
+        const scheduleResult = await autoScheduleInvoice({
+          invoiceId: response?.data?.id,
+          invoiceRef: ivRef,
+          invoiceDate: invoice_date,
+          dueDate: due_date,
+          scheduleDate: invoice_date,
+          companyId
+        });
+        if (scheduleResult?.ok) {
+          console.info('[ServiceContract] Auto-scheduled invoice', scheduleResult);
+          const scheduleText = scheduleResult.scheduleDate
+            ? `กำหนดส่งวันที่ ${scheduleResult.scheduleDate}`
+            : 'จะมีการส่งแจ้งเตือน LINE ตามตารางที่สร้างไว้';
+          MySwal.fire('Scheduled for LINE notification', scheduleText, 'success');
+        } else if (scheduleResult && scheduleResult.reason === 'no_targets') {
+          console.warn('[ServiceContract] Auto schedule skipped (no LINE targets)', scheduleResult);
+          MySwal.fire('No Line ID for customer', 'กรุณากำหนด LINE recipient ใน Service Contract Invoice Scheduler ก่อนส่งแจ้งเตือน', 'warning');
+        }
+
         const refreshed = await ensureContractHeader(companyId);
         if (refreshed?.invoice_ref) {
           receiptsLoadedRef.current.delete(refreshed.invoice_ref);
@@ -817,6 +863,7 @@ export default function ServiceContract() {
     companies,
     ensureContractHeader,
     fetchContractSummary,
+    autoScheduleInvoice,
     lastDayOfMonth,
     loadReceiptsForHeaders,
     period.month,
@@ -2154,7 +2201,6 @@ export default function ServiceContract() {
 
   return (
     <div className="d-flex">
-      <Sidebar />
       <Container className="mt-4">
         <div className="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
           <div>

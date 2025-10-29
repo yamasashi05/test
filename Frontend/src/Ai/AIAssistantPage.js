@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Sidebar from '../Components/Sidebar';
 import AIAssistantChat from './AIAssistantChat';
 import './AIAssistantChat.css';
 
@@ -37,7 +36,6 @@ const AIAssistantPage = () => {
 
   return (
     <div className="ai-assistant-page-container">
-      <Sidebar />
       <main
         className="ai-assistant-page flex-grow-1"
         aria-label="AI assistant conversation page"

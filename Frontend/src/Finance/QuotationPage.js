@@ -1,5 +1,3 @@
-// ✅ QuotationPage.js (Team-Only Version, React 18+)
-
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import {
@@ -17,22 +15,22 @@ import { useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import * as XLSX from "xlsx";
 import QuotationSidebar from "./QuotationSidebar";
-import NavbarWithSidebar from "../../Sme/NavbarWithSidebar";
+import NavbarWithSidebar from "./NavbarWithSidebar";
 import QuotationChart from "./QuotationChart";
 import ExportModal from "./ExportModal";
-import socket from "../../socket";
+import socket from "../socket";
 import { motion } from "framer-motion";
 import dayjs from "dayjs";
 import { Dropdown, ButtonGroup } from "react-bootstrap";
 
-function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
+function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId ,onTeamChange}) {
   const params = useParams();
   const companyId = propCompanyId || params.companyId;
   const token = localStorage.getItem("token");
 
   // State
   const [user, setUser] = useState(null);
-  const [selectedTeamId, setSelectedTeamId] = useState(""); // ทีมที่เลือก
+
   const [quotations, setQuotations] = useState([]);
   const [filtered, setFiltered] = useState([]);
   const [search, setSearch] = useState("");
@@ -41,13 +39,12 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   const [endDate, setEndDate] = useState("");
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(10); // เดิม fix 10
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [showSidebar, setShowSidebar] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editData, setEditData] = useState(null);
   const [company, setCompany] = useState({});
-
   const [tabFilter, setTabFilter] = useState("all");
   const [quotationNoCount, setQuotationNoCount] = useState({
     with: 0,
@@ -57,23 +54,22 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     receiptWith: 0,
     receiptWithout: 0,
   });
-  // ==== ด้านบนสุดฟังก์ชันใน component (ก่อน return) ====
 
   // ฟังก์ชันนับจำนวนแต่ละสถานะ
-  const countDraft = quotations.filter(q => q.status === "draft").length;
-  const countApproved = quotations.filter(q => q.status === "approved").length;
-  const countCancelled = quotations.filter(q => q.status === "cancelled").length;
+  const getQStatus = (q) => (q.quotation_status || q.status || "").toLowerCase();
+  // Invoice status helper (use only invoice status, not quotation status)
+  const getInvoiceStatus = (q) => (q.invoice_status || "").toLowerCase();
+  const countDraft = quotations.filter((q) => q.quotation_status === "draft").length;
+  const countApproved = quotations.filter((q) => q.quotation_status === "approved").length;
+  const countCancelled = quotations.filter((q) => q.quotation_status === "cancelled").length;
 
-  // พ้นกำหนด: ถ้า status เป็น draft และ expire_date < วันนี้
-  const today = new Date();
-  // ปรับ countExpired
-  const countExpired = quotations.filter(q =>
-    q.expire_date &&
-    dayjs(q.expire_date).isBefore(dayjs(), 'day') &&
-    ["approved", "cancelled"].indexOf((q.status || '').toLowerCase()) === -1
+  // พ้นกำหนด: ถ้า expire_date < วันนี้ และสถานะไม่ใช่ cancelled
+  const countExpired = quotations.filter(
+    (q) =>
+      q.expire_date &&
+      dayjs(q.expire_date).isBefore(dayjs(), "day") &&
+      getQStatus(q) !== "cancelled"
   ).length;
-
-
 
   // Auth check
   useEffect(() => {
@@ -104,10 +100,9 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
           headers: { Authorization: `Bearer ${token}` },
         });
         setUser(res.data);
-
-        // default ให้เลือกทีมแรกถ้ามี
-        if (res.data?.teams?.length > 0) {
-          setSelectedTeamId(res.data.teams[0].team_id + "");
+        if (res.data?.teams?.length > 0 && !teamId) {
+          const firstTeam = res.data.teams[0];
+          if (onTeamChange) onTeamChange(firstTeam.team_id);
         }
       } catch (err) {
         console.error(err);
@@ -129,18 +124,22 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
 
   // Fetch quotations (by selectedTeamId, companyId)
   const fetchQuotations = async () => {
-    if (!selectedTeamId || !companyId) return;
+    if (!teamId || !companyId) return;
     setLoading(true);
     try {
-      let params = { company_id: companyId, team_id: selectedTeamId, limit: 100 };
-      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations`, {
-        params,
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      let params = {
+        company_id: companyId,
+        team_id: teamId,
+        limit: 100,
+      };
+      const res = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/quotations`,
+        {
+          params,
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
       let data = res.data?.data || [];
-      console.log(res.data)
-      // กรองข้อมูลซ้ำด้วย id (unique by id)
-      // Unique by id
       const uniqueData = Object.values(
         data.reduce((acc, cur) => {
           acc[cur.id] = cur;
@@ -149,9 +148,10 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
       );
       setQuotations(uniqueData);
 
-      // Stats
       const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
-      const withoutQuotationNo = uniqueData.filter((q) => !q.quotation_no).length;
+      const withoutQuotationNo = uniqueData.filter(
+        (q) => !q.quotation_no
+      ).length;
       const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
       const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
       const withReceiptRef = uniqueData.filter((q) => q.receipt_ref).length;
@@ -164,7 +164,6 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
         receiptWith: withReceiptRef,
         receiptWithout: withoutReceiptRef,
       });
-
     } catch (err) {
       console.error(err);
     } finally {
@@ -172,11 +171,8 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     }
   };
 
-  // refetch เมื่อเปลี่ยนทีม หรือบริษัท
-  useEffect(() => {
-    if (selectedTeamId && companyId) fetchQuotations();
-    // eslint-disable-next-line
-  }, [selectedTeamId, companyId]);
+  
+    useEffect(() => { if (teamId && companyId) fetchQuotations(); }, [teamId, companyId]);
 
   // Filter display
   useEffect(() => {
@@ -191,16 +187,21 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
           q.receipt_ref?.toLowerCase().includes(s)
       );
     }
-    if (statusFilter)
-      data = data.filter((q) => (q.status || '').toLowerCase() === statusFilter.toLowerCase());
-    if (startDate)
+    if (statusFilter) {
+      data = data.filter(
+        (q) => getQStatus(q) === statusFilter.toLowerCase()
+      );
+    }
+    if (startDate) {
       data = data.filter(
         (q) => new Date(q.quotation_date) >= new Date(startDate)
       );
-    if (endDate)
+    }
+    if (endDate) {
       data = data.filter(
         (q) => new Date(q.quotation_date) <= new Date(endDate)
       );
+    }
     setFiltered(data);
     setCurrentPage(1);
   }, [search, statusFilter, startDate, endDate, quotations]);
@@ -209,20 +210,20 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     let data = [...quotations];
 
     if (tabFilter === "draft") {
-      data = data.filter(q => (q.status || '').toLowerCase() === "draft");
+      data = data.filter((q) => getQStatus(q) === "draft");
     } else if (tabFilter === "expired") {
       data = data.filter(
-        q =>
+        (q) =>
           q.expire_date &&
-          dayjs(q.expire_date).isBefore(dayjs(), 'day') &&
-          ["approved", "cancelled"].indexOf((q.status || '').toLowerCase()) === -1
+          dayjs(q.expire_date).isBefore(dayjs(), "day") &&
+          getQStatus(q) !== "cancelled"
       );
     } else if (tabFilter === "approved") {
-      data = data.filter(q => (q.status || '').toLowerCase() === "approved");
+      data = data.filter((q) => getQStatus(q) === "approved");
     } else if (tabFilter === "cancelled") {
-      data = data.filter(q => (q.status || '').toLowerCase() === "cancelled");
+      data = data.filter((q) => getQStatus(q) === "cancelled");
     }
-    // **อย่าลืม combine กับ search, statusFilter, startDate, endDate เดิม
+
     if (search) {
       const s = search.toLowerCase();
       data = data.filter(
@@ -235,19 +236,24 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
     }
     if (statusFilter) {
       data = data.filter(
-        (q) => (q.status || '').toLowerCase() === statusFilter.toLowerCase()
+        (q) => getQStatus(q) === statusFilter.toLowerCase()
       );
     }
-    if (startDate)
-      data = data.filter((q) => new Date(q.quotation_date) >= new Date(startDate));
-    if (endDate)
-      data = data.filter((q) => new Date(q.quotation_date) <= new Date(endDate));
+    if (startDate) {
+      data = data.filter(
+        (q) => new Date(q.quotation_date) >= new Date(startDate)
+      );
+    }
+    if (endDate) {
+      data = data.filter(
+        (q) => new Date(q.quotation_date) <= new Date(endDate)
+      );
+    }
 
     setFiltered(data);
     setCurrentPage(1);
   }, [tabFilter, quotations, search, statusFilter, startDate, endDate]);
 
-  // Change status
   const handleToggleStatus = async (id, targetStatus) => {
     const statusText =
       targetStatus === "approved"
@@ -275,28 +281,20 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
       );
 
       const { invoice_ref } = res.data;
-
       toast.success(`สถานะใบเสนอราคาถูกเปลี่ยนเป็น ${statusText}`);
-
       setQuotations((prev) =>
         prev.map((q) =>
           q.id === id
-            ? {
-              ...q,
-              status: targetStatus,
-              invoice_ref: invoice_ref || q.invoice_ref,
-            }
+            ? { ...q, status: targetStatus, quotation_status: targetStatus, invoice_ref: invoice_ref || q.invoice_ref }
             : q
         )
       );
-
       socket.emit("quotationStatusUpdated", { id, newStatus: targetStatus });
     } catch (err) {
       toast.error("อัปเดตสถานะล้มเหลว");
     }
   };
 
-  // socket.io update
   useEffect(() => {
     socket.on("quotationCreated", (data) => {
       toast.success(`📄 เพิ่มใบเสนอราคาสำเร็จ: ${data.quotation_no}`);
@@ -307,34 +305,30 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
         return [data, ...prev];
       });
     });
-
     socket.on("quotationUpdated", ({ id, ...rest }) => {
       toast(`✏️ แก้ไขใบเสนอราคาสำเร็จ (ID: ${id})`);
       setQuotations((prev) =>
         prev.map((q) => (q.id === id ? { ...q, ...rest } : q))
       );
     });
-
     socket.on("quotationStatusUpdated", ({ id, newStatus, invoice_ref }) => {
       setQuotations((prev) =>
         prev.map((q) =>
-          q.id === id ? { ...q, status: newStatus, invoice_ref } : q
+          q.id === id ? { ...q, status: newStatus, quotation_status: newStatus, invoice_ref } : q
         )
       );
     });
-
     socket.on("quotationDeleted", ({ id }) => {
       toast(`🗑️ ลบใบเสนอราคาสำเร็จ (ID: ${id})`);
       setQuotations((prev) => prev.filter((q) => q.id !== id));
     });
-
     return () => {
       socket.off("quotationStatusUpdated");
       socket.off("quotationCreated");
       socket.off("quotationUpdated");
       socket.off("quotationDeleted");
     };
-  }, [selectedTeamId, companyId]);
+  }, [teamId, companyId]);
 
   const pageCount = Math.ceil(filtered.length / rowsPerPage);
   const displayed = filtered.slice(
@@ -348,7 +342,7 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
       <Container fluid className="mt-4">
         <Row className="mb-3">
           {!hideChart && (
-            <QuotationChart team_id={selectedTeamId} company_id={companyId} />
+            <QuotationChart team_id={teamId} company_id={companyId} />
           )}
           <Col>
             <Form.Control
@@ -372,15 +366,17 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
           </Col>
           <Col>
             <Form.Select
-              value={selectedTeamId}
-              onChange={e => {
-                setSelectedTeamId(e.target.value);
+              value={teamId || ""}
+              onChange={(e) => {
+                if (onTeamChange) onTeamChange(e.target.value);
                 setCurrentPage(1);
               }}
               disabled={!user?.teams?.length}
             >
-              {user?.teams?.map(t => (
-                <option key={t.team_id} value={t.team_id}>{t.team_name}</option>
+              {user?.teams?.map((t) => (
+                <option key={t.team_id} value={t.team_id}>
+                  {t.team_name}
+                </option>
               ))}
             </Form.Select>
           </Col>
@@ -406,11 +402,22 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
               className="ms-2"
               variant="primary"
               onClick={() => setShowSidebar(true)}
-              disabled={!selectedTeamId}
+              disabled={!teamId}
             >
               ➕ สร้าง
             </Button>
-            
+            <Button
+              variant="success"
+              disabled={selectedIds.length === 0}
+              onClick={() => setShowModal(true)}
+            >
+              📤 Export ที่เลือก
+            </Button>
+            <ExportModal
+              show={showModal}
+              onClose={() => setShowModal(false)}
+              quotationIds={selectedIds}
+            />
           </Col>
         </Row>
         {!user?.teams?.length && (
@@ -422,62 +429,176 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             </Col>
           </Row>
         )}
-        
+        <Row className="mb-2">
+          <Col xs={12} className="d-flex flex-column align-items-center">
+            <div
+              className="d-flex flex-wrap justify-content-center gap-2 py-2 mb-3 shadow-sm rounded-pill"
+              style={{
+                background: "#f6faff",
+                borderRadius: 32,
+                minWidth: 330,
+                boxShadow: "0 2px 12px #d3e0f6",
+              }}
+            >
+              <Button
+                size="md"
+                className="px-4 fw-bold"
+                variant={tabFilter === "all" ? "primary" : "outline-primary"}
+                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                onClick={() => setTabFilter("all")}
+              >
+                ทั้งหมด{" "}
+                <span className="badge bg-light text-dark ms-1">
+                  {quotations.length}
+                </span>
+              </Button>
+              <Button
+                size="md"
+                className="px-4 fw-bold"
+                variant={tabFilter === "draft" ? "warning" : "outline-warning"}
+                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                onClick={() => setTabFilter("draft")}
+              >
+                รอตอบรับ{" "}
+                <span className="badge bg-light text-dark ms-1">
+                  {countDraft}
+                </span>
+              </Button>
+              <Button
+                size="md"
+                className="px-4 fw-bold"
+                variant={
+                  tabFilter === "expired" ? "danger" : "outline-danger"
+                }
+                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                onClick={() => setTabFilter("expired")}
+              >
+                พ้นกำหนด{" "}
+                <span className="badge bg-light text-dark ms-1">
+                  {countExpired}
+                </span>
+              </Button>
+              <Button
+                size="md"
+                className="px-4 fw-bold"
+                variant={
+                  tabFilter === "approved" ? "success" : "outline-success"
+                }
+                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                onClick={() => setTabFilter("approved")}
+              >
+                ยอมรับแล้ว{" "}
+                <span className="badge bg-light text-dark ms-1">
+                  {countApproved}
+                </span>
+              </Button>
+              <Button
+                size="md"
+                className="px-4 fw-bold"
+                variant={
+                  tabFilter === "cancelled" ? "secondary" : "outline-secondary"
+                }
+                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                onClick={() => setTabFilter("cancelled")}
+              >
+                ปฎิเสธแล้ว{" "}
+                <span className="badge bg-light text-dark ms-1">
+                  {countCancelled}
+                </span>
+              </Button>
+            </div>
+            <div
+              className="text-center shadow-sm"
+              style={{
+                background: "#fff",
+                border: "1px solid #012974ff",
+                borderRadius: 18,
+                padding: "12px 32px",
+                display: "inline-block",
+                fontSize: 16,
+                marginTop: 0,
+                boxShadow: "0 2px 8px #f3f5fb",
+              }}
+            >
+              <span style={{ color: "#0d6efd", fontWeight: "bold" }}>
+                📄 ทั้งหมด: {quotations.length}
+              </span>
+              <span style={{ margin: "0 16px" }}>|</span>
+              <span style={{ color: "#6c757d", fontWeight: "bold" }}>
+                ไม่มี Invoice: {quotationNoCount.invoiceWithout ?? 0}
+              </span>
+              <span style={{ margin: "0 16px" }}>|</span>
+              <span style={{ color: "#6c757d", fontWeight: "bold" }}>
+                ไม่มีใบเสร็จ: {quotationNoCount.receiptWithout ?? 0}
+              </span>
+            </div>
+          </Col>
+        </Row>
+
         {loading ? (
           <div className="text-center py-5">
             <Spinner animation="border" variant="primary" />
           </div>
         ) : (
-          <Table
-            striped
-            bordered
-            hover
-            responsive
-            className="shadow-sm"
-            style={{ borderRadius: 16, overflow: "hidden", background: "#fcfcfd" }}
-          >
+          <Table striped bordered hover>
             <thead style={{ background: "#e8f0fe" }}>
-              <tr className="align-middle text-center" style={{ fontSize: 16, fontWeight: 600 }}>
-                <th>หมายเลขลูกค้า</th>
-                <th>สถานะ</th>
-                <th>เลขประจำตัวผู้เสียภาษี</th>
+              <tr
+                className="align-middle text-center"
+                style={{ fontSize: 16, fontWeight: 600 }}
+              >
+                <th style={{ width: 40 }}></th>
+                <th style={{ width: 100 }}>อัปเดตสถานะ</th>
+                <th>ใบเสนอราคา</th>
+                <th>วันที่</th>
+                <th>เลขที่ใบแจ้งหนี้</th>
                 <th>ชื่อลูกค้า</th>
-                <th >เครดิต</th>
-                <th>วันที่รับวางบิล</th>
-                <th>วันที่รับเงิน</th>
+                <th>รายละเอียด</th>
+                <th>รหัสสินค้า</th>
+                <th>ยอดรวม</th>
+                <th>ยอดสุทธิ</th>
               </tr>
             </thead>
             <tbody>
               {displayed.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center text-muted py-5" style={{ fontSize: 18 }}>
-                    <i className="bi bi-clipboard-x" style={{ fontSize: 32, color: "#ced4da" }} /> <br />
-                    ไม่พบข้อมูล
+                  <td
+                    colSpan={10}
+                    className="text-center text-muted py-5"
+                    style={{ fontSize: 18 }}
+                  >
+                    <i
+                      className="bi bi-clipboard-x"
+                      style={{ fontSize: 32, color: "#ced4da" }}
+                    />{" "}
+                    <br />
+                    ไม่พบข้อมูลใบเสนอราคา
                   </td>
                 </tr>
               ) : (
                 displayed.map((q) => {
-                  // === Highlight logic ===
                   let trStyle = {};
-                  let isExpired = false, isNearlyExpired = false;
+                  let isExpired = false,
+                    isNearlyExpired = false;
 
-                  // กำหนดวันหมดอายุ
-                  if (q.status === "draft" && q.expire_date) {
+                  if (
+                    getQStatus(q) !== "cancelled" &&
+                    q.expire_date
+                  ) {
                     const exp = dayjs(q.expire_date);
                     const today = dayjs();
                     if (exp.isBefore(today, "day")) {
-                      isExpired = true; // หมดอายุ
+                      isExpired = true;
                     } else if (exp.diff(today, "day") <= 3) {
-                      isNearlyExpired = true; // ใกล้หมดอายุ (<= 3 วัน)
+                      isNearlyExpired = true;
                     }
                   }
 
                   if (isExpired) {
-                    trStyle.background = "#ffeaea";      // แดงจาง
+                    trStyle.background = "#ffeaea";
                     trStyle.color = "#a20000";
                     trStyle.fontWeight = 600;
                   } else if (isNearlyExpired) {
-                    trStyle.background = "#fffbe6";      // เหลืองอ่อน
+                    trStyle.background = "#fffbe6";
                     trStyle.color = "#8a6400";
                     trStyle.fontWeight = 600;
                   }
@@ -505,39 +626,128 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                       }}
                       title="ดับเบิ้ลคลิกเพื่อดูรายละเอียด/แก้ไข"
                     >
-                      {/* หมายเลขลูกค้า */}
-                      <td className="text-center">{q.customer_no || q.customer_id || q.customer_number || "-"}</td>
-                      {/* สถานะ */}
-                      <td className="text-center">{q.status || "-"}</td>
-                      {/* เลขประจำตัวผู้เสียภาษี */}
-                      <td className="text-center">{q.tax_id || q.tin || q.tax_number || "-"}</td>
-                      {/* ชื่อลูกค้า */}
-                      <td>{q.customer_name || "-"}</td>
-                      {/* เครดิต */}
+                      <td className="text-center">
+                        <Form.Check
+                          checked={selectedIds.includes(q.id)}
+                          onChange={(e) =>
+                            setSelectedIds((prev) =>
+                              e.target.checked
+                                ? [...prev, q.id]
+                                : prev.filter((id) => id !== q.id)
+                            )
+                          }
+                          aria-label="เลือก"
+                        />
+                      </td>
+                      <td className="text-center">
+                        <Dropdown>
+                          <Dropdown.Toggle
+                            size="sm"
+                            variant={
+                              getQStatus(q) === "approved"
+                                ? "success"
+                                : getQStatus(q) === "cancelled"
+                                  ? "secondary"
+                                  : "warning"
+                            }
+                            id={`dropdown-${q.id}`}
+                          >
+                            {getQStatus(q) === "approved"
+                              ? "✅ Approved"
+                              : getQStatus(q) === "cancelled"
+                                ? "🚫 Cancelled"
+                                : "↩ Draft"}
+                          </Dropdown.Toggle>
+
+                          <Dropdown.Menu>
+                            {getQStatus(q) !== "approved" && (
+                              <Dropdown.Item onClick={() => handleToggleStatus(q.id, "approved")}>
+                                ✅ เปลี่ยนเป็น Approved
+                              </Dropdown.Item>
+                            )}
+                            {getQStatus(q) !== "draft" && (
+                              <Dropdown.Item onClick={() => handleToggleStatus(q.id, "draft")}>
+                                ↩ เปลี่ยนเป็น Draft
+                              </Dropdown.Item>
+                            )}
+                            {getQStatus(q) !== "cancelled" && (
+                              <Dropdown.Item
+                                className="text-danger"
+                                onClick={() => handleToggleStatus(q.id, "cancelled")}
+                              >
+                                🚫 เปลี่ยนเป็น Cancelled
+                              </Dropdown.Item>
+                            )}
+                          </Dropdown.Menu>
+                        </Dropdown>
+
+                      </td>
+                      <td
+                        className="text-primary text-decoration-underline"
+                        style={{ cursor: "pointer" }}
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          try {
+                            const res = await axios.get(
+                              `${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`,
+                              { headers: { Authorization: `Bearer ${token}` } }
+                            );
+                            setEditData(res.data);
+                            setShowSidebar(true);
+                          } catch (err) {
+                            Swal.fire(
+                              "เกิดข้อผิดพลาด",
+                              "ไม่สามารถโหลดใบเสนอราคาได้",
+                              "error"
+                            );
+                          }
+                        }}
+                      >
+                        {q.quotation_no}
+                      </td>
+                      <td className="text-center">
+                        {new Date(q.quotation_date).toLocaleDateString("th-TH")}
+                        {q.expire_date && (
+                          <div
+                            style={{
+                              fontSize: 12,
+                              color: isExpired
+                                ? "#be0000"
+                                : isNearlyExpired
+                                  ? "#c6a800"
+                                  : "#999",
+                            }}
+                          >
+                            หมดอายุ: {dayjs(q.expire_date).format("DD/MM/YY")}
+                          </div>
+                        )}
+                      </td>
+                      <td className="text-center">
+                        {q.invoice_ref ? (
+                          <span
+                            className={`badge bg-${getInvoiceStatus(q) === 'cancelled' ? 'secondary' : 'success'}`}
+                            title="เชื่อมกับ Invoice แล้ว"
+                          >
+                            {q.invoice_ref}
+                          </span>
+                        ) : (
+                          <span
+                            className="badge bg-secondary"
+                            title="ยังไม่มี Invoice"
+                          >
+                            —
+                          </span>
+                        )}
+                      </td>
+
+                      <td>{q.customer_name}</td>
+                      <td>{q.description}</td>
+                      <td>{q.product_code}</td>
                       <td className="text-end">
-                        {q.credit != null
-                          ? parseFloat(q.credit).toLocaleString()
-                          : q.credit_amount != null
-                            ? parseFloat(q.credit_amount).toLocaleString()
-                            : "-"}
+                        {parseFloat(q.subtotal).toLocaleString()}
                       </td>
-                      {/* วันที่รับวางบิล */}
-                      <td className="text-center">
-                        {q.bill_received_date
-                          ? new Date(q.bill_received_date).toLocaleDateString("th-TH")
-                          : q.billing_date
-                            ? new Date(q.billing_date).toLocaleDateString("th-TH")
-                            : "-"}
-                      </td>
-                      {/* วันที่รับเงิน */}
-                      <td className="text-center">
-                        {q.payment_received_date
-                          ? new Date(q.payment_received_date).toLocaleDateString("th-TH")
-                          : q.paid_date
-                            ? new Date(q.paid_date).toLocaleDateString("th-TH")
-                            : q.payment_date
-                              ? new Date(q.payment_date).toLocaleDateString("th-TH")
-                              : "-"}
+                      <td className="text-end">
+                        {parseFloat(q.total).toLocaleString()}
                       </td>
                     </tr>
                   );
@@ -549,12 +759,15 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
         )}
         <Row className="justify-content-center align-items-center mb-3 gap-2">
           <Col xs="auto" className="d-flex align-items-center gap-2">
-            <span className="fw-bold text-secondary" style={{ fontSize: 15 }}>
+            <span
+              className="fw-bold text-secondary"
+              style={{ fontSize: 15 }}
+            >
               <i className="bi bi-list-ol me-1" /> แสดง
             </span>
             <Form.Select
               value={rowsPerPage}
-              onChange={e => {
+              onChange={(e) => {
                 setRowsPerPage(Number(e.target.value));
                 setCurrentPage(1);
               }}
@@ -571,7 +784,7 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
               size="sm"
               className="border-primary"
             >
-              {[10, 20, 50, 100].map(n => (
+              {[10, 20, 50, 100].map((n) => (
                 <option key={n} value={n}>
                   {n} /หน้า
                 </option>
@@ -582,7 +795,10 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             </span>
           </Col>
           <Col xs="auto">
-            <Pagination className="mb-0 justify-content-center" style={{ borderRadius: 20 }}>
+            <Pagination
+              className="mb-0 justify-content-center"
+              style={{ borderRadius: 20 }}
+            >
               <Pagination.First
                 disabled={currentPage === 1}
                 onClick={() => setCurrentPage(1)}
@@ -602,9 +818,11 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                     textAlign: "center",
                     margin: "0 2px",
                     fontWeight: 600,
-                    background: i + 1 === currentPage ? "#4285f4" : undefined,
+                    background:
+                      i + 1 === currentPage ? "#4285f4" : undefined,
                     color: i + 1 === currentPage ? "#fff" : undefined,
-                    boxShadow: i + 1 === currentPage ? "0 2px 8px #e3edff" : undefined,
+                    boxShadow:
+                      i + 1 === currentPage ? "0 2px 8px #e3edff" : undefined,
                   }}
                 >
                   {i + 1}
@@ -612,7 +830,9 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
               ))}
               <Pagination.Next
                 disabled={currentPage === pageCount}
-                onClick={() => setCurrentPage(Math.min(pageCount, currentPage + 1))}
+                onClick={() =>
+                  setCurrentPage(Math.min(pageCount, currentPage + 1))
+                }
               />
               <Pagination.Last
                 disabled={currentPage === pageCount}
@@ -633,10 +853,11 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
               setEditData(null);
               fetchQuotations();
             }}
-            mode={editData ? "edit" : "create"}
+            // QuotationSidebar expects modes like 'qt-create' / 'qt-edit' (docType-mode)
+            mode={editData ? "qt-edit" : "qt-create"}
             quotationData={editData}
             companyId={companyId}
-            teamId={selectedTeamId}
+            teamId={teamId}
             company={company}
           />
         </motion.div>
@@ -645,4 +866,4 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
   );
 }
 
-export default CustomersPage;
+export default QuotationPage;

@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Container, Spinner, Alert, Button } from 'react-bootstrap';
 import axios from 'axios';
 import Swal from 'sweetalert2';
-import Sidebar from '../Components/Sidebar';
 
 function LogViewer() {
   const [logs, setLogs] = useState([]);
@@ -38,7 +37,6 @@ function LogViewer() {
 
   return (
     <>
-      <Sidebar />
       <Container className="py-4">
         <h4>📜 Logs ระบบ</h4>
 

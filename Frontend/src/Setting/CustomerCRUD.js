@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Table, Button, Modal, Form, Row, Col, Spinner, InputGroup } from 'react-bootstrap';
 import Swal from 'sweetalert2';
 import axios from 'axios';
-import Sidebar from '../Components/Sidebar';
 
 // -------------------------------
 // Config & Helpers
@@ -23,6 +22,7 @@ const initialForm = {
   branch: '',
   entity_type: '',
   business_type: '',
+  customer_group: '',
   prefix: '',
   name: '',
   surname: '',
@@ -92,7 +92,7 @@ export default function CustomerCRUD() {
       customers.filter((c) =>
         [
           c.customer_code, c.short_name, c.name, c.surname, c.prefix, c.entity_type,
-          c.tax_id, c.country, c.business_type, c.primary_email
+          c.tax_id, c.country, c.business_type, c.customer_group, c.primary_email
         ]
           .filter(Boolean)
           .some((v) => String(v).toLowerCase().includes(term))
@@ -325,7 +325,6 @@ export default function CustomerCRUD() {
   // -------------------------------
   return (
     <div>
-      <Sidebar />
 
       <div className="d-flex justify-content-between align-items-center mb-2">
         <h5 className="m-0">รายชื่อลูกค้า</h5>
@@ -348,6 +347,7 @@ export default function CustomerCRUD() {
             <th style={{whiteSpace:'nowrap'}}>ชื่อย่อ</th>{/* 👈 เพิ่มคอลัมน์ */}
             <th>ชื่อ</th>
             <th>ประเภท</th>
+            <th>กลุ่ม</th>
             <th>เลขผู้เสียภาษี</th>
             <th>อีเมลหลัก</th>
             <th>ประเทศ</th>
@@ -357,18 +357,19 @@ export default function CustomerCRUD() {
         <tbody>
           {loading ? (
             <tr>
-              <td colSpan={8} className="text-center">
+              <td colSpan={9} className="text-center">
                 <Spinner animation="border" size="sm" /> กำลังโหลด...
               </td>
             </tr>
           ) : (filtered.length === 0 ? (
-            <tr><td colSpan={8} className="text-center">ไม่มีข้อมูล</td></tr>
+            <tr><td colSpan={9} className="text-center">ไม่มีข้อมูล</td></tr>
           ) : filtered.map((c) => (
             <tr key={c.customer_code}>
               <td>{c.customer_code}</td>
               <td>{c.short_name || '-'}</td>
               <td>{[c.prefix, c.name, c.surname].filter(Boolean).join(' ')}</td>
               <td>{[c.entity_type, c.business_type].filter(Boolean).join(' / ')}</td>
+              <td>{c.customer_group || '-'}</td>
               <td>{c.tax_id}</td>
               <td>{c.primary_email || '-'}</td>
               <td>{c.country}</td>
@@ -528,6 +529,20 @@ export default function CustomerCRUD() {
                 <Form.Group className="mb-2">
                   <Form.Label>ที่อยู่</Form.Label>
                   <Form.Control name="address" value={form.address} onChange={handleChange}/>
+                </Form.Group>
+              </Col>
+            </Row>
+
+            <Row>
+              <Col md={4}>
+                <Form.Group className="mb-2">
+                  <Form.Label>กลุ่มลูกค้า</Form.Label>
+                  <Form.Control
+                    name="customer_group"
+                    value={form.customer_group}
+                    onChange={handleChange}
+                    placeholder="เช่น VIP / Franchise"
+                  />
                 </Form.Group>
               </Col>
             </Row>
