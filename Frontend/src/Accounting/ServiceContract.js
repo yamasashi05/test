@@ -133,6 +133,22 @@ const getContractNumberFromItem = (item = {}) => (
   ''
 );
 
+const normalizeDateInput = (value) => {
+  if (!value) return '';
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toISOString().split('T')[0];
+    }
+    return '';
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return parsed.toISOString().split('T')[0];
+};
+
 export default function ServiceContract() {
   const [companies, setCompanies] = useState([]);
   const [loadingCompanies, setLoadingCompanies] = useState(false);
@@ -254,17 +270,20 @@ export default function ServiceContract() {
   const aiAutopilotTimerRef = useRef(null);
   const smeLinkSyncRef = useRef(null);
   const receiptsLoadedRef = useRef(new Set());
+  const skipAutoDueDateRef = useRef(false);
 
   useEffect(() => {
-    if (batchInvoiceDate) {
-      const contractDate = new Date(batchInvoiceDate);
-      if (!isNaN(contractDate.getTime())) {
-        const dueDate = new Date(contractDate);
-        dueDate.setFullYear(dueDate.getFullYear() + 1);
-        setBatchDueDate(dueDate.toISOString().split('T')[0]); 
-      }
+    if (!batchInvoiceDate) return;
+    if (skipAutoDueDateRef.current) {
+      skipAutoDueDateRef.current = false;
+      return;
     }
-  }, [batchInvoiceDate]); 
+    const contractDate = new Date(batchInvoiceDate);
+    if (Number.isNaN(contractDate.getTime())) return;
+    const dueDate = new Date(contractDate);
+    dueDate.setFullYear(dueDate.getFullYear() + 1);
+    setBatchDueDate(dueDate.toISOString().split('T')[0]);
+  }, [batchInvoiceDate]);
 
   useEffect(() => () => {
     if (aiAutopilotTimerRef.current) {
@@ -1652,6 +1671,7 @@ export default function ServiceContract() {
     }
   }, [activeProductFilter, populatedProducts]);
   const resetContractFormState = useCallback(() => {
+    skipAutoDueDateRef.current = false;
     setContractSelected([]);
     setContractAmount({});
     setContractSourceUrl('');
@@ -1660,6 +1680,9 @@ export default function ServiceContract() {
     setSmeSaving(false);
     setShowContractPicker(false);
     setContractBusy(false);
+    setBatchInvoiceDate('');
+    setBatchDueDate('');
+    setContractNumber('');
   }, []);
 
   const openContractModal = useCallback(async (company, mode = 'manage') => {
@@ -1715,6 +1738,32 @@ export default function ServiceContract() {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = res.data || {};
+      const rawContractRef =
+        data.contract_ref ??
+        data.contractRef ??
+        data.contract_number ??
+        data.contractNumber ??
+        '';
+      const contractStartRaw =
+        data.contract_date ??
+        data.contractDate ??
+        data.start_date ??
+        data.begin_date ??
+        data.contract_start ??
+        '';
+      const contractEndRaw =
+        data.expire_date ??
+        data.expireDate ??
+        data.end_date ??
+        data.finish_date ??
+        data.contract_end ??
+        '';
+      const nextContractStart = normalizeDateInput(contractStartRaw);
+      const nextContractEnd = normalizeDateInput(contractEndRaw);
+      skipAutoDueDateRef.current = !!(nextContractStart && nextContractEnd);
+      setBatchInvoiceDate(nextContractStart);
+      setBatchDueDate(nextContractEnd);
+      setContractNumber(rawContractRef ? String(rawContractRef).trim() : '');
       const rawItems = Array.isArray(data.items) ? data.items : [];
       const sanitizedItems = sanitizeItems(rawItems);
       setContractSelected(sanitizedItems.map(item => item.product_code));
@@ -1818,12 +1867,16 @@ export default function ServiceContract() {
     }));
     try {
       setContractBusy(true);
+      const payload = {
+        source_url: String(contractSourceUrl || '').trim(),
+        contract_date: normalizeDateInput(batchInvoiceDate) || null,
+        expire_date: normalizeDateInput(batchDueDate) || null,
+        contract_ref: contractNumber ? String(contractNumber).trim() : null,
+        items
+      };
       await axios.put(
         `/api/company-contracts/${contractModalCompany.id}`,
-        {
-          source_url: String(contractSourceUrl || '').trim(),
-          items
-        },
+        payload,
         { headers: { Authorization: `Bearer ${token}` } }
       );
       MySwal.fire('✅ บันทึกสัญญาจ้างสำเร็จ', '', 'success');
@@ -1841,6 +1894,9 @@ export default function ServiceContract() {
     contractModalCompany,
     contractSelected,
     contractSourceUrl,
+    batchInvoiceDate,
+    batchDueDate,
+    contractNumber,
     fetchContractSummary,
     period,
     token,
