@@ -593,13 +593,22 @@ export default function ServiceContract() {
     }
   }, [loadReceiptsForHeaders, period.month, period.year, token]);
 
-  const autoScheduleInvoice = useCallback(async ({ invoiceId, invoiceRef, invoiceDate, companyId }) => {
+  const autoScheduleInvoice = useCallback(async ({
+    invoiceId,
+    invoiceRef,
+    invoiceDate,
+    dueDate,
+    scheduleDate,
+    companyId
+  }) => {
     if (!token || (!invoiceId && !invoiceRef)) return null;
     try {
       const payload = {
         invoice_id: invoiceId,
         invoice_ref: invoiceRef,
         invoice_date: invoiceDate,
+        schedule_date: scheduleDate || invoiceDate,
+        due_date: dueDate,
         customer_id: companyId
       };
       const { data } = await axios.post('/api/scheduler/lineflex-service-contract-invoice/auto', payload, {
@@ -821,6 +830,8 @@ export default function ServiceContract() {
           invoiceId: response?.data?.id,
           invoiceRef: ivRef,
           invoiceDate: invoice_date,
+          dueDate: due_date,
+          scheduleDate: invoice_date,
           companyId
         });
         if (scheduleResult?.ok) {

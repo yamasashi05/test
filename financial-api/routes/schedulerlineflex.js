@@ -123,6 +123,35 @@ function computeScheduleDateNextMonth(baseDateInput, day = 5) {
   const date = String(nextMonthStart.getUTCDate()).padStart(2, '0');
   return `${year}-${month}-${date}`;
 }
+
+function toYMD(value) {
+  if (!value) return null;
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null;
+    return value.toISOString().slice(0, 10);
+  }
+  const str = String(value).trim();
+  if (!str) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const [y, m, d] = str.split('-').map((part) => Number(part));
+    if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return null;
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+    return dt.toISOString().slice(0, 10);
+  }
+  const parsed = new Date(str);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString().slice(0, 10);
+}
+
+function deriveScheduleDay(ymd, fallback = 5) {
+  if (typeof ymd !== 'string') return normalizeDayOfMonth(fallback, fallback);
+  const match = ymd.match(/^\d{4}-\d{2}-\d{2}$/);
+  if (!match) return normalizeDayOfMonth(fallback, fallback);
+  const day = Number(match[0].slice(-2));
+  if (!Number.isFinite(day)) return normalizeDayOfMonth(fallback, fallback);
+  return normalizeDayOfMonth(day, fallback);
+}
 function safeJSONParse(v, fallback) {
   if (v == null) return fallback;
   if (typeof v === 'object') return v;
@@ -910,10 +939,30 @@ router.post('/lineflex-service-contract-invoice/auto', async (req, res) => {
       [SERVICE_CONTRACT_TYPE]
     );
 
-    const desiredDay = 5;
+    const DEFAULT_SCHEDULE_DAY = 5;
     const desiredTime = '09:00';
     const desiredMonthOffset = 0;
-    const scheduleDate = computeScheduleDateNextMonth(invoiceRow.invoice_date, desiredDay);
+
+    const invoiceDateBody = toYMD(req.body?.invoiceDate ?? req.body?.invoice_date);
+    const dueDateBody = toYMD(req.body?.dueDate ?? req.body?.due_date);
+    const scheduleDateBody = toYMD(
+      req.body?.scheduleDate ??
+      req.body?.schedule_date ??
+      invoiceDateBody ??
+      req.body?.invoiceDate ??
+      req.body?.invoice_date
+    );
+
+    const invoiceDateYmd = invoiceDateBody || toYMD(invoiceRow.invoice_date);
+    const dueDateYmd = dueDateBody || toYMD(invoiceRow.due_date);
+
+    const requestedScheduleDate = scheduleDateBody || invoiceDateYmd;
+    let scheduleDate = requestedScheduleDate;
+    let desiredDay = deriveScheduleDay(requestedScheduleDate, DEFAULT_SCHEDULE_DAY);
+    if (!scheduleDate) {
+      scheduleDate = computeScheduleDateNextMonth(invoiceRow.invoice_date, desiredDay);
+      desiredDay = deriveScheduleDay(scheduleDate, DEFAULT_SCHEDULE_DAY);
+    }
 
     const responsePayload = {
       ok: true,
@@ -923,7 +972,10 @@ router.post('/lineflex-service-contract-invoice/auto', async (req, res) => {
       created: false,
       updated: false,
       targets: autoTargets.length,
-      scheduleDate
+      scheduleDate,
+      invoiceDate: invoiceDateYmd,
+      dueDate: dueDateYmd,
+      scheduleDay: desiredDay
     };
 
     let matched = null;
@@ -954,6 +1006,8 @@ router.post('/lineflex-service-contract-invoice/auto', async (req, res) => {
       if (config.notificationDisabled !== true) config.notificationDisabled = false;
       config.messageTemplate = config.messageTemplate || DEFAULT_SC_TEMPLATE;
       config.scheduleDate = scheduleDate;
+      if (invoiceDateYmd) config.invoiceDate = invoiceDateYmd;
+      if (dueDateYmd) config.invoiceDueDate = dueDateYmd;
 
       const peerJson = JSON.stringify(combinedTargets.map(t => t.peerId));
       const daysJson = matched.row.days_of_week || '[]';
@@ -997,6 +1051,8 @@ router.post('/lineflex-service-contract-invoice/auto', async (req, res) => {
     if (config.notificationDisabled !== true) config.notificationDisabled = false;
     config.messageTemplate = config.messageTemplate || DEFAULT_SC_TEMPLATE;
     config.scheduleDate = scheduleDate;
+    if (invoiceDateYmd) config.invoiceDate = invoiceDateYmd;
+    if (dueDateYmd) config.invoiceDueDate = dueDateYmd;
 
     const peerJson = JSON.stringify(autoTargets.map(t => t.peerId));
     const payloadJson = JSON.stringify(config);
