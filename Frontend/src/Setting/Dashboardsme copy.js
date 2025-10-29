@@ -1,4 +1,4 @@
-import NavbarWithSidebar from "./NavbarWithSidebar";
+import NavbarWithSidebar from "../Finance/NavbarWithSidebar";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import PChart from "../Components/PieChart";
 import Graph from "../Components/DashboardGraph";

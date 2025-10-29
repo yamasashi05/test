@@ -3,7 +3,6 @@ import axios from 'axios';
 import * as XLSX from 'xlsx';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
-import Sidebar from '../Components/Sidebar'; // Import Sidebar
 
 const MySwal = withReactContent(Swal);
 
@@ -124,7 +123,6 @@ export default function OcrResultDocs() {
 
   return (
     <div className="table-responsive px-4 py-4 mx-auto" style={{ maxWidth: '1280px', marginTop: '32px' }}>
-      <Sidebar />
       <h2 className="mb-4 mt-3">📝 เอกสารทั่วไป (OCR)</h2>
 
       <div className="d-flex flex-wrap gap-2 mb-4">

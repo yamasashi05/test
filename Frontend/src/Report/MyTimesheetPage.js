@@ -11,7 +11,6 @@ import axios from "axios";
 import dayjs from "dayjs";
 import "dayjs/locale/th";
 import Swal from "sweetalert2";
-import Sidebar from "../Components/Sidebar";
 import { createPortal } from "react-dom";
 import Select from "react-select";
 
@@ -1724,7 +1723,6 @@ export default function MyTimesheetPage() {
 
   return (
     <div className="container py-4 my-timesheet" style={{ maxWidth: 1100, marginTop: 80 }}>
-      <Sidebar />
 
       {/* Header */}
       <header className="d-flex flex-wrap gap-3 justify-content-between align-items-center mb-3">

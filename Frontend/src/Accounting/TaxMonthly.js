@@ -32,7 +32,7 @@ import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import * as XLSX from 'xlsx';
 
 // ✅ ใช้ ReceiptForm แบบ popup
-import ReceiptForm from '../pages/sales/ReceiptForm';
+import ReceiptForm from '../Finance/ReceiptForm';
 const BILLING_BASE = process.env.REACT_APP_BILLING_BASE_URL || window.location.origin;
 
 // ===== SweetAlert2 =====

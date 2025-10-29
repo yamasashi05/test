@@ -3,6 +3,7 @@ import React, { useMemo, useRef, useState, useEffect, useCallback } from "react"
 import Fuse from "fuse.js";
 import { FixedSizeList as VList } from "react-window";
 import api from "../api";
+import "./LineSend.css";
 
 // ===== Persistence keys =====
 const TPL_KEY = "line-group-sender-templates";
@@ -68,14 +69,17 @@ function Row({ index, style, data }) {
   const item = data.items[index];
   const selected = data.selectedIds.has(item.id);
   const avatarUrl = data.avatarCache[item.id]?.url || "";
-  const zebra = index % 2 === 1 ? "rgba(0,0,0,.025)" : "transparent";
+  const zebra = index % 2 === 1 ? "var(--linesend-row-zebra)" : "transparent";
   return (
-    <div style={{ ...style, padding: "6px 10px", background: zebra }}>
-      <div className="d-grid align-items-center pick-row" style={{ gridTemplateColumns: "46px 1fr 116px 148px", gap: "0.5rem", minHeight: 46 }}>
+    <div style={{ ...style, padding: "10px 16px", background: zebra }} className="linesend-picker-row">
+      <div
+        className="d-grid align-items-center pick-row linesend-destination-row"
+        style={{ gridTemplateColumns: "46px 1fr 116px 148px", gap: "0.75rem", minHeight: 56 }}
+      >
         <div className="d-flex align-items-center justify-content-start">
           <input className="form-check-input" type="checkbox" id={`pick-${item.id}`} checked={selected} onChange={() => data.toggle(item)} disabled={data.sending}/>
         </div>
-        <label className="form-check-label text-truncate" htmlFor={`pick-${item.id}`} onDoubleClick={() => data.openRename(item)} title="ดับเบิลคลิกเพื่อเปลี่ยนชื่อ" style={{ cursor: "pointer", marginRight: "-2.5rem" }}>
+        <label className="form-check-label text-truncate linesend-destination-label" htmlFor={`pick-${item.id}`} onDoubleClick={() => data.openRename(item)} title="ดับเบิลคลิกเพื่อเปลี่ยนชื่อ" style={{ cursor: "pointer", marginRight: "-2.5rem" }}>
           <div className="d-flex align-items-center gap-2">
             <AvatarIcon item={item} avatarUrl={avatarUrl} />
             <span className="fw-semibold text-truncate">
@@ -83,7 +87,7 @@ function Row({ index, style, data }) {
             </span>
           </div>
         </label>
-        <div className="text-nowrap" style={{ marginLeft: "5rem" }}>
+        <div className="text-nowrap linesend-destination-type" style={{ marginLeft: "5rem" }}>
           <TypeBadge type={item.type} />
         </div>
         <div className="d-flex align-items-center justify-content-end gap-2">
@@ -107,7 +111,10 @@ function VirtualizedPicker({ items, selectedIds, toggle, openRename, remove, sen
   );
   return (
     <div className="overflow-hidden">
-      <div className="px-3 py-2 small fw-semibold d-grid" style={{ gridTemplateColumns: "46px 1fr 116px 148px", gap: "0.5rem", position: "sticky", top: 0, zIndex: 1, background: "rgba(0,0,0,.03)", backdropFilter: "blur(2px)" }}>
+      <div
+        className="px-3 py-2 small fw-semibold d-grid linesend-picker-header"
+        style={{ gridTemplateColumns: "46px 1fr 116px 148px", gap: "0.75rem", position: "sticky", top: 0, zIndex: 1 }}
+      >
         <div className="text-muted">เลือก</div>
         <div className="text-muted">ชื่อ</div>
         <div className="text-muted"> </div>
@@ -623,7 +630,7 @@ export default function SendPanel({
   const selectedUserCount = Array.from(selectedIds).filter((id) => id.startsWith("U")).length;
 
   return (
-    <>
+    <div className="linesend-page">
       {/* Toasts */}
       <div className="toast-container position-fixed top-0 end-0 p-3" style={{ zIndex: 1080 }} aria-live="polite" aria-atomic="true">
         {toasts.map((t) => (
@@ -644,376 +651,414 @@ export default function SendPanel({
         ))}
       </div>
 
-      <div className="row g-3">
-        {/* Left: ส่งข้อความ */}
-        <section className="col-12 col-lg-7">
-          <div className="card shadow-sm h-100">
-            <div className="card-header bg-white d-flex align-items-center justify-content-between">
-              <div className="d-flex align-items-center gap-2">
-                <i className="bi bi-send" />
-                <span className="fw-semibold">ส่งข้อความ</span>
-              </div>
-              <div className="text-muted small">
-                ที่เลือก: {selectedIds.size}
-                <span className="ms-2">(Group {selectedGroupCount} • User {selectedUserCount})</span>
-              </div>
+      <div className="linesend-shell">
+        <header className="linesend-hero shadow-sm">
+          <div>
+            <div className="linesend-kicker">Line Broadcast Hub</div>
+            <h1 className="linesend-hero-title">จัดการการส่งข้อความได้ในคลิกเดียว</h1>
+            <p className="linesend-hero-subtitle">
+              สร้างข้อความ ใส่สไตล์ Flex และเลือกกลุ่มหรือผู้ใช้ที่ต้องการจากศูนย์ควบคุมเดียวที่ดูสะอาดและโปร่งสบายกว่าเดิม
+            </p>
+          </div>
+          <div className="linesend-hero-meta">
+            <div className="linesend-chip linesend-chip-accent">
+              <i className="bi bi-check2-circle me-1" /> เลือก {selectedIds.size}
             </div>
+            <div className="small text-muted mt-2 text-center">
+              Group {selectedGroupCount} • User {selectedUserCount}
+            </div>
+          </div>
+        </header>
 
-            <div className="card-body">
-              {/* Template toolbar */}
-              <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
-                <label className="form-label m-0 me-2">เทมเพลต</label>
-                <select className="form-select form-select-sm" style={{ maxWidth: 340 }} value={selectedTplId} onChange={(e) => handleTplChange(e.target.value)} disabled={sending}>
-                  {templates.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
-                </select>
-                <button className="btn btn-sm btn-outline-success" onClick={() => { setTplName(""); setTplBody(""); setShowSaveTpl(true); }} disabled={sending} title="บันทึกข้อความปัจจุบันเป็นเทมเพลต">
-                  บันทึกเป็นเทมเพลต
-                </button>
-                <button className="btn btn-sm btn-outline-secondary" onClick={() => window?.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })} disabled={sending}>
-                  ไปที่ผลการส่ง
-                </button>
-                <button className="btn btn-sm btn-outline-primary" onClick={() => { syncDestinations?.(); pushToast("info", "เริ่มซิงก์รายการจากเซิร์ฟเวอร์…", "ซิงก์ตอนนี้"); }}>
-                  <i className="bi bi-arrow-repeat me-1" /> ซิงก์ปลายทาง
-                </button>
+        <div className="row g-4 linesend-main">
+          {/* Left: ส่งข้อความ */}
+          <section className="col-12 col-lg-5">
+            <div className="card linesend-card shadow-sm h-100">
+              <div className="card-header linesend-card-header d-flex align-items-center justify-content-between">
+                <div className="d-flex align-items-center gap-3">
+                  <span className="linesend-card-icon">
+                    <i className="bi bi-send" />
+                  </span>
+                  <div>
+                    <h2 className="linesend-card-title mb-1">ส่งข้อความ</h2>
+                    <p className="linesend-card-subtitle mb-0">เตรียมข้อความและกำหนดปลายทางได้อย่างเป็นระเบียบ</p>
+                  </div>
+                </div>
+                <div className="text-muted small text-end linesend-card-summary">
+                  <div className="linesend-chip">{selectedIds.size} ปลายทาง</div>
+                  <div className="mt-1">Group {selectedGroupCount} • User {selectedUserCount}</div>
+                </div>
               </div>
 
-              {/* Text area */}
-              <div
-                onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }}
-                onDrop={(e) => { e.preventDefault(); if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files); }}
-                className="position-relative"
-              >
-                <textarea
-                  ref={msgRef}
-                  className="form-control"
-                  rows={9}
-                  maxLength={limit}
-                  placeholder="พิมพ์ข้อความที่ต้องการส่งไปยัง Group/User... (ลากไฟล์มาวางที่นี่ได้)"
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  onPaste={(e) => {
-                    const items = e.clipboardData?.items || [];
-                    const files = [];
-                    for (const it of items) {
-                      if (it.kind === "file") {
-                        const f = it.getAsFile?.();
-                        if (f) files.push(f);
-                      }
-                    }
-                    if (files.length) addFiles(files);
-                  }}
-                  disabled={sending}
-                />
-                <div className="text-end text-muted small">{message.length}/{limit}</div>
-              </div>
-
-              {/* Flex Builder (NEW) */}
-              <div className="border rounded p-3 mt-3">
-                <div className="form-check form-switch">
-                  <input className="form-check-input" type="checkbox" id="useFlex" checked={useFlex} onChange={(e) => setUseFlex(e.target.checked)} disabled={sending} />
-                  <label className="form-check-label fw-semibold" htmlFor="useFlex">แนบ Flex Message</label>
+              <div className="card-body linesend-card-body">
+                {/* Template toolbar */}
+                <div className="d-flex flex-wrap gap-2 align-items-center mb-3 linesend-toolbar">
+                  <label className="form-label m-0 me-2">เทมเพลต</label>
+                  <select className="form-select form-select-sm" style={{ maxWidth: 340 }} value={selectedTplId} onChange={(e) => handleTplChange(e.target.value)} disabled={sending}>
+                    {templates.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
+                  </select>
+                  <button className="btn btn-sm btn-outline-success" onClick={() => { setTplName(""); setTplBody(""); setShowSaveTpl(true); }} disabled={sending} title="บันทึกข้อความปัจจุบันเป็นเทมเพลต">
+                    บันทึกเป็นเทมเพลต
+                  </button>
+                  <button className="btn btn-sm btn-outline-secondary" onClick={() => window?.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })} disabled={sending}>
+                    ไปที่ผลการส่ง
+                  </button>
+                  <button className="btn btn-sm btn-outline-primary" onClick={() => { syncDestinations?.(); pushToast("info", "เริ่มซิงก์รายการจากเซิร์ฟเวอร์…", "ซิงก์ตอนนี้"); }}>
+                    <i className="bi bi-arrow-repeat me-1" /> ซิงก์ปลายทาง
+                  </button>
                 </div>
 
-                <div className={`mt-2 ${useFlex ? '' : 'opacity-50'}`}>
-                  <div className="row g-2">
-                    <div className="col-12 col-md-6">
-                      <label className="form-label">altText</label>
-                      <input className="form-control" placeholder="เช่น Holiday Notice" value={flexAltText} onChange={(e) => setFlexAltText(e.target.value)} disabled={!useFlex || sending}/>
-                      <div className="form-text">รองรับตัวแปร {`{{group_label}}`} ฯลฯ (จะถูกแทนค่าตามปลายทาง)</div>
-                    </div>
-                    <div className="col-12">
-                      <label className="form-label">Flex JSON (bubble / carousel)</label>
-                      <textarea
-                        className={`form-control ${flexError ? 'is-invalid' : ''}`}
-                        rows={10}
-                        placeholder='เช่น { "type": "bubble", "body": { "type":"box", "layout":"vertical", "contents":[{ "type": "text", "text": "สวัสดี {{group_label}}"}] } }'
-                        value={flexJson}
-                        onChange={(e) => setFlexJson(e.target.value)}
-                        disabled={!useFlex || sending}
-                      />
-                      {flexError
-                        ? <div className="invalid-feedback">{flexError}</div>
-                        : <div className="form-text">* JSON ต้องเป็น object ที่มี <code>type</code> เป็น <code>bubble</code> หรือ <code>carousel</code>. รองรับตัวแปรในสตริง</div>}
+                {/* Text area */}
+                <div
+                  onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }}
+                  onDrop={(e) => { e.preventDefault(); if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files); }}
+                  className="position-relative linesend-textarea-wrapper"
+                >
+                  <textarea
+                    ref={msgRef}
+                    className="form-control linesend-textarea"
+                    rows={9}
+                    maxLength={limit}
+                    placeholder="พิมพ์ข้อความที่ต้องการส่งไปยัง Group/User... (ลากไฟล์มาวางที่นี่ได้)"
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    onPaste={(e) => {
+                      const items = e.clipboardData?.items || [];
+                      const files = [];
+                      for (const it of items) {
+                        if (it.kind === "file") {
+                          const f = it.getAsFile?.();
+                          if (f) files.push(f);
+                        }
+                      }
+                      if (files.length) addFiles(files);
+                    }}
+                    disabled={sending}
+                  />
+                  <div className="text-end text-muted small">{message.length}/{limit}</div>
+                </div>
+
+                {/* Flex Builder (NEW) */}
+                <div className="border rounded p-3 mt-3 linesend-flex-box">
+                  <div className="form-check form-switch">
+                    <input className="form-check-input" type="checkbox" id="useFlex" checked={useFlex} onChange={(e) => setUseFlex(e.target.checked)} disabled={sending} />
+                    <label className="form-check-label fw-semibold" htmlFor="useFlex">แนบ Flex Message</label>
+                  </div>
+
+                  <div className={`mt-2 ${useFlex ? "" : "opacity-50"}`}>
+                    <div className="row g-2">
+                      <div className="col-12 col-md-6">
+                        <label className="form-label">altText</label>
+                        <input className="form-control" placeholder="เช่น Holiday Notice" value={flexAltText} onChange={(e) => setFlexAltText(e.target.value)} disabled={!useFlex || sending}/>
+                        <div className="form-text">รองรับตัวแปร {`{{group_label}}`} ฯลฯ (จะถูกแทนค่าตามปลายทาง)</div>
+                      </div>
+                      <div className="col-12">
+                        <label className="form-label">Flex JSON (bubble / carousel)</label>
+                        <textarea
+                          className={`form-control ${flexError ? "is-invalid" : ""}`}
+                          rows={10}
+                          placeholder='เช่น { "type": "bubble", "body": { "type":"box", "layout":"vertical", "contents":[{ "type":"text", "text": "สวัสดี {{group_label}}"}] } }'
+                          value={flexJson}
+                          onChange={(e) => setFlexJson(e.target.value)}
+                          disabled={!useFlex || sending}
+                        />
+                        {flexError
+                          ? <div className="invalid-feedback">{flexError}</div>
+                          : <div className="form-text">* JSON ต้องเป็น object ที่มี <code>type</code> เป็น <code>bubble</code> หรือ <code>carousel</code>. รองรับตัวแปรในสตริง</div>}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Attachments */}
-              {attachments.length > 0 && (
-                <div className="mt-3">
-                  <div className="d-flex align-items-center justify-content-between mb-2">
-                    <span className="small text-muted">ไฟล์ที่แนบ {attachments.length} ไฟล์ (สูงสุด {MAX_FILES})</span>
-                    <button className="btn btn-sm btn-outline-danger" onClick={clearAttachments} disabled={sending}>ล้างไฟล์ทั้งหมด</button>
+                {/* Attachments */}
+                {attachments.length > 0 && (
+                  <div className="mt-3">
+                    <div className="d-flex align-items-center justify-content-between mb-2">
+                      <span className="small text-muted">ไฟล์ที่แนบ {attachments.length} ไฟล์ (สูงสุด {MAX_FILES})</span>
+                      <button className="btn btn-sm btn-outline-danger" onClick={clearAttachments} disabled={sending}>ล้างไฟล์ทั้งหมด</button>
+                    </div>
+                    <div className="d-flex flex-wrap gap-2 linesend-attachment-grid">
+                      {attachments.map((a) => (
+                        <div key={a.id} className="border rounded p-2 d-flex flex-column align-items-center linesend-attachment" style={{ width: 140 }} title={`${a.name} — ${fmtBytes(a.size)}`}>
+                          <div className="rounded mb-2 d-flex align-items-center justify-content-center linesend-attachment-preview" style={{ width: 116, height: 84 }}>
+                            {a.type.startsWith("image/") ? (
+                              <img src={a.dataUrl} alt={a.name} className="rounded" style={{ width: 116, height: 84, objectFit: "cover" }} />
+                            ) : (
+                              <i className="bi bi-file-earmark-text fs-3" />
+                            )}
+                          </div>
+                          <div className="small text-truncate" style={{ maxWidth: 116 }}>{a.name}</div>
+                          <div className="small text-muted">{fmtBytes(a.size)}</div>
+                          <button className="btn btn-sm btn-link text-danger mt-1" onClick={() => removeAttachment(a.id)} disabled={sending}>ลบ</button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Vars */}
+                <div className="mb-3 mt-3">
+                  <div className="d-flex align-items-center justify-content-between">
+                    <label className="form-label mb-1 text-muted">ตัวแปรที่รองรับ</label>
+                    <small className="text-muted">คลิกเพื่อแทรกลงข้อความ</small>
                   </div>
                   <div className="d-flex flex-wrap gap-2">
-                    {attachments.map((a) => (
-                      <div key={a.id} className="border rounded p-2 d-flex flex-column align-items-center" style={{ width: 140 }} title={`${a.name} — ${fmtBytes(a.size)}`}>
-                        <div className="rounded mb-2 d-flex align-items-center justify-content-center" style={{ width: 116, height: 84, background: "rgba(0,0,0,.04)" }}>
-                          {a.type.startsWith("image/") ? (
-                            <img src={a.dataUrl} alt={a.name} className="rounded" style={{ width: 116, height: 84, objectFit: "cover" }} />
-                          ) : (
-                            <i className="bi bi-file-earmark-text fs-3" />
-                          )}
-                        </div>
-                        <div className="small text-truncate" style={{ maxWidth: 116 }}>{a.name}</div>
-                        <div className="small text-muted">{fmtBytes(a.size)}</div>
-                        <button className="btn btn-sm btn-link text-danger mt-1" onClick={() => removeAttachment(a.id)} disabled={sending}>ลบ</button>
-                      </div>
+                    {VAR_TOKENS.map((t) => (
+                      <button key={t.key} type="button" className="btn btn-outline-secondary btn-sm" onClick={() => insertAtCursor(tokenToSnippet(t.key))} title={t.hint} disabled={sending} style={{ borderStyle: "dashed" }}>
+                        <i className="bi bi-plus-circle me-1" /> {t.hint}
+                      </button>
                     ))}
                   </div>
                 </div>
-              )}
 
-              {/* Vars */}
-              <div className="mb-3 mt-3">
-                <div className="d-flex align-items-center justify-content-between">
-                  <label className="form-label mb-1 text-muted">ตัวแปรที่รองรับ</label>
-                  <small className="text-muted">คลิกเพื่อแทรกลงข้อความ</small>
+                {/* Preview */}
+                <div className="mb-3">
+                  <label className="form-label">ตัวอย่างข้อความ (จากปลายทางแรกที่เลือก)</label>
+                  <pre className="form-control" style={{ whiteSpace: "pre-wrap" }}>{previewExample || "—"}</pre>
+                  {attachments.length > 0 && <div className="small text-muted mt-1">* จะส่งไฟล์แนบจำนวน {attachments.length} ไฟล์</div>}
+                  {useFlex && (
+                    <div className="small text-muted mt-1">
+                      * จะส่ง Flex แนบไปด้วย (altText: <code>{(flexAltText || "").slice(0, 40) || "—"}</code>)
+                    </div>
+                  )}
                 </div>
-                <div className="d-flex flex-wrap gap-2">
-                  {VAR_TOKENS.map((t) => (
-                    <button key={t.key} type="button" className="btn btn-outline-secondary btn-sm" onClick={() => insertAtCursor(tokenToSnippet(t.key))} title={t.hint} disabled={sending} style={{ borderStyle: "dashed" }}>
-                      <i className="bi bi-plus-circle me-1" /> {t.hint}
-                    </button>
-                  ))}
+
+                {/* Options */}
+                <div className="d-flex gap-4 mb-3 linesend-options">
+                  <div className="form-check">
+                    <input className="form-check-input" type="checkbox" id="attachTimestamp" checked={attachTimestamp} onChange={(e) => setAttachTimestamp(e.target.checked)} disabled={sending}/>
+                    <label className="form-check-label" htmlFor="attachTimestamp">แนบเวลาส่งข้อความ</label>
+                  </div>
+                  <div className="form-check">
+                    <input className="form-check-input" type="checkbox" id="avoidNotify" checked={avoidNotify} onChange={(e) => setAvoidNotify(e.target.checked)} disabled={sending}/>
+                    <label className="form-check-label" htmlFor="avoidNotify">ส่งข้อความแบบเงียบ</label>
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div className="d-flex gap-3 linesend-actions">
+                  <button className="btn btn-success" onClick={sendToSelected} disabled={sending}>
+                    {sending ? <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" /> : <i className="bi bi-send me-2" />}
+                    ส่งไปปลายทางที่เลือก
+                  </button>
+                  <button className="btn btn-dark" onClick={sendToAll} disabled={sending}>
+                    <span className="me-2 fw-bold">"ทั้งหมด"</span> ส่งไปทุกปลายทาง
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Right: ปลายทางรวม */}
+          <section className="col-12 col-lg-7">
+            <div className="card linesend-card shadow-sm mb-3">
+              <div className="card-header linesend-card-header d-flex align-items-center justify-content-between">
+                <div className="d-flex align-items-center gap-3">
+                  <span className="linesend-card-icon">
+                    <i className="bi bi-people" />
+                  </span>
+                  <div>
+                    <h2 className="linesend-card-title mb-1">ปลายทาง Group/User</h2>
+                    <p className="linesend-card-subtitle mb-0">ค้นหาและจัดการรายชื่อก่อนส่งข้อความ</p>
+                  </div>
+                </div>
+                <div className="d-flex gap-2">
+                  <button className="btn btn-sm btn-outline-primary" onClick={() => { setNewLabel(""); setNewId(""); setShowAddModal(true); }} disabled={sending}>
+                    <i className="bi bi-plus-lg me-1" /> เพิ่ม
+                  </button>
+                  <button className="btn btn-sm btn-link text-decoration-none" onClick={selectAllFiltered} disabled={sending || filteredAll.length === 0}>
+                    เลือกทั้งหมด (ตามที่กรอง)
+                  </button>
                 </div>
               </div>
 
-              {/* Preview */}
-              <div className="mb-3">
-                <label className="form-label">ตัวอย่างข้อความ (จากปลายทางแรกที่เลือก)</label>
-                <pre className="form-control" style={{ whiteSpace: "pre-wrap" }}>{previewExample || "—"}</pre>
-                {attachments.length > 0 && <div className="small text-muted mt-1">* จะส่งไฟล์แนบจำนวน {attachments.length} ไฟล์</div>}
-                {useFlex && (
-                  <div className="small text-muted mt-1">
-                    * จะส่ง Flex แนบไปด้วย (altText: <code>{(flexAltText || "").slice(0, 40) || "—"}</code>)
+              <div className="card-body linesend-card-body">
+                <div className="d-flex flex-wrap gap-2 align-items-center mb-2 linesend-toolbar">
+                  <input className="form-control" style={{ maxWidth: 300 }} placeholder="ค้นหา ชื่อหรือ ID…" value={q} onChange={(e) => setQ(e.target.value)} />
+                  <select className="form-select" style={{ width: 150 }} value={kind} onChange={(e) => setKind(e.target.value)}>
+                    <option value="all">ทั้งหมด</option>
+                    <option value="group">เฉพาะกลุ่ม</option>
+                    <option value="user">เฉพาะผู้ใช้</option>
+                    <option value="selected">เฉพาะที่เลือกแล้ว</option>
+                  </select>
+                </div>
+
+                <details className="linesend-selection-summary">
+                  <summary className="small text-muted" style={{ cursor: "pointer" }}>
+                    เลือกแล้ว {selectedIds.size} รายการ — คลิกเพื่อดู/ลบทีละรายการ
+                  </summary>
+                  <div className="mt-2 d-flex flex-wrap gap-2">
+                    {Array.from(selectedIds).map((id) => {
+                      const item = bigMap.get(id);
+                      if (!item) return null;
+                      return (
+                        <span key={id} className="badge rounded-pill text-bg-light d-flex align-items-center gap-1 linesend-selection-pill" style={{ border: "1px solid #ddd" }}>
+                          <i className={`bi ${item.type === "group" ? "bi-people" : "bi-person"}`} />
+                          <span className="text-truncate" style={{ maxWidth: 140 }}>{item.label || "ไม่ระบุ"}</span>
+                          <button className="btn btn-sm btn-link p-0 ms-1" onClick={() => toggle(item)} title="เอาออก">✕</button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2">
+                    <button className="btn btn-sm btn-outline-danger" onClick={clearAllSelected} disabled={selectedIds.size === 0}>ล้างที่เลือกทั้งหมด</button>
+                  </div>
+                </details>
+              </div>
+
+              <div className="card-body linesend-card-body">
+                {filteredAll.length === 0 ? (
+                  <div className="text-muted small">ไม่พบรายการ</div>
+                ) : (
+                  <VirtualizedPicker items={filteredAll} selectedIds={selectedIds} toggle={toggle} openRename={openRename} remove={removeItem} sending={sending} avatarCache={avatarCache} />
+                )}
+                <div className="d-flex gap-3 align-items-center mt-2">
+                  <span className="text-muted small">รวม {filteredAll.length} รายการ (ตามที่กรอง)</span>
+                  <div className="ms-auto d-flex gap-2">
+                    <button className="btn btn-sm btn-outline-secondary" onClick={clearAllFiltered} disabled={selectedIds.size === 0}>ยกเลิก (ตามที่กรอง)</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        {/* Results */}
+        <div className="row g-4 mt-1 linesend-results">
+          <section className="col-12">
+            <div className="card linesend-card shadow-sm">
+              <div className="card-header linesend-card-header d-flex align-items-center justify-content-between">
+                <div className="d-flex align-items-center gap-3">
+                  <span className="linesend-card-icon">
+                    <i className="bi bi-clipboard-check" />
+                  </span>
+                  <div>
+                    <h2 className="linesend-card-title mb-1">ผลการส่ง</h2>
+                    <p className="linesend-card-subtitle mb-0">ติดตามสถานะล่าสุดแบบเรียลไทม์</p>
+                  </div>
+                </div>
+                <div className="d-flex flex-wrap gap-2 align-items-center linesend-toolbar">
+                  <div className="d-flex align-items-center gap-2">
+                    <label className="small text-muted">แสดงต่อหน้า</label>
+                    <select className="form-select form-select-sm" style={{ width: 90 }} value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} disabled={sending}>
+                      <option value={10}>10</option>
+                      <option value={50}>50</option>
+                      <option value={100}>100</option>
+                    </select>
+                  </div>
+                  <button className="btn btn-sm btn-outline-secondary" onClick={() => { setResults([]); setPage(1); try { localStorage.setItem(RESULTS_KEY, "[]"); } catch {} pushToast("info", "ล้างผลการส่งแล้ว"); }} title="ล้างรายการ" disabled={sending || results.length === 0}>ล้าง</button>
+                </div>
+              </div>
+
+              <div className="card-body p-0 linesend-results-body">
+                {results.length === 0 ? (
+                  <div className="p-3 text-muted small">ยังไม่มีผลการส่ง</div>
+                ) : (
+                  <div className="table-responsive" style={{ maxHeight: 420, overflow: "auto", marginBottom: "2.5rem" }}>
+                    <table className="table table-sm align-middle mb-0 linesend-results-table">
+                      <thead className="sticky-top">
+                        <tr>
+                          <th style={{ minWidth: 120 }}>ชนิด</th>
+                          <th style={{ minWidth: 160 }}>ชื่อ</th>
+                          <th className="text-nowrap">ID</th>
+                          <th style={{ width: 100 }}>สถานะ</th>
+                          <th style={{ minWidth: 160 }}>เมื่อเวลา</th>
+                          <th style={{ minWidth: 320 }}>รายละเอียด</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pageRows.map((r, i) => {
+                          const meta = bigMap.get(r.id);
+                          const label = meta?.label || "—";
+                          const kindTxt = idTypeFn(r.id);
+                          const kindBadge = kindTxt === "group" ? <span className="badge bg-primary">Group</span>
+                            : kindTxt === "user" ? <span className="badge bg-secondary">User</span>
+                            : <span className="badge bg-dark">Unknown</span>;
+                          const when = r.sentAt ? new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(r.sentAt)) : "—";
+                          const h = humanizeResult(r, meta);
+                          const readable = audienceDetail(r);
+                          return (
+                            <tr key={`${r.id}-${r.sentAt ?? "x"}-${i}`} className={r.ok ? "" : "table-warning"}>
+                              <td className="text-nowrap">{kindBadge}</td>
+                              <td className="fw-semibold text-truncate" title={label}>{label}</td>
+                              <td className="text-muted small text-truncate" title={r.id}>{r.id}</td>
+                              <td>{r.ok ? <span className="badge bg-success">OK {r.status}</span> : <span className="badge bg-danger">ERR {r.status}</span>}</td>
+                              <td className="small text-nowrap" title={when}>{when}</td>
+                              <td className="small">
+                                <div className="d-flex align-items-start gap-2">
+                                  <div className="text-wrap" style={{ maxWidth: 560, whiteSpace: "normal" }}>
+                                    {h.summary || "—"}
+                                    {readable ? <div className="text-muted mt-1">{readable}</div> : null}
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </div>
 
-              {/* Options */}
-              <div className="d-flex gap-4 mb-3">
-                <div className="form-check">
-                  <input className="form-check-input" type="checkbox" id="attachTimestamp" checked={attachTimestamp} onChange={(e) => setAttachTimestamp(e.target.checked)} disabled={sending}/>
-                  <label className="form-check-label" htmlFor="attachTimestamp">แนบเวลาส่งข้อความ</label>
+              <div className="card-footer linesend-card-footer d-flex flex-wrap gap-3 justify-content-between align-items-center">
+                <div className="text-muted small">
+                  {results.length === 0 ? "จำนวน 0 รายการ" : `กำลังแสดง ${displayFrom}–${displayTo} จาก ${orderedResults.length} รายการ`}
                 </div>
-                <div className="form-check">
-                  <input className="form-check-input" type="checkbox" id="avoidNotify" checked={avoidNotify} onChange={(e) => setAvoidNotify(e.target.checked)} disabled={sending}/>
-                  <label className="form-check-label" htmlFor="avoidNotify">ส่งข้อความแบบเงียบ</label>
-                </div>
-              </div>
 
-              {/* Actions */}
-              <div className="d-flex gap-3">
-                <button className="btn btn-success" onClick={sendToSelected} disabled={sending}>
-                  {sending ? <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" /> : <i className="bi bi-send me-2" />}
-                  ส่งไปปลายทางที่เลือก
-                </button>
-                <button className="btn btn-dark" onClick={sendToAll} disabled={sending}>
-                  <span className="me-2 fw-bold">"ทั้งหมด"</span> ส่งไปทุกปลายทาง
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Right: ปลายทางรวม */}
-        <section className="col-12 col-lg-5">
-          <div className="card shadow-sm mb-3">
-            <div className="card-header bg-white d-flex align-items-center justify-content-between">
-              <div className="fw-semibold">ปลายทาง Group/User</div>
-              <div className="d-flex gap-2">
-                <button className="btn btn-sm btn-outline-primary" onClick={() => { setNewLabel(""); setNewId(""); setShowAddModal(true); }} disabled={sending}>
-                  <i className="bi bi-plus-lg me-1" /> เพิ่ม
-                </button>
-                <button className="btn btn-sm btn-link text-decoration-none" onClick={selectAllFiltered} disabled={sending || filteredAll.length === 0}>
-                  เลือกทั้งหมด (ตามที่กรอง)
-                </button>
-              </div>
-            </div>
-
-            <div className="card-body">
-              <div className="d-flex flex-wrap gap-2 align-items-center mb-2">
-                <input className="form-control" style={{ maxWidth: 300 }} placeholder="ค้นหา ชื่อหรือ ID…" value={q} onChange={(e) => setQ(e.target.value)} />
-                <select className="form-select" style={{ width: 150 }} value={kind} onChange={(e) => setKind(e.target.value)}>
-                  <option value="all">ทั้งหมด</option>
-                  <option value="group">เฉพาะกลุ่ม</option>
-                  <option value="user">เฉพาะผู้ใช้</option>
-                  <option value="selected">เฉพาะที่เลือกแล้ว</option>
-                </select>
-              </div>
-
-              <details>
-                <summary className="small text-muted" style={{ cursor: "pointer" }}>
-                  เลือกแล้ว {selectedIds.size} รายการ — คลิกเพื่อดู/ลบทีละรายการ
-                </summary>
-                <div className="mt-2 d-flex flex-wrap gap-2">
-                  {Array.from(selectedIds).map((id) => {
-                    const item = bigMap.get(id);
-                    if (!item) return null;
-                    return (
-                      <span key={id} className="badge rounded-pill text-bg-light d-flex align-items-center gap-1" style={{ border: "1px solid #ddd" }}>
-                        <i className={`bi ${item.type === "group" ? "bi-people" : "bi-person"}`} />
-                        <span className="text-truncate" style={{ maxWidth: 140 }}>{item.label || "ไม่ระบุ"}</span>
-                        <button className="btn btn-sm btn-link p-0 ms-1" onClick={() => toggle(item)} title="เอาออก">✕</button>
-                      </span>
-                    );
-                  })}
-                </div>
-                <div className="mt-2">
-                  <button className="btn btn-sm btn-outline-danger" onClick={clearAllSelected} disabled={selectedIds.size === 0}>ล้างที่เลือกทั้งหมด</button>
-                </div>
-              </details>
-            </div>
-
-            <div className="card-body">
-              {filteredAll.length === 0 ? (
-                <div className="text-muted small">ไม่พบรายการ</div>
-              ) : (
-                <VirtualizedPicker items={filteredAll} selectedIds={selectedIds} toggle={toggle} openRename={openRename} remove={removeItem} sending={sending} avatarCache={avatarCache} />
-              )}
-              <div className="d-flex gap-3 align-items-center mt-2">
-                <span className="text-muted small">รวม {filteredAll.length} รายการ (ตามที่กรอง)</span>
-                <div className="ms-auto d-flex gap-2">
-                  <button className="btn btn-sm btn-outline-secondary" onClick={clearAllFiltered} disabled={selectedIds.size === 0}>ยกเลิก (ตามที่กรอง)</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      {/* Results */}
-      <div className="row g-3 mt-1">
-        <section className="col-12">
-          <div className="card shadow-sm">
-            <div className="card-header bg-white d-flex align-items-center justify-content-between">
-              <div className="d-flex align-items-center gap-2">
-                <i className="bi bi-clipboard-check" />
-                <span className="fw-semibold">ผลการส่ง</span>
-              </div>
-              <div className="d-flex flex-wrap gap-2 align-items-center">
                 <div className="d-flex align-items-center gap-2">
-                  <label className="small text-muted">แสดงต่อหน้า</label>
-                  <select className="form-select form-select-sm" style={{ width: 90 }} value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} disabled={sending}>
-                    <option value={10}>10</option>
-                    <option value={50}>50</option>
-                    <option value={100}>100</option>
-                  </select>
+                  <nav aria-label="ผลการส่ง pagination">
+                    <ul className="pagination pagination-sm mb-0">
+                      <li className={`page-item ${currentPage === 1 ? "disabled" : ""}`}>
+                        <button className="page-link" onClick={() => setPage(1)} aria-label="First">«</button>
+                      </li>
+                      <li className={`page-item ${currentPage === 1 ? "disabled" : ""}`}>
+                        <button className="page-link" onClick={() => setPage((p) => Math.max(1, p - 1))} aria-label="Previous">‹</button>
+                      </li>
+                      <li className={`page-item ${currentPage === totalPages ? "disabled" : ""}`}>
+                        <button className="page-link" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} aria-label="Next">›</button>
+                      </li>
+                      <li className={`page-item ${currentPage === totalPages ? "disabled" : ""}`}>
+                        <button className="page-link" onClick={() => setPage(totalPages)} aria-label="Last">»</button>
+                      </li>
+                    </ul>
+                  </nav>
+
+                  <div className="vr mx-2" />
+
+                  <button className="btn btn-sm btn-outline-warning" onClick={retryFailed} disabled={sending || results.every((r) => r.ok)}>ส่งซ้ำเฉพาะที่ล้มเหลว</button>
+
+                  <button
+                    className="btn btn-sm btn-outline-primary"
+                    onClick={() => {
+                      try {
+                        const header = ["sent_at_iso","type","label","id","status","ok","message"];
+                        const rows = orderedResults.map((r) => {
+                          const meta = bigMap.get(r.id);
+                          const label = (meta?.label || "").replaceAll('"', '""');
+                          const iso = r.sentAt ? new Date(r.sentAt).toISOString() : "";
+                          const type = String(r.id).startsWith("C") ? "GROUP" : String(r.id).startsWith("U") ? "USER" : "UNKNOWN";
+                          const readable = (audienceDetail(r) || "").replaceAll('"', '""');
+                          return `"${iso}","${type}","${label}","${r.id}","${r.status}","${r.ok}","${readable}"`;
+                        });
+                        const csv = [header.join(","), ...rows].join("\n");
+                        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url; a.download = `line-results-${Date.now()}.csv`; a.click(); URL.revokeObjectURL(url);
+                        pushToast("success", "ส่งออก CSV เรียบร้อย");
+                      } catch (e) {
+                        pushToast("danger", "ไม่สามารถส่งออก CSV ได้: " + e, "ส่งออกล้มเหลว");
+                      }
+                    }}
+                  >
+                    ส่งออก CSV
+                  </button>
                 </div>
-                <button className="btn btn-sm btn-outline-secondary" onClick={() => { setResults([]); setPage(1); try { localStorage.setItem(RESULTS_KEY, "[]"); } catch {} pushToast("info", "ล้างผลการส่งแล้ว"); }} title="ล้างรายการ" disabled={sending || results.length === 0}>ล้าง</button>
               </div>
             </div>
-
-            <div className="card-body p-0">
-              {results.length === 0 ? (
-                <div className="p-3 text-muted small">ยังไม่มีผลการส่ง</div>
-              ) : (
-                <div className="table-responsive" style={{ maxHeight: 420, overflow: "auto", marginBottom: "2.5rem" }}>
-                  <table className="table table-sm align-middle mb-0">
-                    <thead className="sticky-top bg-white">
-                      <tr>
-                        <th style={{ minWidth: 120 }}>ชนิด</th>
-                        <th style={{ minWidth: 160 }}>ชื่อ</th>
-                        <th className="text-nowrap">ID</th>
-                        <th style={{ width: 100 }}>สถานะ</th>
-                        <th style={{ minWidth: 160 }}>เมื่อเวลา</th>
-                        <th style={{ minWidth: 320 }}>รายละเอียด</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pageRows.map((r, i) => {
-                        const meta = bigMap.get(r.id);
-                        const label = meta?.label || "—";
-                        const kindTxt = idTypeFn(r.id);
-                        const kindBadge = kindTxt === "group" ? <span className="badge bg-primary">Group</span>
-                          : kindTxt === "user" ? <span className="badge bg-secondary">User</span>
-                          : <span className="badge bg-dark">Unknown</span>;
-                        const when = r.sentAt ? new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(r.sentAt)) : "—";
-                        const h = humanizeResult(r, meta);
-                        const readable = audienceDetail(r);
-                        return (
-                          <tr key={`${r.id}-${r.sentAt ?? "x"}-${i}`} className={r.ok ? "" : "table-warning"}>
-                            <td className="text-nowrap">{kindBadge}</td>
-                            <td className="fw-semibold text-truncate" title={label}>{label}</td>
-                            <td className="text-muted small text-truncate" title={r.id}>{r.id}</td>
-                            <td>{r.ok ? <span className="badge bg-success">OK {r.status}</span> : <span className="badge bg-danger">ERR {r.status}</span>}</td>
-                            <td className="small text-nowrap" title={when}>{when}</td>
-                            <td className="small">
-                              <div className="d-flex align-items-start gap-2">
-                                <div className="text-wrap" style={{ maxWidth: 560, whiteSpace: "normal" }}>
-                                  {h.summary || "—"}
-                                  {readable ? <div className="text-muted mt-1">{readable}</div> : null}
-                                </div>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-
-            <div className="card-footer bg-white d-flex flex-wrap gap-3 justify-content-between align-items-center">
-              <div className="text-muted small">
-                {results.length === 0 ? "จำนวน 0 รายการ" : `กำลังแสดง ${displayFrom}–${displayTo} จาก ${orderedResults.length} รายการ`}
-              </div>
-
-              <div className="d-flex align-items-center gap-2">
-                <nav aria-label="ผลการส่ง pagination">
-                  <ul className="pagination pagination-sm mb-0">
-                    <li className={`page-item ${currentPage === 1 ? "disabled" : ""}`}>
-                      <button className="page-link" onClick={() => setPage(1)} aria-label="First">«</button>
-                    </li>
-                    <li className={`page-item ${currentPage === 1 ? "disabled" : ""}`}>
-                      <button className="page-link" onClick={() => setPage((p) => Math.max(1, p - 1))} aria-label="Previous">‹</button>
-                    </li>
-                    <li className={`page-item ${currentPage === totalPages ? "disabled" : ""}`}>
-                      <button className="page-link" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} aria-label="Next">›</button>
-                    </li>
-                    <li className={`page-item ${currentPage === totalPages ? "disabled" : ""}`}>
-                      <button className="page-link" onClick={() => setPage(totalPages)} aria-label="Last">»</button>
-                    </li>
-                  </ul>
-                </nav>
-
-                <div className="vr mx-2" />
-
-                <button className="btn btn-sm btn-outline-warning" onClick={retryFailed} disabled={sending || results.every((r) => r.ok)}>ส่งซ้ำเฉพาะที่ล้มเหลว</button>
-
-                <button
-                  className="btn btn-sm btn-outline-primary"
-                  onClick={() => {
-                    try {
-                      const header = ["sent_at_iso","type","label","id","status","ok","message"];
-                      const rows = orderedResults.map((r) => {
-                        const meta = bigMap.get(r.id);
-                        const label = (meta?.label || "").replaceAll('"', '""');
-                        const iso = r.sentAt ? new Date(r.sentAt).toISOString() : "";
-                        const type = String(r.id).startsWith("C") ? "GROUP" : String(r.id).startsWith("U") ? "USER" : "UNKNOWN";
-                        const readable = (audienceDetail(r) || "").replaceAll('"', '""');
-                        return `"${iso}","${type}","${label}","${r.id}","${r.status}","${r.ok}","${readable}"`;
-                      });
-                      const csv = [header.join(","), ...rows].join("\n");
-                      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement("a");
-                      a.href = url; a.download = `line-results-${Date.now()}.csv`; a.click(); URL.revokeObjectURL(url);
-                      pushToast("success", "ส่งออก CSV เรียบร้อย");
-                    } catch (e) {
-                      pushToast("danger", "ไม่สามารถส่งออก CSV ได้: " + e, "ส่งออกล้มเหลว");
-                    }
-                  }}
-                >
-                  ส่งออก CSV
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
 
       {/* Modals */}
@@ -1125,6 +1170,6 @@ export default function SendPanel({
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

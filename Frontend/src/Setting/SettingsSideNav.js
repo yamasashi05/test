@@ -4,7 +4,7 @@ import {
   AiOutlineTeam
 } from "react-icons/ai";
 import { FaRegBuilding, FaChartBar, FaUserFriends, FaClipboardList, FaUsersCog , FaUserPlus,FaUserEdit} from "react-icons/fa";
-import { TbChartRadar } from "react-icons/tb";
+import { TbChartRadar,TbContract } from "react-icons/tb";
 import { BsChevronRight, BsChevronDown } from "react-icons/bs";
 import "../Setting/SettingsSideNav.css";
 
@@ -29,6 +29,7 @@ export default function SettingsSideNav() {
   const STR = useMemo(() => ({
     en: {
       header: "Settings",
+      serviceContract: "Service Contract",
       team: "Team Management",
       company: "Company Management",
       coa: "Chart of Accounts",
@@ -41,6 +42,7 @@ export default function SettingsSideNav() {
     },
     th: {
       header: "ตั้งค่า",
+      serviceContract: "สัญญาการบริการ",
       team: "จัดการทีม",
       company: "จัดการบริษัท",
       coa: "ผังบัญชี",
@@ -54,6 +56,7 @@ export default function SettingsSideNav() {
   }), []);
 
   const items = useMemo(() => ([
+    { key: "serviceContract", label: STR[language]?.serviceContract || STR.en.serviceContract, icon: <TbContract />, path: "/service-contract" },
     { key: "team", label: STR[language]?.team || STR.en.team, icon: <AiOutlineTeam />, path: "/team-management" },
     { key: "company", label: STR[language]?.company || STR.en.company, icon: <FaRegBuilding />, path: "/CRUDSMECompany" },
     { key: "coa", label: STR[language]?.coa || STR.en.coa, icon: <TbChartRadar />, path: "/ChartOfAccounts" },

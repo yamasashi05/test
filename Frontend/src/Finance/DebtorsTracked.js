@@ -2,6 +2,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 
+import './DebtorsTracked.css';
+
 
 
 // ===== Utils =====
@@ -70,26 +72,34 @@ function buildCustomerMap(unpaidRaw, overdueRaw, month = 0) {
 
 // ===== Presentation components =====
 function DebtorCard({ item, onClick }) {
+  const pendingCount = Number(item.pendingCount) || 0;
+  const overdueCount = Number(item.overdueCount) || 0;
+
   return (
-    <div className="col-12 col-sm-6 col-lg-3 mb-3">
-      <div className="card shadow-sm h-100" role="button" onClick={() => onClick?.(item)}>
-        <div className="card-body text-center">
-          <div className="fw-semibold mb-2" style={{ color: '#93c8fdff' }}>{item.name}</div>
-
-          <div className="small text-muted">รอรับชำระทั้งสิ้น {item.pendingCount || 0} รายการ</div>
-          <div className="display-6 fw-bold" style={{ fontSize: '1.25rem', marginTop: '0.5rem' }}>
-            {fmtBaht(item.pendingAmount)}
-          </div>
-
-          <hr className="my-3" />
-
-          <div className="small text-muted">พ้นกำหนดทั้งสิ้น {item.overdueCount || 0} รายการ</div>
-          <div className="display-6 fw-bold" style={{ fontSize: '1.25rem' }}>
-            {fmtBaht(item.overdueAmount)}
-          </div>
-        </div>
+    <button
+      type="button"
+      className="debtors-card"
+      onClick={() => onClick?.(item)}
+    >
+      <span className="debtors-card__name">{item.name}</span>
+      <div className="debtors-card__metric">
+        <span className="debtors-card__metric-label">รอรับชำระ</span>
+        <span className="debtors-card__metric-value">{fmtBaht(item.pendingAmount)}</span>
+        <span className="debtors-card__metric-count">
+          {pendingCount.toLocaleString('th-TH')} รายการ
+        </span>
       </div>
-    </div>
+      <span className="debtors-card__divider" aria-hidden="true" />
+      <div className="debtors-card__metric">
+        <span className="debtors-card__metric-label debtors-card__metric-label--overdue">พ้นกำหนด</span>
+        <span className="debtors-card__metric-value debtors-card__metric-value--overdue">
+          {fmtBaht(item.overdueAmount)}
+        </span>
+        <span className="debtors-card__metric-count">
+          {overdueCount.toLocaleString('th-TH')} รายการ
+        </span>
+      </div>
+    </button>
   );
 }
 
@@ -434,9 +444,9 @@ export default function DebtorsTracked({
   };
 
   return (
-    <div className="container-fluid p-0">
+    <div className="debtors-tracked container-fluid p-0">
       {/* Header + controls */}
-      <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <div className="debtors-tracked__header d-flex flex-wrap align-items-center gap-2">
         <h6 className="m-0 fw-bold">{title}</h6>
 
         {/* โหมด */}
@@ -482,7 +492,7 @@ export default function DebtorsTracked({
           />
         )}
 
-        <div className="ms-auto d-flex gap-2">
+        <div className="debtors-tracked__actions ms-auto d-flex gap-2">
           {/* เลือกลูกหนี้/เริ่มใหม่ (เฉพาะโหมด selected) */}
           {mode === 'selected' && (
             <>
@@ -509,7 +519,7 @@ export default function DebtorsTracked({
       </div>
 
       {/* Summary */}
-      <div className="alert alert-light d-flex flex-wrap gap-3 align-items-center">
+      <div className="debtors-tracked__summary alert alert-light d-flex flex-wrap gap-3 align-items-center">
         <div><strong>รวมรอรับชำระ:</strong> {fmtBaht(summary.pendingAmount)} <span className="text-muted">({summary.pendingCount} รายการ)</span></div>
         <div><strong>รวมพ้นกำหนด:</strong> {fmtBaht(summary.overdueAmount)} <span className="text-muted">({summary.overdueCount} รายการ)</span></div>
         <div className="ms-auto"><strong>รวมค้างทั้งหมด:</strong> {fmtBaht(summary.total)}</div>
@@ -520,7 +530,7 @@ export default function DebtorsTracked({
 
       {/* Mode: selected (การ์ด) */}
       {mode === 'selected' && (
-        <div className="row">
+        <div className="debtors-tracked__cards">
           {selectedList.map((it) => (
             <DebtorCard key={it.id} item={it} onClick={onOpenItem} />
           ))}

@@ -90,6 +90,15 @@ app.use(cors({
   credentials: true,
 }));
 
+// Handle CORS preflight early so Gate doesn't block it
+app.use((req, res, next) => {
+  if (req.method === 'OPTIONS') {
+    // Let CORS headers from the cors() middleware apply, then end preflight
+    return res.sendStatus(204);
+  }
+  next();
+});
+
 // รับ payload ใหญ่ (รองรับ dataURL รูปภาพจาก FE)
 // เก็บ raw body สำหรับเส้นทางที่ต้องตรวจลายเซ็น (เช่น LINE webhook) โดยไม่กระทบ route อื่น
 app.use(express.json({
@@ -282,6 +291,24 @@ app.use((req, res, next) => {
 
   // อนุญาต path ที่เป็น public
   const p = req.path || '';
+  // เปิดสิทธิ์ให้อ่านใบแจ้งหนี้/ใบเสร็จได้โดยไม่ต้อง auth (GET/HEAD เท่านั้น)
+  if ((req.method === 'GET' || req.method === 'HEAD') && (p.startsWith('/api/invoices') || p.startsWith('/api/receipts'))) {
+    return next();
+  }
+  // เปิด static uploads/media ให้สาธารณะ รวมถึง preflight
+  if ((req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') && (p.startsWith('/uploads') || p.startsWith('/media'))) {
+    return next();
+  }
+  // อนุญาตเส้นทางฟรอนท์เอนด์ที่ใช้สำหรับพิมพ์เอกสาร (React SPA)
+  if ((req.method === 'GET' || req.method === 'HEAD') && (
+    p.startsWith('/invoice/') ||
+    p.startsWith('/quotation/') ||
+    p.startsWith('/receipt/') ||
+    p.startsWith('/credit-note/') ||
+    p === '/favicon.ico'
+  )) {
+    return next();
+  }
   if (
     p.startsWith('/api/auth/login') ||
     p.startsWith('/api/auth/register') ||

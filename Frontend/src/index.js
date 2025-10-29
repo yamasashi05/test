@@ -7,6 +7,49 @@ import reportWebVitals from './reportWebVitals';
 import { BrowserRouter } from 'react-router-dom';
 
 
+const resolveInitialDarkMode = () => {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+
+  try {
+    const storedValue = window.localStorage.getItem('darkMode');
+    if (storedValue !== null) {
+      return JSON.parse(storedValue);
+    }
+  } catch (error) {
+    // Ignore malformed values and fall back to system preference.
+  }
+
+  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    return true;
+  }
+
+  return false;
+};
+
+const applyThemePreference = (isDarkMode) => {
+  if (typeof document === 'undefined') {
+    return;
+  }
+
+  const theme = isDarkMode ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-bs-theme', theme);
+  document.documentElement.style.colorScheme = theme;
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new CustomEvent('theme-changed', { detail: theme }));
+    } catch (error) {
+      // Silently ignore environments where CustomEvent dispatching is not supported.
+    }
+  }
+};
+
+const initialDarkMode = resolveInitialDarkMode();
+applyThemePreference(initialDarkMode);
+
+
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <BrowserRouter>
