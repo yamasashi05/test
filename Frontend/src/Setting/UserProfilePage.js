@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import Sidebar from '../Components/Sidebar';
 
 export default function UserProfilePage() {
   const API = process.env.REACT_APP_API_URL;
@@ -27,8 +26,58 @@ export default function UserProfilePage() {
   }, []);
 
   const STR = useMemo(() => ({
-    en: { title: 'User Profile', username: 'Username', email: 'Email', verified: 'Verified', notVerified: 'Not verified', currentPassword: 'Current Password', newPassword: 'New Password', confirm: 'Confirm Password', save: 'Save Changes', avatar: 'Profile Photo', upload: 'Upload Photo', remove: 'Remove', mismatch: 'Passwords do not match', needCurrent: 'Please enter your current password to set a new one', saved: 'Profile saved', failed: 'Failed to save profile', avatarSaved: 'Photo updated', avatarFailed: 'Failed to upload photo', invalidCurrent: 'Current password is incorrect' },
-    th: { title: 'โปรไฟล์ผู้ใช้', username: 'ชื่อผู้ใช้', email: 'อีเมล', verified: 'ยืนยันแล้ว', notVerified: 'ยังไม่ยืนยัน', currentPassword: 'รหัสผ่านปัจจุบัน', newPassword: 'รหัสผ่านใหม่', confirm: 'ยืนยันรหัสผ่าน', save: 'บันทึกการเปลี่ยนแปลง', avatar: 'รูปโปรไฟล์', upload: 'อัปโหลดรูป', remove: 'ลบรูป', mismatch: 'รหัสผ่านไม่ตรงกัน', needCurrent: 'กรุณากรอกรหัสผ่านปัจจุบันเพื่อเปลี่ยนรหัสใหม่', saved: 'บันทึกโปรไฟล์แล้ว', failed: 'บันทึกโปรไฟล์ไม่สำเร็จ', avatarSaved: 'อัปโหลดรูปสำเร็จ', avatarFailed: 'อัปโหลดรูปไม่สำเร็จ', invalidCurrent: 'รหัสผ่านปัจจุบันไม่ถูกต้อง' },
+    en: {
+      title: 'User Profile',
+      subtitle: 'Personalize your workspace information and keep it up to date.',
+      username: 'Username',
+      email: 'Email',
+      emailUsed: "We'll use this email for important account notifications.",
+      verified: 'Verified',
+      notVerified: 'Not verified',
+      currentPassword: 'Current Password',
+      newPassword: 'New Password',
+      confirm: 'Confirm Password',
+      passwordTitle: 'Security',
+      passwordDescription: 'Update your password regularly to keep your account secure.',
+      avatar: 'Profile Photo',
+      avatarDescription: 'Add a friendly face so your team recognises you in conversations.',
+      upload: 'Upload Photo',
+      remove: 'Remove',
+      save: 'Save Changes',
+      mismatch: 'Passwords do not match',
+      needCurrent: 'Please enter your current password to set a new one',
+      saved: 'Profile saved',
+      failed: 'Failed to save profile',
+      avatarSaved: 'Photo updated',
+      avatarFailed: 'Failed to upload photo',
+      invalidCurrent: 'Current password is incorrect',
+    },
+    th: {
+      title: 'โปรไฟล์ผู้ใช้',
+      subtitle: 'จัดการข้อมูลส่วนตัวของคุณและอัปเดตให้ทันสมัยอยู่เสมอ',
+      username: 'ชื่อผู้ใช้',
+      email: 'อีเมล',
+      emailUsed: 'เราจะใช้อีเมลนี้สำหรับการแจ้งเตือนที่สำคัญเกี่ยวกับบัญชี',
+      verified: 'ยืนยันแล้ว',
+      notVerified: 'ยังไม่ยืนยัน',
+      currentPassword: 'รหัสผ่านปัจจุบัน',
+      newPassword: 'รหัสผ่านใหม่',
+      confirm: 'ยืนยันรหัสผ่าน',
+      passwordTitle: 'ความปลอดภัย',
+      passwordDescription: 'ควรเปลี่ยนรหัสผ่านอย่างสม่ำเสมอเพื่อความปลอดภัยของบัญชี',
+      avatar: 'รูปโปรไฟล์',
+      avatarDescription: 'เพิ่มรูปภาพเพื่อให้ทีมของคุณจดจำคุณได้ง่ายขึ้น',
+      upload: 'อัปโหลดรูป',
+      remove: 'ลบรูป',
+      save: 'บันทึกการเปลี่ยนแปลง',
+      mismatch: 'รหัสผ่านไม่ตรงกัน',
+      needCurrent: 'กรุณากรอกรหัสผ่านปัจจุบันเพื่อเปลี่ยนรหัสใหม่',
+      saved: 'บันทึกโปรไฟล์แล้ว',
+      failed: 'บันทึกโปรไฟล์ไม่สำเร็จ',
+      avatarSaved: 'อัปโหลดรูปสำเร็จ',
+      avatarFailed: 'อัปโหลดรูปไม่สำเร็จ',
+      invalidCurrent: 'รหัสผ่านปัจจุบันไม่ถูกต้อง',
+    },
   }), []);
   const L = STR[language] || STR.en;
 
@@ -121,70 +170,211 @@ const onUploadAvatar = async () => {
 
 
   return (
-    <div className="container py-4" style={{ maxWidth: 900, marginTop: 80 }}>
-      <Sidebar />
-      <h4 className="mb-3">{L.title}</h4>
-      {loading ? (
-        <div>Loading...</div>
-      ) : (
-        <div className="card shadow-sm">
-          <div className="card-body">
-            <div className="row g-3">
-              <div className="col-12 col-md-8">
-                <label className="form-label">{L.username}</label>
-                <input className="form-control" value={form.username} onChange={(e) => onChange('username', e.target.value)} />
-
-                <div className="mt-2">
-                  <label className="form-label d-flex align-items-center gap-2">
-                    <span>{L.email}</span>
-                    {user.email_verified !== undefined && (
-                      <span className={`badge ${user.email_verified ? 'text-bg-success' : 'text-bg-warning'}`}>{user.email_verified ? L.verified : L.notVerified}</span>
-                    )}
-                  </label>
-                  <input className="form-control" type="email" value={user.email || ''} onChange={(e) => setUser((u) => ({ ...u, email: e.target.value }))} />
-                  <div className="form-text">{L.emailUsed}</div>
-                </div>
-
-                <div className="mt-3">
-                  <div className="fw-semibold mb-2">Edit Password</div>
-                  <div className="mb-2">
-                    <label className="form-label">{L.currentPassword}</label>
-                    <input type="password" className="form-control" value={form.current} onChange={(e) => onChange('current', e.target.value)} />
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label">{L.newPassword}</label>
-                    <input type="password" className="form-control" value={form.new} onChange={(e) => onChange('new', e.target.value)} />
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label">{L.confirm}</label>
-                    <input type="password" className="form-control" value={form.confirm} onChange={(e) => onChange('confirm', e.target.value)} />
-                  </div>
-                </div>
-
-                <div className="mt-3">
-                  <button disabled={saving} className="btn btn-primary" onClick={onSave}>{saving ? '...' : L.save}</button>
-                </div>
+    <div className="bg-body-tertiary min-vh-100 py-5">
+      <div className="container" style={{ maxWidth: 960 }}>
+        <div className="rounded-4 shadow-lg overflow-hidden bg-white border-0">
+          <div
+            className="p-4 p-md-5"
+            style={{
+              background: 'linear-gradient(135deg, #6366f1 0%, #3b82f6 45%, #14b8a6 100%)',
+              color: '#f8fafc',
+            }}
+          >
+            <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-4">
+              <div>
+                <div className="text-uppercase fw-semibold mb-2" style={{ letterSpacing: 2, opacity: 0.7 }}>Account</div>
+                <h2 className="fw-bold mb-2">{L.title}</h2>
+                <p className="mb-0" style={{ maxWidth: 420 }}>{L.subtitle}</p>
               </div>
-
-              <div className="col-12 col-md-4">
-                <label className="form-label">{L.avatar}</label>
-                <div className="d-flex flex-column align-items-start gap-2">
-                  {(avatarPreview || user.avatar_url) ? (
-                    <img alt="avatar" src={avatarPreview || user.avatar_url} style={{ width: 120, height: 120, borderRadius: '50%', objectFit: 'cover', border: '1px solid #ddd' }} />
-                  ) : (
-                    <div style={{ width: 120, height: 120, borderRadius: '50%', background: '#eee', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#888' }}>No Photo</div>
-                  )}
-                  <input type="file" accept="image/*" onChange={(e) => onAvatarChange(e.target.files?.[0])} />
-                  <div className="d-flex gap-2">
-                    <button className="btn btn-outline-secondary btn-sm" onClick={onUploadAvatar}>{L.upload}</button>
-                    <button className="btn btn-outline-danger btn-sm" onClick={() => { setAvatarFile(null); setAvatarPreview(''); }}>{L.remove}</button>
-                  </div>
+              <div className="d-flex align-items-center gap-3 bg-white text-dark rounded-pill px-3 py-2 shadow-sm">
+                <div
+                  className="rounded-circle d-flex align-items-center justify-content-center"
+                  style={{
+                    width: 56,
+                    height: 56,
+                    background: '#e0e7ff',
+                    color: '#4338ca',
+                    fontWeight: 700,
+                    fontSize: 20,
+                  }}
+                >
+                  {(form.username || 'U').charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <div className="fw-semibold">{form.username || 'User'}</div>
+                  <div className="small text-secondary">{user.email || '—'}</div>
                 </div>
               </div>
             </div>
           </div>
+
+          {loading ? (
+            <div className="d-flex justify-content-center align-items-center py-5">
+              <div className="spinner-border text-primary" role="status">
+                <span className="visually-hidden">Loading...</span>
+              </div>
+            </div>
+          ) : (
+            <div className="p-4 p-md-5">
+              <div className="row g-4">
+                <div className="col-12 col-lg-7">
+                  <div className="bg-body-secondary rounded-4 p-4 mb-4">
+                    <div className="text-secondary text-uppercase small fw-semibold mb-3">{L.username}</div>
+                    <input
+                      className="form-control form-control-lg border-0 shadow-sm"
+                      style={{ backgroundColor: '#fff' }}
+                      value={form.username}
+                      onChange={(e) => onChange('username', e.target.value)}
+                    />
+                  </div>
+
+                  <div className="bg-body-secondary rounded-4 p-4 mb-4">
+                    <div className="d-flex align-items-center justify-content-between mb-2">
+                      <div className="text-secondary text-uppercase small fw-semibold">{L.email}</div>
+                      {user.email_verified !== undefined && (
+                        <span
+                          className={`badge rounded-pill ${user.email_verified ? 'text-bg-success' : 'text-bg-warning'}`}
+                          style={{ fontSize: '0.75rem' }}
+                        >
+                          {user.email_verified ? L.verified : L.notVerified}
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      className="form-control form-control-lg border-0 shadow-sm"
+                      style={{ backgroundColor: '#fff' }}
+                      type="email"
+                      value={user.email || ''}
+                      onChange={(e) => setUser((u) => ({ ...u, email: e.target.value }))}
+                    />
+                    <div className="form-text mt-2">{L.emailUsed}</div>
+                  </div>
+
+                  <div className="bg-body-secondary rounded-4 p-4">
+                    <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-3">
+                      <div>
+                        <div className="text-secondary text-uppercase small fw-semibold">{L.passwordTitle}</div>
+                        <div className="text-muted small">{L.passwordDescription}</div>
+                      </div>
+                    </div>
+
+                    <div className="row g-3">
+                      <div className="col-12">
+                        <label className="form-label text-secondary fw-semibold mb-1">{L.currentPassword}</label>
+                        <input
+                          type="password"
+                          className="form-control border-0 shadow-sm"
+                          style={{ backgroundColor: '#fff' }}
+                          value={form.current}
+                          onChange={(e) => onChange('current', e.target.value)}
+                        />
+                      </div>
+                      <div className="col-12 col-md-6">
+                        <label className="form-label text-secondary fw-semibold mb-1">{L.newPassword}</label>
+                        <input
+                          type="password"
+                          className="form-control border-0 shadow-sm"
+                          style={{ backgroundColor: '#fff' }}
+                          value={form.new}
+                          onChange={(e) => onChange('new', e.target.value)}
+                        />
+                      </div>
+                      <div className="col-12 col-md-6">
+                        <label className="form-label text-secondary fw-semibold mb-1">{L.confirm}</label>
+                        <input
+                          type="password"
+                          className="form-control border-0 shadow-sm"
+                          style={{ backgroundColor: '#fff' }}
+                          value={form.confirm}
+                          onChange={(e) => onChange('confirm', e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="d-flex justify-content-end mt-4">
+                    <button
+                      disabled={saving}
+                      className="btn btn-lg btn-primary px-4 shadow-sm"
+                      onClick={onSave}
+                    >
+                      {saving ? '...' : L.save}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="col-12 col-lg-5">
+                  <div className="bg-body-secondary rounded-4 p-4 h-100 d-flex flex-column justify-content-between">
+                    <div>
+                      <div className="text-secondary text-uppercase small fw-semibold mb-3">{L.avatar}</div>
+                      <p className="text-muted small mb-4">{L.avatarDescription}</p>
+                      <div className="d-flex flex-column align-items-center gap-3">
+                        {(avatarPreview || user.avatar_url) ? (
+                          <img
+                            alt="avatar"
+                            src={avatarPreview || user.avatar_url}
+                            className="shadow-sm"
+                            style={{
+                              width: 140,
+                              height: 140,
+                              borderRadius: '50%',
+                              objectFit: 'cover',
+                              border: '4px solid #fff',
+                              boxShadow: '0 15px 25px rgba(15, 23, 42, 0.15)',
+                            }}
+                          />
+                        ) : (
+                          <div
+                            className="d-flex flex-column align-items-center justify-content-center text-muted"
+                            style={{
+                              width: 140,
+                              height: 140,
+                              borderRadius: '50%',
+                              background: 'linear-gradient(135deg, #e0e7ff, #f1f5f9)',
+                              border: '2px dashed #c7d2fe',
+                            }}
+                          >
+                            <span className="fw-semibold">{L.avatar}</span>
+                            <small>{L.upload}</small>
+                          </div>
+                        )}
+                        <div className="w-100">
+                          <label className="form-label text-secondary fw-semibold small">{L.upload}</label>
+                          <input
+                            type="file"
+                            className="form-control"
+                            accept="image/*"
+                            onChange={(e) => onAvatarChange(e.target.files?.[0])}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="d-flex flex-column flex-md-row gap-2 mt-4">
+                      <button
+                        className="btn btn-primary flex-fill shadow-sm"
+                        disabled={!avatarFile}
+                        onClick={onUploadAvatar}
+                      >
+                        {L.upload}
+                      </button>
+                      <button
+                        className="btn btn-outline-danger flex-fill shadow-sm"
+                        onClick={() => {
+                          setAvatarFile(null);
+                          setAvatarPreview('');
+                        }}
+                      >
+                        {L.remove}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

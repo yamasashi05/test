@@ -5,7 +5,6 @@ import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import ReactPaginate from 'react-paginate';
-import Sidebar from '../Components/Sidebar';
 import LineChat from '../Line/LineChat';
 import Calendar from '../Components/Calendar';
 import { io } from 'socket.io-client';
@@ -21,7 +20,6 @@ export default function DashboardForMonth() {
     return (
         <div className="container mt-4">
             {/* <Calendar companies={companies} fetchCompanies={fetchCompanies} /> */}
-            <Sidebar />
             {/* <h4 className="mb-3">📋 รายชื่อบริษัท</h4>
 
             <Row className="mb-3 g-2">

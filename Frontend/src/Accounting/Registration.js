@@ -5,7 +5,6 @@ import io from 'socket.io-client';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
-import Sidebar from '../Components/Sidebar';
 import LineChat from '../Line/LineChat';
 
 const MySwal = withReactContent(Swal);
@@ -770,7 +769,6 @@ useEffect(() => {
 return (
   <Container className="mt-4">
     
-    <Sidebar/>
     <Row className="g-3" xs={1} sm={2} md={3} lg={4} >
   {registrationItems.map((item) => (
     <Col key={item.type}>

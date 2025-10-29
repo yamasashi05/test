@@ -4,12 +4,11 @@ import {
   Container, Row, Col, Card, Button, Form, Alert, Badge, Spinner
 } from 'react-bootstrap';
 import Swal from 'sweetalert2';
-import TeamTasks from './TeamTasks'
-import StatusUpdate from './StatusUpdate'
-import { TasksProvider } from './TasksContext';
-import SummaryChart from './SummaryChart';
-import { useTasks } from './TasksContext';
-import Sidebar from '../Components/Sidebar';
+import TeamTasks from '../Sme/TeamTasks'
+import StatusUpdate from '../Sme/StatusUpdate'
+import { TasksProvider } from '../Sme/TasksContext';
+import SummaryChart from '../Sme/SummaryChart';
+import { useTasks } from '../Sme/TasksContext';
 
 function TeamUsers() {
   const [teams, setTeams] = useState([]);
@@ -79,7 +78,6 @@ function TeamUsers() {
 
   return (
     <>
-      <Sidebar />
       <Container>
 
       <h4>👥 จัดการสมาชิกในทีม (Team Members)</h4>

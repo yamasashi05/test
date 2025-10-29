@@ -15,7 +15,7 @@ router.get('/', authenticateToken, async (req, res) => {
     if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
 
     const [users] = await db.promise().query(
-      "SELECT id, username, email, email_verified, role, avatar_url FROM users WHERE id = ?",
+      "SELECT id, username, email, email_verified, role, picture_url FROM users WHERE id = ?",
       [req.user.id]
     );
     if (users.length === 0) {
@@ -98,10 +98,10 @@ router.put('/', authenticateToken, async (req, res) => {
 /* =============================
    Avatar upload
 ============================= */
-const avatarStorage = multer.diskStorage({
+const pictureStorage = multer.diskStorage({
   destination: (req, file, cb) => {
     const today = new Date().toISOString().split('T')[0];
-    const dir = path.join(__dirname, '..', 'uploads', 'avatars', today);
+    const dir = path.join(__dirname, '..', 'uploads', 'pictures', today);
     fs.mkdirSync(dir, { recursive: true });
     cb(null, dir);
   },
@@ -110,8 +110,8 @@ const avatarStorage = multer.diskStorage({
     cb(null, `${Date.now()}-${safe}`);
   }
 });
-const avatarUpload = multer({ 
-  storage: avatarStorage,
+const pictureUpload = multer({ 
+  storage: pictureStorage,
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     const ok = ['image/jpeg', 'image/png', 'image/webp'];
@@ -119,7 +119,7 @@ const avatarUpload = multer({
   }
 });
 
-router.post('/avatar', authenticateToken, avatarUpload.single('avatar'), async (req, res) => {
+router.post('/picture', authenticateToken, pictureUpload.single('picture'), async (req, res) => {
   try {
     if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
@@ -130,16 +130,16 @@ router.post('/avatar', authenticateToken, avatarUpload.single('avatar'), async (
 
     try {
       await db.promise().query(
-        'UPDATE users SET avatar_url = ? WHERE id = ?',
+        'UPDATE users SET picture_url = ? WHERE id = ?',
         [publicPath, req.user.id]
       );
     } catch (e) {
-      console.warn('users.avatar_url missing, skip DB update');
+      console.warn('users.picture_url missing, skip DB update');
     }
 
-    res.json({ success: true, avatar_url: publicPath });
+    res.json({ success: true, picture_url: publicPath });
   } catch (err) {
-    console.error('POST /api/me/avatar error', err);
+    console.error('POST /api/me/picture error', err);
     res.status(500).json({ error: 'Server error' });
   }
 });

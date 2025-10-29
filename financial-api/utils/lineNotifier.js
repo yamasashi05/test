@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { text } = require('stream/consumers');
 
 const LINE_TOKEN = (process.env.LINE_CHANNEL_ACCESS_TOKEN || '').trim();
 const ENABLE_INVOICE_LINE = /^(1|true|yes|on)$/i.test((process.env.ENABLE_LINE_INVOICE_NOTIFICATIONS || '').trim());
@@ -32,95 +33,37 @@ function formatDate(dateStr) {
   }
 }
 
-function buildInvoiceMessages({ invoice, company, customer }) {
-  const ref = invoice.invoice_ref || invoice.quotation_no || `INV-${invoice.id}`;
-  const amountText = formatCurrency(invoice.total || 0);
-  const dueText = formatDate(invoice.due_date);
-  const customerName = customer?.name || invoice.customer_name || '';
-  const companyName = company?.company_name || '';
-  const summaryLines = [
-    `📬 ส่งใบแจ้งหนี้ ${ref}`,
-    amountText ? `ยอดสุทธิ ${amountText}` : null,
-    dueText ? `ครบกำหนด ${dueText}` : null,
-    customerName ? `ลูกค้า: ${customerName}` : null
-  ].filter(Boolean);
-
-  const textMessage = {
-    type: 'text',
-    text: summaryLines.join('\n').slice(0, 1000)
-  };
-
-  const altText = [`Invoice ${ref}`, amountText, dueText ? `Due ${dueText}` : null]
-    .filter(Boolean)
-    .join(' • ')
-    .slice(0, 400) || 'Invoice notification';
-
-  const detailRows = [
-    { label: 'อ้างอิง', value: ref },
-    amountText ? { label: 'ยอดสุทธิ', value: amountText } : null,
-    dueText ? { label: 'ครบกำหนด', value: dueText } : null,
-    customerName ? { label: 'ลูกค้า', value: customerName } : null
-  ].filter(Boolean);
-
-  const flexBubble = {
-    type: 'bubble',
-    body: {
-      type: 'box',
-      layout: 'vertical',
-      spacing: 'md',
-      contents: [
-        {
-          type: 'text',
-          text: companyName || 'แจ้งเตือนใบแจ้งหนี้',
-          weight: 'bold',
-          size: 'md',
-          color: '#1E3A8A',
-          wrap: true
-        },
-        {
-          type: 'text',
-          text: ref,
-          weight: 'bold',
-          size: 'lg',
-          color: '#111827',
-          wrap: true
-        },
-        {
-          type: 'separator'
-        },
-        ...detailRows.map(row => ({
-          type: 'box',
-          layout: 'baseline',
-          spacing: 'sm',
-          contents: [
-            { type: 'text', text: row.label, size: 'sm', color: '#6B7280', flex: 4, wrap: true },
-            { type: 'text', text: row.value, size: 'sm', color: '#111827', flex: 6, wrap: true }
-          ]
-        }))
-      ]
-    },
-    footer: {
-      type: 'box',
-      layout: 'vertical',
-      contents: [
-        {
-          type: 'text',
-          text: 'โปรดตรวจสอบอีเมลสำหรับเอกสารแนบ',
-          size: 'xs',
-          color: '#6B7280',
-          wrap: true
-        }
-      ]
-    },
-    styles: {
-      footer: { separator: true }
-    }
-  };
-
-  return [textMessage, { type: 'flex', altText, contents: flexBubble }];
+function sanitizeCustomMessage(message) {
+  if (!message) return null;
+  const text = String(message)
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .trim();
+  if (!text) return null;
+  return text.slice(0, 1000);
 }
 
-async function pushMessages(to, messages, attempt = 1) {
+function buildInvoiceMessages({ attachments = [], customMessage = null }) {
+  const attachmentList = Array.isArray(attachments) ? attachments.filter(att => att && att.url) : [];
+  const attachmentText = attachmentList.map(
+    (att, i) => `ดาวน์โหลดใบแจ้งหนี้ (PDF) ${attachmentList.length > 1 ? i + 1 : ''}: ${att.url}`
+  );
+
+  const messages = [];
+  const customText = sanitizeCustomMessage(customMessage);
+  const textMessage = [customText, ...attachmentText].join('\n');
+  if (customText) {
+    messages.push({
+      type: 'text',
+      text: textMessage,
+
+    });
+  }
+
+  return messages;
+}
+
+async function pushMessages(to, messages, attempt = 1, options = {}) {
   const retryKey = crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex');
   const res = await fetchImpl('https://api.line.me/v2/bot/message/push', {
     method: 'POST',
@@ -129,7 +72,11 @@ async function pushMessages(to, messages, attempt = 1) {
       'Content-Type': 'application/json; charset=utf-8',
       'X-Line-Retry-Key': retryKey
     },
-    body: JSON.stringify({ to, messages })
+    body: JSON.stringify({
+      to,
+      messages,
+      ...(options.notificationDisabled ? { notificationDisabled: true } : {})
+    })
   });
 
   const text = await res.text();
@@ -138,7 +85,7 @@ async function pushMessages(to, messages, attempt = 1) {
 
   if ((res.status === 429 || res.status >= 500) && attempt < 3) {
     await new Promise(resolve => setTimeout(resolve, 300 * attempt));
-    return pushMessages(to, messages, attempt + 1);
+    return pushMessages(to, messages, attempt + 1, options);
   }
 
   return {
@@ -181,8 +128,7 @@ async function lookupPeers(connection, { customer, company }) {
              COALESCE(NULLIF(lu.display_name,''), lu.user_id) AS label,
              'user' AS type
         FROM customers c
-        JOIN financialsubmission2024 f ON f.customer_code = c.customer_code
-        JOIN line_users lu ON lu.company_id = f.id
+        JOIN line_users lu ON lu.company_id = c.id
        WHERE c.id = ?
     `, [customer.id]);
     logs.push({ step: 'customer.customer_code', ok: result.ok, count: result.rows.length, error: result.error || null });
@@ -193,9 +139,9 @@ async function lookupPeers(connection, { customer, company }) {
         SELECT DISTINCT lu.user_id AS peerId,
                COALESCE(NULLIF(lu.display_name,''), lu.user_id) AS label,
                'user' AS type
-          FROM financialsubmission2024 f
-          JOIN line_users lu ON lu.company_id = f.id
-         WHERE f.tax_id = ?
+          FROM customers c
+          JOIN line_users lu ON lu.company_id = c.id
+         WHERE c.tax_id = ?
       `, [customer.tax_id]);
       logs.push({ step: 'customer.tax_id', ok: fallback.ok, count: fallback.rows.length, error: fallback.error || null });
       if (fallback.ok) fallback.rows.forEach(row => pushPeer(row, 'customer.tax_id'));
@@ -209,8 +155,8 @@ async function lookupPeers(connection, { customer, company }) {
              COALESCE(NULLIF(lu.display_name,''), lu.user_id) AS label,
              'user' AS type
         FROM sme_company sc
-        JOIN financialsubmission2024 f ON (f.tax_id = sc.tax_id OR f.company_name = sc.company_name)
-        JOIN line_users lu ON lu.company_id = f.id
+        JOIN customers c ON (c.tax_id = sc.tax_id OR c.name = sc.company_name OR c.short_name = sc.company_name)
+        JOIN line_users lu ON lu.company_id = c.id
        WHERE sc.id = ?
     `, [company.id]);
     logs.push({ step: 'company.match', ok: result.ok, count: result.rows.length, error: result.error || null });
@@ -221,9 +167,9 @@ async function lookupPeers(connection, { customer, company }) {
         SELECT DISTINCT lu.user_id AS peerId,
                COALESCE(NULLIF(lu.display_name,''), lu.user_id) AS label,
                'user' AS type
-          FROM financialsubmission2024 f
-          JOIN line_users lu ON lu.company_id = f.id
-         WHERE f.tax_id = ?
+          FROM customers c
+          JOIN line_users lu ON lu.company_id = c.id
+         WHERE c.tax_id = ?
       `, [companyTax]);
       logs.push({ step: 'company.tax_id', ok: fallback.ok, count: fallback.rows.length, error: fallback.error || null });
       if (fallback.ok) fallback.rows.forEach(row => pushPeer(row, 'company.tax_id'));
@@ -233,22 +179,77 @@ async function lookupPeers(connection, { customer, company }) {
   return { peers, logs };
 }
 
-async function sendInvoiceNotification({ connection, invoice, customer, company }) {
+function normalizeManualPeers(manualPeerIds = []) {
+  if (!manualPeerIds) return [];
+  const list = Array.isArray(manualPeerIds) ? manualPeerIds : [manualPeerIds];
+  const seen = new Set();
+  const peers = [];
+  for (const candidate of list) {
+    const peerId = String(candidate || '').trim();
+    if (!peerId) continue;
+    if (seen.has(peerId)) continue;
+    seen.add(peerId);
+    peers.push({
+      peerId,
+      label: peerId,
+      type: 'manual',
+      source: 'manual'
+    });
+  }
+  return peers;
+}
+
+async function sendInvoiceNotification({
+  connection,
+  invoice,
+  customer,
+  company,
+  attachments = [],
+  customMessage = null,
+  manualPeerIds = [],
+  notificationDisabled = false,
+  manualPeerOverride = false
+}) {
   if (!isEnabled()) {
     return { attempted: false, ok: false, reason: 'disabled', lineToken: Boolean(LINE_TOKEN) };
   }
 
   const { peers, logs } = await lookupPeers(connection, { customer, company });
-  if (!peers.length) {
-    return { attempted: false, ok: false, reason: 'no_targets', lookup: logs };
+  const manualPeers = normalizeManualPeers(manualPeerIds);
+  const combinedPeers = [];
+  const seen = new Set();
+
+  const appendPeer = (peer) => {
+    if (!peer || peer.peerId == null) return;
+    const id = String(peer.peerId);
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    combinedPeers.push(peer);
+  };
+
+  if (manualPeerOverride && manualPeers.length) {
+    manualPeers.forEach(appendPeer);
+  } else {
+    peers.forEach(appendPeer);
+    manualPeers.forEach(appendPeer);
   }
 
-  const messages = buildInvoiceMessages({ invoice, customer, company });
+  if (!combinedPeers.length) {
+    return {
+      attempted: false,
+      ok: false,
+      reason: 'no_targets',
+      lookup: logs,
+      manualPeerIds: manualPeers.map(p => p.peerId)
+    };
+  }
+
+  const messages = buildInvoiceMessages({ attachments, customMessage });
   const results = [];
   let overallOk = true;
-  for (const peer of peers) {
+  for (const peer of combinedPeers) {
     try {
-      const result = await pushMessages(peer.peerId, messages);
+      const result = await pushMessages(peer.peerId, messages, 1, { notificationDisabled });
       if (!result.ok) overallOk = false;
       results.push({ peerId: peer.peerId, label: peer.label, type: peer.type, source: peer.source, ...result });
     } catch (err) {

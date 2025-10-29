@@ -136,8 +136,8 @@ router.get('/table', authenticateToken, async (req, res) => {
 });
 
 
-// 🔍 GET: ใบเสร็จเดียว
-router.get('/:id', authenticateToken, async (req, res) => {
+// 🔍 GET: ใบเสร็จเดียว (สาธารณะ: เฉพาะการดู)
+router.get('/public/:id', async (req, res) => {
     try {
         const [rows] = await db.promise().query('SELECT * FROM receipts WHERE id = ?', [req.params.id]);
         if (rows.length === 0) return res.status(404).json({ error: 'ไม่พบใบเสร็จ' });
@@ -156,8 +156,8 @@ const adjustToThaiDateOnly = (dateStr) => {
     return th.toISOString().split('T')[0];
 };
 
-// ✅ GET /api/receipts/invoice/:invoiceId → ดึงใบเสร็จทั้งหมดของ invoice_id นั้น
-router.get('/invoice/:invoiceId', authenticateToken, async (req, res) => {
+// ✅ GET /api/receipts/public/invoice/:invoiceId → ดึงใบเสร็จทั้งหมดของ invoice_id นั้น (สาธารณะ: เฉพาะการดู)
+router.get('/public/invoice/:invoiceId', async (req, res) => {
     const { invoiceId } = req.params;
 
     try {
@@ -167,6 +167,41 @@ router.get('/invoice/:invoiceId', authenticateToken, async (req, res) => {
         );
 
         // ✅ ปรับวันที่ให้เป็นเวลาไทย
+        const adjustedRows = rows.map(row => ({
+            ...row,
+            receipt_date: adjustToThaiDateOnly(row.receipt_date),
+            payment_date: adjustToThaiDateOnly(row.payment_date),
+        }));
+
+        res.json(adjustedRows);
+    } catch (err) {
+        console.error('❌ Error fetching receipts by invoice_id:', err);
+        res.status(500).json({ error: 'ไม่สามารถดึงข้อมูลใบเสร็จได้' });
+    }
+});
+
+// 🔍 GET: ใบเสร็จเดียว (กันสิทธิ์)
+router.get('/:id', authenticateToken, async (req, res) => {
+    try {
+        const [rows] = await db.promise().query('SELECT * FROM receipts WHERE id = ?', [req.params.id]);
+        if (rows.length === 0) return res.status(404).json({ error: 'ไม่พบใบเสร็จ' });
+        res.json(rows[0]);
+    } catch (err) {
+        console.error('Get receipt error:', err);
+        res.status(500).json({ error: 'ไม่สามารถดึงใบเสร็จได้' });
+    }
+});
+
+// ✅ GET /api/receipts/invoice/:invoiceId → ดึงใบเสร็จทั้งหมดของ invoice_id นั้น (กันสิทธิ์)
+router.get('/invoice/:invoiceId', authenticateToken, async (req, res) => {
+    const { invoiceId } = req.params;
+
+    try {
+        const [rows] = await db.promise().query(
+            'SELECT * FROM receipts WHERE invoice_id = ? ORDER BY receipt_date ASC, id ASC',
+            [invoiceId]
+        );
+
         const adjustedRows = rows.map(row => ({
             ...row,
             receipt_date: adjustToThaiDateOnly(row.receipt_date),

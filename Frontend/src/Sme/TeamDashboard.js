@@ -3,7 +3,6 @@ import React, { useEffect, useState } from 'react';
 import { Card, Spinner, Dropdown, Row, Col, Container } from 'react-bootstrap';
 import axios from 'axios';
 import Swal from 'sweetalert2';
-import Sidebar from '../Components/Sidebar';
 import TeamTask from './TeamTask';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import "./TeamDashboard.css";
@@ -92,57 +91,53 @@ function TeamDashboard() {
   if (loading || !me) {
     return (
       <>
-        <Sidebar />
-         <div className="d-flex justify-content-center align-items-center" style={{ height: '80vh' }}>
-           <Spinner animation="border" />
-         </div>
-       </>
+        <div className="d-flex justify-content-center align-items-center" style={{ height: '80vh' }}>
+          <Spinner animation="border" />
+        </div>
+      </>
     );
   }
 
   if (teams.length === 0) {
     return (
       <>
-        <Sidebar />
-         <Container className="py-4 text-center">
-           <Card><Card.Body><h5>You are not part of any team. Please contact an administrator.</h5></Card.Body></Card>
-         </Container>
-       </>
+        <Container className="py-4 text-center">
+          <Card><Card.Body><h5>You are not part of any team. Please contact an administrator.</h5></Card.Body></Card>
+        </Container>
+      </>
     );
   }
   
   if (!currentTeam) {
-     return (
+    return (
       <>
-        <Sidebar />
-         <Container className="py-4">
-           <Card>
-             <Card.Body>
-               <h5>No team selected. A default team will be used when available.</h5>
-               <p className="mb-0 text-muted">You can switch teams using the "Switch Team" control in the header once a default team is present.</p>
-             </Card.Body>
-           </Card>
-         </Container>
+        <Container className="py-4">
+          <Card>
+            <Card.Body>
+              <h5>No team selected. A default team will be used when available.</h5>
+              <p className="mb-0 text-muted">You can switch teams using the "Switch Team" control in the header once a default team is present.</p>
+            </Card.Body>
+          </Card>
+        </Container>
       </>
     );
   }
   
   return (
     <>
-     <Sidebar />
       <Container fluid className="p-md-4">
-          {/* Team Header */}
-          <Card className="shadow-sm mb-4">
-            <Card.Body className="d-flex justify-content-between align-items-center team-header">
-              <div className="d-flex align-items-center flex-wrap">
-                <h4>
-                  Team: <strong>{currentTeam?.team_name}</strong>
-                </h4>
-                {teams.length > 1 && (
-                  <Dropdown onSelect={(key) => setCurrentTeam(teams.find(t => String(t.team_id) === String(key)))} className="ms-3">
-                    <Dropdown.Toggle variant="outline-secondary" size="sm">สลับทีม</Dropdown.Toggle>
-                    <Dropdown.Menu>
-                      {teams.map(team => (
+        {/* Team Header */}
+        <Card className="shadow-sm mb-4">
+          <Card.Body className="d-flex justify-content-between align-items-center team-header">
+            <div className="d-flex align-items-center flex-wrap">
+              <h4>
+                Team: <strong>{currentTeam?.team_name}</strong>
+              </h4>
+              {teams.length > 1 && (
+                <Dropdown onSelect={(key) => setCurrentTeam(teams.find(t => String(t.team_id) === String(key)))} className="ms-3">
+                  <Dropdown.Toggle variant="outline-secondary" size="sm">สลับทีม</Dropdown.Toggle>
+                  <Dropdown.Menu>
+                    {teams.map(team => (
                         <Dropdown.Item key={team.team_id} eventKey={team.team_id} active={team.team_id === currentTeam?.team_id}>
                           {team.team_name}
                         </Dropdown.Item>

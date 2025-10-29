@@ -6,6 +6,7 @@ import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import Select from 'react-select';
+import './LineChat.css';
 
 const socket = io(`${process.env.REACT_APP_API_URL}`);
 
@@ -29,6 +30,17 @@ export default function LineChat({ openCompanyId }) {
     const chatContainerRef = useRef(null);
     const [hasOpenedFromCompanyId, setHasOpenedFromCompanyId] = useState(false);
     const [isAiAssistantOpen, setIsAiAssistantOpen] = useState(false);
+    const selectedUser = users.find(u => u.user_id === selectedUserId);
+    const totalUnread = users.reduce((sum, u) => sum + (u.unread_count || 0), 0);
+    const sortedUsers = [...users].sort((a, b) => new Date(b.last_message_at) - new Date(a.last_message_at));
+    const filteredUsers = sortedUsers.filter(user => {
+        if (!searchTerm.trim()) return true;
+        const term = searchTerm.toLowerCase();
+        return (
+            user.display_name?.toLowerCase().includes(term) ||
+            user.last_message?.toLowerCase().includes(term)
+        );
+    });
 
 
     function mergeSideBySide(leftArray, rightArray, chunkSize = 2) {
@@ -80,6 +92,7 @@ export default function LineChat({ openCompanyId }) {
         return d.toLocaleString([], {
             day: '2-digit',
             month: '2-digit',
+            year: 'numeric',
             hour: '2-digit',
             minute: '2-digit'
         });
@@ -204,9 +217,17 @@ export default function LineChat({ openCompanyId }) {
             const isChatOpen = isOpen && selectedUserId === msg.user_id;
             if (isChatOpen) {
                 setMessages(prev => {
-                    const exists = prev.find(m => m.id === msg.id);
-                    if (!exists) return [...prev, msg];
-                    return prev;
+                    let next = prev;
+                    // Remove the earliest optimistic outgoing message when real one arrives
+                    if (msg.direction === 'out') {
+                        const idx = next.findIndex(m => m.status === 'sending' && m.direction === 'out');
+                        if (idx !== -1) {
+                            next = [...next.slice(0, idx), ...next.slice(idx + 1)];
+                        }
+                    }
+                    const exists = next.find(m => m.id === msg.id);
+                    if (!exists) return [...next, msg];
+                    return next;
                 });
             } else {
                 const sender = users.find(u => u.user_id === msg.user_id);
@@ -219,6 +240,19 @@ export default function LineChat({ openCompanyId }) {
                     }
                 });
             }
+            // Optimistically update users list latest preview/time
+            setUsers(prev => prev.map(u => {
+                if (u.user_id !== msg.user_id) return u;
+                let pv = msg.text;
+                if (!pv && msg.file_path) {
+                    if (isImage(msg.file_path)) pv = '📷 รูปภาพ';
+                    else if (isPdf(msg.file_path)) pv = '📄 PDF';
+                    else if (isExcel(msg.file_path)) pv = '📊 Excel';
+                    else if (isWord(msg.file_path)) pv = '📄 เอกสาร';
+                    else pv = '📎 ไฟล์';
+                }
+                return { ...u, last_message: pv || u.last_message, last_message_at: msg.timestamp || new Date().toISOString() };
+            }));
             fetchUsers();
         };
 
@@ -227,17 +261,64 @@ export default function LineChat({ openCompanyId }) {
     }, [selectedUserId, users, isOpen]);
 
     const sendMessage = async () => {
+        if (!selectedUserId) return;
         if (!text.trim() && !file) return;
+
+        // Optimistic message so the chat shows instantly
+        const tempId = `temp-${Date.now()}`;
+        let previewUrl = null;
+        if (file && isImage(file.name)) {
+            try {
+                previewUrl = URL.createObjectURL(file);
+            } catch (e) {
+                previewUrl = null;
+            }
+        }
+        const optimistic = {
+            id: tempId,
+            user_id: selectedUserId,
+            direction: 'out',
+            message_type: file ? 'file' : 'text',
+            text: file ? (text || file.name) : text,
+            file_path: null,
+            preview_url: previewUrl,
+            timestamp: new Date().toISOString(),
+            is_read: false,
+            status: 'sending'
+        };
+        setMessages(prev => [...prev, optimistic]);
+
+        // Also update sidebar latest preview/time immediately
+        setUsers(prev => prev.map(u => {
+            if (u.user_id !== selectedUserId) return u;
+            let pv = text?.trim();
+            if (!pv && file) {
+                if (isImage(file.name)) pv = '📷 รูปภาพ';
+                else if (isPdf(file.name)) pv = '📄 PDF';
+                else if (isExcel(file.name)) pv = '📊 Excel';
+                else if (isWord(file.name)) pv = '📄 เอกสาร';
+                else pv = '📎 ไฟล์';
+            }
+            return { ...u, last_message: pv || u.last_message, last_message_at: optimistic.timestamp };
+        }));
+
         const form = new FormData();
         form.append('userId', selectedUserId);
         if (text) form.append('text', text);
         if (file) form.append('file', file);
 
-        await axios.post(`${BASE_URL}/api/line/push`, form, {
-            headers: { Authorization: `Bearer ${token}` }
-        });
-        setText('');
-        setFile(null);
+        try {
+            await axios.post(`${BASE_URL}/api/line/push`, form, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            // Real message will arrive via socket and replace optimistic
+        } catch (err) {
+            setMessages(prev => prev.map(m => m.id === tempId ? { ...m, status: 'failed' } : m));
+            toast.error('❌ ส่งข้อความไม่สำเร็จ');
+        } finally {
+            setText('');
+            setFile(null);
+        }
     };
 
     const updateUserCompany = async () => {
@@ -307,19 +388,15 @@ export default function LineChat({ openCompanyId }) {
 
             {!isOpen && !isAiAssistantOpen && (
                 <button
-                    className="btn btn-success position-fixed bottom-0 end-0 m-4 rounded-circle shadow animate__animated animate__fadeIn position-relative"
-                    style={{ width: 60, height: 60, zIndex: 1056 }}
+                    type="button"
+                    className="line-chat-floating-btn animate__animated animate__fadeIn position-fixed bottom-0 end-0 m-4 position-relative"
                     onClick={() => setIsOpen(true)}
+                    style={{ zIndex: 1056 }}
                 >
                     <i className="bi bi-line fs-3" />
-
-                    {/* 🔴 Badge จำนวน unread ทั้งหมด */}
-                    {users.reduce((sum, u) => sum + (u.unread_count || 0), 0) > 0 && (
-                        <span
-                            className="position-absolute top-0 end-0 badge bg-danger animate__animated animate__pulse animate__infinite"
-                            style={{ fontSize: '0.75rem', minWidth: '20px', height: '20px', lineHeight: '12px' }}
-                        >
-                            {users.reduce((sum, u) => sum + (u.unread_count || 0), 0)}
+                    {totalUnread > 0 && (
+                        <span className="line-chat-floating-badge">
+                            {totalUnread}
                         </span>
                     )}
                 </button>
@@ -393,147 +470,189 @@ export default function LineChat({ openCompanyId }) {
 
 
             {isOpen && (
-                <div className={`position-fixed bottom-0 end-0 m-3 shadow border rounded bg-white d-flex animate__animated ${isClosing ? 'animate__fadeOutDown' : 'animate__fadeInUp'}`} style={{ width: '700px', height: '500px', zIndex: 1055 }}>
-                    <div className="border-end bg-light p-2" style={{ width: '250px', overflowY: 'auto' }}>
-                        <div className="d-flex justify-content-between align-items-center mb-3">
-                            <h6 className="text-success mb-0"><i className="bi bi-people" /> รายชื่อผู้ใช้</h6>
-                            <button className="btn btn-sm btn-outline-success" onClick={() => setShowCompanyPopup(true)}>
-                                <i className="bi bi-building-add"></i>
-                            </button>
-                        </div>
-                        {users
-                            .sort((a, b) => new Date(b.last_message_at) - new Date(a.last_message_at))
-                            .map(user => (
-                                <div
-                                    key={user.user_id}
-                                    onClick={() => setSelectedUserId(user.user_id)}
-                                    className={`p-2 rounded mb-2 d-flex align-items-start gap-2 ${selectedUserId === user.user_id ? 'bg-success text-white' : 'bg-white'}`}
-                                    style={{ cursor: 'pointer' }}
-                                >
-                                    <img
-                                        src={user.picture_url || 'https://via.placeholder.com/40'}
-                                        alt="avatar"
-                                        className="rounded-circle"
-                                        style={{ width: '40px', height: '40px', objectFit: 'cover' }}
-                                    />
-                                    <div className="flex-grow-1">
-                                        <div className="fw-bold">{user.display_name}</div>
-                                        <div className="small text-muted text-truncate">{user.last_message}</div>
-                                        <div className="d-flex justify-content-between align-items-center">
-                                            <small className="text-muted">
-                                                {user.last_message_at
-                                                    ? new Date(user.last_message_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                                                    : ''}
-                                            </small>
-                                            {user.unread_count > 0 && <span className="badge bg-danger">{user.unread_count}</span>}
-                                        </div>
-                                    </div>
+                <div
+                    className={`line-chat-shell position-fixed bottom-0 end-0 m-3 animate__animated ${isClosing ? 'animate__fadeOutDown' : 'animate__fadeInUp'}`}
+                    style={{ zIndex: 1055 }}
+                >
+                    <div className="line-chat-container shadow-lg">
+                        <div className="line-chat-sidebar">
+                            <div className="line-chat-sidebar-header">
+                                <div className="d-flex align-items-center justify-content-between">
+                                    <h6 className="mb-0"><i className="bi bi-people-fill me-2" />รายชื่อผู้ใช้</h6>
+                                    <button className="btn btn-sm btn-outline" onClick={() => setShowCompanyPopup(true)}>
+                                        <i className="bi bi-building-add"></i>
+                                    </button>
                                 </div>
-                            ))}
-
-                    </div>
-
-                    {/* Main Chat */}
-                    <div className="d-flex flex-column flex-grow-1">
-                        <div className="bg-success text-white p-2 d-flex justify-content-between align-items-center">
-                            <div>
-                                <strong><i className="bi bi-chat-left-text me-2" /></strong>
-                                {selectedUserId && (() => {
-                                    const user = users.find(u => u.user_id === selectedUserId);
-                                    return user && (
-                                        <span className="ms-3">
-                                            <i className="bi bi-person-fill" /> {user.display_name}
-                                            {user.company_name && <span className="ms-2"><i className="bi bi-building" /> {user.company_name}</span>}
-                                        </span>
-                                    );
-                                })()}
+                                <div className="line-chat-search mt-3">
+                                    <i className="bi bi-search" />
+                                    <input
+                                        type="text"
+                                        style={{
+                                            height: 20,
+                                            paddingTop: 0,
+                                            paddingBottom: 0,
+                                            boxShadow: "none",
+                                            outline: "none",
+                                            caretColor: "#fff",
+                                            marginBottom: 5,
+                                        }}
+                                        placeholder="ค้นหาผู้ใช้..."
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                    />
+                                </div>
                             </div>
-                            <div className="d-flex gap-2">
-                                <button className="btn btn-light btn-sm" onClick={() => setShowUploadPopup(true)}>
-                                    <i className="bi bi-folder-fill" />
-                                </button>
-                                <button className="btn btn-sm btn-light" onClick={handleClose}>
-                                    <i className="bi bi-x-lg" />
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* ✅ Container ข้อความ */}
-                        <div
-                            className="p-2 overflow-auto flex-grow-1 position-relative"
-                            style={{ height: '400px' }}
-                            ref={chatContainerRef}
-                        >
-                            {messages.map(msg => (
-                                <div key={msg.id} className={`mb-2 ${msg.direction === 'out' ? 'text-end' : 'text-start'}`}>
-                                    <div className={`d-inline-block p-2 rounded ${msg.direction === 'out' ? 'bg-success text-white' : 'bg-light'}`}>
-                                        {msg.message_type === 'text' && <div>{msg.text}</div>}
-                                        {msg.file_path && (
-                                            <div className="mt-2 card shadow-sm" style={{ maxWidth: '100%' }}>
-                                                <div className="card-body p-2">
-                                                    {isImage(msg.file_path) ? (
-                                                        <a
-                                                            href={`${BASE_URL}${msg.file_path}`}
-                                                            target="_blank"
-                                                            rel="noreferrer"
-                                                        >
-                                                            <img
-                                                                src={`${BASE_URL}${msg.file_path}`}
-                                                                alt="uploaded"
-                                                                className="img-fluid rounded"
-                                                                style={{ maxHeight: '300px', objectFit: 'contain' }}
-                                                            />
-                                                        </a>
-                                                    ) : (
-                                                        <div className="d-flex align-items-center gap-2">
-                                                            {renderFileIcon(msg.file_path)}
-                                                            <a
-                                                                href={`${BASE_URL}${msg.file_path}`}
-                                                                target="_blank"
-                                                                rel="noreferrer"
-                                                                className="text-decoration-none text-break small"
-                                                            >
-                                                                {msg.file_path.split('/').pop()}
-                                                            </a>
-                                                        </div>
-                                                    )}
+                            <div className="line-chat-user-list">
+                                {filteredUsers.map(user => (
+                                        <button
+                                            type="button"
+                                            key={user.user_id}
+                                            onClick={() => setSelectedUserId(user.user_id)}
+                                            className={`line-chat-user ${selectedUserId === user.user_id ? 'active' : ''}`}
+                                        >
+                                            <div className="line-chat-avatar">
+                                                <img
+                                                    src={user.picture_url || 'https://via.placeholder.com/40'}
+                                                    alt="avatar"
+                                                />
+                                                {user.unread_count > 0 && (
+                                                    <span className="badge">{user.unread_count}</span>
+                                                )}
+                                            </div>
+                                            <div className="line-chat-user-info">
+                                                <div className="line-chat-user-top">
+                                                    <span className="name">{user.display_name}</span>
+                                                </div>
+                                                <div className="line-chat-user-bottom">
+                                                    <span className="preview">{user.last_message || 'ยังไม่มีข้อความ'}</span>
                                                 </div>
                                             </div>
-                                        )}
-
-                                    </div>
-                                    <div className="small mt-1" style={{ opacity: 0.8 }}>
-                                        <span>{formatTime(msg.timestamp)}</span>
-                                        {msg.direction === 'out' && (
-                                            <span className="ms-2">
-                                                {msg.is_read
-                                                    ? '👀 อ่านแล้ว'
-                                                    : msg.status === 'sending'
-                                                        ? '🕓 กำลังส่ง'
-                                                        : '✔️ ส่งแล้ว'}
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                            ))}
-                            <div ref={chatRef} />
+                                        </button>
+                                    ))}
+                            </div>
                         </div>
 
-                        {/* ✅ ปุ่ม scroll to bottom (ลอยอยู่ข้างนอก container) */}
-                        {showScrollToBottom && (
-                            <button
-                                className="btn btn-sm btn-success position-absolute"
-                                style={{ bottom: '80px', right: '24px', zIndex: 2000 }}
-                                onClick={() => chatRef.current?.scrollIntoView({ behavior: 'smooth' })}
-                            >
-                                <i className="bi bi-arrow-down" />
-                            </button>
-                        )}
+                        <div className="line-chat-main">
+                            <div className="line-chat-main-header">
+                                {selectedUserId ? (
+                                    <>
+                                        <div className="d-flex align-items-center gap-3">
+                                            <img
+                                                src={selectedUser?.picture_url || 'https://via.placeholder.com/48'}
+                                                alt="selected user"
+                                            />
+                                            <div>
+                                                <h5 className="mb-0">{selectedUser?.display_name || 'ไม่พบชื่อ'}</h5>
+                                                <small className="text-muted">{selectedUser?.company_name || 'ยังไม่เชื่อมบริษัท'}</small>
+                                            </div>
+                                        </div>
+                                        <div className="d-flex align-items-center gap-2">
+                                            <button className="btn btn-light btn-sm" onClick={() => setShowUploadPopup(true)}>
+                                                <i className="bi bi-folder2-open" />
+                                            </button>
+                                            <button className="btn btn-outline-danger btn-sm" onClick={handleClose}>
+                                                <i className="bi bi-x-lg" /> ปิด
+                                            </button>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <>
+                                        <div className="w-100 text-center text-muted">
+                                            <p className="mb-0">เลือกผู้ใช้จากด้านซ้ายเพื่อเริ่มสนทนา</p>
+                                        </div>
+                                        <button className="btn btn-outline-danger btn-sm" onClick={handleClose}>
+                                            <i className="bi bi-x-lg" /> ปิด
+                                        </button>
+                                    </>
+                                )}
+                            </div>
 
-                        {selectedUserId && (
-                            <div className="border-top bg-white p-3 position-sticky bottom-0 w-100">
-                                <div className="d-flex align-items-end gap-2">
-                                    <label className="btn btn-light border rounded-circle d-flex align-items-center justify-content-center" style={{ width: 38, height: 38 }}>
+                            <div className="line-chat-messages" ref={chatContainerRef}>
+                                {messages.length === 0 && selectedUserId ? (
+                                    <div className="line-chat-empty">
+                                        <i className="bi bi-chat-square-text" />
+                                        <p>เริ่มต้นพูดคุยกับลูกค้าของคุณได้เลย</p>
+                                    </div>
+                                ) : (
+                                    messages.map(msg => (
+                                        <div key={msg.id} className={`message-row ${msg.direction === 'out' ? 'outgoing' : 'incoming'}`}>
+                                            <div className={`message-bubble ${msg.direction === 'out' ? 'outgoing' : 'incoming'}`}>
+                                                {msg.message_type === 'text' && <div className="message-text">{msg.text}</div>}
+                                                {(msg.preview_url || msg.file_path || (msg.status === 'sending' && msg.message_type === 'file')) && (
+                                                    <div className="message-attachment">
+                                                        {msg.preview_url ? (
+                                                            <img
+                                                                src={msg.preview_url}
+                                                                alt="preview"
+                                                            />
+                                                        ) : msg.file_path ? (
+                                                            isImage(msg.file_path) ? (
+                                                                <a
+                                                                    href={`${BASE_URL}${msg.file_path}`}
+                                                                    target="_blank"
+                                                                    rel="noreferrer"
+                                                                >
+                                                                    <img
+                                                                        src={`${BASE_URL}${msg.file_path}`}
+                                                                        alt="uploaded"
+                                                                    />
+                                                                </a>
+                                                            ) : (
+                                                                <div className="file-link">
+                                                                    {renderFileIcon(msg.file_path)}
+                                                                    <a
+                                                                        href={`${BASE_URL}${msg.file_path}`}
+                                                                        target="_blank"
+                                                                        rel="noreferrer"
+                                                                    >
+                                                                        {msg.file_path.split('/').pop()}
+                                                                    </a>
+                                                                </div>
+                                                            )
+                                                        ) : (
+                                                            <div className="file-link">
+                                                                {renderFileIcon(msg.text || '')}
+                                                                <span>{msg.text || 'ไฟล์แนบ'}</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <div className="message-meta">
+                                                {msg.direction === 'out' ? (
+                                                    <span>
+                                                        {msg.status === 'failed'
+                                                            ? 'ส่งไม่สำเร็จ'
+                                                            : msg.is_read
+                                                                ? 'อ่านแล้ว'
+                                                                : msg.status === 'sending'
+                                                                    ? 'กำลังส่ง'
+                                                                    : 'ส่งแล้ว'}
+                                                        {' '}•{' '}{formatTime(msg.timestamp)}
+                                                    </span>
+                                                ) : (
+                                                    <span>{formatTime(msg.timestamp)}</span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                                <div ref={chatRef} />
+                            </div>
+
+                            {showScrollToBottom && (
+                                <button
+                                    type="button"
+                                    className="line-chat-scroll"
+                                    onClick={() => chatRef.current?.scrollIntoView({ behavior: 'smooth' })}
+                                >
+                                    <i className="bi bi-arrow-down" />
+                                </button>
+                            )}
+
+                            {selectedUserId && (
+                                <div className="line-chat-input">
+                                    <label className="line-chat-attachment">
                                         <i className="bi bi-paperclip" />
                                         <input
                                             type="file"
@@ -543,39 +662,32 @@ export default function LineChat({ openCompanyId }) {
                                         />
                                     </label>
 
-                                    <div className="flex-grow-1">
-                                        <textarea
-                                            className="form-control rounded-pill px-3 py-2 shadow-sm"
-                                            placeholder="พิมพ์ข้อความ..."
-                                            rows={1}
-                                            style={{ resize: 'none', fontSize: '1rem' }}
-                                            value={text}
-                                            onChange={(e) => setText(e.target.value)}
-                                            onKeyDown={(e) => {
-                                                if (e.key === 'Enter' && !e.shiftKey) {
-                                                    e.preventDefault();
-                                                    sendMessage();
-                                                }
-                                            }}
-                                        />
-                                    </div>
+                                    <textarea
+                                        className="line-chat-textarea"
+                                        placeholder="พิมพ์ข้อความ..."
+                                        rows={1}
+                                        value={text}
+                                        onChange={(e) => setText(e.target.value)}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter' && !e.shiftKey) {
+                                                e.preventDefault();
+                                                sendMessage();
+                                            }
+                                        }}
+                                    />
 
-                                    <button
-                                        className="btn btn-success rounded-circle d-flex align-items-center justify-content-center"
-                                        style={{ width: 42, height: 42 }}
-                                        onClick={sendMessage}
-                                    >
+                                    <button type="button" className="line-chat-send" onClick={sendMessage}>
                                         <i className="bi bi-send" />
                                     </button>
                                 </div>
+                            )}
 
-                                {file && (
-                                    <div className="mt-2 small text-muted d-flex align-items-center gap-2">
-                                        <i className="bi bi-file-earmark" /> {file.name}
-                                    </div>
-                                )}
-                            </div>
-                        )}
+                            {file && (
+                                <div className="line-chat-file-preview">
+                                    <i className="bi bi-file-earmark" /> {file.name}
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
             )}
