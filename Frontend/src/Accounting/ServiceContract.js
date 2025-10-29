@@ -2731,7 +2731,7 @@ export default function ServiceContract() {
                 />
               </Col>
               <Col md={6}>
-                <Form.Label className="fw-semibold">Due Date</Form.Label>
+                <Form.Label className="fw-semibold">Expire Date</Form.Label>
                 <Form.Control
                   type="date"
                   value={batchDueDate}
