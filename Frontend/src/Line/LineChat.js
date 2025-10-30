@@ -89,13 +89,13 @@ export default function LineChat({ openCompanyId }) {
     function formatTime(datetime) {
         if (!datetime) return '';
         const d = new Date(datetime);
-        return d.toLocaleString([], {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-        });
+        if (isNaN(d)) return '';
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const yy = String(d.getFullYear()).slice(-2);
+        const HH = String(d.getHours()).padStart(2, '0');
+        const MM = String(d.getMinutes()).padStart(2, '0');
+        return `${dd}/${mm}/${yy} ${HH}:${MM}`;
     }
     function renderFilePreview(filePath) {
         if (isImage(filePath)) {
@@ -522,6 +522,7 @@ export default function LineChat({ openCompanyId }) {
                                             <div className="line-chat-user-info">
                                                 <div className="line-chat-user-top">
                                                     <span className="name">{user.display_name}</span>
+                                                    <span className="time">{user.last_message_at ? formatTime(user.last_message_at) : ''}</span>
                                                 </div>
                                                 <div className="line-chat-user-bottom">
                                                     <span className="preview">{user.last_message || 'ยังไม่มีข้อความ'}</span>
