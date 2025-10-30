@@ -11,22 +11,23 @@
 }
 
 .app-shell.container-fluid {
-  padding-inline: clamp(1rem, 3vw, 2.5rem);
-  padding-block: clamp(1rem, 3vw, 2rem);
+  /* Tighter top/bottom padding so pages don't feel airy */
+  padding-inline: 0;
+  padding-block: clamp(0.5rem, 1.5vw, 1.25rem);
 }
 
 @media (max-width: 991.98px) {
   .app-shell.container-fluid {
-    padding-inline: clamp(0.75rem, 4vw, 1.5rem);
-    padding-block: clamp(0.75rem, 4vw, 1.5rem);
+    padding-inline: 0;
+    padding-block: clamp(0.5rem, 3vw, 1rem);
   }
 }
 
 @media (max-width: 575.98px) {
   .app-shell.container-fluid {
-    padding-inline: clamp(0.75rem, 6vw, 1.25rem);
-    padding-top: clamp(0.75rem, 6vw, 1.1rem);
-    padding-bottom: clamp(1.25rem, 8vw, 1.75rem);
+    padding-inline: 0;
+    padding-top: clamp(0.5rem, 5vw, 0.9rem);
+    padding-bottom: clamp(0.9rem, 6vw, 1.25rem);
   }
 }
 
