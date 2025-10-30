@@ -580,6 +580,7 @@ const handleFileChange = (e) => {
                 fontSize: '16px',
                 fontFamily: 'Arial, sans-serif',
                 lineHeight: '1.5',
+                whiteSpace: 'pre-line',
                 outline: 'none',
                 boxSizing: 'border-box',
                 }}
