@@ -6,6 +6,16 @@ import { Spinner, Alert, Button, ButtonGroup, Modal } from 'react-bootstrap';
 import html2pdf from 'html2pdf.js';
 import "./InvoicePaper.css";
 
+const buildInvoiceSubject = (shortName, identifier) => {
+    const cleanShort = shortName ? String(shortName).trim() : '';
+    const cleanIdentifier = identifier ? String(identifier).trim() : '';
+
+    if (cleanShort) {
+        return cleanIdentifier ? `${cleanShort} Invoice - ${cleanIdentifier}` : `${cleanShort} Invoice -`;
+    }
+    return cleanIdentifier ? `Invoice - ${cleanIdentifier}` : 'Invoice -';
+};
+
 export default function InvoicePaperPage() {
     const { id } = useParams();
     const [quotation, setQuotation] = useState(null);
@@ -32,6 +42,7 @@ export default function InvoicePaperPage() {
     const [lineDisabledReason, setLineDisabledReason] = useState(null);
     const [lineTargets, setLineTargets] = useState([]);
     const [lineManualIds, setLineManualIds] = useState('');
+    const subjectEditedRef = useRef(false);
 
     useEffect(() => {
     setLoading(true);
@@ -46,12 +57,15 @@ export default function InvoicePaperPage() {
             setQuotation(q);
             setLoading(false);
 
+            const invoiceIdentifier = q.invoice_ref || q.quotation_no || '';
+            const initialSubject = buildInvoiceSubject(q.customer_short_name, invoiceIdentifier);
+            subjectEditedRef.current = false;
             // Initialize emailData with empty to field
             const initialEmailData = {
                 to: '',
                 cc: '',
                 bcc: '',
-                subject: `Invoice ${q.invoice_ref || q.quotation_no || ''}`.trim(),
+                subject: initialSubject,
                 message: '',
             };
             setEmailData(initialEmailData);
@@ -80,9 +94,13 @@ export default function InvoicePaperPage() {
                         customerEmail = primary?.email || firstActive?.email || '';
                         }
 
+                        const computedSubject = buildInvoiceSubject(customerRes.data.short_name, invoiceIdentifier);
 
                         setEmailData((prev) => {
                             const updated = { ...prev, to: customerEmail };
+                            if (!subjectEditedRef.current) {
+                                updated.subject = computedSubject;
+                            }
                             console.log('Updated emailData:', updated);
                             return updated;
                         });
@@ -535,9 +553,10 @@ const handleFileChange = (e) => {
                 type="text"
                 name="subject"
                     value={emailData.subject}
-                    onChange={(e) =>
-                    setEmailData((prev) => ({ ...prev, subject: e.target.value }))
-                    }
+                onChange={(e) => {
+                    subjectEditedRef.current = true;
+                    setEmailData((prev) => ({ ...prev, subject: e.target.value }));
+                }}
                     className="form-control mb-2"
                     placeholder="Set subject"
                 />

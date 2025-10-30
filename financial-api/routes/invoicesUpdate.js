@@ -369,7 +369,7 @@ router.post('/:id/email-preview', authenticateToken, async (req, res) => {
 
     // Load customer-email
     const [[customerRow]] = await connection.query(
-      `SELECT c.id, c.name, ce.email
+      `SELECT c.id, c.name, c.short_name, ce.email
       FROM customers c
       LEFT JOIN customer_emails ce ON ce.customer_id = c.id AND ce.is_primary = 1
       WHERE c.id = ?`,
@@ -512,7 +512,7 @@ router.post(
 
             // Load customer (with primary email if any)
             const [[customerRow]] = await connection.query(
-              `SELECT c.id, c.name, ce.email
+              `SELECT c.id, c.name, c.short_name, ce.email
               FROM customers c
               LEFT JOIN customer_emails ce ON ce.customer_id = c.id AND ce.is_primary = 1
               WHERE c.id = ?`,
@@ -573,7 +573,15 @@ router.post(
             const bcc = req.body.bcc ? String(req.body.bcc).trim() : '';
             console.log('email body: ',emailBody);
 
-            const emailSubject = req.body.subject || `Invoice ${invoice.invoice_ref || invoice.quotation_no || ''}`;
+            const invoiceIdentifier = invoice.invoice_ref || invoice.quotation_no || '';
+            const shortName = customerRow.short_name && String(customerRow.short_name).trim();
+            let defaultSubject;
+            if (shortName) {
+              defaultSubject = invoiceIdentifier ? `${shortName} Invoice - ${invoiceIdentifier}` : `${shortName} Invoice -`;
+            } else {
+              defaultSubject = invoiceIdentifier ? `Invoice - ${invoiceIdentifier}` : 'Invoice -';
+            }
+            const emailSubject = req.body.subject || defaultSubject;
 
             // Send email
             await mailer.sendInvoiceEmail({
