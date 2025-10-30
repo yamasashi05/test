@@ -8,8 +8,8 @@ export default function UserProfilePage() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [user, setUser] = useState({ id: null, username: '', email: '', avatar_url: '', email_verified: undefined });
-  const [form, setForm] = useState({ username: '', current: '', new: '', confirm: '' });
+  const [user, setUser] = useState({ id: null, username: '', name: '', email: '', avatar_url: '', email_verified: undefined });
+  const [form, setForm] = useState({ name: '', username: '', current: '', new: '', confirm: '' });
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState('');
 
@@ -29,6 +29,7 @@ export default function UserProfilePage() {
     en: {
       title: 'User Profile',
       subtitle: 'Personalize your workspace information and keep it up to date.',
+      name: 'Name',
       username: 'Username',
       email: 'Email',
       emailUsed: "We'll use this email for important account notifications.",
@@ -55,6 +56,7 @@ export default function UserProfilePage() {
     th: {
       title: 'โปรไฟล์ผู้ใช้',
       subtitle: 'จัดการข้อมูลส่วนตัวของคุณและอัปเดตให้ทันสมัยอยู่เสมอ',
+      name: 'ชื่อ',
       username: 'ชื่อผู้ใช้',
       email: 'อีเมล',
       emailUsed: 'เราจะใช้อีเมลนี้สำหรับการแจ้งเตือนที่สำคัญเกี่ยวกับบัญชี',
@@ -87,8 +89,8 @@ export default function UserProfilePage() {
       try {
         const res = await axios.get(`${API}/api/me`, { headers });
         const u = res.data || {};
-        setUser({ id: u.id || null, username: u.username || u.name || '', email: u.email || '', avatar_url: u.avatar_url || '', email_verified: !!u.email_verified });
-        setForm((f) => ({ ...f, username: u.username || u.name || '' }));
+        setUser({ id: u.id || null, username: u.username || '', name: u.name || '', email: u.email || '', avatar_url: u.avatar_url || '', email_verified: !!u.email_verified });
+        setForm((f) => ({ ...f, name: u.name || '', username: u.username || u.name || '' }));
 
         // Fallback: if email missing, fetch from Admin users endpoint (same as Sidebar)
         if (!u.email) {
@@ -127,13 +129,14 @@ export default function UserProfilePage() {
     }
     setSaving(true);
     try {
-      const payload = { username: form.username, email: user.email };
+      const payload = { name: form.name, username: form.username, email: user.email };
       if (form.new) {
         payload.current_password = form.current;
         payload.new_password = form.new;
       }
       await axios.put(`${API}/api/me`, payload, { headers });
       alert(L.saved);
+      try { localStorage.setItem('name', form.name || ''); } catch (_) {}
       // clear password fields after success
       setForm((f) => ({ ...f, current: '', new: '', confirm: '' }));
     } catch (e) {
@@ -170,11 +173,11 @@ const onUploadAvatar = async () => {
 
 
   return (
-    <div className="bg-body-tertiary min-vh-100 py-5">
-      <div className="container" style={{ maxWidth: 960 }}>
+    <div className="bg-body-tertiary min-vh-100 py-3">
+      <div className="container" style={{ maxWidth: 720 }}>
         <div className="rounded-4 shadow-lg overflow-hidden bg-white border-0">
           <div
-            className="p-4 p-md-5"
+            className="p-3 p-md-4"
             style={{
               background: 'linear-gradient(135deg, #6366f1 0%, #3b82f6 45%, #14b8a6 100%)',
               color: '#f8fafc',
@@ -183,26 +186,26 @@ const onUploadAvatar = async () => {
             <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-4">
               <div>
                 <div className="text-uppercase fw-semibold mb-2" style={{ letterSpacing: 2, opacity: 0.7 }}>Account</div>
-                <h2 className="fw-bold mb-2">{L.title}</h2>
+                <h2 className="fw-bold mb-2 fs-4">{L.title}</h2>
                 <p className="mb-0" style={{ maxWidth: 420 }}>{L.subtitle}</p>
               </div>
-              <div className="d-flex align-items-center gap-3 bg-white text-dark rounded-pill px-3 py-2 shadow-sm">
+              <div className="d-flex align-items-center gap-2 bg-white text-dark rounded-pill px-3 py-1 shadow-sm">
                 <div
                   className="rounded-circle d-flex align-items-center justify-content-center"
                   style={{
-                    width: 56,
-                    height: 56,
+                    width: 40,
+                    height: 40,
                     background: '#e0e7ff',
                     color: '#4338ca',
                     fontWeight: 700,
-                    fontSize: 20,
+                    fontSize: 16,
                   }}
                 >
-                  {(form.username || 'U').charAt(0).toUpperCase()}
+                  {(form.name || form.username || 'U').charAt(0).toUpperCase()}
                 </div>
                 <div>
-                  <div className="fw-semibold">{form.username || 'User'}</div>
-                  <div className="small text-secondary">{user.email || '—'}</div>
+                  <div className="fw-semibold small">{form.name || form.username || 'User'}</div>
+                  <div className="small text-secondary small">{user.email || '—'}</div>
                 </div>
               </div>
             </div>
@@ -215,20 +218,29 @@ const onUploadAvatar = async () => {
               </div>
             </div>
           ) : (
-            <div className="p-4 p-md-5">
+            <div className="p-3 p-md-4">
               <div className="row g-4">
                 <div className="col-12 col-lg-7">
-                  <div className="bg-body-secondary rounded-4 p-4 mb-4">
+                  <div className="bg-body-secondary rounded-4 p-3 mb-3">
+                    <div className="text-secondary text-uppercase small fw-semibold mb-3">{L.name}</div>
+                    <input
+                      className="form-control form-control-sm border-0 shadow-sm"
+                      style={{ backgroundColor: '#fff' }}
+                      value={form.name}
+                      onChange={(e) => onChange('name', e.target.value)}
+                    />
+                  </div>
+                  <div className="bg-body-secondary rounded-4 p-3 mb-3">
                     <div className="text-secondary text-uppercase small fw-semibold mb-3">{L.username}</div>
                     <input
-                      className="form-control form-control-lg border-0 shadow-sm"
+                      className="form-control form-control-sm border-0 shadow-sm"
                       style={{ backgroundColor: '#fff' }}
                       value={form.username}
                       onChange={(e) => onChange('username', e.target.value)}
                     />
                   </div>
 
-                  <div className="bg-body-secondary rounded-4 p-4 mb-4">
+                  <div className="bg-body-secondary rounded-4 p-3 mb-3">
                     <div className="d-flex align-items-center justify-content-between mb-2">
                       <div className="text-secondary text-uppercase small fw-semibold">{L.email}</div>
                       {user.email_verified !== undefined && (
@@ -241,7 +253,7 @@ const onUploadAvatar = async () => {
                       )}
                     </div>
                     <input
-                      className="form-control form-control-lg border-0 shadow-sm"
+                      className="form-control form-control-sm border-0 shadow-sm"
                       style={{ backgroundColor: '#fff' }}
                       type="email"
                       value={user.email || ''}
@@ -250,7 +262,7 @@ const onUploadAvatar = async () => {
                     <div className="form-text mt-2">{L.emailUsed}</div>
                   </div>
 
-                  <div className="bg-body-secondary rounded-4 p-4">
+                  <div className="bg-body-secondary rounded-4 p-3">
                     <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-3">
                       <div>
                         <div className="text-secondary text-uppercase small fw-semibold">{L.passwordTitle}</div>
@@ -263,7 +275,7 @@ const onUploadAvatar = async () => {
                         <label className="form-label text-secondary fw-semibold mb-1">{L.currentPassword}</label>
                         <input
                           type="password"
-                          className="form-control border-0 shadow-sm"
+                          className="form-control form-control-sm border-0 shadow-sm"
                           style={{ backgroundColor: '#fff' }}
                           value={form.current}
                           onChange={(e) => onChange('current', e.target.value)}
@@ -273,7 +285,7 @@ const onUploadAvatar = async () => {
                         <label className="form-label text-secondary fw-semibold mb-1">{L.newPassword}</label>
                         <input
                           type="password"
-                          className="form-control border-0 shadow-sm"
+                          className="form-control form-control-sm border-0 shadow-sm"
                           style={{ backgroundColor: '#fff' }}
                           value={form.new}
                           onChange={(e) => onChange('new', e.target.value)}
@@ -283,7 +295,7 @@ const onUploadAvatar = async () => {
                         <label className="form-label text-secondary fw-semibold mb-1">{L.confirm}</label>
                         <input
                           type="password"
-                          className="form-control border-0 shadow-sm"
+                          className="form-control form-control-sm border-0 shadow-sm"
                           style={{ backgroundColor: '#fff' }}
                           value={form.confirm}
                           onChange={(e) => onChange('confirm', e.target.value)}
@@ -295,7 +307,7 @@ const onUploadAvatar = async () => {
                   <div className="d-flex justify-content-end mt-4">
                     <button
                       disabled={saving}
-                      className="btn btn-lg btn-primary px-4 shadow-sm"
+                      className="btn btn-sm btn-primary px-3 shadow-sm"
                       onClick={onSave}
                     >
                       {saving ? '...' : L.save}
@@ -304,10 +316,10 @@ const onUploadAvatar = async () => {
                 </div>
 
                 <div className="col-12 col-lg-5">
-                  <div className="bg-body-secondary rounded-4 p-4 h-100 d-flex flex-column justify-content-between">
+                  <div className="bg-body-secondary rounded-4 p-3 h-100 d-flex flex-column justify-content-between">
                     <div>
                       <div className="text-secondary text-uppercase small fw-semibold mb-3">{L.avatar}</div>
-                      <p className="text-muted small mb-4">{L.avatarDescription}</p>
+                      <p className="text-muted small mb-3">{L.avatarDescription}</p>
                       <div className="d-flex flex-column align-items-center gap-3">
                         {(avatarPreview || user.avatar_url) ? (
                           <img
@@ -315,11 +327,11 @@ const onUploadAvatar = async () => {
                             src={avatarPreview || user.avatar_url}
                             className="shadow-sm"
                             style={{
-                              width: 140,
-                              height: 140,
+                              width: 96,
+                              height: 96,
                               borderRadius: '50%',
                               objectFit: 'cover',
-                              border: '4px solid #fff',
+                              border: '3px solid #fff',
                               boxShadow: '0 15px 25px rgba(15, 23, 42, 0.15)',
                             }}
                           />
@@ -327,22 +339,22 @@ const onUploadAvatar = async () => {
                           <div
                             className="d-flex flex-column align-items-center justify-content-center text-muted"
                             style={{
-                              width: 140,
-                              height: 140,
+                              width: 96,
+                              height: 96,
                               borderRadius: '50%',
                               background: 'linear-gradient(135deg, #e0e7ff, #f1f5f9)',
                               border: '2px dashed #c7d2fe',
                             }}
                           >
                             <span className="fw-semibold">{L.avatar}</span>
-                            <small>{L.upload}</small>
+                            <small className="small">{L.upload}</small>
                           </div>
                         )}
                         <div className="w-100">
                           <label className="form-label text-secondary fw-semibold small">{L.upload}</label>
                           <input
                             type="file"
-                            className="form-control"
+                            className="form-control form-control-sm"
                             accept="image/*"
                             onChange={(e) => onAvatarChange(e.target.files?.[0])}
                           />
@@ -350,16 +362,16 @@ const onUploadAvatar = async () => {
                       </div>
                     </div>
 
-                    <div className="d-flex flex-column flex-md-row gap-2 mt-4">
+                    <div className="d-flex flex-column flex-md-row gap-2 mt-3">
                       <button
-                        className="btn btn-primary flex-fill shadow-sm"
+                        className="btn btn-sm btn-primary flex-fill shadow-sm"
                         disabled={!avatarFile}
                         onClick={onUploadAvatar}
                       >
                         {L.upload}
                       </button>
                       <button
-                        className="btn btn-outline-danger flex-fill shadow-sm"
+                        className="btn btn-sm btn-outline-danger flex-fill shadow-sm"
                         onClick={() => {
                           setAvatarFile(null);
                           setAvatarPreview('');

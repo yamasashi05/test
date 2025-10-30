@@ -8,6 +8,7 @@ import { Button } from 'react-bootstrap';
 
 export default function AuthForm({ onAuthSuccess }) {
   const [form, setForm] = useState({
+    name: '',
     username: '',
     email: '',
     password: '',
@@ -36,6 +37,7 @@ export default function AuthForm({ onAuthSuccess }) {
       loginToContinue: "ใช้ชื่อผู้ใช้และรหัสผ่านของคุณ",
       resetPassword: "รีเซ็ตรหัสผ่าน",
       resetPasswordInstructions: "กรุณากรอกชื่อผู้ใช้และอีเมลเพื่อรีเซ็ตรหัสผ่าน",
+      namePlaceholder: "ชื่อ",
       usernamePlaceholder: "ชื่อผู้ใช้",
       emailPlaceholder: "อีเมล",
       passwordPlaceholder: "รหัสผ่าน",
@@ -73,6 +75,7 @@ export default function AuthForm({ onAuthSuccess }) {
       loginToContinue: "Use your username and password",
       resetPassword: "Reset Password",
       resetPasswordInstructions: "Please enter username and email to reset password",
+      namePlaceholder: "Name",
       usernamePlaceholder: "Username",
       emailPlaceholder: "Email",
       passwordPlaceholder: "Password",
@@ -156,6 +159,7 @@ export default function AuthForm({ onAuthSuccess }) {
 
   const toggleMode = () => {
     setForm({
+      name: '',
       username: '',
       email: '',
       password: '',
@@ -203,7 +207,7 @@ export default function AuthForm({ onAuthSuccess }) {
         color: isDarkMode ? '#e2e8f0' : undefined
       });
       setForgotMode(false);
-      setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
+      setForm({ name: '', username: '', email: '', password: '', confirmPassword: '', isRegister: false });
     } catch (err) {
       Swal.close();
       const message = err.response?.data?.error || lang[language].generalError;
@@ -219,7 +223,7 @@ export default function AuthForm({ onAuthSuccess }) {
     const base = `${process.env.REACT_APP_API_URL}`;
     const url = `${base}/api/auth/${form.isRegister ? 'register' : 'login'}`;
 
-    if (!form.username || !form.password || (form.isRegister && (!form.confirmPassword || !form.email))) {
+    if (!form.username || !form.password || (form.isRegister && (!form.name || !form.confirmPassword || !form.email))) {
       setError(lang[language].fillAllFields);
       return;
     }
@@ -237,7 +241,7 @@ export default function AuthForm({ onAuthSuccess }) {
     });
     try {
       const payload = form.isRegister
-        ? { username: form.username, email: form.email, password: form.password, confirmPassword: form.confirmPassword }
+        ? { name: form.name, username: form.username, email: form.email, password: form.password, confirmPassword: form.confirmPassword }
         : { username: form.username, password: form.password };
       const res = await axios.post(url, payload);
       Swal.close();
@@ -250,11 +254,13 @@ export default function AuthForm({ onAuthSuccess }) {
           background: isDarkMode ? '#0f172a' : '#fff',
           color: isDarkMode ? '#e2e8f0' : undefined
         });
-        setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false });
+        setForm({ name: '', username: '', email: '', password: '', confirmPassword: '', isRegister: false });
       } else {
         localStorage.setItem('token', res.data.token);
         localStorage.setItem('role', res.data.user.role || '');
         localStorage.setItem('username', res.data.user.username || '');
+        if (res?.data?.user?.name) localStorage.setItem('name', res.data.user.name);
+        if (res?.data?.user?.email) localStorage.setItem('email', res.data.user.email);
         try {
           await axios.post(`${base}/api/auth/log`, {
             username: res.data.user.username,
@@ -266,7 +272,7 @@ export default function AuthForm({ onAuthSuccess }) {
         await Swal.fire({
           icon: 'success',
           title: lang[language].loginSuccessTitle,
-          text: `${lang[language].welcomeUserText}${res.data.user.username || ''}!`,
+          text: `${lang[language].welcomeUserText}${res?.data?.user?.name || res?.data?.user?.username || ''}!`,
           timer: 900,
           showConfirmButton: false,
           background: isDarkMode ? '#0f172a' : '#fff',
@@ -506,10 +512,10 @@ export default function AuthForm({ onAuthSuccess }) {
         <input type="text" name="username" placeholder={lang[language].usernamePlaceholder} value={form.username} onChange={handleChange} style={styles.input} required={!forgotMode} />
         {forgotMode && (<input type="email" name="email" placeholder={lang[language].emailPlaceholder} value={form.email} onChange={handleChange} style={styles.input} required />)}
         {!forgotMode && (<div style={{ position: 'relative', width: '100%' }}><input type={showPassword ? 'text' : 'password'} name="password" placeholder={lang[language].passwordPlaceholder} value={form.password} onChange={handleChange} style={styles.input} required /><button type="button" onClick={() => setShowPassword(!showPassword)} style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.2em' }}> {showPassword ? '👁️' : '👁️‍🗨️'} </button></div>)}
-        {!forgotMode && (<button type="button" onClick={() => { setForgotMode(true); setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false }); setError(''); }} style={{ ...styles.link, background: 'none', border: 'none', cursor: 'pointer' }}>{lang[language].forgotPassword}</button>)}
+        {!forgotMode && (<button type="button" onClick={() => { setForgotMode(true); setForm({ name: '', username: '', email: '', password: '', confirmPassword: '', isRegister: false }); setError(''); }} style={{ ...styles.link, background: 'none', border: 'none', cursor: 'pointer' }}>{lang[language].forgotPassword}</button>)}
         <button type="submit" style={styles.button} disabled={loading}>{loading ? lang[language].waitMessage : forgotMode ? lang[language].resetButton : lang[language].loginButton}</button>
       </form>
-      {forgotMode && (<button onClick={() => { setForgotMode(false); setForm({ username: '', email: '', password: '', confirmPassword: '', isRegister: false }); setError(''); }} style={{ ...styles.link, background: 'none', border: 'none', cursor: 'pointer' }}>{lang[language].backToLogin}</button>)}
+      {forgotMode && (<button onClick={() => { setForgotMode(false); setForm({ name: '', username: '', email: '', password: '', confirmPassword: '', isRegister: false }); setError(''); }} style={{ ...styles.link, background: 'none', border: 'none', cursor: 'pointer' }}>{lang[language].backToLogin}</button>)}
       {error && <p style={styles.errorText}>{error}</p>}
     </div>
   );
@@ -519,6 +525,7 @@ export default function AuthForm({ onAuthSuccess }) {
       <h1 style={styles.title}>{lang[language].register}</h1>
       <span style={styles.span}>{lang[language].registerDetails}</span>
       <form onSubmit={handleSubmit} style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        <input type="text" name="name" placeholder={lang[language].namePlaceholder} value={form.name} onChange={handleChange} style={styles.input} required />
         <input type="text" name="username" placeholder={lang[language].usernamePlaceholder} value={form.username} onChange={handleChange} style={styles.input} required />
         <input type="email" name="email" placeholder={lang[language].emailPlaceholder} value={form.email} onChange={handleChange} style={styles.input} required />
         <div style={{ position: 'relative', width: '100%' }}><input type={showPassword ? 'text' : 'password'} name="password" placeholder={lang[language].passwordPlaceholder} value={form.password} onChange={handleChange} style={styles.input} required /><button type="button" onClick={() => setShowPassword(!showPassword)} style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.2em' }}> {showPassword ? '👁️' : '👁️‍🗨️'} </button></div>
