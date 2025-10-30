@@ -132,6 +132,22 @@ const getContractNumberFromItem = (item = {}) => (
   ''
 );
 
+const normalizeDateInput = (value) => {
+  if (!value) return '';
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toISOString().split('T')[0];
+    }
+    return '';
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return parsed.toISOString().split('T')[0];
+};
+
 export default function ServiceContract() {
   const [companies, setCompanies] = useState([]);
   const [loadingCompanies, setLoadingCompanies] = useState(false);
@@ -186,6 +202,7 @@ export default function ServiceContract() {
   const [contractSelected, setContractSelected] = useState([]);
   const [contractAmount, setContractAmount] = useState({});
   const [contractSourceUrl, setContractSourceUrl] = useState('');
+  const [contractNumber, setContractNumber] = useState('');
   const [contractSearch, setContractSearch] = useState('');
   const [showContractPicker, setShowContractPicker] = useState(false);
   const [showContractModal, setShowContractModal] = useState(false);
@@ -252,6 +269,20 @@ export default function ServiceContract() {
   const aiAutopilotTimerRef = useRef(null);
   const smeLinkSyncRef = useRef(null);
   const receiptsLoadedRef = useRef(new Set());
+  const skipAutoDueDateRef = useRef(false);
+
+  useEffect(() => {
+    if (!batchInvoiceDate) return;
+    if (skipAutoDueDateRef.current) {
+      skipAutoDueDateRef.current = false;
+      return;
+    }
+    const contractDate = new Date(batchInvoiceDate);
+    if (Number.isNaN(contractDate.getTime())) return;
+    const dueDate = new Date(contractDate);
+    dueDate.setFullYear(dueDate.getFullYear() + 1);
+    setBatchDueDate(dueDate.toISOString().split('T')[0]);
+  }, [batchInvoiceDate]);
 
   useEffect(() => () => {
     if (aiAutopilotTimerRef.current) {
@@ -1650,6 +1681,7 @@ export default function ServiceContract() {
     }
   }, [activeProductFilter, populatedProducts]);
   const resetContractFormState = useCallback(() => {
+    skipAutoDueDateRef.current = false;
     setContractSelected([]);
     setContractAmount({});
     setContractSourceUrl('');
@@ -1658,6 +1690,9 @@ export default function ServiceContract() {
     setSmeSaving(false);
     setShowContractPicker(false);
     setContractBusy(false);
+    setBatchInvoiceDate('');
+    setBatchDueDate('');
+    setContractNumber('');
   }, []);
 
   const openContractModal = useCallback(async (company, mode = 'manage') => {
@@ -1713,6 +1748,32 @@ export default function ServiceContract() {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = res.data || {};
+      const rawContractRef =
+        data.contract_ref ??
+        data.contractRef ??
+        data.contract_number ??
+        data.contractNumber ??
+        '';
+      const contractStartRaw =
+        data.contract_date ??
+        data.contractDate ??
+        data.start_date ??
+        data.begin_date ??
+        data.contract_start ??
+        '';
+      const contractEndRaw =
+        data.expire_date ??
+        data.expireDate ??
+        data.end_date ??
+        data.finish_date ??
+        data.contract_end ??
+        '';
+      const nextContractStart = normalizeDateInput(contractStartRaw);
+      const nextContractEnd = normalizeDateInput(contractEndRaw);
+      skipAutoDueDateRef.current = !!(nextContractStart && nextContractEnd);
+      setBatchInvoiceDate(nextContractStart);
+      setBatchDueDate(nextContractEnd);
+      setContractNumber(rawContractRef ? String(rawContractRef).trim() : '');
       const rawItems = Array.isArray(data.items) ? data.items : [];
       const sanitizedItems = sanitizeItems(rawItems);
       setContractSelected(sanitizedItems.map(item => item.product_code));
@@ -1816,12 +1877,16 @@ export default function ServiceContract() {
     }));
     try {
       setContractBusy(true);
+      const payload = {
+        source_url: String(contractSourceUrl || '').trim(),
+        contract_date: normalizeDateInput(batchInvoiceDate) || null,
+        expire_date: normalizeDateInput(batchDueDate) || null,
+        contract_ref: contractNumber ? String(contractNumber).trim() : null,
+        items
+      };
       await axios.put(
         `/api/company-contracts/${contractModalCompany.id}`,
-        {
-          source_url: String(contractSourceUrl || '').trim(),
-          items
-        },
+        payload,
         { headers: { Authorization: `Bearer ${token}` } }
       );
       MySwal.fire('✅ บันทึกสัญญาจ้างสำเร็จ', '', 'success');
@@ -1839,6 +1904,9 @@ export default function ServiceContract() {
     contractModalCompany,
     contractSelected,
     contractSourceUrl,
+    batchInvoiceDate,
+    batchDueDate,
+    contractNumber,
     fetchContractSummary,
     period,
     token,
@@ -2663,7 +2731,7 @@ export default function ServiceContract() {
               <>
             <Row className="g-3 mb-3">
               <Col md={6}>
-                <Form.Label className="fw-semibold">Invoice Date</Form.Label>
+                <Form.Label className="fw-semibold">Contract Date</Form.Label>
                 <Form.Control
                   type="date"
                   value={batchInvoiceDate}
@@ -2672,13 +2740,23 @@ export default function ServiceContract() {
                 />
               </Col>
               <Col md={6}>
-                <Form.Label className="fw-semibold">Due Date</Form.Label>
+                <Form.Label className="fw-semibold">Expire Date</Form.Label>
                 <Form.Control
                   type="date"
                   value={batchDueDate}
                   onChange={(event) => setBatchDueDate(event.target.value)}
                   disabled={batchCreateSubmitting}
                 />
+              </Col>
+              <Col md={6}>
+                <Form.Group controlId="contractNumber">
+                  <Form.Label>เลขที่สัญญา</Form.Label>
+                  <Form.Control
+                    type="text"
+                    value={contractNumber}
+                    onChange={(e) => setContractNumber(e.target.value)}
+                  />
+                </Form.Group>
               </Col>
             </Row>
             <div className="bg-light border rounded-4 p-3 p-md-4 mb-4">
