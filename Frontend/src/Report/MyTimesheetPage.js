@@ -1753,15 +1753,7 @@ export default function MyTimesheetPage() {
           >
             {STR[lang].today}
           </button>
-          <div className="vr mx-2 d-none d-md-block" />
-          <label className="form-label m-0">{STR[lang].lang}</label>
-          <button
-            className="btn btn-outline-secondary"
-            onClick={() => setLang((x) => (x === "th" ? "en" : "th"))}
-            type="button"
-          >
-            {lang === "th" ? "TH" : "EN"}
-          </button>
+          
         </div>
       </header>
 
