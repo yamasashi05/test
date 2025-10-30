@@ -15,7 +15,7 @@ router.get('/', authenticateToken, async (req, res) => {
     if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
 
     const [users] = await db.promise().query(
-      "SELECT id, username, email, email_verified, role, picture_url FROM users WHERE id = ?",
+      "SELECT id, name, username, email, email_verified, role, picture_url FROM users WHERE id = ?",
       [req.user.id]
     );
     if (users.length === 0) {
@@ -50,25 +50,26 @@ router.put('/', authenticateToken, async (req, res) => {
   try {
     if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
 
-    const { username, password, new_password, current_password } = req.body || {};
+    const { name, username, password, new_password, current_password } = req.body || {};
     const desiredNew = (typeof new_password !== 'undefined') ? new_password : password;
 
-    if (!username && !desiredNew) {
+    if (!username && !desiredNew && !name) {
       return res.status(400).json({ error: 'Nothing to update' });
     }
 
-    if (username) {
+    if (username && name) {
       const [exists] = await db.promise().query(
-        'SELECT id FROM users WHERE username = ? AND id != ?',
-        [username, req.user.id]
+        'SELECT id FROM users WHERE username = ? AND name = ? AND id != ?',
+        [username, name, req.user.id]
       );
-      if (exists.length > 0) return res.status(409).json({ error: 'Username already exists' });
+      if (exists.length > 0) return res.status(409).json({ error: 'Username and name already exists' });
     }
 
     const fields = [];
     const params = [];
 
     if (username) { fields.push('username = ?'); params.push(username); }
+    if (name) { fields.push('name = ?'); params.push(name); }
     if (desiredNew) {
       const [rows] = await db.promise().query(
         'SELECT password FROM users WHERE id = ?',

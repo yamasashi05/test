@@ -98,13 +98,8 @@ function NavbarWithSidebar() {
         <>
             <Navbar expand="lg" className="navbar-with-sidebar shadow-sm">
                 <div className="navbar-with-sidebar__left">
-                    <Button
-                        variant="outline-primary"
-                        className="navbar-with-sidebar__sidebar-btn d-lg-none"
-                        onClick={openSidebar}
-                    >
-                        <i className="bi bi-list" />
-                    </Button>
+                     
+                  
                     <div className="navbar-with-sidebar__brand">
                         <div className="navbar-with-sidebar__brand-icon">
                             <i className="bi bi-bar-chart-line" />

@@ -379,7 +379,7 @@ export default function Sidebar() {
     // 2) localStorage.email (if set elsewhere)
     // 3) decode JWT token payload (localStorage.token) and read email/username
     try {
-      const lsName = localStorage.getItem("username") || "";
+      const lsName = localStorage.getItem("name") || localStorage.getItem("username") || "";
       const lsEmail = localStorage.getItem("email") || "";
       const token = localStorage.getItem("token") || "";
 
@@ -396,7 +396,7 @@ export default function Sidebar() {
 
       const payload = token ? fromToken(token) : {};
 
-      const name = lsName || payload.username || payload.name || payload.preferred_username || "";
+      const name = lsName || payload.name || payload.username || payload.preferred_username || "";
       const email = lsEmail || payload.email || "";
       const picture = null; // picture not supplied by current login flow; keep null
 
