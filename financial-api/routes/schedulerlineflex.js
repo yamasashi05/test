@@ -768,7 +768,30 @@ router.post('/lineflex-service-contract-invoice/run-once', async (req, res) => {
     const periodLabel = req.body?.periodLabel ?? req.body?.period_label ?? batch.targetYearMonth;
     const notificationDisabled = req.body?.notificationDisabled === true;
 
-    await pushInvoicesToTargets(batch.targets, batch.map, {
+    // Optional selection: customerId -> [invoiceId]
+    const selectedMap = normalizeSelectedInvoices(req.body?.selectedInvoices ?? req.body?.params?.selectedInvoices);
+
+    let invoicesMap = batch.map;
+    if (selectedMap.size > 0) {
+      const filtered = new Map();
+      for (const [cid, list] of invoicesMap.entries()) {
+        const allow = selectedMap.get(Number(cid));
+        if (!allow || allow.size === 0) continue;
+        const kept = list.filter((inv) => allow.has(Number(inv?.id)));
+        if (kept.length) filtered.set(Number(cid), kept);
+      }
+      invoicesMap = filtered;
+    }
+
+    // Count invoices after filtering
+    let sentInvoices = 0;
+    for (const list of invoicesMap.values()) sentInvoices += Array.isArray(list) ? list.length : 0;
+
+    if (sentInvoices === 0) {
+      return res.status(400).json({ ok: false, error: 'no invoices selected to send' });
+    }
+
+    await pushInvoicesToTargets(batch.targets, invoicesMap, {
       template,
       periodLabel,
       notificationDisabled,
@@ -780,7 +803,7 @@ router.post('/lineflex-service-contract-invoice/run-once', async (req, res) => {
       month: batch.targetYearMonth,
       customers: batch.customerIds.length,
       companies: batch.customerIds.length,
-      invoices: batch.invoices.length,
+      invoices: sentInvoices,
     });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message || String(e) });
@@ -1000,6 +1023,37 @@ function groupInvoicesByCustomer(invoices = []) {
     map.get(customerId).push(inv);
   }
   return map;
+}
+
+function normalizeSelectedInvoices(input) {
+  const out = new Map();
+  if (!input) return out;
+  let val = input;
+  if (typeof val === 'string') {
+    try { val = JSON.parse(val); } catch { val = null; }
+  }
+  if (!val) return out;
+  if (Array.isArray(val)) {
+    for (const it of val) {
+      if (!it || typeof it !== 'object') continue;
+      const cid = Number(it.customerId ?? it.customer_id);
+      const idsArr = Array.isArray(it.ids) ? it.ids : Array.isArray(it.invoiceIds) ? it.invoiceIds : [];
+      if (!Number.isFinite(cid)) continue;
+      const set = new Set(idsArr.map((n) => Number(n)).filter(Number.isFinite));
+      if (set.size) out.set(cid, set);
+    }
+    return out;
+  }
+  if (val && typeof val === 'object') {
+    for (const [k, ids] of Object.entries(val)) {
+      const cid = Number(k);
+      if (!Number.isFinite(cid)) continue;
+      const set = new Set((Array.isArray(ids) ? ids : []).map((n) => Number(n)).filter(Number.isFinite));
+      if (set.size) out.set(cid, set);
+    }
+    return out;
+  }
+  return out;
 }
 
 async function prepareServiceContractInvoiceBatch({

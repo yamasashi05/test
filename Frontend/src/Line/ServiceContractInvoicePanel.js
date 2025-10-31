@@ -122,6 +122,9 @@ export default function ServiceContractInvoicePanel() {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [runLoading, setRunLoading] = useState(false);
 
+  // Map-like object: { [customerId: string]: number[] } of selected invoice IDs
+  const [selectedInvoiceIdsByCustomer, setSelectedInvoiceIdsByCustomer] = useState({});
+
   const [schedules, setSchedules] = useState([]);
   const [scheduleLoading, setScheduleLoading] = useState(false);
   const [scheduleSaving, setScheduleSaving] = useState(false);
@@ -395,7 +398,11 @@ export default function ServiceContractInvoicePanel() {
     setPreviewResult(null);
     try {
       const { data } = await api.post(`/scheduler/lineflex-service-contract-invoice/preview`, payload);
-      if (data?.ok) setPreviewResult(data);
+      if (data?.ok) {
+        setPreviewResult(data);
+        // Default: select none; user must tick invoices to send
+        setSelectedInvoiceIdsByCustomer({});
+      }
       else throw new Error(data?.error || "preview failed");
     } catch (e) {
       MySwal.fire("พรีวิวไม่สำเร็จ", e?.response?.data?.error || e?.message || "Error", "error");
@@ -407,11 +414,32 @@ export default function ServiceContractInvoicePanel() {
   const handleRunOnce = async () => {
     const payload = buildManualPayload();
     if (!payload) return;
+    // Attach selected invoice IDs mapping (only customers with selections)
+    const selectedPayload = {};
+    let selectedCount = 0;
+    Object.entries(selectedInvoiceIdsByCustomer || {}).forEach(([cid, ids]) => {
+      const clean = (Array.isArray(ids) ? ids : [])
+        .map((n) => Number(n))
+        .filter((n) => Number.isFinite(n));
+      if (clean.length) {
+        selectedPayload[cid] = clean;
+        selectedCount += clean.length;
+      }
+    });
+    if (Object.keys(selectedPayload).length) {
+      payload.selectedInvoices = selectedPayload;
+    }
+    if (selectedCount === 0) {
+      await MySwal.fire("ยังไม่ได้เลือกใบแจ้งหนี้", "กรุณาติ๊กเลือกอย่างน้อย 1 รายการก่อนส่ง", "warning");
+      return;
+    }
+
     const { isConfirmed } = await MySwal.fire({
       icon: "question",
       title: "ยืนยันส่งใบแจ้งหนี้ไปยัง LINE?",
       html: [
         `จะส่งให้บริษัท <b>${targets.length}</b> รายการ`,
+        selectedCount > 0 ? `จำนวนใบแจ้งหนี้ที่เลือก: <b>${selectedCount}</b>` : null,
         manualTargetMonth ? `รอบข้อมูลใบแจ้งหนี้: <b>${manualTargetMonth}</b>` : null,
       ]
         .filter(Boolean)
@@ -434,6 +462,31 @@ export default function ServiceContractInvoicePanel() {
     } finally {
       setRunLoading(false);
     }
+  };
+
+  const toggleInvoice = (customerId, invoiceId, checked) => {
+    const key = String(customerId);
+    setSelectedInvoiceIdsByCustomer((prev) => {
+      const current = new Set((prev?.[key] || []).map((n) => Number(n)).filter(Number.isFinite));
+      const idNum = Number(invoiceId);
+      if (!Number.isFinite(idNum)) return prev || {};
+      if (checked) current.add(idNum);
+      else current.delete(idNum);
+      return { ...prev, [key]: Array.from(current) };
+    });
+  };
+
+  const toggleAllInvoicesForCustomer = (customerId, invoiceIds, checked) => {
+    const key = String(customerId);
+    const ids = (Array.isArray(invoiceIds) ? invoiceIds : [])
+      .map((n) => Number(n))
+      .filter(Number.isFinite);
+    setSelectedInvoiceIdsByCustomer((prev) => {
+      if (checked) return { ...prev, [key]: ids };
+      const next = { ...(prev || {}) };
+      next[key] = [];
+      return next;
+    });
   };
 
   const findTargetMeta = useCallback(
@@ -767,6 +820,23 @@ export default function ServiceContractInvoicePanel() {
                           <table className="table table-modern table-sm">
                             <thead>
                               <tr>
+                                <th style={{ width: 40 }}>
+                                  {/* Select all for this customer */}
+                                  <input
+                                    type="checkbox"
+                                    className="form-check-input"
+                                    checked={(() => {
+                                      const cid = String(entry.target.customerId ?? entry.target.companyId);
+                                      const sel = selectedInvoiceIdsByCustomer?.[cid] || [];
+                                      return sel.length > 0 && sel.length === (entry.invoices?.length || 0);
+                                    })()}
+                                    onChange={(e) => {
+                                      const cid = entry.target.customerId ?? entry.target.companyId;
+                                      const ids = (entry.invoices || []).map((inv) => inv.id);
+                                      toggleAllInvoicesForCustomer(cid, ids, e.target.checked);
+                                    }}
+                                  />
+                                </th>
                                 <th>เลขที่</th>
                                 <th>วันที่</th>
                                 <th>กำหนดชำระ</th>
@@ -777,6 +847,20 @@ export default function ServiceContractInvoicePanel() {
                             <tbody>
                               {entry.invoices.map((inv, i) => (
                                 <tr key={inv.id || i}>
+                                  <td>
+                                    <input
+                                      type="checkbox"
+                                      className="form-check-input"
+                                      checked={(() => {
+                                        const cid = String(entry.target.customerId ?? entry.target.companyId);
+                                        const sel = selectedInvoiceIdsByCustomer?.[cid] || [];
+                                        return sel.includes(Number(inv.id));
+                                      })()}
+                                      onChange={(e) =>
+                                        toggleInvoice(entry.target.customerId ?? entry.target.companyId, inv.id, e.target.checked)
+                                      }
+                                    />
+                                  </td>
                                   <td>{inv.invoice_ref || inv.id}</td>
                                   <td>{inv.invoice_date ? String(inv.invoice_date).slice(0, 10) : "-"}</td>
                                   <td>{inv.due_date ? String(inv.due_date).slice(0, 10) : "-"}</td>
