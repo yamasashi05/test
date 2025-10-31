@@ -63,6 +63,39 @@ const formatCurrency = (value) => {
   return amount.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
+const toIsoDateString = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const addDaysToIso = (isoDate, days) => {
+  if (!isoDate) return '';
+  const reference = new Date(isoDate);
+  if (Number.isNaN(reference.getTime())) return '';
+  reference.setDate(reference.getDate() + Number(days || 0));
+  return toIsoDateString(reference);
+};
+
+const computeInvoiceAndDueDates = (inputDate = new Date()) => {
+  let reference = inputDate instanceof Date ? new Date(inputDate) : new Date(inputDate);
+  if (Number.isNaN(reference.getTime())) {
+    reference = new Date();
+  }
+
+  const invoice = new Date(reference.getFullYear(), reference.getMonth(), 5);
+  if (reference.getDate() > 5) {
+    invoice.setMonth(invoice.getMonth() + 1);
+  }
+  invoice.setHours(0, 0, 0, 0);
+
+  return {
+    invoiceDate: toIsoDateString(invoice),
+    dueDate: addDaysToIso(toIsoDateString(invoice), 7)
+  };
+};
+
 
 const companyName = (company) =>
   String(
@@ -324,19 +357,6 @@ export default function ServiceContract() {
     },
     [sanitizeItems]
   );
-
-  const lastDayOfMonth = (y, m) => {
-    const d = new Date(Date.UTC(y, m, 0));
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-  };
-
-  const addDays = (iso, days) => {
-    const d = new Date(iso);
-    d.setDate(d.getDate() + days);
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  };
 
   const loadReceiptsForHeaders = useCallback(async (headersMap = contractHeaders) => {
     if (!token) return;
@@ -773,8 +793,7 @@ export default function ServiceContract() {
       const formatAmount = (value) => Number(value || 0).toLocaleString();
       const year = header.year || period.year;
       const month = header.month || period.month;
-      const invoiceDateDefault = lastDayOfMonth(year, month);
-      const dueDateDefault = addDays(invoiceDateDefault, 0);
+      const { invoiceDate: invoiceDateDefault, dueDate: dueDateDefault } = computeInvoiceAndDueDates();
 
       const contractListHtml = payableContracts
         .map(item => `
@@ -819,6 +838,19 @@ export default function ServiceContract() {
         confirmButtonText: 'สร้างใบแจ้งหนี้',
         cancelButtonText: 'ยกเลิก',
         focusConfirm: false,
+        didOpen: () => {
+          const invoiceInput = document.getElementById('contract_iv_date');
+          const dueInput = document.getElementById('contract_iv_due');
+          if (!invoiceInput || !dueInput) return;
+          const syncDue = () => {
+            const nextDue = addDaysToIso(invoiceInput.value, 7);
+            if (nextDue) {
+              dueInput.value = nextDue;
+            }
+          };
+          invoiceInput.addEventListener('change', syncDue);
+          invoiceInput.addEventListener('input', syncDue);
+        },
         preConfirm: () => {
           const invoiceDate = document.getElementById('contract_iv_date')?.value;
           const dueDate = document.getElementById('contract_iv_due')?.value;
@@ -890,12 +922,10 @@ export default function ServiceContract() {
       setInvoiceCreatingId(null);
     }
   }, [
-    addDays,
     companies,
     ensureContractHeader,
     fetchContractSummary,
     autoScheduleInvoice,
-    lastDayOfMonth,
     loadReceiptsForHeaders,
     period.month,
     period.year,
@@ -903,14 +933,9 @@ export default function ServiceContract() {
     token
   ]);
 
-  const defaultInvoiceDate = useMemo(
-    () => lastDayOfMonth(period.year, period.month),
-    [lastDayOfMonth, period.month, period.year]
-  );
-
-  const defaultDueDate = useMemo(
-    () => addDays(defaultInvoiceDate, 0),
-    [addDays, defaultInvoiceDate]
+  const { invoiceDate: defaultInvoiceDate, dueDate: defaultDueDate } = useMemo(
+    () => computeInvoiceAndDueDates(),
+    [period.month, period.year]
   );
 
   const filteredCompanies = useMemo(() => {
@@ -1206,10 +1231,7 @@ export default function ServiceContract() {
             continue;
           }
 
-          const invoiceYear = header.year || period.year;
-          const invoiceMonth = header.month || period.month;
-          const invoiceDate = lastDayOfMonth(invoiceYear, invoiceMonth);
-          const dueDate = addDays(invoiceDate, 0);
+          const { invoiceDate, dueDate } = computeInvoiceAndDueDates();
 
           const payload = {
             header_id: header.header_id,
@@ -1323,8 +1345,6 @@ export default function ServiceContract() {
     contractDetails,
     period.year,
     period.month,
-    lastDayOfMonth,
-    addDays,
     loadReceiptsForHeaders,
     fetchContractSummary,
     companies
