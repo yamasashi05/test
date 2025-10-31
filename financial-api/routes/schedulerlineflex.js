@@ -566,6 +566,40 @@ function dedupeTargets(targets = []) {
   return out;
 }
 
+function normalizeLinePeerId(value) {
+  if (value == null) return null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed ? trimmed : null;
+  }
+  const str = String(value).trim();
+  return str ? str : null;
+}
+
+function resolveCustomerLinePeer(targetPeerId, customer = {}) {
+  const manual = normalizeLinePeerId(targetPeerId);
+  const lineGroup = normalizeLinePeerId(customer.line_group_id ?? customer.lineGroupId);
+  const lineUser = normalizeLinePeerId(customer.line_user_id ?? customer.lineUserId);
+
+  if (lineGroup) {
+    // Allow manual override when it intentionally differs from stored values
+    if (manual && manual !== lineGroup && manual !== lineUser) {
+      return { peerId: manual, source: 'target.peerId' };
+    }
+    return { peerId: lineGroup, source: 'customer.line_group_id' };
+  }
+
+  if (manual) {
+    return { peerId: manual, source: 'target.peerId' };
+  }
+
+  if (lineUser) {
+    return { peerId: lineUser, source: 'customer.line_user_id' };
+  }
+
+  return null;
+}
+
 function toCurrency(amount) {
   const num = Number(amount || 0);
   if (!Number.isFinite(num)) return '0.00';
@@ -909,18 +943,10 @@ router.post('/lineflex-service-contract-invoice/auto', async (req, res) => {
       smeCompanyRow = companyRows?.[0] || null;
     }
 
-    const lookup = await lineNotifier.lookupPeers(conn, {
-      customer: customerRow || { id: customerId },
-      company: smeCompanyRow || undefined
-    });
-    const autoTargets = dedupeTargets(
-      normalizeTargets(
-        (lookup?.peers || []).map(peer => ({
-          customerId,
-          peerId: peer.peerId
-        }))
-      )
-    );
+    const linePeer = resolveCustomerLinePeer(null, customerRow || {});
+    const autoTargets = linePeer?.peerId
+      ? normalizeTargets([{ customerId, peerId: linePeer.peerId }])
+      : [];
 
     if (!autoTargets.length) {
       return res.json({
@@ -928,7 +954,8 @@ router.post('/lineflex-service-contract-invoice/auto', async (req, res) => {
         reason: 'no_targets',
         invoiceId: invoiceRow.id,
         invoiceRef: invoiceRow.invoice_ref || null,
-        lookup: lookup?.logs || []
+        line_user_id: normalizeLinePeerId(customerRow?.line_user_id) || null,
+        line_group_id: normalizeLinePeerId(customerRow?.line_group_id) || null
       });
     }
 
@@ -1192,6 +1219,7 @@ router.post('/lineflex-service-contract-invoice/run-once', async (req, res) => {
         periodLabel,
         notificationDisabled,
         jobId: 'manual',
+        customerLineTargets: batch.customerLineTargets,
       });
     } else {
       console.warn('[Scheduler] LINE notifier disabled; falling back to legacy push without attachments.');
@@ -1200,6 +1228,7 @@ router.post('/lineflex-service-contract-invoice/run-once', async (req, res) => {
         periodLabel,
         notificationDisabled,
         jobId: 'manual',
+        customerLineTargets: batch.customerLineTargets,
       });
     }
 
@@ -1458,6 +1487,7 @@ async function prepareServiceContractInvoiceBatch({
     targetYearMonth: null,
     invoices: [],
     map: new Map(),
+    customerLineTargets: new Map(),
     invoiceStatus: invoiceStatus || 'issued',
     monthOffset: Number.isFinite(Number(monthOffset)) ? Number(monthOffset) : 0,
   };
@@ -1494,14 +1524,69 @@ async function prepareServiceContractInvoiceBatch({
   response.invoices = invoices;
   response.map = groupInvoicesByCustomer(invoices);
 
+  const placeholders = customerIds.map(() => '?').join(',');
+  if (placeholders) {
+    try {
+      const [rows] = await db.promise().query(
+        `SELECT id, line_user_id, line_group_id FROM customers WHERE id IN (${placeholders})`,
+        customerIds
+      );
+      rows.forEach((row) => {
+        const idNum = Number(row.id);
+        if (!Number.isFinite(idNum)) return;
+        response.customerLineTargets.set(idNum, {
+          line_user_id: normalizeLinePeerId(row.line_user_id),
+          line_group_id: normalizeLinePeerId(row.line_group_id),
+        });
+      });
+    } catch (err) {
+      console.error('[Scheduler] Failed to load customer LINE targets', err.message);
+    }
+  }
+
   return response;
 }
 
-async function pushInvoicesToTargets(targets, invoicesByCustomer, { template, periodLabel, notificationDisabled, jobId } = {}) {
+async function pushInvoicesToTargets(targets, invoicesByCustomer, { template, periodLabel, notificationDisabled, jobId, customerLineTargets } = {}) {
+  const lineMap = customerLineTargets instanceof Map ? customerLineTargets : new Map();
+  if (!lineMap.size) {
+    const candidateIds = Array.from(new Set(
+      targets
+        .map((t) => Number(t.customerId))
+        .filter((id) => Number.isFinite(id) && id > 0)
+    ));
+    if (candidateIds.length) {
+      const placeholders = candidateIds.map(() => '?').join(',');
+      try {
+        const [rows] = await db.promise().query(
+          `SELECT id, line_user_id, line_group_id FROM customers WHERE id IN (${placeholders})`,
+          candidateIds
+        );
+        rows.forEach((row) => {
+          const idNum = Number(row.id);
+          if (!Number.isFinite(idNum)) return;
+          lineMap.set(idNum, {
+            line_user_id: normalizeLinePeerId(row.line_user_id),
+            line_group_id: normalizeLinePeerId(row.line_group_id),
+          });
+        });
+      } catch (err) {
+        console.error('[Scheduler] Fallback load of customer LINE targets failed', err.message);
+      }
+    }
+  }
+
   for (const target of targets) {
-    const customerInvoices = invoicesByCustomer.get(Number(target.customerId)) || [];
+    const customerKey = Number(target.customerId);
+    const customerInvoices = invoicesByCustomer.get(customerKey) || [];
     if (!customerInvoices.length) {
       console.warn(`[Scheduler] job ${jobId || 'manual'} customer ${target.customerId} has no invoices`);
+      continue;
+    }
+
+    const peerMeta = resolveCustomerLinePeer(target.peerId, lineMap.get(customerKey) || {});
+    if (!peerMeta?.peerId) {
+      console.warn(`[Scheduler] job ${jobId || 'manual'} customer ${target.customerId} missing LINE target`);
       continue;
     }
 
@@ -1511,21 +1596,26 @@ async function pushInvoicesToTargets(targets, invoicesByCustomer, { template, pe
         await axios.post(
           `${API_URL}/linegroup/push`,
           {
-            groupIds: [target.peerId],
+            groupIds: [peerMeta.peerId],
             messageText: message,
             notificationDisabled: !!notificationDisabled,
           },
           { headers: buildTsHeaders() }
         );
-        console.log(`[Scheduler] Sent service contract invoice ${inv.invoice_ref || inv.id} to ${target.peerId}`);
+        console.log(
+          `[Scheduler] Sent service contract invoice ${inv.invoice_ref || inv.id} to ${peerMeta.peerId} (${peerMeta.source})`
+        );
       } catch (err) {
-        console.error(`[Scheduler] push invoice failed (job ${jobId || 'manual'} -> ${target.peerId})`, err.message);
+        console.error(
+          `[Scheduler] push invoice failed (job ${jobId || 'manual'} -> ${peerMeta.peerId})`,
+          err.message
+        );
       }
     }
   }
 }
 
-async function sendInvoicesToTargetsWithAttachments(targets, invoicesByCustomer, { template, periodLabel, notificationDisabled, jobId } = {}) {
+async function sendInvoicesToTargetsWithAttachments(targets, invoicesByCustomer, { template, periodLabel, notificationDisabled, jobId, customerLineTargets } = {}) {
   const summary = {
     attempted: 0,
     sent: 0,
@@ -1558,7 +1648,7 @@ async function sendInvoicesToTargetsWithAttachments(targets, invoicesByCustomer,
     if (!customerId) return null;
     if (customerCache.has(customerId)) return customerCache.get(customerId);
     const [[row]] = await connection.query(
-      'SELECT id, name, tax_id, customer_code FROM customers WHERE id = ? LIMIT 1',
+      'SELECT id, name, tax_id, customer_code, line_user_id, line_group_id FROM customers WHERE id = ? LIMIT 1',
       [customerId]
     );
     customerCache.set(customerId, row || null);
@@ -1622,7 +1712,21 @@ async function sendInvoicesToTargetsWithAttachments(targets, invoicesByCustomer,
         continue;
       }
 
-      const manualPeerIds = target.peerId ? [String(target.peerId)] : [];
+      let customerRow = null;
+      try {
+        customerRow = await loadCustomer(customerKey);
+      } catch (err) {
+        console.error(`[Scheduler] job ${jobId || 'manual'} load customer ${customerKey} failed`, err.message);
+      }
+
+      const fallbackLineInfo = customerLineTargets instanceof Map ? customerLineTargets.get(customerKey) : null;
+      const peerMeta = resolveCustomerLinePeer(target.peerId, customerRow || fallbackLineInfo || {});
+      if (!peerMeta?.peerId) {
+        summary.failed += 1;
+        console.warn(`[Scheduler] job ${jobId || 'manual'} customer ${customerKey} missing LINE target`);
+        continue;
+      }
+      const manualPeerIds = [peerMeta.peerId];
 
       for (const inv of customerInvoices) {
         summary.attempted += 1;
@@ -1651,18 +1755,19 @@ async function sendInvoicesToTargetsWithAttachments(targets, invoicesByCustomer,
 
         const customMessage = await buildInvoiceMessageText(inv, { template, period: periodLabel });
 
-        let customerRow = null;
-        try {
-          customerRow = await loadCustomer(Number(invoiceRow.customer_id));
-        } catch (err) {
-          console.error(`[Scheduler] job ${jobId || 'manual'} load customer ${invoiceRow.customer_id} failed`, err.message);
-        }
-
         let companyRow = null;
         try {
           companyRow = await loadCompany(Number(invoiceRow.company_id));
         } catch (err) {
           console.error(`[Scheduler] job ${jobId || 'manual'} load company ${invoiceRow.company_id} failed`, err.message);
+        }
+
+        if (!customerRow && Number.isFinite(Number(invoiceRow.customer_id))) {
+          try {
+            customerRow = await loadCustomer(Number(invoiceRow.customer_id));
+          } catch (err) {
+            console.error(`[Scheduler] job ${jobId || 'manual'} load customer ${invoiceRow.customer_id} failed`, err.message);
+          }
         }
 
         const attachments = [];
@@ -1708,7 +1813,9 @@ async function sendInvoicesToTargetsWithAttachments(targets, invoicesByCustomer,
 
           if (outcome.ok) {
             summary.sent += 1;
-            console.log(`[Scheduler] job ${jobId || 'manual'} invoice ${invoiceRow.invoice_ref || invoiceRow.id} sent via LINE`);
+            console.log(
+              `[Scheduler] job ${jobId || 'manual'} invoice ${invoiceRow.invoice_ref || invoiceRow.id} sent via LINE (${peerMeta.source})`
+            );
           } else {
             summary.failed += 1;
             console.error(
@@ -1782,9 +1889,15 @@ async function runServiceContractInvoiceSchedules({ hhmm, date, day }) {
       };
 
       if (lineEnabled) {
-        await sendInvoicesToTargetsWithAttachments(batch.targets, batch.map, options);
+        await sendInvoicesToTargetsWithAttachments(batch.targets, batch.map, {
+          ...options,
+          customerLineTargets: batch.customerLineTargets,
+        });
       } else {
-        await pushInvoicesToTargets(batch.targets, batch.map, options);
+        await pushInvoicesToTargets(batch.targets, batch.map, {
+          ...options,
+          customerLineTargets: batch.customerLineTargets,
+        });
       }
     }
   } catch (err) {
