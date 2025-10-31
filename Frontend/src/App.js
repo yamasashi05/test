@@ -17,7 +17,7 @@ import OcrResultTaxCert from './OCR/OcrResultTaxCert';
 import OcrResultDocs from './OCR/OcrResultDocs';
 import Employee from './Components/Employee';
 import ComparePage from './Components/ComparePage';
-import AdminUserPage from './Components/AdminUserPage';
+import AdminUserPage from './Setting/AdminUserPage';
 import OcrCreditTransactionsPage from './OCR/OcrCreditTransactionsPage';
 import AdminChat from './Components/AdminChat';
 import OCRUploader from './OCR/OCRUploader';

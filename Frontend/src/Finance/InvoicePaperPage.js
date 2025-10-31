@@ -312,7 +312,7 @@ export default function InvoicePaperPage() {
     };
 
     const handleSendEmail = async () => {
-  const { to, subject, message } = emailData;
+  const { to, subject } = emailData;
 
   if (!to) {
     alert('Please enter recipient email');
@@ -326,7 +326,12 @@ export default function InvoicePaperPage() {
   formData.append('cc', emailData.cc);
   formData.append('bcc', emailData.bcc);
   formData.append('subject', subject);
-  formData.append('body', message); // 👈 send Gemini preview (or edited) body directly
+  // Ensure we send the most up-to-date edited HTML from the editor
+  const latestHtml = (messageRef.current?.innerHTML ?? emailData.message ?? '').replace(
+    /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
+    ''
+  );
+  formData.append('body', latestHtml);
 
   // Generate PDF attachment from invoice
   try {
@@ -374,6 +379,17 @@ export default function InvoicePaperPage() {
 const [showToolbar, setShowToolbar] = useState(false);
 const messageRef = useRef(null);
 
+// Keep editor content in sync without resetting caret
+useEffect(() => {
+  const editor = messageRef.current;
+  if (!editor) return;
+  const stateHtml = emailData.message || '';
+  const isFocused = document.activeElement === editor;
+  if (!isFocused && editor.innerHTML !== stateHtml) {
+    editor.innerHTML = stateHtml;
+  }
+}, [showEmailModal, emailData.message]);
+
 const applyCommand = (command, value = null) => {
     if (!messageRef.current) return;
 
@@ -413,14 +429,11 @@ const applyCommand = (command, value = null) => {
 };
 
 const handleInputChange = (e) => {
-  const { name } = e.target;
-  if (name === 'message') {
-    const value = messageRef.current.innerHTML.replace(
-      /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
-      ''
-    );
-    setEmailData((prev) => ({ ...prev, message: value }));
-  }
+  const html = (e.currentTarget?.innerHTML ?? messageRef.current?.innerHTML ?? '').replace(
+    /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
+    ''
+  );
+  setEmailData((prev) => ({ ...prev, message: html }));
 };
 
 const handleFileChange = (e) => {
@@ -508,7 +521,7 @@ const handleFileChange = (e) => {
                     <Spinner animation="border" size="sm" /> Sending email...
                 </Alert>
                 )}
-                <div>
+            <div>
             <label>ถึง:</label>
             <input
                 type="email"
@@ -589,6 +602,7 @@ const handleFileChange = (e) => {
             <label>Add message that want to send...</label>
             <div
                 contentEditable
+                suppressContentEditableWarning={true}
                 name="message"
                 onInput={handleInputChange}
                 className="form-control mb-2"
@@ -605,7 +619,6 @@ const handleFileChange = (e) => {
                 }}
                 placeholder="Add message here..."
                 ref={messageRef}
-                dangerouslySetInnerHTML={{ __html: emailData.message || '' }}
             ></div>
             <div className="mb-2">
                 <button
@@ -779,3 +792,4 @@ const handleFileChange = (e) => {
         </>
         );
 }
+
