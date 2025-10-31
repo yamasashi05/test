@@ -372,12 +372,8 @@ export default function Sidebar() {
     window.dispatchEvent(new CustomEvent("language-changed", { detail: newLang }));
   };
 
-  // Try to read basic user info from localStorage. Fallback to placeholders.
-  const user = useMemo(() => {
-    // Preferred sources:
-    // 1) localStorage.username (set by AuthForm on login)
-    // 2) localStorage.email (if set elsewhere)
-    // 3) decode JWT token payload (localStorage.token) and read email/username
+  // Read user info from localStorage and keep it in state so it updates after login without refresh
+  const readUser = useCallback(() => {
     try {
       const lsName = localStorage.getItem("name") || localStorage.getItem("username") || "";
       const lsEmail = localStorage.getItem("email") || "";
@@ -385,7 +381,7 @@ export default function Sidebar() {
 
       const fromToken = (t) => {
         try {
-          const parts = t.split('.');
+          const parts = t.split('.')
           if (parts.length < 2) return {};
           const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
           return payload || {};
@@ -399,12 +395,34 @@ export default function Sidebar() {
       const name = lsName || payload.name || payload.username || payload.preferred_username || "";
       const email = lsEmail || payload.email || "";
       const picture = null; // picture not supplied by current login flow; keep null
-
       return { name, email, picture };
-    } catch (e) {
+    } catch (_) {
       return { name: "", email: "", picture: null };
     }
   }, []);
+
+  const [user, setUser] = useState(readUser);
+
+  // Update user when route changes (e.g., after login navigate('/')) or when a custom auth event fires
+  useEffect(() => {
+    setUser(readUser());
+  }, [location.pathname, readUser]);
+
+  useEffect(() => {
+    const handleAuthChanged = () => setUser(readUser());
+    window.addEventListener("auth-changed", handleAuthChanged);
+    // Storage events don't fire in the same tab for setItem, but keep for cross-tab support
+    const handleStorage = (e) => {
+      if (["token", "username", "name", "email"].includes(e.key)) {
+        setUser(readUser());
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener("auth-changed", handleAuthChanged);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, [readUser]);
 
   // Allow email to be updated after fetching from admin users endpoint
   const [fetchedEmail, setFetchedEmail] = useState("");
@@ -435,7 +453,7 @@ export default function Sidebar() {
     })();
 
     return () => { cancelled = true; };
-  }, [user]);
+  }, [user.name, user.email]);
 
   const { navItems, logoutItem, settingsItem } = useMemo(() => {
     const allItems = lang[language].menuItems || [];
