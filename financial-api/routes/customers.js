@@ -12,6 +12,7 @@ const isThaiTaxId = (s='') => !s || /^\d{13}$/.test(String(s));   // (ยัง�
 const isThaiZip = (s='') => !s || /^\d{5}$/.test(String(s).trim());
 const isDup = (err) => err && err.code === 'ER_DUP_ENTRY';
 const isFK = (err) => err && (err.code === 'ER_ROW_IS_REFERENCED_2' || err.errno === 1451);
+const isMissingFK = (err) => err && (err.code === 'ER_NO_REFERENCED_ROW_2' || err.errno === 1452);
 
 // ดึง customer_id จาก customer_code
 async function getCustomerIdByCode(code) {
@@ -116,6 +117,7 @@ router.post('/', authenticateToken, async (req, res) => {
       customer_group,
       prefix, name, surname, short_name, contact_name,
       address, subdistrict, district, province, country, zipcode,
+      line_user_id, line_group_id,
       emails // [{email, type, is_primary, is_active}]
     } = req.body;
 
@@ -137,8 +139,9 @@ router.post('/', authenticateToken, async (req, res) => {
     const [ins] = await conn.query(
       `INSERT INTO customers
        (customer_code, nationality, tax_id, branch, entity_type, business_type, customer_group,
-        prefix, name, surname, short_name, contact_name, address, subdistrict, district, province, country, zipcode)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        prefix, name, surname, short_name, contact_name, address, subdistrict, district, province, country, zipcode,
+        line_user_id, line_group_id)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         customer_code, nationality || null, tax_id || null, branch || null,
         entity_type || null, business_type || null, customer_group || null,
@@ -146,7 +149,8 @@ router.post('/', authenticateToken, async (req, res) => {
         surname || null, short_name || null,
         contact_name || null, address || null,
         subdistrict || null, district || null, province || null,
-        country || null, zipcode || null
+        country || null, zipcode || null,
+        line_user_id || null, line_group_id || null
       ]
     );
 
@@ -173,6 +177,7 @@ router.post('/', authenticateToken, async (req, res) => {
   } catch (err) {
     await conn.rollback();
     if (isDup(err)) return res.status(409).json({ error: 'Duplicate customer_code or email' });
+    if (isMissingFK(err)) return res.status(400).json({ error: 'Invalid LINE reference (user or group not found)' });
     res.status(500).json({ error: 'Insert error', details: err.message });
   } finally {
     conn.release();
@@ -193,6 +198,7 @@ router.put('/:customer_code', authenticateToken, async (req, res) => {
       'prefix', 'name', 'surname', 'short_name',
       'contact_name', 'address', 'subdistrict', 'district', 'province', 'country', 'zipcode'
     ];
+    allowed.push('line_user_id', 'line_group_id');
 
     // Basic validation
     if (fields.tax_id && !isThaiTaxId(fields.tax_id)) {
@@ -229,7 +235,8 @@ router.put('/:customer_code', authenticateToken, async (req, res) => {
       if (k === 'customer_code') continue;
       if (allowed.includes(k)) {
         setParts.push(`${k} = ?`);
-        values.push(fields[k] ?? null);
+        const v = fields[k] === '' ? null : fields[k] ?? null;
+        values.push(v);
       }
     }
 
@@ -257,6 +264,9 @@ router.put('/:customer_code', authenticateToken, async (req, res) => {
 
     if (err.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ error: 'Duplicate customer_code' });
+    }
+    if (isMissingFK(err)) {
+      return res.status(400).json({ error: 'Invalid LINE reference (user or group not found)' });
     }
 
     res.status(500).json({ error: 'Update error', details: err.message });

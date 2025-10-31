@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Table, Button, Modal, Form, Row, Col, Spinner, InputGroup } from 'react-bootstrap';
+import './CustomerCRUD.css';
 import Swal from 'sweetalert2';
 import axios from 'axios';
 
@@ -34,6 +35,8 @@ const initialForm = {
   province: '',
   country: '',
   zipcode: '',
+  line_user_id: '',
+  line_group_id: '',
 };
 
 const ENTITY_TYPES = ['บุคคลธรรมดา', 'นิติบุคคล', 'นิติบุคคลต่างประเทศ', 'อื่น ๆ'];
@@ -53,6 +56,9 @@ export default function CustomerCRUD() {
   const [isEdit, setIsEdit] = useState(false);
   const [loading, setLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [lineUsers, setLineUsers] = useState([]);
+  const [lineGroups, setLineGroups] = useState([]);
+  const [loadingLineRefs, setLoadingLineRefs] = useState(false);
 
   // สำหรับรองรับ rename customer_code อย่างปลอดภัย
   const [originalCode, setOriginalCode] = useState(null);
@@ -82,6 +88,26 @@ export default function CustomerCRUD() {
 
   useEffect(() => { fetchCustomers(); }, [fetchCustomers]);
 
+  const fetchLineReferences = useCallback(async () => {
+    setLoadingLineRefs(true);
+    try {
+      const [usersRes, groupsRes] = await Promise.all([
+        api.get('/linkuser/line-users'),
+        api.get('/linegroup/destinations'),
+      ]);
+      setLineUsers(Array.isArray(usersRes.data) ? usersRes.data : []);
+      const groupItems = groupsRes.data?.items;
+      setLineGroups(Array.isArray(groupItems) ? groupItems : []);
+    } catch (err) {
+      console.error('Failed to load LINE references', err);
+      Swal.fire('โหลดข้อมูล LINE ไม่สำเร็จ', err.response?.data?.error || err.message, 'warning');
+    } finally {
+      setLoadingLineRefs(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchLineReferences(); }, [fetchLineReferences]);
+
   // -------------------------------
   // Client-side filter (รวม short_name)
   // -------------------------------
@@ -92,7 +118,8 @@ export default function CustomerCRUD() {
       customers.filter((c) =>
         [
           c.customer_code, c.short_name, c.name, c.surname, c.prefix, c.entity_type,
-          c.tax_id, c.country, c.business_type, c.customer_group, c.primary_email
+          c.tax_id, c.country, c.business_type, c.customer_group, c.primary_email,
+          c.line_user_id, c.line_group_id
         ]
           .filter(Boolean)
           .some((v) => String(v).toLowerCase().includes(term))
@@ -324,23 +351,30 @@ export default function CustomerCRUD() {
   // Render
   // -------------------------------
   return (
-    <div>
+    <div className="customerCrud">
 
-      <div className="d-flex justify-content-between align-items-center mb-2">
-        <h5 className="m-0">รายชื่อลูกค้า</h5>
-        <div className="d-flex gap-2">
-          <InputGroup size="sm">
+      <div className="customerCrud-header surface shadow-sm">
+        <div className="title-side">
+          <h4 className="title m-0">รายชื่อลูกค้า</h4>
+          <div className="subtitle text-muted">จัดการลูกค้า ค้นหา แก้ไข และเพิ่มข้อมูลอย่างรวดเร็ว</div>
+        </div>
+        <div className="tools d-flex align-items-center gap-2">
+          <InputGroup className="customerCrud-search">
             <Form.Control
+              className="rounded-pill px-3"
               placeholder="ค้นหา: รหัส/ชื่อย่อ/ชื่อ/ภาษี/ประเทศ/อีเมลหลัก..."
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
           </InputGroup>
-          <Button size="sm" variant="primary" onClick={() => handleShowModal()}>เพิ่มลูกค้า</Button>
+          <Button className="rounded-pill shadow-sm" size="sm" variant="primary" onClick={() => handleShowModal()}>
+            + เพิ่มลูกค้า
+          </Button>
         </div>
       </div>
 
-      <Table striped bordered hover responsive size="sm">
+      <div className="surface shadow-sm p-0">
+      <Table striped hover responsive size="sm" className="mb-0 align-middle">
         <thead>
           <tr>
             <th style={{whiteSpace:'nowrap'}}>รหัสลูกค้า</th>
@@ -402,9 +436,10 @@ export default function CustomerCRUD() {
           )))}
         </tbody>
       </Table>
+      </div>
 
       {/* Modal Customer + Emails */}
-      <Modal show={showModal} onHide={handleCloseModal} size="lg" backdrop="static">
+      <Modal show={showModal} onHide={handleCloseModal} size="lg" backdrop="static" className="customerCrud-modal">
         <Modal.Header closeButton>
           <Modal.Title>{isEdit ? 'แก้ไขลูกค้า' : 'เพิ่มลูกค้า'}</Modal.Title>
         </Modal.Header>
@@ -507,6 +542,54 @@ export default function CustomerCRUD() {
             </Row>
 
             <Row>
+              <Col md={6}>
+                <Form.Group className="mb-2">
+                  <Form.Label>LINE ผู้ติดต่อ</Form.Label>
+                  <Form.Select
+                    name="line_user_id"
+                    value={form.line_user_id || ''}
+                    onChange={handleChange}
+                    disabled={loadingLineRefs && lineUsers.length === 0}
+                  >
+                    <option value="">{loadingLineRefs && lineUsers.length === 0 ? 'กำลังโหลด…' : '— ไม่เชื่อมต่อ —'}</option>
+                    {lineUsers.map((u) => {
+                      const nameParts = [u.display_name, u.company_name].filter(Boolean).join(' • ');
+                      const label = nameParts ? `${nameParts} — ${u.user_id}` : u.user_id;
+                      return (
+                        <option key={u.user_id} value={u.user_id}>
+                          {label}
+                        </option>
+                      );
+                    })}
+                  </Form.Select>
+                  <Form.Text muted>เลือกเพื่อผูกลูกค้ากับบัญชี LINE ส่วนตัว</Form.Text>
+                </Form.Group>
+              </Col>
+              <Col md={6}>
+                <Form.Group className="mb-2">
+                  <Form.Label>LINE กลุ่ม</Form.Label>
+                  <Form.Select
+                    name="line_group_id"
+                    value={form.line_group_id || ''}
+                    onChange={handleChange}
+                    disabled={loadingLineRefs && lineGroups.length === 0}
+                  >
+                    <option value="">{loadingLineRefs && lineGroups.length === 0 ? 'กำลังโหลด…' : '— ไม่กำหนด —'}</option>
+                    {lineGroups.map((g) => {
+                      const label = g.label ? `${g.label} — ${g.id}` : g.id;
+                      return (
+                        <option key={g.id} value={g.id}>
+                          {label}
+                        </option>
+                      );
+                    })}
+                  </Form.Select>
+                  <Form.Text muted>เลือกกลุ่ม LINE สำหรับส่งการแจ้งเตือนสัญญา</Form.Text>
+                </Form.Group>
+              </Col>
+            </Row>
+
+            <Row>
               <Col md={3}>
                 <Form.Group className="mb-2">
                   <Form.Label>ประเภทบุคคล *</Form.Label>
@@ -596,11 +679,12 @@ export default function CustomerCRUD() {
               <h6 className="m-0">อีเมลลูกค้า (หลายรายการ)</h6>
               {isEdit && loadingEmails && <Spinner animation="border" size="sm" />}
               <div className="ms-auto">
-                <Button size="sm" variant="outline-primary" onClick={addEmailRow}>+ เพิ่มอีเมล</Button>
+                <Button size="sm" variant="outline-primary" className="rounded-pill" onClick={addEmailRow}>+ เพิ่มอีเมล</Button>
               </div>
             </div>
 
-            <Table striped bordered responsive size="sm">
+            <div className="surface soft p-0">
+            <Table striped hover responsive size="sm" className="mb-0 align-middle">
               <thead>
                 <tr>
                   <th style={{minWidth: 220}}>อีเมล</th>
@@ -651,13 +735,13 @@ export default function CustomerCRUD() {
                     <td className="text-center">
                       {isEdit ? (
                         <>
-                          <Button size="sm" variant="success" className="me-2" onClick={()=>saveEmailRow(idx)}>บันทึก</Button>
-                          <Button size="sm" variant="outline-danger" onClick={()=>deleteEmailRow(idx)}>ลบ</Button>
+                          <Button size="sm" variant="success" className="me-2 rounded-pill" onClick={()=>saveEmailRow(idx)}>บันทึก</Button>
+                          <Button size="sm" variant="outline-danger" className="rounded-pill" onClick={()=>deleteEmailRow(idx)}>ลบ</Button>
                         </>
                       ) : (
                         <>
-                          <Button size="sm" variant="outline-secondary" className="me-2" onClick={()=>saveEmailRow(idx)}>ตรวจสอบ</Button>
-                          <Button size="sm" variant="outline-danger" onClick={()=>deleteEmailRow(idx)}>ลบ</Button>
+                          <Button size="sm" variant="outline-secondary" className="me-2 rounded-pill" onClick={()=>saveEmailRow(idx)}>ตรวจสอบ</Button>
+                          <Button size="sm" variant="outline-danger" className="rounded-pill" onClick={()=>deleteEmailRow(idx)}>ลบ</Button>
                         </>
                       )}
                     </td>
@@ -665,17 +749,18 @@ export default function CustomerCRUD() {
                 ))}
               </tbody>
             </Table>
+            </div>
             <div className="text-muted" style={{fontSize:12}}>
               * เลือก “หลัก” ได้ครั้งละ 1 รายการ หากมีหลายรายการ ระบบฝั่งฐานข้อมูลจะคงไว้เพียงรายการเดียวเป็นหลัก
             </div>
           </Form>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="success" onClick={handleSave} disabled={isSaving}>
+          <Button className="rounded-pill" variant="success" onClick={handleSave} disabled={isSaving}>
             {isSaving ? <Spinner animation="border" size="sm" className="me-2" /> : null}
             {isEdit ? 'อัปเดต' : 'บันทึก'}
           </Button>
-          <Button variant="secondary" onClick={handleCloseModal} disabled={isSaving}>ยกเลิก</Button>
+          <Button className="rounded-pill" variant="secondary" onClick={handleCloseModal} disabled={isSaving}>ยกเลิก</Button>
         </Modal.Footer>
       </Modal>
     </div>

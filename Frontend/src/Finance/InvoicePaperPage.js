@@ -41,7 +41,10 @@ export default function InvoicePaperPage() {
     const [sendingLine, setSendingLine] = useState(false);
     const [lineDisabledReason, setLineDisabledReason] = useState(null);
     const [lineTargets, setLineTargets] = useState([]);
-    const [lineManualIds, setLineManualIds] = useState('');
+    const [lineUsers, setLineUsers] = useState([]);
+    const [lineGroups, setLineGroups] = useState([]);
+    const [selectedLineUserIds, setSelectedLineUserIds] = useState([]);
+    const [selectedLineGroupIds, setSelectedLineGroupIds] = useState([]);
     const subjectEditedRef = useRef(false);
 
     useEffect(() => {
@@ -220,6 +223,34 @@ export default function InvoicePaperPage() {
         setPreviewLoading(null);
     };
 
+    const fetchLineRecipientOptions = async (headers) => {
+        try {
+            const [userResponse, groupResponse] = await Promise.all([
+                axios.get(`${process.env.REACT_APP_API_URL}/api/linkuser/line-users`, { headers }),
+                axios.get(`${process.env.REACT_APP_API_URL}/api/linegroup/destinations`, { headers }),
+            ]);
+            const users = Array.isArray(userResponse.data) ? userResponse.data : [];
+            setLineUsers(users);
+
+            const rawGroupItems = Array.isArray(groupResponse.data?.items)
+                ? groupResponse.data.items
+                : Array.isArray(groupResponse.data)
+                    ? groupResponse.data
+                    : [];
+            const groups = rawGroupItems.filter(
+                (item) => item && (item.type === 'group' || item.type === 'room')
+            );
+            setLineGroups(groups);
+        } catch (err) {
+            console.error(
+                'Failed to fetch LINE recipients:',
+                err.response?.data || err.message || err
+            );
+            setLineUsers([]);
+            setLineGroups([]);
+        }
+    };
+
     const handleShowLineModal = async () => {
         if (!quotation?.invoice_ref) {
             alert('Please create an invoice before sending via LINE');
@@ -227,15 +258,18 @@ export default function InvoicePaperPage() {
         }
         setPreviewLoading('line');
         try {
+            const headers = { Authorization: `Bearer ${token}` };
             const response = await axios.post(
                 `${process.env.REACT_APP_API_URL}/api/invoices/${id}/line-preview`,
                 {},
-                { headers: { Authorization: `Bearer ${token}` } }
+                { headers }
             );
             setLineDisabledReason(null);
             setLineData({ message: response.data?.message || '' });
             setLineTargets(Array.isArray(response.data?.targets) ? response.data.targets : []);
-            setLineManualIds('');
+            await fetchLineRecipientOptions(headers);
+            setSelectedLineUserIds([]);
+            setSelectedLineGroupIds([]);
             setShowLineModal(true);
         } catch (err) {
             console.error('LINE preview error:', {
@@ -256,12 +290,27 @@ export default function InvoicePaperPage() {
 
     const handleCloseLineModal = () => {
         setShowLineModal(false);
-        setLineManualIds('');
         setLineTargets([]);
+        setSelectedLineUserIds([]);
+        setSelectedLineGroupIds([]);
     };
 
     const handleLineMessageChange = (e) => {
         setLineData({ message: e.target.value });
+    };
+
+    const handleLineUserSelectionChange = (event) => {
+        const values = Array.from(event.target.selectedOptions || [])
+            .map((option) => option.value)
+            .filter(Boolean);
+        setSelectedLineUserIds(values);
+    };
+
+    const handleLineGroupSelectionChange = (event) => {
+        const values = Array.from(event.target.selectedOptions || [])
+            .map((option) => option.value)
+            .filter(Boolean);
+        setSelectedLineGroupIds(values);
     };
 
     const handleSendLine = async () => {
@@ -277,12 +326,9 @@ export default function InvoicePaperPage() {
             const formData = new FormData();
             formData.append('message', message);
             formData.append('invoice_pdf', pdfFile);
-            const manualList = lineManualIds
-              .split(/[\n,]/)
-              .map((s) => s.trim())
-              .filter(Boolean);
+            const manualList = [...selectedLineUserIds, ...selectedLineGroupIds].filter(Boolean);
             if (manualList.length > 0) {
-              formData.append('manual_line_ids', JSON.stringify(manualList));
+              formData.append('manual_line_ids', JSON.stringify([...new Set(manualList)]));
             }
             await axios.post(
                 `${process.env.REACT_APP_API_URL}/api/invoices/${id}/send-line`,
@@ -295,8 +341,9 @@ export default function InvoicePaperPage() {
                 }
             );
             alert('LINE message sent successfully');
-            setLineManualIds('');
             setLineTargets([]);
+            setSelectedLineUserIds([]);
+            setSelectedLineGroupIds([]);
             setShowLineModal(false);
         } catch (err) {
             console.error('LINE send error:', err.response?.data || err.message);
@@ -312,7 +359,7 @@ export default function InvoicePaperPage() {
     };
 
     const handleSendEmail = async () => {
-  const { to, subject, message } = emailData;
+  const { to, subject } = emailData;
 
   if (!to) {
     alert('Please enter recipient email');
@@ -326,7 +373,12 @@ export default function InvoicePaperPage() {
   formData.append('cc', emailData.cc);
   formData.append('bcc', emailData.bcc);
   formData.append('subject', subject);
-  formData.append('body', message); // 👈 send Gemini preview (or edited) body directly
+  // Ensure we send the most up-to-date edited HTML from the editor
+  const latestHtml = (messageRef.current?.innerHTML ?? emailData.message ?? '').replace(
+    /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
+    ''
+  );
+  formData.append('body', latestHtml);
 
   // Generate PDF attachment from invoice
   try {
@@ -374,6 +426,17 @@ export default function InvoicePaperPage() {
 const [showToolbar, setShowToolbar] = useState(false);
 const messageRef = useRef(null);
 
+// Keep editor content in sync without resetting caret
+useEffect(() => {
+  const editor = messageRef.current;
+  if (!editor) return;
+  const stateHtml = emailData.message || '';
+  const isFocused = document.activeElement === editor;
+  if (!isFocused && editor.innerHTML !== stateHtml) {
+    editor.innerHTML = stateHtml;
+  }
+}, [showEmailModal, emailData.message]);
+
 const applyCommand = (command, value = null) => {
     if (!messageRef.current) return;
 
@@ -413,14 +476,11 @@ const applyCommand = (command, value = null) => {
 };
 
 const handleInputChange = (e) => {
-  const { name } = e.target;
-  if (name === 'message') {
-    const value = messageRef.current.innerHTML.replace(
-      /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
-      ''
-    );
-    setEmailData((prev) => ({ ...prev, message: value }));
-  }
+  const html = (e.currentTarget?.innerHTML ?? messageRef.current?.innerHTML ?? '').replace(
+    /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
+    ''
+  );
+  setEmailData((prev) => ({ ...prev, message: html }));
 };
 
 const handleFileChange = (e) => {
@@ -508,7 +568,7 @@ const handleFileChange = (e) => {
                     <Spinner animation="border" size="sm" /> Sending email...
                 </Alert>
                 )}
-                <div>
+            <div>
             <label>ถึง:</label>
             <input
                 type="email"
@@ -589,6 +649,7 @@ const handleFileChange = (e) => {
             <label>Add message that want to send...</label>
             <div
                 contentEditable
+                suppressContentEditableWarning={true}
                 name="message"
                 onInput={handleInputChange}
                 className="form-control mb-2"
@@ -605,7 +666,6 @@ const handleFileChange = (e) => {
                 }}
                 placeholder="Add message here..."
                 ref={messageRef}
-                dangerouslySetInnerHTML={{ __html: emailData.message || '' }}
             ></div>
             <div className="mb-2">
                 <button
@@ -744,16 +804,72 @@ const handleFileChange = (e) => {
                         </div>
                     )}
                     <div className="mb-3">
-                        <label>Additional LINE IDs</label>
-                        <textarea
-                            className="form-control"
-                            rows={3}
-                            value={lineManualIds}
-                            onChange={(e) => setLineManualIds(e.target.value)}
-                            placeholder="Enter LINE user IDs, separated by comma or new line"
-                        />
-                        <small className="text-muted">Manual IDs will be included along with detected recipients.</small>
+                        <label>Additional LINE Users</label>
+                        <select
+                            multiple
+                            className="form-select"
+                            value={selectedLineUserIds}
+                            onChange={handleLineUserSelectionChange}
+                        >
+                            {lineUsers.map((user) => (
+                                <option key={user.user_id} value={user.user_id}>
+                                    {user.display_name || user.user_id}
+                                </option>
+                            ))}
+                        </select>
+                        <small className="text-muted">Hold Ctrl (Cmd on Mac) to select multiple users.</small>
+                        {lineUsers.length === 0 && (
+                            <div className="text-muted small mt-1">No linked LINE users available.</div>
+                        )}
                     </div>
+                    <div className="mb-3">
+                        <label>LINE Groups</label>
+                        <select
+                            multiple
+                            className="form-select"
+                            value={selectedLineGroupIds}
+                            onChange={handleLineGroupSelectionChange}
+                        >
+                            {lineGroups.map((group) => (
+                                <option key={group.id} value={group.id}>
+                                    {group.label || group.id}
+                                </option>
+                            ))}
+                        </select>
+                        <small className="text-muted">Hold Ctrl (Cmd on Mac) to select multiple groups.</small>
+                        {lineGroups.length === 0 && (
+                            <div className="text-muted small mt-1">No LINE groups available.</div>
+                        )}
+                    </div>
+                    {(selectedLineUserIds.length > 0 || selectedLineGroupIds.length > 0) && (
+                        <div className="mb-3">
+                            <label>Additional Recipients</label>
+                            <ul className="list-unstyled small mb-0">
+                                {selectedLineUserIds.map((userId) => {
+                                    const user = lineUsers.find((u) => u.user_id === userId);
+                                    const display = user?.display_name || userId;
+                                    return (
+                                        <li key={`line-user:${userId}`}>
+                                            <span className="fw-semibold">{display}</span>
+                                            {display !== userId && <span className="text-muted"> ({userId})</span>}
+                                            <span className="text-muted"> (user)</span>
+                                        </li>
+                                    );
+                                })}
+                                {selectedLineGroupIds.map((groupId) => {
+                                    const group = lineGroups.find((g) => g.id === groupId);
+                                    const display = group?.label || groupId;
+                                    return (
+                                        <li key={`line-group:${groupId}`}>
+                                            <span className="fw-semibold">{display}</span>
+                                            {display !== groupId && <span className="text-muted"> ({groupId})</span>}
+                                            <span className="text-muted"> (group)</span>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
+                    )}
                     <div className="mb-3">
                         <label>Message</label>
                         <textarea
@@ -779,3 +895,4 @@ const handleFileChange = (e) => {
         </>
         );
 }
+
