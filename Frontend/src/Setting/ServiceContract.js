@@ -85,15 +85,20 @@ const computeInvoiceAndDueDates = (inputDate = new Date()) => {
     reference = new Date();
   }
 
-  const invoice = new Date(reference.getFullYear(), reference.getMonth(), 5);
+  const sendDate = new Date(reference.getFullYear(), reference.getMonth(), 5);
   if (reference.getDate() > 5) {
-    invoice.setMonth(invoice.getMonth() + 1);
+    sendDate.setMonth(sendDate.getMonth() + 1);
   }
-  invoice.setHours(0, 0, 0, 0);
+  sendDate.setHours(0, 0, 0, 0);
 
+  const invoiceSendIso = toIsoDateString(sendDate);
+  const invoiceCreatedIso = toIsoDateString(new Date());
+  const dueIso = addDaysToIso(invoiceSendIso, 7);
   return {
-    invoiceDate: toIsoDateString(invoice),
-    dueDate: addDaysToIso(toIsoDateString(invoice), 7)
+    invoiceCreatedDate: invoiceCreatedIso,
+    invoiceSendDate: invoiceSendIso,
+    invoiceDate: invoiceCreatedIso, // backwards compatibility for existing callers
+    dueDate: dueIso
   };
 };
 
@@ -607,9 +612,9 @@ export default function ServiceContract() {
   const autoScheduleInvoice = useCallback(async ({
     invoiceId,
     invoiceRef,
-    invoiceDate,
+    invoiceCreatedDate,
+    invoiceSendDate,
     dueDate,
-    scheduleDate,
     companyId
   }) => {
     if (!token || (!invoiceId && !invoiceRef)) return null;
@@ -617,8 +622,10 @@ export default function ServiceContract() {
       const payload = {
         invoice_id: invoiceId,
         invoice_ref: invoiceRef,
-        invoice_date: invoiceDate,
-        schedule_date: scheduleDate || invoiceDate,
+        invoice_created_date: invoiceCreatedDate,
+        invoice_send_date: invoiceSendDate || invoiceCreatedDate,
+        invoice_date: invoiceCreatedDate,
+        schedule_date: invoiceSendDate || invoiceCreatedDate,
         due_date: dueDate,
         customer_id: companyId
       };
@@ -753,7 +760,17 @@ export default function ServiceContract() {
       const formatAmount = (value) => Number(value || 0).toLocaleString();
       const year = header.year || period.year;
       const month = header.month || period.month;
-      const { invoiceDate: invoiceDateDefault, dueDate: dueDateDefault } = computeInvoiceAndDueDates();
+      const yearNum = Number(year);
+      const monthNum = Number(month);
+      const referenceDate =
+        Number.isFinite(yearNum) && Number.isFinite(monthNum)
+          ? new Date(yearNum, monthNum - 1, 1)
+          : new Date();
+      const {
+        invoiceCreatedDate: invoiceCreatedDefault,
+        invoiceSendDate: invoiceSendDefault,
+        dueDate: dueDateDefault
+      } = computeInvoiceAndDueDates(referenceDate);
 
       const contractListHtml = payableContracts
         .map(item => `
@@ -775,11 +792,15 @@ export default function ServiceContract() {
           <ul class="mb-3">${contractListHtml}</ul>
           <div class="mb-3"><strong>ยอดรวม:</strong> ${formatAmount(totalAmount)} บาท</div>
           <div class="row g-2">
-            <div class="col-6">
-              <label class="form-label">Invoice Date</label>
-              <input id="contract_iv_date" type="date" class="form-control" value="${invoiceDateDefault}">
+            <div class="col-md-4">
+              <label class="form-label">Invoice Sending Date</label>
+              <input id="contract_iv_send" type="date" class="form-control" value="${invoiceSendDefault}">
             </div>
-            <div class="col-6">
+            <div class="col-md-4">
+              <label class="form-label">Invoice Date (Created)</label>
+              <input id="contract_iv_created" type="date" class="form-control" value="${invoiceCreatedDefault}">
+            </div>
+            <div class="col-md-4">
               <label class="form-label">Due Date</label>
               <input id="contract_iv_due" type="date" class="form-control" value="${dueDateDefault}">
             </div>
@@ -799,36 +820,42 @@ export default function ServiceContract() {
         cancelButtonText: 'ยกเลิก',
         focusConfirm: false,
         didOpen: () => {
-          const invoiceInput = document.getElementById('contract_iv_date');
+          const sendInput = document.getElementById('contract_iv_send');
           const dueInput = document.getElementById('contract_iv_due');
-          if (!invoiceInput || !dueInput) return;
+          if (!sendInput || !dueInput) return;
           const syncDue = () => {
-            const nextDue = addDaysToIso(invoiceInput.value, 7);
+            const nextDue = addDaysToIso(sendInput.value, 7);
             if (nextDue) {
               dueInput.value = nextDue;
             }
           };
-          invoiceInput.addEventListener('change', syncDue);
-          invoiceInput.addEventListener('input', syncDue);
+          sendInput.addEventListener('change', syncDue);
+          sendInput.addEventListener('input', syncDue);
+          syncDue();
         },
         preConfirm: () => {
-          const invoiceDate = document.getElementById('contract_iv_date')?.value;
+          const invoiceSendDate = document.getElementById('contract_iv_send')?.value;
+          const invoiceCreatedDate = document.getElementById('contract_iv_created')?.value;
           const dueDate = document.getElementById('contract_iv_due')?.value;
-          if (!invoiceDate || !dueDate) {
-            MySwal.showValidationMessage('กรุณากรอกวันที่ให้ครบ');
+          if (!invoiceSendDate || !invoiceCreatedDate || !dueDate) {
+            MySwal.showValidationMessage('กรุณากำหนดวันที่ส่ง, วันที่ออกใบแจ้งหนี้ และกำหนดชำระ');
             return false;
           }
-          return { invoice_date: invoiceDate, due_date: dueDate };
+          return {
+            invoice_send_date: invoiceSendDate,
+            invoice_created_date: invoiceCreatedDate,
+            due_date: dueDate
+          };
         }
       });
 
       if (!result.isConfirmed) return;
-      const { invoice_date, due_date } = result.value;
+      const { invoice_send_date, invoice_created_date, due_date } = result.value;
 
       try {
         const payload = {
           header_id: header.header_id,
-          invoice_date,
+          invoice_date: invoice_created_date,
           due_date,
           include_contracts: true,
           contract_codes: payableContracts.map(item => item.product_code)
@@ -852,9 +879,9 @@ export default function ServiceContract() {
         const scheduleResult = await autoScheduleInvoice({
           invoiceId: response?.data?.id,
           invoiceRef: ivRef,
-          invoiceDate: invoice_date,
+          invoiceCreatedDate: invoice_created_date,
+          invoiceSendDate: invoice_send_date,
           dueDate: due_date,
-          scheduleDate: invoice_date,
           companyId
         });
         if (scheduleResult?.ok) {
@@ -892,11 +919,6 @@ export default function ServiceContract() {
     prepareInvoiceData,
     token
   ]);
-
-  const { invoiceDate: defaultInvoiceDate, dueDate: defaultDueDate } = useMemo(
-    () => computeInvoiceAndDueDates(),
-    [period.month, period.year]
-  );
 
   const filteredCompanies = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
@@ -1191,11 +1213,17 @@ export default function ServiceContract() {
             continue;
           }
 
-          const { invoiceDate, dueDate } = computeInvoiceAndDueDates();
+          const bulkYear = Number(header.year || period.year);
+          const bulkMonth = Number(header.month || period.month);
+          const bulkReference =
+            Number.isFinite(bulkYear) && Number.isFinite(bulkMonth)
+              ? new Date(bulkYear, bulkMonth - 1, 1)
+              : new Date();
+          const { invoiceCreatedDate, dueDate } = computeInvoiceAndDueDates(bulkReference);
 
           const payload = {
             header_id: header.header_id,
-            invoice_date: invoiceDate,
+            invoice_date: invoiceCreatedDate,
             due_date: dueDate,
             include_contracts: true,
             contract_codes: payableContracts.map(item => item.product_code)
@@ -2860,3 +2888,5 @@ export default function ServiceContract() {
     </div>
   );
 }
+
+

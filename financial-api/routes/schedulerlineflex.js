@@ -704,6 +704,32 @@ function sanitizeServiceContractParams(rawParams = {}, extras = {}) {
   if (targets.length) base.targets = targets;
   else delete base.targets;
 
+  const invoiceDateCandidate = extras.invoiceDate ?? base.invoiceDate ?? base.invoice_date;
+  const normalizedInvoiceDate = toYMD(invoiceDateCandidate);
+  if (normalizedInvoiceDate) base.invoiceDate = normalizedInvoiceDate;
+  else if (invoiceDateCandidate != null && !normalizedInvoiceDate) delete base.invoiceDate;
+  delete base.invoice_date;
+
+  const scheduleDateCandidate = extras.scheduleDate ?? base.scheduleDate ?? base.schedule_date;
+  if (typeof scheduleDateCandidate === 'string' && scheduleDateCandidate.trim()) {
+    base.scheduleDate = toYMD(scheduleDateCandidate) || scheduleDateCandidate;
+  }
+  delete base.schedule_date;
+
+  const invoiceSendDateCandidate =
+    extras.invoiceSendDate ??
+    base.invoiceSendDate ??
+    base.invoice_send_date ??
+    base.scheduleDate;
+  const normalizedSendDate = toYMD(invoiceSendDateCandidate);
+  if (normalizedSendDate) {
+    base.invoiceSendDate = normalizedSendDate;
+    if (!base.scheduleDate) base.scheduleDate = normalizedSendDate;
+  } else if (invoiceSendDateCandidate != null && !normalizedSendDate) {
+    delete base.invoiceSendDate;
+  }
+  delete base.invoice_send_date;
+
   if (typeof extras.notificationDisabled === 'boolean') {
     base.notificationDisabled = extras.notificationDisabled;
   } else if (typeof base.notification_disabled === 'boolean') {
@@ -970,24 +996,20 @@ router.post('/lineflex-service-contract-invoice/auto', async (req, res) => {
     const desiredTime = '09:00';
     const desiredMonthOffset = 0;
 
-    const invoiceDateBody = toYMD(req.body?.invoiceDate ?? req.body?.invoice_date);
+    const legacyInvoiceDateBody = toYMD(req.body?.invoiceDate ?? req.body?.invoice_date);
+    const invoiceDateBody = toYMD(req.body?.invoiceCreatedDate ?? req.body?.invoice_created_date);
     const dueDateBody = toYMD(req.body?.dueDate ?? req.body?.due_date);
-    const scheduleDateBody = toYMD(
-      req.body?.scheduleDate ??
-      req.body?.schedule_date ??
-      invoiceDateBody ??
-      req.body?.invoiceDate ??
-      req.body?.invoice_date
-    );
+    const scheduleDateBody = toYMD(req.body?.scheduleDate ?? req.body?.schedule_date);
+    const invoiceSendDateBody = toYMD(req.body?.invoiceSendDate ?? req.body?.invoice_send_date) || scheduleDateBody || legacyInvoiceDateBody;
 
-    const invoiceDateYmd = invoiceDateBody || toYMD(invoiceRow.invoice_date);
+    const invoiceDateYmd = invoiceDateBody || legacyInvoiceDateBody || toYMD(invoiceRow.invoice_date);
     const dueDateYmd = dueDateBody || toYMD(invoiceRow.due_date);
 
-    const requestedScheduleDate = scheduleDateBody || invoiceDateYmd;
+    const requestedScheduleDate = invoiceSendDateBody || invoiceDateYmd;
     let scheduleDate = requestedScheduleDate;
     let desiredDay = deriveScheduleDay(requestedScheduleDate, DEFAULT_SCHEDULE_DAY);
     if (!scheduleDate) {
-      scheduleDate = computeScheduleDateNextMonth(invoiceRow.invoice_date, desiredDay);
+      scheduleDate = computeScheduleDateNextMonth(invoiceDateYmd || invoiceRow.invoice_date, desiredDay);
       desiredDay = deriveScheduleDay(scheduleDate, DEFAULT_SCHEDULE_DAY);
     }
 
@@ -1000,7 +1022,9 @@ router.post('/lineflex-service-contract-invoice/auto', async (req, res) => {
       updated: false,
       targets: autoTargets.length,
       scheduleDate,
+      invoiceSendDate: scheduleDate,
       invoiceDate: invoiceDateYmd,
+      invoiceCreatedDate: invoiceDateYmd,
       dueDate: dueDateYmd,
       scheduleDay: desiredDay
     };
@@ -1023,6 +1047,9 @@ router.post('/lineflex-service-contract-invoice/auto', async (req, res) => {
         monthOffset: desiredMonthOffset,
         invoiceStatus: matched.params?.invoiceStatus || matched.params?.invoice_status || invoiceRow.invoice_status || 'issued',
         targets: combinedTargets,
+        scheduleDate,
+        invoiceDate: invoiceDateYmd,
+        invoiceSendDate: scheduleDate,
         notificationDisabled: matched.params?.notificationDisabled === true
       });
       config.dayOfMonth = normalizeDayOfMonth(config.dayOfMonth, desiredDay);
@@ -1034,6 +1061,7 @@ router.post('/lineflex-service-contract-invoice/auto', async (req, res) => {
       config.messageTemplate = config.messageTemplate || DEFAULT_SC_TEMPLATE;
       config.scheduleDate = scheduleDate;
       if (invoiceDateYmd) config.invoiceDate = invoiceDateYmd;
+      if (scheduleDate) config.invoiceSendDate = scheduleDate;
       if (dueDateYmd) config.invoiceDueDate = dueDateYmd;
 
       const peerJson = JSON.stringify(combinedTargets.map(t => t.peerId));
@@ -1068,6 +1096,9 @@ router.post('/lineflex-service-contract-invoice/auto', async (req, res) => {
       monthOffset: desiredMonthOffset,
       invoiceStatus: 'issued',
       targets: autoTargets,
+      scheduleDate,
+      invoiceDate: invoiceDateYmd,
+      invoiceSendDate: scheduleDate,
       notificationDisabled: false
     });
     config.dayOfMonth = normalizeDayOfMonth(config.dayOfMonth, desiredDay);
@@ -1079,6 +1110,7 @@ router.post('/lineflex-service-contract-invoice/auto', async (req, res) => {
     config.messageTemplate = config.messageTemplate || DEFAULT_SC_TEMPLATE;
     config.scheduleDate = scheduleDate;
     if (invoiceDateYmd) config.invoiceDate = invoiceDateYmd;
+    if (scheduleDate) config.invoiceSendDate = scheduleDate;
     if (dueDateYmd) config.invoiceDueDate = dueDateYmd;
 
     const peerJson = JSON.stringify(autoTargets.map(t => t.peerId));
