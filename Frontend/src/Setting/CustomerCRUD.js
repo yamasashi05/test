@@ -34,6 +34,8 @@ const initialForm = {
   province: '',
   country: '',
   zipcode: '',
+  line_user_id: '',
+  line_group_id: '',
 };
 
 const ENTITY_TYPES = ['บุคคลธรรมดา', 'นิติบุคคล', 'นิติบุคคลต่างประเทศ', 'อื่น ๆ'];
@@ -53,6 +55,9 @@ export default function CustomerCRUD() {
   const [isEdit, setIsEdit] = useState(false);
   const [loading, setLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [lineUsers, setLineUsers] = useState([]);
+  const [lineGroups, setLineGroups] = useState([]);
+  const [loadingLineRefs, setLoadingLineRefs] = useState(false);
 
   // สำหรับรองรับ rename customer_code อย่างปลอดภัย
   const [originalCode, setOriginalCode] = useState(null);
@@ -82,6 +87,26 @@ export default function CustomerCRUD() {
 
   useEffect(() => { fetchCustomers(); }, [fetchCustomers]);
 
+  const fetchLineReferences = useCallback(async () => {
+    setLoadingLineRefs(true);
+    try {
+      const [usersRes, groupsRes] = await Promise.all([
+        api.get('/linkuser/line-users'),
+        api.get('/linegroup/destinations'),
+      ]);
+      setLineUsers(Array.isArray(usersRes.data) ? usersRes.data : []);
+      const groupItems = groupsRes.data?.items;
+      setLineGroups(Array.isArray(groupItems) ? groupItems : []);
+    } catch (err) {
+      console.error('Failed to load LINE references', err);
+      Swal.fire('โหลดข้อมูล LINE ไม่สำเร็จ', err.response?.data?.error || err.message, 'warning');
+    } finally {
+      setLoadingLineRefs(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchLineReferences(); }, [fetchLineReferences]);
+
   // -------------------------------
   // Client-side filter (รวม short_name)
   // -------------------------------
@@ -92,7 +117,8 @@ export default function CustomerCRUD() {
       customers.filter((c) =>
         [
           c.customer_code, c.short_name, c.name, c.surname, c.prefix, c.entity_type,
-          c.tax_id, c.country, c.business_type, c.customer_group, c.primary_email
+          c.tax_id, c.country, c.business_type, c.customer_group, c.primary_email,
+          c.line_user_id, c.line_group_id
         ]
           .filter(Boolean)
           .some((v) => String(v).toLowerCase().includes(term))
@@ -502,6 +528,54 @@ export default function CustomerCRUD() {
                 <Form.Group className="mb-2">
                   <Form.Label>สาขา</Form.Label>
                   <Form.Control name="branch" value={form.branch} onChange={handleChange} placeholder="เช่น 00000"/>
+                </Form.Group>
+              </Col>
+            </Row>
+
+            <Row>
+              <Col md={6}>
+                <Form.Group className="mb-2">
+                  <Form.Label>LINE ผู้ติดต่อ</Form.Label>
+                  <Form.Select
+                    name="line_user_id"
+                    value={form.line_user_id || ''}
+                    onChange={handleChange}
+                    disabled={loadingLineRefs && lineUsers.length === 0}
+                  >
+                    <option value="">{loadingLineRefs && lineUsers.length === 0 ? 'กำลังโหลด…' : '— ไม่เชื่อมต่อ —'}</option>
+                    {lineUsers.map((u) => {
+                      const nameParts = [u.display_name, u.company_name].filter(Boolean).join(' • ');
+                      const label = nameParts ? `${nameParts} — ${u.user_id}` : u.user_id;
+                      return (
+                        <option key={u.user_id} value={u.user_id}>
+                          {label}
+                        </option>
+                      );
+                    })}
+                  </Form.Select>
+                  <Form.Text muted>เลือกเพื่อผูกลูกค้ากับบัญชี LINE ส่วนตัว</Form.Text>
+                </Form.Group>
+              </Col>
+              <Col md={6}>
+                <Form.Group className="mb-2">
+                  <Form.Label>LINE กลุ่ม</Form.Label>
+                  <Form.Select
+                    name="line_group_id"
+                    value={form.line_group_id || ''}
+                    onChange={handleChange}
+                    disabled={loadingLineRefs && lineGroups.length === 0}
+                  >
+                    <option value="">{loadingLineRefs && lineGroups.length === 0 ? 'กำลังโหลด…' : '— ไม่กำหนด —'}</option>
+                    {lineGroups.map((g) => {
+                      const label = g.label ? `${g.label} — ${g.id}` : g.id;
+                      return (
+                        <option key={g.id} value={g.id}>
+                          {label}
+                        </option>
+                      );
+                    })}
+                  </Form.Select>
+                  <Form.Text muted>เลือกกลุ่ม LINE สำหรับส่งการแจ้งเตือนสัญญา</Form.Text>
                 </Form.Group>
               </Col>
             </Row>
