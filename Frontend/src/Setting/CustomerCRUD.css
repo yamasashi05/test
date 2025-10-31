@@ -1,0 +1,64 @@
+.customerCrud {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.customerCrud .surface {
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid rgba(0,0,0,0.06);
+}
+
+.customerCrud .surface.soft {
+  border-radius: 10px;
+}
+
+.customerCrud-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfbfb 100%);
+}
+
+.customerCrud-header .title {
+  font-weight: 600;
+}
+
+.customerCrud-header .subtitle {
+  font-size: 12px;
+}
+
+.customerCrud-search .form-control {
+  box-shadow: none !important;
+}
+
+.customerCrud .table thead th {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .02em;
+  color: #6c757d;
+  background-color: #fafafa;
+  border-bottom: 1px solid rgba(0,0,0,0.06);
+}
+
+.customerCrud .table tbody tr:hover {
+  background-color: #fcfcff;
+}
+
+.customerCrud-modal .modal-header {
+  background: #fafafa;
+  border-bottom: 1px solid rgba(0,0,0,0.06);
+}
+
+.customerCrud-modal .modal-footer {
+  background: #fafafa;
+  border-top: 1px solid rgba(0,0,0,0.06);
+}
+
+.customerCrud .btn.rounded-pill {
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
