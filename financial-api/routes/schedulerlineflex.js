@@ -553,6 +553,112 @@ function normalizeTargets(input) {
   }
   return out;
 }
+function normalizeSelectedInvoiceMap(input) {
+  const map = new Map();
+  if (!input) return map;
+
+  function addEntry(customerRef, invoices) {
+    if (customerRef == null || invoices == null) return;
+    const customerId = Number(customerRef);
+    if (!Number.isFinite(customerId) || customerId <= 0) return;
+
+    const stack = Array.isArray(invoices) ? [...invoices] : [invoices];
+    const ids = new Set();
+
+    while (stack.length) {
+      const value = stack.pop();
+      if (value == null) {
+        continue;
+      }
+      if (Array.isArray(value)) {
+        stack.push(...value);
+        continue;
+      }
+      if (typeof value === 'object') {
+        const nestedList =
+          value.invoiceIds ??
+          value.invoice_ids ??
+          value.invoices ??
+          value.values ??
+          value.ids;
+        if (nestedList != null) {
+          stack.push(nestedList);
+        }
+        if (value.invoiceId != null) stack.push(value.invoiceId);
+        if (value.invoice_id != null) stack.push(value.invoice_id);
+        if (value.id != null) stack.push(value.id);
+        continue;
+      }
+      const num = Number(value);
+      if (Number.isFinite(num) && num > 0) {
+        ids.add(num);
+      }
+    }
+
+    if (ids.size) {
+      map.set(customerId, ids);
+    }
+  }
+
+  if (input instanceof Map) {
+    for (const [customerRef, invoices] of input.entries()) {
+      addEntry(customerRef, invoices);
+    }
+    return map;
+  }
+
+  if (Array.isArray(input)) {
+    for (const entry of input) {
+      if (!entry) continue;
+      if (Array.isArray(entry) && entry.length >= 2) {
+        addEntry(entry[0], entry[1]);
+        continue;
+      }
+      if (typeof entry === 'object') {
+        const customerRef =
+          entry.customerId ??
+          entry.customer_id ??
+          entry.companyId ??
+          entry.company_id ??
+          entry.id ??
+          entry.key;
+        const invoices =
+          entry.invoiceIds ??
+          entry.invoice_ids ??
+          entry.invoices ??
+          entry.values ??
+          entry.ids;
+        addEntry(customerRef, invoices);
+      }
+    }
+    return map;
+  }
+
+  if (typeof input === 'object') {
+    for (const [customerRef, invoices] of Object.entries(input)) {
+      addEntry(customerRef, invoices);
+    }
+  }
+
+  return map;
+}
+function selectedInvoiceMapToObject(map) {
+  if (!(map instanceof Map) || map.size === 0) {
+    return undefined;
+  }
+  const obj = {};
+  for (const [customerId, set] of map.entries()) {
+    if (!Number.isFinite(customerId) || !set || typeof set !== 'object') continue;
+    const values = Array.from(set)
+      .map((n) => Number(n))
+      .filter((n) => Number.isFinite(n) && n > 0)
+      .sort((a, b) => a - b);
+    if (values.length) {
+      obj[String(customerId)] = values;
+    }
+  }
+  return Object.keys(obj).length ? obj : undefined;
+}
 function dedupeTargets(targets = []) {
   const seen = new Set();
   const out = [];
@@ -737,6 +843,21 @@ function sanitizeServiceContractParams(rawParams = {}, extras = {}) {
   }
   delete base.notification_disabled;
 
+  const selectionSource =
+    extras.selectedInvoices ??
+    extras.selectedInvoiceIds ??
+    extras.selected_invoice_ids ??
+    base.selectedInvoices ??
+    base.selected_invoice_ids;
+  const selectionMap = normalizeSelectedInvoiceMap(selectionSource);
+  const selectionObject = selectedInvoiceMapToObject(selectionMap);
+  if (selectionObject) {
+    base.selectedInvoices = selectionObject;
+  } else {
+    delete base.selectedInvoices;
+  }
+  delete base.selected_invoice_ids;
+
   return base;
 }
 
@@ -883,12 +1004,21 @@ router.post('/lineflex-service-contract-invoice', async (req, res) => {
 
     const monthOffsetRaw = monthOffset ?? req.body?.month_offset ?? params?.monthOffset ?? params?.month_offset ?? 0;
     const invoiceStatusRaw = invoiceStatus ?? params?.invoiceStatus ?? params?.invoice_status ?? 'issued';
+    const selectedInvoicesPayload =
+      req.body?.selectedInvoices ??
+      req.body?.selectedInvoiceIds ??
+      req.body?.selected_invoice_ids ??
+      params?.selectedInvoices ??
+      params?.selectedInvoiceIds ??
+      params?.selected_invoice_ids;
+
     const config = sanitizeServiceContractParams(params, {
       dayOfMonth,
       monthOffset: Number.isFinite(Number(monthOffsetRaw)) ? Number(monthOffsetRaw) : 0,
       invoiceStatus: invoiceStatusRaw,
       targets: normalizedTargets,
       notificationDisabled: typeof notificationDisabled === 'boolean' ? notificationDisabled : undefined,
+      selectedInvoices: selectedInvoicesPayload,
     });
     if (!config.targets || !config.targets.length) config.targets = normalizedTargets;
     if (!config.invoiceStatus) config.invoiceStatus = 'issued';
@@ -1151,12 +1281,21 @@ router.put('/lineflex-service-contract-invoice/:id', async (req, res) => {
 
     const monthOffsetRaw = monthOffset ?? baseParams.monthOffset ?? baseParams.month_offset ?? 0;
     const invoiceStatusRaw = invoiceStatus ?? baseParams.invoiceStatus ?? baseParams.invoice_status ?? 'issued';
+    const selectedInvoicesPayload =
+      req.body?.selectedInvoices ??
+      req.body?.selectedInvoiceIds ??
+      req.body?.selected_invoice_ids ??
+      params?.selectedInvoices ??
+      params?.selectedInvoiceIds ??
+      params?.selected_invoice_ids;
+
     const config = sanitizeServiceContractParams(baseParams, {
       dayOfMonth,
       monthOffset: Number.isFinite(Number(monthOffsetRaw)) ? Number(monthOffsetRaw) : 0,
       invoiceStatus: invoiceStatusRaw,
       targets: normalizedTargets,
       notificationDisabled: typeof notificationDisabled === 'boolean' ? notificationDisabled : baseParams.notificationDisabled,
+      selectedInvoices: selectedInvoicesPayload,
     });
     if (!config.targets || !config.targets.length) config.targets = normalizedTargets;
     if (!config.invoiceStatus) config.invoiceStatus = 'issued';
@@ -1238,6 +1377,45 @@ router.post('/lineflex-service-contract-invoice/run-once', async (req, res) => {
       return res.status(400).json({ ok: false, error: `no invoices for ${batch.targetYearMonth}` });
     }
 
+    const selectionSource =
+      req.body?.selectedInvoices ??
+      req.body?.selectedInvoiceIds ??
+      req.body?.selected_invoice_ids ??
+      req.body?.params?.selectedInvoices ??
+      req.body?.params?.selectedInvoiceIds ??
+      req.body?.params?.selected_invoice_ids;
+    const selectedInvoiceMap = normalizeSelectedInvoiceMap(selectionSource);
+
+    const allTargets = Array.isArray(batch.targets) ? batch.targets : [];
+    if (!allTargets.length) {
+      return res.status(400).json({ ok: false, error: 'no targets to deliver invoices' });
+    }
+
+    const {
+      targets: targetsToSend,
+      invoiceMap: invoicesByCustomer,
+      invoices: invoicesToSend,
+      missingSelections,
+    } = filterInvoicesBySelection(
+      { targets: allTargets, invoiceMap: batch.map, invoices: batch.invoices },
+      selectedInvoiceMap
+    );
+
+    if (selectedInvoiceMap.size && !targetsToSend.length) {
+      return res.status(400).json({ ok: false, error: 'ไม่พบลูกค้าที่มีใบแจ้งหนี้ตามที่เลือก' });
+    }
+
+    if (selectedInvoiceMap.size && !invoicesToSend.length) {
+      return res.status(400).json({ ok: false, error: 'ไม่พบใบแจ้งหนี้ที่เลือกสำหรับการส่ง' });
+    }
+
+    if (missingSelections && missingSelections.size) {
+      console.warn(
+        '[Scheduler] Some selected invoice IDs were not found for customers:',
+        Array.from(missingSelections).join(', ')
+      );
+    }
+
     const template = req.body?.messageTemplate ?? req.body?.message_template;
     const periodLabel = req.body?.periodLabel ?? req.body?.period_label ?? batch.targetYearMonth;
     const notificationDisabled = req.body?.notificationDisabled === true;
@@ -1246,7 +1424,7 @@ router.post('/lineflex-service-contract-invoice/run-once', async (req, res) => {
     let deliverySummary = null;
 
     if (lineEnabled) {
-      deliverySummary = await sendInvoicesToTargetsWithAttachments(batch.targets, batch.map, {
+      deliverySummary = await sendInvoicesToTargetsWithAttachments(targetsToSend, invoicesByCustomer, {
         template,
         periodLabel,
         notificationDisabled,
@@ -1255,7 +1433,7 @@ router.post('/lineflex-service-contract-invoice/run-once', async (req, res) => {
       });
     } else {
       console.warn('[Scheduler] LINE notifier disabled; falling back to legacy push without attachments.');
-      await pushInvoicesToTargets(batch.targets, batch.map, {
+      await pushInvoicesToTargets(targetsToSend, invoicesByCustomer, {
         template,
         periodLabel,
         notificationDisabled,
@@ -1264,12 +1442,18 @@ router.post('/lineflex-service-contract-invoice/run-once', async (req, res) => {
       });
     }
 
+    const uniqueCustomers = new Set(
+      targetsToSend
+        .map((t) => Number(t.customerId))
+        .filter((id) => Number.isFinite(id) && id > 0)
+    );
+
     res.json({
       ok: true,
       month: batch.targetYearMonth,
-      customers: batch.customerIds.length,
-      companies: batch.customerIds.length,
-      invoices: batch.invoices.length,
+      customers: uniqueCustomers.size,
+      companies: uniqueCustomers.size,
+      invoices: invoicesToSend.length,
       ...(deliverySummary ? { line: deliverySummary } : {}),
     });
   } catch (e) {
@@ -1504,6 +1688,51 @@ function groupInvoicesByCustomer(invoices = []) {
     map.get(customerId).push(inv);
   }
   return map;
+}
+function filterInvoicesBySelection({ targets, invoiceMap, invoices }, selectedInvoiceMap) {
+  const baseTargets = Array.isArray(targets) ? targets : [];
+  const baseInvoices = Array.isArray(invoices) ? invoices : [];
+  const baseMap = invoiceMap instanceof Map ? invoiceMap : new Map();
+  const selection = selectedInvoiceMap instanceof Map ? selectedInvoiceMap : new Map();
+
+  if (!selection.size) {
+    return {
+      targets: baseTargets,
+      invoiceMap: baseMap,
+      invoices: baseInvoices,
+      missingSelections: new Set(),
+    };
+  }
+
+  const filteredTargets = [];
+  const filteredMap = new Map();
+  const filteredInvoices = [];
+  const missingSelections = new Set();
+
+  for (const target of baseTargets) {
+    const customerId = Number(target?.customerId);
+    if (!Number.isFinite(customerId) || customerId <= 0) continue;
+    const selectedIds = selection.get(customerId);
+    if (!selectedIds || !selectedIds.size) continue;
+
+    const available = baseMap.get(customerId) || [];
+    const matched = available.filter((inv) => selectedIds.has(Number(inv.id)));
+    if (!matched.length) {
+      missingSelections.add(customerId);
+      continue;
+    }
+
+    filteredTargets.push(target);
+    filteredMap.set(customerId, matched);
+    matched.forEach((inv) => filteredInvoices.push(inv));
+  }
+
+  return {
+    targets: filteredTargets,
+    invoiceMap: filteredMap,
+    invoices: filteredInvoices,
+    missingSelections,
+  };
 }
 
 async function prepareServiceContractInvoiceBatch({
@@ -1913,6 +2142,41 @@ async function runServiceContractInvoiceSchedules({ hhmm, date, day }) {
         continue;
       }
 
+      const selectedInvoiceMap = normalizeSelectedInvoiceMap(
+        params.selectedInvoices ??
+          params.selectedInvoiceIds ??
+          params.selected_invoice_ids
+      );
+      const {
+        targets: targetsToSend,
+        invoiceMap: invoicesByCustomer,
+        invoices: invoicesToSend,
+        missingSelections,
+      } = filterInvoicesBySelection(
+        { targets: batch.targets, invoiceMap: batch.map, invoices: batch.invoices },
+        selectedInvoiceMap
+      );
+
+      if (selectedInvoiceMap.size && !targetsToSend.length) {
+        console.warn(
+          `[Scheduler] job ${sch.id} selection skipped — no customers matched selected invoices`
+        );
+        continue;
+      }
+
+      if (selectedInvoiceMap.size && !invoicesToSend.length) {
+        console.warn(
+          `[Scheduler] ${batch.targetYearMonth} no invoices matched selected IDs for job ${sch.id}`
+        );
+        continue;
+      }
+
+      if (missingSelections && missingSelections.size) {
+        console.warn(
+          `[Scheduler] job ${sch.id} missing invoices for selections: ${Array.from(missingSelections).join(', ')}`
+        );
+      }
+
       const options = {
         template: params.messageTemplate || params.message_template,
         periodLabel: params.periodLabel || params.period_label || batch.targetYearMonth,
@@ -1921,12 +2185,12 @@ async function runServiceContractInvoiceSchedules({ hhmm, date, day }) {
       };
 
       if (lineEnabled) {
-        await sendInvoicesToTargetsWithAttachments(batch.targets, batch.map, {
+        await sendInvoicesToTargetsWithAttachments(targetsToSend, invoicesByCustomer, {
           ...options,
           customerLineTargets: batch.customerLineTargets,
         });
       } else {
-        await pushInvoicesToTargets(batch.targets, batch.map, {
+        await pushInvoicesToTargets(targetsToSend, invoicesByCustomer, {
           ...options,
           customerLineTargets: batch.customerLineTargets,
         });

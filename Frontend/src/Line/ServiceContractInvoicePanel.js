@@ -129,6 +129,48 @@ export default function ServiceContractInvoicePanel() {
   const [scheduleLoading, setScheduleLoading] = useState(false);
   const [scheduleSaving, setScheduleSaving] = useState(false);
 
+  const normalizeSelectionObject = useCallback((input) => {
+    if (!input || typeof input !== "object") return {};
+    const result = {};
+    Object.entries(input).forEach(([cid, list]) => {
+      const arr = Array.isArray(list) ? list : [list];
+      const normalized = Array.from(
+        new Set(
+          arr
+            .map((n) => Number(n))
+            .filter((n) => Number.isFinite(n) && n > 0)
+        )
+      ).sort((a, b) => a - b);
+      if (normalized.length) {
+        result[cid] = normalized;
+      }
+    });
+    return result;
+  }, []);
+
+  const buildSelectedInvoicesPayload = useCallback(() => {
+    const payload = {};
+    let total = 0;
+    Object.entries(selectedInvoiceIdsByCustomer || {}).forEach(([cid, ids]) => {
+      const arr = Array.isArray(ids) ? ids : [];
+      const normalized = Array.from(
+        new Set(
+          arr
+            .map((n) => Number(n))
+            .filter((n) => Number.isFinite(n) && n > 0)
+        )
+      ).sort((a, b) => a - b);
+      if (normalized.length) {
+        payload[cid] = normalized;
+        total += normalized.length;
+      }
+    });
+    return {
+      payload: Object.keys(payload).length ? payload : null,
+      total,
+    };
+  }, [selectedInvoiceIdsByCustomer]);
+
   const loadDestinations = useCallback(async () => {
     setDestLoading(true);
     try {
@@ -253,6 +295,7 @@ export default function ServiceContractInvoicePanel() {
     setIsActive(true);
     setEditingId(null);
     setManualDate(defaultMonthBase());
+    setSelectedInvoiceIdsByCustomer({});
   };
 
   const loadScheduleToForm = (schedule) => {
@@ -280,6 +323,12 @@ export default function ServiceContractInvoicePanel() {
         };
       })
     );
+    const storedSelection =
+      schedule.params?.selectedInvoices ||
+      schedule.params?.selectedInvoiceIds ||
+      schedule.params?.selected_invoice_ids ||
+      {};
+    setSelectedInvoiceIdsByCustomer(normalizeSelectionObject(storedSelection));
     setEditingId(schedule.id);
   };
 
@@ -323,6 +372,15 @@ export default function ServiceContractInvoicePanel() {
   const handleSaveSchedule = async () => {
     const payload = buildSchedulePayload();
     if (!payload) return;
+    const { payload: selectedPayload } = buildSelectedInvoicesPayload();
+    if (selectedPayload) {
+      payload.selectedInvoices = selectedPayload;
+      payload.params = payload.params || {};
+      payload.params.selectedInvoices = selectedPayload;
+    } else if (payload?.params) {
+      delete payload.params.selectedInvoices;
+      delete payload.selectedInvoices;
+    }
     setScheduleSaving(true);
     try {
       if (editingId) {
@@ -369,10 +427,18 @@ export default function ServiceContractInvoicePanel() {
         invoiceStatus: schedule.params?.invoiceStatus || "issued",
         notificationDisabled: schedule.params?.notificationDisabled === true,
         targets: normalizeTargetsForPayload(schedule.targets || schedule.params?.targets || []),
+        selectedInvoices:
+          schedule.params?.selectedInvoices ||
+          schedule.params?.selectedInvoiceIds ||
+          schedule.params?.selected_invoice_ids,
         params: {
           messageTemplate: schedule.params?.messageTemplate,
           periodLabel: schedule.params?.periodLabel,
           scheduleDate: schedule.params?.scheduleDate,
+          selectedInvoices:
+            schedule.params?.selectedInvoices ||
+            schedule.params?.selectedInvoiceIds ||
+            schedule.params?.selected_invoice_ids,
         },
         active: !schedule.active,
       });
@@ -415,19 +481,11 @@ export default function ServiceContractInvoicePanel() {
     const payload = buildManualPayload();
     if (!payload) return;
     // Attach selected invoice IDs mapping (only customers with selections)
-    const selectedPayload = {};
-    let selectedCount = 0;
-    Object.entries(selectedInvoiceIdsByCustomer || {}).forEach(([cid, ids]) => {
-      const clean = (Array.isArray(ids) ? ids : [])
-        .map((n) => Number(n))
-        .filter((n) => Number.isFinite(n));
-      if (clean.length) {
-        selectedPayload[cid] = clean;
-        selectedCount += clean.length;
-      }
-    });
-    if (Object.keys(selectedPayload).length) {
+    const { payload: selectedPayload, total: selectedCount } = buildSelectedInvoicesPayload();
+    if (selectedPayload) {
       payload.selectedInvoices = selectedPayload;
+      payload.params = payload.params || {};
+      payload.params.selectedInvoices = selectedPayload;
     }
     if (selectedCount === 0) {
       await MySwal.fire("ยังไม่ได้เลือกใบแจ้งหนี้", "กรุณาติ๊กเลือกอย่างน้อย 1 รายการก่อนส่ง", "warning");
