@@ -206,11 +206,14 @@
 .menu-popup{
   position:absolute;right:0;top:32px;background:var(--ts-menu-bg);
   border:1px solid var(--ts-menu-border);box-shadow:var(--ts-menu-shadow);
-  border-radius:12px;min-width:220px;z-index:5;overflow:hidden
+  border-radius:10px;min-width:180px;max-width:220px;z-index:5;overflow:hidden;
+  padding:4px;
 }
-.menu-item{display:flex;gap:10px;align-items:center;padding:10px 12px;cursor:pointer}
+.menu-item{display:flex;gap:10px;align-items:center;padding:6px 10px;cursor:pointer;font-size:.9rem;line-height:1.25;border-radius:8px}
 .menu-item:hover{background:var(--ts-menu-hover-bg)}
 .menu-item .hint{margin-left:auto;color:#6c757d;font-size:.75rem}
+
+.menu-sep{height:1px;background:var(--ts-menu-border);margin:4px 6px}
 
 .badge-chip{border-radius:999px;padding:.35rem .6rem;font-weight:600}
 

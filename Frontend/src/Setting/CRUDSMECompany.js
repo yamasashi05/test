@@ -136,7 +136,7 @@ function CRUDSMECompany() {
                 <th>Email</th>
                 <th>เว็บไซต์</th>
                 <th>คำนำหน้า</th>
-                <th>จัดการ</th>{/* ⬅️ เพิ่มหัวคอลัมน์ให้ตรงกับปุ่ม */}
+                
               </tr>
             </thead>
             <tbody>
@@ -153,7 +153,7 @@ function CRUDSMECompany() {
                     <td>{c.tel}</td>
                     <td>{c.email}</td>
                     <td>{c.website}</td>
-                    <td>{c.prefix}</td>
+                    
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <Button
                         variant="outline-primary" size="sm"
@@ -162,7 +162,7 @@ function CRUDSMECompany() {
                           setFormData({
                             prefix: c.prefix || '',
                             company_name: c.company_name || '',
-                            prefix: c.prefix || '',             // ✅ ensure bind
+                            
                             tax_id: c.tax_id || '',
                             name_en: c.name_en || '',
                             address: c.address || '',
@@ -198,7 +198,6 @@ function CRUDSMECompany() {
         <Modal.Body>
           {renderInput('คำนำหน้า', 'prefix')}
           {renderInput('ชื่อบริษัท', 'company_name', 'text', true)}
-          {renderInput('คำนำหน้า', 'prefix')} {/* ⬅️ ย้ายขึ้นมาใกล้ชื่อบริษัทก็ได้ */}
           {renderInput('ชื่ออังกฤษ', 'name_en')}
           {renderInput('เลขผู้เสียภาษี', 'tax_id')}
           {renderInput('ที่อยู่', 'address')}
