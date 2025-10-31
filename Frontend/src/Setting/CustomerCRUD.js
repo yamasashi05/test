@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Table, Button, Modal, Form, Row, Col, Spinner, InputGroup } from 'react-bootstrap';
+import './CustomerCRUD.css';
 import Swal from 'sweetalert2';
 import axios from 'axios';
 
@@ -350,23 +351,30 @@ export default function CustomerCRUD() {
   // Render
   // -------------------------------
   return (
-    <div>
+    <div className="customerCrud">
 
-      <div className="d-flex justify-content-between align-items-center mb-2">
-        <h5 className="m-0">รายชื่อลูกค้า</h5>
-        <div className="d-flex gap-2">
-          <InputGroup size="sm">
+      <div className="customerCrud-header surface shadow-sm">
+        <div className="title-side">
+          <h4 className="title m-0">รายชื่อลูกค้า</h4>
+          <div className="subtitle text-muted">จัดการลูกค้า ค้นหา แก้ไข และเพิ่มข้อมูลอย่างรวดเร็ว</div>
+        </div>
+        <div className="tools d-flex align-items-center gap-2">
+          <InputGroup className="customerCrud-search">
             <Form.Control
+              className="rounded-pill px-3"
               placeholder="ค้นหา: รหัส/ชื่อย่อ/ชื่อ/ภาษี/ประเทศ/อีเมลหลัก..."
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
           </InputGroup>
-          <Button size="sm" variant="primary" onClick={() => handleShowModal()}>เพิ่มลูกค้า</Button>
+          <Button className="rounded-pill shadow-sm" size="sm" variant="primary" onClick={() => handleShowModal()}>
+            + เพิ่มลูกค้า
+          </Button>
         </div>
       </div>
 
-      <Table striped bordered hover responsive size="sm">
+      <div className="surface shadow-sm p-0">
+      <Table striped hover responsive size="sm" className="mb-0 align-middle">
         <thead>
           <tr>
             <th style={{whiteSpace:'nowrap'}}>รหัสลูกค้า</th>
@@ -428,9 +436,10 @@ export default function CustomerCRUD() {
           )))}
         </tbody>
       </Table>
+      </div>
 
       {/* Modal Customer + Emails */}
-      <Modal show={showModal} onHide={handleCloseModal} size="lg" backdrop="static">
+      <Modal show={showModal} onHide={handleCloseModal} size="lg" backdrop="static" className="customerCrud-modal">
         <Modal.Header closeButton>
           <Modal.Title>{isEdit ? 'แก้ไขลูกค้า' : 'เพิ่มลูกค้า'}</Modal.Title>
         </Modal.Header>
@@ -670,11 +679,12 @@ export default function CustomerCRUD() {
               <h6 className="m-0">อีเมลลูกค้า (หลายรายการ)</h6>
               {isEdit && loadingEmails && <Spinner animation="border" size="sm" />}
               <div className="ms-auto">
-                <Button size="sm" variant="outline-primary" onClick={addEmailRow}>+ เพิ่มอีเมล</Button>
+                <Button size="sm" variant="outline-primary" className="rounded-pill" onClick={addEmailRow}>+ เพิ่มอีเมล</Button>
               </div>
             </div>
 
-            <Table striped bordered responsive size="sm">
+            <div className="surface soft p-0">
+            <Table striped hover responsive size="sm" className="mb-0 align-middle">
               <thead>
                 <tr>
                   <th style={{minWidth: 220}}>อีเมล</th>
@@ -725,13 +735,13 @@ export default function CustomerCRUD() {
                     <td className="text-center">
                       {isEdit ? (
                         <>
-                          <Button size="sm" variant="success" className="me-2" onClick={()=>saveEmailRow(idx)}>บันทึก</Button>
-                          <Button size="sm" variant="outline-danger" onClick={()=>deleteEmailRow(idx)}>ลบ</Button>
+                          <Button size="sm" variant="success" className="me-2 rounded-pill" onClick={()=>saveEmailRow(idx)}>บันทึก</Button>
+                          <Button size="sm" variant="outline-danger" className="rounded-pill" onClick={()=>deleteEmailRow(idx)}>ลบ</Button>
                         </>
                       ) : (
                         <>
-                          <Button size="sm" variant="outline-secondary" className="me-2" onClick={()=>saveEmailRow(idx)}>ตรวจสอบ</Button>
-                          <Button size="sm" variant="outline-danger" onClick={()=>deleteEmailRow(idx)}>ลบ</Button>
+                          <Button size="sm" variant="outline-secondary" className="me-2 rounded-pill" onClick={()=>saveEmailRow(idx)}>ตรวจสอบ</Button>
+                          <Button size="sm" variant="outline-danger" className="rounded-pill" onClick={()=>deleteEmailRow(idx)}>ลบ</Button>
                         </>
                       )}
                     </td>
@@ -739,17 +749,18 @@ export default function CustomerCRUD() {
                 ))}
               </tbody>
             </Table>
+            </div>
             <div className="text-muted" style={{fontSize:12}}>
               * เลือก “หลัก” ได้ครั้งละ 1 รายการ หากมีหลายรายการ ระบบฝั่งฐานข้อมูลจะคงไว้เพียงรายการเดียวเป็นหลัก
             </div>
           </Form>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="success" onClick={handleSave} disabled={isSaving}>
+          <Button className="rounded-pill" variant="success" onClick={handleSave} disabled={isSaving}>
             {isSaving ? <Spinner animation="border" size="sm" className="me-2" /> : null}
             {isEdit ? 'อัปเดต' : 'บันทึก'}
           </Button>
-          <Button variant="secondary" onClick={handleCloseModal} disabled={isSaving}>ยกเลิก</Button>
+          <Button className="rounded-pill" variant="secondary" onClick={handleCloseModal} disabled={isSaving}>ยกเลิก</Button>
         </Modal.Footer>
       </Modal>
     </div>

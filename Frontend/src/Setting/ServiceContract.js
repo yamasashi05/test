@@ -110,7 +110,6 @@ const companyTaxId = (company) =>
   String(company?.tax_id ?? company?.taxid ?? company?.taxId ?? '');
 
 const LOCAL_STORAGE_KEY = 'serviceContractSelectedProducts';
-const AUTOMATION_MODE_KEY = 'serviceContractAutomationMode';
 const EXPORT_FIELDS_STORAGE_KEY = 'serviceContractExportFields';
 
 const EXPORT_FIELD_DEFINITIONS = [
@@ -249,39 +248,9 @@ export default function ServiceContract() {
   const [smeBusy, setSmeBusy] = useState(false);
   const [smeSaving, setSmeSaving] = useState(false);
 
-  const [automationMode, setAutomationMode] = useState(() => {
-    try {
-      const saved = localStorage.getItem(AUTOMATION_MODE_KEY);
-      return saved === 'ai' ? 'ai' : 'manual';
-    } catch {
-      return 'manual';
-    }
-  });
-  const [aiBusy, setAiBusy] = useState(false);
-  const [aiActionPlan, setAiActionPlan] = useState([]);
-  const [aiWorkflow, setAiWorkflow] = useState({ preparation: [], printing: [] });
-  const [aiAutopilotQueue, setAiAutopilotQueue] = useState([]);
-  const [aiExecuting, setAiExecuting] = useState(false);
-  const [aiCurrentTask, setAiCurrentTask] = useState(null);
-  const [aiLog, setAiLog] = useState([]);
-  const [aiPendingCount, setAiPendingCount] = useState(0);
+  // Removed AI automation mode and related state
   const isCreateMode = contractModalMode === 'create';
-
-  const appendAiLog = useCallback((message, level = "info") => {
-    setAiLog(prev => {
-      const entry = {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        level,
-        message,
-        timestamp: new Date().toISOString()
-      };
-      const next = [...prev, entry];
-      if (next.length > 12) {
-        next.shift();
-      }
-      return next;
-    });
-  }, []);
+  // Removed AI log helper
 
   const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [receiptCompany, setReceiptCompany] = useState(null);
@@ -297,10 +266,6 @@ export default function ServiceContract() {
   const navigate = useNavigate();
   const location = useLocation();
   const autoOpenRef = useRef(null);
-  const automationInitialRenderRef = useRef(true);
-  const aiBusyRef = useRef(false);
-  const lastAutomationSignatureRef = useRef('');
-  const aiAutopilotTimerRef = useRef(null);
   const smeLinkSyncRef = useRef(null);
   const receiptsLoadedRef = useRef(new Set());
   const skipAutoDueDateRef = useRef(false);
@@ -318,12 +283,7 @@ export default function ServiceContract() {
     setBatchDueDate(dueDate.toISOString().split('T')[0]);
   }, [batchInvoiceDate]);
 
-  useEffect(() => () => {
-    if (aiAutopilotTimerRef.current) {
-      clearTimeout(aiAutopilotTimerRef.current);
-      aiAutopilotTimerRef.current = null;
-    }
-  }, []);
+  // Removed AI autopilot timer cleanup
 
   const monthValue = useMemo(
     () => `${period.year}-${String(period.month).padStart(2, '0')}`,
@@ -590,7 +550,6 @@ export default function ServiceContract() {
       setContractDetails(sanitizedDetails);
     } catch (error) {
       console.error('contract summary error:', error);
-      cancelAiAutopilot();
       if (companyList?.length) {
         try {
           const detailMap = await fetchContractDetailsForCompanies(
@@ -1207,19 +1166,19 @@ export default function ServiceContract() {
 
           if (!header?.header_id) {
             summary.skipped.push({ company, reason: 'ยังไม่มีหัวข้อสำหรับเดือนนี้' });
-            appendAiLog(`Skipped auto invoice for ${label}: header not ready.`, 'info');
+            console.log(`Skipped auto invoice for ${label}: header not ready.`);
             continue;
           }
 
           if (!header?.sme_company_id) {
             summary.skipped.push({ company, reason: 'ยังไม่ได้เชื่อมบริษัท SME ผู้ออกบิล' });
-            appendAiLog(`Skipped auto invoice for ${label}: SME billing company missing.`, 'info');
+            console.log(`Skipped auto invoice for ${label}: SME billing company missing.`);
             continue;
           }
 
           if (header?.invoice_ref) {
             summary.skipped.push({ company, reason: `มีใบแจ้งหนี้แล้ว (${header.invoice_ref})` });
-            appendAiLog(`Skipped auto invoice for ${label}: already created (${header.invoice_ref}).`, 'info');
+            console.log(`Skipped auto invoice for ${label}: already created (${header.invoice_ref}).`);
             continue;
           }
 
@@ -1228,7 +1187,7 @@ export default function ServiceContract() {
           const payableContracts = items.filter(item => Number(item.amount || 0) > 0);
           if (!payableContracts.length) {
             summary.skipped.push({ company, reason: 'ไม่มีรายการสัญญาที่เป็นจำนวนเงิน' });
-            appendAiLog(`Skipped auto invoice for ${label}: no payable contracts.`, 'info');
+            console.log(`Skipped auto invoice for ${label}: no payable contracts.`);
             continue;
           }
 
@@ -1268,19 +1227,16 @@ export default function ServiceContract() {
 
           if (already) {
             summary.skipped.push({ company, reason: `สร้างไว้แล้ว (${ivRef || refreshed?.invoice_ref || '-'})` });
-            appendAiLog(`Skipped auto invoice for ${label}: already exists (${ivRef || refreshed?.invoice_ref || '-'})`, 'info');
+            console.log(`Skipped auto invoice for ${label}: already exists (${ivRef || refreshed?.invoice_ref || '-'})`);
             continue;
           }
 
           summary.success.push({ company, invoiceRef: ivRef || refreshed?.invoice_ref || '' });
-          appendAiLog(
-            `Auto invoice created for ${label}${ivRef ? ` (IV: ${ivRef})` : ''}.`,
-            'success'
-          );
+          console.log(`Auto invoice created for ${label}${ivRef ? ` (IV: ${ivRef})` : ''}.`);
         } catch (error) {
           const message = error?.response?.data?.error || error?.message || 'unknown error';
           summary.errors.push({ company, reason: message });
-          appendAiLog(`Auto invoice failed for ${label}: ${message}`, 'error');
+          console.error(`Auto invoice failed for ${label}: ${message}`);
         } finally {
           setAutoInvoiceProgress({ current: index + 1, total: targets.length });
         }
@@ -1342,7 +1298,6 @@ export default function ServiceContract() {
     filteredCompanies,
     contractHeaders,
     ensureContractHeader,
-    appendAiLog,
     contractDetails,
     period.year,
     period.month,
@@ -1384,7 +1339,7 @@ export default function ServiceContract() {
           const ivRef = header?.invoice_ref || '';
           if (!ivRef) {
             summary.skipped.push({ company, reason: 'ยังไม่มีใบแจ้งหนี้' });
-            appendAiLog(`Skipped auto receipt for ${label}: invoice not ready.`, 'info');
+            console.log(`Skipped auto receipt for ${label}: invoice not ready.`);
             continue;
           }
 
@@ -1403,7 +1358,7 @@ export default function ServiceContract() {
 
           if (!invoiceId) {
             summary.errors.push({ company, reason: 'ไม่พบใบแจ้งหนี้สำหรับออกใบเสร็จ' });
-            appendAiLog(`Auto receipt failed for ${label}: invoice not found.`, 'error');
+            console.error(`Auto receipt failed for ${label}: invoice not found.`);
             continue;
           }
 
@@ -1455,20 +1410,17 @@ export default function ServiceContract() {
 
           if (!created.length) {
             summary.skipped.push({ company, reason: 'มีใบเสร็จครบแล้ว' });
-            appendAiLog(`Skipped auto receipt for ${label}: receipts already created.`, 'info');
+            console.log(`Skipped auto receipt for ${label}: receipts already created.`);
             continue;
           }
 
           summary.success.push({ company, receipts: created });
           const createdTypes = created.map(item => item.receipt_type).filter(Boolean).join(', ');
-          appendAiLog(
-            `Auto receipts created for ${label}${createdTypes ? ` (${createdTypes})` : ''}.`,
-            'success'
-          );
+          console.log(`Auto receipts created for ${label}${createdTypes ? ` (${createdTypes})` : ''}.`);
         } catch (error) {
           const message = error?.response?.data?.error || error?.message || 'unknown error';
           summary.errors.push({ company, reason: message });
-          appendAiLog(`Auto receipt failed for ${label}: ${message}`, 'error');
+          console.error(`Auto receipt failed for ${label}: ${message}`);
         } finally {
           setAutoReceiptProgress({ current: index + 1, total: targets.length });
         }
@@ -1525,7 +1477,6 @@ export default function ServiceContract() {
     filteredCompanies,
     contractHeaders,
     ensureContractHeader,
-    appendAiLog,
     loadReceiptsForHeaders,
     monthValue,
     setContractHeaders
@@ -2004,271 +1955,12 @@ export default function ServiceContract() {
       return sanitized;
     });
 
-    if (changed) {
-      const preview = sanitized.slice(0, 5).join(', ');
-      appendAiLog(
-        `AI recommended focus products (${sanitized.length}): ${preview}${sanitized.length > 5 ? ', ...' : ''}`,
-        'info'
-      );
-    }
-  }, [appendAiLog]);
-
-  const cancelAiAutopilot = useCallback(() => {
-    if (aiAutopilotTimerRef.current) {
-      clearTimeout(aiAutopilotTimerRef.current);
-      aiAutopilotTimerRef.current = null;
-    }
-    setAiExecuting(false);
-    setAiAutopilotQueue([]);
-    setAiCurrentTask(null);
-    setAiPendingCount(0);
+    // Removed AI logging when applying recommended product codes
   }, []);
 
-  const startAiAutopilot = useCallback(() => {
-    if (!aiActionPlan.length) {
-      appendAiLog("No AI tasks queued. Run AI first or adjust filters.", "info");
-      return;
-    }
-    cancelAiAutopilot();   
-    setAiAutopilotQueue(aiActionPlan.map(item => ({
-      id: item.id,
-      company: item.company
-    })));
-    setAiPendingCount(aiActionPlan.length);
-    setAiExecuting(true);
-    appendAiLog(`Autopilot queued ${aiActionPlan.length.toLocaleString()} companies.`, "info");
-  }, [aiActionPlan, appendAiLog]);
+  // Removed AI autopilot helpers and effect
 
-  useEffect(() => {
-    if (!aiExecuting) return;
-    if (aiBusy || contractModalCompany) return;
-
-    if (!aiAutopilotQueue.length) {
-      appendAiLog("Autopilot finished. Review the prepared contracts.", "success");
-      cancelAiAutopilot();
-      return;
-    }
-
-    const nextTask = aiAutopilotQueue[0];
-    const companySource = nextTask?.company;
-    const companyId = companySource?.id ?? nextTask?.id;
-    const company = companySource ?? companies.find(item => String(item.id) === String(companyId));
-    if (!company) {
-      appendAiLog(`Autopilot skipped a missing company (${companyId}).`, "warning");
-      const remainingCount = Math.max(aiAutopilotQueue.length - 1, 0);
-      setAiAutopilotQueue(prev => prev.slice(1));
-      setAiPendingCount(remainingCount);
-      setAiCurrentTask(null);
-      return;
-    }
-
-    const outstanding = Math.max(aiAutopilotQueue.length - 1, 0) + 1;
-    setAiAutopilotQueue(prev => prev.slice(1));
-    setAiPendingCount(outstanding);
-    setAiCurrentTask(companyName(company));
-    appendAiLog(`Autopilot preparing ${companyName(company)}.`, "info");
-    handleManageContracts(company);
-
-    if (aiAutopilotTimerRef.current) {
-      clearTimeout(aiAutopilotTimerRef.current);
-      aiAutopilotTimerRef.current = null;
-    }
-
-    aiAutopilotTimerRef.current = setTimeout(() => {
-      if (selectedProductCodes.length) {
-        selectedProductCodes.forEach(code => updateContractSelection(code, true));
-        appendAiLog(`Autopilot selected ${selectedProductCodes.length.toLocaleString()} products for ${companyName(company)}.`, "success");
-      } else {
-        appendAiLog(`Autopilot left ${companyName(company)} ready for manual configuration.`, "info");
-      }
-      aiAutopilotTimerRef.current = null;
-    }, 200);
-  }, [
-    aiExecuting,
-    aiBusy,
-    contractModalCompany,
-    aiAutopilotQueue,
-    companies,
-    selectedProductCodes,
-    handleManageContracts,
-    updateContractSelection,
-    appendAiLog,
-    cancelAiAutopilot
-  ]);
-
-  const runAgenticAutomation = useCallback(async (trigger = "auto", options = {}) => {
-    if (automationMode !== "ai") return;
-    if (trigger === "manual-run") {
-      cancelAiAutopilot();
-    }
-
-    const { force = false } = options;
-    const signatureBase = `${trigger}|${period.year}-${String(period.month).padStart(2, "0")}|${(selectedProductCodes || []).slice().sort().join(",")}`;
-    if (!force && lastAutomationSignatureRef.current === signatureBase) return;
-    lastAutomationSignatureRef.current = signatureBase;
-
-    if (aiBusyRef.current) return;
-    aiBusyRef.current = true;
-    setAiBusy(true);
-    setAiWorkflow({ preparation: [], printing: [] });
-    appendAiLog(`AI automation triggered (${trigger}).`, "info");
-
-    try {
-      let workingCompanies = companies;
-      if (!workingCompanies.length) {
-        appendAiLog("Fetching company list...", "info");
-        const fetched = await fetchCustomers();
-        if (Array.isArray(fetched) && fetched.length) {
-          workingCompanies = fetched;
-        } else {
-          workingCompanies = [];
-        }
-      }
-
-      appendAiLog(`Sending ${workingCompanies.length.toLocaleString()} companies to AI for ${monthValue}.`, "info");
-
-      const summaryResponse = await fetchContractSummary(period.year, period.month, workingCompanies);
-      const summaryData = summaryResponse?.summary ?? contractSummary;
-      const detailData = summaryResponse?.details ?? contractDetails;
-
-      const payload = {
-        period: { year: period.year, month: period.month },
-        selectedProductCodes,
-        companies: workingCompanies.map(company => ({
-          id: company.id,
-          name: companyName(company),
-          taxId: companyTaxId(company)
-        })),
-        summary: summaryData,
-        details: detailData,
-      };
-
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const res = await axios.post('/api/automation/service-contract/plan', payload, { headers });
-      const data = res?.data || {};
-
-      const logs = Array.isArray(data.logs) ? data.logs : [];
-      if (logs.length) {
-        logs.forEach(entry => {
-          if (!entry) return;
-          const level = entry.level || entry.status || 'info';
-          const message = entry.message || entry.text || '';
-          if (message) appendAiLog(message, level);
-        });
-      } else {
-        appendAiLog('AI plan ready.', 'success');
-      }
-
-      const planItems = Array.isArray(data.actionPlan) ? data.actionPlan : [];
-      setAiActionPlan(planItems.map((item, index) => {
-        const companyFromPlan = item && typeof item.company === 'object' ? item.company : null;
-        const companyId = item?.companyId || item?.company_id || item?.id || companyFromPlan?.id || '';
-        const match = workingCompanies.find(c => String(c.id) === String(companyId)) || companyFromPlan || null;
-        const fallbackTitle = item?.title || (match ? companyName(match) : `Task ${index + 1}`);
-        const taxIdFromPlan = item?.taxId || item?.tax_id;
-        const subtitle = item?.subtitle
-          || (taxIdFromPlan ? `Tax ID: ${taxIdFromPlan}` : '')
-          || (match && companyTaxId(match) ? `Tax ID: ${companyTaxId(match)}` : '');
-
-        const normalizeArray = (value) => Array.isArray(value)
-          ? Array.from(new Set(value.map(entry => String(entry || '').trim()).filter(Boolean)))
-          : [];
-
-        return {
-          id: companyId || `task-${index + 1}`,
-          companyId: companyId || (match ? String(match.id) : ''),
-          title: fallbackTitle,
-          subtitle,
-          reason: item?.reason || item?.summary || item?.note || '',
-          steps: normalizeArray(item?.steps),
-          productCodes: normalizeArray(item?.productCodes || item?.products),
-          amountNotes: normalizeArray(item?.amountNotes || item?.amounts || item?.amountHints),
-          company: match,
-        };
-      }));
-
-      if (Array.isArray(data.recommendedProductCodes) && data.recommendedProductCodes.length) {
-        applyRecommendedProductCodes(data.recommendedProductCodes);
-      }
-
-      const workflowPrep = Array.isArray(data?.workflow?.preparation)
-        ? data.workflow.preparation.filter(Boolean)
-        : [];
-      const workflowPrint = Array.isArray(data?.workflow?.printing)
-        ? data.workflow.printing.filter(Boolean)
-        : [];
-      setAiWorkflow({ preparation: workflowPrep, printing: workflowPrint });
-
-      if (!planItems.length) {
-        cancelAiAutopilot();
-      }
-    } catch (error) {
-      console.error("agentic automation error:", error);
-      const message = error?.response?.data?.error || error?.message || "Unknown error";
-      appendAiLog(`Automation failed: ${message}`, "error");
-      setAiActionPlan([]);
-      setAiWorkflow({ preparation: [], printing: [] });
-    } finally {
-      aiBusyRef.current = false;
-      setAiBusy(false);
-    }
-  }, [
-    appendAiLog,
-    applyRecommendedProductCodes,
-    automationMode,
-    cancelAiAutopilot,
-    companies,
-    contractDetails,
-    contractSummary,
-    fetchCustomers,
-    fetchContractSummary,
-    monthValue,
-    period.year,
-    period.month,
-    selectedProductCodes,
-    token
-  ]);
-
-  const handleAutomationModeChange = useCallback((event) => {
-    setAutomationMode(event.target.checked ? "ai" : "manual");
-  }, []);
-
-  const handleManualAiRun = useCallback(() => {
-    runAgenticAutomation("manual-run", { force: true });
-  }, [runAgenticAutomation]);
-
-  useEffect(() => {
-    try {
-      const mode = automationMode === "ai" ? "ai" : "manual";
-      localStorage.setItem(AUTOMATION_MODE_KEY, mode);
-    } catch (error) {
-      console.error("persist automation mode error:", error);
-    }
-    if (automationInitialRenderRef.current) {
-      automationInitialRenderRef.current = false;
-      return;
-    }
-    if (automationMode === "ai") {
-      appendAiLog("AI automation enabled.", "success");
-      lastAutomationSignatureRef.current = "";
-    } else {
-      appendAiLog("AI automation disabled.", "info");
-      aiBusyRef.current = false;
-      setAiBusy(false);
-      cancelAiAutopilot();
-      setAiActionPlan([]);
-    }
-  }, [appendAiLog, automationMode, cancelAiAutopilot]);
-
-  useEffect(() => {
-    if (automationMode !== "ai") return;
-    runAgenticAutomation("mode-switch", { force: true });
-  }, [automationMode, runAgenticAutomation]);
-
-  useEffect(() => {
-    if (automationMode !== "ai") return;
-    runAgenticAutomation("period-change");
-  }, [automationMode, monthValue, selectedProductCodes, runAgenticAutomation]);
+  // Removed AI automation functions and effects
 
   const activeContractHeader = contractModalCompany ? contractHeaders[contractModalCompany.id] : null;
   const activeContractDetail = contractModalCompany ? contractDetails[contractModalCompany.id] : null;
@@ -2459,53 +2151,6 @@ export default function ServiceContract() {
             </Button>
           </Modal.Footer>
         </Modal>
-
-        <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-          <Button
-            variant="outline-primary"
-            className="d-flex align-items-center"
-            onClick={runInvoiceAutomation}
-            disabled={autoInvoiceRunning || autoReceiptRunning || !filteredCompanies.length}
-          >
-            {autoInvoiceRunning ? (
-              <>
-                <Spinner animation="border" size="sm" className="me-2" />
-                กำลังสร้างใบแจ้งหนี้...
-              </>
-            ) : (
-              <>
-                <i className="bi bi-robot me-2" /> สร้างใบแจ้งหนี้อัตโนมัติ
-              </>
-            )}
-          </Button>
-          <Button
-            variant="outline-success"
-            className="d-flex align-items-center"
-            onClick={runReceiptAutomation}
-            disabled={autoReceiptRunning || autoInvoiceRunning || !filteredCompanies.length}
-          >
-            {autoReceiptRunning ? (
-              <>
-                <Spinner animation="border" size="sm" className="me-2" />
-                กำลังสร้างใบเสร็จ...
-              </>
-            ) : (
-              <>
-                <i className="bi bi-cash-coin me-2" /> สร้างใบเสร็จอัตโนมัติ
-              </>
-            )}
-          </Button>
-          {(autoInvoiceRunning || autoReceiptRunning) && (
-            <div className="small text-muted ms-1">
-              {autoInvoiceRunning && autoInvoiceProgress.total
-                ? `กำลังประมวลผล ${autoInvoiceProgress.current.toLocaleString()}/${autoInvoiceProgress.total.toLocaleString()} บริษัท`
-                : autoReceiptRunning && autoReceiptProgress.total
-                  ? `กำลังประมวลผล ${autoReceiptProgress.current.toLocaleString()}/${autoReceiptProgress.total.toLocaleString()} บริษัท`
-                  : 'กำลังดำเนินการ...'}
-            </div>
-          )}
-        </div>
-
 
 
         {loadingCompanies ? (
@@ -3013,36 +2658,7 @@ export default function ServiceContract() {
           </Modal.Header>
 
           <Modal.Body>
-            {aiExecuting && (
-              <Alert variant="info" className="d-flex align-items-center justify-content-between gap-3 mb-3">
-                <div className="d-flex flex-column">
-                  <span className="fw-semibold">
-                    <i className="bi bi-robot me-2" />
-                    {aiCurrentTask ? `Autopilot: ${aiCurrentTask}` : 'Autopilot in progress'}
-                  </span>
-                  <span className="small text-muted">
-                    {aiPendingCount > 1
-                      ? `Close this contract to continue (${aiPendingCount - 1} left in queue).`
-                      : 'Close the contract or stop autopilot to finish.'}
-                  </span>
-                </div>
-                <div className="d-flex flex-wrap gap-2">
-                  <Button variant="outline-danger" size="sm" onClick={cancelAiAutopilot}>
-                    <i className="bi bi-stop-circle me-1" /> Stop
-                  </Button>
-                  <Button
-                    variant="outline-secondary"
-                    size="sm"
-                    onClick={() => {
-                      cancelAiAutopilot();
-                      closeContractModal();
-                    }}
-                  >
-                    <i className="bi bi-x-circle me-1" /> Stop & Close
-                  </Button>
-                </div>
-              </Alert>
-            )}
+            {/* AI autopilot alert removed */}
             <div className="mb-3">
               <Form.Control
                 type="text"
