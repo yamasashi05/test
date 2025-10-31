@@ -23,6 +23,7 @@ import {
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
 import ReceiptForm from '../Finance/ReceiptForm';
+import './ServiceContract.css';
 
 const MySwal = withReactContent(Swal);
 
@@ -2189,7 +2190,7 @@ export default function ServiceContract() {
   }, 0);
 
   return (
-    <div className="d-flex">
+    <div className="service-contract clean-ui d-flex">
       <Container className="mt-4">
         <div className="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
           <div>
