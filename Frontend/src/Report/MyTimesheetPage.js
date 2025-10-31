@@ -414,12 +414,21 @@ const pausedDeltaMinutes = (id) => {
   return Math.max(0, dayjs().diff(dayjs(iso), "minute"));
 };
 
-function MoreMenu({ open, onClose, children }) {
+function MoreMenu({ open, onClose, children, anchorRef }) {
   if (!open) return null;
-  return (
-    <div className="menu-popup" onMouseLeave={onClose}>
+  const rect = anchorRef?.current?.getBoundingClientRect?.();
+  const top = (rect?.bottom || 0) + 6;
+  // Align to the right of trigger; fallback left margin if rect missing
+  const left = Math.max(8, (rect ? rect.right - 240 : 0));
+  return createPortal(
+    <div
+      className="menu-popup"
+      onMouseLeave={onClose}
+      style={{ position: "fixed", top, left, zIndex: 2000 }}
+    >
       {children}
-    </div>
+    </div>,
+    document.body
   );
 }
 function MenuItem({ icon, label, hint, onClick, danger }) {
@@ -458,6 +467,7 @@ function ActionCell({
   onDelete,
 }) {
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const menuBtnRef = React.useRef(null);
   const t = (th, en) => (lang === "th" ? th : en);
 
   const ckLoaded = !!ckStat?.loaded;
@@ -533,13 +543,18 @@ function ActionCell({
         <button
           className="btn-ghost kebab"
           onClick={() => setMenuOpen((v) => !v)}
+          ref={menuBtnRef}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           title={t("จัดการ", "Actions")}
         >
           ⋯
         </button>
-        <MoreMenu open={menuOpen} onClose={() => setMenuOpen(false)}>
+        <MoreMenu
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          anchorRef={menuBtnRef}
+        >
           {!e.assignment_id && (
             <MenuItem
               icon="➕"
@@ -581,6 +596,7 @@ function ActionCell({
               }}
             />
           )}
+          <div className="menu-sep" />
           <MenuItem
             icon="🗑"
             label={t("ลบ", "Delete")}
@@ -1876,6 +1892,9 @@ export default function MyTimesheetPage() {
                             onChange={(opt) => setSaCompany(opt ? opt.value : "")}
                             isDisabled={!saOn}
                             isClearable
+                            menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
+                            menuPosition="fixed"
+                            styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
                             placeholder={companies.length ? STR[lang].saPickCompany : STR[lang].saNoCompanies}
                           />
                         </div>

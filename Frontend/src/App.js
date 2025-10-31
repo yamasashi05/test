@@ -2,10 +2,8 @@
 import React from 'react';
 import { useNavigate, useLocation, BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 
-// CSS & Bootstrap
-import 'bootstrap/dist/css/bootstrap.min.css';
+// CSS
 import './App.css';
-import './index.css'; // หรือ App.css ที่มี dark-mode styles
 
 // Components - General
 import Dashboard from './Accounting/Dashboard';
