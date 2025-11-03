@@ -22,14 +22,23 @@ function makeTodayLink(username) {
   return `${FRONTEND_URL}/my-timesheet`;
 }
 
-// ดึงอีเมลของผู้ใช้
-async function resolveEmail(username) {
-  // ลองดู override ก่อน
-  const [s1] = await db.promise().query('SELECT email_override FROM ts_reminder_subscribers WHERE username=? AND active=1', [username]);
-  if (s1[0]?.email_override) return s1[0].email_override;
-  // ถ้าไม่มี override ใช้อีเมลจากตาราง users (ถ้ามี)
-  const [s2] = await db.promise().query('SELECT email FROM users WHERE username=?', [username]);
-  return s2[0]?.email || null;
+// ดึงข้อมูลผู้ใช้ (อีเมล + ชื่อ)
+async function resolveUserInfo(username) {
+  // ลองดู override ก่อน (อีเมล)
+  const [s1] = await db.promise().query(
+    'SELECT email_override FROM ts_reminder_subscribers WHERE username=? AND active=1',
+    [username]
+  );
+  // ข้อมูลจาก users
+  const [s2] = await db.promise().query(
+    'SELECT name, email FROM users WHERE username=?',
+    [username]
+  );
+  const user = s2[0] || {};
+  return {
+    email: s1[0]?.email_override || user.email || null,
+    name: user.name || null,
+  };
 }
 
 async function buildTodaySummary(username) {
@@ -47,10 +56,11 @@ async function buildTodaySummary(username) {
 }
 
 async function sendReminderEmail(username) {
-  const to = await resolveEmail(username);
+  const { email: to, name } = await resolveUserInfo(username);
   if (!to) throw new Error(`No email for ${username}`);
   const link = makeTodayLink(username);
   const { date, entries } = await buildTodaySummary(username);
+  const displayName = name || username;
 
   const items = entries.slice(-3).map(e => {
     const s = new Date(e.start_time).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
@@ -78,7 +88,7 @@ async function sendReminderEmail(username) {
   const html = `
   <div style="font-family:Segoe UI,Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;">
     <!-- TH -->
-    <p><strong>สวัสดี ${username}</strong>,</p>
+    <p><strong>สวัสดี ${displayName}</strong>,</p>
     <p>ถึงเวลาอัปเดตสถานะงานของคุณสำหรับวันที่ <b>${date}</b></p>
     ${entries.length ? `<p>รายการล่าสุด:</p><ul>${itemsTh}</ul>` : `<p>ยังไม่มีรายการในวันนี้</p>`}
     <p><a href="${link}" style="background:#1a73e8;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;">เปิดอัปเดต Timesheet</a></p>
@@ -87,7 +97,7 @@ async function sendReminderEmail(username) {
     <hr style="border:none;border-top:1px solid #eee;margin:16px 0;">
 
     <!-- EN -->
-    <p><strong>Hi ${username}</strong>,</p>
+    <p><strong>Hi ${displayName}</strong>,</p>
     <p>It's time to update your timesheet for <b>${date}</b>.</p>
     ${entries.length ? `<p>Recent entries:</p><ul>${itemsEn}</ul>` : `<p>No entries yet today.</p>`}
     <p><a href="${link}" style="background:#1a73e8;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;">Open Timesheet</a></p>
@@ -99,9 +109,9 @@ async function sendReminderEmail(username) {
 
   // แนะนำให้ปรับ subject เป็น 2 ภาษาเช่นกัน
   await transporter.sendMail({
-    from: `"Oaoffice " <${process.env.EMAIL_USER}>`,
+    from: `"Oaoffice" <${process.env.EMAIL_USER}>`,
     to,
-    subject: `[Reminder] อัปเดต Timesheet วันนี้ (${date}) / Update Timesheet (${date})`,
+    subject: `[Reminder] ${displayName} — อัปเดต Timesheet วันนี้ (${date}) / Update Timesheet (${date})`,
     html
   });
 
