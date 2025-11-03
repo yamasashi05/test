@@ -18,10 +18,10 @@ const transporter = nodemailer.createTransport({
 
 // ✅ REGISTER พร้อมยืนยันอีเมลผ่านลิงก์
 router.post('/register', async (req, res) => {
-  const { username, email, password, confirmPassword } = req.body;
+  const { name, username, email, password, confirmPassword } = req.body;
   const role = 'member';
-  if (!username || !email || !password || !confirmPassword) {
-    return res.status(400).json({ error: 'กรอก username, email, password และ confirmPassword' });
+  if (!name || !username || !email || !password || !confirmPassword) {
+    return res.status(400).json({ error: 'กรอก name, username, email, password และ confirmPassword' });
   }
   if (password !== confirmPassword) {
     return res.status(400).json({ error: 'รหัสผ่านไม่ตรงกัน' });
@@ -41,8 +41,8 @@ router.post('/register', async (req, res) => {
     const tokenExpires = new Date(Date.now() + 3600000); // 1 ชม.
 
     await db.promise().query(
-      'INSERT INTO users (username, email, password, role, email_token, email_token_expires) VALUES (?, ?, ?, ?, ?, ?)',
-      [username, email, hashedPassword, role, token, tokenExpires]
+      'INSERT INTO users (name, username, email, password, role, email_token, email_token_expires) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [name, username, email, hashedPassword, role, token, tokenExpires]
     );
 
     const confirmUrl = `https://${process.env.CLIENT_URL}/verify-email?token=${token}`;
@@ -52,13 +52,13 @@ router.post('/register', async (req, res) => {
       to: email,
       subject: 'ยืนยันอีเมลการสมัครสมาชิก',
       html: `
-        <p>ยินดีต้อนรับคุณ <strong>${username}</strong>!</p>
+        <p>ยินดีต้อนรับคุณ <strong>${name || username}</strong>!</p>
         <p>กรุณาคลิกลิงก์เพื่อยืนยันอีเมลของคุณ:</p>
         <a href="${confirmUrl}">${confirmUrl}</a>
         <p>หากคุณไม่ได้สมัครสมาชิก โปรดละเว้นอีเมลนี้</p>
         <p>ขอแสดงความนับถือ<br>ทีม Oaoffice</p>
         <hr />
-        <p>Welcome <strong>${username}</strong>!</p>
+        <p>Welcome <strong>${name || username}</strong>!</p>
         <p>Please click the link below to verify your email address:</p>
         <a href="${confirmUrl}">${confirmUrl}</a>
         <p>If you did not create an account, please ignore this email.</p>
@@ -113,7 +113,7 @@ router.post('/login', async (req, res) => {
   if (!match) return res.status(401).json({ error: 'รหัสผ่านไม่ถูกต้อง' });
 
   const token = jwt.sign({ id: user.id, username: user.username, role: user.role }, process.env.JWT_SECRET, { expiresIn: '1d' });
-  res.json({ token, user: { id: user.id, username: user.username, role: user.role } });
+  res.json({ token, user: { id: user.id, username: user.username, role: user.role, name: user.name || null, email: user.email || null } });
 });
 
 // ✅ LOG activity (เหลืออันเดียวนี้เท่านั้น)
