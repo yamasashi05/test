@@ -61,6 +61,7 @@ async function sendReminderEmail(username) {
   const link = makeTodayLink(username);
   const { date, entries } = await buildTodaySummary(username);
   const displayName = name || username;
+  const supportEmail = process.env.SUPPORT_EMAIL || process.env.EMAIL_USER;
 
   const items = entries.slice(-3).map(e => {
     const s = new Date(e.start_time).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
@@ -84,35 +85,90 @@ async function sendReminderEmail(username) {
     return `<li>${s}–${ed}: ${(e.description || '').replace(/</g, '&lt;')}</li>`;
   }).join('');
 
-  // อีเมลแบบสองภาษา
+  // อีเมลแบบสองภาษา (ปรับโทนทางการ + เพิ่มข้อความกำกับ + ปรับรูปแบบ)
+  const subject = `OaOffice | แจ้งเตือนบันทึกเวลา ${date} / Timesheet Reminder ${date}`;
+
+  // Plain-text fallback (professional tone)
+  const text = [
+    // TH
+    `เรียนคุณ ${displayName},`,
+    `ถึงเวลาอัปเดตบันทึกเวลาประจำวันของคุณสำหรับวันที่ ${date}.`,
+    entries.length ? `รายการล่าสุด:\n${entries.slice(-3).map(e => {
+      const s = new Date(e.start_time).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+      const ed = e.end_time ? new Date(e.end_time).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '…';
+      const desc = (e.description || '').replace(/\n/g, ' ').replace(/\s+/g, ' ');
+      return `- ${s}–${ed} : ${desc}`;
+    }).join('\n')}` : 'ยังไม่มีรายการในวันนี้.',
+    `อัปเดต Timesheet: ${link}`,
+    `หากคุณได้อัปเดตแล้ว สามารถเพิกเฉยอีเมลฉบับนี้ได้เลย.`,
+    `สอบถามเพิ่มเติม: ${supportEmail}`,
+    `แจ้งเตือนทุกวัน 17:30 (เวลาไทย)`,
+    '',
+    // EN
+    `Dear ${displayName},`,
+    `It is time to update your daily timesheet for ${date}.`,
+    entries.length ? `Recent entries:\n${entries.slice(-3).map(e => {
+      const s = new Date(e.start_time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+      const ed = e.end_time ? new Date(e.end_time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '…';
+      const desc = (e.description || '').replace(/\n/g, ' ').replace(/\s+/g, ' ');
+      return `- ${s}–${ed}: ${desc}`;
+    }).join('\n')}` : 'No entries yet today.',
+    `Open Timesheet: ${link}`,
+    `If you have already updated, you can ignore this email.`,
+    `Need help? ${supportEmail}`,
+    `Daily reminder at 17:30 (Asia/Bangkok)`
+  ].join('\n');
+
   const html = `
-  <div style="font-family:Segoe UI,Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;">
-    <!-- TH -->
-    <p><strong>สวัสดี ${displayName}</strong>,</p>
-    <p>ถึงเวลาอัปเดตสถานะงานของคุณสำหรับวันที่ <b>${date}</b></p>
-    ${entries.length ? `<p>รายการล่าสุด:</p><ul>${itemsTh}</ul>` : `<p>ยังไม่มีรายการในวันนี้</p>`}
-    <p><a href="${link}" style="background:#1a73e8;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;">เปิดอัปเดต Timesheet</a></p>
-    <p>ขอแสดงความนับถือ<br>ทีม Oaoffice</p>
+  <div style="background:#f7f8fa;padding:24px;">
+    <div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e6e8eb;border-radius:10px;overflow:hidden;">
+      <div style="padding:16px 20px;border-bottom:1px solid #eef1f4;background:#ffffff;">
+        <div style="font:600 16px Segoe UI,Arial,Helvetica,sans-serif;color:#111827;">OaOffice — Timesheet Reminder</div>
+        <div style="font:400 12px Segoe UI,Arial,Helvetica,sans-serif;color:#6b7280;">${date}</div>
+      </div>
 
-    <hr style="border:none;border-top:1px solid #eee;margin:16px 0;">
+      <div style="padding:20px 24px;font:400 14px/1.7 Segoe UI,Arial,Helvetica,sans-serif;color:#111827;">
+        <!-- TH -->
+        <p style="margin:0 0 12px 0;">เรียนคุณ <strong>${displayName}</strong>,</p>
+        <p style="margin:0 0 12px 0;">ถึงเวลาอัปเดตบันทึกเวลาประจำวันของคุณสำหรับวันที่ <strong>${date}</strong></p>
+        ${entries.length ? `<p style="margin:0 0 6px 0;">รายการล่าสุด</p><ul style="margin:0 0 14px 18px;padding:0;">${itemsTh}</ul>` : `<p style="margin:0 0 14px 0;">ยังไม่มีรายการในวันนี้</p>`}
+        <p style="margin:0 0 14px 0;">
+          <a href="${link}" style="display:inline-block;background:#1a73e8;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;">เปิดอัปเดต Timesheet</a>
+        </p>
+        <p style="margin:0 0 18px 0;color:#374151;">หากคุณได้อัปเดตแล้ว สามารถเพิกเฉยอีเมลฉบับนี้ได้เลย</p>
 
-    <!-- EN -->
-    <p><strong>Hi ${displayName}</strong>,</p>
-    <p>It's time to update your timesheet for <b>${date}</b>.</p>
-    ${entries.length ? `<p>Recent entries:</p><ul>${itemsEn}</ul>` : `<p>No entries yet today.</p>`}
-    <p><a href="${link}" style="background:#1a73e8;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;">Open Timesheet</a></p>
-    <p>Best regards,<br>Oaoffice Team</p>
+        <hr style="border:none;border-top:1px solid #eef1f4;margin:18px 0;">
 
-    <p style="color:#777">เตือนทุกวัน 17:30 (เวลาไทย) / Daily at 17:30 (Asia/Bangkok)</p>
-  </div>
-`;
+        <!-- EN -->
+        <p style="margin:0 0 12px 0;">Dear <strong>${displayName}</strong>,</p>
+        <p style="margin:0 0 12px 0;">It is time to update your timesheet for <strong>${date}</strong>.</p>
+        ${entries.length ? `<p style=\"margin:0 0 6px 0;\">Recent entries</p><ul style=\"margin:0 0 14px 18px;padding:0;\">${itemsEn}</ul>` : `<p style=\"margin:0 0 14px 0;\">No entries yet today.</p>`}
+        <p style="margin:0 0 14px 0;">
+          <a href="${link}" style="display:inline-block;background:#1a73e8;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;">Open Timesheet</a>
+        </p>
+        <p style="margin:0 0 6px 0;color:#374151;">If you have already updated, you can ignore this email.</p>
 
-  // แนะนำให้ปรับ subject เป็น 2 ภาษาเช่นกัน
+        <div style="margin-top:18px;padding:12px 14px;background:#f9fafb;border:1px solid #eef1f4;border-radius:8px;color:#4b5563;">
+          <div style="font-weight:600;margin-bottom:6px;">Support / ติดต่อทีมสนับสนุน</div>
+          <div style="font-size:13px;">${supportEmail}</div>
+          <div style="font-size:12px;margin-top:6px;color:#6b7280;">Daily at 17:30 (Asia/Bangkok) / แจ้งเตือนทุกวัน 17:30 (เวลาไทย)</div>
+        </div>
+      </div>
+
+      <div style="padding:12px 20px;border-top:1px solid #eef1f4;background:#ffffff;color:#6b7280;font:12px Segoe UI,Arial,Helvetica,sans-serif;">
+        <div>© ${new Date().getFullYear()} OaOffice. This is an automated message; please do not reply.</div>
+        <div style="margin-top:4px;">If you no longer wish to receive reminders, please contact your administrator.</div>
+      </div>
+    </div>
+  </div>`;
+
   await transporter.sendMail({
-    from: `"Oaoffice" <${process.env.EMAIL_USER}>`,
+    from: `"OaOffice Notifications" <${process.env.EMAIL_USER}>`,
     to,
-    subject: `[Reminder] ${displayName} — อัปเดต Timesheet วันนี้ (${date}) / Update Timesheet (${date})`,
-    html
+    subject,
+    html,
+    text,
+    replyTo: supportEmail
   });
 
 }
