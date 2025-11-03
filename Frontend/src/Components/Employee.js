@@ -4,7 +4,6 @@ import '../Accounting/Dashboard.css';
 import CardList from './CardList';
 import EditModalEmployee from './EmployeeEdit';
 import MergeModal from './MergeModal';
-import Logout from './Logout';
 import { useNavigate } from 'react-router-dom';
 
 
@@ -163,23 +162,14 @@ export default function EmployeeDashboard() {
 
     return (
         <div className="dashboard-container">
-            {/* 👋 ยินดีต้อนรับคุณ <span style={{ color: '#007bff' }}>{username}</span>
-                <Logout /> */}
-            {!sidebarOpen && (
-                <button className="sidebar-toggle" onClick={() => setSidebarOpen(true)}>☰</button>
-            )}
 
             <div className={`sidebar ${sidebarOpen ? 'open' : 'collapsed'}`} ref={sidebarRef}>
                 <button className="sidebar-close" onClick={() => setSidebarOpen(false)}>×</button>
                 <div className="user-info">
                     👤 {username}
                 </div>
-                <button className="menu-button" onClick={() => navigate('/ocr')}>
-                    <i className="fas fa-search"></i><span>OCR จากไฟล์</span>
-                </button>
 
                 <p></p>
-                <Logout />
             </div>
             <h2>📋 Employee Dashboard</h2>
 
