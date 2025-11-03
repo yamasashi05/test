@@ -426,22 +426,7 @@ ${changes.join('\n')}
                 };
                 setPaymentSummary(payment);
             })
-            .catch(err => {
-                if (err.response?.status === 403) {
-                    MySwal.fire({
-                        icon: 'error',
-                        title: '403 - ไม่มีสิทธิ์เข้าถึง',
-                        text: 'คุณไม่ได้ล็อกอินอยู่ กรุณาล็อกอินเพื่อเข้าสู้ระบบ',
-                        confirmButtonText: 'กลับสู่หน้าเข้าสู่ระบบ',
-                        confirmButtonColor: '#dc3545'
-                    }).then(() => {
-                        localStorage.clear();
-                        window.location.href = '/login';
-                    });
-                } else {
-                    console.error('❌ Error loading data:', err);
-                }
-            });
+            .catch(err => console.error(err));
     };
 
 
