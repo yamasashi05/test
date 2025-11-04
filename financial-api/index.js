@@ -260,6 +260,8 @@ const smeCompanyRoutes = require('./routes/sme_company');
 const registrationChecklists = require('./routes/registrationChecklists');
 const schedulerLineflex = require('./routes/schedulerlineflex');
 const automationRoutes = require('./routes/serviceContractAutomation');
+const bugTrackingRoutes = require('./routes/bugtracking');  
+
 // const customerEmailsRouter = require('./routes/customerEmails');
 // NEW: LINE Group Sender router (prefix /api/linegroup)
 const linegroupRoutes = require('./routes/linegroup');
@@ -268,6 +270,7 @@ const assistantRoutes = require('./routes/assistant');
 // -------------------------------
 // Public routes (ไม่ตรวจ role)
 // -------------------------------
+app.use('/api/bug-tracking', bugTrackingRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/internship-applicants', internshipApplicants);
 app.use('/api/webhook', lineWebhook); // LINE webhook เก่า (public)
