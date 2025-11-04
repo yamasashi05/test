@@ -15,6 +15,8 @@ const transporter = nodemailer.createTransport({
     pass: process.env.EMAIL_PASS
   }
 });
+// Support contact used in email footers and reply-to
+const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || process.env.EMAIL_USER;
 
 // ✅ REGISTER พร้อมยืนยันอีเมลผ่านลิงก์
 router.post('/register', async (req, res) => {
@@ -47,24 +49,65 @@ router.post('/register', async (req, res) => {
 
     const confirmUrl = `https://${process.env.CLIENT_URL}/verify-email?token=${token}`;
 
-    await transporter.sendMail({
-      from: `"Oaoffice" <${process.env.EMAIL_USER}>`,
-      to: email,
-      subject: 'ยืนยันอีเมลการสมัครสมาชิก',
-      html: `
-        <p>ยินดีต้อนรับคุณ <strong>${name || username}</strong>!</p>
-        <p>กรุณาคลิกลิงก์เพื่อยืนยันอีเมลของคุณ:</p>
-        <a href="${confirmUrl}">${confirmUrl}</a>
-        <p>หากคุณไม่ได้สมัครสมาชิก โปรดละเว้นอีเมลนี้</p>
-        <p>ขอแสดงความนับถือ<br>ทีม Oaoffice</p>
-        <hr />
-        <p>Welcome <strong>${name || username}</strong>!</p>
-        <p>Please click the link below to verify your email address:</p>
-        <a href="${confirmUrl}">${confirmUrl}</a>
-        <p>If you did not create an account, please ignore this email.</p>
-        <p>Sincerely,<br />Oaoffice Team</p>
-      `
-    });
+    {
+      const subject = `OaOffice | ยืนยันอีเมล / Email Verification`;
+      const displayName = name || username;
+      const text = [
+        // TH
+        `เรียนคุณ ${displayName},`,
+        `ยินดีต้อนรับสู่ OaOffice กรุณาคลิกลิงก์ด้านล่างเพื่อยืนยันอีเมลของคุณ:`,
+        `${confirmUrl}`,
+        `หากคุณไม่ได้สมัครสมาชิก สามารถเพิกเฉยอีเมลฉบับนี้ได้เลย.`,
+        '',
+        // EN
+        `Dear ${displayName},`,
+        `Welcome to OaOffice. Please click the link below to verify your email address:`,
+        `${confirmUrl}`,
+        `If you did not create an account, you can ignore this email.`,
+        `Support: ${SUPPORT_EMAIL}`
+      ].join('\n');
+
+      const html = `
+      <div style="background:#f7f8fa;padding:24px;">
+        <div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e6e8eb;border-radius:10px;overflow:hidden;">
+          <div style="padding:16px 20px;border-bottom:1px solid #eef1f4;background:#ffffff;">
+            <div style="font:600 16px Segoe UI,Arial,Helvetica,sans-serif;color:#111827;">OaOffice — Email Verification</div>
+          </div>
+          <div style="padding:20px 24px;font:400 14px/1.7 Segoe UI,Arial,Helvetica,sans-serif;color:#111827;">
+            <!-- TH -->
+            <p style="margin:0 0 12px 0;">เรียนคุณ <strong>${displayName}</strong>,</p>
+            <p style="margin:0 0 12px 0;">ยินดีต้อนรับสู่ OaOffice กรุณาคลิกลิงก์ด้านล่างเพื่อยืนยันอีเมลของคุณ</p>
+            <p style="margin:0 0 14px 0;"><a href="${confirmUrl}" style="display:inline-block;background:#1a73e8;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;">ยืนยันอีเมล</a></p>
+            <p style="margin:0 0 18px 0;color:#374151;">หากคุณไม่ได้สมัครสมาชิก สามารถเพิกเฉยอีเมลฉบับนี้ได้</p>
+
+            <hr style="border:none;border-top:1px solid #eef1f4;margin:18px 0;">
+
+            <!-- EN -->
+            <p style="margin:0 0 12px 0;">Dear <strong>${displayName}</strong>,</p>
+            <p style="margin:0 0 12px 0;">Welcome to OaOffice. Please verify your email address by clicking the button below.</p>
+            <p style="margin:0 0 14px 0;"><a href="${confirmUrl}" style="display:inline-block;background:#1a73e8;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;">Verify Email</a></p>
+            <p style="margin:0 0 6px 0;color:#374151;">If you did not create an account, you can ignore this email.</p>
+
+            <div style="margin-top:18px;padding:12px 14px;background:#f9fafb;border:1px solid #eef1f4;border-radius:8px;color:#4b5563;">
+              <div style="font-weight:600;margin-bottom:6px;">Support / ติดต่อทีมสนับสนุน</div>
+              <div style="font-size:13px;">${SUPPORT_EMAIL}</div>
+            </div>
+          </div>
+          <div style="padding:12px 20px;border-top:1px solid #eef1f4;background:#ffffff;color:#6b7280;font:12px Segoe UI,Arial,Helvetica,sans-serif;">
+            <div>© ${new Date().getFullYear()} OaOffice. This is an automated message; please do not reply.</div>
+          </div>
+        </div>
+      </div>`;
+
+      await transporter.sendMail({
+        from: `"OaOffice Notifications" <${process.env.EMAIL_USER}>`,
+        to: email,
+        subject: subject,
+        html,
+        text,
+        replyTo: SUPPORT_EMAIL
+      });
+    }
 
     res.json({ message: 'สมัครสมาชิกสำเร็จ กรุณายืนยันอีเมลก่อนเข้าสู่ระบบ' });
   } catch (err) {
@@ -165,17 +208,65 @@ router.post('/forgot-password', async (req, res) => {
 
     const resetUrl = `${process.env.CLIENT_URL}/reset-password?token=${resetToken}`;
 
-    await transporter.sendMail({
-      from: `"Oaoffice Devs" <${process.env.EMAIL_USER}>`,
-      to: email,
-      subject: 'รีเซ็ตรหัสผ่านใหม่',
-      html: `
-        <p>คุณได้ร้องขอรีเซ็ตรหัสผ่าน</p>
-        <p>คลิกที่ลิงก์เพื่อรีเซ็ตรหัสผ่าน:</p>
-        <a href="${resetUrl}">${resetUrl}</a>
-        <p>หากคุณไม่ได้ทำรายการนี้ โปรดละเว้นอีเมลนี้</p>
-      `
-    });
+    {
+      const subject = `OaOffice | รีเซ็ตรหัสผ่าน / Password Reset`;
+      const displayName = user.name || user.username || '';
+      const text = [
+        // TH
+        `เรียนคุณ ${displayName},`,
+        `เราได้รับคำร้องเพื่อรีเซ็ตรหัสผ่านของคุณ กรุณาคลิกลิงก์ด้านล่างเพื่อดำเนินการ:`,
+        `${resetUrl}`,
+        `หากคุณไม่ได้ทำรายการนี้ สามารถเพิกเฉยอีเมลฉบับนี้ได้เลย.`,
+        '',
+        // EN
+        `Dear ${displayName},`,
+        `We received a request to reset your password. Click the link below to proceed:`,
+        `${resetUrl}`,
+        `If you did not make this request, you can ignore this email.`,
+        `Support: ${SUPPORT_EMAIL}`
+      ].join('\n');
+
+      const html = `
+      <div style="background:#f7f8fa;padding:24px;">
+        <div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e6e8eb;border-radius:10px;overflow:hidden;">
+          <div style="padding:16px 20px;border-bottom:1px solid #eef1f4;background:#ffffff;">
+            <div style="font:600 16px Segoe UI,Arial,Helvetica,sans-serif;color:#111827;">OaOffice — Password Reset</div>
+          </div>
+          <div style="padding:20px 24px;font:400 14px/1.7 Segoe UI,Arial,Helvetica,sans-serif;color:#111827;">
+            <!-- TH -->
+            <p style="margin:0 0 12px 0;">เรียนคุณ <strong>${displayName}</strong>,</p>
+            <p style="margin:0 0 12px 0;">เราได้รับคำร้องเพื่อรีเซ็ตรหัสผ่านของคุณ กรุณาคลิกลิงก์ด้านล่างเพื่อดำเนินการ</p>
+            <p style="margin:0 0 14px 0;"><a href="${resetUrl}" style="display:inline-block;background:#1a73e8;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;">รีเซ็ตรหัสผ่าน</a></p>
+            <p style="margin:0 0 18px 0;color:#374151;">หากคุณไม่ได้ทำรายการนี้ สามารถเพิกเฉยอีเมลฉบับนี้ได้</p>
+
+            <hr style="border:none;border-top:1px solid #eef1f4;margin:18px 0;">
+
+            <!-- EN -->
+            <p style="margin:0 0 12px 0;">Dear <strong>${displayName}</strong>,</p>
+            <p style="margin:0 0 12px 0;">We received a request to reset your password. Click the button below to continue.</p>
+            <p style="margin:0 0 14px 0;"><a href="${resetUrl}" style="display:inline-block;background:#1a73e8;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;">Reset Password</a></p>
+            <p style="margin:0 0 6px 0;color:#374151;">If you did not make this request, you can ignore this email.</p>
+
+            <div style="margin-top:18px;padding:12px 14px;background:#f9fafb;border:1px solid #eef1f4;border-radius:8px;color:#4b5563;">
+              <div style="font-weight:600;margin-bottom:6px;">Support / ติดต่อทีมสนับสนุน</div>
+              <div style="font-size:13px;">${SUPPORT_EMAIL}</div>
+            </div>
+          </div>
+          <div style="padding:12px 20px;border-top:1px solid #eef1f4;background:#ffffff;color:#6b7280;font:12px Segoe UI,Arial,Helvetica,sans-serif;">
+            <div>© ${new Date().getFullYear()} OaOffice. This is an automated message; please do not reply.</div>
+          </div>
+        </div>
+      </div>`;
+
+      await transporter.sendMail({
+        from: `"OaOffice Notifications" <${process.env.EMAIL_USER}>`,
+        to: email,
+        subject: subject,
+        html,
+        text,
+        replyTo: SUPPORT_EMAIL
+      });
+    }
 
     res.json({ message: 'ส่งลิงก์รีเซ็ตรหัสผ่านไปยังอีเมลเรียบร้อยแล้ว' });
   } catch (err) {
