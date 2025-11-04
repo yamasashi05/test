@@ -267,8 +267,41 @@ export default function InvoicePaperPage() {
             setLineDisabledReason(null);
             setLineData({ message: response.data?.message || '' });
             setLineTargets(Array.isArray(response.data?.targets) ? response.data.targets : []);
+            // Load available users/groups
             await fetchLineRecipientOptions(headers);
-            setSelectedLineUserIds([]);
+
+            // Attempt to preselect customer's LINE user ID(s)
+            let defaultUserIds = [];
+            try {
+                if (quotation?.customer_id) {
+                    const customerRes = await axios.get(
+                        `${process.env.REACT_APP_API_URL}/api/customers/id/${quotation.customer_id}`,
+                        { headers }
+                    );
+                    const customer = customerRes.data || {};
+                    const possibleIds = [
+                        customer.line_user_id,
+                        customer.line_userid,
+                        customer.line_user,
+                        customer.lineId,
+                        customer.line_id,
+                        customer.lineUserId,
+                        customer.line,
+                        customer.line_uid,
+                    ].filter(Boolean);
+                    // Also check nested shapes
+                    if (customer.line_user && typeof customer.line_user === 'object') {
+                        if (customer.line_user.user_id) possibleIds.push(customer.line_user.user_id);
+                        if (customer.line_user.id) possibleIds.push(customer.line_user.id);
+                    }
+                    // Normalize and dedupe
+                    defaultUserIds = [...new Set(possibleIds.map(String))];
+                }
+            } catch (e) {
+                console.warn('Unable to prefetch customer LINE user id:', e.response?.data || e.message);
+            }
+
+            setSelectedLineUserIds(defaultUserIds);
             setSelectedLineGroupIds([]);
             setShowLineModal(true);
         } catch (err) {
@@ -889,35 +922,7 @@ const handleFileChange = (e) => {
                             </div>
                         )}
                     </div>
-                    {(selectedLineUserIds.length > 0 || selectedLineGroupIds.length > 0) && (
-                        <div className="mb-3">
-                            <label>Additional Recipients</label>
-                            <ul className="list-unstyled small mb-0">
-                                {selectedLineUserIds.map((userId) => {
-                                    const user = lineUsers.find((u) => u.user_id === userId);
-                                    const display = user?.display_name || userId;
-                                    return (
-                                        <li key={`line-user:${userId}`}>
-                                            <span className="fw-semibold">{display}</span>
-                                            {display !== userId && <span className="text-muted"> ({userId})</span>}
-                                            <span className="text-muted"> (user)</span>
-                                        </li>
-                                    );
-                                })}
-                                {selectedLineGroupIds.map((groupId) => {
-                                    const group = lineGroups.find((g) => g.id === groupId);
-                                    const display = group?.label || groupId;
-                                    return (
-                                        <li key={`line-group:${groupId}`}>
-                                            <span className="fw-semibold">{display}</span>
-                                            {display !== groupId && <span className="text-muted"> ({groupId})</span>}
-                                            <span className="text-muted"> (group)</span>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        </div>
-                    )}
+                    
                     <div className="mb-3">
                         <label>Message</label>
                         <textarea
