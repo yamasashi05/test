@@ -2,7 +2,7 @@
 import { useParams } from 'react-router-dom';
 import InvoicePaper from './InvoicePaper';
 import axios from 'axios';
-import { Spinner, Alert, Button, ButtonGroup, Modal } from 'react-bootstrap';
+import { Spinner, Alert, Button, ButtonGroup, Modal, Dropdown, Form } from 'react-bootstrap';
 import html2pdf from 'html2pdf.js';
 import "./InvoicePaper.css";
 
@@ -299,19 +299,7 @@ export default function InvoicePaperPage() {
         setLineData({ message: e.target.value });
     };
 
-    const handleLineUserSelectionChange = (event) => {
-        const values = Array.from(event.target.selectedOptions || [])
-            .map((option) => option.value)
-            .filter(Boolean);
-        setSelectedLineUserIds(values);
-    };
-
-    const handleLineGroupSelectionChange = (event) => {
-        const values = Array.from(event.target.selectedOptions || [])
-            .map((option) => option.value)
-            .filter(Boolean);
-        setSelectedLineGroupIds(values);
-    };
+    // Recipient selection handled via dropdown checkboxes
 
     const handleSendLine = async () => {
         const message = (lineData.message || '').trim();
@@ -803,42 +791,102 @@ const handleFileChange = (e) => {
                             </ul>
                         </div>
                     )}
+                    {/* Unified recipient dropdown for users and groups */}
                     <div className="mb-3">
-                        <label>Additional LINE Users</label>
-                        <select
-                            multiple
-                            className="form-select"
-                            value={selectedLineUserIds}
-                            onChange={handleLineUserSelectionChange}
-                        >
-                            {lineUsers.map((user) => (
-                                <option key={user.user_id} value={user.user_id}>
-                                    {user.display_name || user.user_id}
-                                </option>
-                            ))}
-                        </select>
-                        <small className="text-muted">Hold Ctrl (Cmd on Mac) to select multiple users.</small>
-                        {lineUsers.length === 0 && (
-                            <div className="text-muted small mt-1">No linked LINE users available.</div>
-                        )}
-                    </div>
-                    <div className="mb-3">
-                        <label>LINE Groups</label>
-                        <select
-                            multiple
-                            className="form-select"
-                            value={selectedLineGroupIds}
-                            onChange={handleLineGroupSelectionChange}
-                        >
-                            {lineGroups.map((group) => (
-                                <option key={group.id} value={group.id}>
-                                    {group.label || group.id}
-                                </option>
-                            ))}
-                        </select>
-                        <small className="text-muted">Hold Ctrl (Cmd on Mac) to select multiple groups.</small>
-                        {lineGroups.length === 0 && (
-                            <div className="text-muted small mt-1">No LINE groups available.</div>
+                        <label>Select Additional Recipients</label>
+                        <div>
+                            <Dropdown autoClose="outside">
+                                <Dropdown.Toggle variant="outline-secondary" id="line-recipient-dropdown">
+                                    {(() => {
+                                        const count = selectedLineUserIds.length + selectedLineGroupIds.length;
+                                        return count > 0 ? `Selected ${count}` : 'Choose recipients...';
+                                    })()}
+                                </Dropdown.Toggle>
+                                <Dropdown.Menu style={{ maxHeight: 300, overflowY: 'auto', minWidth: 320 }}>
+                                    <div className="px-3 py-2 text-muted" style={{ fontSize: 12 }}>Users</div>
+                                    {lineUsers.length === 0 && (
+                                        <div className="px-3 text-muted" style={{ fontSize: 12 }}>No linked LINE users</div>
+                                    )}
+                                    {lineUsers.map((user) => {
+                                        const id = user.user_id;
+                                        const label = user.display_name || id;
+                                        const checked = selectedLineUserIds.includes(id);
+                                        return (
+                                            <Dropdown.Item as="div" key={`user-${id}`} className="px-3 py-1">
+                                                <Form.Check
+                                                    type="checkbox"
+                                                    id={`line-user-${id}`}
+                                                    label={label}
+                                                    checked={checked}
+                                                    onChange={() => {
+                                                        setSelectedLineUserIds((prev) =>
+                                                            prev.includes(id)
+                                                                ? prev.filter((v) => v !== id)
+                                                                : [...prev, id]
+                                                        );
+                                                    }}
+                                                />
+                                            </Dropdown.Item>
+                                        );
+                                    })}
+                                    <Dropdown.Divider />
+                                    <div className="px-3 py-2 text-muted" style={{ fontSize: 12 }}>Groups</div>
+                                    {lineGroups.length === 0 && (
+                                        <div className="px-3 text-muted" style={{ fontSize: 12 }}>No LINE groups</div>
+                                    )}
+                                    {lineGroups.map((group) => {
+                                        const id = group.id;
+                                        const label = group.label || id;
+                                        const checked = selectedLineGroupIds.includes(id);
+                                        return (
+                                            <Dropdown.Item as="div" key={`group-${id}`} className="px-3 py-1">
+                                                <Form.Check
+                                                    type="checkbox"
+                                                    id={`line-group-${id}`}
+                                                    label={label}
+                                                    checked={checked}
+                                                    onChange={() => {
+                                                        setSelectedLineGroupIds((prev) =>
+                                                            prev.includes(id)
+                                                                ? prev.filter((v) => v !== id)
+                                                                : [...prev, id]
+                                                        );
+                                                    }}
+                                                />
+                                            </Dropdown.Item>
+                                        );
+                                    })}
+                                </Dropdown.Menu>
+                            </Dropdown>
+                        </div>
+                        {(selectedLineUserIds.length > 0 || selectedLineGroupIds.length > 0) && (
+                            <div className="mt-2">
+                                <div className="small text-muted mb-1">Selected recipients</div>
+                                <ul className="list-unstyled small mb-0">
+                                    {selectedLineUserIds.map((userId) => {
+                                        const user = lineUsers.find((u) => u.user_id === userId);
+                                        const display = user?.display_name || userId;
+                                        return (
+                                            <li key={`sel-user:${userId}`}>
+                                                <span className="fw-semibold">{display}</span>
+                                                {display !== userId && <span className="text-muted"> ({userId})</span>}
+                                                <span className="text-muted"> (user)</span>
+                                            </li>
+                                        );
+                                    })}
+                                    {selectedLineGroupIds.map((groupId) => {
+                                        const group = lineGroups.find((g) => g.id === groupId);
+                                        const display = group?.label || groupId;
+                                        return (
+                                            <li key={`sel-group:${groupId}`}>
+                                                <span className="fw-semibold">{display}</span>
+                                                {display !== groupId && <span className="text-muted"> ({groupId})</span>}
+                                                <span className="text-muted"> (group)</span>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </div>
                         )}
                     </div>
                     {(selectedLineUserIds.length > 0 || selectedLineGroupIds.length > 0) && (
