@@ -72,6 +72,7 @@
   grid-template-columns: 1fr auto auto; /* brand | links | cta */
   align-items: center;
   gap: 20px;
+  position: relative; /* for mobile absolute menu button */
 }
 
 /* ============ Brand ============ */
@@ -172,4 +173,57 @@
 /* ============ Motion reduce ============ */
 @media (prefers-reduced-motion: reduce){
   .mhp-nav, .mhp-link, .mhp-cta{ transition: none; }
+}
+
+/* ============ Mobile hamburger button ============ */
+.mhp-menu-btn{
+  display: none;
+  background: transparent; border: 0; padding: 8px; cursor: pointer;
+  justify-self: end;
+}
+.mhp-menu-icon{
+  position: relative; display: inline-block; width: 24px; height: 2px; background: var(--mhp-text);
+}
+.mhp-menu-icon::before, .mhp-menu-icon::after{
+  content: ""; position: absolute; left: 0; width: 24px; height: 2px; background: var(--mhp-text);
+  transition: transform .2s ease, top .2s ease, opacity .2s ease;
+}
+.mhp-menu-icon::before{ top: -7px; }
+.mhp-menu-icon::after{ top: 7px; }
+.mhp-menu-icon.is-open{ background: transparent; }
+.mhp-menu-icon.is-open::before{ top: 0; transform: rotate(45deg); }
+.mhp-menu-icon.is-open::after{ top: 0; transform: rotate(-45deg); }
+
+/* Show hamburger and hide CTA on mobile */
+@media (max-width: 900px){
+  .mhp-cta{ display: none; }
+  .mhp-menu-btn{ display: inline-flex; position: absolute; right: 20px; top: 50%; transform: translateY(-50%); }
+}
+
+/* ============ Mobile menu panel ============ */
+.mhp-mobile{
+  position: fixed; left: 0; right: 0; top: 72px; z-index: 999;
+  /* Solid panel for readability */
+  background: #ffffff;
+  /* Force dark palette inside the panel */
+  --mhp-text: #0b1220;
+  --mhp-text-dim: #334155;
+  --mhp-border: rgba(2,6,23,.08);
+  color: var(--mhp-text);
+  border-top: 1px solid var(--mhp-border);
+  box-shadow: 0 10px 30px rgba(0,0,0,.12);
+  transform: translateY(-8px);
+  opacity: 0; pointer-events: none;
+  transition: transform .2s ease, opacity .2s ease;
+}
+.mhp-mobile.is-open{ transform: translateY(0); opacity: 1; pointer-events: auto; }
+.mhp-mobile__nav{ display: flex; flex-direction: column; padding: 12px 16px; }
+.mhp-mobile__link{
+  display: block; padding: 14px 10px; text-decoration: none; color: var(--mhp-text-dim); font-weight: 600;
+}
+.mhp-mobile__link:hover{ color: var(--mhp-text); }
+.mhp-mobile__cta{
+  margin: 8px 10px 4px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 12px 16px; border-radius: 10px; text-decoration: none; font-weight: 700;
+  background: #111827; color: #fff;
 }
