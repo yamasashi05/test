@@ -16,6 +16,7 @@ export default function UploadPreviewExcel() {
     const [loading, setLoading] = useState(false);
     const [visibleRows, setVisibleRows] = useState(50);
     const [showHelp, setShowHelp] = useState(false);
+    const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
     const scrollRef = useRef(null);
     const isDragging = useRef(false);
     const startX = useRef(0);
@@ -68,6 +69,53 @@ export default function UploadPreviewExcel() {
         setVisibleRows(prev => Math.min(prev + 50, data.length));
     };
 
+    // Sync language with Sidebar
+    useEffect(() => {
+        const onLang = (e) => setLanguage(e.detail || localStorage.getItem('language') || 'th');
+        const onStorage = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
+        window.addEventListener('language-changed', onLang);
+        window.addEventListener('storage', onStorage);
+        return () => {
+            window.removeEventListener('language-changed', onLang);
+            window.removeEventListener('storage', onStorage);
+        };
+    }, []);
+
+    const lang = {
+        th: {
+            helpTitle: 'คู่มือการใช้งาน',
+            helpSteps: [
+                'เลือกไฟล์ Excel ที่ต้องการอัปโหลด (.xlsx เท่านั้น)',
+                'คลิก "อัปโหลดและดูพรีวิว" ระบบจะแสดงข้อมูลให้ตรวจสอบและแก้ไขได้',
+                'สามารถแก้ไขข้อมูลได้จากตารางโดยตรง',
+                'เมื่อเสร็จแล้วคลิก "ดาวน์โหลดไฟล์ที่ประมวลผล" เพื่อบันทึกกลับเป็น Excel',
+            ],
+            close: 'ปิด',
+            scrollLeft: '◀ เลื่อนไปซ้าย',
+            scrollRight: 'เลื่อนไปขวา ▶',
+            scrollUp: '▲ เลื่อนขึ้น',
+            scrollDown: '▼ เลื่อนลง',
+            column: 'คอลัมน์',
+            loadMore: 'โหลดเพิ่มอีก 50 แถว',
+        },
+        en: {
+            helpTitle: 'User Guide',
+            helpSteps: [
+                'Select an Excel file to upload (.xlsx only)',
+                'Click "Upload & Preview" to review and edit data',
+                'Edit cells directly in the table',
+                'Click "Download Processed File" to save back to Excel',
+            ],
+            close: 'Close',
+            scrollLeft: '◀ Scroll Left',
+            scrollRight: 'Scroll Right ▶',
+            scrollUp: '▲ Scroll Up',
+            scrollDown: '▼ Scroll Down',
+            column: 'Column',
+            loadMore: 'Load 50 more rows',
+        },
+    };
+
     return (
         <Container fluid className="mt-4">
             <LedgerUploader
@@ -91,28 +139,27 @@ export default function UploadPreviewExcel() {
 
             <Modal show={showHelp} onHide={() => setShowHelp(false)}>
                 <Modal.Header closeButton>
-                    <Modal.Title>คู่มือการใช้งาน</Modal.Title>
+                    <Modal.Title>{lang[language].helpTitle}</Modal.Title>
                 </Modal.Header>
                 <Modal.Body>
                     <ol>
-                        <li>เลือกไฟล์ Excel ที่ต้องการอัปโหลด (.xlsx เท่านั้น)</li>
-                        <li>คลิก "อัปโหลดและดูพรีวิว" ระบบจะแสดงข้อมูลให้ตรวจสอบและแก้ไขได้</li>
-                        <li>สามารถแก้ไขข้อมูลได้จากตารางโดยตรง</li>
-                        <li>เมื่อเสร็จแล้วคลิก "ดาวน์โหลดไฟล์ที่ประมวลผล" เพื่อบันทึกกลับเป็น Excel</li>
+                        {lang[language].helpSteps.map((s, i) => (
+                            <li key={i}>{s}</li>
+                        ))}
                     </ol>
                 </Modal.Body>
                 <Modal.Footer>
-                    <Button variant="secondary" onClick={() => setShowHelp(false)}>ปิด</Button>
+                    <Button variant="secondary" onClick={() => setShowHelp(false)}>{lang[language].close}</Button>
                 </Modal.Footer>
             </Modal>
 
             {data.length > 0 && (
                 <>
                     <div className="d-flex justify-content-center gap-2 mb-2 sticky-bottom bg-white py-2 border-top" style={{ zIndex: 999 }}>
-                        <Button size="sm" variant="outline-secondary" onClick={() => scrollBy(-1)}>◀ เลื่อนไปซ้าย</Button>
-                        <Button size="sm" variant="outline-secondary" onClick={() => scrollBy(1)}>เลื่อนไปขวา ▶</Button>
-                        <Button size="sm" variant="outline-secondary" onClick={() => scrollBy(0, -1)}>▲ เลื่อนขึ้น</Button>
-                        <Button size="sm" variant="outline-secondary" onClick={() => scrollBy(0, 1)}>▼ เลื่อนลง</Button>
+                        <Button size="sm" variant="outline-secondary" onClick={() => scrollBy(-1)}>{lang[language].scrollLeft}</Button>
+                        <Button size="sm" variant="outline-secondary" onClick={() => scrollBy(1)}>{lang[language].scrollRight}</Button>
+                        <Button size="sm" variant="outline-secondary" onClick={() => scrollBy(0, -1)}>{lang[language].scrollUp}</Button>
+                        <Button size="sm" variant="outline-secondary" onClick={() => scrollBy(0, 1)}>{lang[language].scrollDown}</Button>
                     </div>
 
                     <div
@@ -138,7 +185,7 @@ export default function UploadPreviewExcel() {
                                                 minWidth: 120
                                             }}
                                         >
-                                            คอลัมน์ {colIndex + 1}
+                                            {lang[language].column} {colIndex + 1}
                                         </th>
                                     ))}
                                 </tr>
@@ -167,9 +214,7 @@ export default function UploadPreviewExcel() {
 
                     {visibleRows < data.length && (
                         <div className="text-center my-3">
-                            <Button variant="secondary" onClick={handleLoadMore}>
-                                โหลดเพิ่มอีก 50 แถว
-                            </Button>
+                            <Button variant="secondary" onClick={handleLoadMore}>{lang[language].loadMore}</Button>
                         </div>
                     )}
                 </>
