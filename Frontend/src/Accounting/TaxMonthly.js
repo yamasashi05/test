@@ -56,6 +56,127 @@ export default function TaxMonthlyCards() {
 
   // ✅ Modal ใบเสร็จ (ReceiptForm)
   const [showReceiptModal, setShowReceiptModal] = useState(false);
+
+  // ====== Language (sync with Sidebar toggle) ======
+  const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
+  useEffect(() => {
+    const onLangEvt = (e) => setLanguage(e?.detail || localStorage.getItem('language') || 'th');
+    const onStorage = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
+    window.addEventListener('language-changed', onLangEvt);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('language-changed', onLangEvt);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  // UI strings
+  const STR = useMemo(() => ({
+    th: {
+      currency: 'บาท',
+      company: 'บริษัท',
+      unknownCompany: 'ไม่ทราบชื่อบริษัท',
+      notice: 'แจ้งเตือน',
+      newPayment: 'รับเงินใหม่',
+      amountLabel: 'จำนวน',
+      taxTotal: 'รวมภาษี',
+      customerDue: 'ลูกค้าต้องชำระ',
+      outstanding: 'ยอดค้าง',
+      dueToday: '(ภายในวันนี้)',
+      overdueDays: (n) => `(เกินกำหนด ${n} วัน)`,
+      created: 'สร้างแล้ว',
+      createInvoice: 'สร้าง Invoice',
+      ivCreatedWithRef: (iv) => `สร้างแล้ว (IV: ${iv})`,
+      tipLinkSMEFirst: 'โปรดเชื่อมบริษัท SME ผู้ออกบิลก่อน',
+      tipNoDeposit: 'ไม่มีรายการ “ฝากจ่าย” ที่มีจำนวนเงิน',
+      tipCreateFromDeposit: 'สร้างใบแจ้งหนี้จากรายการฝากจ่ายของเดือนนี้',
+      receivePayment: 'รับชำระเงิน',
+      details: 'ข้อมูล',
+      linkCompanySME: 'เชื่อมบริษัท (SME - ผู้ออกบิล IV)',
+      searchSMEPlaceholder: 'ค้นหา/เลือกบริษัท SME...',
+      linkCompany: 'เชื่อมบริษัท',
+      invoiceBy: 'Invoice By',
+      invoiceByPlaceholder: 'ชื่อผู้วางบิล',
+      selectCreate: 'เลือก/สร้าง',
+      selectedItems: 'รายการที่เลือก',
+      noItemsSelected: 'ยังไม่ได้เลือกรายการ',
+      noChecklistSelected: 'ยังไม่ได้เลือกรายการ checklist',
+      selectCreateChecklist: 'เลือก/สร้าง Checklist',
+      preparedBy: 'ผู้จัดทำ',
+      reviewedBy: 'ผู้ตรวจทาน',
+      chooseOrTypeName: 'เลือกหรือพิมพ์ชื่อ',
+      preparedDate: 'วันที่จัดทำ',
+      reviewedDate: 'วันที่ตรวจ',
+      amount: 'จำนวนเงิน',
+      paymentType: 'ประเภทการจ่ายเงิน',
+      paymentTypeOptions: ['ลูกค้าจ่าย', 'จ่ายแทน', 'ฝากจ่าย'],
+      close: 'ปิด',
+      saveAll: 'บันทึกทั้งหมด',
+      recordReceiptTitle: 'บันทึกใบเสร็จ',
+      unknownName: 'ไม่ทราบชื่อ',
+      updatedItems: 'รายการอัปเดตใหม่',
+      export: 'ส่งออก',
+      cancel: 'ยกเลิก',
+      clickCardTip: 'คลิกการ์ดเพื่อเลือก/แก้ไขหัวข้อในโมดอล',
+      dueTodayBadge: 'ภายในวันนี้',
+      dueTodayTitle: (d) => `ครบกำหนด: วันนี้ (${d || '-'})`,
+      overdueBadge: (n) => `เกินกำหนด ${n} วัน`,
+      overdueTitle: (d) => `ครบกำหนดเมื่อ: ${d || '-'}`,
+    },
+    en: {
+      currency: 'THB',
+      company: 'Company',
+      unknownCompany: 'Unknown company',
+      notice: 'Notice',
+      newPayment: 'New payment received',
+      amountLabel: 'Amount',
+      taxTotal: 'Tax Total',
+      customerDue: 'Customer Due',
+      outstanding: 'Outstanding',
+      dueToday: '(Due Today)',
+      overdueDays: (n) => `(Overdue ${n} days)`,
+      created: 'Created',
+      createInvoice: 'Create Invoice',
+      ivCreatedWithRef: (iv) => `Created (IV: ${iv})`,
+      tipLinkSMEFirst: 'Link SME billing company first',
+      tipNoDeposit: 'No "deposit" items with amount',
+      tipCreateFromDeposit: 'Create invoice from this month’s deposit items',
+      receivePayment: 'Receive Payment',
+      details: 'Details',
+      linkCompanySME: 'Link Company (SME - Invoice Issuer)',
+      searchSMEPlaceholder: 'Search/Select SME company...',
+      linkCompany: 'Link Company',
+      invoiceBy: 'Invoice By',
+      invoiceByPlaceholder: 'Biller Name',
+      selectCreate: 'Select/Create',
+      selectedItems: 'Selected Items',
+      noItemsSelected: 'No items selected',
+      noChecklistSelected: 'No checklist selected',
+      selectCreateChecklist: 'Select/Create Checklist',
+      preparedBy: 'Prepared By',
+      reviewedBy: 'Reviewed By',
+      chooseOrTypeName: 'Choose or type a name',
+      preparedDate: 'Prepared Date',
+      reviewedDate: 'Reviewed Date',
+      amount: 'Amount',
+      paymentType: 'Payment Type',
+      paymentTypeOptions: ['ลูกค้าจ่าย', 'จ่ายแทน', 'ฝากจ่าย'], // store canonical Thai values
+      close: 'Close',
+      saveAll: 'Save All',
+      recordReceiptTitle: 'Record Receipt',
+      unknownName: 'Unknown',
+      updatedItems: 'New updates',
+      export: 'Export',
+      cancel: 'Cancel',
+      clickCardTip: 'Click the card to select/edit items in the modal',
+      dueTodayBadge: 'Due Today',
+      dueTodayTitle: (d) => `Due: Today (${d || '-'})`,
+      overdueBadge: (n) => `Overdue ${n} days`,
+      overdueTitle: (d) => `Due on: ${d || '-'}`,
+    }
+  }), []);
+
+  const L = STR[language] || STR.th;
   const [receiptCompany, setReceiptCompany] = useState(null);
   const [receiptInvoiceId, setReceiptInvoiceId] = useState(null); // ส่งให้ ReceiptForm ถ้ามี
   // ใกล้ๆ บรรทัด state อื่นๆ
@@ -651,9 +772,9 @@ export default function TaxMonthlyCards() {
   useEffect(() => {
     const handler = async (data) => {
       if (showModal) return;
-      const html = data.items?.length > 0 ? data.items.join('') : esc('รายการอัปเดตใหม่');
-      const companyName = esc(data.name || 'ไม่ทราบชื่อบริษัท');
-      showToast({ icon: 'info', title: `บริษัท ${companyName}`, html });
+      const html = data.items?.length > 0 ? data.items.join('') : esc(L.updatedItems);
+      const companyName = esc(data.name || L.unknownCompany);
+      showToast({ icon: 'info', title: `${L.company} ${companyName}`, html });
       await fetchAll();
     };
 
@@ -668,8 +789,8 @@ export default function TaxMonthlyCards() {
     const handlePayment = (data) => {
       showToast({
         icon: 'success',
-        title: `💰 รับเงินใหม่: ${esc(data.name || 'ไม่ทราบชื่อ')}`,
-        html: esc(`จำนวน: ${parseFloat(data.amount_received).toLocaleString()} บาท`)
+        title: `💰 ${L.newPayment}: ${esc(data.name || L.unknownName)}`,
+        html: esc(`${L.amountLabel}: ${parseFloat(data.amount_received).toLocaleString()} ${L.currency}`)
       });
       fetchAll();
     };
@@ -1609,8 +1730,8 @@ export default function TaxMonthlyCards() {
           ))}
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={() => setShowExportModal(false)}>ยกเลิก</Button>
-          <Button variant="primary" onClick={handleExportToExcel}>ส่งออก</Button>
+          <Button variant="secondary" onClick={() => setShowExportModal(false)}>{L.cancel}</Button>
+          <Button variant="primary" onClick={handleExportToExcel}>{L.export}</Button>
         </Modal.Footer>
       </Modal>
 
@@ -1652,7 +1773,7 @@ export default function TaxMonthlyCards() {
 
             return (
               <Col key={company.id}>
-                <OverlayTrigger placement="top" overlay={<Tooltip>คลิกการ์ดเพื่อเลือก/แก้ไขหัวข้อในโมดอล</Tooltip>}>
+                <OverlayTrigger placement="top" overlay={<Tooltip>{L.clickCardTip}</Tooltip>}>
                   <Card
                     className={`position-relative shadow-sm rounded-4 border-0 mb-3 ${cardVariantClass}`}
                     onClick={() => openModal(company)}
@@ -1676,9 +1797,9 @@ export default function TaxMonthlyCards() {
                               boxShadow: '0 0 4px rgba(0,0,0,0.2)',
                               userSelect: 'none'
                             }}
-                            title={`ครบกำหนด: วันนี้ (${hdr?.due_date || '-'})`}
+                            title={STR[language].dueTodayTitle(hdr?.due_date)}
                           >
-                            ⏳ ภายในวันนี้
+                            ⏳ {L.dueTodayBadge}
                           </div>
                         ) : isOverdue ? (
                           <div
@@ -1691,9 +1812,9 @@ export default function TaxMonthlyCards() {
                               boxShadow: '0 0 4px rgba(0,0,0,0.2)',
                               userSelect: 'none'
                             }}
-                            title={`ครบกำหนดเมื่อ: ${hdr?.due_date || '-'}`}
+                            title={STR[language].overdueTitle(hdr?.due_date)}
                           >
-                            ⏰ เกินกำหนด {overdueDays} วัน
+                            ⏰ {STR[language].overdueBadge(overdueDays)}
                           </div>
                         ) : null}
                       </div>
@@ -1853,24 +1974,24 @@ export default function TaxMonthlyCards() {
                         <Col md={4}>
                           <Alert variant="info" className="py-2 mb-0 shadow-sm">
                             <i className="bi bi-calculator me-1" />
-                            <strong>รวมภาษี:</strong> {formatTotalAmount(company.id)} บาท
+                            <strong>{L.taxTotal}:</strong> {formatTotalAmount(company.id)} {L.currency}
                           </Alert>
                         </Col>
                         <Col md={4}>
                           <Alert variant="warning" className="py-2 mb-0 shadow-sm">
                             <i className="bi bi-arrow-repeat me-1" />
-                            <strong>ลูกค้าต้องชำระ:</strong> {getTotalDueByCompany(company.id).toLocaleString()} บาท
+                            <strong>{L.customerDue}:</strong> {getTotalDueByCompany(company.id).toLocaleString()} {L.currency}
                           </Alert>
                         </Col>
                         <Col md={4}>
                           <Alert variant={isOverdue ? 'danger' : dueToday ? 'warning' : 'secondary'} className="py-2 mb-0 shadow-sm">
                             <i className="bi bi-exclamation-circle-fill me-1" />
-                            <strong>ยอดค้าง:</strong>{' '}
-                            {Number(outstandingByCompany[company.id] ?? 0).toLocaleString()} บาท
+                            <strong>{L.outstanding}:</strong>{' '}
+                            {Number(outstandingByCompany[company.id] ?? 0).toLocaleString()} {L.currency}
                             {dueToday ? (
-                              <span className="ms-2">(ภายในวันนี้)</span>
+                              <span className="ms-2">{L.dueToday}</span>
                             ) : isOverdue ? (
-                              <span className="ms-2">(เกินกำหนด {overdueDays} วัน)</span>
+                              <span className="ms-2">{STR[language].overdueDays(overdueDays)}</span>
                             ) : null}
                           </Alert>
 
@@ -1880,18 +2001,19 @@ export default function TaxMonthlyCards() {
                       <div className="position-absolute end-0 bottom-0 m-2 d-flex gap-2">
                        
 
-                        {/* ปุ่มสร้าง Invoice */}
+                        {/* ปุ่มสร้าง Invoice */
+                        }
                         <OverlayTrigger
                           placement="top"
                           overlay={
                             <Tooltip>
                               {(() => {
                                 const hasSME = !!(dataByCompany[company.id]?.header?.sme_company_id);
-                                if (!hasSME) return 'โปรดเชื่อมบริษัท SME ผู้ออกบิลก่อน';
-                                if (dataByCompany[company.id]?.header?.invoice_ref) return `สร้างแล้ว (IV: ${dataByCompany[company.id]?.header?.invoice_ref})`;
+                                if (!hasSME) return L.tipLinkSMEFirst;
+                                if (dataByCompany[company.id]?.header?.invoice_ref) return STR[language].ivCreatedWithRef(dataByCompany[company.id]?.header?.invoice_ref);
                                 const hasDeposit = Object.values(list).some(it => it.payment_type === 'ฝากจ่าย' && parseFloat(it.amount || 0) > 0);
-                                if (!hasDeposit) return 'ไม่มีรายการ “ฝากจ่าย” ที่มีจำนวนเงิน';
-                                return 'สร้างใบแจ้งหนี้จากรายการฝากจ่ายของเดือนนี้';
+                                if (!hasDeposit) return L.tipNoDeposit;
+                                return L.tipCreateFromDeposit;
                               })()}
                             </Tooltip>
                           }
@@ -1903,7 +2025,7 @@ export default function TaxMonthlyCards() {
                               disabled={!(!!dataByCompany[company.id]?.header?.sme_company_id) || !!dataByCompany[company.id]?.header?.invoice_ref}
                               onClick={(e) => { e.stopPropagation(); handleCreateInvoice(company); }}
                             >
-                              <i className="bi bi-receipt-cutoff me-1" /> {dataByCompany[company.id]?.header?.invoice_ref ? 'สร้างแล้ว' : 'สร้าง Invoice'}
+                              <i className="bi bi-receipt-cutoff me-1" /> {dataByCompany[company.id]?.header?.invoice_ref ? L.created : L.createInvoice}
                             </Button>
                           </span>
                         </OverlayTrigger>
@@ -1914,7 +2036,7 @@ export default function TaxMonthlyCards() {
                           size="sm"
                           onClick={(e) => { e.stopPropagation(); openReceiptForm(company); }}
                         >
-                          <i className="bi bi-cash-coin me-1" /> รับชำระเงิน
+                          <i className="bi bi-cash-coin me-1" /> {L.receivePayment}
                         </Button>
                       </div>
                     </Card.Body>
@@ -1929,12 +2051,12 @@ export default function TaxMonthlyCards() {
       < Modal show={showModal} onHide={() => setShowModal(false)} size="lg" >
         <Modal.Header closeButton className="bg-primary text-white">
           <Modal.Title className="w-100">
-            🧾 ข้อมูล {activeCompany?.name}
+            🧾 {L.details} {activeCompany?.name}
             <div className="mt-2">
               <Row className="g-2 align-items-end">
                 <Col md={4}>
                   <Form.Group>
-                    <Form.Label className="text-white fw-bold">เชื่อมบริษัท (SME - ผู้ออกบิล IV)</Form.Label>
+                    <Form.Label className="text-white fw-bold">{L.linkCompanySME}</Form.Label>
                     <CreatableSelect
                       isClearable
                       isLoading={smeBusy}
@@ -1945,7 +2067,7 @@ export default function TaxMonthlyCards() {
                       getOptionValue={(opt) => String(opt?.value ?? '')}
                       getOptionLabel={(opt) => String(opt?.label ?? '')}
                       onChange={(opt) => setSmeSelected(opt)}
-                      placeholder="ค้นหา/เลือกบริษัท SME..."
+                      placeholder={L.searchSMEPlaceholder}
                       menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
                       menuPosition="fixed"
                       styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
@@ -1955,15 +2077,15 @@ export default function TaxMonthlyCards() {
 
                 <Col md={2} className="text-md-end">
                   <Button variant="light" className="w-100" onClick={handleSaveSmeLink}>
-                    <i className="bi bi-link-45deg me-1" /> เชื่อมบริษัท
+                    <i className="bi bi-link-45deg me-1" /> {L.linkCompany}
                   </Button>
                 </Col>
 
                 <Col md={4}>
                   <Form.Group>
-                    <Form.Label className="text-white fw-bold">Invoice By</Form.Label>
+                    <Form.Label className="text-white fw-bold">{L.invoiceBy}</Form.Label>
                     <Form.Control
-                      placeholder="ชื่อผู้วางบิล"
+                      placeholder={L.invoiceByPlaceholder}
                       value={headerData.invoice_by}
                       onChange={e => setHeaderData(prev => ({ ...prev, invoice_by: e.target.value }))}
                     />
@@ -1973,7 +2095,7 @@ export default function TaxMonthlyCards() {
                 <Col md={2} className="text-md-end">
                   <Button variant="light" className="w-100" onClick={openChecklistPicker}>
                     <i className="bi bi-plus-square me-1" />
-                    เลือก/สร้าง
+                    {L.selectCreate}
                   </Button>
                 </Col>
               </Row>
@@ -1985,12 +2107,12 @@ export default function TaxMonthlyCards() {
           <Row>
             <Col md={3} className="border-end pe-2" style={{ overflowY: 'auto', maxHeight: '65vh' }}>
               <div className="fw-bold mb-2">
-                <i className="bi bi-bookmarks me-1" /> รายการที่เลือก
+                <i className="bi bi-bookmarks me-1" /> {L.selectedItems}
               </div>
 
               {modalSelectedItems.length === 0 && (
                 <Alert variant="secondary" className="py-2 small">
-                  ยังไม่ได้เลือกรายการ
+                  {L.noItemsSelected}
                 </Alert>
               )}
 
@@ -2014,9 +2136,9 @@ export default function TaxMonthlyCards() {
               {modalSelectedItems.length === 0 && (
                 <div className="d-flex flex-column align-items-center justify-content-center text-muted" style={{ minHeight: 240 }}>
                   <i className="bi bi-ui-checks-grid" style={{ fontSize: 48 }} />
-                  <div className="mt-2">ยังไม่ได้เลือกรายการ checklist</div>
+                  <div className="mt-2">{L.noChecklistSelected}</div>
                   <Button variant="outline-primary" size="sm" className="mt-3" onClick={openChecklistPicker}>
-                    <i className="bi bi-plus-square me-1" /> เลือก/สร้าง Checklist
+                    <i className="bi bi-plus-square me-1" /> {L.selectCreateChecklist}
                   </Button>
                 </div>
               )}
@@ -2034,12 +2156,12 @@ export default function TaxMonthlyCards() {
 
                     <Row className="g-3">
                       <Col md={6}>
-                        <Form.Label>ผู้จัดทำ</Form.Label>
+                        <Form.Label>{L.preparedBy}</Form.Label>
                         <CreatableSelect
                           options={preparedByOptions}
                           value={data.prepared_by ? (preparedByOptions.find(o => o.value === data.prepared_by) || { value: data.prepared_by, label: data.prepared_by }) : null}
                           onChange={selected => handleEditInputChange(activeCompany.id, code, 'prepared_by', selected ? selected.value : '')}
-                          placeholder="เลือกหรือพิมพ์ชื่อ"
+                          placeholder={L.chooseOrTypeName}
                           isClearable
                           getOptionValue={(opt) => String(opt?.value ?? '')}
                           getOptionLabel={(opt) => String(opt?.label ?? '')}
@@ -2050,12 +2172,12 @@ export default function TaxMonthlyCards() {
                       </Col>
 
                       <Col md={6}>
-                        <Form.Label>ผู้ตรวจทาน</Form.Label>
+                        <Form.Label>{L.reviewedBy}</Form.Label>
                         <CreatableSelect
                           options={preparedByOptions}
                           value={data.reviewed_by ? (preparedByOptions.find(o => o.value === data.reviewed_by) || { value: data.reviewed_by, label: data.reviewed_by }) : null}
                           onChange={selected => handleEditInputChange(activeCompany.id, code, 'reviewed_by', selected ? selected.value : '')}
-                          placeholder="เลือกหรือพิมพ์ชื่อ"
+                          placeholder={L.chooseOrTypeName}
                           isClearable
                           getOptionValue={(opt) => String(opt?.value ?? '')}
                           getOptionLabel={(opt) => String(opt?.label ?? '')}
@@ -2066,7 +2188,7 @@ export default function TaxMonthlyCards() {
                       </Col>
 
                       <Col md={6}>
-                        <Form.Label>วันที่จัดทำ</Form.Label>
+                        <Form.Label>{L.preparedDate}</Form.Label>
                         <Form.Control
                           type="date"
                           value={data.prepared_date}
@@ -2075,7 +2197,7 @@ export default function TaxMonthlyCards() {
                       </Col>
 
                       <Col md={6}>
-                        <Form.Label>วันที่ตรวจ</Form.Label>
+                        <Form.Label>{L.reviewedDate}</Form.Label>
                         <Form.Control
                           type="date"
                           value={data.reviewed_date}
@@ -2084,7 +2206,7 @@ export default function TaxMonthlyCards() {
                       </Col>
 
                       <Col md={6}>
-                        <Form.Label>จำนวนเงิน</Form.Label>
+                        <Form.Label>{L.amount}</Form.Label>
                         <Form.Control
                           type="number"
                           step="0.01"
@@ -2095,14 +2217,18 @@ export default function TaxMonthlyCards() {
                       </Col>
 
                       <Col md={6}>
-                        <Form.Label>ประเภทการจ่ายเงิน</Form.Label>
-                        <div className="btn-group w-100" role="group" aria-label="ประเภทการจ่ายเงิน">
-                          {['ลูกค้าจ่าย', 'จ่ายแทน', 'ฝากจ่าย'].map(type => (
+                        <Form.Label>{L.paymentType}</Form.Label>
+                        <div className="btn-group w-100" role="group" aria-label={L.paymentType}>
+                          {STR[language].paymentTypeOptions.map((type, idx) => (
                             <input
                               key={type}
                               type="button"
                               className={`btn btn-outline-primary ${data.payment_type === type ? 'active' : ''} ${!data.payment_type && triedSubmit ? 'border-danger' : ''}`}
-                              value={type}
+                              value={
+                                language === 'th'
+                                  ? type
+                                  : (idx === 0 ? 'Customer Pays' : idx === 1 ? 'Pay On Behalf' : 'Deposit')
+                              }
                               onClick={() => handleEditInputChange(activeCompany.id, code, 'payment_type', type)}
                             />
                           ))}
@@ -2118,10 +2244,10 @@ export default function TaxMonthlyCards() {
 
         <Modal.Footer className="bg-white">
           <Button variant="secondary" onClick={() => setShowModal(false)}>
-            <i className="bi bi-x-lg me-1" />ปิด
+            <i className="bi bi-x-lg me-1" />{L.close}
           </Button>
           <Button variant="primary" onClick={handleSaveAll}>
-            <i className="bi bi-save me-1" />บันทึกทั้งหมด
+            <i className="bi bi-save me-1" />{L.saveAll}
           </Button>
         </Modal.Footer>
       </Modal >
@@ -2129,7 +2255,7 @@ export default function TaxMonthlyCards() {
       {/* ✅ Modal ใบเสร็จ (แทนที่ modal รับชำระเงินเดิมทั้งหมด) */}
       <Modal show={showReceiptModal} onHide={() => setShowReceiptModal(false)} size="xl" centered>
         <Modal.Header closeButton>
-          <Modal.Title>🧾 บันทึกใบเสร็จ — {receiptCompany?.name || '-'}</Modal.Title>
+          <Modal.Title>🧾 {L.recordReceiptTitle} — {receiptCompany?.name || '-'}</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <ReceiptForm
