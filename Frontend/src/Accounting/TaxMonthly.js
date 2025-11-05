@@ -20,6 +20,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CreatableSelect from 'react-select/creatable';
 import axios from 'axios';
+import api from '../api';
 import { useNavigate } from 'react-router-dom';
 import {
   Card, Button, Form, Modal, Row, Col, Container,
@@ -38,20 +39,7 @@ const BILLING_BASE = process.env.REACT_APP_BILLING_BASE_URL || window.location.o
 // ===== SweetAlert2 =====
 const MySwal = withReactContent(Swal);
 
-// ===== รายชื่อผู้จัดทำ/ผู้ตรวจทาน แบบเลือกหรือพิมพ์เพิ่มได้ =====
-const preparedByOptions = [
-  { value: 'Nid', label: 'Nid' },
-  { value: 'Mai', label: 'Mai' },
-  { value: 'Nene', label: 'Nene' },
-  { value: 'Pado', label: 'Pado' },
-  { value: 'Lukpuk', label: 'Lukpuk' },
-  { value: 'Husnee', label: 'Husnee' },
-  { value: 'Saweeyah', label: 'Saweeyah' },
-  { value: 'Uswatee', label: 'Uswatee' },
-  { value: 'Nidnoi', label: 'Nidnoi' },
-  { value: 'Earth', label: 'Earth' },
-  { value: 'Piii Mai', label: 'Piii Mai' },
-];
+// ===== รายชื่อผู้จัดทำ/ผู้ตรวจทาน แบบเลือกหรือพิมพ์เพิ่มได้ (โหลดจาก API) =====
 
 // ทำให้ข้อมูลจาก BE อยู่ในรูปแบบเดียวกันเสมอ
 
@@ -131,6 +119,34 @@ export default function TaxMonthlyCards() {
 
   // ====== UX flags ======
   const [triedSubmit, setTriedSubmit] = useState(false);
+
+  // ====== Users for Prepared/Reviewed By ======
+  const [users, setUsers] = useState([]);
+  const [usersBusy, setUsersBusy] = useState(false);
+
+  // โหลดรายชื่อผู้ใช้สำหรับ preparedByOptions/reviewedByOptions
+  useEffect(() => {
+    const loadUsers = async () => {
+      try {
+        setUsersBusy(true);
+        const { data } = await api.get("/users");
+        setUsers(Array.isArray(data) ? data : []);
+      } catch (e) {
+        setUsers([]);
+      } finally {
+        setUsersBusy(false);
+      }
+    };
+    loadUsers();
+  }, []);
+
+  const preparedByOptions = useMemo(
+    () => (users || [])
+      .map(u => u && (u.username || u.name || u.email))
+      .filter(Boolean)
+      .map(name => ({ value: name, label: name })),
+    [users]
+  );
 
   // ====== Utils ======
   const token = localStorage.getItem('token');
