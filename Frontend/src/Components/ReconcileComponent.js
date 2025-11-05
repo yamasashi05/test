@@ -1,5 +1,5 @@
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button, Modal, Row, Col, Spinner, Alert } from 'react-bootstrap';
 import axios from 'axios';
 import Swal from 'sweetalert2';
@@ -14,6 +14,51 @@ export default function ReconcileModalButton() {
   const [loading, setLoading] = useState(false);
   const [draggingLedger, setDraggingLedger] = useState(false);
   const [draggingBank, setDraggingBank] = useState(false);
+  const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
+
+  const lang = {
+    th: {
+      buttonTitle: '🔍 กระทบยอด Ledger กับ Bank',
+      modalTitle: '🔍 กระทบยอด Ledger กับ Bank',
+      ledger: 'Ledger',
+      bank: 'Bank',
+      dragLedger: '📂 ลากหรือเลือกไฟล์ Ledger',
+      dragBank: '🏦 ลากหรือเลือกไฟล์ Bank',
+      cancel: 'ยกเลิก',
+      start: 'เริ่ม Reconcile',
+      warnSelectBoth: 'กรุณาเลือกไฟล์ Ledger และ Bank',
+      fileSelected: 'เลือกไฟล์แล้ว: ',
+      downloadSuccess: 'ดาวน์โหลดไฟล์เปรียบเทียบแล้ว',
+      errorTitle: 'เกิดข้อผิดพลาดในการเปรียบเทียบ',
+    },
+    en: {
+      buttonTitle: '🔍 Reconcile Ledger & Bank',
+      modalTitle: '🔍 Reconcile Ledger & Bank',
+      ledger: 'Ledger',
+      bank: 'Bank',
+      dragLedger: '📂 Drag or choose Ledger file',
+      dragBank: '🏦 Drag or choose Bank file',
+      cancel: 'Cancel',
+      start: 'Start Reconcile',
+      warnSelectBoth: 'Please select both Ledger and Bank files',
+      fileSelected: 'Selected file: ',
+      downloadSuccess: 'Reconciled file downloaded',
+      errorTitle: 'Error during reconciliation',
+    },
+  };
+
+  useEffect(() => {
+    const handleLanguageChange = (e) => setLanguage(e.detail || localStorage.getItem('language') || 'th');
+    const handleStorage = (e) => {
+      if (e.key === 'language') setLanguage(e.newValue || 'th');
+    };
+    window.addEventListener('language-changed', handleLanguageChange);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('language-changed', handleLanguageChange);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
 
   const handleClose = () => setShow(false);
   const handleShow = () => setShow(true);
@@ -22,7 +67,7 @@ export default function ReconcileModalButton() {
     if (!ledgerFile || !bankFile) {
       return MySwal.fire({
         icon: 'warning',
-        title: 'กรุณาเลือกไฟล์ Ledger และ Bank',
+        title: lang[language].warnSelectBoth,
         toast: true,
         position: 'top-end',
         timer: 3000,
@@ -53,7 +98,7 @@ export default function ReconcileModalButton() {
 
       MySwal.fire({
         icon: 'success',
-        title: 'ดาวน์โหลดไฟล์เปรียบเทียบแล้ว',
+        title: lang[language].downloadSuccess,
         toast: true,
         position: 'top-end',
         timer: 3000,
@@ -64,7 +109,7 @@ export default function ReconcileModalButton() {
       console.error(err);
       MySwal.fire({
         icon: 'error',
-        title: 'เกิดข้อผิดพลาดในการเปรียบเทียบ',
+        title: lang[language].errorTitle,
         toast: true,
         position: 'top-end',
         timer: 3000,
@@ -84,7 +129,7 @@ export default function ReconcileModalButton() {
         onFileSelect(file);
         MySwal.fire({
           icon: 'info',
-          title: `เลือกไฟล์แล้ว: ${file.name}`,
+          title: `${lang[language].fileSelected}${file.name}`,
           toast: true,
           position: 'top-end',
           timer: 1500,
@@ -106,7 +151,7 @@ export default function ReconcileModalButton() {
         onFileSelect(file);
         MySwal.fire({
           icon: 'info',
-          title: `เลือกไฟล์แล้ว: ${file.name}`,
+          title: `${lang[language].fileSelected}${file.name}`,
           toast: true,
           position: 'top-end',
           timer: 1500,
@@ -132,18 +177,18 @@ export default function ReconcileModalButton() {
   return (
     <>
       <Button variant="outline-warning" onClick={handleShow}>
-        🔍 Reconcile Ledger กับ Bank
+        {lang[language].buttonTitle}
       </Button>
 
       <Modal show={show} onHide={handleClose} size="lg" centered>
         <Modal.Header closeButton>
-          <Modal.Title>🔍 Reconcile Ledger กับ Bank</Modal.Title>
+          <Modal.Title>{lang[language].modalTitle}</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <Row className="mb-3">
             <Col md={6}>
-              <h6 className="text-center text-muted">Ledger</h6>
-              <DragDropZone label="📂 ลากหรือเลือกไฟล์ Ledger" onFileSelect={setLedgerFile} dragging={draggingLedger} setDragging={setDraggingLedger} />
+              <h6 className="text-center text-muted">{lang[language].ledger}</h6>
+              <DragDropZone label={lang[language].dragLedger} onFileSelect={setLedgerFile} dragging={draggingLedger} setDragging={setDraggingLedger} />
               {ledgerFile && (
                 <Alert variant="info" className="mt-2 py-1 px-2">
                   📄 <strong>{ledgerFile.name}</strong>
@@ -151,8 +196,8 @@ export default function ReconcileModalButton() {
               )}
             </Col>
             <Col md={6}>
-              <h6 className="text-center text-muted">Bank</h6>
-              <DragDropZone label="🏦 ลากหรือเลือกไฟล์ Bank" onFileSelect={setBankFile} dragging={draggingBank} setDragging={setDraggingBank} />
+              <h6 className="text-center text-muted">{lang[language].bank}</h6>
+              <DragDropZone label={lang[language].dragBank} onFileSelect={setBankFile} dragging={draggingBank} setDragging={setDraggingBank} />
               {bankFile && (
                 <Alert variant="info" className="mt-2 py-1 px-2">
                   📄 <strong>{bankFile.name}</strong>
@@ -162,9 +207,9 @@ export default function ReconcileModalButton() {
           </Row>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={handleClose}>ยกเลิก</Button>
+          <Button variant="secondary" onClick={handleClose}>{lang[language].cancel}</Button>
           <Button variant="warning" onClick={handleReconcile} disabled={loading}>
-            {loading ? <Spinner animation="border" size="sm" /> : 'เริ่ม Reconcile'}
+            {loading ? <Spinner animation="border" size="sm" /> : lang[language].start}
           </Button>
         </Modal.Footer>
       </Modal>

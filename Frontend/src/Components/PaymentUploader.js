@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { Card, Button, Row, Col, Spinner, Collapse } from 'react-bootstrap';
 import { useDropzone } from 'react-dropzone';
 import Swal from 'sweetalert2';
@@ -18,7 +18,78 @@ export default function PaymentSteps() {
   const [file3, setFile3] = useState(null); // matched_invoice_pv_combined.xlsx
   const [file4, setFile4] = useState(null); // UOB.xlsx
   const [openStep3, setOpenStep3] = useState(false);
+  const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
   const token = localStorage.getItem('token');
+
+  useEffect(() => {
+    const onLang = (e) => setLanguage(e.detail || localStorage.getItem('language') || 'th');
+    const onStorage = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
+    window.addEventListener('language-changed', onLang);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('language-changed', onLang);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const lang = {
+    th: {
+      needBoth: 'กรุณาเลือกไฟล์ทั้ง 2 ฝั่ง',
+      bankResultOk: 'ดาวน์โหลดผลลัพธ์เรียบร้อย',
+      processError: 'เกิดข้อผิดพลาดในการประมวลผล',
+      needFile: 'กรุณาเลือกไฟล์ก่อน',
+      downloadOk: 'ดาวน์โหลดไฟล์สำเร็จ',
+      downloadErr: 'เกิดข้อผิดพลาดในการดาวน์โหลด',
+      uploadErrTitle: 'ผิดพลาด',
+      uploadErrText: 'เกิดข้อผิดพลาดในการอัปโหลดไฟล์',
+      header: 'ขั้นตอนการประมวลผลรายงานจ่ายชำระหนี้ บริษัท ปทุมเฟล็กซ์ แพ็คเกจจิ้ง จำกัด (สำนักงานใหญ่)',
+      step1Btn: 'อัปโหลดไฟล์ & ดาวน์โหลดผลลัพธ์',
+      step1DropIdle: '📂 ลากไฟล์ รายงานจ่ายชำระหนี้ (.xlsx) มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์',
+      step1DropActive: '📂 ปล่อยไฟล์ที่นี่...',
+      selectedFile: (n) => `📄 ไฟล์ที่เลือก: ${n}`,
+      downloadBtn: '📥 ดาวน์โหลดผลลัพธ์',
+      step2Btn: 'จับคู่กับใบแจ้งหนี้ (invoice)',
+      outputFromStep1: '📄 Output จาก Step 1',
+      dropFromStep1: '📁 ลากไฟล์ จากขั้นตอนที่1.xlsx หรือคลิกเพื่อเลือก',
+      invoicesHeader: '📄 ใบแจ้งหนี้ (invoice.xlsx)',
+      dropInvoices: '📁 ลากไฟล์ รายงานภาษีซื้อ.xlsx หรือคลิกเพื่อเลือก',
+      step2Action: '🔍 ประมวลผลและดาวน์โหลดผลลัพธ์',
+      step3Btn: 'ตรวจสอบกับธนาคาร (Bank)',
+      step2FileFrom2: '📄 ไฟล์จาก Step 2',
+      dropMatched: '📁 ลากไฟล์ matched_invoice_pv_combined.xlsx หรือคลิกเพื่อเลือก',
+      bankFileHeader: '🏦 ไฟล์ธนาคาร Bank',
+      dropBank: '📁 ลากไฟล์ธนาคาร Bank.xlsx หรือคลิกเพื่อเลือก',
+      step3Action: '🏁 จับคู่และดาวน์โหลดผลลัพธ์ธนาคาร',
+    },
+    en: {
+      needBoth: 'Please select both files',
+      bankResultOk: 'Result downloaded',
+      processError: 'Error during processing',
+      needFile: 'Please select a file first',
+      downloadOk: 'Download successful',
+      downloadErr: 'Error during download',
+      uploadErrTitle: 'Error',
+      uploadErrText: 'An error occurred while uploading files',
+      header: 'Payment report processing steps - Pathumflex Packaging (Head Office)',
+      step1Btn: 'Upload & Download Result',
+      step1DropIdle: '📂 Drag Payment Report (.xlsx) here or click to choose',
+      step1DropActive: '📂 Drop the file here...',
+      selectedFile: (n) => `📄 Selected: ${n}`,
+      downloadBtn: '📥 Download Result',
+      step2Btn: 'Match with Invoices',
+      outputFromStep1: '📄 Output from Step 1',
+      dropFromStep1: '📁 Drag file from Step 1 (.xlsx) or click to choose',
+      invoicesHeader: '📄 Invoices (invoice.xlsx)',
+      dropInvoices: '📁 Drag Purchase Tax Report (.xlsx) or click to choose',
+      step2Action: '🔍 Process & Download Result',
+      step3Btn: 'Check with Bank',
+      step2FileFrom2: '📄 File from Step 2',
+      dropMatched: '📁 Drag matched_invoice_pv_combined.xlsx or click to choose',
+      bankFileHeader: '🏦 Bank file',
+      dropBank: '📁 Drag Bank.xlsx or click to choose',
+      step3Action: '🏁 Match & Download Bank Result',
+    },
+  };
   const onDropFile3 = useCallback((acceptedFiles) => {
     if (acceptedFiles.length > 0) {
       setFile3(acceptedFiles[0]);
@@ -46,7 +117,7 @@ export default function PaymentSteps() {
     if (!file3 || !file4) {
       return MySwal.fire({
         icon: 'warning',
-        title: 'กรุณาเลือกไฟล์ทั้ง 2 ฝั่ง',
+        title: lang[language].needBoth,
         toast: true,
         position: 'top-end',
         timer: 3000,
@@ -79,7 +150,7 @@ export default function PaymentSteps() {
 
       MySwal.fire({
         icon: 'success',
-        title: 'ดาวน์โหลดผลลัพธ์เรียบร้อย',
+        title: lang[language].bankResultOk,
         toast: true,
         position: 'top-end',
         timer: 2000,
@@ -89,7 +160,7 @@ export default function PaymentSteps() {
       console.error(err);
       MySwal.fire({
         icon: 'error',
-        title: 'เกิดข้อผิดพลาดในการประมวลผล',
+        title: lang[language].processError,
         toast: true,
         position: 'top-end',
         timer: 3000,
@@ -145,7 +216,7 @@ export default function PaymentSteps() {
     if (!file) {
       return MySwal.fire({
         icon: 'warning',
-        title: 'กรุณาเลือกไฟล์ก่อน',
+        title: lang[language].needFile,
         toast: true,
         position: 'top-end',
         timer: 3000,
@@ -182,7 +253,7 @@ export default function PaymentSteps() {
 
       MySwal.fire({
         icon: 'success',
-        title: 'ดาวน์โหลดไฟล์สำเร็จ',
+        title: lang[language].downloadOk,
         toast: true,
         position: 'top-end',
         timer: 2000,
@@ -192,7 +263,7 @@ export default function PaymentSteps() {
       console.error(err);
       MySwal.fire({
         icon: 'error',
-        title: 'เกิดข้อผิดพลาดในการดาวน์โหลด',
+        title: lang[language].downloadErr,
         toast: true,
         position: 'top-end',
         timer: 3000,
@@ -208,7 +279,7 @@ export default function PaymentSteps() {
     if (!file1 || file2List.length === 0) {
       return MySwal.fire({
         icon: 'warning',
-        title: 'กรุณาเลือกไฟล์ทั้ง 2 ฝั่ง',
+        title: lang[language].needBoth,
         toast: true,
         position: 'top-end',
         timer: 3000,
@@ -235,8 +306,8 @@ export default function PaymentSteps() {
 
       MySwal.fire({
         icon: 'success',
-        title: 'สำเร็จ!',
-        text: 'จับคู่ใบแจ้งหนี้เรียบร้อยแล้ว',
+        title: 'Success!',
+        text: language === 'th' ? 'จับคู่ใบแจ้งหนี้เรียบร้อยแล้ว' : 'Invoices matched successfully',
         toast: true,
         position: 'top-end',
         timer: 3000,
@@ -246,8 +317,8 @@ export default function PaymentSteps() {
       console.error(err);
       MySwal.fire({
         icon: 'error',
-        title: 'ผิดพลาด',
-        text: 'เกิดข้อผิดพลาดในการอัปโหลดไฟล์',
+        title: lang[language].uploadErrTitle,
+        text: lang[language].uploadErrText,
         toast: true,
         position: 'top-end',
         timer: 3000,
@@ -263,7 +334,7 @@ export default function PaymentSteps() {
       <Card.Body>
         <h5 className="mb-4 fw-bold">
           <i className="bi bi-gear-fill me-2 text-primary"></i>
-          ขั้นตอนการประมวลผลรายงานจ่ายชำระหนี้ บริษัท ปทุมเฟล็กซ์ แพ็คเกจจิ้ง จำกัด (สำนักงานใหญ่)
+          {lang[language].header}
         </h5>
 
         {/* STEP 1 */}
@@ -275,7 +346,7 @@ export default function PaymentSteps() {
           variant="primary"
         >
           <i className="bi bi-1-circle me-2"></i>
-          อัปโหลดไฟล์ & ดาวน์โหลดผลลัพธ์
+          {lang[language].step1Btn}
         </Button>
 
         <Collapse in={openStep1}>
@@ -283,17 +354,22 @@ export default function PaymentSteps() {
             <div {...getRootProps({ className: 'dropzone p-5 border border-primary rounded text-center bg-white mb-3' })}>
               <input {...getInputProps()} />
               {isDragActive ? (
-                <p>📂 ปล่อยไฟล์ที่นี่...</p>
+                <p>{lang[language].step1DropActive}</p>
               ) : (
-                <p>📂 ลากไฟล์ รายงานจ่ายชำระหนี้ (.xlsx) มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์</p>
+                <p>{lang[language].step1DropIdle}</p>
               )}
-              {file && <p className="mt-2 text-success">📄 ไฟล์ที่เลือก: <strong>{file.name}</strong></p>}
+              {file && (
+                <p className="mt-2 text-success">
+                  {language === 'th' ? '📄 ไฟล์ที่เลือก: ' : '📄 Selected: '}
+                  <strong>{file.name}</strong>
+                </p>
+              )}
             </div>
 
             <Row className="text-center">
               <Col>
                 <Button variant="success" onClick={handleDownload} disabled={loading || !file}>
-                  {loading ? <Spinner animation="border" size="sm" /> : '📥 ดาวน์โหลดผลลัพธ์'}
+                  {loading ? <Spinner animation="border" size="sm" /> : lang[language].downloadBtn}
                 </Button>
               </Col>
             </Row>
@@ -309,26 +385,26 @@ export default function PaymentSteps() {
           variant="secondary"
         >
           <i className="bi bi-2-circle me-2"></i>
-          จับคู่กับใบแจ้งหนี้ (invoice)
+          {lang[language].step2Btn}
         </Button>
 
         <Collapse in={openStep2}>
           <div id="step2-collapse" className="mb-4 border p-3 rounded bg-light">
             <Row>
               <Col md={6}>
-                <h6 className="mb-2 text-primary">📄 Output จาก Step 1</h6>
+                <h6 className="mb-2 text-primary">{lang[language].outputFromStep1}</h6>
                 <div {...step2Dropzone1.getRootProps({ className: 'dropzone p-4 border border-primary rounded text-center bg-white mb-3' })}>
                   <input {...step2Dropzone1.getInputProps()} />
-                  <p>📁 ลากไฟล์ จากขั้นตอนที่1.xlsx หรือคลิกเพื่อเลือก</p>
+                  <p>{lang[language].dropFromStep1}</p>
                 </div>
                 {file1 && <div className="alert alert-success p-2">✅ <strong>{file1.name}</strong></div>}
               </Col>
 
               <Col md={6}>
-                <h6 className="mb-2 text-success">📄 ใบแจ้งหนี้ (invoice.xlsx)</h6>
+                <h6 className="mb-2 text-success">{lang[language].invoicesHeader}</h6>
                 <div {...step2Dropzone2.getRootProps({ className: 'dropzone p-4 border border-success rounded text-center bg-white mb-3' })}>
                   <input {...step2Dropzone2.getInputProps()} />
-                  <p>📁 ลากไฟล์ รายงานภาษีซื้อ.xlsx หรือคลิกเพื่อเลือก</p>
+                  <p>{lang[language].dropInvoices}</p>
                 </div>
                 {file2List.length > 0 && (
                   <div className="alert alert-success p-2">
@@ -348,7 +424,7 @@ export default function PaymentSteps() {
                   onClick={handleStep2Upload}
                   disabled={loading || !file1 || file2List.length === 0}
                 >
-                  {loading ? <Spinner animation="border" size="sm" /> : '🔍 ประมวลผลและดาวน์โหลดผลลัพธ์'}
+                  {loading ? <Spinner animation="border" size="sm" /> : lang[language].step2Action}
                 </Button>
               </Col>
             </Row>
@@ -364,26 +440,26 @@ export default function PaymentSteps() {
           variant="warning"
         >
           <i className="bi bi-3-circle me-2"></i>
-          ตรวจสอบกับธนาคาร (Bank)
+          {lang[language].step3Btn}
         </Button>
 
         <Collapse in={openStep3}>
           <div id="step3-collapse" className="mb-4 border p-3 rounded bg-light">
             <Row>
               <Col md={6}>
-                <h6 className="mb-2 text-primary">📄 ไฟล์จาก Step 2</h6>
+                <h6 className="mb-2 text-primary">{lang[language].step2FileFrom2}</h6>
                 <div {...step3Dropzone1.getRootProps({ className: 'dropzone p-4 border border-primary rounded text-center bg-white mb-3' })}>
                   <input {...step3Dropzone1.getInputProps()} />
-                  <p>📁 ลากไฟล์ matched_invoice_pv_combined.xlsx หรือคลิกเพื่อเลือก</p>
+                  <p>{lang[language].dropMatched}</p>
                 </div>
                 {file3 && <div className="alert alert-success p-2">✅ <strong>{file3.name}</strong></div>}
               </Col>
 
               <Col md={6}>
-                <h6 className="mb-2 text-warning">🏦 ไฟล์ธนาคาร Bank</h6>
+                <h6 className="mb-2 text-warning">{lang[language].bankFileHeader}</h6>
                 <div {...step3Dropzone2.getRootProps({ className: 'dropzone p-4 border border-warning rounded text-center bg-white mb-3' })}>
                   <input {...step3Dropzone2.getInputProps()} />
-                  <p>📁 ลากไฟล์ธนาคาร Bank.xlsx หรือคลิกเพื่อเลือก</p>
+                  <p>{lang[language].dropBank}</p>
                 </div>
                 {file4 && <div className="alert alert-success p-2">✅ <strong>{file4.name}</strong></div>}
               </Col>
@@ -396,7 +472,7 @@ export default function PaymentSteps() {
                   onClick={handleStep3Upload}
                   disabled={loading || !file3 || !file4}
                 >
-                  {loading ? <Spinner animation="border" size="sm" /> : '🏁 จับคู่และดาวน์โหลดผลลัพธ์ธนาคาร'}
+                  {loading ? <Spinner animation="border" size="sm" /> : lang[language].step3Action}
                 </Button>
               </Col>
             </Row>
