@@ -4,6 +4,7 @@ import axios from 'axios';
 import * as XLSX from 'xlsx';
 import CreatableSelect from 'react-select/creatable';
 import LineChat from '../Line/LineChat';
+import useLanguage from '../hooks/useLanguage';
 import {
   Container,
   Row,
@@ -51,6 +52,8 @@ const STRINGS = {
     refresh: 'Refresh',
     searchPlaceholder: 'Search...',
     searchContractsPlaceholder: 'Search contracts (name/code e.g., G101)',
+    companySearchLabel: 'Search Company',
+    companySearchPlaceholder: 'Type company/customer/tax id...',
     selectAll: 'Select All',
     clearSelection: 'Clear Selection',
     noItems: 'No items',
@@ -237,7 +240,7 @@ const normalizeDateInput = (value) => {
 };
 
 export default function ServiceContract() {
-  const language = useUILanguage();
+  const { language } = useLanguage();
   const L = STRINGS[language] || STRINGS.en;
   
 
@@ -259,6 +262,37 @@ export default function ServiceContract() {
     } catch (_) {
       // ignore DOM issues
     }
+  }, [language]);
+
+  // Sync visible header and search UI text with current language
+  useEffect(() => {
+    try {
+      const root = document.querySelector('.service-contract');
+      if (!root) return;
+      // Header title/subtitle
+      const headerTitle = root.querySelector('.mb-4 h2.mb-1');
+      if (headerTitle) headerTitle.textContent = (STRINGS[language]?.pageTitle || STRINGS.en.pageTitle);
+      const headerSub = headerTitle?.parentElement?.querySelector('.text-muted.small');
+      if (headerSub) headerSub.textContent = (STRINGS[language]?.pageSubtitle || STRINGS.en.pageSubtitle);
+      // Refresh button label next to header
+      const refreshIcon = root.querySelector('.mb-4 .bi-arrow-repeat');
+      if (refreshIcon && refreshIcon.parentElement) {
+        const btn = refreshIcon.parentElement;
+        const label = (STRINGS[language]?.refresh || STRINGS.en.refresh);
+        const textNode = Array.from(btn.childNodes).find(n => n.nodeType === Node.TEXT_NODE);
+        if (textNode) {
+          textNode.nodeValue = ' ' + label;
+        } else {
+          btn.append(' ' + label);
+        }
+      }
+      // Company search label/placeholder
+      const firstRow = root.querySelector('.align-items-end');
+      const labelEl = firstRow?.querySelector('label.form-label');
+      if (labelEl) labelEl.textContent = (STRINGS[language]?.companySearchLabel || 'ค้นหาบริษัท');
+      const inputEl = firstRow?.querySelector('input[type="text"][placeholder]');
+      if (inputEl) inputEl.setAttribute('placeholder', (STRINGS[language]?.companySearchPlaceholder || 'พิมพ์ชื่อบริษัท/ลูกค้า/เลขประจำตัวผู้เสียภาษี...'));
+    } catch (_) { }
   }, [language]);
 
   // Adjust generic input placeholders in this page when EN is active
