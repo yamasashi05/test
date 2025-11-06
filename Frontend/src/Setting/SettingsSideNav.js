@@ -3,10 +3,11 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   AiOutlineTeam
 } from "react-icons/ai";
-import { FaRegBuilding, FaChartBar, FaUserFriends, FaClipboardList, FaUsersCog , FaUserPlus,FaUserEdit} from "react-icons/fa";
+import { FaRegBuilding, FaChartBar, FaUserFriends, FaClipboardList, FaUsersCog , FaUserPlus,FaUserEdit, FaUserShield } from "react-icons/fa";
 import { TbChartRadar,TbContract } from "react-icons/tb";
 import { BsChevronRight, BsChevronDown } from "react-icons/bs";
 import "../Setting/SettingsSideNav.css";
+import { isPathAllowedForRole } from "../auth/accessControl";
 
 export default function SettingsSideNav() {
   const navigate = useNavigate();
@@ -57,6 +58,7 @@ export default function SettingsSideNav() {
   }), []);
 
   const items = useMemo(() => {
+    const roleLc = (role || '').trim().toLowerCase();
     const base = [
       { key: "serviceContract", label: STR[language]?.serviceContract || STR.en.serviceContract, icon: <TbContract />, path: "/service-contract" },
       { key: "team", label: STR[language]?.team || STR.en.team, icon: <AiOutlineTeam />, path: "/team-management" },
@@ -65,14 +67,26 @@ export default function SettingsSideNav() {
       { key: "coasub", label: STR[language]?.coasub || STR.en.coasub, icon: <FaChartBar />, path: "/ChartOfAccountSub" },
       { key: "customer", label: STR[language]?.customer || STR.en.customer, icon: <FaUserFriends />, path: "/CustomerCRUD" },
       { key: "logs", label: STR[language]?.logs || STR.en.logs, icon: <FaClipboardList />, path: "/logsviewer" },
-    ];
+    ].filter((it) => isPathAllowedForRole(roleLc, it.path));
 
-    const roleChildren = [
-      { key: "user-profile", label: STR[language]?.userProfile || STR.en.userProfile, icon: <FaUserEdit />, path: "/user-profile" },
+    const roleChildrenAll = [
+      // Show User Profile here for non-member roles (members see it in profile panel)
+      ...(roleLc !== 'member' ? [
+        { key: "user-profile", label: STR[language]?.userProfile || STR.en.userProfile, icon: <FaUserEdit />, path: "/user-profile" },
+      ] : []),
+      // Admin/Head-only: Intern Access Control page
+      ...((roleLc === 'admin' || roleLc === 'head') ? [
+        { key: "intern-access", label: 'Intern Access', icon: <FaUserShield />, path: "/intern-access" },
+      ] : []),
       { key: "manage-users", label: STR[language]?.manageUsers || STR.en.manageUsers, icon: <FaUserPlus />, path: "/manage-users" },
-    ].filter((child) => role === 'admin' ? true : child.key !== 'manage-users');
+    ];
+    const roleChildren = roleChildrenAll
+      .filter((child) => (child.key === 'manage-users' ? roleLc === 'admin' : true))
+      .filter((child) => isPathAllowedForRole(roleLc, child.path));
 
-    base.push({ key: "role", label: STR[language]?.role || STR.en.role, icon: <FaUsersCog />, children: roleChildren });
+    if (roleChildren.length > 0) {
+      base.push({ key: "role", label: STR[language]?.role || STR.en.role, icon: <FaUsersCog />, children: roleChildren });
+    }
     return base;
   }, [STR, language, role]);
 

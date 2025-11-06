@@ -31,11 +31,13 @@ import {
   FaClipboardList,
   FaRegEdit,
   FaRobot,
+  FaUserEdit,
 } from "react-icons/fa";
 
 import "./Sidebar.css";
 import SettingsSideNav from "../Setting/SettingsSideNav";
 import api from "../api";
+import { isPathAllowedForRole } from "../auth/accessControl";
 
 const MySwal = withReactContent(Swal);
 
@@ -458,6 +460,7 @@ export default function Sidebar() {
   const { navItems, logoutItem, settingsItem } = useMemo(() => {
     const allItems = lang[language].menuItems || [];
     const logoutLabel = allItems[allItems.length - 1]?.label;
+    const role = (localStorage.getItem("role") || "").trim().toLowerCase();
     const SETTINGS_PATHS = [
       "/service-contract",
       "/team-management",
@@ -475,12 +478,44 @@ export default function Sidebar() {
 
     const settings = allItems.find(isSettings);
     const nav = allItems.filter((item) => item.label !== logoutLabel && item !== settings);
+
+    const checkAllowed = (item) => {
+      if (!item) return false;
+      if (item.action === "open-ai") return isPathAllowedForRole(role, "/ai-assistant");
+      if (item.path === "/manage-users" && role !== 'admin') return false;
+      if (item.path) return isPathAllowedForRole(role, item.path);
+      return true; // non-route items (e.g., logout handled elsewhere)
+    };
+
+    const filterDropdown = (dropdown) => {
+      if (!dropdown?.isDropdown || !Array.isArray(dropdown.subItems)) return null;
+      const filteredSubs = dropdown.subItems.filter((si) => checkAllowed(si));
+      if (filteredSubs.length === 0) return null;
+      return { ...dropdown, subItems: filteredSubs };
+    };
+
+    // Filter main navigation items
+    const filteredNav = nav
+      .map((it) => {
+        if (it.isDropdown) {
+          const updated = filterDropdown(it);
+          return updated; // may be null if nothing allowed
+        }
+        return checkAllowed(it) ? it : null;
+      })
+      .filter(Boolean);
+
+    // Filter settings dropdown separately for profile button logic
+    const filteredSettings = filterDropdown(settings);
     const logout = {
       ...allItems.find((item) => item.label === logoutLabel),
       onClick: handleLogout,
     };
-    return { navItems: nav, logoutItem: logout, settingsItem: settings };
+    return { navItems: filteredNav, logoutItem: logout, settingsItem: filteredSettings };
   }, [language, handleLogout]);
+
+  // Role for conditional UI bits
+  const role = (localStorage.getItem("role") || "").trim().toLowerCase();
 
   const isActive = (path) => path && location.pathname === path;
   const isDropdownActive = (subItems = []) => subItems.some((item) => isActive(item.path));
@@ -797,6 +832,20 @@ export default function Sidebar() {
                     </div>
 
                     <div className="profile-panel__actions">
+                      {role === "member" && (
+                        <button
+                          type="button"
+                          className="btn btn-sm profile-panel__action-btn"
+                          onClick={() => {
+                            setSettingsNavOpen(false);
+                            setOpenDropdown(null);
+                            setProfileOpen(false);
+                            navigate("/user-profile");
+                          }}
+                        >
+                          <FaUserEdit /> {language === 'th' ? 'โปรไฟล์ผู้ใช้' : 'User Profile'}
+                        </button>
+                      )}
                       {settingsItem && (
                         <button
                           type="button"
