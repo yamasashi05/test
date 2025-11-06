@@ -76,11 +76,16 @@ export default function InternAccessControl() {
   const INTERN_OPTIONS = useMemo(() => ([
     { label: 'Timesheet Admin', value: '/timesheet-dashboard' },
     { label: 'OCR', value: '/ocr' },
+    { label: 'OCR Tax', value: '/ocr-results' },
+    { label: 'OCR Document', value: '/ocr-results-doc' },
+    { label: 'OCR Tax Certificates', value: '/ocr-results-taxcert' },
+    { label: 'OCR Credit card statement', value: '/credit' },
+    { label: 'OCR Bank Statement', value: '/bankstatement' },
     { label: 'Reconcile', value: '/reconcile' },
     { label: 'Line Group', value: '/linegroup' },
     { label: 'Registration', value: '/registration' },
     { label: 'Monthly Dashboard', value: '/dashboardformonth' },
-    { label: 'Yearly Dashboard', value: '/dashboard/:year' },
+    { label: 'Finance Year', value: '/dashboard/:year' },
     { label: 'Finance', value: '/:companyId/sme-dashboard' },
     { label: 'Service Contract', value: '/service-contract' },
     { label: 'Team Management', value: '/team-management' },
@@ -237,8 +242,8 @@ export default function InternAccessControl() {
               {!loadingUsers && filteredInternUsers.length === 0 && (
                 <>
                   <small className="text-muted d-block">ไม่พบนักศึกษาฝึกงาน (Intern) ในระบบ — ลองกด Reload หรือล้างคำค้น</small>
-                  <small className="text-muted d-block">TH: หากต้องการให้รายชื่อปรากฏ โปรดเปลี่ยน Role ของผู้ใช้เป็น "intern" ที่หน้า Manage Users</small>
-                  <small className="text-muted d-block">EN: To make interns selectable, please change the user role to "intern" on the Manage Users page</small>
+                  <small className="text-muted d-block"> หากต้องการให้รายชื่อปรากฏ โปรดเปลี่ยน Role ของผู้ใช้เป็น "intern" ที่หน้า Manage Users</small>
+                  <small className="text-muted d-block"> To make interns selectable, please change the user role to "intern" on the Manage Users page</small>
                 </>
               )}
 
