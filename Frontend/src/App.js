@@ -31,6 +31,7 @@ import NotFound from './Components/NotFound';
 import SettingsPage from './Setting/SettingsPage';
 import UserProfilePage from './Setting/UserProfilePage';
 import SidebarLayout from './Components/SidebarLayout';
+import { isPathAllowedForRole } from './Components/accessControl';
 
 // Sme Components
 import Dashboardsme from './Setting/Dashboardsme';
@@ -43,6 +44,7 @@ import CompanyDashboard from './Finance/CompanyDashboard'; // Assuming you have 
 import TeamUsers from './Setting/TeamUsers'; // Assuming you have a TeamUsers component
 import NavDashboard from './Finance/TabNavigation '; // Assuming you have a NavbarWithSidebar component
 import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDashboard component
+import InternAccessControl from './Setting/InternAccessControl';
 
 //Registration
 import Registration from './Accounting/Registration'
@@ -82,6 +84,7 @@ const HIDE_AI_AGENT_PATHS = [
   '/quotation',
   '/receipt',
   '/credit-note',
+  '/intern-access',
 ];
 
 
@@ -93,7 +96,7 @@ const HIDE_AI_AGENT_PATHS = [
 
 function App() {
   const token = localStorage.getItem('token');
-  const role = localStorage.getItem('role');
+  const role = (localStorage.getItem('role') || '').trim().toLowerCase();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -110,6 +113,11 @@ function App() {
     const { includeSidebar = true } = options;
     if (!token) {
       return <Navigate to="/login" replace />;
+    }
+    // Role-based path access guard
+    const currentPath = location.pathname || '/';
+    if (!isPathAllowedForRole(role, currentPath)) {
+      return <Navigate to="/my-timesheet" replace />;
     }
 
     return includeSidebar ? (
@@ -142,7 +150,7 @@ function App() {
         />
         <Route
           path="/dashboard/:year"
-          element={renderProtected(role === 'admin' ? <Dashboard /> : <Employee />)}
+          element={renderProtected((role === 'admin' || role === 'head') ? <Dashboard /> : <Employee />)}
         />
 
 
@@ -170,7 +178,11 @@ function App() {
         />
         <Route
           path="/manage-users"
-          element={renderProtected(role === 'admin' ? <AdminUserPage /> : <Navigate to="/" replace />)}
+          element={renderProtected((role === 'admin' ) ? <AdminUserPage /> : <Navigate to="/" replace />)}
+        />
+        <Route
+          path="/intern-access"
+          element={renderProtected((role === 'admin' || role === 'head') ? <InternAccessControl /> : <Navigate to="/" replace />)}
         />
         <Route
           path="/logsviewer"

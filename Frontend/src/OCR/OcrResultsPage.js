@@ -25,7 +25,7 @@ import ExportExpensesButton from "../Components/ExportExpensesButton";
 import ExportCustomerButton from "../Components/ExportCustomerButton";
 import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
-import useLanguage from "../hooks/useLanguage";
+import useLanguage from "../Components/useLanguage";
 
 export default function OcrResultPage() {
   const [invoices, setInvoices] = useState([]);

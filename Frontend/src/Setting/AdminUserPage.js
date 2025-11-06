@@ -1,5 +1,5 @@
 // AdminUserPage.js
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
@@ -157,7 +157,7 @@ export default function AdminUserPage() {
 
       {/* -- CARD VIEW: For Mobile (hidden on tablet/desktop) -- */}
       <div className="d-md-none">
-        {filteredUsers.length > 0 ? (
+          {filteredUsers.length > 0 ? (
           filteredUsers.map(user => (
             <div className="card mb-3" key={user.id}>
               <div className="card-body">
