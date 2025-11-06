@@ -37,7 +37,7 @@ import {
 import "./Sidebar.css";
 import SettingsSideNav from "../Setting/SettingsSideNav";
 import api from "../api";
-import { isPathAllowedForRole } from "../auth/accessControl";
+import { isPathAllowedForRole } from "./accessControl";
 
 const MySwal = withReactContent(Swal);
 

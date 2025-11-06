@@ -31,7 +31,7 @@ import NotFound from './Components/NotFound';
 import SettingsPage from './Setting/SettingsPage';
 import UserProfilePage from './Setting/UserProfilePage';
 import SidebarLayout from './Components/SidebarLayout';
-import { isPathAllowedForRole } from './auth/accessControl';
+import { isPathAllowedForRole } from './Components/accessControl';
 
 // Sme Components
 import Dashboardsme from './Setting/Dashboardsme';

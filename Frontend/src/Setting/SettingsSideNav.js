@@ -7,7 +7,7 @@ import { FaRegBuilding, FaChartBar, FaUserFriends, FaClipboardList, FaUsersCog ,
 import { TbChartRadar,TbContract } from "react-icons/tb";
 import { BsChevronRight, BsChevronDown } from "react-icons/bs";
 import "../Setting/SettingsSideNav.css";
-import { isPathAllowedForRole } from "../auth/accessControl";
+import { isPathAllowedForRole } from "../Components/accessControl";
 
 export default function SettingsSideNav() {
   const navigate = useNavigate();

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
-import { setInternAllowedPaths, setInternAllowedPathsForUser, getInternAllowedPathsForUser } from '../auth/accessControl';
+import { setInternAllowedPaths, setInternAllowedPathsForUser, getInternAllowedPathsForUser } from '../Components/accessControl';
 
 const MySwal = withReactContent(Swal);
 
