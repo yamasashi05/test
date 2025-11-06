@@ -11,6 +11,7 @@ import "../Setting/SettingsSideNav.css";
 export default function SettingsSideNav() {
   const navigate = useNavigate();
   const location = useLocation();
+  const role = (typeof window !== 'undefined' && window.localStorage && localStorage.getItem('role')) || '';
 
   // Track UI language (sync with Sidebar language toggle)
   const [language, setLanguage] = useState(() => localStorage.getItem("language") || "th");
@@ -55,19 +56,25 @@ export default function SettingsSideNav() {
     },
   }), []);
 
-  const items = useMemo(() => ([
-    { key: "serviceContract", label: STR[language]?.serviceContract || STR.en.serviceContract, icon: <TbContract />, path: "/service-contract" },
-    { key: "team", label: STR[language]?.team || STR.en.team, icon: <AiOutlineTeam />, path: "/team-management" },
-    { key: "company", label: STR[language]?.company || STR.en.company, icon: <FaRegBuilding />, path: "/CRUDSMECompany" },
-    { key: "coa", label: STR[language]?.coa || STR.en.coa, icon: <TbChartRadar />, path: "/ChartOfAccounts" },
-    { key: "coasub", label: STR[language]?.coasub || STR.en.coasub, icon: <FaChartBar />, path: "/ChartOfAccountSub" },
-    { key: "customer", label: STR[language]?.customer || STR.en.customer, icon: <FaUserFriends />, path: "/CustomerCRUD" },
-    { key: "logs", label: STR[language]?.logs || STR.en.logs, icon: <FaClipboardList />, path: "/logsviewer" },
-    { key: "role", label: STR[language]?.role || STR.en.role, icon: <FaUsersCog />, children: [
+  const items = useMemo(() => {
+    const base = [
+      { key: "serviceContract", label: STR[language]?.serviceContract || STR.en.serviceContract, icon: <TbContract />, path: "/service-contract" },
+      { key: "team", label: STR[language]?.team || STR.en.team, icon: <AiOutlineTeam />, path: "/team-management" },
+      { key: "company", label: STR[language]?.company || STR.en.company, icon: <FaRegBuilding />, path: "/CRUDSMECompany" },
+      { key: "coa", label: STR[language]?.coa || STR.en.coa, icon: <TbChartRadar />, path: "/ChartOfAccounts" },
+      { key: "coasub", label: STR[language]?.coasub || STR.en.coasub, icon: <FaChartBar />, path: "/ChartOfAccountSub" },
+      { key: "customer", label: STR[language]?.customer || STR.en.customer, icon: <FaUserFriends />, path: "/CustomerCRUD" },
+      { key: "logs", label: STR[language]?.logs || STR.en.logs, icon: <FaClipboardList />, path: "/logsviewer" },
+    ];
+
+    const roleChildren = [
       { key: "user-profile", label: STR[language]?.userProfile || STR.en.userProfile, icon: <FaUserEdit />, path: "/user-profile" },
       { key: "manage-users", label: STR[language]?.manageUsers || STR.en.manageUsers, icon: <FaUserPlus />, path: "/manage-users" },
-    ] },
-  ]), [STR, language]);
+    ].filter((child) => role === 'admin' ? true : child.key !== 'manage-users');
+
+    base.push({ key: "role", label: STR[language]?.role || STR.en.role, icon: <FaUsersCog />, children: roleChildren });
+    return base;
+  }, [STR, language, role]);
 
   const isActive = (p) => location.pathname === p;
   const [openKeys, setOpenKeys] = useState({ role: false });

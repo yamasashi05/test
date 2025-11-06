@@ -5,6 +5,7 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import 'animate.css';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
+import useLanguage from '../hooks/useLanguage';
 
 const MySwal = withReactContent(Swal);
 const API_BASE = process.env.REACT_APP_API_URL;
@@ -14,6 +15,75 @@ export default function OcrDropzone() {
   const [uploading, setUploading] = useState(false);
   const [docType, setDocType] = useState('');
   const navigate = useNavigate();
+  const { language } = useLanguage();
+
+  const lang = {
+    th: {
+      summarySuccess: 'สำเร็จ',
+      summaryError: 'ผิดพลาด',
+      uploadFailed: 'อัปโหลดไม่สำเร็จ',
+      uploadDoneSomeFailed: 'อัปโหลดเสร็จ (มีบางไฟล์ผิดพลาด)',
+      uploadDone: 'อัปโหลดเสร็จสิ้น',
+      mustChooseDocType: 'กรุณาเลือกรูปแบบเอกสารก่อนอัปโหลด',
+      notLoggedInTitle: 'ยังไม่ได้ล็อกอิน',
+      notLoggedInText: 'กรุณาเข้าสู่ระบบก่อน',
+      uploadingTitle: 'กำลังอัปโหลดไฟล์...',
+      pleaseWait: 'กรุณารอสักครู่',
+      netError: 'เชื่อมต่อเครือข่ายล้มเหลว',
+      ocrError: 'เกิดข้อผิดพลาดระหว่างการ OCR',
+      quotaExceeded: 'โควต้า/สิทธิ์การใช้งาน OCR หมด หรือคีย์ไม่ถูกต้อง',
+      providerDown: 'บริการ OCR ขัดข้อง',
+      requestFailed: 'เรียกใช้งาน OCR ไม่สำเร็จ',
+      header: '📤 อัปโหลดไฟล์ OCR',
+      navInvoices: '📄 ใบกำกับภาษี',
+      navDocs: '📑 เอกสารทั่วไป',
+      navTaxCert: '📄 ใบหัก ณ ที่จ่าย',
+      navCredit: '💳 เครดิต',
+      navBankStatement: '💳 BankStatement',
+      chooseDocType: 'เลือกรูปแบบเอกสาร:',
+      optInvoice: '🧾 ใบกำกับภาษี / ใบเสร็จ / วางบิล',
+      optThaiDoc: '📑 เอกสารทั่วไปภาษาไทย',
+      optTaxCert: '📄 ใบหัก ณ ที่จ่าย / ภ.ง.ด. 50 ทวิ',
+      optThaiCredit: '💳 ใบแจ้งยอดบัตรเครดิตไทย',
+      chooseDocTypeHint: '📌 เลือกประเภทเอกสารก่อนอัปโหลดไฟล์',
+      spinnerUploading: 'กำลังอัปโหลด...',
+      dragDropLead: '📂 ลากและวางไฟล์ PDF หรือรูปภาพเพื่อตรวจ OCR',
+      chooseFiles: '📁 เลือกไฟล์',
+    },
+    en: {
+      summarySuccess: 'Success',
+      summaryError: 'Errors',
+      uploadFailed: 'Upload failed',
+      uploadDoneSomeFailed: 'Upload finished (some files failed)',
+      uploadDone: 'Upload complete',
+      mustChooseDocType: 'Please select a document type before uploading',
+      notLoggedInTitle: 'Not logged in',
+      notLoggedInText: 'Please log in first',
+      uploadingTitle: 'Uploading files...',
+      pleaseWait: 'Please wait',
+      netError: 'Network connection failed',
+      ocrError: 'An error occurred during OCR',
+      quotaExceeded: 'OCR quota exhausted or invalid key',
+      providerDown: 'OCR provider unavailable',
+      requestFailed: 'OCR request failed',
+      header: '📤 Upload OCR Files',
+      navInvoices: '📄 Tax Invoices',
+      navDocs: '📑 General Documents',
+      navTaxCert: '📄 Withholding Tax Cert',
+      navCredit: '💳 Credit',
+      navBankStatement: '💳 Bank Statement',
+      chooseDocType: 'Choose document type:',
+      optInvoice: '🧾 Tax invoice / receipt / billing',
+      optThaiDoc: '📑 Thai general document',
+      optTaxCert: '📄 Withholding tax / PND 50 bis',
+      optThaiCredit: '💳 Thai credit card statement',
+      chooseDocTypeHint: '📌 Select document type before uploading files',
+      spinnerUploading: 'Uploading...',
+      dragDropLead: '📂 Drag and drop PDF or images to OCR',
+      chooseFiles: '📁 Choose files',
+    },
+  };
+  const t = lang[language] || lang.th;
 
   // ---------- helpers ----------
   const summarize = (summary) => {
@@ -22,8 +92,8 @@ export default function OcrDropzone() {
 
     const html = `
       <div style="text-align:left">
-        <div><b>สำเร็จ:</b> ${okList.length} ไฟล์</div>
-        <div><b>ผิดพลาด:</b> ${errList.length} ไฟล์</div>
+        <div><b>${t.summarySuccess}:</b> ${okList.length}</div>
+        <div><b>${t.summaryError}:</b> ${errList.length}</div>
         ${
           errList.length
             ? `<hr/>
@@ -31,7 +101,7 @@ export default function OcrDropzone() {
                  <div style="margin-bottom:6px">
                    • <b>${escapeHtml(s.name)}</b>
                    — <code>${escapeHtml(s.code || '-')}</code>
-                   : ${escapeHtml(s.message || 'อัปโหลดไม่สำเร็จ')}
+                   : ${escapeHtml(s.message || t.uploadFailed)}
                  </div>
                `).join('')}
               `
@@ -41,7 +111,7 @@ export default function OcrDropzone() {
     `;
 
     MySwal.fire({
-      title: errList.length ? 'อัปโหลดเสร็จ (มีบางไฟล์ผิดพลาด)' : 'อัปโหลดเสร็จสิ้น',
+      title: errList.length ? t.uploadDoneSomeFailed : t.uploadDone,
       html,
       icon: errList.length ? 'warning' : 'success',
       width: 640
@@ -65,20 +135,20 @@ export default function OcrDropzone() {
     setFiles(droppedFiles);
 
     if (!docType) {
-      MySwal.fire('กรุณาเลือกรูปแบบเอกสารก่อนอัปโหลด', '', 'warning');
+      MySwal.fire(t.mustChooseDocType, '', 'warning');
       return;
     }
 
     const token = localStorage.getItem('token');
     if (!token) {
-      MySwal.fire('ยังไม่ได้ล็อกอิน', 'กรุณาเข้าสู่ระบบก่อน', 'error');
+      MySwal.fire(t.notLoggedInTitle, t.notLoggedInText, 'error');
       return;
     }
 
     setUploading(true);
     MySwal.fire({
-      title: 'กำลังอัปโหลดไฟล์...',
-      html: 'กรุณารอสักครู่',
+      title: t.uploadingTitle,
+      html: t.pleaseWait,
       allowOutsideClick: false,
       didOpen: () => MySwal.showLoading()
     });
@@ -108,7 +178,7 @@ export default function OcrDropzone() {
             name: file.name,
             status: 'error',
             code: 'NETWORK_ERROR',
-            message: networkErr?.message || 'เชื่อมต่อเครือข่ายล้มเหลว'
+            message: networkErr?.message || t.netError
           });
           // ไล่ไฟล์ถัดไป
           continue;
@@ -152,7 +222,7 @@ export default function OcrDropzone() {
     } catch (err) {
       Swal.close();
       console.error('OCR failed:', err);
-      MySwal.fire('เกิดข้อผิดพลาดระหว่างการ OCR', err?.message || '', 'error');
+      MySwal.fire(t.ocrError, err?.message || '', 'error');
     } finally {
       setUploading(false);
     }
@@ -164,9 +234,9 @@ export default function OcrDropzone() {
     return 'OCR_REQUEST_FAILED';
     };
   const mapHttpToMessage = (status) => {
-    if (status === 429) return 'โควต้า/สิทธิ์การใช้งาน OCR หมด หรือคีย์ไม่ถูกต้อง';
-    if (status === 503) return 'บริการ OCR ขัดข้อง';
-    return 'เรียกใช้งาน OCR ไม่สำเร็จ';
+    if (status === 429) return t.quotaExceeded;
+    if (status === 503) return t.providerDown;
+    return t.requestFailed;
   };
 
   const handleDragOver = (e) => e.preventDefault();
@@ -174,23 +244,23 @@ export default function OcrDropzone() {
   return (
     <div className="container py-5 animate__animated animate__fadeIn">
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-        <h4 className="mb-0">📤 อัปโหลดไฟล์ OCR</h4>
+        <h4 className="mb-0">{t.header}</h4>
         <div className="d-flex flex-wrap gap-2">
-          <button className="btn btn-secondary" onClick={() => navigate('/ocr-results')}>📄 ใบกำกับภาษี</button>
-          <button className="btn btn-secondary" onClick={() => navigate('/ocr-results-doc')}>📑 เอกสารทั่วไป</button>
-          <button className="btn btn-secondary" onClick={() => navigate('/ocr-results-taxcert')}>📄 ใบหัก ณ ที่จ่าย</button>
-          <button className="btn btn-secondary" onClick={() => navigate('/credit')}>💳 เครดิต</button>
-          <button className="btn btn-secondary" onClick={() => navigate('/bankstatement')}>💳 BankStatement</button>
+          <button className="btn btn-secondary" onClick={() => navigate('/ocr-results')}>{t.navInvoices}</button>
+          <button className="btn btn-secondary" onClick={() => navigate('/ocr-results-doc')}>{t.navDocs}</button>
+          <button className="btn btn-secondary" onClick={() => navigate('/ocr-results-taxcert')}>{t.navTaxCert}</button>
+          <button className="btn btn-secondary" onClick={() => navigate('/credit')}>{t.navCredit}</button>
+          <button className="btn btn-secondary" onClick={() => navigate('/bankstatement')}>{t.navBankStatement}</button>
         </div>
       </div>
 
       <div className="mb-4">
-        <label className="form-label fw-bold" htmlFor="docType">เลือกรูปแบบเอกสาร:</label>
+        <label className="form-label fw-bold" htmlFor="docType">{t.chooseDocType}</label>
         {[
-          { value: 'invoice', label: '🧾 ใบกำกับภาษี / ใบเสร็จ / วางบิล' },
-          { value: 'thai_doc', label: '📑 เอกสารทั่วไปภาษาไทย' },
-          { value: 'tax_cert', label: '📄 ใบหัก ณ ที่จ่าย / ภ.ง.ด. 50 ทวิ' },
-          { value: 'thai_credit', label: '💳 ใบแจ้งยอดบัตรเครดิตไทย' }
+          { value: 'invoice', label: t.optInvoice },
+          { value: 'thai_doc', label: t.optThaiDoc },
+          { value: 'tax_cert', label: t.optTaxCert },
+          { value: 'thai_credit', label: t.optThaiCredit }
         ].map(option => (
           <div className="form-check" key={option.value}>
             <input
@@ -205,7 +275,7 @@ export default function OcrDropzone() {
             <label className="form-check-label" htmlFor={option.value}>{option.label}</label>
           </div>
         ))}
-        <p className="mt-2 small text-muted">📌 เลือกประเภทเอกสารก่อนอัปโหลดไฟล์</p>
+        <p className="mt-2 small text-muted">{t.chooseDocTypeHint}</p>
       </div>
 
       <div
@@ -218,7 +288,7 @@ export default function OcrDropzone() {
         {uploading ? (
           <>
             <div className="spinner-border text-primary mb-3" role="status" aria-live="polite">
-              <span className="visually-hidden">กำลังอัปโหลด...</span>
+              <span className="visually-hidden">{t.spinnerUploading}</span>
             </div>
             <ul className="list-unstyled small">
               {files.map((file, idx) => <li key={idx}>📄 {file.name}</li>)}
@@ -226,9 +296,9 @@ export default function OcrDropzone() {
           </>
         ) : (
           <>
-            <p className="lead">📂 ลากและวางไฟล์ PDF หรือรูปภาพเพื่อตรวจ OCR</p>
+            <p className="lead">{t.dragDropLead}</p>
             <label className="btn btn-outline-primary mt-3">
-              📁 เลือกไฟล์
+              {t.chooseFiles}
               <input
                 type="file"
                 multiple

@@ -170,7 +170,7 @@ function App() {
         />
         <Route
           path="/manage-users"
-          element={renderProtected(<AdminUserPage />)}
+          element={renderProtected(role === 'admin' ? <AdminUserPage /> : <Navigate to="/" replace />)}
         />
         <Route
           path="/logsviewer"

@@ -3,6 +3,7 @@ import axios from 'axios';
 import * as XLSX from 'xlsx';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
+import useLanguage from '../hooks/useLanguage';
 
 const MySwal = withReactContent(Swal);
 
@@ -15,6 +16,75 @@ export default function OcrResultDocs() {
   const pageSize = 5;
   const multidocumentType = ['thai_doc', 'iapp_doc'];
   const token = localStorage.getItem('token');
+  const { language } = useLanguage();
+
+  const lang = {
+    th: {
+      pageTitle: '📝 เอกสารทั่วไป (OCR)',
+      pageSubtitle: 'จัดการ ค้นหา และส่งออกผลลัพธ์จาก OCR ได้อย่างง่าย',
+      exportAll: '📤 Export ทั้งหมด',
+      refresh: '🔄 รีเฟรช',
+      searchPlaceholder: 'พิมพ์ชื่อไฟล์เพื่อตามหาเอกสารของคุณ...',
+      clearSearch: 'ล้างคำค้น',
+      search: 'ค้นหา',
+      total: 'พบทั้งหมด',
+      items: 'รายการ',
+      resultsFor: 'ผลลัพธ์สำหรับ:',
+      loading: 'กำลังโหลดข้อมูล...',
+      toggleHide: 'ซ่อนรายละเอียด',
+      toggleShow: 'ดูรายละเอียด',
+      deleteAskTitle: 'คุณแน่ใจหรือไม่?',
+      deleteAskText: 'เอกสารนี้จะถูกลบแบบถาวร',
+      confirmDelete: 'ใช่, ลบเลย',
+      cancel: 'ยกเลิก',
+      deletedTitle: 'ลบแล้ว!',
+      deletedText: 'เอกสารถูกลบเรียบร้อยแล้ว',
+      deleteFailedTitle: 'ผิดพลาด',
+      deleteFailedText: 'ไม่สามารถลบเอกสารได้',
+      noData: 'ไม่มีข้อมูล',
+      first: 'หน้าแรก',
+      prev: 'ก่อนหน้า',
+      next: 'ถัดไป',
+      last: 'หน้าสุดท้าย',
+      page: 'หน้า',
+      exportJsonTitle: 'Export JSON เป็น Excel',
+      deleteDocTitle: 'ลบเอกสาร',
+      deleteLabel: 'ลบ',
+    },
+    en: {
+      pageTitle: '📝 General Documents (OCR)',
+      pageSubtitle: 'Manage, search, and export OCR results easily',
+      exportAll: '📤 Export All',
+      refresh: '🔄 Refresh',
+      searchPlaceholder: 'Type a filename to find your documents...',
+      clearSearch: 'Clear search',
+      search: 'Search',
+      total: 'Total',
+      items: 'items',
+      resultsFor: 'Results for:',
+      loading: 'Loading data...',
+      toggleHide: 'Hide details',
+      toggleShow: 'Show details',
+      deleteAskTitle: 'Are you sure?',
+      deleteAskText: 'This document will be permanently deleted',
+      confirmDelete: 'Yes, delete',
+      cancel: 'Cancel',
+      deletedTitle: 'Deleted!',
+      deletedText: 'Document deleted successfully',
+      deleteFailedTitle: 'Error',
+      deleteFailedText: 'Unable to delete document',
+      noData: 'No data',
+      first: 'First',
+      prev: 'Prev',
+      next: 'Next',
+      last: 'Last',
+      page: 'Page',
+      exportJsonTitle: 'Export JSON to Excel',
+      deleteDocTitle: 'Delete document',
+      deleteLabel: 'Delete',
+    },
+  };
+  const t = lang[language] || lang.th;
 
   const fetchResults = async () => {
     setLoading(true);
@@ -92,12 +162,12 @@ export default function OcrResultDocs() {
 
   const handleDelete = async (id) => {
     const result = await MySwal.fire({
-      title: 'คุณแน่ใจหรือไม่?',
-      text: 'เอกสารนี้จะถูกลบแบบถาวร',
+      title: t.deleteAskTitle,
+      text: t.deleteAskText,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonText: 'ใช่, ลบเลย',
-      cancelButtonText: 'ยกเลิก'
+      confirmButtonText: t.confirmDelete,
+      cancelButtonText: t.cancel,
     });
 
     if (!result.isConfirmed) return;
@@ -107,10 +177,10 @@ export default function OcrResultDocs() {
         headers: { Authorization: `Bearer ${token}` },
       });
       setResults(results.filter(r => r.id !== id));
-      MySwal.fire('ลบแล้ว!', 'เอกสารถูกลบเรียบร้อยแล้ว', 'success');
+      MySwal.fire(t.deletedTitle, t.deletedText, 'success');
     } catch (err) {
       console.error('Failed to delete document:', err);
-      MySwal.fire('ผิดพลาด', 'ไม่สามารถลบเอกสารได้', 'error');
+      MySwal.fire(t.deleteFailedTitle, t.deleteFailedText, 'error');
     }
   };
 
@@ -140,15 +210,15 @@ export default function OcrResultDocs() {
       >
         <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
           <div>
-            <h2 className="m-0" style={{ fontWeight: 700 }}>📝 เอกสารทั่วไป (OCR)</h2>
-            <div className="text-white-50 mt-1">จัดการ ค้นหา และส่งออกผลลัพธ์จาก OCR ได้อย่างง่าย</div>
+            <h2 className="m-0" style={{ fontWeight: 700 }}>{t.pageTitle}</h2>
+            <div className="text-white-50 mt-1">{t.pageSubtitle}</div>
           </div>
           <div className="d-flex gap-2">
-            <button className="btn btn-light text-primary" onClick={exportAllToExcel} title="Export ทั้งหมด">
-              📤 Export ทั้งหมด
+            <button className="btn btn-light text-primary" onClick={exportAllToExcel} title={t.exportAll}>
+              {t.exportAll}
             </button>
-            <button className="btn btn-outline-light" onClick={fetchResults} title="รีเฟรชข้อมูล">
-              🔄 รีเฟรช
+            <button className="btn btn-outline-light" onClick={fetchResults} title={t.refresh}>
+              {t.refresh}
             </button>
           </div>
         </div>
@@ -168,7 +238,7 @@ export default function OcrResultDocs() {
                           outline: "none",
                           caretColor: "#fff",
                           marginBottom: 0,}}
-            placeholder="พิมพ์ชื่อไฟล์เพื่อตามหาเอกสารของคุณ..."
+            placeholder={t.searchPlaceholder}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={onSearchKeyDown}
@@ -178,20 +248,20 @@ export default function OcrResultDocs() {
               type="button"
               className="btn btn-outline-secondary"
               onClick={() => setSearch('')}
-              title="ล้างคำค้น"
+              title={t.clearSearch}
             >
               ❌
             </button>
           )}
-          <button type="button" className="btn btn-primary" onClick={fetchResults} title="ค้นหา">
-            ค้นหา
+          <button type="button" className="btn btn-primary" onClick={fetchResults} title={t.search}>
+            {t.search}
           </button>
         </div>
         <div className="d-flex align-items-center gap-2 mt-2">
           <span className="badge text-bg-light border">
-            พบทั้งหมด <strong className="mx-1">{results.length}</strong> รายการ
+            {t.total} <strong className="mx-1">{results.length}</strong> {t.items}
           </span>
-          {search && <span className="text-muted small">ผลลัพธ์สำหรับ: "{search}"</span>}
+          {search && <span className="text-muted small">{t.resultsFor} "{search}"</span>}
         </div>
       </div>
 
@@ -199,7 +269,7 @@ export default function OcrResultDocs() {
       {loading ? (
         <div className="d-flex align-items-center gap-2 text-muted">
           <div className="spinner-border spinner-border-sm" role="status" />
-          <span>กำลังโหลดข้อมูล...</span>
+          <span>{t.loading}</span>
         </div>
       ) : (
         <div>
@@ -232,18 +302,18 @@ export default function OcrResultDocs() {
                     <button className="btn btn-outline-primary" onClick={() => exportDetailColumnOnly(doc)} title="Export เฉพาะ Detail">
                       📥 Detail Only
                     </button>
-                    <button className="btn btn-warning text-dark" onClick={() => exportRawJsonToExcel(doc)} title="Export JSON เป็น Excel">
+                    <button className="btn btn-warning text-dark" onClick={() => exportRawJsonToExcel(doc)} title={t.exportJsonTitle}>
                       📄 JSON → Excel
                     </button>
                     <button
                       className="btn btn-outline-secondary"
                       onClick={() => toggleOpen(idx)}
-                      title={openIndex === idx ? 'ซ่อนรายละเอียด' : 'ดูรายละเอียด'}
+                      title={openIndex === idx ? t.toggleHide : t.toggleShow}
                     >
-                      {openIndex === idx ? '🔽 ซ่อนรายละเอียด' : '▶️ ดูรายละเอียด'}
+                      {openIndex === idx ? `🔽 ${t.toggleHide}` : `▶️ ${t.toggleShow}`}
                     </button>
-                    <button className="btn btn-outline-danger" onClick={() => handleDelete(doc.id)} title="ลบเอกสาร">
-                      🗑️ ลบ
+                    <button className="btn btn-outline-danger" onClick={() => handleDelete(doc.id)} title={t.deleteDocTitle}>
+                      🗑️ {t.deleteLabel}
                     </button>
                   </div>
                 </div>
@@ -271,7 +341,7 @@ export default function OcrResultDocs() {
           {results.length === 0 && (
             <div className="text-center text-muted py-5 border rounded-4">
               <div style={{ fontSize: 32 }}>🔎</div>
-              <div className="mt-2">ไม่มีข้อมูล</div>
+              <div className="mt-2">{t.noData}</div>
             </div>
           )}
 
@@ -281,7 +351,7 @@ export default function OcrResultDocs() {
                 className="btn btn-outline-primary btn-sm"
                 disabled={page <= 1}
                 onClick={() => setPage(1)}
-                title="หน้าแรก"
+                title={t.first}
               >
                 ⏮️
               </button>
@@ -289,16 +359,16 @@ export default function OcrResultDocs() {
                 className="btn btn-outline-primary btn-sm"
                 disabled={page <= 1}
                 onClick={() => setPage(page - 1)}
-                title="ก่อนหน้า"
+                title={t.prev}
               >
                 ◀️
               </button>
-              <span className="mx-2 text-muted">หน้า {page} / {totalPages}</span>
+              <span className="mx-2 text-muted">{t.page} {page} / {totalPages}</span>
               <button
                 className="btn btn-outline-primary btn-sm"
                 disabled={page >= totalPages}
                 onClick={() => setPage(page + 1)}
-                title="ถัดไป"
+                title={t.next}
               >
                 ▶️
               </button>
@@ -306,7 +376,7 @@ export default function OcrResultDocs() {
                 className="btn btn-outline-primary btn-sm"
                 disabled={page >= totalPages}
                 onClick={() => setPage(totalPages)}
-                title="หน้าสุดท้าย"
+                title={t.last}
               >
                 ⏭️
               </button>
