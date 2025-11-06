@@ -15,9 +15,74 @@ export default function OcrResultTaxCert() {
     const [editJsonModal, setEditJsonModal] = useState(false);
     const [editJsonContent, setEditJsonContent] = useState('');
     const [editJsonId, setEditJsonId] = useState(null);
+    // Track UI language from Sidebar's localStorage("language")
+    const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
+
+    // Simple i18n map
+    const L = (language === 'th') ? {
+        pageTitle: 'รายการใบหักภาษี ณ ที่จ่าย (OCR)',
+        searchPlaceholder: '🔍 ค้นหาด้วยชื่อผู้ถูกหัก/ผู้ออก/เลขเอกสาร',
+        colDocNo: 'เลขเอกสาร',
+        colDeductor: 'ชื่อผู้ออก',
+        colTaxpayer: 'ชื่อผู้ถูกหัก',
+        colAmount: 'ยอด',
+        colTax: 'ภาษี',
+        colActions: 'การดำเนินการ',
+        colFix: 'ซ่อมไฟล์',
+        btnExport: '📥 Export',
+        btnViewPayments: '👁️ ดูรายการจ่าย',
+        btnEditJson: '📝 Edit JSON',
+        paymentsTitle: '📋 รายการจ่ายจาก ocrtaxcert_payment',
+        paymentsEmpty: 'ไม่มีข้อมูลรายการจ่าย',
+        close: 'ปิด',
+        editJsonTitle: '📝 แก้ไข JSONRAW',
+        cancel: 'ยกเลิก',
+        save: '💾 บันทึก',
+        exportFailed: '❌ Export ล้มเหลว',
+        fetchFailed: '❌ ดึงข้อมูลล้มเหลว:',
+        jsonInvalidOrSaveFailed: '❌ JSON ไม่ถูกต้องหรือบันทึกล้มเหลว',
+        currencyTHB: 'บาท',
+        taxWord: 'ภาษี',
+    } : {
+        pageTitle: 'Withholding Tax Certificates (OCR)',
+        searchPlaceholder: '🔍 Search by taxpayer/deductor/document number',
+        colDocNo: 'Doc No.',
+        colDeductor: 'Deductor',
+        colTaxpayer: 'Taxpayer',
+        colAmount: 'Amount',
+        colTax: 'Tax',
+        colActions: 'Actions',
+        colFix: 'Edit Raw',
+        btnExport: '📥 Export',
+        btnViewPayments: '👁️ View payments',
+        btnEditJson: '📝 Edit JSON',
+        paymentsTitle: '📋 Payments from ocrtaxcert_payment',
+        paymentsEmpty: 'No payments found',
+        close: 'Close',
+        editJsonTitle: '📝 Edit JSONRAW',
+        cancel: 'Cancel',
+        save: '💾 Save',
+        exportFailed: '❌ Export failed',
+        fetchFailed: '❌ Fetch failed:',
+        jsonInvalidOrSaveFailed: '❌ Invalid JSON or save failed',
+        currencyTHB: 'THB',
+        taxWord: 'Tax',
+    };
 
     useEffect(() => {
         fetchData();
+    }, []);
+
+    // Listen to language changes from Sidebar
+    useEffect(() => {
+        const onLangChanged = (e) => setLanguage(e.detail || localStorage.getItem('language') || 'th');
+        const onStorage = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
+        window.addEventListener('language-changed', onLangChanged);
+        window.addEventListener('storage', onStorage);
+        return () => {
+            window.removeEventListener('language-changed', onLangChanged);
+            window.removeEventListener('storage', onStorage);
+        };
     }, []);
 
     const fetchData = async () => {
@@ -28,7 +93,7 @@ export default function OcrResultTaxCert() {
             });
             setData(res.data);
         } catch (err) {
-            console.error('❌ ดึงข้อมูลล้มเหลว:', err);
+            console.error(L.fetchFailed, err);
         }
     };
 
@@ -53,7 +118,7 @@ export default function OcrResultTaxCert() {
             link.remove();
             window.URL.revokeObjectURL(url);
         } catch (err) {
-            alert('❌ Export ล้มเหลว');
+            alert(L.exportFailed);
             console.error(err);
         }
     };
@@ -74,7 +139,7 @@ export default function OcrResultTaxCert() {
             setEditJsonModal(false);
             fetchData();
         } catch (err) {
-            alert('❌ JSON ไม่ถูกต้องหรือบันทึกล้มเหลว');
+            alert(L.jsonInvalidOrSaveFailed);
             console.error(err);
         }
     };
@@ -97,12 +162,12 @@ export default function OcrResultTaxCert() {
 
     return (
         <div className="container mt-4">
-            <h4 className="mb-3">📄 รายการใบหักภาษี ณ ที่จ่าย (OCR)</h4>
+            <h4 className="mb-3">📄 {L.pageTitle}</h4>
 
             <input
                 type="text"
                 className="form-control mb-3"
-                placeholder="🔍 ค้นหาด้วยชื่อผู้ถูกหัก/ผู้ออก/เลขเอกสาร"
+                placeholder={L.searchPlaceholder}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
             />
@@ -112,13 +177,13 @@ export default function OcrResultTaxCert() {
                     <thead className="table-light">
                         <tr>
                             <th>#</th>
-                            <th>เลขเอกสาร</th>
-                            <th>ชื่อผู้ออก</th>
-                            <th>ชื่อผู้ถูกหัก</th>
-                            <th>ยอด</th>
-                            <th>ภาษี</th>
-                            <th>การดำเนินการ</th>
-                            <th>ซ่อมไฟล์</th>
+                            <th>{L.colDocNo}</th>
+                            <th>{L.colDeductor}</th>
+                            <th>{L.colTaxpayer}</th>
+                            <th>{L.colAmount}</th>
+                            <th>{L.colTax}</th>
+                            <th>{L.colActions}</th>
+                            <th>{L.colFix}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -136,13 +201,13 @@ export default function OcrResultTaxCert() {
                                             onClick={() => handleExport(item.id)}
                                             className="btn btn-sm btn-success"
                                         >
-                                            📥 Export
+                                            {L.btnExport}
                                         </button>
                                         <button
                                             onClick={() => handleViewPayments(item.payments)}
                                             className="btn btn-sm btn-outline-primary"
                                         >
-                                            👁️ ดูรายการจ่าย
+                                            {L.btnViewPayments}
                                         </button>
                                     </div>
                                 </td>
@@ -151,7 +216,7 @@ export default function OcrResultTaxCert() {
                                         onClick={() => handleEditJson(item.id, item.jsonraw)}
                                         className="btn btn-sm btn-warning"
                                     >
-                                        📝 Edit JSON
+                                        {L.btnEditJson}
                                     </button>
                                 </td>
                             </tr>
@@ -162,28 +227,28 @@ export default function OcrResultTaxCert() {
 
             <Modal show={showModal} onHide={() => setShowModal(false)} centered size="lg">
                 <Modal.Header closeButton>
-                    <Modal.Title>📋 รายการจ่ายจาก ocrtaxcert_payment</Modal.Title>
+                    <Modal.Title>{L.paymentsTitle}</Modal.Title>
                 </Modal.Header>
                 <Modal.Body>
                     {selectedPayments.length > 0 ? (
                         <ul className="list-group">
                             {selectedPayments.map((p, i) => (
                                 <li key={i} className="list-group-item">
-                                    📅 {p.payment_date || '-'} — 💸 {parseFloat(p.amount || 0).toLocaleString()} บาท — ภาษี {parseFloat(p.withholding_tax || 0).toLocaleString()} บาท
+                                    📅 {p.payment_date || '-'} — 💸 {parseFloat(p.amount || 0).toLocaleString()} {L.currencyTHB} — {L.taxWord} {parseFloat(p.withholding_tax || 0).toLocaleString()} {L.currencyTHB}
                                 </li>
                             ))}
                         </ul>
                     ) : (
-                        <p>ไม่มีข้อมูลรายการจ่าย</p>
+                        <p>{L.paymentsEmpty}</p>
                     )}
                 </Modal.Body>
                 <Modal.Footer>
-                    <Button variant="secondary" onClick={() => setShowModal(false)}>ปิด</Button>
+                    <Button variant="secondary" onClick={() => setShowModal(false)}>{L.close}</Button>
                 </Modal.Footer>
             </Modal>
             <Modal show={editJsonModal} onHide={() => setEditJsonModal(false)} size="lg" centered>
                 <Modal.Header closeButton>
-                    <Modal.Title>📝 แก้ไข JSONRAW</Modal.Title>
+                    <Modal.Title>{L.editJsonTitle}</Modal.Title>
                 </Modal.Header>
                 <Modal.Body>
                     <textarea
@@ -194,8 +259,8 @@ export default function OcrResultTaxCert() {
                     />
                 </Modal.Body>
                 <Modal.Footer>
-                    <Button variant="secondary" onClick={() => setEditJsonModal(false)}>ยกเลิก</Button>
-                    <Button variant="primary" onClick={handleSaveJson}>💾 บันทึก</Button>
+                    <Button variant="secondary" onClick={() => setEditJsonModal(false)}>{L.cancel}</Button>
+                    <Button variant="primary" onClick={handleSaveJson}>{L.save}</Button>
                 </Modal.Footer>
             </Modal>
 

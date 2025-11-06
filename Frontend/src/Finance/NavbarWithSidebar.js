@@ -7,6 +7,37 @@ import { useParams, useNavigate } from 'react-router-dom';
 import Sidebar from '../Components/Sidebar';
 import './NavbarWithSidebar.css';
 
+// Add simple i18n for EN/TH driven by Sidebar's language button via localStorage/events
+const translations = {
+    th: {
+        dashboardTitle: 'แดชบอร์ดการขาย',
+        dashboardSubtitle: 'ติดตามสถานะเอกสารแบบเรียลไทม์',
+        loading: 'กำลังโหลด...',
+        user: 'ผู้ใช้งาน',
+        selectCompany: 'เลือกบริษัท',
+        noCompanies: 'ไม่มีบริษัท',
+    },
+    en: {
+        dashboardTitle: 'Sales Dashboard',
+        dashboardSubtitle: 'Track document status in real time',
+        loading: 'Loading...',
+        user: 'User',
+        selectCompany: 'Select company',
+        noCompanies: 'No companies',
+    },
+};
+const getInitialLang = () => {
+    const raw =
+        localStorage.getItem('language') ||
+        localStorage.getItem('lang') ||
+        localStorage.getItem('i18nextLng') ||
+        'th';
+    const v = String(raw).toLowerCase();
+    if (v.startsWith('en')) return 'en';
+    if (v.startsWith('th')) return 'th';
+    return 'th';
+};
+
 function NavbarWithSidebar() {
     const navigate = useNavigate();
     const [user, setUser] = useState(null);
@@ -17,6 +48,27 @@ function NavbarWithSidebar() {
     const params = useParams();
     const companyId = params.companyId || params.id;
     const [currentCompany, setCurrentCompany] = useState(null);
+
+    // Track selected language from Sidebar
+    const [lang, setLang] = useState(getInitialLang());
+    const t = (key) => (translations[lang] || translations.th)[key] || key;
+
+    useEffect(() => {
+        const onLanguageChange = () => setLang(getInitialLang());
+        const onStorage = (e) => {
+            if (e.key === 'language' || e.key === 'lang' || e.key === 'i18nextLng') onLanguageChange();
+        };
+        window.addEventListener('languageChange', onLanguageChange);
+        window.addEventListener('app:languageChange', onLanguageChange);
+        window.addEventListener('languageChanged', onLanguageChange); // extra compatibility
+        window.addEventListener('storage', onStorage);
+        return () => {
+            window.removeEventListener('languageChange', onLanguageChange);
+            window.removeEventListener('app:languageChange', onLanguageChange);
+            window.removeEventListener('languageChanged', onLanguageChange);
+            window.removeEventListener('storage', onStorage);
+        };
+    }, []);
 
     // Fetch user data
     useEffect(() => {
@@ -75,9 +127,9 @@ function NavbarWithSidebar() {
     }, [user]);
 
     const userLabel = useMemo(() => {
-        if (!user) return 'กำลังโหลด...';
-        return user?.name || user?.full_name || user?.email || 'ผู้ใช้งาน';
-    }, [user]);
+        if (!user) return t('loading');
+        return user?.name || user?.full_name || user?.email || t('user');
+    }, [user, lang]);
 
     const userSecondary = useMemo(() => {
         if (!user) return '';
@@ -98,15 +150,13 @@ function NavbarWithSidebar() {
         <>
             <Navbar expand="lg" className="navbar-with-sidebar shadow-sm">
                 <div className="navbar-with-sidebar__left">
-                     
-                  
                     <div className="navbar-with-sidebar__brand">
                         <div className="navbar-with-sidebar__brand-icon">
                             <i className="bi bi-bar-chart-line" />
                         </div>
                         <div>
-                            <div className="navbar-with-sidebar__brand-title">แดชบอร์ดการขาย</div>
-                            <div className="navbar-with-sidebar__brand-subtitle">ติดตามสถานะเอกสารแบบเรียลไทม์</div>
+                            <div className="navbar-with-sidebar__brand-title">{t('dashboardTitle')}</div>
+                            <div className="navbar-with-sidebar__brand-subtitle">{t('dashboardSubtitle')}</div>
                         </div>
                     </div>
                 </div>
@@ -115,15 +165,15 @@ function NavbarWithSidebar() {
                     <Dropdown className="navbar-with-sidebar__dropdown">
                         <Dropdown.Toggle variant="light" id="company-dropdown" className="navbar-with-sidebar__toggle">
                             <span className="me-2">🏢</span>
-                            <span>{currentCompany || 'เลือกบริษัท'}</span>
+                            <span>{currentCompany || t('selectCompany')}</span>
                         </Dropdown.Toggle>
                         <Dropdown.Menu className="navbar-with-sidebar__menu">
                             {loadingCompanies ? (
                                 <Dropdown.Item disabled>
-                                    <Spinner animation="border" size="sm" /> กำลังโหลด...
+                                    <Spinner animation="border" size="sm" /> {t('loading')}
                                 </Dropdown.Item>
                             ) : companies.length === 0 ? (
-                                <Dropdown.Item disabled>ไม่มีบริษัท</Dropdown.Item>
+                                <Dropdown.Item disabled>{t('noCompanies')}</Dropdown.Item>
                             ) : (
                                 companies.map((company) => (
                                     <Dropdown.Item
@@ -137,17 +187,12 @@ function NavbarWithSidebar() {
                             )}
                         </Dropdown.Menu>
                     </Dropdown>
-
-                   
-
-                    
                 </div>
             </Navbar>
 
             <Sidebar />
         </>
     );
-
 }
 
 export default NavbarWithSidebar;

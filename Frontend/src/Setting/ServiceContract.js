@@ -4,6 +4,7 @@ import axios from 'axios';
 import * as XLSX from 'xlsx';
 import CreatableSelect from 'react-select/creatable';
 import LineChat from '../Line/LineChat';
+import useLanguage from '../hooks/useLanguage';
 import {
   Container,
   Row,
@@ -26,6 +27,58 @@ import ReceiptForm from '../Finance/ReceiptForm';
 import './ServiceContract.css';
 
 const MySwal = withReactContent(Swal);
+
+// Track UI language and listen for Sidebar toggle
+const useUILanguage = () => {
+  const [language, setLanguage] = React.useState(() => localStorage.getItem('language') || 'th');
+  React.useEffect(() => {
+    const onLangEvt = (e) => setLanguage(e?.detail || localStorage.getItem('language') || 'th');
+    const onStorage = (e) => { if (e?.key === 'language') setLanguage(e.newValue || 'th'); };
+    window.addEventListener('language-changed', onLangEvt);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('language-changed', onLangEvt);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+  return language;
+};
+
+// Localized strings for this page
+const STRINGS = {
+  en: {
+    pageTitle: 'Service Contracts',
+    pageSubtitle: 'Filter COA items (G1/G2) mapped to companies',
+    refresh: 'Refresh',
+    searchPlaceholder: 'Search...',
+    searchContractsPlaceholder: 'Search contracts (name/code e.g., G101)',
+    companySearchLabel: 'Search Company',
+    companySearchPlaceholder: 'Type company/customer/tax id...',
+    selectAll: 'Select All',
+    clearSelection: 'Clear Selection',
+    noItems: 'No items',
+    noContractItems: 'No COA items (G1/G2)',
+    close: 'Close',
+    save: 'Save',
+    receiptTitle: 'Create Receipt for',
+    productPickerTitle: 'Pick Contract Items G1/G2',
+  },
+  th: {
+    pageTitle: 'สัญญาการบริการ',
+    pageSubtitle: 'แสดง COA เฉพาะ G1/G2 ที่ผูกกับบริษัท',
+    refresh: 'รีเฟรช',
+    searchPlaceholder: 'ค้นหา...',
+    searchContractsPlaceholder: 'ค้นหาสัญญา (เช่น ชื่อ/รหัส G101)',
+    selectAll: 'เลือกทั้งหมด',
+    clearSelection: 'ล้างการเลือก',
+    noItems: 'ไม่มีรายการ',
+    noContractItems: 'ไม่มีรายการ COA (G1/G2)',
+    close: 'ปิด',
+    save: 'บันทึก',
+    receiptTitle: 'ออกใบเสร็จให้บริษัท',
+    productPickerTitle: 'เลือกสัญญา G1/G2',
+  },
+};
 
 const esc = (s = '') =>
   String(s).replace(/[&<>"']/g, (match) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[match]));
@@ -187,6 +240,74 @@ const normalizeDateInput = (value) => {
 };
 
 export default function ServiceContract() {
+  const { language } = useLanguage();
+  const L = STRINGS[language] || STRINGS.en;
+  
+
+  // Light DOM adjustments for modal titles/placeholders when EN is active
+  useEffect(() => {
+    if (language !== 'en') return;
+    try {
+      // Adjust currently visible modal title and search inputs
+      const openModal = document.querySelector('.modal.show');
+      if (openModal) {
+        const titleEl = openModal.querySelector('.modal-title');
+        if (titleEl && titleEl.textContent && /G1\/G2|COA|\u0E2A|\u0E31|\u0E0D|\u0E32/.test(titleEl.textContent)) {
+          // Likely the product/contract picker title; use generic EN label
+          titleEl.textContent = L.productPickerTitle;
+        }
+        const inputs = openModal.querySelectorAll('input[type="text"][placeholder]');
+        inputs.forEach((inp) => { inp.setAttribute('placeholder', L.searchPlaceholder); });
+      }
+    } catch (_) {
+      // ignore DOM issues
+    }
+  }, [language]);
+
+  // Sync visible header and search UI text with current language
+  useEffect(() => {
+    try {
+      const root = document.querySelector('.service-contract');
+      if (!root) return;
+      // Header title/subtitle
+      const headerTitle = root.querySelector('.mb-4 h2.mb-1');
+      if (headerTitle) headerTitle.textContent = (STRINGS[language]?.pageTitle || STRINGS.en.pageTitle);
+      const headerSub = headerTitle?.parentElement?.querySelector('.text-muted.small');
+      if (headerSub) headerSub.textContent = (STRINGS[language]?.pageSubtitle || STRINGS.en.pageSubtitle);
+      // Refresh button label next to header
+      const refreshIcon = root.querySelector('.mb-4 .bi-arrow-repeat');
+      if (refreshIcon && refreshIcon.parentElement) {
+        const btn = refreshIcon.parentElement;
+        const label = (STRINGS[language]?.refresh || STRINGS.en.refresh);
+        const textNode = Array.from(btn.childNodes).find(n => n.nodeType === Node.TEXT_NODE);
+        if (textNode) {
+          textNode.nodeValue = ' ' + label;
+        } else {
+          btn.append(' ' + label);
+        }
+      }
+      // Company search label/placeholder
+      const firstRow = root.querySelector('.align-items-end');
+      const labelEl = firstRow?.querySelector('label.form-label');
+      if (labelEl) labelEl.textContent = (STRINGS[language]?.companySearchLabel || 'ค้นหาบริษัท');
+      const inputEl = firstRow?.querySelector('input[type="text"][placeholder]');
+      if (inputEl) inputEl.setAttribute('placeholder', (STRINGS[language]?.companySearchPlaceholder || 'พิมพ์ชื่อบริษัท/ลูกค้า/เลขประจำตัวผู้เสียภาษี...'));
+    } catch (_) { }
+  }, [language]);
+
+  // Adjust generic input placeholders in this page when EN is active
+  useEffect(() => {
+    if (language !== 'en') return;
+    try {
+      const inputs = document.querySelectorAll('.service-contract input[placeholder]');
+      inputs.forEach((inp) => {
+        const type = inp.getAttribute('type') || 'text';
+        if (type === 'text') inp.setAttribute('placeholder', L.searchPlaceholder);
+      });
+    } catch (_) {}
+  }, [language]);
+
+  // (moved below after state declarations): Receipt modal title localization
   const [companies, setCompanies] = useState([]);
   const [loadingCompanies, setLoadingCompanies] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(false);
@@ -274,6 +395,20 @@ export default function ServiceContract() {
   const smeLinkSyncRef = useRef(null);
   const receiptsLoadedRef = useRef(new Set());
   const skipAutoDueDateRef = useRef(false);
+
+  // Specific handling for Receipt modal title when opened (place after state declarations)
+  useEffect(() => {
+    if (language !== 'en') return;
+    try {
+      const openModal = document.querySelector('.modal.show');
+      if (openModal) {
+        const titleEl = openModal.querySelector('.modal-title');
+        if (titleEl && typeof companyName === 'function') {
+          titleEl.textContent = `${L.receiptTitle} - ${companyName(receiptCompany) || '-'}`;
+        }
+      }
+    } catch (_) {}
+  }, [language, showReceiptModal, receiptCompany]);
 
   useEffect(() => {
     if (!batchInvoiceDate) return;
@@ -2011,6 +2146,24 @@ export default function ServiceContract() {
   return (
     <div className="service-contract clean-ui d-flex">
       <Container className="mt-4">
+        {false && (
+          <div className="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
+            <div>
+              <h2 className="mb-1">{L.pageTitle}</h2>
+              <div className="text-muted small">{L.pageSubtitle}</div>
+            </div>
+            <div className="d-flex align-items-center gap-2">
+              <Button
+                variant="outline-secondary"
+                size="sm"
+                onClick={() => { const p = new URLSearchParams(location.search); fetchCustomers(p.get('company') || p.get('id')); }}
+                disabled={loadingCompanies}
+              >
+                <i className="bi bi-arrow-repeat me-1" /> {L.refresh}
+              </Button>
+            </div>
+          </div>
+        )}
         <div className="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
           <div>
             <h2 className="mb-1">สัญญาการบริการ</h2>

@@ -20,16 +20,150 @@ import "./CompanyDashboard.css";
 
 const socket = io(process.env.REACT_APP_API_URL);
 
-const TH_MONTHS = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+// i18n (EN/TH) driven by Sidebar's language button via localStorage/events
+const translations = {
+  th: {
+    months: ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."],
+    baht: "บาท",
+    items: "รายการ",
+    noDataForPeriod: "ยังไม่มีข้อมูลสำหรับช่วงเวลานี้",
+    loadingCompany: "กำลังโหลดข้อมูลบริษัท...",
+    error: "ผิดพลาด",
+    companyLoadFailed: "โหลดข้อมูลบริษัทไม่สำเร็จ",
+    salesToday: "ยอดขายวันนี้",
+    salesTodayHelper: "ยอดรวมจากเอกสารที่ออกภายในวัน",
+    salesMonth: "ยอดขายเดือนนี้",
+    salesMonthHelper: "ยอดสุทธิของเดือนปัจจุบัน",
+    salesYear: "ยอดขายปีนี้",
+    salesYearHelper: "ยอดรวมทั้งปีงบประมาณ",
+    netIncome: "กำไรสุทธิ",
+    netIncomeHelper: "หลังหักค่าใช้จ่ายทั้งหมด",
+    totalExpense: "ค่าใช้จ่ายรวม",
+    totalExpenseHelper: "ค่าใช้จ่ายที่บันทึกในระบบ",
+    teamOverview: "ภาพรวมทีม",
+    teamOverviewSub: "เจาะลึกผลงานของทีมและลำดับงานที่ต้องติดตาม",
+    allOverview: "ภาพรวมทั้งหมด",
+    allOverviewSub: "ดูภาพรวมการขายทุกทีมพร้อมรายการยอดนิยม",
+    yearLabel: "ปี",
+    monthLabel: "เดือน",
+    allYear: "ทั้งปี",
+    pleaseSelectTeam: "กรุณาเลือกทีม",
+    loading: "กำลังโหลดข้อมูล...",
+    summaryTitle: "สรุปยอดรวม",
+    graphTitle: "กราฟภาพรวมการขาย",
+    documentsTitle: "เอกสารที่ออก",
+    documentsSubtitle: "สถานะโดยละเอียดตามประเภทเอกสาร",
+    type: "ประเภท",
+    quotation: "ใบเสนอราคา",
+    invoice: "ใบแจ้งหนี้",
+    receipt: "ใบเสร็จ",
+    creditnote: "ใบลดหนี้",
+    companySelectPlaceholder: "กรุณาเลือกบริษัท",
+    companySubtitle: "ภาพรวมการขายและเอกสารสำคัญของบริษัทในที่เดียว",
+    tabQuotation: "ใบเสนอราคา",
+    tabDelivery: "ใบส่งของ/แจ้งหนี้",
+    tabReceipt: "ใบเสร็จรับเงิน",
+    tabCreditNote: "ใบลดหนี้",
+    tabCustomer: "ลูกค้า",
+    kpiQuotation: "ใบเสนอราคา",
+    kpiInvoice: "ใบแจ้งหนี้",
+    kpiReceipt: "ใบเสร็จ",
+    yearWord: "ปี",
+    panel_quotation_all: "ใบเสนอราคาที่ออก",
+    panel_quotation_wait: "รอลูกค้าตอบรับ",
+    panel_quotation_accepted: "ลูกค้ายอมรับแล้ว",
+    panel_quotation_done: "ออกเอกสารต่อครบแล้ว",
+    panel_quotation_expired: "พ้นกำหนด",
+    panel_invoice_all: "ใบแจ้งหนี้ที่ออก",
+    panel_invoice_paid: "ใบแจ้งหนี้ที่รับชำระแล้ว",
+    panel_invoice_wait: "ใบแจ้งหนี้ที่รอรับชำระ",
+    panel_invoice_overdue: "ใบแจ้งหนี้ที่พ้นกำหนดชำระ",
+    panel_receipt_no: "ใบแจ้งหนี้ที่ยังไม่ออกใบเสร็จ",
+    panel_receipt_all: "ใบเสร็จที่ออก",
+    panel_credit_all: "ใบลดหนี้ทั้งหมด",
+  },
+  en: {
+    months: ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    baht: "Baht",
+    items: "items",
+    noDataForPeriod: "No data for this period yet",
+    loadingCompany: "Loading company data...",
+    error: "Error",
+    companyLoadFailed: "Failed to load company data",
+    salesToday: "Sales today",
+    salesTodayHelper: "Sum of documents issued today",
+    salesMonth: "Sales this month",
+    salesMonthHelper: "Net sales of current month",
+    salesYear: "Sales this year",
+    salesYearHelper: "Total for fiscal year",
+    netIncome: "Net income",
+    netIncomeHelper: "After all expenses",
+    totalExpense: "Total expenses",
+    totalExpenseHelper: "Expenses recorded in the system",
+    teamOverview: "Team overview",
+    teamOverviewSub: "Deep dive into team performance and follow-ups",
+    allOverview: "Overall overview",
+    allOverviewSub: "See overall sales across teams with top lists",
+    yearLabel: "Year",
+    monthLabel: "Month",
+    allYear: "All year",
+    pleaseSelectTeam: "Please select a team",
+    loading: "Loading...",
+    summaryTitle: "Summary totals",
+    graphTitle: "Sales overview graph",
+    documentsTitle: "Issued documents",
+    documentsSubtitle: "Detailed status by document type",
+    type: "Type",
+    quotation: "Quotation",
+    invoice: "Invoice",
+    receipt: "Receipt",
+    creditnote: "Credit note",
+    companySelectPlaceholder: "Please select a company",
+    companySubtitle: "Sales overview and key documents in one place",
+    tabQuotation: "Quotation",
+    tabDelivery: "Delivery/Invoice",
+    tabReceipt: "Receipt",
+    tabCreditNote: "Credit note",
+    tabCustomer: "Customers",
+    kpiQuotation: "Quotations",
+    kpiInvoice: "Invoices",
+    kpiReceipt: "Receipts",
+    yearWord: "Year",
+    panel_quotation_all: "Quotations issued",
+    panel_quotation_wait: "Waiting for customer acceptance",
+    panel_quotation_accepted: "Accepted by customer",
+    panel_quotation_done: "Follow-up documents completed",
+    panel_quotation_expired: "Expired",
+    panel_invoice_all: "Invoices issued",
+    panel_invoice_paid: "Invoices paid",
+    panel_invoice_wait: "Invoices awaiting payment",
+    panel_invoice_overdue: "Overdue invoices",
+    panel_receipt_no: "Invoices without receipt yet",
+    panel_receipt_all: "Receipts issued",
+    panel_credit_all: "All credit notes",
+  },
+};
+const getInitialLang = () => {
+  const raw =
+    localStorage.getItem("language") ||
+    localStorage.getItem("lang") ||
+    localStorage.getItem("i18nextLng") ||
+    "th";
+  const v = String(raw).toLowerCase();
+  if (v.startsWith("en")) return "en";
+  if (v.startsWith("th")) return "th";
+  return "th";
+};
 
-const DashboardSummaryCard = ({ tone, icon, label, value, helper }) => (
+// Adjusted components to accept localized labels
+const DashboardSummaryCard = ({ tone, icon, label, value, helper, currencyLabel }) => (
   <article className={`dashboard-summary__card dashboard-summary__card--${tone}`}>
     <div className="dashboard-summary__icon">
       <i className={`bi ${icon}`} />
     </div>
     <div className="dashboard-summary__content">
       <span className="dashboard-summary__label">{label}</span>
-      <strong className="dashboard-summary__value">{value} บาท</strong>
+      <strong className="dashboard-summary__value">{value} {currencyLabel}</strong>
       <span className="dashboard-summary__helper">{helper}</span>
     </div>
   </article>
@@ -69,7 +203,8 @@ const DashboardCard = ({ className = "", title, subtitle, actions, children }) =
   </div>
 );
 
-const DashboardKpis = ({ items }) => (
+// Add currency/item labels to KPI component
+const DashboardKpis = ({ items, currencyLabel, itemCountLabel }) => (
   <div className="dashboard-kpis">
     {items.map((item) => (
       <div key={item.key} className="dashboard-kpis__item">
@@ -78,18 +213,19 @@ const DashboardKpis = ({ items }) => (
         </div>
         <div className="dashboard-kpis__meta">
           <span className="dashboard-kpis__label">{item.title}</span>
-          <strong className="dashboard-kpis__value">{item.amount} บาท</strong>
-          <span className="dashboard-kpis__count">{item.count} รายการ</span>
+          <strong className="dashboard-kpis__value">{item.amount} {currencyLabel}</strong>
+          <span className="dashboard-kpis__count">{item.count} {itemCountLabel}</span>
         </div>
       </div>
     ))}
   </div>
 );
 
-const DocumentPanelList = ({ items, totalCount, fmtMoney, fmtInt }) => (
+// Localize inner strings of the list
+const DocumentPanelList = ({ items, totalCount, fmtMoney, fmtInt, emptyText, currencyLabel, itemsLabel }) => (
   <div className="document-panel__list">
     {items.length === 0 ? (
-      <p className="document-panel__empty">ยังไม่มีข้อมูลสำหรับช่วงเวลานี้</p>
+      <p className="document-panel__empty">{emptyText}</p>
     ) : (
       items.map((item) => {
         const progress = totalCount > 0 ? Math.round((item.count / totalCount) * 100) : 0;
@@ -97,7 +233,7 @@ const DocumentPanelList = ({ items, totalCount, fmtMoney, fmtInt }) => (
           <div key={item.key} className="document-panel__item">
             <div className="document-panel__item-head">
               <span className="document-panel__item-label">{item.label}</span>
-              <span className="document-panel__item-amount">{fmtMoney(item.amount)} บาท</span>
+              <span className="document-panel__item-amount">{fmtMoney(item.amount)} {currencyLabel}</span>
             </div>
             <div className="document-panel__progress">
               <div
@@ -105,7 +241,7 @@ const DocumentPanelList = ({ items, totalCount, fmtMoney, fmtInt }) => (
                 style={{ width: `${Math.min(progress, 100)}%` }}
               />
             </div>
-            <div className="document-panel__item-foot">{fmtInt(item.count)} รายการ</div>
+            <div className="document-panel__item-foot">{fmtInt(item.count)} {itemsLabel}</div>
           </div>
         );
       })
@@ -129,7 +265,26 @@ function CompanyDashboard() {
   const reportsBase = `${process.env.REACT_APP_API_URL}/api/dashboardsme`;
   const thisYear = new Date().getFullYear();
 
-  
+  // Language state and helpers
+  const [lang, setLang] = useState(getInitialLang());
+  const t = (key) => (translations[lang] || translations.th)[key] ?? key;
+  const tMonth = (m) => (translations[lang]?.months?.[m] || translations.th.months[m] || m);
+  useEffect(() => {
+    const onLanguageChange = () => setLang(getInitialLang());
+    const onStorage = (e) => {
+      if (e.key === "language" || e.key === "lang" || e.key === "i18nextLng") onLanguageChange();
+    };
+    window.addEventListener("languageChange", onLanguageChange);
+    window.addEventListener("app:languageChange", onLanguageChange);
+    window.addEventListener("languageChanged", onLanguageChange); // extra compatibility
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("languageChange", onLanguageChange);
+      window.removeEventListener("app:languageChange", onLanguageChange);
+      window.removeEventListener("languageChanged", onLanguageChange);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
 
   // Shared states for both dashboards
   const [selectedYear, setSelectedYear] = useState(thisYear);
@@ -205,56 +360,61 @@ function CompanyDashboard() {
     fetchUser();
   }, [token]);
 
-  // Utils
+  // Utils (localized)
+  const locale = lang === "en" ? "en-US" : "th-TH";
   const fmtMoney = (n) =>
-    Number(n || 0).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const fmtInt = (n) => Number(n || 0).toLocaleString("th-TH");
-  const thMonth = (m) => TH_MONTHS[m] || m;
+    Number(n || 0).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtInt = (n) => Number(n || 0).toLocaleString(locale);
 
   const summaryCards = useMemo(
     () => [
       {
         key: "sales_today",
-        label: "ยอดขายวันนี้",
-        helper: "ยอดรวมจากเอกสารที่ออกภายในวัน",
+        label: t("salesToday"),
+        helper: t("salesTodayHelper"),
         value: fmtMoney(summary.sales_today),
         icon: "bi-lightning-charge-fill",
         tone: "amber",
+        currencyLabel: t("baht"),
       },
       {
         key: "sales_month",
-        label: "ยอดขายเดือนนี้",
-        helper: "ยอดสุทธิของเดือนปัจจุบัน",
+        label: t("salesMonth"),
+        helper: t("salesMonthHelper"),
         value: fmtMoney(summary.sales_month),
         icon: "bi-calendar-week",
         tone: "indigo",
+        currencyLabel: t("baht"),
       },
       {
         key: "sales_year",
-        label: "ยอดขายปีนี้",
-        helper: "ยอดรวมทั้งปีงบประมาณ",
+        label: t("salesYear"),
+        helper: t("salesYearHelper"),
         value: fmtMoney(summary.sales_year),
         icon: "bi-graph-up-arrow",
         tone: "emerald",
+        currencyLabel: t("baht"),
       },
       {
         key: "net_income",
-        label: "กำไรสุทธิ",
-        helper: "หลังหักค่าใช้จ่ายทั้งหมด",
+        label: t("netIncome"),
+        helper: t("netIncomeHelper"),
         value: fmtMoney(summary.net_income),
         icon: "bi-piggy-bank",
         tone: "violet",
+        currencyLabel: t("baht"),
       },
       {
         key: "total_expense",
-        label: "ค่าใช้จ่ายรวม",
-        helper: "ค่าใช้จ่ายที่บันทึกในระบบ",
+        label: t("totalExpense"),
+        helper: t("totalExpenseHelper"),
         value: fmtMoney(summary.total_expense),
         icon: "bi-receipt-cutoff",
         tone: "rose",
+        currencyLabel: t("baht"),
       },
     ],
-    [summary]
+    [summary, lang]
   );
 
   const getMonthFromDate = (v) => {
@@ -279,13 +439,13 @@ function CompanyDashboard() {
   const teamMonthlyChartData = useMemo(
     () =>
       teamMonthly.map((m) => ({
-        month: thMonth(m.month),
+        month: tMonth(m.month),
         quotations_total: Number(m.quotations_total || 0),
         invoices_total: Number(m.invoices_total || 0),
         quotations_count: Number(m.quotations_count || 0),
         invoices_count: Number(m.invoices_count || 0),
       })),
-    [teamMonthly]
+    [teamMonthly, lang]
   );
 
   const teamQNoInvM = useMemo(() => filterByMonth(teamQNoInvArr, "quotation_date"), [teamQNoInvArr, selectedMonth]);
@@ -321,47 +481,45 @@ function CompanyDashboard() {
 
     if (teamDocCategory === "quotation") {
       return [
-        { key: "q_all", label: "ใบเสนอราคาที่ออก", amount: teamKpiForPanel.quotations_total, count: teamKpiForPanel.quotations_count, total: teamKpiForPanel.quotations_count },
-        { key: "q_wait", label: "รอลูกค้าตอบรับ", amount: sumBy(teamQNoInvM, "total"), count: teamQNoInvM.length, total: teamKpiForPanel.quotations_count },
-        { key: "q_accepted", label: "ลูกค้ายอมรับแล้ว", amount: sumBy(teamQInvM, "total"), count: teamQInvM.length, total: teamKpiForPanel.quotations_count },
-        { key: "q_done", label: "ออกเอกสารต่อครบแล้ว", amount: sumBy(teamIPaidM, "total"), count: teamIPaidM.length, total: teamKpiForPanel.quotations_count },
-        { key: "q_expired", label: "พ้นกำหนด", amount: sumBy(teamQExpiredM, "total"), count: teamQExpiredM.length, total: teamKpiForPanel.quotations_count },
+        { key: "q_all", label: t("panel_quotation_all"), amount: teamKpiForPanel.quotations_total, count: teamKpiForPanel.quotations_count, total: teamKpiForPanel.quotations_count },
+        { key: "q_wait", label: t("panel_quotation_wait"), amount: sumBy(teamQNoInvM, "total"), count: teamQNoInvM.length, total: teamKpiForPanel.quotations_count },
+        { key: "q_accepted", label: t("panel_quotation_accepted"), amount: sumBy(teamQInvM, "total"), count: teamQInvM.length, total: teamKpiForPanel.quotations_count },
+        { key: "q_done", label: t("panel_quotation_done"), amount: sumBy(teamIPaidM, "total"), count: teamIPaidM.length, total: teamKpiForPanel.quotations_count },
+        { key: "q_expired", label: t("panel_quotation_expired"), amount: sumBy(teamQExpiredM, "total"), count: teamQExpiredM.length, total: teamKpiForPanel.quotations_count },
       ];
     }
     if (teamDocCategory === "invoice") {
       return [
-        { key: "i_all", label: "ใบแจ้งหนี้ที่ออก", amount: teamKpiForPanel.invoices_total, count: teamKpiForPanel.invoices_count, total: teamKpiForPanel.invoices_count },
-        { key: "i_paid", label: "ใบแจ้งหนี้ที่รับชำระแล้ว", amount: sumBy(teamIPaidM, "total"), count: teamIPaidM.length, total: teamKpiForPanel.invoices_count },
-        { key: "i_wait", label: "ใบแจ้งหนี้ที่รอรับชำระ", amount: sumOutstanding(teamIUnpaidM), count: teamIUnpaidM.length, total: teamKpiForPanel.invoices_count },
-        { key: "i_overdue", label: "ใบแจ้งหนี้ที่พ้นกำหนดชำระ", amount: sumOutstanding(teamIOverdueM), count: teamIOverdueM.length, total: teamKpiForPanel.invoices_count },
+        { key: "i_all", label: t("panel_invoice_all"), amount: teamKpiForPanel.invoices_total, count: teamKpiForPanel.invoices_count, total: teamKpiForPanel.invoices_count },
+        { key: "i_paid", label: t("panel_invoice_paid"), amount: sumBy(teamIPaidM, "total"), count: teamIPaidM.length, total: teamKpiForPanel.invoices_count },
+        { key: "i_wait", label: t("panel_invoice_wait"), amount: sumOutstanding(teamIUnpaidM), count: teamIUnpaidM.length, total: teamKpiForPanel.invoices.count },
+        { key: "i_overdue", label: t("panel_invoice_overdue"), amount: sumOutstanding(teamIOverdueM), count: teamIOverdueM.length, total: teamKpiForPanel.invoices_count },
       ];
     }
     if (teamDocCategory === "receipt") {
-        const noReceiptList = teamIUnpaidM.filter((r) => Number(r.paid_amount || 0) === 0);
-        return [
-            { key: "r_no_receipt", label: "ใบแจ้งหนี้ที่ยังไม่ออกใบเสร็จ", amount: sumBy(noReceiptList, "total"), count: noReceiptList.length },
-            { key: "r_all", label: "ใบเสร็จที่ออก", amount: teamKpiForPanel.receipts_total, count: teamKpiForPanel.receipts_count },
-        ];
+      const noReceiptList = teamIUnpaidM.filter((r) => Number(r.paid_amount || 0) === 0);
+      return [
+        { key: "r_no_receipt", label: t("panel_receipt_no"), amount: sumBy(noReceiptList, "total"), count: noReceiptList.length },
+        { key: "r_all", label: t("panel_receipt_all"), amount: teamKpiForPanel.receipts_total, count: teamKpiForPanel.receipts_count },
+      ];
     }
     if (teamDocCategory === "creditnote") {
-        return [
-            { key: "cn_all", label: "ใบลดหนี้ทั้งหมด", amount: 0, count: 0 },
-        ];
+      return [{ key: "cn_all", label: t("panel_credit_all"), amount: 0, count: 0 }];
     }
     return [];
-  }, [teamDocCategory, teamKpis, teamQNoInvM, teamQInvM, teamQExpiredM, teamIPaidM, teamIUnpaidM, teamIOverdueM, teamKpiForPanel]);
+  }, [teamDocCategory, teamKpis, teamQNoInvM, teamQInvM, teamQExpiredM, teamIPaidM, teamIUnpaidM, teamIOverdueM, teamKpiForPanel, lang]);
 
   // All memos (similar to team)
   const allMonthlyChartData = useMemo(
     () =>
       allMonthly.map((m) => ({
-        month: thMonth(m.month),
+        month: tMonth(m.month),
         quotations_total: Number(m.quotations_total || 0),
         invoices_total: Number(m.invoices_total || 0),
         quotations_count: Number(m.quotations_count || 0),
         invoices_count: Number(m.invoices_count || 0),
       })),
-    [allMonthly]
+    [allMonthly, lang]
   );
 
   const allQNoInvM = useMemo(() => filterByMonth(allQNoInvArr, "quotation_date"), [allQNoInvArr, selectedMonth]);
@@ -397,35 +555,33 @@ function CompanyDashboard() {
 
     if (allDocCategory === "quotation") {
       return [
-        { key: "q_all", label: "ใบเสนอราคาที่ออก", amount: allKpiForPanel.quotations_total, count: allKpiForPanel.quotations_count, total: allKpiForPanel.quotations_count },
-        { key: "q_wait", label: "รอลูกค้าตอบรับ", amount: sumBy(allQNoInvM, "total"), count: allQNoInvM.length, total: allKpiForPanel.quotations_count },
-        { key: "q_accepted", label: "ลูกค้ายอมรับแล้ว", amount: sumBy(allQInvM, "total"), count: allQInvM.length, total: allKpiForPanel.quotations_count },
-        { key: "q_done", label: "ออกเอกสารต่อครบแล้ว", amount: sumBy(allIPaidM, "total"), count: allIPaidM.length, total: allKpiForPanel.quotations_count },
-        { key: "q_expired", label: "พ้นกำหนด", amount: sumBy(allQExpiredM, "total"), count: allQExpiredM.length, total: allKpiForPanel.quotations_count },
+        { key: "q_all", label: t("panel_quotation_all"), amount: allKpiForPanel.quotations_total, count: allKpiForPanel.quotations_count, total: allKpiForPanel.quotations_count },
+        { key: "q_wait", label: t("panel_quotation_wait"), amount: sumBy(allQNoInvM, "total"), count: allQNoInvM.length, total: allKpiForPanel.quotations_count },
+        { key: "q_accepted", label: t("panel_quotation_accepted"), amount: sumBy(allQInvM, "total"), count: allQInvM.length, total: allKpiForPanel.quotations_count },
+        { key: "q_done", label: t("panel_quotation_done"), amount: sumBy(allIPaidM, "total"), count: allIPaidM.length, total: allKpiForPanel.quotations_count },
+        { key: "q_expired", label: t("panel_quotation_expired"), amount: sumBy(allQExpiredM, "total"), count: allQExpiredM.length, total: allKpiForPanel.quotations_count },
       ];
     }
     if (allDocCategory === "invoice") {
       return [
-        { key: "i_all", label: "ใบแจ้งหนี้ที่ออก", amount: allKpiForPanel.invoices_total, count: allKpiForPanel.invoices_count, total: allKpiForPanel.invoices_count },
-        { key: "i_paid", label: "ใบแจ้งหนี้ที่รับชำระแล้ว", amount: sumBy(allIPaidM, "total"), count: allIPaidM.length, total: allKpiForPanel.invoices_count },
-        { key: "i_wait", label: "ใบแจ้งหนี้ที่รอรับชำระ", amount: sumOutstanding(allIUnpaidM), count: teamIUnpaidM.length, total: allKpiForPanel.invoices_count },
-        { key: "i_overdue", label: "ใบแจ้งหนี้ที่พ้นกำหนดชำระ", amount: sumOutstanding(allIOverdueM), count: allIOverdueM.length, total: allKpiForPanel.invoices_count },
+        { key: "i_all", label: t("panel_invoice_all"), amount: allKpiForPanel.invoices_total, count: allKpiForPanel.invoices_count, total: allKpiForPanel.invoices_count },
+        { key: "i_paid", label: t("panel_invoice_paid"), amount: sumBy(allIPaidM, "total"), count: allIPaidM.length, total: allKpiForPanel.invoices_count },
+        { key: "i_wait", label: t("panel_invoice_wait"), amount: sumOutstanding(allIUnpaidM), count: allIUnpaidM.length, total: allKpiForPanel.invoices_count },
+        { key: "i_overdue", label: t("panel_invoice_overdue"), amount: sumOutstanding(allIOverdueM), count: allIOverdueM.length, total: allKpiForPanel.invoices_count },
       ];
     }
     if (allDocCategory === "receipt") {
-        const noReceiptList = allIUnpaidM.filter((r) => Number(r.paid_amount || 0) === 0);
-        return [
-            { key: "r_no_receipt", label: "ใบแจ้งหนี้ที่ยังไม่ออกใบเสร็จ", amount: sumBy(noReceiptList, "total"), count: noReceiptList.length },
-            { key: "r_all", label: "ใบเสร็จที่ออก", amount: allKpiForPanel.receipts_total, count: allKpiForPanel.receipts_count },
-        ];
+      const noReceiptList = allIUnpaidM.filter((r) => Number(r.paid_amount || 0) === 0);
+      return [
+        { key: "r_no_receipt", label: t("panel_receipt_no"), amount: sumBy(noReceiptList, "total"), count: noReceiptList.length },
+        { key: "r_all", label: t("panel_receipt_all"), amount: allKpiForPanel.receipts_total, count: allKpiForPanel.receipts_count },
+      ];
     }
     if (allDocCategory === "creditnote") {
-        return [
-            { key: "cn_all", label: "ใบลดหนี้ทั้งหมด", amount: 0, count: 0 },
-        ];
+      return [{ key: "cn_all", label: t("panel_credit_all"), amount: 0, count: 0 }];
     }
     return [];
-  }, [allDocCategory, allKpis, allQNoInvM, allQInvM, allQExpiredM, allIPaidM, allIUnpaidM, allIOverdueM, allKpiForPanel]);
+  }, [allDocCategory, allKpis, allQNoInvM, allQInvM, allQExpiredM, allIPaidM, allIUnpaidM, allIOverdueM, allKpiForPanel, lang]);
 
   const fetchCompanyBox = async () => {
     try {
@@ -437,7 +593,7 @@ function CompanyDashboard() {
       ]);
       setSummary(sumRes.data || {});
     } catch (e) {
-      Swal.fire("ผิดพลาด", "โหลดข้อมูลบริษัทไม่สำเร็จ", "error");
+      Swal.fire(t("error"), t("companyLoadFailed"), "error");
     } finally {
       setLoading(false);
     }
@@ -551,41 +707,41 @@ function CompanyDashboard() {
     return (
       <div className="company-dashboard__loading">
         <Spinner animation="border" />
-        <p>กำลังโหลดข้อมูลบริษัท...</p>
+        <p>{t("loadingCompany")}</p>
       </div>
     );
   }
 
   const tabs = [
-    { key: "quotation", label: "📄 ใบเสนอราคา" },
-    { key: "delivery", label: "📦 ใบส่งของ/แจ้งหนี้" },
-    { key: "receipt", label: "🧾 ใบเสร็จรับเงิน" },
-    { key: "creditnote", label: "🔁 ใบลดหนี้" },
-    { key: "customer", label: "👥 ลูกค้า" },
+    { key: "quotation", label: `📄 ${t("tabQuotation")}` },
+    { key: "delivery", label: `📦 ${t("tabDelivery")}` },
+    { key: "receipt", label: `🧾 ${t("tabReceipt")}` },
+    { key: "creditnote", label: `🔁 ${t("tabCreditNote")}` },
+    { key: "customer", label: `👥 ${t("tabCustomer")}` },
   ];
 
   const renderTabContent = () => {
     const sharedProps = {
-        companyId,
-        hideNavbar: true,
-        hideChart: true,
-        teamId: selectedTeamId,
-        onTeamChange: setSelectedTeamId,
+      companyId,
+      hideNavbar: true,
+      hideChart: true,
+      teamId: selectedTeamId,
+      onTeamChange: setSelectedTeamId,
     };
 
     switch (activeTab) {
-        case "quotation":
-            return <QuotationPage {...sharedProps} />;
-        case "delivery":
-            return <InvoicePage {...sharedProps} />;
-        case "receipt":
-            return <ReceiptPage {...sharedProps} />;
-        case "creditnote":
-            return <CreditNotePage {...sharedProps} />;
-        case "customer":
-            return <CustomersPage companyId={companyId} hideNavbar />;
-        default:
-            return null;
+      case "quotation":
+        return <QuotationPage {...sharedProps} />;
+      case "delivery":
+        return <InvoicePage {...sharedProps} />;
+      case "receipt":
+        return <ReceiptPage {...sharedProps} />;
+      case "creditnote":
+        return <CreditNotePage {...sharedProps} />;
+      case "customer":
+        return <CustomersPage companyId={companyId} hideNavbar />;
+      default:
+        return null;
     }
   };
 
@@ -602,21 +758,21 @@ function CompanyDashboard() {
     const kpiSummary = [
       {
         key: "quotations",
-        title: "ใบเสนอราคา",
+        title: t("kpiQuotation"),
         count: fmtInt(kpis.quotations_count),
         amount: fmtMoney(kpis.quotations_total),
         icon: "bi bi-file-earmark-text",
       },
       {
         key: "invoices",
-        title: "ใบแจ้งหนี้",
+        title: t("kpiInvoice"),
         count: fmtInt(kpis.invoices_count),
         amount: fmtMoney(kpis.invoices_total),
         icon: "bi bi-receipt",
       },
       {
         key: "receipts",
-        title: "ใบเสร็จ",
+        title: t("kpiReceipt"),
         count: fmtInt(kpis.receipts_count),
         amount: fmtMoney(kpis.receipts_total),
         icon: "bi bi-journal-check",
@@ -624,22 +780,20 @@ function CompanyDashboard() {
     ];
 
     const totalCount = panelItems.reduce((sum, item) => sum + (item.count || 0), 0);
-    const periodLabel = selectedMonth ? `${TH_MONTHS[selectedMonth]} ${selectedYear}` : `ปี ${selectedYear}`;
+    const periodLabel = selectedMonth ? `${tMonth(selectedMonth)} ${selectedYear}` : `${t("yearWord")} ${selectedYear}`;
 
     return (
       <section className="dashboard-section">
         <div className="dashboard-section__header">
           <div>
-            <h2 className="dashboard-section__title">{isTeam ? "ภาพรวมทีม" : "ภาพรวมทั้งหมด"}</h2>
+            <h2 className="dashboard-section__title">{isTeam ? t("teamOverview") : t("allOverview")}</h2>
             <p className="dashboard-section__subtitle">
-              {isTeam
-                ? "เจาะลึกผลงานของทีมและลำดับงานที่ต้องติดตาม"
-                : "ดูภาพรวมการขายทุกทีมพร้อมรายการยอดนิยม"}
+              {isTeam ? t("teamOverviewSub") : t("allOverviewSub")}
             </p>
           </div>
           <div className="dashboard-section__filters">
             <DashboardSelect
-              label="ปี"
+              label={t("yearLabel")}
               value={selectedYear}
               onChange={(e) => {
                 const y = Number(e.target.value);
@@ -654,14 +808,14 @@ function CompanyDashboard() {
               ))}
             </DashboardSelect>
             <DashboardSelect
-              label="เดือน"
+              label={t("monthLabel")}
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(Number(e.target.value))}
             >
-              <option value={0}>ทั้งปี</option>
+              <option value={0}>{t("allYear")}</option>
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                 <option key={m} value={m}>
-                  {TH_MONTHS[m]}
+                  {tMonth(m)}
                 </option>
               ))}
             </DashboardSelect>
@@ -671,17 +825,17 @@ function CompanyDashboard() {
         {loadingDashboard || (isTeam && !selectedTeamId) ? (
           <div className="dashboard-section__loader">
             <Spinner animation="border" />
-            <p>{isTeam && !selectedTeamId ? "กรุณาเลือกทีม" : "กำลังโหลดข้อมูล..."}</p>
+            <p>{isTeam && !selectedTeamId ? t("pleaseSelectTeam") : t("loading")}</p>
           </div>
         ) : (
           <>
             <div className="dashboard-section__grid dashboard-section__grid--analytics">
               <DashboardCard
                 className="dashboard-card--kpis dashboard-card--compact"
-                title="สรุปยอดรวม"
+                title={t("summaryTitle")}
                 subtitle={periodLabel}
               >
-                <DashboardKpis items={kpiSummary} />
+                <DashboardKpis items={kpiSummary} currencyLabel={t("baht")} itemCountLabel={t("items")} />
                 <PChart
                   topProducts={tops.products}
                   topCustomers={tops.customers}
@@ -702,11 +856,10 @@ function CompanyDashboard() {
                   year={selectedYear}
                 />
               </DashboardCard>
-              
 
               <DashboardCard
                 className="dashboard-card--graph dashboard-card--compact"
-                title="กราฟภาพรวมการขาย"
+                title={t("graphTitle")}
                 subtitle={periodLabel}
               >
                 <div className="dashboard-graph">
@@ -725,18 +878,18 @@ function CompanyDashboard() {
               </DashboardCard>
               <DashboardCard
                 className="dashboard-card--panel dashboard-card--compact"
-                title="เอกสารที่ออก"
-                subtitle="สถานะโดยละเอียดตามประเภทเอกสาร"
+                title={t("documentsTitle")}
+                subtitle={t("documentsSubtitle")}
                 actions={
                   <DashboardSelect
-                    label="ประเภท"
+                    label={t("type")}
                     value={docCategory}
                     onChange={(e) => setDocCategory(e.target.value)}
                   >
-                    <option value="quotation">ใบเสนอราคา</option>
-                    <option value="invoice">ใบแจ้งหนี้</option>
-                    <option value="receipt">ใบเสร็จ</option>
-                    <option value="creditnote">ใบลดหนี้</option>
+                    <option value="quotation">{t("quotation")}</option>
+                    <option value="invoice">{t("invoice")}</option>
+                    <option value="receipt">{t("receipt")}</option>
+                    <option value="creditnote">{t("creditnote")}</option>
                   </DashboardSelect>
                 }
               >
@@ -746,13 +899,12 @@ function CompanyDashboard() {
                     totalCount={totalCount}
                     fmtMoney={fmtMoney}
                     fmtInt={fmtInt}
+                    emptyText={t("noDataForPeriod")}
+                    currencyLabel={t("baht")}
+                    itemsLabel={t("items")}
                   />
                 </div>
               </DashboardCard>
-
-              
-
-              
             </div>
           </>
         )}
@@ -768,10 +920,10 @@ function CompanyDashboard() {
         <header className="company-dashboard__header">
           <div>
             <h1 className="company-dashboard__title">
-              🏢 {summary.company_name || "กรุณาเลือกบริษัท"}
+              🏢 {summary.company_name || t("companySelectPlaceholder")}
             </h1>
             <p className="company-dashboard__subtitle">
-              ภาพรวมการขายและเอกสารสำคัญของบริษัทในที่เดียว
+              {t("companySubtitle")}
             </p>
           </div>
         </header>
