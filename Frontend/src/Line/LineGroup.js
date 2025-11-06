@@ -8,6 +8,112 @@ import LineFlexReminderManager from "./LineFlexReminderManager";
 import ServiceContractInvoicePanel from "./ServiceContractInvoicePanel";
 import api from '../api'; // axios instance กลาง
 
+// --------------------------------------------------------------
+// Lightweight i18n for this page (EN/TH) synced with Sidebar.js
+// Reads initial language from localStorage('language') and updates
+// when Sidebar dispatches the 'language-changed' custom event.
+// --------------------------------------------------------------
+const I18N = {
+  th: {
+    pageTitle: 'LINE Group Sender',
+    pageSubtitle: 'ส่งข้อความไปยังหลายปลายทาง (Group/User) พร้อมกัน',
+    oaStatus_ok_title: 'เชื่อมต่อสำเร็จ',
+    oaStatus_ng_title: 'ยังไม่เชื่อมต่อ',
+    oaStatus_checking: 'ตรวจสอบ…',
+    oaStatus_connected: 'เชื่อม OA แล้ว',
+    oaStatus_failed: 'เชื่อม OA ไม่สำเร็จ',
+    oaStatus_notConnected: 'ยังไม่เชื่อม',
+    settings: 'ตั้งค่า',
+    workMenu: 'เมนูการทำงาน',
+    tab_send: 'ส่งข้อความ',
+    tab_inbox: 'กล่องข้อความ',
+    tab_flex: 'LINE Flex',
+    subtab_holiday: 'แจ้งวันหยุด',
+    subtab_daily: 'รายงานรายวัน',
+    subtab_reminder: 'เตือนความจำ',
+    subtab_service_contract: 'ใบแจ้งหนี้บริการ',
+    modal_title: 'ตั้งค่าระบบ',
+    modal_subtitle: 'ตรวจสอบและดูรายละเอียดการเชื่อมต่อ LINE OA',
+    modal_connTitle: 'สถานะการเชื่อมต่อ LINE OA',
+    modal_connDesc: 'ระบบจะใช้ค่า LINE_CHANNEL_ACCESS_TOKEN จากฝั่งเซิร์ฟเวอร์โดยอัตโนมัติ',
+    modal_connOn: 'เชื่อมแล้ว',
+    modal_connOff: 'ยังไม่เชื่อม',
+    modal_oaName: 'ชื่อ OA',
+    modal_basicId: 'Basic ID',
+    modal_apiNote: '* ค่า API_BASE จะอ่านจาก REACT_APP_API_URL ผ่านไฟล์ src/api.js',
+    modal_close: 'ปิดหน้าต่าง',
+    modal_checking: 'กำลังตรวจสอบ…',
+    modal_checkAgain: 'ตรวจสอบอีกครั้ง',
+
+    // humanizeResult
+    hr_defaultLabel: 'ปลายทางนี้',
+    hr_detailMissing: 'รายละเอียดย่อยไม่ระบุ',
+    hr_netFail: 'เชื่อมต่อเครือข่ายล้มเหลว — ระบบติดต่อเซิร์ฟเวอร์ไม่ได้',
+    hr_successTo: (label) => `ส่งถึง “${label}” สำเร็จ`,
+    hr_400: 'รูปแบบข้อมูลหรือค่าใดค่าหนึ่งไม่ถูกต้อง',
+    hr_401: 'Token ไม่ถูกต้อง/หมดอายุ - กรุณาตรวจสอบ Channel Access Token',
+    hr_403: (label) => `ไม่มีสิทธิ์ส่งถึง “${label}” - บอทอาจไม่ได้อยู่ในกลุ่มนี้หรือไม่มีสิทธิ์`,
+    hr_404: (label) => `ไม่พบ “${label}” - ปลายทางอาจถูกลบ/ออกจากกลุ่ม`,
+    hr_409: 'คำขอชนกัน - มีการส่งซ้ำหรือขัดแย้งกัน',
+    hr_413_414: 'ข้อความยาวเกินไปหรือคำขอใหญ่เกิน - กรุณาลดความยาวข้อความ/ไฟล์',
+    hr_415: 'ชนิดข้อมูลไม่รองรับ - ตรวจชนิดคอนเทนต์',
+    hr_429: 'ส่งถี่เกินไป - ระบบจำกัดอัตราการส่ง กรุณาลองใหม่ภายหลัง',
+    hr_5xx: 'เซิร์ฟเวอร์ปลายทางมีปัญหา - กรุณาลองใหม่ภายหลัง',
+    hr_errWithCode: (code) => `เกิดข้อผิดพลาด (${code})`,
+  },
+  en: {
+    pageTitle: 'LINE Group Sender',
+    pageSubtitle: 'Send messages to multiple destinations (Group/User) at once',
+    oaStatus_ok_title: 'Connected',
+    oaStatus_ng_title: 'Not connected',
+    oaStatus_checking: 'Checking…',
+    oaStatus_connected: 'OA connected',
+    oaStatus_failed: 'OA connect failed',
+    oaStatus_notConnected: 'Not connected',
+    settings: 'Settings',
+    workMenu: 'Menu',
+    tab_send: 'Send',
+    tab_inbox: 'Inbox',
+    tab_flex: 'LINE Flex',
+    subtab_holiday: 'Holiday Notice',
+    subtab_daily: 'Daily Report',
+    subtab_reminder: 'Reminder',
+    subtab_service_contract: 'Service Contract Invoice',
+    modal_title: 'System Settings',
+    modal_subtitle: 'Check and view LINE OA connection details',
+    modal_connTitle: 'LINE OA Connection Status',
+    modal_connDesc: 'Server uses LINE_CHANNEL_ACCESS_TOKEN automatically',
+    modal_connOn: 'Connected',
+    modal_connOff: 'Not connected',
+    modal_oaName: 'OA Name',
+    modal_basicId: 'Basic ID',
+    modal_apiNote: '* API_BASE reads from REACT_APP_API_URL via src/api.js',
+    modal_close: 'Close',
+    modal_checking: 'Checking…',
+    modal_checkAgain: 'Check again',
+
+    // humanizeResult
+    hr_defaultLabel: 'this destination',
+    hr_detailMissing: 'Detail not provided',
+    hr_netFail: 'Network connection failed — cannot reach server',
+    hr_successTo: (label) => `Sent to “${label}” successfully`,
+    hr_400: 'Invalid payload or parameter value',
+    hr_401: 'Invalid/expired token — check Channel Access Token',
+    hr_403: (label) => `No permission to send to “${label}” — bot may not be in the group or lacks permission`,
+    hr_404: (label) => `“${label}” not found — destination may be removed/left`,
+    hr_409: 'Conflict — duplicated or conflicting request',
+    hr_413_414: 'Message too long or request too large — reduce text/file size',
+    hr_415: 'Unsupported content type — check content type',
+    hr_429: 'Too many requests — rate limited, try again later',
+    hr_5xx: 'Destination server error — try again later',
+    hr_errWithCode: (code) => `Error (${code})`,
+  },
+};
+
+const getLang = () => {
+  try { return localStorage.getItem('language') || 'th'; } catch { return 'th'; }
+};
+
 /* ----------------------------------------------------------------
    utils.js (merged here)
 -----------------------------------------------------------------*/
@@ -60,10 +166,14 @@ const pickFirstDetail = (obj) => {
   const d = arr[0] || null;
   if (!d) return null;
   const prop = d.property ? ` (${d.property})` : "";
-  return `${d.message || "รายละเอียดย่อยไม่ระบุ"}${prop}`;
+  const lang = getLang();
+  const missing = I18N[lang]?.hr_detailMissing || I18N.th.hr_detailMissing;
+  return `${d.message || missing}${prop}`;
 };
 function humanizeResult(r, meta) {
-  const label = meta?.label || "ปลายทางนี้";
+  const lang = getLang();
+  const t = I18N[lang] || I18N.th;
+  const label = meta?.label || t.hr_defaultLabel;
   const st = r.status;
   const raw = typeof r.body === "string" ? r.body : JSON.stringify(r.body || {});
   const j = safeParseJSON(raw);
@@ -71,29 +181,24 @@ function humanizeResult(r, meta) {
   const detail = pickFirstDetail(j);
   const tech = msg || detail ? [msg, detail].filter(Boolean).join(" — ") : null;
 
-  if (st === "NET") return {
-    summary: `เชื่อมต่อเครือข่ายล้มเหลว — ระบบติดต่อเซิร์ฟเวอร์ไม่ได้`,
-    technical: raw,
-  };
+  if (st === "NET") return { summary: t.hr_netFail, technical: raw };
 
   const code = Number(st);
-  if (r.ok && code >= 200 && code < 300) return { summary: `ส่งถึง “${label}” สำเร็จ`, technical: raw };
+  if (r.ok && code >= 200 && code < 300) return { summary: t.hr_successTo(label), technical: raw };
 
   let summary = "";
   switch (code) {
-    case 400: summary = `รูปแบบข้อมูลหรือค่าใดค่าหนึ่งไม่ถูกต้อง`; break;
-    case 401: summary = `Token ไม่ถูกต้อง/หมดอายุ - กรุณาตรวจสอบ Channel Access Token`; break;
-    case 403: summary = `ไม่มีสิทธิ์ส่งถึง “${label}” - บอทอาจไม่ได้อยู่ในกลุ่มนี้หรือไม่มีสิทธิ์`; break;
-    case 404: summary = `ไม่พบ “${label}” - ปลายทางอาจถูกลบ/ออกจากกลุ่ม`; break;
-    case 409: summary = `คำขอชนกัน - มีการส่งซ้ำหรือขัดแย้งกัน`; break;
+    case 400: summary = t.hr_400; break;
+    case 401: summary = t.hr_401; break;
+    case 403: summary = t.hr_403(label); break;
+    case 404: summary = t.hr_404(label); break;
+    case 409: summary = t.hr_409; break;
     case 413:
-    case 414: summary = `ข้อความยาวเกินไปหรือคำขอใหญ่เกิน - กรุณาลดความยาวข้อความ/ไฟล์`; break;
-    case 415: summary = `ชนิดข้อมูลไม่รองรับ - ตรวจชนิดคอนเทนต์`; break;
-    case 429: summary = `ส่งถี่เกินไป - ระบบจำกัดอัตราการส่ง กรุณาลองใหม่ภายหลัง`; break;
+    case 414: summary = t.hr_413_414; break;
+    case 415: summary = t.hr_415; break;
+    case 429: summary = t.hr_429; break;
     default:
-      summary = code >= 500 && code <= 599
-        ? `เซิร์ฟเวอร์ปลายทางมีปัญหา - กรุณาลองใหม่ภายหลัง`
-        : `เกิดข้อผิดพลาด (${code})`;
+      summary = code >= 500 && code <= 599 ? t.hr_5xx : t.hr_errWithCode(code);
   }
   return { summary, technical: tech ? raw : undefined };
 }
@@ -102,6 +207,22 @@ function humanizeResult(r, meta) {
    Page
 -----------------------------------------------------------------*/
 export default function LineGroupPage() {
+  const [language, setLanguage] = useState(() => getLang());
+  const t = (key) => (I18N[language] && I18N[language][key]) ?? (I18N.th && I18N.th[key]) ?? key;
+
+  useEffect(() => {
+    const onLangChanged = (e) => {
+      const newLang = (e && e.detail) || getLang();
+      setLanguage(newLang);
+    };
+    window.addEventListener('language-changed', onLangChanged);
+    const onStorage = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('language-changed', onLangChanged);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
   const [tab, setTab] = useState('send'); // 'send' | 'inbox' | 'flex'
 
   const [groups, setGroups] = useState([]);
@@ -273,8 +394,8 @@ export default function LineGroupPage() {
                 <i className="bi bi-chat-text text-white fs-4" />
               </div>
               <div>
-                <div className="fw-semibold fs-4 text-dark">LINE Group Sender</div>
-                <div className="text-muted small">ส่งข้อความไปยังหลายปลายทาง (Group/User) พร้อมกัน</div>
+                <div className="fw-semibold fs-4 text-dark">{t('pageTitle')}</div>
+                <div className="text-muted small">{t('pageSubtitle')}</div>
               </div>
             </div>
 
@@ -285,14 +406,14 @@ export default function LineGroupPage() {
               >
                 <span
                   className={`badge rounded-pill ${oaConnected ? 'text-bg-success' : (botInfoErr ? 'text-bg-danger' : 'text-bg-secondary')}`}
-                  title={botInfoErr || (oaConnected ? 'เชื่อมต่อสำเร็จ' : 'ยังไม่เชื่อมต่อ')}
+                  title={botInfoErr || (oaConnected ? t('oaStatus_ok_title') : t('oaStatus_ng_title'))}
                 >
                   {checkingOA ? (
                     <>
                       <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true" />
-                      ตรวจสอบ…
+                      {t('oaStatus_checking')}
                     </>
-                  ) : oaConnected ? 'เชื่อม OA แล้ว' : (botInfoErr ? 'เชื่อม OA ไม่สำเร็จ' : 'ยังไม่เชื่อม')}
+                  ) : oaConnected ? t('oaStatus_connected') : (botInfoErr ? t('oaStatus_failed') : t('oaStatus_notConnected'))}
                 </span>
 
                 {oaConnected && (
@@ -330,7 +451,7 @@ export default function LineGroupPage() {
                 onClick={() => setShowSettings(true)}
               >
                 <i className="bi bi-gear" />
-                <span className="fw-semibold">ตั้งค่า</span>
+                <span className="fw-semibold">{t('settings')}</span>
               </button>
             </div>
           </div>
@@ -347,26 +468,26 @@ export default function LineGroupPage() {
         >
           <div className="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
             <div className="text-muted small fw-semibold text-uppercase" style={{ letterSpacing: "0.08em" }}>
-              เมนูการทำงาน
+              {t('workMenu')}
             </div>
             <div className="d-flex flex-wrap gap-2 justify-content-center">
               <button
                 className={`btn btn-sm px-3 py-2 rounded-pill fw-semibold ${tab === 'send' ? 'btn-primary shadow-sm text-white' : 'btn-light text-primary border-0'}`}
                 onClick={() => setTab('send')}
               >
-                <i className="bi bi-send me-1" /> ส่งข้อความ
+                <i className="bi bi-send me-1" /> {t('tab_send')}
               </button>
               <button
                 className={`btn btn-sm px-3 py-2 rounded-pill fw-semibold ${tab === 'inbox' ? 'btn-primary shadow-sm text-white' : 'btn-light text-primary border-0'}`}
                 onClick={() => setTab('inbox')}
               >
-                <i className="bi bi-inbox me-1" /> กล่องข้อความ
+                <i className="bi bi-inbox me-1" /> {t('tab_inbox')}
               </button>
               <button
                 className={`btn btn-sm px-3 py-2 rounded-pill fw-semibold ${tab === 'flex' ? 'btn-primary shadow-sm text-white' : 'btn-light text-primary border-0'}`}
                 onClick={() => setTab('flex')}
               >
-                <i className="bi bi-ui-checks-grid me-1" /> LINE Flex
+                <i className="bi bi-ui-checks-grid me-1" /> {t('tab_flex')}
               </button>
             </div>
           </div>
@@ -413,25 +534,25 @@ export default function LineGroupPage() {
                   className={`btn btn-sm px-3 py-2 rounded-pill fw-semibold ${subTab === 'holiday' ? 'btn-primary shadow-sm text-white' : 'btn-outline-primary border-0 bg-white text-primary'}`}
                   onClick={() => setSubTab('holiday')}
                 >
-                  แจ้งวันหยุด
+                  {t('subtab_holiday')}
                 </button>
                 <button
                   className={`btn btn-sm px-3 py-2 rounded-pill fw-semibold ${subTab === 'daily' ? 'btn-primary shadow-sm text-white' : 'btn-outline-primary border-0 bg-white text-primary'}`}
                   onClick={() => setSubTab('daily')}
                 >
-                  รายงานรายวัน
+                  {t('subtab_daily')}
                 </button>
                 <button
                   className={`btn btn-sm px-3 py-2 rounded-pill fw-semibold ${subTab === 'reminder' ? 'btn-primary shadow-sm text-white' : 'btn-outline-primary border-0 bg-white text-primary'}`}
                   onClick={() => setSubTab('reminder')}
                 >
-                  เตือนความจำ
+                  {t('subtab_reminder')}
                 </button>
                 <button
                   className={`btn btn-sm px-3 py-2 rounded-pill fw-semibold ${subTab === 'service-contract' ? 'btn-primary shadow-sm text-white' : 'btn-outline-primary border-0 bg-white text-primary'}`}
                   onClick={() => setSubTab('service-contract')}
                 >
-                  ใบแจ้งหนี้บริการ
+                  {t('subtab_service_contract')}
                 </button>
               </div>
               <div className="border-top pt-3">
@@ -467,8 +588,8 @@ export default function LineGroupPage() {
                     <i className="bi bi-gear" />
                   </div>
                   <div>
-                    <h5 id="settings-title" className="modal-title mb-0">ตั้งค่าระบบ</h5>
-                    <div className="text-muted small">ตรวจสอบและดูรายละเอียดการเชื่อมต่อ LINE OA</div>
+                    <h5 id="settings-title" className="modal-title mb-0">{t('modal_title')}</h5>
+                    <div className="text-muted small">{t('modal_subtitle')}</div>
                   </div>
                 </div>
                 <button type="button" className="btn-close" onClick={() => setShowSettings(false)} />
@@ -480,47 +601,47 @@ export default function LineGroupPage() {
                       <i className="bi bi-plug fs-5 text-primary"></i>
                     </div>
                     <div>
-                      <div className="fw-semibold">สถานะการเชื่อมต่อ LINE OA</div>
+                      <div className="fw-semibold">{t('modal_connTitle')}</div>
                       <div className="text-muted small">
-                        ระบบจะใช้ค่า <code>LINE_CHANNEL_ACCESS_TOKEN</code> จากฝั่งเซิร์ฟเวอร์โดยอัตโนมัติ
+                        {t('modal_connDesc')}
                       </div>
                     </div>
                   </div>
                   <div className="form-check form-switch m-0">
                     <input className="form-check-input" type="checkbox" role="switch" id="oaConnected" checked={!!oaConnected} readOnly />
                     <label className="form-check-label small ms-2" htmlFor="oaConnected">
-                      {oaConnected ? 'เชื่อมแล้ว' : 'ยังไม่เชื่อม'}
+                      {oaConnected ? t('modal_connOn') : t('modal_connOff')}
                     </label>
                   </div>
                 </div>
 
                 <div className="row g-3">
                   <div className="col-12 col-md-6">
-                    <label className="form-label text-muted small text-uppercase" style={{ letterSpacing: "0.08em" }}>ชื่อ OA</label>
+                    <label className="form-label text-muted small text-uppercase" style={{ letterSpacing: "0.08em" }}>{t('modal_oaName')}</label>
                     <input className="form-control" value={botInfo?.displayName || ''} placeholder="—" readOnly />
                   </div>
                   <div className="col-12 col-md-6">
-                    <label className="form-label text-muted small text-uppercase" style={{ letterSpacing: "0.08em" }}>Basic ID</label>
+                    <label className="form-label text-muted small text-uppercase" style={{ letterSpacing: "0.08em" }}>{t('modal_basicId')}</label>
                     <input className="form-control" value={botInfo?.basicId || ''} placeholder="—" readOnly />
                   </div>
                 </div>
                 <div className="form-text mt-3">
-                  * ค่า API_BASE จะอ่านจาก <code>REACT_APP_API_URL</code> ผ่านไฟล์ <code>src/api.js</code>
+                  {t('modal_apiNote')}
                 </div>
               </div>
               <div className="modal-footer border-0 pt-0">
                 <button type="button" className="btn btn-light" onClick={() => setShowSettings(false)}>
-                  ปิดหน้าต่าง
+                  {t('modal_close')}
                 </button>
                 <button type="button" className="btn btn-primary shadow-sm" onClick={loadBotInfo} disabled={checkingOA}>
                   {checkingOA ? (
                     <>
                       <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
-                      กำลังตรวจสอบ…
+                      {t('modal_checking')}
                     </>
                   ) : (
                     <>
-                      <i className="bi bi-arrow-repeat me-1" /> ตรวจสอบอีกครั้ง
+                      <i className="bi bi-arrow-repeat me-1" /> {t('modal_checkAgain')}
                     </>
                   )}
                 </button>

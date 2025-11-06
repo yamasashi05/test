@@ -11,6 +11,95 @@ import './LineChat.css';
 const socket = io(`${process.env.REACT_APP_API_URL}`);
 
 export default function LineChat({ openCompanyId }) {
+    // Language support synchronized with Sidebar.js
+    const lang = {
+        th: {
+            openPdf: 'เปิด PDF',
+            openExcel: 'เปิด Excel',
+            openWord: 'เปิด Word',
+            attachment: 'ไฟล์แนบ',
+            lineUserNotFound: 'ไม่พบผู้ใช้ LINE ที่เชื่อมกับบริษัทนี้',
+            image: '📷 รูปภาพ',
+            pdf: '📄 PDF',
+            excel: '📊 Excel',
+            document: '📄 เอกสาร',
+            file: '📎 ไฟล์',
+            sendFailedToast: '❌ ส่งข้อความไม่สำเร็จ',
+            linkCompanySuccess: '✅ เชื่อมบริษัทสำเร็จ',
+            genericError: '❌ เกิดข้อผิดพลาด',
+            linkCompanyTitle: 'เชื่อมบริษัทกับผู้ใช้',
+            noCompanyLink: 'ไม่เชื่อมบริษัท',
+            searchOrSelectCompany: 'ค้นหาหรือเลือกบริษัท...',
+            cancel: 'ยกเลิก',
+            save: 'บันทึก',
+            uploadedFiles: 'ไฟล์ที่อัปโหลด',
+            fromUser: 'จากผู้ใช้',
+            youSent: 'คุณส่ง',
+            openFile: 'เปิดไฟล์',
+            usersHeader: 'รายชื่อผู้ใช้',
+            searchUsersPlaceholder: 'ค้นหาผู้ใช้...',
+            noMessagesYet: 'ยังไม่มีข้อความ',
+            nameNotFound: 'ไม่พบชื่อ',
+            noCompanyLinked: 'ยังไม่เชื่อมบริษัท',
+            close: 'ปิด',
+            selectUserHint: 'เลือกผู้ใช้จากด้านซ้ายเพื่อเริ่มสนทนา',
+            statusFailed: 'ส่งไม่สำเร็จ',
+            statusSending: 'กำลังส่ง',
+            statusSent: 'ส่งแล้ว',
+            statusRead: 'อ่านแล้ว',
+            typeMessagePlaceholder: 'พิมพ์ข้อความ...',
+            emptyChatHint: 'เริ่มต้นพูดคุยกับลูกค้าของคุณได้เลย'
+        },
+        en: {
+            openPdf: 'Open PDF',
+            openExcel: 'Open Excel',
+            openWord: 'Open Word',
+            attachment: 'Attachment',
+            lineUserNotFound: 'No LINE user linked to this company',
+            image: '📷 Image',
+            pdf: '📄 PDF',
+            excel: '📊 Excel',
+            document: '📄 Document',
+            file: '📎 File',
+            sendFailedToast: '❌ Failed to send message',
+            linkCompanySuccess: '✅ Company linked successfully',
+            genericError: '❌ An error occurred',
+            linkCompanyTitle: 'Link company to user',
+            noCompanyLink: 'No company link',
+            searchOrSelectCompany: 'Search or select a company...',
+            cancel: 'Cancel',
+            save: 'Save',
+            uploadedFiles: 'Uploaded Files',
+            fromUser: 'From user',
+            youSent: 'You sent',
+            openFile: 'Open file',
+            usersHeader: 'Users',
+            searchUsersPlaceholder: 'Search users...',
+            noMessagesYet: 'No messages yet',
+            nameNotFound: 'Name not found',
+            noCompanyLinked: 'No company linked',
+            close: 'Close',
+            selectUserHint: 'Select a user on the left to start chatting',
+            statusFailed: 'Failed to send',
+            statusSending: 'Sending...',
+            statusSent: 'Sent',
+            statusRead: 'Read',
+            typeMessagePlaceholder: 'Type a message...',
+            emptyChatHint: 'Start chatting with your customer now'
+        }
+    };
+    const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
+    const t = lang[language] || lang.th;
+    useEffect(() => {
+        const handleLanguageChange = (e) => setLanguage(e.detail || localStorage.getItem('language') || 'th');
+        const handleStorage = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
+        window.addEventListener('language-changed', handleLanguageChange);
+        window.addEventListener('storage', handleStorage);
+        return () => {
+            window.removeEventListener('language-changed', handleLanguageChange);
+            window.removeEventListener('storage', handleStorage);
+        };
+    }, []);
     const [isOpen, setIsOpen] = useState(false);
     const [users, setUsers] = useState([]);
     const [selectedUserId, setSelectedUserId] = useState(null);
@@ -101,13 +190,13 @@ export default function LineChat({ openCompanyId }) {
         if (isImage(filePath)) {
             return <img src={`${BASE_URL}${filePath}`} alt="preview" className="img-thumbnail" style={{ maxWidth: '150px' }} />;
         } else if (isPdf(filePath)) {
-            return <a href={`${BASE_URL}${filePath}`} target="_blank" rel="noreferrer"><i className="bi bi-file-earmark-pdf" /> เปิด PDF</a>;
+            return <a href={`${BASE_URL}${filePath}`} target="_blank" rel="noreferrer"><i className="bi bi-file-earmark-pdf" /> {t.openPdf}</a>;
         } else if (isExcel(filePath)) {
-            return <a href={`${BASE_URL}${filePath}`} target="_blank" rel="noreferrer"><i className="bi bi-file-earmark-excel" /> เปิด Excel</a>;
+            return <a href={`${BASE_URL}${filePath}`} target="_blank" rel="noreferrer"><i className="bi bi-file-earmark-excel" /> {t.openExcel}</a>;
         } else if (isWord(filePath)) {
-            return <a href={`${BASE_URL}${filePath}`} target="_blank" rel="noreferrer"><i className="bi bi-file-earmark-word" /> เปิด Word</a>;
+            return <a href={`${BASE_URL}${filePath}`} target="_blank" rel="noreferrer"><i className="bi bi-file-earmark-word" /> {t.openWord}</a>;
         } else {
-            return <a href={`${BASE_URL}${filePath}`} target="_blank" rel="noreferrer"><i className="bi bi-paperclip" /> ไฟล์แนบ</a>;
+            return <a href={`${BASE_URL}${filePath}`} target="_blank" rel="noreferrer"><i className="bi bi-paperclip" /> {t.attachment}</a>;
         }
     }
 
@@ -166,7 +255,7 @@ export default function LineChat({ openCompanyId }) {
                 setIsOpen(true);
                 setSelectedUserId(user.user_id);
             } else {
-                toast.warn('ไม่พบผู้ใช้ LINE ที่เชื่อมกับบริษัทนี้');
+                toast.warn(t.lineUserNotFound);
             }
         };
 
@@ -245,11 +334,11 @@ export default function LineChat({ openCompanyId }) {
                 if (u.user_id !== msg.user_id) return u;
                 let pv = msg.text;
                 if (!pv && msg.file_path) {
-                    if (isImage(msg.file_path)) pv = '📷 รูปภาพ';
-                    else if (isPdf(msg.file_path)) pv = '📄 PDF';
-                    else if (isExcel(msg.file_path)) pv = '📊 Excel';
-                    else if (isWord(msg.file_path)) pv = '📄 เอกสาร';
-                    else pv = '📎 ไฟล์';
+                    if (isImage(msg.file_path)) pv = t.image;
+                    else if (isPdf(msg.file_path)) pv = t.pdf;
+                    else if (isExcel(msg.file_path)) pv = t.excel;
+                    else if (isWord(msg.file_path)) pv = t.document;
+                    else pv = t.file;
                 }
                 return { ...u, last_message: pv || u.last_message, last_message_at: msg.timestamp || new Date().toISOString() };
             }));
@@ -293,11 +382,11 @@ export default function LineChat({ openCompanyId }) {
             if (u.user_id !== selectedUserId) return u;
             let pv = text?.trim();
             if (!pv && file) {
-                if (isImage(file.name)) pv = '📷 รูปภาพ';
-                else if (isPdf(file.name)) pv = '📄 PDF';
-                else if (isExcel(file.name)) pv = '📊 Excel';
-                else if (isWord(file.name)) pv = '📄 เอกสาร';
-                else pv = '📎 ไฟล์';
+                if (isImage(file.name)) pv = t.image;
+                else if (isPdf(file.name)) pv = t.pdf;
+                else if (isExcel(file.name)) pv = t.excel;
+                else if (isWord(file.name)) pv = t.document;
+                else pv = t.file;
             }
             return { ...u, last_message: pv || u.last_message, last_message_at: optimistic.timestamp };
         }));
@@ -314,7 +403,7 @@ export default function LineChat({ openCompanyId }) {
             // Real message will arrive via socket and replace optimistic
         } catch (err) {
             setMessages(prev => prev.map(m => m.id === tempId ? { ...m, status: 'failed' } : m));
-            toast.error('❌ ส่งข้อความไม่สำเร็จ');
+            toast.error(t.sendFailedToast);
         } finally {
             setText('');
             setFile(null);
@@ -322,17 +411,17 @@ export default function LineChat({ openCompanyId }) {
     };
 
     const updateUserCompany = async () => {
-        if (!selectedUserId) return; // ✅ ยอมให้ selectedCompanyId เป็น "" ได้
+        if (!selectedUserId) return; // allow selectedCompanyId to be "" 
         try {
             await axios.patch(`${BASE_URL}/api/linkuser/line-users/${selectedUserId}`, { companyId: selectedCompanyId || null }, {
                 headers: { Authorization: `Bearer ${token}` }
             });
-            toast.success('✅ เชื่อมบริษัทสำเร็จ');
+            toast.success(t.linkCompanySuccess);
             setShowCompanyPopup(false);
             fetchUsers();
         } catch (err) {
             console.error('❌ Failed to update company:', err);
-            toast.error('❌ เกิดข้อผิดพลาด');
+            toast.error(t.genericError);
         }
     };
 
@@ -360,19 +449,19 @@ export default function LineChat({ openCompanyId }) {
                 <div className="position-fixed top-50 start-50 translate-middle bg-white border rounded shadow p-4"
                     style={{ zIndex: 2000, width: '90%', maxWidth: '400px' }}
                 >
-                    <h5 className="mb-3"><i className="bi bi-building-add me-2" />เชื่อมบริษัทกับผู้ใช้</h5>
+                    <h5 className="mb-3"><i className="bi bi-building-add me-2" />{t.linkCompanyTitle}</h5>
 
                     <Select
                         className="mb-3"
                         options={[
-                            { value: '', label: 'ไม่เชื่อมบริษัท' }, // ✅ ตัวเลือกพิเศษ
+                            { value: '', label: t.noCompanyLink },
                             ...companies.map(c => ({ value: c.id, label: c.company_name }))
                         ]}
                         onChange={option => setSelectedCompanyId(option?.value || '')}
-                        placeholder="ค้นหาหรือเลือกบริษัท..."
+                        placeholder={t.searchOrSelectCompany}
                         value={
                             [
-                                { value: '', label: 'ไม่เชื่อมบริษัท' },
+                                { value: '', label: t.noCompanyLink },
                                 ...companies.map(c => ({ value: c.id, label: c.company_name }))
                             ].find(opt => opt.value === selectedCompanyId)
                         }
@@ -380,8 +469,8 @@ export default function LineChat({ openCompanyId }) {
                     />
 
                     <div className="d-flex justify-content-end gap-2">
-                        <button className="btn btn-secondary" onClick={() => setShowCompanyPopup(false)}>ยกเลิก</button>
-                        <button className="btn btn-success" onClick={updateUserCompany}>บันทึก</button>
+                        <button className="btn btn-secondary" onClick={() => setShowCompanyPopup(false)}>{t.cancel}</button>
+                        <button className="btn btn-success" onClick={updateUserCompany}>{t.save}</button>
                     </div>
                 </div>
             )}
@@ -417,15 +506,15 @@ export default function LineChat({ openCompanyId }) {
                     }}
                 >
                     <div className="d-flex justify-content-between align-items-center mb-3 sticky-top bg-white" style={{ top: 0, zIndex: 10 }}>
-                        <h5 className="mb-0"><i className="bi bi-folder2-open me-2"></i>ไฟล์ที่อัปโหลด</h5>
+                        <h5 className="mb-0"><i className="bi bi-folder2-open me-2"></i>{t.uploadedFiles}</h5>
                         <button className="btn btn-sm btn-outline-secondary" onClick={() => setShowUploadPopup(false)}>
                             <i className="bi bi-x-lg" />
                         </button>
                     </div>
 
                     <div className="row fw-bold text-center text-secondary mb-2">
-                        <div className="col-6">จากผู้ใช้</div>
-                        <div className="col-6">คุณส่ง</div>
+                        <div className="col-6">{t.fromUser}</div>
+                        <div className="col-6">{t.youSent}</div>
                     </div>
 
                     {
@@ -442,7 +531,7 @@ export default function LineChat({ openCompanyId }) {
                                             <div className="card-body text-center">
                                                 {renderFileIcon(msg.file_path)}
                                                 <p className="small mt-2 text-truncate">{msg.file_path.split('/').pop()}</p>
-                                                <a href={`${BASE_URL}${msg.file_path}`} target="_blank" rel="noreferrer" className="btn btn-sm btn-outline-primary">เปิดไฟล์</a>
+                                                <a href={`${BASE_URL}${msg.file_path}`} target="_blank" rel="noreferrer" className="btn btn-sm btn-outline-primary">{t.openFile}</a>
                                             </div>
                                         </div>
                                     ))}
@@ -453,7 +542,7 @@ export default function LineChat({ openCompanyId }) {
                                             <div className="card-body text-center">
                                                 {renderFileIcon(msg.file_path)}
                                                 <p className="small mt-2 text-truncate">{msg.file_path.split('/').pop()}</p>
-                                                <a href={`${BASE_URL}${msg.file_path}`} target="_blank" rel="noreferrer" className="btn btn-sm btn-outline-primary">เปิดไฟล์</a>
+                                                <a href={`${BASE_URL}${msg.file_path}`} target="_blank" rel="noreferrer" className="btn btn-sm btn-outline-primary">{t.openFile}</a>
                                             </div>
                                         </div>
                                     ))}
@@ -478,7 +567,7 @@ export default function LineChat({ openCompanyId }) {
                         <div className="line-chat-sidebar">
                             <div className="line-chat-sidebar-header">
                                 <div className="d-flex align-items-center justify-content-between">
-                                    <h6 className="mb-0"><i className="bi bi-people-fill me-2" />รายชื่อผู้ใช้</h6>
+                                    <h6 className="mb-0"><i className="bi bi-people-fill me-2" />{t.usersHeader}</h6>
                                     <button className="btn btn-sm btn-outline" onClick={() => setShowCompanyPopup(true)}>
                                         <i className="bi bi-building-add"></i>
                                     </button>
@@ -496,7 +585,7 @@ export default function LineChat({ openCompanyId }) {
                                             caretColor: "#fff",
                                             marginBottom: 5,
                                         }}
-                                        placeholder="ค้นหาผู้ใช้..."
+                                        placeholder={t.searchUsersPlaceholder}
                                         value={searchTerm}
                                         onChange={(e) => setSearchTerm(e.target.value)}
                                     />
@@ -525,7 +614,7 @@ export default function LineChat({ openCompanyId }) {
                                                     <span className="time">{user.last_message_at ? formatTime(user.last_message_at) : ''}</span>
                                                 </div>
                                                 <div className="line-chat-user-bottom">
-                                                    <span className="preview">{user.last_message || 'ยังไม่มีข้อความ'}</span>
+                                                    <span className="preview">{user.last_message || t.noMessagesYet}</span>
                                                 </div>
                                             </div>
                                         </button>
@@ -543,8 +632,8 @@ export default function LineChat({ openCompanyId }) {
                                                 alt="selected user"
                                             />
                                             <div>
-                                                <h5 className="mb-0">{selectedUser?.display_name || 'ไม่พบชื่อ'}</h5>
-                                                <small className="text-muted">{selectedUser?.company_name || 'ยังไม่เชื่อมบริษัท'}</small>
+                                                <h5 className="mb-0">{selectedUser?.display_name || t.nameNotFound}</h5>
+                                                <small className="text-muted">{selectedUser?.company_name || t.noCompanyLinked}</small>
                                             </div>
                                         </div>
                                         <div className="d-flex align-items-center gap-2">
@@ -552,17 +641,17 @@ export default function LineChat({ openCompanyId }) {
                                                 <i className="bi bi-folder2-open" />
                                             </button>
                                             <button className="btn btn-outline-danger btn-sm" onClick={handleClose}>
-                                                <i className="bi bi-x-lg" /> ปิด
+                                                <i className="bi bi-x-lg" /> {t.close}
                                             </button>
                                         </div>
                                     </>
                                 ) : (
                                     <>
                                         <div className="w-100 text-center text-muted">
-                                            <p className="mb-0">เลือกผู้ใช้จากด้านซ้ายเพื่อเริ่มสนทนา</p>
+                                            <p className="mb-0">{t.selectUserHint}</p>
                                         </div>
                                         <button className="btn btn-outline-danger btn-sm" onClick={handleClose}>
-                                            <i className="bi bi-x-lg" /> ปิด
+                                            <i className="bi bi-x-lg" /> {t.close}
                                         </button>
                                     </>
                                 )}
@@ -572,7 +661,7 @@ export default function LineChat({ openCompanyId }) {
                                 {messages.length === 0 && selectedUserId ? (
                                     <div className="line-chat-empty">
                                         <i className="bi bi-chat-square-text" />
-                                        <p>เริ่มต้นพูดคุยกับลูกค้าของคุณได้เลย</p>
+                                        <p>{t.emptyChatHint}</p>
                                     </div>
                                 ) : (
                                     messages.map(msg => (
@@ -613,7 +702,7 @@ export default function LineChat({ openCompanyId }) {
                                                         ) : (
                                                             <div className="file-link">
                                                                 {renderFileIcon(msg.text || '')}
-                                                                <span>{msg.text || 'ไฟล์แนบ'}</span>
+                                                                <span>{msg.text || t.attachment}</span>
                                                             </div>
                                                         )}
                                                     </div>
@@ -623,12 +712,12 @@ export default function LineChat({ openCompanyId }) {
                                                 {msg.direction === 'out' ? (
                                                     <span>
                                                         {msg.status === 'failed'
-                                                            ? 'ส่งไม่สำเร็จ'
+                                                            ? t.statusFailed
                                                             : msg.is_read
-                                                                ? 'อ่านแล้ว'
+                                                                ? t.statusRead
                                                                 : msg.status === 'sending'
-                                                                    ? 'กำลังส่ง'
-                                                                    : 'ส่งแล้ว'}
+                                                                    ? t.statusSending
+                                                                    : t.statusSent}
                                                         {' '}•{' '}{formatTime(msg.timestamp)}
                                                     </span>
                                                 ) : (
@@ -665,7 +754,7 @@ export default function LineChat({ openCompanyId }) {
 
                                     <textarea
                                         className="line-chat-textarea"
-                                        placeholder="พิมพ์ข้อความ..."
+                                        placeholder={t.typeMessagePlaceholder}
                                         rows={1}
                                         value={text}
                                         onChange={(e) => setText(e.target.value)}

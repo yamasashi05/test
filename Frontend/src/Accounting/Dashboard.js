@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useMemo } from 'react';
 import axios from 'axios';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
@@ -19,6 +19,76 @@ const MySwal = withReactContent(Swal);
 
 
 export default function Dashboard() {
+    // Language support synced with Sidebar language button
+    const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
+    useEffect(() => {
+        const onLangEvt = (e) => setLanguage(e?.detail || localStorage.getItem('language') || 'th');
+        const onStorage = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
+        window.addEventListener('language-changed', onLangEvt);
+        window.addEventListener('storage', onStorage);
+        return () => {
+            window.removeEventListener('language-changed', onLangEvt);
+            window.removeEventListener('storage', onStorage);
+        };
+    }, []);
+
+    const STR = useMemo(() => ({
+        en: {
+            loadingYear: (y) => `Loading data for year ${y}`,
+            pleaseWait: 'Please wait...',
+            notificationsHistory: 'Notifications History',
+            noNotifications: 'No notifications',
+            welcome: 'Welcome',
+            yearWord: 'Year',
+            pageTitle: 'Financial Submission Dashboard',
+            searchPlaceholder: 'Search...',
+            foundCount: (n) => `Found ${n} items`,
+            addData: 'Add Data',
+            import: 'Import',
+            export: 'Export',
+            compareExcel: 'Compare Excel',
+            exportModalTitle: 'Select columns to export',
+            selectAll: 'Select All',
+            clearAll: 'Clear All',
+            cancel: 'Cancel',
+            exportRaw: 'Export (RAW, unformatted)',
+            paymentChangeTitle: (next) => `Change status to "${next}"?`,
+            paymentChangeText: 'Do you want to change the payment status for this company?',
+            yesChange: 'Yes, change',
+            updatedTitle: 'Updated',
+            updatedText: (next) => `Status changed to "${next}"`,
+            errorTitle: 'Error',
+            errorChange: 'Unable to change status',
+        },
+        th: {
+            loadingYear: (y) => `กำลังโหลดข้อมูลปี ${y}`,
+            pleaseWait: 'โปรดรอสักครู่...',
+            notificationsHistory: 'แจ้งเตือนย้อนหลัง',
+            noNotifications: 'ไม่มีแจ้งเตือน',
+            welcome: 'ยินดีต้อนรับคุณ',
+            yearWord: 'ปี',
+            pageTitle: 'Financial Submission Dashboard',
+            searchPlaceholder: 'ค้นหา...',
+            foundCount: (n) => `พบทั้งหมด ${n} รายการ`,
+            addData: 'เพิ่มข้อมูล',
+            import: 'Import',
+            export: 'Export',
+            compareExcel: 'เปรียบเทียบ Excel',
+            exportModalTitle: 'เลือกคอลัมน์ที่ต้องการ Export',
+            selectAll: 'เลือกทั้งหมด',
+            clearAll: 'เคลียร์ทั้งหมด',
+            cancel: 'ยกเลิก',
+            exportRaw: 'Export (RAW ไม่แปลง)',
+            paymentChangeTitle: (next) => `เปลี่ยนสถานะเป็น "${next}"?`,
+            paymentChangeText: 'คุณต้องการเปลี่ยนสถานะการชำระเงินของบริษัทนี้ใช่หรือไม่',
+            yesChange: 'ใช่, เปลี่ยนเลย',
+            updatedTitle: 'อัปเดตสำเร็จ',
+            updatedText: (next) => `สถานะถูกเปลี่ยนเป็น "${next}" แล้ว`,
+            errorTitle: 'เกิดข้อผิดพลาด',
+            errorChange: 'ไม่สามารถเปลี่ยนสถานะได้',
+        }
+    }), []);
+    const L = STR[language] || STR.th;
     const progressFields = [
         'accountant', 'reviewer', 'drafter',
         'dbd_borjor5', 'dbd_submission', 'rd_pnd50', 'aorn_submission'
@@ -53,8 +123,8 @@ export default function Dashboard() {
 
     const navigateWithSwal = async (year) => {
         await MySwal.fire({
-            title: `กำลังโหลดข้อมูลปี ${year}`,
-            text: 'โปรดรอสักครู่...',
+            title: L.loadingYear(year),
+            text: L.pleaseWait,
             timer: 1000,
             showConfirmButton: false,
             allowOutsideClick: false,
@@ -66,54 +136,106 @@ export default function Dashboard() {
         // ไปหน้าใหม่และโหลดข้อมูล
         window.location.href = `/dashboard/${year}`;
     };
-    const allExportFields = [
-        { key: 'accounting_period', label: 'รอบบัญชี' },
-        { key: 'customer_code', label: 'รหัสลูกค้า' },
-        { key: 'company_name', label: 'รายชื่อบริษัท/ห้างฯ' },
-        { key: 'tax_id', label: 'เลขผู้เสียภาษีอากร' },
-        { key: 'AuditInvoice', label: 'AuditInvoice' },
-        { key: 'AuditReceipt', label: 'AuditReceipt' },
-        { key: 'AccountingInvoice', label: 'AccountingInvoice' },
-        { key: 'AccountingReceipt', label: 'AccountingReceipt' },
-        { key: 'lead_name', label: 'Lead' },
-
-        { key: 'accountant', label: 'บันทึกบัญชี' },
-        { key: 'accountant_status', label: 'สถานะบันทึกบัญชี' },
-        { key: 'accountant_date', label: 'เวลาบันทึกบัญชี' },
-
-        { key: 'reviewer', label: 'ผู้สอบทาน' },
-        { key: 'reviewer_status', label: 'สถานะผู้สอบทาน' },
-        { key: 'reviewer_date', label: 'เวลาผู้สอบทาน' },
-
-        { key: 'drafter', label: 'ผู้ Draff' },
-        { key: 'drafter_status', label: 'สถานะผู้ Draff' },
-        { key: 'drafter_date', label: 'เวลาผู้ Draff' },
-
-        { key: 'dbd_borjor5', label: 'นำส่งบอจ.5(DBD)' },
-        { key: 'dbd_borjor5_status', label: 'สถานะนำส่งบอจ.5(DBD)' },
-        { key: 'dbd_borjor5_date', label: 'เวลาบอจ.5(DBD)' },
-
-        { key: 'dbd_submission', label: 'นำส่งงบการเงิน(DBD)' },
-        { key: 'dbd_submission_status', label: 'สถานะนำส่งงบการเงิน(DBD)' },
-        { key: 'dbd_submission_date', label: 'เวลานำส่งงบการเงิน(DBD)' },
-
-        { key: 'rd_pnd50', label: 'ภ.ง.ด.50 (RD)' },
-        { key: 'rd_pnd50_status', label: 'สถานะภ.ง.ด.50 (RD)' },
-        { key: 'rd_pnd50_date', label: 'วันที่ภ.ง.ด.50 (RD)' },
-        { key: 'rd_pnd50_reference_no', label: 'เลขที่อ้างอิง' },
-
-        { key: 'aorn_submission', label: 'ส่งงบพี่อ้อน' },
-        { key: 'aorn_submission_status', label: 'สถานะส่งงบพี่อ้อน' },
-        { key: 'aorn_submission_date', label: 'วันที่ส่งงบพี่อ้อน' },
-
-        { key: 'status', label: 'Status' },
-        { key: 'note', label: 'หมายเหตุ' },
-        { key: 'due_date', label: 'ครบกำหนด' },
-        { key: 'updated_at', label: 'อัปเดตล่าสุด' },
-        { key: 'invoice_file', label: 'ไฟล์ใบแจ้งหนี้' },
-        { key: 'supporting_file', label: 'เอกสารแนบ' },
-        { key: 'payment_status', label: 'ค่าชำระ' }
+    const exportFieldKeys = [
+        'accounting_period','customer_code','company_name','tax_id',
+        'AuditInvoice','AuditReceipt','AccountingInvoice','AccountingReceipt','lead_name',
+        'accountant','accountant_status','accountant_date',
+        'reviewer','reviewer_status','reviewer_date',
+        'drafter','drafter_status','drafter_date',
+        'dbd_borjor5','dbd_borjor5_status','dbd_borjor5_date',
+        'dbd_submission','dbd_submission_status','dbd_submission_date',
+        'rd_pnd50','rd_pnd50_status','rd_pnd50_date','rd_pnd50_reference_no',
+        'aorn_submission','aorn_submission_status','aorn_submission_date',
+        'status','note','due_date','updated_at','invoice_file','supporting_file','payment_status'
     ];
+    const FIELD_LABELS = useMemo(() => ({
+        th: {
+            accounting_period: 'รอบบัญชี',
+            customer_code: 'รหัสลูกค้า',
+            company_name: 'รายชื่อบริษัท/ห้างฯ',
+            tax_id: 'เลขผู้เสียภาษีอากร',
+            AuditInvoice: 'AuditInvoice',
+            AuditReceipt: 'AuditReceipt',
+            AccountingInvoice: 'AccountingInvoice',
+            AccountingReceipt: 'AccountingReceipt',
+            lead_name: 'Lead',
+            accountant: 'บันทึกบัญชี',
+            accountant_status: 'สถานะบันทึกบัญชี',
+            accountant_date: 'เวลาบันทึกบัญชี',
+            reviewer: 'ผู้สอบทาน',
+            reviewer_status: 'สถานะผู้สอบทาน',
+            reviewer_date: 'เวลาผู้สอบทาน',
+            drafter: 'ผู้ Draff',
+            drafter_status: 'สถานะผู้ Draff',
+            drafter_date: 'เวลาผู้ Draff',
+            dbd_borjor5: 'นำส่งบอจ.5(DBD)',
+            dbd_borjor5_status: 'สถานะนำส่งบอจ.5(DBD)',
+            dbd_borjor5_date: 'เวลาบอจ.5(DBD)',
+            dbd_submission: 'นำส่งงบการเงิน(DBD)',
+            dbd_submission_status: 'สถานะนำส่งงบการเงิน(DBD)',
+            dbd_submission_date: 'เวลานำส่งงบการเงิน(DBD)',
+            rd_pnd50: 'ภ.ง.ด.50 (RD)',
+            rd_pnd50_status: 'สถานะภ.ง.ด.50 (RD)',
+            rd_pnd50_date: 'วันที่ภ.ง.ด.50 (RD)',
+            rd_pnd50_reference_no: 'เลขที่อ้างอิง',
+            aorn_submission: 'ส่งงบพี่อ้อน',
+            aorn_submission_status: 'สถานะส่งงบพี่อ้อน',
+            aorn_submission_date: 'วันที่ส่งงบพี่อ้อน',
+            status: 'Status',
+            note: 'หมายเหตุ',
+            due_date: 'ครบกำหนด',
+            updated_at: 'อัปเดตล่าสุด',
+            invoice_file: 'ไฟล์ใบแจ้งหนี้',
+            supporting_file: 'เอกสารแนบ',
+            payment_status: 'ค่าชำระ',
+        },
+        en: {
+            accounting_period: 'Accounting Period',
+            customer_code: 'Customer Code',
+            company_name: 'Company Name',
+            tax_id: 'Tax ID',
+            AuditInvoice: 'AuditInvoice',
+            AuditReceipt: 'AuditReceipt',
+            AccountingInvoice: 'AccountingInvoice',
+            AccountingReceipt: 'AccountingReceipt',
+            lead_name: 'Lead',
+            accountant: 'Accountant',
+            accountant_status: 'Accountant Status',
+            accountant_date: 'Accountant Date/Time',
+            reviewer: 'Reviewer',
+            reviewer_status: 'Reviewer Status',
+            reviewer_date: 'Reviewer Date/Time',
+            drafter: 'Drafter',
+            drafter_status: 'Drafter Status',
+            drafter_date: 'Drafter Date/Time',
+            dbd_borjor5: 'Submit BorJor5 (DBD)',
+            dbd_borjor5_status: 'BorJor5 Status (DBD)',
+            dbd_borjor5_date: 'BorJor5 Date/Time (DBD)',
+            dbd_submission: 'Submit Financials (DBD)',
+            dbd_submission_status: 'Financials Submission Status (DBD)',
+            dbd_submission_date: 'Financials Submission Date/Time (DBD)',
+            rd_pnd50: 'PND50 (RD)',
+            rd_pnd50_status: 'PND50 Status (RD)',
+            rd_pnd50_date: 'PND50 Date (RD)',
+            rd_pnd50_reference_no: 'Reference No.',
+            aorn_submission: 'Submit to Aorn',
+            aorn_submission_status: 'Aorn Submission Status',
+            aorn_submission_date: 'Aorn Submission Date',
+            status: 'Status',
+            note: 'Remarks',
+            due_date: 'Due Date',
+            updated_at: 'Last Updated',
+            invoice_file: 'Invoice File',
+            supporting_file: 'Supporting File',
+            payment_status: 'Payment',
+        }
+    }), []);
+    const allExportFields = useMemo(() => (
+        exportFieldKeys.map((key) => ({
+            key,
+            label: (FIELD_LABELS[language] && FIELD_LABELS[language][key]) || FIELD_LABELS.th[key] || key
+        }))
+    ), [language, FIELD_LABELS]);
     const [paymentSummary, setPaymentSummary] = useState({});
     const handleRawExport = (financials, selectedYear) => {
         const worksheet = XLSX.utils.json_to_sheet(financials); // 🟢 ไม่มีแปลงชื่อ field
@@ -145,12 +267,12 @@ export default function Dashboard() {
         const token = localStorage.getItem('token');
 
         MySwal.fire({
-            title: `เปลี่ยนสถานะเป็น "${nextStatus}"?`,
-            text: `คุณต้องการเปลี่ยนสถานะการชำระเงินของบริษัทนี้ใช่หรือไม่`,
+            title: L.paymentChangeTitle(nextStatus),
+            text: L.paymentChangeText,
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonText: 'ใช่, เปลี่ยนเลย',
-            cancelButtonText: 'ยกเลิก',
+            confirmButtonText: L.yesChange,
+            cancelButtonText: L.cancel,
             confirmButtonColor: '#198754', // เขียว
             cancelButtonColor: '#6c757d'
         }).then((result) => {
@@ -164,8 +286,8 @@ export default function Dashboard() {
                         fetchData();
                         MySwal.fire({
                             icon: 'success',
-                            title: 'อัปเดตสำเร็จ',
-                            text: `สถานะถูกเปลี่ยนเป็น "${nextStatus}" แล้ว`,
+                            title: L.updatedTitle,
+                            text: L.updatedText(nextStatus),
                             timer: 1500,
                             showConfirmButton: false
                         });
@@ -174,8 +296,8 @@ export default function Dashboard() {
                         console.error(err);
                         MySwal.fire({
                             icon: 'error',
-                            title: 'เกิดข้อผิดพลาด',
-                            text: 'ไม่สามารถเปลี่ยนสถานะได้'
+                            title: L.errorTitle,
+                            text: L.errorChange
                         });
                     });
             }
@@ -269,11 +391,19 @@ ${changes.join('\n')}
     }, []);
 
 
-    const progressLabels = {
-        accountant: 'บันทึกบัญชี', reviewer: 'ผู้สอบทาน', drafter: 'ผู้ Draft',
-        dbd_borjor5: 'นำส่งบอจ.5 (DBD)', dbd_submission: 'นำส่งงบการเงิน (D&B)',
-        rd_pnd50: 'ภ.ง.ด.50 (RD)', aorn_submission: 'ส่งงบพี่อ้อน'
-    };
+    const progressLabels = useMemo(() => (
+        language === 'en'
+            ? {
+                accountant: 'Accountant', reviewer: 'Reviewer', drafter: 'Drafter',
+                dbd_borjor5: 'BorJor5 (DBD)', dbd_submission: 'Financials (D&B)',
+                rd_pnd50: 'PND50 (RD)', aorn_submission: 'Aorn Submission'
+            }
+            : {
+                accountant: 'บันทึกบัญชี', reviewer: 'ผู้สอบทาน', drafter: 'ผู้ Draft',
+                dbd_borjor5: 'นำส่งบอจ.5 (DBD)', dbd_submission: 'นำส่งงบการเงิน (D&B)',
+                rd_pnd50: 'ภ.ง.ด.50 (RD)', aorn_submission: 'ส่งงบพี่อ้อน'
+            }
+    ), [language]);
     const getStatusColor = (status) => {
         switch (status) {
             case 'เสร็จสิ้นแล้ว': return '#c8e6c9'; // เขียวอ่อน
@@ -652,7 +782,7 @@ ${changes.join('\n')}
 
 
 
-            {/* แจ้งเตือนย้อนหลัง */}
+            {/* แจ้งเตือนย้อนหลัง / Notifications history */}
             {showAllNotifications && (
                 <div
                     className="position-fixed top-0 end-0 mt-5 me-3"
@@ -660,7 +790,7 @@ ${changes.join('\n')}
                 >
                     <div className="card shadow">
                         <div className="card-header d-flex justify-content-between align-items-center">
-                            <h6 className="mb-0">📋 แจ้งเตือนย้อนหลัง</h6>
+                            <h6 className="mb-0">📋 {L.notificationsHistory}</h6>
                             <button
                                 type="button"
                                 className="btn-close"
@@ -670,7 +800,7 @@ ${changes.join('\n')}
                         </div>
                         <ul className="list-group list-group-flush" style={{ maxHeight: '400px', overflowY: 'auto' }}>
                             {notificationLog.length === 0 ? (
-                                <li className="list-group-item text-muted">ไม่มีแจ้งเตือน</li>
+                                <li className="list-group-item text-muted">{L.noNotifications}</li>
                             ) : (
                                 notificationLog.map(n => (
                                     <li className="list-group-item" key={n.id}>
@@ -686,15 +816,15 @@ ${changes.join('\n')}
             <div className="main-content">
                 <div className="welcome-box">
                     <div>
-                    👋 ยินดีต้อนรับคุณ <span className="username">{username}</span>
+                    👋 {L.welcome} <span className="username">{username}</span>
                     </div>
 
                     <div className="welcome-actions">
                     <button className="welcome-button" onClick={() => navigateWithSwal('2023')}>
-                        📘 ปี 2023
+                        📘 {L.yearWord} 2023
                     </button>
                     <button className="welcome-button" onClick={() => navigateWithSwal('2024')}>
-                        📗 ปี 2024
+                        📗 {L.yearWord} 2024
                     </button>
                     </div>
                 </div>
@@ -719,39 +849,39 @@ ${changes.join('\n')}
 
 
 
-                <h2>📋 Financial Submission Dashboard</h2>
+                <h2>📋 {L.pageTitle}</h2>
 
                 <input
                     ref={searchInputRef}
                     type="text"
-                    placeholder="🔍 ค้นหา..."
+                    placeholder={`🔍 ${L.searchPlaceholder}`}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="search-input"
                 />
 
                 <p style={{ marginTop: '8px', fontWeight: 'bold' }}>
-                    🔍 พบทั้งหมด {filteredData.length} รายการ
+                    🔍 {L.foundCount(filteredData.length)}
                 </p>
                 <div className="button-toolbar">
                     <button className="body-button" onClick={() => { setForm(initialForm()); setEditId(null); setIsModalOpen(true); }}>
                         <i className="fas fa-plus"></i>
-                        <span>➕เพิ่มข้อมูล</span>
+                        <span>➕{L.addData}</span>
                     </button>
                     <label className="body-button upload-label">
                         <i className="fas fa-file-upload"></i>
-                        <span>📤Import</span>
+                        <span>📤{L.import}</span>
                         <input type="file" accept=".xlsx,.xls" onChange={handleImport} hidden />
                     </label>
                     
                     <button className="body-button" onClick={() => setShowExportModal(true)}>
                         <i className="fas fa-file-export"></i>
-                        <span>📤Export</span>
+                        <span>📤{L.export}</span>
                     </button>
 
                     <button className="body-button" onClick={() => navigate('/comparepage')}>
                         <i className="fas fa-table"></i>
-                        <span>𝄜 เปรียบเทียบ Excel</span>
+                        <span>𝄜 {L.compareExcel}</span>
                     </button>
                     
                     <MergeModal />
@@ -782,7 +912,7 @@ ${changes.join('\n')}
                     <div className="modal-dialog modal-dialog-scrollable modal-lg" role="document">
                         <div className="modal-content">
                             <div className="modal-header">
-                                <h5 className="modal-title">📝 เลือกคอลัมน์ที่ต้องการ Export</h5>
+                                <h5 className="modal-title">📝 {L.exportModalTitle}</h5>
                                 <button type="button" className="btn-close" onClick={() => setShowExportModal(false)}></button>
                             </div>
                             <div className="modal-body">
@@ -814,7 +944,7 @@ ${changes.join('\n')}
                                         setExportFields(Object.fromEntries(allExportFields.map(({ key }) => [key, true])))
                                     }
                                 >
-                                    ✔️ เลือกทั้งหมด
+                                    ✔️ {L.selectAll}
                                 </button>
                                 <button
                                     className="btn btn-outline-danger me-auto"
@@ -822,15 +952,15 @@ ${changes.join('\n')}
                                         setExportFields(Object.fromEntries(allExportFields.map(({ key }) => [key, false])))
                                     }
                                 >
-                                    🧹 เคลียร์ทั้งหมด
+                                    🧹 {L.clearAll}
                                 </button>
-                                <button className="btn btn-secondary" onClick={() => setShowExportModal(false)}>❌ ยกเลิก</button>
+                                <button className="btn btn-secondary" onClick={() => setShowExportModal(false)}>❌ {L.cancel}</button>
                                 <button className="btn btn-primary" onClick={() => {
                                     handleExport();
                                     setShowExportModal(false);
-                                }}>📤 Export</button>
+                                }}>📤 {L.export}</button>
                                 <button onClick={() => handleRawExport(data, selectedYear)}>
-                                    📥 Export (RAW ไม่แปลง)
+                                    📥 {L.exportRaw}
                                 </button>
 
                             </div>
