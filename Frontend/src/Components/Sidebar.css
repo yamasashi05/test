@@ -161,6 +161,8 @@
 }
 
 .menu-icon {
+  position: relative;
+  overflow: visible;
   font-size: 1.3rem; /* ~21px */
   margin-right: 1rem; /* 16px */
   flex-shrink: 0;
@@ -170,6 +172,19 @@
   width: 24px;
   transition: margin-right 0.3s ease-in-out;
 }
+
+.bug-badge {
+  position: absolute;
+  top: -5px;
+  right: -11px;
+  background-color: #dc3545;
+  color: #fff;
+  border-radius: 50%;
+  padding: 2px 3px;
+  font-size: 0.6rem;
+  line-height: 1;
+}
+
 /* Larger avatar specifically for the profile toggle in the footer */
 .profile-toggle .menu-icon {
   width: 36px;
