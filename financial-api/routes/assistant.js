@@ -14,6 +14,50 @@ const { gatherAssistantContext } = require('../services/assistantAggregator');
 
 const router = express.Router();
 
+const WORKPLACE_PROCESS_GUIDE = {
+  en: [
+    'OA Workplace process reference:',
+    '',
+    'Bank Statement OCR (KBank, BBL, UOB, Krungsri):',
+    '1) Navigate via Sidebar -> OCR -> Bank Statement and pick the panel that matches the bank you are processing.',
+    '2) Use Select Files to add JPG/PNG images (multiple allowed). The language toggle in the UI controls the ?lang=tha|eng parameter sent with each upload.',
+    '3) Press Upload to call /api/ocr<Bank>/insert with the user token; successful uploads return insertedIds and enable export actions.',
+    '4) Click Export Files to Excel to download the structured transactions via /api/ocr<Bank>/excel/export-by-ids; Data History links to /history/<bank> so you can review past batches.',
+    '5) The Tutorial link opens a step-by-step image walkthrough (Step1-10) whenever operators need a visual reminder.',
+    '',
+    'Service Contract setup & monthly invoice workflow:',
+    '1) Open Settings -> Service Contract, then filter by year/month, search by company, or limit by selected COA codes from the picker (G1/G2 only).',
+    '2) Click Manage Contracts on the company row to open the modal and set Contract Date, Expire Date, Contract No., and optional Source URL.',
+    '3) Link the SME company via the dropdown (required before invoicing) and add contract items with the Add Services picker; only COA in groups G1/G2 are available and each must have a THB amount.',
+    '4) Save your changes. Status badges indicate whether the company has contracts, SME linkage, invoices, or receipts on file.',
+    '5) Use Create Invoice to generate the monthly invoice. The dialog lets you adjust send/created/due dates (defaults send on day 5, due +7). The backend posts to /api/invoices/from-monthly-tax and auto-schedules LINE notifications with /api/scheduler/lineflex-service-contract-invoice/auto.',
+    '6) After an invoice exists, Receive Payment opens the receipt form, and Export Excel lets you download the contract dataset with the fields you selected.',
+  ].join('\n'),
+  th: [
+    'คู่มือกระบวนการ OA Workplace:',
+    '',
+    'OCR ใบแจ้งยอดธนาคาร (กสิกร, กรุงเทพ, UOB, กรุงศรี):',
+    '1) เข้าเมนู Sidebar -> OCR -> Bank Statement แล้วเลือกพาเนลของธนาคารที่ต้องการประมวลผล.',
+    '2) ใช้ปุ่ม Select Files เลือกไฟล์ภาพ JPG/PNG ได้หลายไฟล์ ภาษาที่เลือกในแอปจะส่งพารามิเตอร์ ?lang=tha หรือ eng ไปยัง API.',
+    '3) กด Upload ระบบจะเรียก /api/ocr<Bank>/insert พร้อมโทเค็นของผู้ใช้ เมื่อสำเร็จระบบจะเก็บ insertedIds และเปิดให้ส่งออก.',
+    '4) ปุ่ม Export Files to Excel จะดึงข้อมูลผ่าน /api/ocr<Bank>/excel/export-by-ids ส่วนปุ่ม Data History เปิดหน้า /history/<bank> เพื่อตรวจสอบไฟล์เก่า.',
+    '5) ลิงก์ Tutorial จะเปิดสไลด์รูป Step1-10 เพื่อทบทวนขั้นตอนแบบภาพ.',
+    '',
+    'สัญญาบริการและการออกใบแจ้งหนี้รายเดือน:',
+    '1) ไปที่ Settings -> Service Contract เลือกปี/เดือน ค้นหาชื่อบริษัท หรือกรองด้วยรหัส COA (เฉพาะกลุ่ม G1/G2).',
+    '2) กดปุ่ม จัดการสัญญา ในแถวนั้นเพื่อเปิดหน้าต่าง ตั้งค่า Contract Date, Expire Date, Contract No. และ Source URL (ถ้ามี).',
+    '3) เชื่อมบริษัท SME ผ่าน dropdown (จำเป็นก่อนออกบิล) แล้วกด เพิ่มบริการ เพื่อเลือก COA (G1/G2 เท่านั้น) พร้อมกรอกจำนวนเงินต่อรายการ.',
+    '4) บันทึกข้อมูล สถานะทางขวาจะแจ้งว่ามีสัญญา เชื่อม SME แล้ว และมีใบแจ้งหนี้/ใบเสร็จหรือไม่.',
+    '5) ปุ่ม สร้างใบแจ้งหนี้ ให้กำหนด Invoice Sending Date, Invoice Date, Due Date (ค่าเริ่มต้นส่งวันที่ 5 ครบกำหนด +7 วัน) แล้ว backend จะเรียก /api/invoices/from-monthly-tax และ /api/scheduler/lineflex-service-contract-invoice/auto เพื่อตั้งเตือน LINE อัตโนมัติ.',
+    '6) เมื่อมีใบแจ้งหนี้แล้ว สามารถกด รับชำระเงิน เพื่อเปิดฟอร์มใบเสร็จ และใช้ปุ่ม Export Excel สำหรับรายงานข้อมูลสัญญา.',
+  ].join('\n'),
+};
+
+function buildProcessGuide(lang) {
+  if (lang === 'th') return WORKPLACE_PROCESS_GUIDE.th;
+  return WORKPLACE_PROCESS_GUIDE.en;
+}
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -111,6 +155,10 @@ router.post('/query', authenticateToken, upload.array('files', 5), async (req, r
             : `Attached files: ${attachments.map((i) => `${i.file.originalname} (${i.file.mimetype}, ${Math.round(i.file.size / 1024)} KB)`).join(', ')}`);
 
     const instructions = [];
+    if (contextOptions.includeProcessGuide !== false) {
+      const processGuide = buildProcessGuide(detected);
+      if (processGuide) instructions.push(processGuide);
+    }
     if (context) {
       instructions.push(
         detected === 'th'

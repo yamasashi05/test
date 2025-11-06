@@ -99,21 +99,29 @@ export const setInternAllowedPathsForUser = (username, patterns) => {
 export const getInternAllowedPaths = () => {
   try {
     const currentUser = localStorage.getItem('username') || '';
-    const userSpecific = getInternAllowedPathsForUser(currentUser);
-    const raw = localStorage.getItem(INTERN_STORAGE_KEY);
-    if (!raw) return MEMBER_ALLOWED;
-    const arr = JSON.parse(raw);
-    if (!Array.isArray(arr)) return MEMBER_ALLOWED;
-    const compiled = arr.map((p) => (typeof p === "string" ? p : ""));
-    // Always include minimal safety baseline
     const baseline = new Set(MEMBER_ALLOWED.map((v) => v.toString()));
-    // Prefer user-specific additions if present
+    const addPatterns = (patterns) => {
+      if (!Array.isArray(patterns)) return;
+      patterns.forEach((p) => {
+        if (typeof p === 'string' && p.trim()) {
+          baseline.add(p);
+        }
+      });
+    };
+
+    const userSpecific = getInternAllowedPathsForUser(currentUser);
     if (Array.isArray(userSpecific)) {
-      userSpecific.forEach((p) => baseline.add(p));
+      addPatterns(userSpecific);
+      return Array.from(baseline).map((p) => (p.includes(':') ? patternToRegex(p) : p));
     }
-    compiled.forEach((p) => baseline.add(p));
-    // Convert to an array mixing strings and regex for param patterns
-    return Array.from(baseline).map((p) => (p.includes(":") ? patternToRegex(p) : p));
+
+    const raw = localStorage.getItem(INTERN_STORAGE_KEY);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      addPatterns(arr);
+    }
+
+    return Array.from(baseline).map((p) => (p.includes(':') ? patternToRegex(p) : p));
   } catch (e) {
     return MEMBER_ALLOWED;
   }

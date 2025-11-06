@@ -21,7 +21,7 @@ router.put('/:id/role', verifyToken, async (req, res) => {
   const { role } = req.body;
   const { id } = req.params;
 
-  if (!['admin', 'employee', 'member', 'head'].includes(role)) {
+  if (!['admin', 'employee', 'member', 'head', 'intern'].includes(role)) {
     return res.status(400).json({ error: 'Invalid role' });
   }
 

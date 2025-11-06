@@ -287,7 +287,7 @@ app.use('/api/linegroup', require('./routes/linereminder'));
 // -------------------------------
 app.use((req, res, next) => {
   // ให้ตรงกับฝั่ง FE: มี manager/employee ด้วย
-  const allowedRoles = ['admin', 'manager', 'head', 'member', 'employee', 'system'];
+  const allowedRoles = ['admin', 'manager', 'head', 'member', 'employee', 'intern', 'system'];
 
   // อนุญาต path ที่เป็น public
   const p = req.path || '';
