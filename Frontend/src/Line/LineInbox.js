@@ -12,6 +12,149 @@ export default function InboxPanel({
   setGroups,
   setUsers,
 }) {
+  // ===== Language (sync with Sidebar) =====
+  const lang = {
+    th: {
+      headerTitle: "กล่องข้อความ",
+      headerSubtitle: "จัดการบทสนทนาได้อย่างราบรื่นและตอบกลับได้ทันที",
+      topSearchPlaceholder: "ค้นหา… (กด Enter)",
+      showResultsTitle: "แสดงผลลัพธ์การค้นหา",
+      results: "ผลลัพธ์",
+      searchThisPeerOnlyTitle: "ค้นหาเฉพาะบทสนทนาที่เลือก",
+      searchThisPeerOnly: "เฉพาะห้องนี้",
+      openAllFilesTitle: "เปิดดูไฟล์ทั้งหมดของบทสนทนานี้",
+      conversations: "บทสนทนา",
+      conversationsHelp: "เลือกบทสนทนาที่ต้องการเพื่อตรวจสอบรายละเอียดและตอบกลับ",
+      searchUsersGroups: "ค้นหาผู้ใช้/กลุ่ม...",
+      noInbox: "ยังไม่มีข้อความเข้า",
+      noSearchResults: "ไม่พบผลการค้นหา",
+      filesAll: "ไฟล์ทั้งหมด",
+      markAsRead: "ทำเครื่องหมายว่าอ่านแล้ว",
+      deleteConversation: "ลบคู่สนทนา",
+      groupChat: "ห้องแชทกลุ่ม",
+      privateChat: "การสนทนาส่วนตัว",
+      updatedAt: "อัปเดตล่าสุด",
+      polling: "โพลลิ่ง",
+      unreadOnly: "เฉพาะที่ยังไม่ได้อ่าน",
+      refresh: "รีเฟรช",
+      refreshedToastTitle: "รีเฟรช",
+      refreshedToastBody: "อัปเดตรายการล่าสุดแล้ว",
+      replyPlaceholder: "พิมพ์ข้อความตอบกลับ… (Shift+Enter ขึ้นบรรทัดใหม่)",
+      attachFile: "แนบไฟล์",
+      clear: "ล้างช่องพิมพ์และไฟล์ที่จะแนบ",
+      send: "ส่ง",
+      sending: "กำลังส่ง…",
+      toastCopyOk: "คัดลอกข้อความแล้ว",
+      toastCopyFail: "คัดลอกไม่สำเร็จ",
+      toastRealtimeOk: "เชื่อมต่อเรียลไทม์แล้ว",
+      toastRealtimeWarn: "เชื่อมต่อเรียลไทม์ไม่สำเร็จ จะใช้โพลลิ่งแทน",
+      toastRealtimeNoToken: "ไม่ได้ส่งโทเค็นมาให้ Socket — จะใช้โพลลิ่งแทน",
+      statusSending: "กำลังส่ง…",
+      statusFailed: "ส่งไม่สำเร็จ",
+      retry: "ลองอีกครั้ง",
+      remove: "ลบ",
+      removeFileTitle: "เอาไฟล์นี้ออก",
+      pickLeftToStart: "เลือกบทสนทนาด้านซ้ายเพื่อเริ่มต้น",
+      sortedAll: "เราได้จัดเรียงบทสนทนาทั้งหมดไว้ให้แล้ว",
+      tagImage: "[รูปภาพ]",
+      tagAudio: "[เสียง]",
+      tagVideo: "[วิดีโอ]",
+      tagOther: (t) => `[${t}]`,
+      copyTextTitle: "คัดลอกข้อความ",
+      searching: "กำลังค้นหา…",
+      noResults: "ไม่พบผลลัพธ์",
+      usLabel: "เรา",
+      customerLabel: "ลูกค้า",
+      openInConversation: "เปิดในบทสนทนา",
+      noTextHasAttachments: "(ไม่มีข้อความ — มีไฟล์แนบ)",
+      filesTabs: { all: "ทั้งหมด", image: "รูปภาพ", video: "วิดีโอ", audio: "เสียง", file: "เอกสาร" },
+      searchFilesPlaceholder: "ค้นหาชื่อไฟล์…",
+      clearText: "ล้าง",
+      noFilesMatch: "ยังไม่มีไฟล์ตรงตามเงื่อนไข",
+      view: "ดู",
+      open: "เปิด",
+      download: "โหลด",
+      close: "ปิด",
+      maxFiles: (n) => `แนบได้สูงสุด ${n} ไฟล์ต่อครั้ง`,
+      fileTooLarge: (name, mb) => `"${name}" ใหญ่เกิน ${mb}MB`,
+    },
+    en: {
+      headerTitle: "Inbox",
+      headerSubtitle: "Manage conversations smoothly and reply instantly",
+      topSearchPlaceholder: "Search… (press Enter)",
+      showResultsTitle: "Show search results",
+      results: "Results",
+      searchThisPeerOnlyTitle: "Search only the selected conversation",
+      searchThisPeerOnly: "This chat only",
+      openAllFilesTitle: "Open all files in this conversation",
+      conversations: "Conversations",
+      conversationsHelp: "Pick a conversation to review details and reply",
+      searchUsersGroups: "Search users/groups...",
+      noInbox: "No messages",
+      noSearchResults: "No results",
+      filesAll: "All files",
+      markAsRead: "Mark as read",
+      deleteConversation: "Delete conversation",
+      groupChat: "Group chat",
+      privateChat: "Direct chat",
+      updatedAt: "Updated",
+      polling: "Polling",
+      unreadOnly: "Unread only",
+      refresh: "Refresh",
+      refreshedToastTitle: "Refresh",
+      refreshedToastBody: "Updated to latest",
+      replyPlaceholder: "Type a reply… (Shift+Enter for newline)",
+      attachFile: "Attach file",
+      clear: "Clear input and attachments",
+      send: "Send",
+      sending: "Sending…",
+      toastCopyOk: "Copied",
+      toastCopyFail: "Copy failed",
+      toastRealtimeOk: "Realtime connected",
+      toastRealtimeWarn: "Realtime failed; using polling",
+      toastRealtimeNoToken: "No token provided for Socket — using polling",
+      statusSending: "Sending…",
+      statusFailed: "Failed to send",
+      retry: "Retry",
+      remove: "Remove",
+      removeFileTitle: "Remove this file",
+      pickLeftToStart: "Select a conversation on the left to start",
+      sortedAll: "We’ve sorted all conversations for you",
+      tagImage: "[Image]",
+      tagAudio: "[Audio]",
+      tagVideo: "[Video]",
+      tagOther: (t) => `[${t}]`,
+      copyTextTitle: "Copy text",
+      searching: "Searching…",
+      noResults: "No results",
+      usLabel: "You",
+      customerLabel: "Customer",
+      openInConversation: "Open in conversation",
+      noTextHasAttachments: "(No text — has attachments)",
+      filesTabs: { all: "All", image: "Images", video: "Videos", audio: "Audio", file: "Files" },
+      searchFilesPlaceholder: "Search filenames…",
+      clearText: "Clear",
+      noFilesMatch: "No files match the filters",
+      view: "View",
+      open: "Open",
+      download: "Download",
+      close: "Close",
+      maxFiles: (n) => `You can attach up to ${n} files per send`,
+      fileTooLarge: (name, mb) => `"${name}" exceeds ${mb}MB`,
+    },
+  };
+  const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
+  const t = lang[language] || lang.th;
+  useEffect(() => {
+    const handleLanguageChange = (e) => setLanguage(e.detail || localStorage.getItem('language') || 'th');
+    const handleStorage = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
+    window.addEventListener('language-changed', handleLanguageChange);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('language-changed', handleLanguageChange);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
   // ===== Base URLs =====
   const API_ROOT = useMemo(() => {
     const b = api?.defaults?.baseURL || "";
@@ -257,7 +400,7 @@ export default function InboxPanel({
 
   useEffect(() => {
     if (!token) {
-      pushToast("warning", "ไม่ได้ส่งโทเค็นมาให้ Socket — จะใช้โพลลิ่งแทน", "Realtime");
+      pushToast("warning", t.toastRealtimeNoToken, "Realtime");
       return;
     }
 
@@ -269,10 +412,10 @@ export default function InboxPanel({
     });
 
     s.on("connect", () => {
-      pushToast("info", "เชื่อมต่อเรียลไทม์แล้ว");
+      pushToast("info", t.toastRealtimeOk);
     });
     s.on("connect_error", (err) => {
-      pushToast("warning", "เชื่อมต่อเรียลไทม์ไม่สำเร็จ จะใช้โพลลิ่งแทน");
+      pushToast("warning", t.toastRealtimeWarn);
       console.warn("socket connect_error:", err?.message || err);
     });
 
@@ -285,10 +428,10 @@ export default function InboxPanel({
         const isOutEvent = (ev.direction || ev.dir) === "out";
         const at = ev.timestamp ? new Date(ev.timestamp).getTime() : Date.now();
         const lastText =
-          ev.message_type === "image" ? "[รูปภาพ]" :
-            ev.message_type === "audio" ? "[เสียง]" :
-              ev.message_type === "video" ? "[วิดีโอ]" :
-                ev.message_type && ev.message_type !== "text" ? `[${ev.message_type}]` :
+          ev.message_type === "image" ? t.tagImage :
+            ev.message_type === "audio" ? t.tagAudio :
+              ev.message_type === "video" ? t.tagVideo :
+                ev.message_type && ev.message_type !== "text" ? (typeof t.tagOther === 'function' ? t.tagOther(ev.message_type) : `[${ev.message_type}]`) :
                   ev.text || "";
 
         // --- อัปเดต inbox (ไม่เพิ่ม unread ถ้าเป็น out) ---
@@ -341,7 +484,7 @@ export default function InboxPanel({
     });
 
     return () => { try { s.close(); } catch { } };
-  }, [SOCKET_URL, token, active, API_ROOT, avatarCache, bigMap, idType, scrollToBottom, pushToast]);
+  }, [SOCKET_URL, token, active, API_ROOT, avatarCache, bigMap, idType, scrollToBottom, pushToast, t.toastRealtimeOk, t.toastRealtimeWarn]);
 
   // ====== Reply with attachments ======
   const fileInputRef = useRef(null);
@@ -360,11 +503,12 @@ export default function InboxPanel({
       let next = [...prev];
       for (const f of arr) {
         if (next.length >= MAX_FILES) {
-          pushToast("warning", `แนบได้สูงสุด ${MAX_FILES} ไฟล์ต่อครั้ง`);
+          pushToast("warning", (typeof t.maxFiles === 'function' ? t.maxFiles(MAX_FILES) : String(t.maxFiles)));
           break;
         }
         if (f.size > MAX_SIZE) {
-          pushToast("warning", `"${f.name}" ใหญ่เกิน ${Math.round(MAX_SIZE / (1024 * 1024))}MB`);
+          const mb = Math.round(MAX_SIZE / (1024 * 1024));
+          pushToast("warning", (typeof t.fileTooLarge === 'function' ? t.fileTooLarge(f.name, mb) : String(t.fileTooLarge)));
           continue;
         }
         const id = Math.random().toString(36).slice(2);
@@ -608,11 +752,11 @@ export default function InboxPanel({
   const copyText = useCallback(async (text) => {
     try {
       await navigator.clipboard.writeText(text || "");
-      pushToast("success", "คัดลอกข้อความแล้ว");
+      pushToast("success", t.toastCopyOk);
     } catch {
-      pushToast("warning", "คัดลอกไม่สำเร็จ");
+      pushToast("warning", t.toastCopyFail);
     }
-  }, [pushToast]);
+  }, [pushToast, t.toastCopyOk, t.toastCopyFail]);
 
   const theme = useMemo(
     () => ({
@@ -689,8 +833,8 @@ export default function InboxPanel({
                 <i className="bi bi-inbox-fill fs-4" />
               </div>
               <div>
-                <div className="fw-semibold fs-5">กล่องข้อความ</div>
-                <div className="small text-white-50">จัดการบทสนทนาได้อย่างราบรื่นและตอบกลับได้ทันที</div>
+                <div className="fw-semibold fs-5">{t.headerTitle}</div>
+                <div className="small text-white-50">{t.headerSubtitle}</div>
               </div>
             </div>
 
@@ -723,7 +867,7 @@ export default function InboxPanel({
                     outline: "none",
                     caretColor: "#fff",
                   }}
-                  placeholder="ค้นหา… (กด Enter)"
+                  placeholder={t.topSearchPlaceholder}
                   value={searchQ}
                   onChange={onSearchInput}
                   onKeyDown={(e) => { if (e.key === "Enter") runSearch(searchQ, searchPeerOnly); }}
@@ -733,9 +877,9 @@ export default function InboxPanel({
                   className="btn btn-sm text-white px-3"
                   style={{ background: "rgba(255,255,255,0.24)", border: 0, height: 40, display: "flex", alignItems: "center" }}
                   onClick={openSearch}
-                  title="แสดงผลลัพธ์การค้นหา"
+                  title={t.showResultsTitle}
                 >
-                  ผลลัพธ์
+                  {t.results}
                 </button>
               </div>
               <div className="form-check form-check-inline m-0 d-flex align-items-center" style={{ color: "rgba(255,255,255,0.75)" }}>
@@ -748,9 +892,9 @@ export default function InboxPanel({
                     setSearchPeerOnly(e.target.checked);
                     if (searchQ) runSearch(searchQ, e.target.checked);
                   }}
-                  title="ค้นหาเฉพาะบทสนทนาที่เลือก"
+                  title={t.searchThisPeerOnlyTitle}
                 />
-                <label className="form-check-label small" htmlFor="searchPeerOnly">เฉพาะห้องนี้</label>
+                <label className="form-check-label small" htmlFor="searchPeerOnly">{t.searchThisPeerOnly}</label>
               </div>
 
               {/* Files button */}
@@ -759,10 +903,10 @@ export default function InboxPanel({
                 style={{ borderRadius: 999 }}
                 onClick={openFilesModal}
                 disabled={!active}
-                title="เปิดดูไฟล์ทั้งหมดของบทสนทนานี้"
+                title={t.openAllFilesTitle}
               >
                 <i className="bi bi-folder2-open me-1" />
-                ไฟล์ทั้งหมด
+                {t.filesAll}
               </button>
 
               {/* Poll & Unread */}
@@ -777,7 +921,7 @@ export default function InboxPanel({
                     title="เปิด/ปิดรีเฟรชอัตโนมัติทุก 10 วินาที"
                   />
                   <label className="form-check-label small" htmlFor="pollingToggle">
-                    โพลลิ่ง
+                    {t.polling}
                   </label>
                 </div>
 
@@ -794,7 +938,7 @@ export default function InboxPanel({
                     title="แสดงเฉพาะบทสนทนาที่ยังไม่ได้อ่าน"
                   />
                   <label className="form-check-label small" htmlFor="unreadOnlyToggle">
-                    เฉพาะที่ยังไม่ได้อ่าน
+                    {t.unreadOnly}
                   </label>
                 </div>
               </div>
@@ -805,11 +949,11 @@ export default function InboxPanel({
                 onClick={() => {
                   fetchInbox();
                   if (active) fetchThread(active);
-                  pushToast("info", "อัปเดตรายการล่าสุดแล้ว", "รีเฟรช");
+                  pushToast("info", t.refreshedToastBody, t.refreshedToastTitle);
                 }}
                 disabled={loading}
               >
-                <i className="bi bi-arrow-repeat me-1" /> รีเฟรช
+                <i className="bi bi-arrow-repeat me-1" /> {t.refresh}
               </button>
             </div>
           </div>
@@ -830,14 +974,12 @@ export default function InboxPanel({
                 }}
               >
                 <div className="d-flex align-items-center justify-content-between">
-                  <div className="fw-semibold text-secondary">บทสนทนา</div>
+                  <div className="fw-semibold text-secondary">{t.conversations}</div>
                   <span className="badge rounded-pill text-bg-light text-primary border border-light">
                     {inbox.length}
                   </span>
                 </div>
-                <div className="small" style={{ color: theme.textMuted }}>
-                  เลือกบทสนทนาที่ต้องการเพื่อตรวจสอบรายละเอียดและตอบกลับ
-                </div>
+                <div className="small" style={{ color: theme.textMuted }}>{t.conversationsHelp}</div>
                 {/* Search users/groups in inbox list (pill design) */}
                 <div
                   className="d-flex align-items-center w-100"
@@ -854,7 +996,7 @@ export default function InboxPanel({
                   <input
                     type="text"
                     className="form-control border-0 bg-transparent"
-                    placeholder="Search users..."
+                    placeholder={t.searchUsersGroups}
                     value={listSearch}
                     onChange={(e) => setListSearch(e.target.value)}
                     style={{
@@ -878,7 +1020,7 @@ export default function InboxPanel({
                       className="text-muted small text-center py-4 rounded"
                       style={{ background: theme.subtleSurface }}
                     >
-                      {listSearch ? "ไม่พบผลการค้นหา" : "ยังไม่มีข้อความเข้า"}
+                      {listSearch ? t.noSearchResults : t.noInbox}
                     </div>
                   )}
                   {filteredInbox.map((it) => {
@@ -995,9 +1137,9 @@ export default function InboxPanel({
                       <div>
                         <div className="fw-semibold fs-5">{activeInfo?.label || active}</div>
                         <div className="small" style={{ color: theme.textMuted }}>
-                          {activeInfo?.type === "group" ? "ห้องแชทกลุ่ม" : "การสนทนาส่วนตัว"}
+                          {activeInfo?.type === "group" ? t.groupChat : t.privateChat}
                           {activeInfo?.lastAt ? (
-                            <span> · อัปเดตล่าสุด {fmt(activeInfo.lastAt)}</span>
+                            <span> · {t.updatedAt} {fmt(activeInfo.lastAt)}</span>
                           ) : null}
                         </div>
                       </div>
@@ -1008,14 +1150,14 @@ export default function InboxPanel({
                         style={{ borderRadius: 999, boxShadow: "0 6px 18px rgba(37,99,235,0.18)", background: "#fff" }}
                         onClick={markActiveAsRead}
                       >
-                        <i className="bi bi-envelope-open me-1" /> ทำเครื่องหมายว่าอ่านแล้ว
+                        <i className="bi bi-envelope-open me-1" /> {t.markAsRead}
                       </button>
                       <button
                         className="btn btn-sm btn-outline-danger"
                         style={{ borderRadius: 999 }}
                         onClick={deleteActivePeer}
                       >
-                        <i className="bi bi-trash me-1" /> ลบคู่สนทนา
+                        <i className="bi bi-trash me-1" /> {t.deleteConversation}
                       </button>
                     </div>
                   </div>
@@ -1040,8 +1182,8 @@ export default function InboxPanel({
                     {thread.length === 0 && (
                       <div className="text-center text-muted py-5">
                         <i className="bi bi-chat-square-dots display-6 d-block mb-2" />
-                        <div className="fw-semibold">ยังไม่มีข้อความในบทสนทนานี้</div>
-                        <div className="small">เริ่มต้นการสนทนาโดยพิมพ์ข้อความด้านล่าง</div>
+                      <div className="fw-semibold">{language === 'th' ? 'ยังไม่มีข้อความในบทสนทนานี้' : 'No messages in this conversation yet'}</div>
+                      <div className="small">{language === 'th' ? 'เริ่มต้นการสนทนาโดยพิมพ์ข้อความด้านล่าง' : 'Start the conversation by typing below'}</div>
                       </div>
                     )}
                     {thread.map((m) => {
@@ -1084,10 +1226,10 @@ export default function InboxPanel({
                                   border: "none",
                                 }}
                               >
-                                {m.messageType === "image" ? "รูป" :
-                                  m.messageType === "audio" ? "เสียง" :
-                                    m.messageType === "video" ? "วิดีโอ" :
-                                      m.messageType === "flex" ? "Flex" : "ข้อความ"}
+                                {m.messageType === "image" ? (t.filesTabs.image || "Image") :
+                                  m.messageType === "audio" ? (t.filesTabs.audio || "Audio") :
+                                    m.messageType === "video" ? (t.filesTabs.video || "Video") :
+                                      m.messageType === "flex" ? "Flex" : (language === 'th' ? "ข้อความ" : "Text")}
                               </span>
                               {!!m.text && (
                                 <button
@@ -1098,7 +1240,7 @@ export default function InboxPanel({
                                     border: "none",
                                     borderRadius: 999,
                                   }}
-                                  title="คัดลอกข้อความ"
+                                  title={t.copyTextTitle}
                                   onClick={() => copyText(m.text)}
                                 >
                                   <i className="bi bi-clipboard" />
@@ -1151,7 +1293,7 @@ export default function InboxPanel({
                                             border: "none",
                                           }}
                                         >
-                                          <i className="bi bi-download me-1" /> ดาวน์โหลด
+                                          <i className="bi bi-download me-1" /> {t.download}
                                         </a>
                                       </div>
                                     );
@@ -1192,7 +1334,7 @@ export default function InboxPanel({
                                             }}
                                             onClick={() => setVideoMeta({ url: a.url, name: a.downloadName || a.name })}
                                           >
-                                            <i className="bi bi-play-circle me-1" /> เล่น
+                                            <i className="bi bi-play-circle me-1" /> {t.view}
                                           </button>
                                           <a
                                             className="btn btn-sm"
@@ -1204,8 +1346,8 @@ export default function InboxPanel({
                                             }}
                                             href={a.url}
                                             download={a.downloadName || a.name}
-                                          >
-                                            <i className="bi bi-download me-1" /> ดาวน์โหลด
+                                            >
+                                            <i className="bi bi-download me-1" /> {t.download}
                                           </a>
                                         </div>
                                       </div>
@@ -1226,7 +1368,7 @@ export default function InboxPanel({
                                           color: isOut ? "#fff" : "#334155",
                                           border: "none",
                                         }}
-                                        title="เปิดไฟล์"
+                                        title={t.open}
                                       >
                                         <i className="bi bi-paperclip me-1" />
                                         <span className="text-truncate" style={{ maxWidth: 220 }}>
@@ -1244,7 +1386,7 @@ export default function InboxPanel({
                                           }}
                                           onClick={() => setViewerMeta({ url: a.url, name: a.downloadName || a.name })}
                                         >
-                                          <i className="bi bi-eye me-1" /> ดูในหน้า
+                                          <i className="bi bi-eye me-1" /> {t.view}
                                         </button>
                                       )}
                                       <a
@@ -1274,12 +1416,12 @@ export default function InboxPanel({
                               {isOut && m.status === "sending" && (
                                 <span className="small d-inline-flex align-items-center gap-1">
                                   <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
-                                  <span style={{ color: isOut ? "rgba(255,255,255,0.75)" : theme.textMuted }}>กำลังส่ง…</span>
+                                  <span style={{ color: isOut ? "rgba(255,255,255,0.75)" : theme.textMuted }}>{t.statusSending}</span>
                                 </span>
                               )}
                               {isOut && m.status === "error" && (
                                 <span className="small d-inline-flex align-items-center gap-2">
-                                  <span className="badge text-bg-danger">ส่งไม่สำเร็จ</span>
+                                  <span className="badge text-bg-danger">{t.statusFailed}</span>
                                   <button
                                     type="button"
                                     className="btn btn-sm"
@@ -1292,7 +1434,7 @@ export default function InboxPanel({
                                     onClick={() => retrySend(m)}
                                   >
                                     <i className="bi bi-arrow-repeat me-1" />
-                                    ลองอีกครั้ง
+                                    {t.retry}
                                   </button>
                                 </span>
                               )}
@@ -1339,9 +1481,9 @@ export default function InboxPanel({
                               className="btn btn-sm btn-outline-danger ms-1"
                               style={{ borderRadius: 999 }}
                               onClick={() => removeReplyFile(f.id)}
-                              title="เอาไฟล์นี้ออก"
+                              title={t.removeFileTitle}
                             >
-                              ลบ
+                              {t.remove}
                             </button>
                           </div>
                         ))}
@@ -1359,7 +1501,7 @@ export default function InboxPanel({
                     >
                       <textarea
                         className="form-control border-0"
-                        placeholder="พิมพ์ข้อความตอบกลับ… "
+                        placeholder={t.replyPlaceholder}
                         value={reply}
                         onChange={(e) => setReply(e.target.value)}
                         onKeyDown={(e) => {
@@ -1387,7 +1529,7 @@ export default function InboxPanel({
                         className="btn btn-outline-secondary"
                         style={{ borderRadius: 999 }}
                         onClick={() => fileInputRef.current?.click()}
-                        title="แนบไฟล์"
+                        title={t.attachFile}
                         disabled={sending}
                       >
                         <i className="bi bi-paperclip" />
@@ -1396,7 +1538,7 @@ export default function InboxPanel({
                         className="btn btn-outline-secondary"
                         style={{ borderRadius: 999 }}
                         onClick={clearReplyArea}
-                        title="ล้างช่องพิมพ์และไฟล์ที่จะแนบ"
+                        title={t.clear}
                         disabled={sending || (!reply && replyFiles.length === 0)}
                       >
                         <i className="bi bi-x-circle" />
@@ -1409,11 +1551,11 @@ export default function InboxPanel({
                       >
                         {sending ? (
                           <>
-                            <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />กำลังส่ง…
+                            <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />{t.sending}
                           </>
                         ) : (
                           <>
-                            <i className="bi bi-cursor-fill me-1" /> ส่ง
+                            <i className="bi bi-cursor-fill me-1" /> {t.send}
                           </>
                         )}
                       </button>
@@ -1431,8 +1573,8 @@ export default function InboxPanel({
                   }}
                 >
                   <i className="bi bi-chat-left-text display-6 d-block mb-3 text-primary" />
-                  <div className="fw-semibold">เลือกบทสนทนาด้านซ้ายเพื่อเริ่มต้น</div>
-                  <div className="small">เราได้จัดเรียงบทสนทนาทั้งหมดไว้ให้แล้ว</div>
+                  <div className="fw-semibold">{t.pickLeftToStart}</div>
+                  <div className="small">{t.sortedAll}</div>
                 </div>
               )}
             </div>
@@ -1448,42 +1590,42 @@ export default function InboxPanel({
               <div className="modal-header">
                 <h6 className="modal-title d-flex align-items-center gap-2">
                   <i className="bi bi-search" />
-                  ผลการค้นหา
+                  {t.results}
                 </h6>
                 <button className="btn-close" onClick={closeSearch} />
               </div>
               <div className="modal-body" style={{ maxHeight: "70vh", overflow: "auto" }}>
                 {searchLoading && (
                   <div className="text-center text-muted my-3">
-                    <span className="spinner-border spinner-border-sm me-2" /> กำลังค้นหา…
+                    <span className="spinner-border spinner-border-sm me-2" /> {t.searching}
                   </div>
                 )}
                 {!searchLoading && searchResults.length === 0 && (
-                  <div className="text-muted small">ไม่พบผลลัพธ์</div>
+                  <div className="text-muted small">{t.noResults}</div>
                 )}
                 {searchResults.map((r) => (
                   <div key={`${r.peerId}-${r.id}`} className="border rounded p-2 mb-2">
                     <div className="d-flex justify-content-between align-items-center">
                       <div className="small">
-                        <span className="badge text-bg-secondary me-2">{r.dir === "out" ? "เรา" : "ลูกค้า"}</span>
+                        <span className="badge text-bg-secondary me-2">{r.dir === "out" ? t.usLabel : t.customerLabel}</span>
                         <span className="text-muted">{fmt(r.at)}</span>
                       </div>
-                      <button className="btn btn-sm btn-outline-primary" onClick={() => jumpToMessage(r)} title="เปิดในบทสนทนา">
-                        เปิด
+                      <button className="btn btn-sm btn-outline-primary" onClick={() => jumpToMessage(r)} title={t.openInConversation}>
+                        {t.open}
                       </button>
                     </div>
                     <div className="mt-1">
                       {r.text ? (
                         <div className="small" style={{ whiteSpace: "pre-wrap" }}>{r.text}</div>
                       ) : (
-                        <span className="small text-muted">(ไม่มีข้อความ — มีไฟล์แนบ)</span>
+                        <span className="small text-muted">{t.noTextHasAttachments}</span>
                       )}
                     </div>
                   </div>
                 ))}
               </div>
               <div className="modal-footer">
-                <button className="btn btn-light" onClick={closeSearch}>ปิด</button>
+                <button className="btn btn-light" onClick={closeSearch}>{t.close}</button>
               </div>
             </div>
           </div>
@@ -1497,7 +1639,7 @@ export default function InboxPanel({
             <div className="modal-content">
               <div className="modal-header">
                 <h6 className="modal-title d-flex align-items-center gap-2">
-                  <i className="bi bi-folder2-open" /> ไฟล์ทั้งหมด
+                  <i className="bi bi-folder2-open" /> {t.filesAll}
                   <span className="badge text-bg-secondary ms-2">{filteredFiles.length}</span>
                 </h6>
                 <button className="btn-close" onClick={closeFilesModal} />
@@ -1511,7 +1653,7 @@ export default function InboxPanel({
                         className={`btn btn-${filesTab === tab ? "primary" : "outline-secondary"}`}
                         onClick={() => setFilesTab(tab)}
                       >
-                        {tab === "all" ? "ทั้งหมด" : tab === "image" ? "รูปภาพ" : tab === "video" ? "วิดีโอ" : tab === "audio" ? "เสียง" : "เอกสาร"}
+                        {tab === "all" ? t.filesTabs.all : tab === "image" ? t.filesTabs.image : tab === "video" ? t.filesTabs.video : tab === "audio" ? t.filesTabs.audio : t.filesTabs.file}
                       </button>
                     ))}
                   </div>
@@ -1519,20 +1661,20 @@ export default function InboxPanel({
                     <span className="input-group-text"><i className="bi bi-search" /></span>
                     <input
                       className="form-control"
-                      placeholder="ค้นหาชื่อไฟล์…"
+                      placeholder={t.searchFilesPlaceholder}
                       value={filesQ}
                       onChange={(e) => setFilesQ(e.target.value)}
                     />
                     {filesQ && (
                       <button className="btn btn-outline-secondary" onClick={() => setFilesQ("")}>
-                        ล้าง
+                        {t.clearText}
                       </button>
                     )}
                   </div>
                 </div>
 
                 {filteredFiles.length === 0 && (
-                  <div className="text-muted small">ยังไม่มีไฟล์ตรงตามเงื่อนไข</div>
+                  <div className="text-muted small">{t.noFilesMatch}</div>
                 )}
 
                 <div className="row g-3">
@@ -1549,13 +1691,13 @@ export default function InboxPanel({
                               <div className="text-muted small">{fmt(f.at)}</div>
                               <div className="mt-2 d-flex flex-wrap gap-2">
                                 <button className="btn btn-sm btn-outline-primary" onClick={() => setViewerMeta({ url: f.url, name: f.downloadName || f.name })}>
-                                  <i className="bi bi-eye me-1" /> ดู
+                                  <i className="bi bi-eye me-1" /> {t.view}
                                 </button>
                                 <a className="btn btn-sm btn-outline-secondary" href={f.url} target="_blank" rel="noreferrer">
-                                  <i className="bi bi-box-arrow-up-right me-1" /> เปิด
+                                  <i className="bi bi-box-arrow-up-right me-1" /> {t.open}
                                 </a>
                                 <a className="btn btn-sm btn-outline-secondary" href={f.url} download={f.downloadName || f.name}>
-                                  <i className="bi bi-download me-1" /> โหลด
+                                  <i className="bi bi-download me-1" /> {t.download}
                                 </a>
                               </div>
                             </div>
@@ -1572,13 +1714,13 @@ export default function InboxPanel({
                               <div className="text-muted small">{fmt(f.at)}</div>
                               <div className="mt-2 d-flex flex-wrap gap-2">
                                 <button className="btn btn-sm btn-outline-primary" onClick={() => setVideoMeta({ url: f.url, name: f.downloadName || f.name })}>
-                                  <i className="bi bi-play-circle me-1" /> เล่น
+                                  <i className="bi bi-play-circle me-1" /> {t.view}
                                 </button>
                                 <a className="btn btn-sm btn-outline-secondary" href={f.url} target="_blank" rel="noreferrer">
-                                  <i className="bi bi-box-arrow-up-right me-1" /> เปิด
+                                  <i className="bi bi-box-arrow-up-right me-1" /> {t.open}
                                 </a>
                                 <a className="btn btn-sm btn-outline-secondary" href={f.url} download={f.downloadName || f.name}>
-                                  <i className="bi bi-download me-1" /> โหลด
+                                  <i className="bi bi-download me-1" /> {t.download}
                                 </a>
                               </div>
                             </div>
@@ -1596,10 +1738,10 @@ export default function InboxPanel({
                               <audio controls src={f.url} className="mt-2" style={{ width: "100%" }} />
                               <div className="mt-2 d-flex flex-wrap gap-2">
                                 <a className="btn btn-sm btn-outline-secondary" href={f.url} target="_blank" rel="noreferrer">
-                                  <i className="bi bi-box-arrow-up-right me-1" /> เปิด
+                                  <i className="bi bi-box-arrow-up-right me-1" /> {t.open}
                                 </a>
                                 <a className="btn btn-sm btn-outline-secondary" href={f.url} download={f.downloadName || f.name}>
-                                  <i className="bi bi-download me-1" /> โหลด
+                                  <i className="bi bi-download me-1" /> {t.download}
                                 </a>
                               </div>
                             </div>
@@ -1617,14 +1759,14 @@ export default function InboxPanel({
                             <div className="mt-2 d-flex flex-wrap gap-2">
                               {isPdf && (
                                 <button className="btn btn-sm btn-outline-primary" onClick={() => setViewerMeta({ url: f.url, name: f.downloadName || f.name })}>
-                                  <i className="bi bi-eye me-1" /> ดู
+                                  <i className="bi bi-eye me-1" /> {t.view}
                                 </button>
                               )}
                               <a className="btn btn-sm btn-outline-secondary" href={f.url} target="_blank" rel="noreferrer">
-                                <i className="bi bi-box-arrow-up-right me-1" /> เปิด
+                                <i className="bi bi-box-arrow-up-right me-1" /> {t.open}
                               </a>
                               <a className="btn btn-sm btn-outline-secondary" href={f.url} download={f.downloadName || f.name}>
-                                <i className="bi bi-download me-1" /> โหลด
+                                <i className="bi bi-download me-1" /> {t.download}
                               </a>
                             </div>
                           </div>
@@ -1635,7 +1777,7 @@ export default function InboxPanel({
                 </div>
               </div>
               <div className="modal-footer">
-                <button className="btn btn-light" onClick={closeFilesModal}>ปิด</button>
+                <button className="btn btn-light" onClick={closeFilesModal}>{t.close}</button>
               </div>
             </div>
           </div>
@@ -1656,9 +1798,9 @@ export default function InboxPanel({
               </div>
               <div className="modal-footer border-0">
                 <a className="btn btn-outline-light" href={viewerMeta.url} download={viewerMeta.name}>
-                  <i className="bi bi-download me-1" /> ดาวน์โหลด
+                  <i className="bi bi-download me-1" /> {t.download}
                 </a>
-                <button className="btn btn-light" onClick={() => setViewerMeta(null)}>ปิด</button>
+                <button className="btn btn-light" onClick={() => setViewerMeta(null)}>{t.close}</button>
               </div>
             </div>
           </div>
@@ -1675,9 +1817,9 @@ export default function InboxPanel({
               </div>
               <div className="modal-footer border-0">
                 <a className="btn btn-outline-light" href={videoMeta.url} download={videoMeta.name}>
-                  <i className="bi bi-download me-1" /> ดาวน์โหลด
+                  <i className="bi bi-download me-1" /> {t.download}
                 </a>
-                <button className="btn btn-light" onClick={() => setVideoMeta(null)}>ปิด</button>
+                <button className="btn btn-light" onClick={() => setVideoMeta(null)}>{t.close}</button>
               </div>
             </div>
           </div>
@@ -1694,9 +1836,9 @@ export default function InboxPanel({
               </div>
               <div className="modal-footer border-0">
                 <a className="btn btn-outline-light" href={audioMeta.url} download={audioMeta.name}>
-                  <i className="bi bi-download me-1" /> ดาวน์โหลด
+                  <i className="bi bi-download me-1" /> {t.download}
                 </a>
-                <button className="btn btn-light" onClick={() => setAudioMeta(null)}>ปิด</button>
+                <button className="btn btn-light" onClick={() => setAudioMeta(null)}>{t.close}</button>
               </div>
             </div>
           </div>
