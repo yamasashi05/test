@@ -70,6 +70,7 @@ const STR = {
     lineDestHeader: "ปลายทาง LINE",
     noCompanySelected: "ยังไม่มีบริษัทที่เลือก",
     step2Chip: "ขั้นตอนที่ 2",
+    step2Title: "ตั้งค่าการส่ง",
     step2Subtitle:
       "กำหนดวันที่ เวลา สถานะใบแจ้งหนี้ และข้อความที่จะส่งถึงลูกค้า",
     sendTimeLabel: "ส่งเวลา",
@@ -176,6 +177,7 @@ const STR = {
     lineDestHeader: "LINE destination",
     noCompanySelected: "No companies selected",
     step2Chip: "Step 2",
+    step2Title: "Send settings",
     step2Subtitle:
       "Set date, time, invoice status and the message template",
     sendTimeLabel: "Send time",
@@ -918,7 +920,7 @@ export default function ServiceContractInvoicePanel() {
           <div className="section-heading">
             <div>
               <span className="section-chip">{L.step2Chip}</span>
-              <h5 className="section-title">ตั้งค่าการส่ง</h5>
+              <h5 className="section-title">{L.step2Title}</h5>
               <p className="section-subtitle">{L.step2Subtitle}</p>
             </div>
           </div>
