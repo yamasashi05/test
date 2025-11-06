@@ -11,6 +11,7 @@ import axios from "axios";
 import dayjs from "dayjs";
 import Swal from "sweetalert2";
 import "dayjs/locale/th";
+import "dayjs/locale/en";
 import "./TimesheetDashboard.css";
 import Select from "react-select";
 import AsyncSelect from "react-select/async";
@@ -29,6 +30,138 @@ import {
 } from "recharts";
 import { css } from "@emotion/react";
 
+// ====== Language strings (EN/TH) ======
+const T = {
+  th: {
+    title: "การบริหารและการมอบหมายตารางเวลา",
+    dashboard: "แดชบอร์ด",
+    user: "ผู้ใช้",
+    tabs: {
+      assignments: "งานที่ได้รับมอบหมาย",
+      companies: "บริษัท",
+      categories: "หมวดหมู่",
+      reports: "รายงาน",
+      users: "ผู้ใช้",
+      reminders: "การแจ้งเตือน",
+      export: "ส่งออก",
+    },
+    noAccess: "คุณไม่มีสิทธิ์เข้าถึงแท็บนี้",
+    forbiddenTitle: "ถูกจำกัดการเข้าถึง",
+    forbiddenText: "คุณไม่มีสิทธิ์เข้าถึงส่วนนี้",
+    statusRFR: "Ready for Review (รอตรวจ)",
+    filters: {
+      onlyMine: "เฉพาะงานของฉัน",
+      company: "บริษัท",
+      companyPh: "พิมพ์ชื่อบริษัท…",
+      category: "หมวดงาน",
+      status: "สถานะ",
+      assignee: "ผู้รับงาน",
+      reviewer: "ผู้รีวิว",
+      search: "คำค้น (ชื่อ/รายละเอียด)",
+      searchPh: "เช่น ยื่นแบบ ภงด.50",
+      from: "From",
+      to: "To",
+      find: "ค้นหา",
+      all: "-- ทั้งหมด --",
+    },
+    due: {
+      banner: "งานใกล้ครบ/ครบกำหนด:",
+      soon: (n) => `Soon ≤ ${n} วัน:`,
+      today: "Today:",
+      overdue: "Overdue:",
+      filters: { all: "ทั้งหมด", soon: "ใกล้ครบกำหนด", today: "วันนี้", overdue: "Overdue" },
+      threshold: "Threshold",
+      thresholds: { d1: "≤ 1 วัน", d3: "≤ 3 วัน", d7: "≤ 7 วัน" },
+      none: "✅ ไม่มีงานที่ใกล้ครบกำหนดในช่วงที่เลือก",
+    },
+    form: {
+      new: "สร้าง Assignment ใหม่",
+      edit: "แก้ไข Assignment",
+      company: "บริษัท",
+      companyPh: "พิมพ์ชื่อบริษัท…",
+      title: "ชื่อเรื่อง",
+      description: "รายละเอียด (วางลิงก์เว็บได้ เช่น https://example.com)",
+      descriptionPh: "พิมพ์รายละเอียดงาน ใส่ลิงก์ได้ เช่น https://example.com หรือ www.example.com",
+      preview: "Preview:",
+      category: "หมวดงาน",
+      none: "-- none --",
+      priority: "Priority",
+      statusFree: "สถานะ (เลือกได้อิสระ)",
+      assignee: "ผู้รับงาน (เลือกจากรายชื่อ)",
+      selectUser: "เลือกผู้ใช้…",
+      reviewerAuto: "ผู้รีวิว (อัตโนมัติ: บัญชีที่ล็อกอิน)",
+      dueDate: "กำหนดส่ง",
+    },
+    list: {
+      title: (cur, total) => `รายการ Assignments (${cur}/${total})`,
+    },
+  },
+  en: {
+    title: "Timesheet Admin & Assignments",
+    dashboard: "Dashboard",
+    user: "User",
+    tabs: {
+      assignments: "Assignments",
+      companies: "Companies",
+      categories: "Categories",
+      reports: "Reports",
+      users: "Users",
+      reminders: "Reminders",
+      export: "Export",
+    },
+    noAccess: "You do not have permission to access this tab",
+    forbiddenTitle: "Forbidden",
+    forbiddenText: "You are not authorized to access this section",
+    statusRFR: "Ready for Review",
+    filters: {
+      onlyMine: "Only my assignments",
+      company: "Company",
+      companyPh: "Type company name…",
+      category: "Category",
+      status: "Status",
+      assignee: "Assignee",
+      reviewer: "Reviewer",
+      search: "Search (title/description)",
+      searchPh: "e.g., File PND.50",
+      from: "From",
+      to: "To",
+      find: "Search",
+      all: "-- All --",
+    },
+    due: {
+      banner: "Due alerts:",
+      soon: (n) => `Soon ≤ ${n} days:`,
+      today: "Today:",
+      overdue: "Overdue:",
+      filters: { all: "All", soon: "Due Soon", today: "Today", overdue: "Overdue" },
+      threshold: "Threshold",
+      thresholds: { d1: "≤ 1 day", d3: "≤ 3 days", d7: "≤ 7 days" },
+      none: "✅ No near-due work in the selected range",
+    },
+    form: {
+      new: "Create New Assignment",
+      edit: "Edit Assignment",
+      company: "Company",
+      companyPh: "Type company name…",
+      title: "Title",
+      description: "Description (links allowed e.g. https://example.com)",
+      descriptionPh: "Describe the task; you can paste links like https://example.com or www.example.com",
+      preview: "Preview:",
+      category: "Category",
+      none: "-- none --",
+      priority: "Priority",
+      statusFree: "Status",
+      assignee: "Assignee (from user list)",
+      selectUser: "Select user…",
+      reviewerAuto: "Reviewer (auto: logged-in)",
+      dueDate: "Due Date",
+    },
+    list: {
+      title: (cur, total) => `Assignments (${cur}/${total})`,
+    },
+  },
+};
+
 // ====== API client ======
 const API_BASE = process.env.REACT_APP_API_URL || "http://localhost:3000";
 const api = axios.create({ baseURL: `${API_BASE}/api` });
@@ -44,7 +177,12 @@ api.interceptors.response.use(
     if (s === 401) {
       window.location.href = "/login";
     } else if (s === 403) {
-      Swal.fire("Forbidden", "คุณไม่มีสิทธิ์เข้าถึงส่วนนี้", "warning");
+      try {
+        const lang = localStorage.getItem("language") || "th";
+        Swal.fire(T[lang]?.forbiddenTitle || "Forbidden", T[lang]?.forbiddenText || "You are not authorized to access this section", "warning");
+      } catch (_) {
+        Swal.fire("Forbidden", "You are not authorized to access this section", "warning");
+      }
     }
     return Promise.reject(err);
   }
@@ -65,7 +203,10 @@ const toSQL = (d = new Date()) => dayjs(d).format("YYYY-MM-DD HH:mm:ss");
 
 // ✅ สถานะงาน (UI เลือกได้อิสระ)
 const STATUS_OPTIONS = ["Open", "In Progress", "Blocked", "Ready for Review", "Done", "Cancelled"];
-const statusLabel = (s) => (s === "Ready for Review" ? "Ready for Review (รอตรวจ)" : s);
+const statusLabel = (s, lang) => {
+  const l = lang || (typeof localStorage !== "undefined" ? localStorage.getItem("language") || "th" : "th");
+  return s === "Ready for Review" ? (T[l]?.statusRFR || s) : s;
+};
 
 // Progress bar mapping ตามสถานะ
 const STATUS_PROGRESS = {
@@ -210,8 +351,22 @@ export default function TimesheetDashboard() {
   const [booting, setBooting] = useState(true);
   const [users, setUsers] = useState([]);
   const [usersBusy, setUsersBusy] = useState(false);
-  const [lang] = useState("th");
-  dayjs.locale("th");
+  const [language, setLanguage] = useState(() => localStorage.getItem("language") || "th");
+
+  useEffect(() => {
+    const handleLanguageChange = (e) => setLanguage(e?.detail || localStorage.getItem("language") || "th");
+    const handleStorage = (e) => { if (e.key === "language") setLanguage(e.newValue || "th"); };
+    window.addEventListener("language-changed", handleLanguageChange);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener("language-changed", handleLanguageChange);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    dayjs.locale(language === "th" ? "th" : "en");
+  }, [language]);
 
   useEffect(() => {
     (async () => {
@@ -250,16 +405,18 @@ export default function TimesheetDashboard() {
 
   const isMgr = me?.role === "manager" || me?.role === "admin";
 
+  const L = T[language] || T.th;
+
   return (
     <div className="container py-4" style={{ maxWidth: 1240, marginTop: 80 }}>
       <header className="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-2">
         <div>
           <h4 className="mb-0">
-            Timesheet Admin & Assignments{" "}
-            <span className="badge text-bg-primary ms-2">Dashboard</span>
+            {T[language]?.title || "Timesheet Admin & Assignments"}{" "}
+            <span className="badge text-bg-primary ms-2">{T[language]?.dashboard || "Dashboard"}</span>
           </h4>
           <div className="text-muted small">
-            ผู้ใช้: <strong>{me?.username || "-"}</strong>{" "}
+            {T[language]?.user || "User"}: <strong>{me?.username || "-"}</strong>{" "}
             {me?.role && <span className="ms-2 badge text-bg-secondary">{me.role}</span>}
           </div>
         </div>
@@ -268,13 +425,13 @@ export default function TimesheetDashboard() {
             className={`btn btn-sm ${tab === "assign" ? "btn-dark" : "btn-outline-dark"}`}
             onClick={() => setTab("assign")}
           >
-            Assignments
+            {T[language]?.tabs?.assignments || "Assignments"}
           </button>
           <button
             className={`btn btn-sm ${tab === "company" ? "btn-dark" : "btn-outline-dark"}`}
             onClick={() => setTab("company")}
           >
-            Companies
+            {T[language]?.tabs?.companies || "Companies"}
           </button>
           {isMgr && (
             <>
@@ -282,31 +439,31 @@ export default function TimesheetDashboard() {
                 className={`btn btn-sm ${tab === "categories" ? "btn-dark" : "btn-outline-dark"}`}
                 onClick={() => setTab("categories")}
               >
-                Categories
+                {T[language]?.tabs?.categories || "Categories"}
               </button>
               <button
                 className={`btn btn-sm ${tab === "reports" ? "btn-dark" : "btn-outline-dark"}`}
                 onClick={() => setTab("reports")}
               >
-                Reports
+                {T[language]?.tabs?.reports || "Reports"}
               </button>
               <button
                 className={`btn btn-sm ${tab === "users" ? "btn-dark" : "btn-outline-dark"}`}
                 onClick={() => setTab("users")}
               >
-                Users
+                {T[language]?.tabs?.users || "Users"}
               </button>
               <button
                 className={`btn btn-sm ${tab === "reminders" ? "btn-dark" : "btn-outline-dark"}`}
                 onClick={() => setTab("reminders")}
               >
-                Reminders
+                {T[language]?.tabs?.reminders || "Reminders"}
               </button>
               <button
                 className={`btn btn-sm ${tab === "export" ? "btn-dark" : "btn-outline-dark"}`}
                 onClick={() => setTab("export")}
               >
-                Export
+                {T[language]?.tabs?.export || "Export"}
               </button>
             </>
           )}
@@ -327,7 +484,9 @@ export default function TimesheetDashboard() {
               usersBusy={usersBusy}
               me={me}
               isMgr={isMgr}
-              enableSocket={tab === "assign"}   // ⬅️ เปลี่ยนตรงนี้
+              language={language}
+              L={L}
+              enableSocket={tab === "assign"}
             />
           )}
           {tab === "company" && <CompaniesPane />}
@@ -344,7 +503,7 @@ export default function TimesheetDashboard() {
           {isMgr && tab === "export" && <ExportPane users={users} usersBusy={usersBusy} />}
           {!isMgr &&
             ["categories", "reports", "users", "reminders", "export"].includes(tab) && (
-              <div className="alert alert-warning">คุณไม่มีสิทธิ์เข้าถึงแท็บนี้</div>
+              <div className="alert alert-warning">{T[language]?.noAccess || "You do not have permission to access this tab"}</div>
             )}
         </>
       )}
@@ -355,7 +514,9 @@ export default function TimesheetDashboard() {
 /* =========================================
    ASSIGNMENTS (Enhanced with Due Alerts + Quick Filters)
 ========================================= */
-function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = false, enableSocket = false }) {
+function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = false, enableSocket = false, language: languageProp, L: Lprop }) {
+  const language = languageProp || ((typeof localStorage !== 'undefined' && localStorage.getItem('language')) || 'th');
+  const L = Lprop || T[language] || T.th;
   // filters
   const [pickCompany, setPickCompany] = useState(null);
   const [categories, setCategories] = useState([]);
@@ -888,7 +1049,11 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
     }
   };
 
-  const catNameById = (id) => categories.find((c) => String(c.id) === String(id))?.name_th || "-";
+  const catNameById = (id) => {
+    const c = categories.find((c) => String(c.id) === String(id));
+    if (!c) return "-";
+    return language === 'en' ? (c.name_en || c.name_th) : c.name_th;
+  };
 
   const statusBadgeClass = (s) =>
     s === "done"
@@ -974,7 +1139,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
             <div className="btn-group" role="group" aria-label="My toggle">
               <input type="checkbox" className="btn-check" id="onlyMine" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
               <label className={`btn btn-sm ${onlyMine ? "btn-dark" : "btn-outline-dark"}`} htmlFor="onlyMine">
-                เฉพาะงานของฉัน
+                {L.filters.onlyMine}
               </label>
             </div>
           </div>
@@ -982,7 +1147,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
 
         <div className="row g-2 align-items-end">
           <div className="col-md-4">
-            <Field label="บริษัท">
+            <Field label={L.filters.company}>
               <AsyncSelect
                 cacheOptions
                 defaultOptions
@@ -990,27 +1155,27 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                 value={pickCompany}
                 onChange={setPickCompany}
                 isClearable
-                placeholder="พิมพ์ชื่อบริษัท…"
+                placeholder={L.filters.companyPh}
                 styles={rsStyles}
               />
             </Field>
           </div>
           <div className="col-md-2">
-            <Field label="หมวดงาน">
+            <Field label={L.filters.category}>
               <select className="form-select" value={pickCategory} onChange={(e) => setPickCategory(e.target.value)}>
-                <option value="">-- ทั้งหมด --</option>
+                <option value="">{L.filters.all}</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name_th}
+                    {(typeof localStorage !== 'undefined' && localStorage.getItem('language')) === 'en' ? (c.name_en || c.name_th) : c.name_th}
                   </option>
                 ))}
               </select>
             </Field>
           </div>
           <div className="col-md-2">
-            <Field label="สถานะ">
+            <Field label={L.filters.status}>
               <select className="form-select" value={status} onChange={(e) => setStatus(e.target.value)}>
-                <option value="">-- ทั้งหมด --</option>
+                <option value="">{L.filters.all}</option>
                 {STATUS_OPTIONS.map((s) => (
                   <option key={s} value={toSnakeCase(s)}>
                     {statusLabel(s)}
@@ -1020,7 +1185,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
             </Field>
           </div>
           <div className="col-md-2">
-            <Field label="ผู้รับงาน">
+            <Field label={L.filters.assignee}>
               <Select
                 options={userOptions}
                 value={assigneeOpt}
@@ -1028,14 +1193,14 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                 isClearable={!onlyMine}
                 isDisabled={onlyMine}
                 isLoading={usersBusy}
-                placeholder={onlyMine ? me?.username : "เลือกผู้ใช้…"}
+                placeholder={onlyMine ? me?.username : L.form.selectUser}
                 styles={rsStyles}
               />
-              {usersBusy && <div className="form-text">กำลังโหลดรายชื่อผู้ใช้…</div>}
+              {usersBusy && <div className="form-text">{language === 'th' ? 'กำลังโหลดรายชื่อผู้ใช้…' : 'Loading users…'}</div>}
             </Field>
           </div>
           <div className="col-md-2">
-            <Field label="ผู้รีวิว">
+            <Field label={L.filters.reviewer}>
               <Select
                 options={userOptions}
                 value={reviewerOpt}
@@ -1043,35 +1208,35 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                 isClearable={!onlyMine}
                 isDisabled={onlyMine}
                 isLoading={usersBusy}
-                placeholder="เลือกผู้ใช้…"
+                placeholder={L.form.selectUser}
                 styles={rsStyles}
               />
-              {usersBusy && <div className="form-text">กำลังโหลดรายชื่อผู้ใช้…</div>}
+              {usersBusy && <div className="form-text">{language === 'th' ? 'กำลังโหลดรายชื่อผู้ใช้…' : 'Loading users…'}</div>}
             </Field>
           </div>
           <div className="col-md-3">
-            <Field label="คำค้น (ชื่อ/รายละเอียด)">
+            <Field label={L.filters.search}>
               <input
                 className="form-control"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="เช่น ยื่นแบบ ภงด.50"
+                placeholder={L.filters.searchPh}
               />
             </Field>
           </div>
           <div className="col-md-2">
-            <Field label="From">
+            <Field label={L.filters.from}>
               <input type="date" className="form-control" value={df} onChange={(e) => setDf(e.target.value)} />
             </Field>
           </div>
           <div className="col-md-2">
-            <Field label="To">
+            <Field label={L.filters.to}>
               <input type="date" className="form-control" value={dt} onChange={(e) => setDt(e.target.value)} />
             </Field>
           </div>
           <div className="col-md-2">
             <button className="btn btn-dark w-100" onClick={reload} disabled={loading}>
-              ค้นหา {loading && <SpinnerInline />}
+              {L.filters.find} {loading && <SpinnerInline />}
             </button>
           </div>
         </div>
@@ -1081,37 +1246,37 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
           {(nearCounts.soon + nearCounts.today + nearCounts.overdue > 0) ? (
             <div className="alert alert-warning d-flex flex-wrap justify-content-between align-items-center">
               <div className="mb-2 mb-md-0">
-                🔔 งานใกล้ครบ/ครบกำหนด:{" "}
-                <span className="badge text-bg-warning me-1">Soon ≤ {dueThreshold} วัน: {nearCounts.soon}</span>
-                <span className="badge text-bg-warning me-1">Today: {nearCounts.today}</span>
-                <span className="badge text-bg-danger">Overdue: {nearCounts.overdue}</span>
+                🔔 {L.due.banner}{" "}
+                <span className="badge text-bg-warning me-1">{L.due.soon(dueThreshold)} {nearCounts.soon}</span>
+                <span className="badge text-bg-warning me-1">{L.due.today} {nearCounts.today}</span>
+                <span className="badge text-bg-danger">{L.due.overdue} {nearCounts.overdue}</span>
               </div>
               <div className="d-flex flex-wrap gap-2">
                 <div className="btn-group" role="group" aria-label="Due filters">
                   <input className="btn-check" type="radio" name="due" id="dueAll" checked={dueFilter === "all"} onChange={() => setDueFilter("all")} />
-                  <label className="btn btn-sm btn-outline-dark" htmlFor="dueAll">ทั้งหมด</label>
+                  <label className="btn btn-sm btn-outline-dark" htmlFor="dueAll">{L.due.filters.all}</label>
 
                   <input className="btn-check" type="radio" name="due" id="dueSoon" checked={dueFilter === "soon"} onChange={() => setDueFilter("soon")} />
-                  <label className="btn btn-sm btn-outline-dark" htmlFor="dueSoon">Due Soon</label>
+                  <label className="btn btn-sm btn-outline-dark" htmlFor="dueSoon">{L.due.filters.soon}</label>
 
                   <input className="btn-check" type="radio" name="due" id="dueToday" checked={dueFilter === "today"} onChange={() => setDueFilter("today")} />
-                  <label className="btn btn-sm btn-outline-dark" htmlFor="dueToday">วันนี้</label>
+                  <label className="btn btn-sm btn-outline-dark" htmlFor="dueToday">{L.due.filters.today}</label>
 
                   <input className="btn-check" type="radio" name="due" id="dueOver" checked={dueFilter === "overdue"} onChange={() => setDueFilter("overdue")} />
-                  <label className="btn btn-sm btn-outline-dark" htmlFor="dueOver">Overdue</label>
+                  <label className="btn btn-sm btn-outline-dark" htmlFor="dueOver">{L.due.filters.overdue}</label>
                 </div>
                 <div className="input-group input-group-sm" style={{ width: 190 }}>
-                  <span className="input-group-text">Threshold</span>
+                  <span className="input-group-text">{L.due.threshold}</span>
                   <select className="form-select" value={dueThreshold} onChange={(e) => setDueThreshold(Number(e.target.value) || 3)}>
-                    <option value={1}>≤ 1 วัน</option>
-                    <option value={3}>≤ 3 วัน</option>
-                    <option value={7}>≤ 7 วัน</option>
+                    <option value={1}>{L.due.thresholds.d1}</option>
+                    <option value={3}>{L.due.thresholds.d3}</option>
+                    <option value={7}>{L.due.thresholds.d7}</option>
                   </select>
                 </div>
               </div>
             </div>
           ) : (
-            <div className="alert alert-success">✅ ไม่มีงานที่ใกล้ครบกำหนดในช่วงที่เลือก</div>
+            <div className="alert alert-success">{L.due.none}</div>
           )}
         </div>
 
@@ -1120,11 +1285,11 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
         {/* ----- FORM ----- */}
         <form className="row g-2" onSubmit={doSave}>
           <div className="col-12">
-            <strong>{form.id ? "แก้ไข Assignment" : "สร้าง Assignment ใหม่"}</strong>{" "}
+            <strong>{form.id ? L.form.edit : L.form.new}</strong>{" "}
             {form.id && <Pill variant="primary">ID #{form.id}</Pill>}
           </div>
           <div className="col-md-3">
-            <Field label="บริษัท">
+            <Field label={L.form.company}>
               <AsyncSelect
                 cacheOptions
                 defaultOptions
@@ -1135,13 +1300,13 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                   setForm((f) => ({ ...f, company_id: opt?.value || "" }));
                 }}
                 isClearable
-                placeholder="พิมพ์ชื่อบริษัท…"
+                placeholder={L.form.companyPh}
                 styles={rsStyles}
               />
             </Field>
           </div>
           <div className="col-md-4">
-            <Field label="ชื่อเรื่อง">
+            <Field label={L.form.title}>
               <input
                 className="form-control"
                 value={form.title}
@@ -1152,15 +1317,15 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
 
           {/* รายละเอียด + ลิงก์ */}
           <div className="col-md-5">
-            <Field label="รายละเอียด (วางลิงก์เว็บได้ เช่น https://example.com)">
+            <Field label={L.form.description}>
               <textarea
                 rows={3}
                 className="form-control"
                 value={form.description}
                 onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                placeholder="พิมพ์รายละเอียดงาน ใส่ลิงก์ได้ เช่น https://example.com หรือ www.example.com"
+                placeholder={L.form.descriptionPh}
               />
-              <div className="form-text">Preview:</div>
+              <div className="form-text">{L.form.preview}</div>
               <div
                 className="small border rounded p-2 bg-light"
                 style={{ maxHeight: 120, overflowY: "auto", fontSize: 13 }}
@@ -1170,23 +1335,23 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
           </div>
 
           <div className="col-md-2">
-            <Field label="หมวดงาน">
+            <Field label={L.form.category}>
               <select
                 className="form-select"
                 value={form.category_id}
                 onChange={(e) => setForm((f) => ({ ...f, category_id: e.target.value }))}
               >
-                <option value="">-- none --</option>
+                <option value="">{L.form.none}</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name_th}
+                    {(typeof localStorage !== 'undefined' && localStorage.getItem('language')) === 'en' ? (c.name_en || c.name_th) : c.name_th}
                   </option>
                 ))}
               </select>
             </Field>
           </div>
           <div className="col-md-2">
-            <Field label="Priority">
+            <Field label={L.form.priority}>
               <select
                 className="form-select"
                 value={form.priority}
@@ -1203,7 +1368,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
 
           {/* สถานะอิสระ */}
           <div className="col-md-3">
-            <Field label="สถานะ (เลือกได้อิสระ)">
+            <Field label={L.form.statusFree}>
               <Select
                 options={STATUS_OPTIONS.map((s) => ({ value: s, label: statusLabel(s) }))}
                 value={{ value: form.status, label: statusLabel(form.status) }}
@@ -1217,7 +1382,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
 
           {/* ผู้รับงาน + แนะนำ */}
           <div className="col-md-3" ref={suggestRef}>
-            <Field label="ผู้รับงาน (เลือกจากรายชื่อ)">
+            <Field label={L.form.assignee}>
               <div className="input-group">
                 <Select
                   options={userOptions}
@@ -1228,7 +1393,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                   }}
                   isClearable
                   isLoading={usersBusy}
-                  placeholder="เลือกผู้ใช้…"
+                  placeholder={L.form.selectUser}
                   styles={rsStyles}
                   className="flex-grow-1"
                   menuPortalTarget={document.body} // <<< ADD THIS LINE
@@ -1263,19 +1428,19 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                   ))}
                 </div>
               )}
-              {usersBusy && <div className="form-text">กำลังโหลดรายชื่อผู้ใช้…</div>}
+              {usersBusy && <div className="form-text">{language === 'th' ? 'กำลังโหลดรายชื่อผู้ใช้…' : 'Loading users…'}</div>}
             </Field>
           </div>
 
           {/* ผู้รีวิว (ล็อกอิน) */}
           <div className="col-md-3">
-            <Field label="ผู้รีวิว (อัตโนมัติ: บัญชีที่ล็อกอิน)">
+            <Field label={L.form.reviewerAuto}>
               <input className="form-control" value={me?.username || ""} disabled />
             </Field>
           </div>
 
           <div className="col-md-2">
-            <Field label="กำหนดส่ง">
+            <Field label={L.form.dueDate}>
               <input
                 type="date"
                 className="form-control"
@@ -1296,7 +1461,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
       </Section>
 
       {/* ===== Card View ===== */}
-      <Section title={`รายการ Assignments (${filteredAssignments.length}/${assignments.length})`} accent="#20c997">
+      <Section title={L.list.title(filteredAssignments.length, assignments.length)} accent="#20c997">
         {loading && (
           <div className="row g-4">
             {Array.from({ length: 6 }).map((_, i) => <CardSkeleton key={i} />)}
@@ -2112,6 +2277,7 @@ function CategoriesPane({ users = [], usersBusy = false }) {
    REPORTS (from timesheet_admin.js) + Graphs + Compliance + Drill-down
 ========================================= */
 function ReportsPane({ users = [], usersBusy = false }) {
+  const language = (typeof localStorage !== 'undefined' && localStorage.getItem('language')) || 'th';
   // summary/day
   const [day, setDay] = useState(today());
   const [dayData, setDayData] = useState(null);
@@ -3221,7 +3387,7 @@ function ExportPane({ users = [], usersBusy = false }) {
                 <option value="">-- ทั้งหมด --</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name_th}
+                    {(typeof localStorage !== 'undefined' && localStorage.getItem('language')) === 'en' ? (c.name_en || c.name_th) : c.name_th}
                   </option>
                 ))}
               </select>
@@ -3347,3 +3513,6 @@ function ExportPane({ users = [], usersBusy = false }) {
     </Section>
   );
 }
+
+
+
