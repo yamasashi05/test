@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { Table, Button, Form, Modal, Row, Col } from 'react-bootstrap';
 import Swal from 'sweetalert2';
@@ -16,9 +16,37 @@ const BASE_URL = `${process.env.REACT_APP_API_URL}`;
 const socket = io(`${process.env.REACT_APP_API_URL}`);
 
 export default function DashboardForMonth() {
+    // Sync language with Sidebar toggle
+    const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
+    useEffect(() => {
+        const onLangEvt = (e) => setLanguage(e?.detail || localStorage.getItem('language') || 'th');
+        const onStorage = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
+        window.addEventListener('language-changed', onLangEvt);
+        window.addEventListener('storage', onStorage);
+        return () => {
+            window.removeEventListener('language-changed', onLangEvt);
+            window.removeEventListener('storage', onStorage);
+        };
+    }, []);
+
+    const STR = useMemo(() => ({
+        th: {
+            title: 'ภาษีรายเดือน',
+            subtitle: 'แดชบอร์ดเช็กลิสต์และสถานะการวางบิล',
+        },
+        en: {
+            title: 'Tax Monthly',
+            subtitle: 'Checklist dashboard and billing status',
+        }
+    }), []);
+    const L = STR[language] || STR.th;
 
     return (
         <div className="container mt-4">
+            <div className="mb-3">
+                <h3 className="mb-1">{L.title}</h3>
+                <div className="text-muted">{L.subtitle}</div>
+            </div>
             {/* <Calendar companies={companies} fetchCompanies={fetchCompanies} /> */}
             {/* <h4 className="mb-3">📋 รายชื่อบริษัท</h4>
 
