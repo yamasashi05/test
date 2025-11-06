@@ -77,6 +77,8 @@ export default function TaxMonthlyCards() {
       company: 'บริษัท',
       unknownCompany: 'ไม่ทราบชื่อบริษัท',
       notice: 'แจ้งเตือน',
+      notFoundInvoice: 'ไม่พบใบแจ้งหนี้',
+      notFoundReceipt: 'ไม่พบใบเสร็จ',
       newPayment: 'รับเงินใหม่',
       amountLabel: 'จำนวน',
       taxTotal: 'รวมภาษี',
@@ -109,7 +111,12 @@ export default function TaxMonthlyCards() {
       reviewedDate: 'วันที่ตรวจ',
       amount: 'จำนวนเงิน',
       paymentType: 'ประเภทการจ่ายเงิน',
-      paymentTypeOptions: ['ลูกค้าจ่าย', 'จ่ายแทน', 'ฝากจ่าย'],
+      // การแสดงผลของประเภทการจ่ายเงิน (map จากค่า canonical → ป้ายแสดงผล)
+      paymentTypeMap: {
+        'ลูกค้าจ่าย': 'ลูกค้าจ่าย',
+        'จ่ายแทน': 'จ่ายแทน',
+        'ฝากจ่าย': 'ฝากจ่าย',
+      },
       close: 'ปิด',
       saveAll: 'บันทึกทั้งหมด',
       recordReceiptTitle: 'บันทึกใบเสร็จ',
@@ -122,12 +129,40 @@ export default function TaxMonthlyCards() {
       dueTodayTitle: (d) => `ครบกำหนด: วันนี้ (${d || '-'})`,
       overdueBadge: (n) => `เกินกำหนด ${n} วัน`,
       overdueTitle: (d) => `ครบกำหนดเมื่อ: ${d || '-'}`,
+      // KPI / Top summary
+      clearFilter: 'ล้างการกรอง',
+      totalTaxAllCompanies: 'ยอดรวมภาษีทั้งหมดจากทุกบริษัท',
+      kpiCustomerPays: 'ลูกค้าจ่าย',
+      kpiAdvance: 'จ่ายแทน',
+      kpiDepositCollect: 'ฝากจ่าย (ต้องเรียกเก็บ)',
+      kpiReceived: 'ยอดรับชำระแล้ว',
+      kpiOutstanding: 'ยอดค้างชำระ',
+      // Page controls
+      selectMonth: 'เลือกเดือน',
+      searchCompanyPlaceholder: '🔍 ค้นหาชื่อบริษัท...',
+      monthlyTaxItems: 'รายการภาษีรายเดือน',
+      // Tips
+      clickCardTip: 'คลิกการ์ดเพื่อเลือก/แก้ไขหัวข้อและข้อมูลภาษี',
+      // Board selection controls
+      boardSelectButton: 'เลือกหัวข้อที่แสดง',
+      boardShowingSelected: (n) => `แสดงเฉพาะ ${n} หัวข้อที่เลือก`,
+      boardShowingAll: 'แสดงทุกหัวข้อ (ที่บริษัทนั้นมีอยู่จริง)',
+      // List filters
+      filtersAriaLabel: 'ตัวกรองรายการการ์ด',
+      filterContractLabel: 'มีสัญญาจ้าง',
+      filterHasIVLabel: 'มี IV',
+      filterNoIVLabel: 'ไม่มี IV',
+      filterContractTooltip: 'แสดงเฉพาะบริษัทที่ “มีสัญญาจ้าง” ผูกไว้',
+      filterHasIVTooltip: 'แสดงเฉพาะบริษัทที่ “มีใบแจ้งหนี้ (IV)” ในเดือนนี้',
+      filterNoIVTooltip: 'แสดงเฉพาะบริษัทที่ “ยังไม่มีใบแจ้งหนี้ (IV)”',
     },
     en: {
       currency: 'THB',
       company: 'Company',
       unknownCompany: 'Unknown company',
       notice: 'Notice',
+      notFoundInvoice: 'Invoice not found',
+      notFoundReceipt: 'Receipt not found',
       newPayment: 'New payment received',
       amountLabel: 'Amount',
       taxTotal: 'Tax Total',
@@ -160,7 +195,12 @@ export default function TaxMonthlyCards() {
       reviewedDate: 'Reviewed Date',
       amount: 'Amount',
       paymentType: 'Payment Type',
-      paymentTypeOptions: ['ลูกค้าจ่าย', 'จ่ายแทน', 'ฝากจ่าย'], // store canonical Thai values
+      // Display labels for canonical payment types (store canonical Thai values)
+      paymentTypeMap: {
+        'ลูกค้าจ่าย': 'Customer Pays',
+        'จ่ายแทน': 'Advance (Paid on Behalf)',
+        'ฝากจ่าย': 'Deposit',
+      },
       close: 'Close',
       saveAll: 'Save All',
       recordReceiptTitle: 'Record Receipt',
@@ -173,6 +213,32 @@ export default function TaxMonthlyCards() {
       dueTodayTitle: (d) => `Due: Today (${d || '-'})`,
       overdueBadge: (n) => `Overdue ${n} days`,
       overdueTitle: (d) => `Due on: ${d || '-'}`,
+      // KPI / Top summary
+      clearFilter: 'Clear filter',
+      totalTaxAllCompanies: 'Total tax from all companies',
+      kpiCustomerPays: 'Customer Pays',
+      kpiAdvance: 'Advance (Paid on Behalf)',
+      kpiDepositCollect: 'Deposit (to collect)',
+      kpiReceived: 'Received',
+      kpiOutstanding: 'Outstanding',
+      // Page controls
+      selectMonth: 'Select Month',
+      searchCompanyPlaceholder: '🔍 Search company name...',
+      monthlyTaxItems: 'Monthly Tax Items',
+      // Tips
+      clickCardTip: 'Click the card to select/edit items and tax details',
+      // Board selection controls
+      boardSelectButton: 'Select visible items',
+      boardShowingSelected: (n) => `Showing ${n} selected items`,
+      boardShowingAll: 'Show all items (existing for each company)',
+      // List filters
+      filtersAriaLabel: 'Card filters',
+      filterContractLabel: 'Has Contract',
+      filterHasIVLabel: 'Has IV',
+      filterNoIVLabel: 'No IV',
+      filterContractTooltip: 'Show only companies with a linked contract',
+      filterHasIVTooltip: 'Show only companies with an invoice (IV) this month',
+      filterNoIVTooltip: 'Show only companies without an invoice (IV)',
     }
   }), []);
 
@@ -194,6 +260,9 @@ export default function TaxMonthlyCards() {
 
   // ====== หัวข้อที่เลือกให้ "การ์ดบริษัท" แสดง (global) ======
   const [boardSelectedItems, setBoardSelectedItems] = useState([]); // array of code (เก็บใน localStorage)
+
+  // Canonical payment types used for storage; labels localized via STR.paymentTypeMap
+  const PAYMENT_TYPES = useMemo(() => ['ลูกค้าจ่าย', 'จ่ายแทน', 'ฝากจ่าย'], []);
 
   // ====== Header ต่อหน้าจอ/เดือนที่ดู ======
   const [headerData, setHeaderData] = useState({
@@ -329,7 +398,7 @@ export default function TaxMonthlyCards() {
       window.open(url, '_blank', 'noopener,noreferrer');
     } catch (e) {
       // เผื่อ BE ไม่มี by-ref หรือหาไม่เจอ
-      Swal.fire('ไม่พบใบแจ้งหนี้', ivRef, 'info');
+      Swal.fire(L.notFoundInvoice, ivRef, 'info');
     }
   };
 
@@ -358,7 +427,7 @@ export default function TaxMonthlyCards() {
       } catch { }
     }
 
-    Swal.fire('ไม่พบใบเสร็จ', receiptObj.ref || '', 'info');
+    Swal.fire(L.notFoundReceipt, receiptObj.ref || '', 'info');
   };
 
 
@@ -368,7 +437,9 @@ export default function TaxMonthlyCards() {
   const esc = (s = '') =>
     String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
-  const showToast = ({ icon = 'info', title = 'แจ้งเตือน', html = '', timer = 5000 }) => {
+  const showToast = ({ icon = 'info', title, html = '', timer = 5000 }) => {
+    // Default title localized if missing
+    if (!title) title = L.notice;
     MySwal.fire({
       toast: true,
       icon,
@@ -1082,12 +1153,12 @@ export default function TaxMonthlyCards() {
         const newData = editingForm[key] || {};
         const changes = [];
         const fields = {
-          amount: 'จำนวนเงิน',
-          prepared_by: 'ผู้จัดทำ',
-          prepared_date: 'วันที่จัดทำ',
-          reviewed_by: 'ผู้ตรวจทาน',
-          reviewed_date: 'วันที่ตรวจ',
-          payment_type: 'ประเภทการจ่ายเงิน'
+          amount: L.amount,
+          prepared_by: L.preparedBy,
+          prepared_date: L.preparedDate,
+          reviewed_by: L.reviewedBy,
+          reviewed_date: L.reviewedDate,
+          payment_type: L.paymentType,
         };
         for (const field in fields) {
           const oldValue = oldData[field] ?? '-';
@@ -1100,7 +1171,7 @@ export default function TaxMonthlyCards() {
       });
 
       const company = companies.find(c => c.id === activeCompany.id);
-      const companyName = company?.name || 'ไม่ทราบชื่อบริษัท';
+      const companyName = company?.name || L.unknownCompany;
 
       showToast({
         icon: 'success',
@@ -1521,7 +1592,7 @@ export default function TaxMonthlyCards() {
       {filterItem && (
         <div className="mb-3 text-end">
           <Button variant="outline-secondary" size="sm" onClick={() => setFilterItem(null)}>
-            <i className="bi bi-x-circle me-1" /> ล้างการกรอง
+            <i className="bi bi-x-circle me-1" /> {L.clearFilter}
           </Button>
         </div>
       )}
@@ -1533,26 +1604,26 @@ export default function TaxMonthlyCards() {
             <Card.Body>
               <Card.Title>
                 <i className="bi bi-bar-chart-line-fill me-2" />
-                ยอดรวมภาษีทั้งหมดจากทุกบริษัท
+                {L.totalTaxAllCompanies}
               </Card.Title>
               <div className="fs-4 fw-bold">
-                {Object.values(totalsByItem).reduce((sum, val) => sum + (parseFloat(val) || 0), 0).toLocaleString()} บาท
+                {Object.values(totalsByItem).reduce((sum, val) => sum + (parseFloat(val) || 0), 0).toLocaleString()} {L.currency}
               </div>
             </Card.Body>
           </Card>
         </Col>
 
         {[
-          { title: 'ลูกค้าจ่าย', key: 'ลูกค้าจ่าย', color: 'success', icon: 'wallet2', amount: () => getTotalByPaymentType('ลูกค้าจ่าย') },
-          { title: 'จ่ายแทน', key: 'จ่ายแทน', color: 'primary', icon: 'person-check', amount: () => getTotalByPaymentType('จ่ายแทน') },
-          { title: 'ฝากจ่าย (ต้องเรียกเก็บ)', key: 'ฝากจ่าย', color: 'warning', icon: 'arrow-repeat', amount: () => getTotalByPaymentType('ฝากจ่าย') },
+          { title: L.kpiCustomerPays, key: 'ลูกค้าจ่าย', color: 'success', icon: 'wallet2', amount: () => getTotalByPaymentType('ลูกค้าจ่าย') },
+          { title: L.kpiAdvance, key: 'จ่ายแทน', color: 'primary', icon: 'person-check', amount: () => getTotalByPaymentType('จ่ายแทน') },
+          { title: L.kpiDepositCollect, key: 'ฝากจ่าย', color: 'warning', icon: 'arrow-repeat', amount: () => getTotalByPaymentType('ฝากจ่าย') },
           {
-            title: 'ยอดรับชำระแล้ว', key: 'ยอดรับ', color: '#bfff00', icon: 'arrow-repeat',
+            title: L.kpiReceived, key: 'ยอดรับ', color: '#bfff00', icon: 'arrow-repeat',
             amount: () => getTotalByPaymentType('ยอดรับ')
           },
 
           {
-            title: 'ยอดค้างชำระ', key: 'ยอดค้าง', color: 'danger', icon: 'exclamation-circle',
+            title: L.kpiOutstanding, key: 'ยอดค้าง', color: 'danger', icon: 'exclamation-circle',
             amount: () => getTotalOutstanding()
           }
 
@@ -1575,7 +1646,7 @@ export default function TaxMonthlyCards() {
               >
                 <Card.Body>
                   <Card.Title><i className={`bi bi-${icon} me-2`} />{title}</Card.Title>
-                  <div className="fs-5 fw-bold">{amount().toLocaleString()} บาท</div>
+                  <div className="fs-5 fw-bold">{amount().toLocaleString()} {L.currency}</div>
                 </Card.Body>
               </Card>
             </Col>
@@ -1588,7 +1659,7 @@ export default function TaxMonthlyCards() {
         <Row className="mb-3">
           <Col xs={12} className="d-flex flex-wrap gap-2 align-items-center">
             <Button variant="outline-primary" size="sm" className="rounded-pill" onClick={openBoardChecklistPicker}>
-              <i className="bi bi-ui-checks-grid me-1" /> เลือกหัวข้อที่แสดง
+              <i className="bi bi-ui-checks-grid me-1" /> {L.boardSelectButton}
             </Button>
 
             {boardSelectedItems.length > 0 && (
@@ -1600,40 +1671,40 @@ export default function TaxMonthlyCards() {
             )}
 
             <span className="ms-auto small text-muted me-2">
-              {boardSelectedItems.length > 0 ? `แสดงเฉพาะ ${boardSelectedItems.length} หัวข้อที่เลือก` : 'แสดงทุกหัวข้อ (ที่บริษัทนั้นมีอยู่จริง)'}
+              {boardSelectedItems.length > 0 ? L.boardShowingSelected(boardSelectedItems.length) : L.boardShowingAll}
             </span>
 
-            <div className="btn-group" role="group" aria-label="ตัวกรองรายการการ์ด">
-              <OverlayTrigger placement="top" overlay={<Tooltip>แสดงเฉพาะบริษัทที่ “มีสัญญาจ้าง” ผูกไว้</Tooltip>}>
+            <div className="btn-group" role="group" aria-label={L.filtersAriaLabel}>
+              <OverlayTrigger placement="top" overlay={<Tooltip>{L.filterContractTooltip}</Tooltip>}>
                 <Button
                   size="sm"
                   variant={listFilter === 'CONTRACT' ? 'primary' : 'outline-primary'}
                   onClick={() => setListFilter(listFilter === 'CONTRACT' ? 'ALL' : 'CONTRACT')}
                   className="rounded-pill"
                 >
-                  <i className="bi bi-file-earmark-text me-1" /> มีสัญญาจ้าง
+                  <i className="bi bi-file-earmark-text me-1" /> {L.filterContractLabel}
                 </Button>
               </OverlayTrigger>
 
-              <OverlayTrigger placement="top" overlay={<Tooltip>แสดงเฉพาะบริษัทที่ “มีใบแจ้งหนี้ (IV)” ในเดือนนี้</Tooltip>}>
+              <OverlayTrigger placement="top" overlay={<Tooltip>{L.filterHasIVTooltip}</Tooltip>}>
                 <Button
                   size="sm"
                   variant={listFilter === 'HAS_IV' ? 'success' : 'outline-success'}
                   onClick={() => setListFilter(listFilter === 'HAS_IV' ? 'ALL' : 'HAS_IV')}
                   className="rounded-pill"
                 >
-                  <i className="bi bi-receipt me-1" /> มี IV
+                  <i className="bi bi-receipt me-1" /> {L.filterHasIVLabel}
                 </Button>
               </OverlayTrigger>
 
-              <OverlayTrigger placement="top" overlay={<Tooltip>แสดงเฉพาะบริษัทที่ “ยังไม่มีใบแจ้งหนี้ (IV)”</Tooltip>}>
+              <OverlayTrigger placement="top" overlay={<Tooltip>{L.filterNoIVTooltip}</Tooltip>}>
                 <Button
                   size="sm"
                   variant={listFilter === 'NO_IV' ? 'warning' : 'outline-warning'}
                   onClick={() => setListFilter(listFilter === 'NO_IV' ? 'ALL' : 'NO_IV')}
                   className="rounded-pill"
                 >
-                  <i className="bi bi-receipt-cutoff me-1" /> ไม่มี IV
+                  <i className="bi bi-receipt-cutoff me-1" /> {L.filterNoIVLabel}
                 </Button>
               </OverlayTrigger>
             </div>
@@ -1656,7 +1727,7 @@ export default function TaxMonthlyCards() {
                 <Card.Title className="small text-primary">
                   <i className="bi bi-calculator me-1" />{name}
                 </Card.Title>
-                <div className="fw-bold">{(totalsByItem[code] || 0).toLocaleString()} บาท</div>
+                <div className="fw-bold">{(totalsByItem[code] || 0).toLocaleString()} {L.currency}</div>
               </Card.Body>
             </Card>
           </Col>
@@ -1669,7 +1740,7 @@ export default function TaxMonthlyCards() {
           <div style={{ maxWidth: '300px', width: '100%' }}>
             <Form.Group>
               <Form.Label className="fw-bold text-primary text-center d-block" style={{ fontSize: '1.25rem' }}>
-                📆 เลือกเดือน
+                📆 {L.selectMonth}
               </Form.Label>
               <Form.Control
                 type="month"
@@ -1692,7 +1763,7 @@ export default function TaxMonthlyCards() {
         <Col xs={12} md={6}>
           <Form.Control
             type="text"
-            placeholder="🔍 ค้นหาชื่อบริษัท..."
+            placeholder={L.searchCompanyPlaceholder}
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
           />
@@ -1702,7 +1773,7 @@ export default function TaxMonthlyCards() {
       {/* ส่วนหัวรายการ + ปุ่ม Export/Import */}
       <div className="d-flex justify-content-between align-items-center mb-3">
         <h4 className="fw-bold text-primary mb-0">
-          <i className="bi bi-journal-check me-2" />รายการภาษีรายเดือน
+          <i className="bi bi-journal-check me-2" />{L.monthlyTaxItems}
           <Button variant="outline-secondary" onClick={() => fetchAll()} className="ms-2" title="Reload">
             🔄
           </Button>
@@ -1939,7 +2010,7 @@ export default function TaxMonthlyCards() {
 
                       <div className="alert alert-primary py-1 px-2 small mb-3 rounded-3 shadow-sm d-inline-flex align-items-center">
                         <i className="bi bi-pencil-square me-2"></i>
-                        คลิกการ์ดเพื่อเลือก/แก้ไขหัวข้อและข้อมูลภาษี
+                        {L.clickCardTip}
                       </div>
 
                       {itemsToShow.length > 0 && (
@@ -2219,16 +2290,12 @@ export default function TaxMonthlyCards() {
                       <Col md={6}>
                         <Form.Label>{L.paymentType}</Form.Label>
                         <div className="btn-group w-100" role="group" aria-label={L.paymentType}>
-                          {STR[language].paymentTypeOptions.map((type, idx) => (
+                          {PAYMENT_TYPES.map((type) => (
                             <input
                               key={type}
                               type="button"
                               className={`btn btn-outline-primary ${data.payment_type === type ? 'active' : ''} ${!data.payment_type && triedSubmit ? 'border-danger' : ''}`}
-                              value={
-                                language === 'th'
-                                  ? type
-                                  : (idx === 0 ? 'Customer Pays' : idx === 1 ? 'Pay On Behalf' : 'Deposit')
-                              }
+                              value={STR[language].paymentTypeMap[type] || type}
                               onClick={() => handleEditInputChange(activeCompany.id, code, 'payment_type', type)}
                             />
                           ))}
