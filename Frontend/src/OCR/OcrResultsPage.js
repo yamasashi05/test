@@ -25,6 +25,7 @@ import ExportExpensesButton from "../Components/ExportExpensesButton";
 import ExportCustomerButton from "../Components/ExportCustomerButton";
 import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
+import useLanguage from "../hooks/useLanguage";
 
 export default function OcrResultPage() {
   const [invoices, setInvoices] = useState([]);
@@ -58,6 +59,45 @@ export default function OcrResultPage() {
   const MySwal = withReactContent(Swal);
   const token = localStorage.getItem("token");
   const apiUrl = process.env.REACT_APP_API_URL;
+  const { language } = useLanguage();
+
+  const lang = {
+    th: {
+      deleteAskTitle: "คุณแน่ใจหรือไม่?",
+      deleteAskTextItem: (name) => `ลบรายการ "${name}" ใช่หรือไม่?`,
+      confirmDeleteNow: "ใช่, ลบทันที",
+      cancel: "ยกเลิก",
+      deleteSuccessTitle: "สำเร็จ!",
+      deleteSuccessText: "ลบรายการแล้ว",
+      deleteFailedTitle: "ล้มเหลว",
+      deleteFailedText: "ไม่สามารถลบรายการได้",
+      exportFailedTitle: "ล้มเหลว",
+      exportFailedText: "Export ไม่สำเร็จ",
+      mustSelectInvoiceItem: "กรุณาเลือกรายการบิล",
+      saveSuccessTitle: "สำเร็จ",
+      saveSuccessText: "บันทึกรายการสำเร็จแล้ว",
+      saveFailedTitle: "ล้มเหลว",
+      saveFailedText: "อัปเดตไม่สำเร็จ",
+    },
+    en: {
+      deleteAskTitle: "Are you sure?",
+      deleteAskTextItem: (name) => `Delete item "${name}"?`,
+      confirmDeleteNow: "Yes, delete now.",
+      cancel: "Cancel",
+      deleteSuccessTitle: "Success!",
+      deleteSuccessText: "Item deleted",
+      deleteFailedTitle: "Failed",
+      deleteFailedText: "Unable to delete item",
+      exportFailedTitle: "Failed",
+      exportFailedText: "Export failed",
+      mustSelectInvoiceItem: "Please select the invoice item",
+      saveSuccessTitle: "Success",
+      saveSuccessText: "Item saved",
+      saveFailedTitle: "Failed",
+      saveFailedText: "Update failed",
+    },
+  };
+  const t = lang[language] || lang.th;
 
   // Derived: effective target IDs based on scope
   const filteredInvoices = useMemo(
@@ -137,12 +177,12 @@ export default function OcrResultPage() {
 
   const handleDeleteItem = async (item) => {
     const result = await MySwal.fire({
-      title: "Are you sure?",
-      text: `ลบรายการ "${item.item_name}" ใช่หรือไม่?`,
+      title: t.deleteAskTitle,
+      text: t.deleteAskTextItem(item.item_name || ""),
       icon: "warning",
       showCancelButton: true,
-      confirmButtonText: "Yes, delete now.",
-      cancelButtonText: "Cancle",
+      confirmButtonText: t.confirmDeleteNow,
+      cancelButtonText: t.cancel,
     });
 
     if (result.isConfirmed) {
@@ -151,10 +191,10 @@ export default function OcrResultPage() {
           headers: { Authorization: `Bearer ${token}` },
         });
         setItems((prev) => prev.filter((i) => i.id !== item.id));
-        MySwal.fire("สำเร็จ!", "ลบรายการแล้ว", "success");
+        MySwal.fire(t.deleteSuccessTitle, t.deleteSuccessText, "success");
       } catch (err) {
         console.error("Failed to delete item:", err);
-        MySwal.fire("ล้มเหลว", "ไม่สามารถลบรายการได้", "error");
+        MySwal.fire(t.deleteFailedTitle, t.deleteFailedText, "error");
       }
     }
   };
@@ -225,7 +265,7 @@ export default function OcrResultPage() {
       localStorage.setItem("recent_export_action", "invOnly");
     } catch (err) {
       console.error("Failed to export invoice only:", err);
-      MySwal.fire("ล้มเหลว", "Export ไม่สำเร็จ", "error");
+      MySwal.fire(t.exportFailedTitle, t.exportFailedText, "error");
     } finally {
       setBusy((b) => ({ ...b, invOnly: false }));
     }
@@ -234,7 +274,7 @@ export default function OcrResultPage() {
   const handleExportTaxInvoice = async (ids) => {
     setBusy((b) => ({ ...b, tax: true }));
     try {
-      if (ids.length === 0) return alert("Please select the invoice item");
+      if (ids.length === 0) return alert(t.mustSelectInvoiceItem);
 
       const response = await axios.post(
         `${process.env.REACT_APP_API_URL}/api/template/export-tax-invoice`,

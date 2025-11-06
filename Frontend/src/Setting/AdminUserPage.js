@@ -123,6 +123,7 @@ export default function AdminUserPage() {
                     value={user.role}
                     onChange={(e) => handleRoleChange(user.id, e.target.value)}
                   >
+                    <option value="intern">intern</option>
                     <option value="member">member</option>
                     <option value="employee">employee</option>
                     <option value="head">head</option>
@@ -169,10 +170,11 @@ export default function AdminUserPage() {
                     value={user.role}
                     onChange={(e) => handleRoleChange(user.id, e.target.value)}
                   >
-                    <option value="member">member</option>
-                    <option value="employee">employee</option>
-                    <option value="head">head</option>
-                    <option value="admin">admin</option>
+                  <option value="intern">intern</option>
+                  <option value="member">member</option>
+                  <option value="employee">employee</option>
+                  <option value="head">head</option>
+                  <option value="admin">admin</option>
                   </select>
                 </div>
                 <button
