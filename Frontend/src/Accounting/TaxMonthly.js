@@ -155,6 +155,28 @@ export default function TaxMonthlyCards() {
       filterContractTooltip: 'แสดงเฉพาะบริษัทที่ “มีสัญญาจ้าง” ผูกไว้',
       filterHasIVTooltip: 'แสดงเฉพาะบริษัทที่ “มีใบแจ้งหนี้ (IV)” ในเดือนนี้',
       filterNoIVTooltip: 'แสดงเฉพาะบริษัทที่ “ยังไม่มีใบแจ้งหนี้ (IV)”',
+      // Board picker dialog
+      boardPickerTitle: 'เลือกหัวข้อที่จะแสดงในการ์ดบริษัท',
+      boardPickerConfirm: 'ยืนยัน',
+      boardPickerClear: 'ล้างเลือก',
+      boardPickerCancel: 'ยกเลิก',
+      // Create-invoice dialog from deposit
+      createFromDepositTitle: 'สร้างใบแจ้งหนี้จากรายการฝากจ่าย',
+      customerCompanyLabel: 'บริษัทลูกค้า:',
+      smeIssuerLabel: 'ผู้ออกบิล (SME ID):',
+      monthLabel: 'เดือน:',
+      depositItemsLabel: 'รายการฝากจ่าย:',
+      noDepositItems: '— ไม่มีรายการฝากจ่าย —',
+      contractItemsLabel: 'รายการสัญญาจ้าง (G1/G2):',
+      noContractItems: '— ไม่มีรายการสัญญาจ้าง —',
+      depositTotalLabel: 'รวมฝากจ่าย:',
+      contractsTotalLabel: 'รวมสัญญาจ้าง:',
+      includeContractsCheckboxLabel: 'รวมสัญญาจ้างเข้าในใบแจ้งหนี้ครั้งนี้ด้วย',
+      invoiceDateLabel: 'วันที่ออกใบแจ้งหนี้',
+      dueDateLabel: 'วันครบกำหนด',
+      createdFromDepositAlwaysNote: 'สร้างจาก “ฝากจ่าย” เสมอ',
+      includeContractsOptionalSuffix: ' + (เลือกได้ว่าจะรวมสัญญาจ้างหรือไม่)',
+      validationFillDates: 'กรุณากรอกวันที่ให้ครบ',
     },
     en: {
       currency: 'THB',
@@ -239,6 +261,28 @@ export default function TaxMonthlyCards() {
       filterContractTooltip: 'Show only companies with a linked contract',
       filterHasIVTooltip: 'Show only companies with an invoice (IV) this month',
       filterNoIVTooltip: 'Show only companies without an invoice (IV)',
+      // Board picker dialog
+      boardPickerTitle: 'Select items to show on company cards',
+      boardPickerConfirm: 'Confirm',
+      boardPickerClear: 'Clear selection',
+      boardPickerCancel: 'Cancel',
+      // Create-invoice dialog from deposit
+      createFromDepositTitle: 'Create Invoice from Deposit Items',
+      customerCompanyLabel: 'Customer company:',
+      smeIssuerLabel: 'SME issuer (ID):',
+      monthLabel: 'Month:',
+      depositItemsLabel: 'Deposit items:',
+      noDepositItems: '— No deposit items —',
+      contractItemsLabel: 'Contract items (G1/G2):',
+      noContractItems: '— No contract items —',
+      depositTotalLabel: 'Deposit total:',
+      contractsTotalLabel: 'Contracts total:',
+      includeContractsCheckboxLabel: 'Include contract items in this invoice',
+      invoiceDateLabel: 'Invoice Date',
+      dueDateLabel: 'Due Date',
+      createdFromDepositAlwaysNote: 'Always created from “deposit” items',
+      includeContractsOptionalSuffix: ' + (optional: include contract items)',
+      validationFillDates: 'Please fill in both dates',
     }
   }), []);
 
@@ -1088,13 +1132,13 @@ export default function TaxMonthlyCards() {
       </div>
     `;
     const res = await MySwal.fire({
-      title: 'เลือกหัวข้อที่จะแสดงในการ์ดบริษัท',
+      title: L.boardPickerTitle,
       html,
       width: 600,
-      confirmButtonText: 'ยืนยัน',
-      cancelButtonText: 'ล้างเลือก',
+      confirmButtonText: L.boardPickerConfirm,
+      cancelButtonText: L.boardPickerClear,
       showDenyButton: true,
-      denyButtonText: 'ยกเลิก',
+      denyButtonText: L.boardPickerCancel,
       showCancelButton: true,
       focusConfirm: false,
       preConfirm: () => {
@@ -1259,70 +1303,70 @@ export default function TaxMonthlyCards() {
     const conTotal = sum(contractItems);
     const defaultIncludeContracts = contractItems.length > 0; // มีสัญญา → ติ๊กไว้
 
-    // HTML ใน SweetAlert
+    // HTML ใน SweetAlert (localized)
     const html = `
     <div class="text-start">
-      <div class="mb-2"><strong>บริษัทลูกค้า:</strong> ${esc(company.name)}</div>
-      <div class="mb-2"><strong>ผู้ออกบิล (SME ID):</strong> ${esc(header.sme_company_id)}</div>
-      <div class="mb-2"><strong>Invoice By:</strong> ${esc(header.invoice_by || headerData.invoice_by || '-')}</div>
-      <div class="mb-2"><strong>เดือน:</strong> ${year}-${String(month).padStart(2, '0')}</div>
+      <div class="mb-2"><strong>${esc(L.customerCompanyLabel)}</strong> ${esc(company.name)}</div>
+      <div class="mb-2"><strong>${esc(L.smeIssuerLabel)}</strong> ${esc(header.sme_company_id)}</div>
+      <div class="mb-2"><strong>${esc(L.invoiceBy)}:</strong> ${esc(header.invoice_by || headerData.invoice_by || '-')}</div>
+      <div class="mb-2"><strong>${esc(L.monthLabel)}</strong> ${year}-${String(month).padStart(2, '0')}</div>
 
-      <div class="mb-2"><strong>รายการฝากจ่าย:</strong></div>
+      <div class="mb-2"><strong>${esc(L.depositItemsLabel)}</strong></div>
       ${deposit.length
         ? `<ul class="mb-3">${deposit
-          .map(d => `<li>${esc(d.name)} <small class="text-muted">[${esc(d.code)}]</small> — ${d.amount.toLocaleString()} บาท</li>`)
+          .map(d => `<li>${esc(d.name)} <small class="text-muted">[${esc(d.code)}]</small> — ${d.amount.toLocaleString()} ${esc(L.currency)}</li>`)
           .join('')}</ul>
-             <div class="mb-3"><strong>รวมฝากจ่าย:</strong> ${depTotal.toLocaleString()} บาท</div>`
-        : `<div class="text-muted mb-3">— ไม่มีรายการฝากจ่าย —</div>`
+             <div class="mb-3"><strong>${esc(L.depositTotalLabel)}</strong> ${depTotal.toLocaleString()} ${esc(L.currency)}</div>`
+        : `<div class="text-muted mb-3">${esc(L.noDepositItems)}</div>`
       }
 
-      <div class="mb-2"><strong>รายการสัญญาจ้าง (G1/G2):</strong></div>
+      <div class="mb-2"><strong>${esc(L.contractItemsLabel)}</strong></div>
       ${contractItems.length
         ? `<ul class="mb-3">${contractItems
-          .map(d => `<li>${esc(d.name)} <small class="text-muted">[${esc(d.code)}]</small> — ${d.amount.toLocaleString()} บาท</li>`)
+          .map(d => `<li>${esc(d.name)} <small class=\"text-muted\">[${esc(d.code)}]</small> — ${d.amount.toLocaleString()} ${esc(L.currency)}</li>`)
           .join('')}</ul>
-             <div class="mb-2"><strong>รวมสัญญาจ้าง:</strong> ${conTotal.toLocaleString()} บาท</div>
+             <div class="mb-2"><strong>${esc(L.contractsTotalLabel)}</strong> ${conTotal.toLocaleString()} ${esc(L.currency)}</div>
              <div class="form-check mb-3">
               <input class="form-check-input" type="checkbox" id="include_contracts"
            ${defaultIncludeContracts ? 'checked' : ''} />               
             <label class="form-check-label" for="include_contracts">
-                 รวมสัญญาจ้างเข้าในใบแจ้งหนี้ครั้งนี้ด้วย
+                 ${esc(L.includeContractsCheckboxLabel)}
                </label>
              </div>`
-        : `<div class="text-muted mb-3">— ไม่มีรายการสัญญาจ้าง —</div>`
+        : `<div class="text-muted mb-3">—</div>`
       }
 
       <div class="row g-2">
         <div class="col-6">
-          <label class="form-label">Invoice Date</label>
+          <label class="form-label">${esc(L.invoiceDateLabel)}</label>
           <input id="iv_date" type="date" class="form-control" value="${defInvoiceDate}">
         </div>
         <div class="col-6">
-          <label class="form-label">Due Date</label>
+          <label class="form-label">${esc(L.dueDateLabel)}</label>
           <input id="iv_due" type="date" class="form-control" value="${defDueDate}">
         </div>
       </div>
       <div class="form-text mt-2">
-        * สร้างจาก “ฝากจ่าย” เสมอ
-        ${contractItems.length ? ' + (เลือกได้ว่าจะรวมสัญญาจ้างหรือไม่)' : ''}
+        * ${esc(L.createdFromDepositAlwaysNote)}
+        ${contractItems.length ? esc(L.includeContractsOptionalSuffix) : ''}
       </div>
     </div>
   `;
 
     const res = await MySwal.fire({
-      title: 'สร้างใบแจ้งหนี้จากรายการฝากจ่าย',
+      title: L.createFromDepositTitle,
       html,
       width: 680,
       showCancelButton: true,
-      confirmButtonText: 'สร้างใบแจ้งหนี้',
-      cancelButtonText: 'ยกเลิก',
+      confirmButtonText: L.createInvoice,
+      cancelButtonText: L.cancel,
       focusConfirm: false,
       preConfirm: () => {
         const iv = document.getElementById('iv_date')?.value;
         const due = document.getElementById('iv_due')?.value;
         const includeContracts = document.getElementById('include_contracts')?.checked || false;
         if (!iv || !due) {
-          MySwal.showValidationMessage('กรุณากรอกวันที่ให้ครบ');
+          MySwal.showValidationMessage(L.validationFillDates);
           return false;
         }
         return { invoice_date: iv, due_date: due, includeContracts };
