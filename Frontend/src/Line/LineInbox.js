@@ -29,6 +29,8 @@ export default function InboxPanel({
   const [poll, setPoll] = useState(true);
   const [sending, setSending] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
+  // Search users/groups in inbox list
+  const [listSearch, setListSearch] = useState("");
 
   // Search UI
   const [searchOpen, setSearchOpen] = useState(false);
@@ -92,6 +94,21 @@ export default function InboxPanel({
   useEffect(() => { scrollToBottom(); }, [thread, scrollToBottom]);
 
   const bigMap = useMemo(() => new Map(bigList.map((x) => [x.id, x])), [bigList]);
+
+  const filteredInbox = useMemo(() => {
+    const q = (listSearch || "").toLowerCase().trim();
+    if (!q) return inbox;
+    return inbox.filter((it) => {
+      const label = (it.label || "").toLowerCase();
+      const pid = (it.peerId || "").toLowerCase();
+      const typ = (it.type || "").toLowerCase();
+      return (
+        label.includes(q) ||
+        pid.includes(q) ||
+        typ.includes(q)
+      );
+    });
+  }, [inbox, listSearch]);
 
   // ===== API: inbox =====
   const fetchInbox = useCallback(async () => {
@@ -821,19 +838,50 @@ export default function InboxPanel({
                 <div className="small" style={{ color: theme.textMuted }}>
                   เลือกบทสนทนาที่ต้องการเพื่อตรวจสอบรายละเอียดและตอบกลับ
                 </div>
+                {/* Search users/groups in inbox list (pill design) */}
+                <div
+                  className="d-flex align-items-center w-100"
+                  style={{
+                    maxWidth: 360,
+                    height: 40,
+                    borderRadius: 999,
+                    paddingInline: 12,
+                    background: "rgba(74, 90, 143, 0.14)", // soft teal like the sample
+                    boxShadow: "inset 0 0 0 1px rgba(17, 132, 247, 0.07)",
+                  }}
+                >
+                  <i className="bi bi-search" style={{ color: "rgba(255,255,255,0.85)" }} />
+                  <input
+                    type="text"
+                    className="form-control border-0 bg-transparent"
+                    placeholder="Search users..."
+                    value={listSearch}
+                    onChange={(e) => setListSearch(e.target.value)}
+                    style={{
+                      height: 38,
+                      paddingTop: 0,
+                      paddingBottom: 0,
+                      marginBottom: 0,
+                      marginLeft: 10,
+                      boxShadow: "none",
+                      outline: "none",
+                      color: "#0f172a",
+                    }}
+                  />
+                </div>
                 <div
                   style={{ maxHeight: 420, overflow: "auto", paddingRight: 4 }}
                   className="d-flex flex-column gap-2"
                 >
-                  {inbox.length === 0 && (
+                  {filteredInbox.length === 0 && (
                     <div
                       className="text-muted small text-center py-4 rounded"
                       style={{ background: theme.subtleSurface }}
                     >
-                      ยังไม่มีข้อความเข้า
+                      {listSearch ? "ไม่พบผลการค้นหา" : "ยังไม่มีข้อความเข้า"}
                     </div>
                   )}
-                  {inbox.map((it) => {
+                  {filteredInbox.map((it) => {
                     const selected = active === it.peerId;
                     const ava = avatarCache?.[it.peerId]?.url || it.pictureUrl;
                     return (
@@ -1309,13 +1357,21 @@ export default function InboxPanel({
                         boxShadow: "0 16px 34px rgba(15,23,42,0.08)",
                       }}
                     >
-                      <input
+                      <textarea
                         className="form-control border-0"
-                        placeholder="พิมพ์ข้อความตอบกลับ… (ลากไฟล์มาวางได้)"
+                        placeholder="พิมพ์ข้อความตอบกลับ… "
                         value={reply}
                         onChange={(e) => setReply(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendReply(); } }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            sendReply();
+                          }
+                          // If Shift+Enter, allow default behavior to insert newline
+                        }}
                         disabled={sending}
+                        rows={2}
+                        style={{ resize: "vertical" }}
                       />
                       <input
                         ref={fileInputRef}
