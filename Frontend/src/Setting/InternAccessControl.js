@@ -3,7 +3,7 @@ import Select from 'react-select';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
-import { setInternAllowedPaths, setInternAllowedPathsForUser, getInternAllowedPathsForUser } from '../Components/accessControl';
+import { setInternAllowedPaths, setInternAllowedPathsForUser, getInternAllowedPathsForUser, getInternProfilePanelInclude, setInternProfilePanelInclude } from '../Components/accessControl';
 
 const MySwal = withReactContent(Swal);
 
@@ -14,6 +14,7 @@ export default function InternAccessControl() {
   const [internPaths, setInternPaths] = useState([]);
   const [selectedInternUser, setSelectedInternUser] = useState('');
   const [selectedInternPaths, setSelectedInternPaths] = useState([]);
+  const [profilePanelForIntern, setProfilePanelForIntern] = useState(false);
 
   const apiBase = (process.env.REACT_APP_API_URL || '').replace(/\/+$/, '');
   const usersUrl = apiBase ? `${apiBase}/api/users` : '/api/users';
@@ -70,6 +71,11 @@ export default function InternAccessControl() {
     } catch (_) {
       setInternPaths([]);
     }
+
+    // Load profile panel setting
+    try {
+      setProfilePanelForIntern(!!getInternProfilePanelInclude());
+    } catch (_) { setProfilePanelForIntern(false); }
   }, []);
 
   const BASELINE = useMemo(() => ['/my-timesheet','/ai-assistant','/user-profile'], []);
@@ -206,6 +212,13 @@ export default function InternAccessControl() {
     return opts.sort((a, b) => a.label.localeCompare(b.label));
   }, [filteredInternUsers]);
 
+  const handleToggleProfilePanel = () => {
+    const next = !profilePanelForIntern;
+    setProfilePanelForIntern(next);
+    setInternProfilePanelInclude(next);
+    try { MySwal.fire('Saved', next ? 'Interns will see User Profile in profile panel.' : 'Interns will not see User Profile in profile panel.', 'success'); } catch (_) {}
+  };
+
   return (
     <div className="container py-4">
       <div className="mb-4">
@@ -318,6 +331,12 @@ export default function InternAccessControl() {
               <div className="d-flex align-items-center justify-content-between mb-2">
                 <div className="fw-semibold">Global Intern Access</div>
                 <span className="badge bg-primary-subtle text-primary">{globalSelectedCount}/{INTERN_OPTIONS.length} selected</span>
+              </div>
+              <div className="form-check form-switch mb-3">
+                <input className="form-check-input" type="checkbox" id="toggle-profile-panel-intern" checked={profilePanelForIntern} onChange={handleToggleProfilePanel} />
+                <label className="form-check-label" htmlFor="toggle-profile-panel-intern">
+                  Show "User Profile" in profile panel for interns
+                </label>
               </div>
               <div className="text-muted small mb-3">
                 Baseline always included:

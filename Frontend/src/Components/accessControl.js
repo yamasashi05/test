@@ -68,6 +68,7 @@ const EMPLOYEE_RESTRICT = [
 // Intern: default same as member; admins/heads can customize via localStorage
 const INTERN_STORAGE_KEY = "intern_allowed_paths"; // stores JSON array of string patterns
 const INTERN_USER_STORAGE_KEY = "intern_allowed_paths_by_user"; // stores JSON map { username: string[] }
+const INTERN_PROFILEPANEL_KEY = "intern_profilepanel_include"; // boolean: show profile button for interns
 
 export const getInternAllowedPathsForUser = (username) => {
   try {
@@ -137,6 +138,25 @@ export const setInternAllowedPaths = (patterns) => {
   }
 };
 
+// Profile panel visibility setting for interns
+export const getInternProfilePanelInclude = () => {
+  try {
+    const raw = localStorage.getItem(INTERN_PROFILEPANEL_KEY);
+    if (raw == null) return false; // default disabled
+    return String(raw) === 'true';
+  } catch (_) {
+    return false;
+  }
+};
+
+export const setInternProfilePanelInclude = (val) => {
+  try {
+    localStorage.setItem(INTERN_PROFILEPANEL_KEY, String(!!val));
+  } catch (_) {
+    // no-op
+  }
+};
+
 // Main check: is a path allowed for a role?
 export const isPathAllowedForRole = (role, path) => {
   const safePath = path || "/";
@@ -168,4 +188,6 @@ export default {
   setInternAllowedPaths,
   getInternAllowedPathsForUser,
   setInternAllowedPathsForUser,
+  getInternProfilePanelInclude,
+  setInternProfilePanelInclude,
 };
