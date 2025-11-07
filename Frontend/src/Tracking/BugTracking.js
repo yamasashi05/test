@@ -22,7 +22,6 @@ import {
   LabelList,
   Cell,
   LineChart,
-  CartesianGrid,
   Legend,
   Line,
 } from "recharts";
@@ -52,7 +51,6 @@ export default function BugTracking() {
   const [language, setLanguage] = useState(
     () => localStorage.getItem("language") || "th"
   );
-  const [showMyTasks, setShowMyTasks] = useState(false);
 
   const token = localStorage.getItem("token");
   const decodeToken = (token) => {
@@ -226,51 +224,38 @@ export default function BugTracking() {
   );
 
   const fetchBugs = async (overrideParams = null) => {
-  setLoading(true);
-  try {
-    //  ถ้ามี overrideParams ให้ใช้เฉพาะนั้นเลย
-    const params = overrideParams
-      ? { limit: 50, ...overrideParams }
-      : {
-          limit: 50,
-          ...Object.fromEntries(
-            Object.entries(filters).filter(([_, v]) => v !== "" && v !== null)
-          ),
-        };
-
-    const res = await axios.get(
-      `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs`,
-      {
-        params,
-        headers: { Authorization: `Bearer ${token}` },
-      }
-    );
-
-    setBugs(res.data || []);
-  } catch (err) {
-    console.error("❌ Error loading bugs:", err);
-    Swal.fire({
-      icon: "error",
-      title: STR[language].errorTitle,
-      text: STR[language].errorLoadBugs,
-    });
-  } finally {
-    setLoading(false);
-  }
-};
-
-
-  const fetchBugReportDate = async () => {
+    setLoading(true);
     try {
+      //  ถ้ามี overrideParams ให้ใช้เฉพาะนั้นเลย
+      const params = overrideParams
+        ? { limit: 50, ...overrideParams }
+        : {
+            limit: 50,
+            ...Object.fromEntries(
+              Object.entries(filters).filter(([_, v]) => v !== "" && v !== null)
+            ),
+          };
+
       const res = await axios.get(
-        `${process.env.REACT_APP_API_URL}/api/bugtracking/bugreportdate`,
+        `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs`,
         {
+          params,
           headers: { Authorization: `Bearer ${token}` },
         }
       );
-      setBugReportData(res.data || []);
+
+      console.log(res);
+
+      setBugs(res.data || []);
     } catch (err) {
-      console.error("Error fetching bug report date:", err);
+      console.error("❌ Error loading bugs:", err);
+      Swal.fire({
+        icon: "error",
+        title: STR[language].errorTitle,
+        text: STR[language].errorLoadBugs,
+      });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -315,14 +300,12 @@ export default function BugTracking() {
 
   // ------------ socket + initial load ------------
   useEffect(() => {
-    fetchBugReportDate();
     fetchBugs();
   }, []);
 
   useEffect(() => {
-    const t = localStorage.getItem("token");
     const s = io(process.env.REACT_APP_API_URL, {
-      auth: { token: t },
+      auth: { token },
       transports: ["websocket"],
     });
     setSocket(s);
@@ -486,7 +469,7 @@ export default function BugTracking() {
       is_deleted: 1,
       updated_by: userId,
       updated_by_name: username,
-      closed_at: now, // ✅ ใส่เวลายกเลิกงาน
+      closed_at: now,
     };
 
     console.log("ส่งข้อมูลยกเลิก:", payload);
@@ -496,7 +479,7 @@ export default function BugTracking() {
         `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs/${bugId}`,
         {
           headers: { Authorization: `Bearer ${token}` },
-          data: payload, // ✅ ส่ง payload ผ่าน data
+          data: payload, 
         }
       );
 
@@ -515,6 +498,21 @@ export default function BugTracking() {
       Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถเปลี่ยนสถานะได้", "error");
     }
   };
+
+  const workloadData = useMemo(() => {
+    if (!bugs.length) return [];
+
+    const grouped = {};
+
+    bugs.forEach((b) => {
+      if (b.progress !== "in_progress") return;
+      const user = b.accept_name || "Unassigned";
+      if (!grouped[user]) grouped[user] = { user, in_progress: 0 };
+      grouped[user].in_progress++;
+    });
+
+    return Object.values(grouped);
+  }, [bugs]);
 
   // ------------ chart data & interaction ------------
   const chartData = useMemo(() => {
@@ -646,7 +644,6 @@ export default function BugTracking() {
               />
             </Form.Group>
           </Col>
-          
 
           <Col md={11}>
             <Form.Group>
@@ -720,39 +717,31 @@ export default function BugTracking() {
             </Card.Body>
           </Card>
         </Col>
-
         <Col md={6}>
-          <Card className="shadow-sm h-100">
+          <Card className="shadow-sm">
             <Card.Body>
-              <h5 className="text-center mb-3">{STR[language].trendChart}</h5>
-              <div style={{ width: "100%", height: 300 }}>
+              <h5 className="text-center mb-3">
+                👷 งานที่กำลังดำเนินการ (In Progress)
+              </h5>
+              <div style={{ width: "100%", height: 400 }}>
                 <ResponsiveContainer>
-                  <LineChart
-                    data={bugReportData}
-                    margin={{ top: 20, right: 30, left: 0, bottom: 0 }}
+                  <BarChart
+                    data={workloadData}
+                    margin={{ top: 20, right: 30, left: 20, bottom: 40 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="date" />
+                    <XAxis
+                      dataKey="user"
+                      angle={-20}
+                      textAnchor="end"
+                      interval={0}
+                      height={70}
+                    />
                     <YAxis allowDecimals={false} />
                     <Tooltip />
-                    <Legend />
-                    <Line
-                      type="monotone"
-                      dataKey="opened"
-                      stroke="#ff7300"
-                      name={STR[language].lineLabel.open}
-                      strokeWidth={2}
-                      dot
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="closed"
-                      stroke="#387908"
-                      name={STR[language].lineLabel.closed}
-                      strokeWidth={2}
-                      dot
-                    />
-                  </LineChart>
+                    <Bar dataKey="in_progress" fill="#faad14" name="กำลังทำ">
+                      <LabelList dataKey="in_progress" position="top" />
+                    </Bar>
+                  </BarChart>
                 </ResponsiveContainer>
               </div>
             </Card.Body>
@@ -770,7 +759,7 @@ export default function BugTracking() {
           <table className="table table-striped table-bordered table-hover mb-0">
             <thead className="sticky-header">
               <tr>
-                <th>ID</th>
+                <th>{STR[language].id}</th>
                 <th>{STR[language].description}</th>
                 <th>{STR[language].assignee}</th>
                 <th>{STR[language].progress}</th>
@@ -795,9 +784,29 @@ export default function BugTracking() {
                       {bug.description}
                     </td>
                     <td>{bug.accept_name}</td>
-                    <td>
-                      {STR[language].statusMap[bug.progress] || bug.progress}
-                    </td>
+                    <td
+  style={{
+    color:
+      bug.progress === "done"
+        ? "green"
+        : bug.progress === "cancel"
+        ? "red"
+        : bug.progress === "open"
+        ? "blue"
+        : bug.progress === "in_progress"
+        ? "orange"
+        : "inherit",
+    fontWeight:
+      bug.progress === "done" ||
+      bug.progress === "cancel" ||
+      bug.progress === "open" ||
+      bug.progress === "in_progress"
+        ? "bold"
+        : "normal",
+  }}
+>
+  {STR[language].statusMap[bug.progress] || bug.progress}
+</td>
                     <td>{bug.created_by_name || "-"}</td>
                     <td>
                       <Button
