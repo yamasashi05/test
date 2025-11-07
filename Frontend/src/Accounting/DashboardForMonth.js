@@ -35,7 +35,7 @@ export default function DashboardForMonth() {
             subtitle: 'แดชบอร์ดเช็กลิสต์และสถานะการวางบิล',
         },
         en: {
-            title: 'Tax Monthly',
+            title: 'Monthly Dashboard',
             subtitle: 'Checklist dashboard and billing status',
         }
     }), []);
