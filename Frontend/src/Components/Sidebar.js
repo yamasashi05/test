@@ -37,7 +37,7 @@ import {
 import "./Sidebar.css";
 import SettingsSideNav from "../Setting/SettingsSideNav";
 import api from "../api";
-import { isPathAllowedForRole, getInternProfilePanelInclude } from "./accessControl";
+import { isPathAllowedForRole } from "./accessControl";
 
 const MySwal = withReactContent(Swal);
 
@@ -832,7 +832,7 @@ export default function Sidebar() {
                     </div>
 
                     <div className="profile-panel__actions">
-                      {(role === "member" || (role === "intern" && getInternProfilePanelInclude())) && (
+                      {role === "member" && (
                         <button
                           type="button"
                           className="btn btn-sm profile-panel__action-btn"
