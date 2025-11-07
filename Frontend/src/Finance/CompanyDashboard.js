@@ -51,7 +51,7 @@ const translations = {
     companySelectPlaceholder: "กรุณาเลือกบริษัท",
     companySubtitle: "ภาพรวมการขายและเอกสารสำคัญของบริษัทในที่เดียว",
     tabQuotation: "ใบเสนอราคา",
-    tabDelivery: "ใบส่งของ/แจ้งหนี้",
+    tabInvoice: "แจ้งหนี้",
     tabReceipt: "ใบเสร็จรับเงิน",
     tabCreditNote: "ใบลดหนี้",
     tabCustomer: "ลูกค้า",
@@ -101,7 +101,7 @@ const translations = {
     companySelectPlaceholder: "Please select a company",
     companySubtitle: "Sales overview and key documents in one place",
     tabQuotation: "Quotation",
-    tabDelivery: "Delivery/Invoice",
+    tabInvoice: "Invoice",
     tabReceipt: "Receipt",
     tabCreditNote: "Credit note",
     tabCustomer: "Customers",
@@ -644,7 +644,7 @@ function CompanyDashboard() {
 
   const tabs = [
     { key: "quotation", label: `📄 ${t("tabQuotation")}` },
-    { key: "delivery", label: `📦 ${t("tabDelivery")}` },
+    { key: "Invoice", label: `📦 ${t("tabInvoice")}` },
     { key: "receipt", label: `🧾 ${t("tabReceipt")}` },
     { key: "creditnote", label: `🔁 ${t("tabCreditNote")}` },
     { key: "customer", label: `👥 ${t("tabCustomer")}` },
@@ -662,7 +662,7 @@ function CompanyDashboard() {
     switch (activeTab) {
       case "quotation":
         return <QuotationPage {...sharedProps} />;
-      case "delivery":
+      case "Invoice":
         return <InvoicePage {...sharedProps} />;
       case "receipt":
         return <ReceiptPage {...sharedProps} />;
