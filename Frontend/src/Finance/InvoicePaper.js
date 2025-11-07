@@ -34,8 +34,15 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
         return sum;
     }, 0);
 
+    const derivedVatableAmount = (Array.isArray(items) ? items : []).reduce((sum, item) => {
+        const vatPct = Number(item.item_vat_percent) || 0;
+        const base = calcBaseAmount(item);
+        return vatPct > 0 ? sum + base : sum;
+    }, 0);
+
     const vatExemptAmount = (Number(quotation.vat_exempt_amount) || Number(quotation.vat_exempt) || derivedVatExemptAmount || 0);
     const whtAmount = (Number(quotation.wht_amount) || Number(quotation.wht) || derivedWhtAmount || 0);
+    const vatableAmount = (Number(quotation.vatable_amount) || derivedVatableAmount || 0);
 
     // Split items into chunks of 8
     const chunkSize = 8;
@@ -217,8 +224,11 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                     </span>
                                 </div>
                                 <div className="idoc-summary-block idoc-summary-block-right">
-                                    <div className="idoc-summary-row"><span>มูลค่ายกเว้นภาษี</span><span>{fmt(vatExemptAmount)}</span></div>
+                                    
                                     <div className="idoc-summary-row"><span>รวมเป็นเงิน</span><span>{fmt(quotation.subtotal)}</span></div>
+                                    <div className="idoc-summary-row"><span>มูลค่ายกเว้นภาษี</span><span>{fmt(vatExemptAmount)}</span></div>
+                                    <div className="idoc-summary-row"><span>มูลค่าสินค้าที่ต้องเสียภาษี</span><span>{fmt(vatableAmount)}</span></div>
+                                    
                                     {(+quotation.discount || 0) > 0 && (
                                         <div className="idoc-summary-row"><span>ส่วนลด</span><span>{fmt(quotation.discount)}</span></div>
                                     )}
@@ -226,7 +236,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                         <div className="idoc-summary-row"><span>ภาษีมูลค่าเพิ่ม</span><span>{fmt(quotation.vat)}</span></div>
                                     )}
                                     <div className="idoc-summary-row"><span>หัก ณ ที่จ่าย</span><span>{fmt(whtAmount)}</span></div>
-                                    <div className="idoc-summary-row"><span>จำนวนเงินรวมทั้งสิ้น</span><span>{fmt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}</span></div>
+                                   {/* <div className="idoc-summary-row"><span>จำนวนเงินรวมทั้งสิ้น</span><span>{fmt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}</span></div> */}
                                     <div className="idoc-summary-row idoc-net"><span>ยอดชำระ</span><span>{fmt(quotation.total)} บาท</span></div>
                                 </div>
                             </div>
