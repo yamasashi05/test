@@ -17,6 +17,60 @@ import axios from 'axios';
 import Swal from 'sweetalert2';
 
 function LogViewer() {
+  const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
+  useEffect(() => {
+    const onLangEvt = (e) => setLanguage(e.detail || localStorage.getItem('language') || 'th');
+    const onStorage = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
+    window.addEventListener('language-changed', onLangEvt);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('language-changed', onLangEvt);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const STR = useMemo(() => ({
+    en: {
+      title: 'System Logs',
+      lastUpdated: 'Last updated',
+      loading: 'Loading...',
+      autoPause: '⏸️ Pause Auto-Refresh',
+      autoStart: '▶️ Auto Refresh',
+      refresh: '🔄 Refresh',
+      download: '⬇️ Download',
+      search: 'Search',
+      searchPlaceholder: 'Type to filter...',
+      clear: 'Clear',
+      all: 'All',
+      empty: 'No logs to display',
+      copy: 'Copy',
+      copyOkTitle: 'Copied',
+      copyFailTitle: 'Error',
+      copyFailText: 'Copy failed',
+      errorTitle: 'Error',
+      errorFetchLogs: 'Could not load logs',
+    },
+    th: {
+      title: 'Logs ระบบ',
+      lastUpdated: 'อัปเดตล่าสุด',
+      loading: 'กำลังโหลด...',
+      autoPause: '⏸️ หยุดอัปเดต',
+      autoStart: '▶️ อัปเดตอัตโนมัติ',
+      refresh: '🔄 โหลดใหม่',
+      download: '⬇️ ดาวน์โหลด',
+      search: 'ค้นหา',
+      searchPlaceholder: 'พิมพ์คำค้นหา...',
+      clear: 'ล้าง',
+      all: 'ทั้งหมด',
+      empty: 'ไม่มี log แสดง',
+      copy: 'คัดลอก',
+      copyOkTitle: 'คัดลอกแล้ว',
+      copyFailTitle: 'เกิดข้อผิดพลาด',
+      copyFailText: 'คัดลอกไม่สำเร็จ',
+      errorTitle: 'เกิดข้อผิดพลาด',
+      errorFetchLogs: 'ไม่สามารถโหลด log ได้',
+    },
+  }), []);
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -32,7 +86,7 @@ function LogViewer() {
       const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/logs`, { headers });
       setLogs(res.data);
     } catch (err) {
-      Swal.fire('เกิดข้อผิดพลาด', 'ไม่สามารถโหลด log ได้', 'error');
+      Swal.fire(STR[language].errorTitle, STR[language].errorFetchLogs, 'error');
     } finally {
       setLoading(false);
       setLastUpdated(new Date());
@@ -100,9 +154,9 @@ function LogViewer() {
   const handleCopy = async (text) => {
     try {
       await navigator.clipboard.writeText(text);
-      Swal.fire({ icon: 'success', title: 'คัดลอกแล้ว', timer: 1000, showConfirmButton: false });
+      Swal.fire({ icon: 'success', title: STR[language].copyOkTitle, timer: 1000, showConfirmButton: false });
     } catch (e) {
-      Swal.fire('เกิดข้อผิดพลาด', 'คัดลอกไม่สำเร็จ', 'error');
+      Swal.fire(STR[language].copyFailTitle, STR[language].copyFailText, 'error');
     }
   };
 
@@ -126,34 +180,34 @@ function LogViewer() {
           <Card.Header className="bg-white border-0 pb-0">
             <Row className="align-items-center g-2">
               <Col sm>
-                <h5 className="mb-1">📜 Logs ระบบ</h5>
+                <h5 className="mb-1">📜 {STR[language].title}</h5>
                 <div className="text-muted" style={{ fontSize: '0.85rem' }}>
-                  {lastUpdated ? `อัปเดตล่าสุด: ${lastUpdated.toLocaleString()}` : 'กำลังโหลด...' }
+                  {lastUpdated ? `${STR[language].lastUpdated}: ${lastUpdated.toLocaleString()}` : STR[language].loading }
                 </div>
               </Col>
               <Col sm="auto" className="d-flex gap-2">
                 <Button variant="outline-secondary" size="sm" onClick={() => setAutoRefresh((v) => !v)}>
-                  {autoRefresh ? '⏸️ หยุดอัปเดต' : '▶️ อัปเดตอัตโนมัติ'}
+                  {autoRefresh ? STR[language].autoPause : STR[language].autoStart}
                 </Button>
                 <Button variant="outline-primary" size="sm" onClick={fetchLogs}>
-                  🔄 โหลดใหม่
+                  {STR[language].refresh}
                 </Button>
                 <Button variant="outline-success" size="sm" onClick={handleExport}>
-                  ⬇️ ดาวน์โหลด
+                  {STR[language].download}
                 </Button>
               </Col>
             </Row>
             <Row className="mt-3 g-2">
               <Col md>
                 <InputGroup>
-                  <InputGroup.Text>ค้นหา</InputGroup.Text>
+                  <InputGroup.Text>{STR[language].search}</InputGroup.Text>
                   <Form.Control
-                    placeholder="พิมพ์คำค้นหา..."
+                    placeholder={STR[language].searchPlaceholder}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />
                   {search && (
-                    <Button variant="outline-secondary" onClick={() => setSearch('')}>ล้าง</Button>
+                    <Button variant="outline-secondary" onClick={() => setSearch('')}>{STR[language].clear}</Button>
                   )}
                 </InputGroup>
               </Col>
@@ -164,7 +218,7 @@ function LogViewer() {
                     variant={statusFilter === 'all' ? 'dark' : 'outline-dark'}
                     onClick={() => setStatusFilter('all')}
                   >
-                    ทั้งหมด
+                    {STR[language].all}
                   </Button>
                   {['2','3','4','5'].map((grp) => (
                     <Button
@@ -184,7 +238,7 @@ function LogViewer() {
             {loading ? (
               <div className="d-flex justify-content-center py-5"><Spinner animation="border" /></div>
             ) : logs.length === 0 ? (
-              <Alert variant="info" className="mb-0">ไม่มี log แสดง</Alert>
+              <Alert variant="info" className="mb-0">{STR[language].empty}</Alert>
             ) : (
               <div style={{ maxHeight: '70vh', overflowY: 'auto' }}>
                 <ListGroup variant="flush">
@@ -202,7 +256,7 @@ function LogViewer() {
                             </pre>
                           </div>
                           <div className="flex-shrink-0">
-                            <Button size="sm" variant="outline-secondary" onClick={() => handleCopy(log)}>คัดลอก</Button>
+                            <Button size="sm" variant="outline-secondary" onClick={() => handleCopy(log)}>{STR[language].copy}</Button>
                           </div>
                         </div>
                       </ListGroup.Item>
