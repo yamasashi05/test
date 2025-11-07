@@ -5,7 +5,7 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import 'animate.css';
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
-import useLanguage from '../hooks/useLanguage';
+import useLanguage from '../Components/useLanguage';
 
 const MySwal = withReactContent(Swal);
 const API_BASE = process.env.REACT_APP_API_URL;

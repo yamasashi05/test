@@ -36,6 +36,11 @@ function query(sql, params = []) {
 const _fetch = (...args) =>
   (global.fetch ? global.fetch(...args) : import('node-fetch').then(({ default: f }) => f(...args)));
 
+const LINE_MAX_RETRIES = 5;
+const LINE_DEFAULT_429_DELAY_MS = 1200;
+const LINE_DEFAULT_5XX_DELAY_MS = 400;
+const LINE_MAX_RETRY_DELAY_MS = 10000;
+
 /* ---------------- Utils ---------------- */
 function inferType(id = '') {
   const s = String(id || '');
@@ -128,6 +133,45 @@ async function saveDataUrl(dataUrl = '') {
   return saveBufferToUploads(buf, allow);
 }
 
+function sleep(ms = 0) {
+  return new Promise(resolve => setTimeout(resolve, Math.max(0, ms)));
+}
+
+function parseRetryAfter(headers) {
+  if (!headers) return null;
+  let raw;
+  try {
+    if (typeof headers.get === 'function') {
+      raw = headers.get('retry-after');
+    } else if (typeof headers === 'object') {
+      raw = headers['retry-after'] || headers['Retry-After'];
+    }
+  } catch {
+    raw = null;
+  }
+  if (!raw) return null;
+
+  const asNumber = Number(raw);
+  if (Number.isFinite(asNumber) && asNumber >= 0) {
+    return Math.min(asNumber * 1000, LINE_MAX_RETRY_DELAY_MS);
+  }
+
+  const asDate = Date.parse(raw);
+  if (!Number.isNaN(asDate)) {
+    const delay = asDate - Date.now();
+    if (delay > 0) return Math.min(delay, LINE_MAX_RETRY_DELAY_MS);
+  }
+  return null;
+}
+
+function computeRetryDelay({ status, attempt, headers }) {
+  const headerDelay = parseRetryAfter(headers);
+  if (headerDelay != null) return headerDelay;
+  const base = status === 429 ? LINE_DEFAULT_429_DELAY_MS : LINE_DEFAULT_5XX_DELAY_MS;
+  const backoff = base * Math.pow(2, Math.max(0, attempt - 1));
+  return Math.min(backoff, LINE_MAX_RETRY_DELAY_MS);
+}
+
 /* ---------------- LINE API with light retry ---------------- */
 async function lineAPI(endpoint, init = {}, attempt = 1) {
   const url = `https://api.line.me${endpoint}`;
@@ -144,8 +188,9 @@ async function lineAPI(endpoint, init = {}, attempt = 1) {
   let body = text;
   try { body = JSON.parse(text); } catch { /* keep as text */ }
 
-  if ((r.status === 429 || r.status >= 500) && attempt < 3) {
-    await new Promise(res => setTimeout(res, 300 * attempt));
+  if ((r.status === 429 || r.status >= 500) && attempt < LINE_MAX_RETRIES) {
+    const delay = computeRetryDelay({ status: r.status, attempt, headers: r.headers });
+    if (Number.isFinite(delay) && delay > 0) await sleep(delay);
     return lineAPI(endpoint, init, attempt + 1);
   }
   return { ok: r.ok, status: r.status, body, headers: r.headers, raw: buf };

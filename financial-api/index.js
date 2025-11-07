@@ -264,6 +264,7 @@ const automationRoutes = require('./routes/serviceContractAutomation');
 // NEW: LINE Group Sender router (prefix /api/linegroup)
 const linegroupRoutes = require('./routes/linegroup');
 const assistantRoutes = require('./routes/assistant');
+const internAccessRoutes = require('./routes/internAccess');
 
 // -------------------------------
 // Public routes (ไม่ตรวจ role)
@@ -287,7 +288,7 @@ app.use('/api/linegroup', require('./routes/linereminder'));
 // -------------------------------
 app.use((req, res, next) => {
   // ให้ตรงกับฝั่ง FE: มี manager/employee ด้วย
-  const allowedRoles = ['admin', 'manager', 'head', 'member', 'employee', 'system'];
+  const allowedRoles = ['admin', 'manager', 'head', 'member', 'employee', 'intern', 'system'];
 
   // อนุญาต path ที่เป็น public
   const p = req.path || '';
@@ -360,6 +361,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/me', meRoute);
 app.use('/api/logs', logsRoute);
 app.use('/api/assistant', assistantRoutes);
+app.use('/api/intern-access', internAccessRoutes);
 
 // Company & Tasks
 app.use('/api/company-tasks', companyTasks);

@@ -1,6 +1,6 @@
 // middleware/allowServiceOrJWT.js
 module.exports = (authenticateToken) => {
-    const allowed = new Set(['admin', 'manager', 'head', 'member', 'employee', 'service']);
+    const allowed = new Set(['admin', 'manager', 'head', 'member', 'employee', 'intern', 'service']);
     const CRON_BEARER = (process.env.CRON_BEARER || '').trim();
 
     return (req, res, next) => {

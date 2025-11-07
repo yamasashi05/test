@@ -9,9 +9,12 @@ const authenticateToken = require('../middleware/authenticateToken');
 /* ────────────────────────────────────────────────────────────
  * Helpers & Guards
  * ──────────────────────────────────────────────────────────── */
-function requireManager(req, res, next) {
+function isPrivileged(req) {
   const role = (req.user?.role || '').toLowerCase();
-  if (role === 'admin' || role === 'manager') return next();
+  return role === 'admin' || role === 'manager';
+}
+function requireManager(req, res, next) {
+  if (isPrivileged(req)) return next();
   return res.status(403).json({ error: 'Forbidden' });
 }
 const pickDate = (s) => String(s || '').slice(0, 10);
@@ -598,19 +601,32 @@ router.get('/assignments', async (req, res) => {
 });
 
 // POST /api/assign/assignments
-router.post('/assignments', requireManager, async (req, res) => {
-  const {
+router.post('/assignments', async (req, res) => {
+  const privileged = isPrivileged(req);
+  let {
     company_id, title, description = null, category_id = null,
     priority = 'normal', status = 'open',
     assignee_username = null, reviewer_username = null, due_date = null
   } = req.body || {};
+
   if (!company_id || !title)
     return res.status(400).json({ error: 'company_id and title are required' });
 
-  try {
-    const created_by = req.user.username;
+  // Allow everyone to self-assign; managers/admins can assign anyone
+  const me = req.user?.username;
+  if (!privileged) {
+    if (!assignee_username) assignee_username = me;
+    if (assignee_username !== me) {
+      return res.status(403).json({ error: 'Only manager/admin or self-assign allowed' });
+    }
+    // If reviewer not provided, default to self for self-assign flow
+    if (!reviewer_username) reviewer_username = me;
+  }
 
-    // กำหนดค่าเวลาตั้งต้นสำหรับกรณีสร้างแล้วสถานะไม่ใช่ open
+  try {
+    const created_by = me;
+
+    // Initial timestamps when creating with non-open status
     const setReady =
       String(status) === 'ready_for_review'
         ? ', submitted_for_review_at=NOW(), ready_for_review_at=NOW()'
@@ -661,12 +677,18 @@ const ALLOWED = {
 };
 
 // PATCH /api/assign/assignments/:id
-router.patch('/assignments/:id', requireManager, async (req, res) => {
+router.patch('/assignments/:id', async (req, res) => {
   const id = Number(req.params.id);
-  const allowed = [
-    'title', 'description', 'category_id', 'priority', 'status',
-    'assignee_username', 'reviewer_username', 'due_date', 'company_id'
-  ];
+  const privileged = isPrivileged(req);
+  const allowed = privileged
+    ? [
+        'title', 'description', 'category_id', 'priority', 'status',
+        'assignee_username', 'reviewer_username', 'due_date', 'company_id'
+      ]
+    : [
+        // Restrict regular users to status/description only
+        'status', 'description'
+      ];
 
   const ifMatch = req.body.updated_at || req.body.if_match_updated_at || null;
 
@@ -681,6 +703,15 @@ router.patch('/assignments/:id', requireManager, async (req, res) => {
     }
     const cur = curRows[0];
     const oldStatus = cur.status;
+
+    // If not privileged, only the assignee can update their own assignment
+    if (!privileged) {
+      const me = req.user?.username;
+      if (!me || cur.assignee_username !== me) {
+        await conn.rollback();
+        return res.status(403).json({ error: 'Forbidden' });
+      }
+    }
 
     const set = [];
     const params = [];

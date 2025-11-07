@@ -227,13 +227,7 @@
   border-top: 1px solid var(--bs-border-color-translucent);
 }
 
-/* When the settings side nav is open, push page content to the right */
-body.sidebar-expanded.settings-nav-open {
-  padding-left: 520px; /* 260 (main) + 260 (settings) */
-}
-body.sidebar-collapsed.settings-nav-open {
-  padding-left: 340px; /* 80 (main) + 260 (settings) */
-}
+/* Content offset handled in App.css via sibling selectors */
 
 /* Responsive: On smaller screens, the sidebar is hidden off-canvas */
 @media (max-width: 768px) {
