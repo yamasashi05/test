@@ -61,7 +61,7 @@ export default function InternAccessControl() {
       .finally(() => setLoadingUsers(false));
   };
 
-  const BASELINE = useMemo(() => ['/my-timesheet','/ai-assistant','/user-profile','/settings'], []);
+  const BASELINE = useMemo(() => ['/my-timesheet','/ai-assistant','/user-profile','/ocr','/settings'], []);
   const INTERN_OPTIONS = useMemo(() => ([
     { label: 'Timesheet Admin', value: '/timesheet-dashboard' },
     { label: 'OCR', value: '/ocr' },

@@ -149,9 +149,7 @@ export default function Sidebar() {
     JSON.parse(localStorage.getItem("sidebarCollapsed") || "false")
   );
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [settingsNavOpen, setSettingsNavOpen] = useState(() =>
-    JSON.parse(localStorage.getItem("settingsNavOpen") || "false")
-  );
+  const [settingsNavOpen, setSettingsNavOpen] = useState(false);
   const [language, setLanguage] = useState(() => localStorage.getItem("language") || "th");
   const [darkMode, setDarkMode] = useState(() =>
     JSON.parse(localStorage.getItem("darkMode") || "false")
@@ -302,9 +300,7 @@ export default function Sidebar() {
     return () => window.removeEventListener('settings-nav-close', closeHandler);
   }, []);
 
-  useEffect(() => {
-    localStorage.setItem("settingsNavOpen", JSON.stringify(settingsNavOpen));
-  }, [settingsNavOpen]);
+  
 
   useLayoutEffect(() => {
     if (isCollapsed) {
