@@ -32,6 +32,7 @@ import {
   FaRegEdit,
   FaRobot,
   FaUserEdit,
+  FaUserShield,
 } from "react-icons/fa";
 
 import "./Sidebar.css";
@@ -77,6 +78,7 @@ const lang = {
         label: "การตั้งค่า",
         isDropdown: true,
         subItems: [
+          { icon: <FaUserEdit />, label: "โปรไฟล์ผู้ใช้", path: "/user-profile" },
           { icon: <TbContract />, label: "สัญญาการบริการ", path: "/service-contract" },
           { icon: <AiOutlineTeam />, label: "การจัดการทีม", path: "/team-management" },
           { icon: <FaRegBuilding />, label: "การจัดการบริษัท", path: "/CRUDSMECompany" },
@@ -84,6 +86,7 @@ const lang = {
           { icon: <FaChartBar />, label: "ผังบัญชีย่อย", path: "/ChartOfAccountSub" },
           { icon: <FaUserFriends />, label: "ลูกค้า", path: "/CustomerCRUD" },
           { icon: <FaClipboardList />, label: "Logs", path: "/logsviewer" },
+          { icon: <FaUserShield />, label: "Intern Access", path: "/intern-access" },
           { icon: <FaUsersCog />, label: "สิทธิ์ผู้ใช้", path: "/manage-users" },
         ],
       },
@@ -124,6 +127,7 @@ const lang = {
         label: "Setting",
         isDropdown: true,
         subItems: [
+          { icon: <FaUserEdit />, label: "User Profile", path: "/user-profile" },
           { icon: <TbContract />, label: "Service Contract", path: "/service-contract" },
           { icon: <AiOutlineTeam />, label: "Team Management", path: "/team-management" },
           { icon: <FaRegBuilding />, label: "Company Management", path: "/CRUDSMECompany" },
@@ -131,6 +135,7 @@ const lang = {
           { icon: <FaChartBar />, label: "Chart of Account Sub", path: "/ChartOfAccountSub" },
           { icon: <FaUserFriends />, label: "Customer", path: "/CustomerCRUD" },
           { icon: <FaClipboardList />, label: "Logs", path: "/logsviewer" },
+          { icon: <FaUserShield />, label: "Intern Access", path: "/intern-access" },
           { icon: <FaUsersCog />, label: "Role Permission", path: "/manage-users" },
         ],
       },
@@ -316,14 +321,13 @@ export default function Sidebar() {
 
   // Add/remove a body class while settings side nav is visible so we can push content right
   useLayoutEffect(() => {
-    const isVisible = settingsNavOpen || location.pathname === "/settings";
-    if (isVisible) {
+    if (settingsNavOpen) {
       document.body.classList.add("settings-nav-open");
     } else {
       document.body.classList.remove("settings-nav-open");
     }
     return () => document.body.classList.remove("settings-nav-open");
-  }, [settingsNavOpen, location.pathname]);
+  }, [settingsNavOpen]);
 
   useLayoutEffect(() => {
     if (isMobileOpen) {
@@ -482,6 +486,7 @@ export default function Sidebar() {
     const checkAllowed = (item) => {
       if (!item) return false;
       if (item.action === "open-ai") return isPathAllowedForRole(role, "/ai-assistant");
+      if (item.path === "/user-profile" && role === 'member') return false;
       if (item.path === "/manage-users" && role !== 'admin') return false;
       if (item.path) return isPathAllowedForRole(role, item.path);
       return true; // non-route items (e.g., logout handled elsewhere)
@@ -581,8 +586,8 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Render settings secondary sidebar when toggled or on /settings */}
-      {(settingsNavOpen || location.pathname === "/settings") && (
+      {/* Render settings secondary sidebar only when explicitly toggled */}
+      {settingsNavOpen && (
         <SettingsSideNav />
       )}
 

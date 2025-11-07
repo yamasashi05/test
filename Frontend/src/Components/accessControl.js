@@ -53,6 +53,7 @@ const MEMBER_ALLOWED = [
   ...PATHS.MY_TIMESHEET,
   ...PATHS.AI_ASSISTANT,
   ...PATHS.USER_PROFILE,
+  "/settings",
 ];
 
 // Employee: restricted from these (other pages allowed)

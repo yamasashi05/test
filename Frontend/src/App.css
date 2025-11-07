@@ -160,31 +160,31 @@ body {
   }
 }
 
-/* When sidebar is expanded, push content to the right */
-body.sidebar-expanded {
-  padding-left: 260px; /* Must match sidebar width */
+/* Offset page content next to the fixed sidebar using sibling selectors */
+.sidebar-layout .gemini-sidebar + .sidebar-layout__content {
+  margin-left: 260px; /* default expanded sidebar width */
+  transition: margin-left 0.3s ease-in-out;
 }
 
-/* When sidebar is collapsed, push content by a smaller amount */
-body.sidebar-collapsed {
-  padding-left: 80px; /* Must match collapsed sidebar width */
+.sidebar-layout .gemini-sidebar.collapsed + .sidebar-layout__content {
+  margin-left: 80px; /* collapsed sidebar width */
 }
 
-body.sidebar-expanded.settings-nav-open {
-  padding-left: 520px; /* 260 (main) + 260 (settings) */
+/* When settings side nav is open, push content further right */
+body.settings-nav-open .sidebar-layout .gemini-sidebar + .sidebar-layout__content {
+  margin-left: 520px; /* 260 (main) + 260 (settings) */
 }
 
-body.sidebar-collapsed.settings-nav-open {
-  padding-left: 340px; /* 80 (main) + 260 (settings) */
+body.settings-nav-open .sidebar-layout .gemini-sidebar.collapsed + .sidebar-layout__content {
+  margin-left: 340px; /* 80 (main) + 260 (settings) */
 }
 
 /* On mobile and tablet, remove the padding as the sidebar will be hidden */
 @media (max-width: 991.98px) {
-  body.sidebar-expanded,
-  body.sidebar-collapsed,
-  body.sidebar-expanded.settings-nav-open,
-  body.sidebar-collapsed.settings-nav-open {
-    padding-left: 0;
+  .sidebar-layout .gemini-sidebar + .sidebar-layout__content,
+  body.settings-nav-open .sidebar-layout .gemini-sidebar + .sidebar-layout__content,
+  body.settings-nav-open .sidebar-layout .gemini-sidebar.collapsed + .sidebar-layout__content {
+    margin-left: 0; /* Sidebar overlays on small screens */
   }
 
   body.settings-nav-open {
