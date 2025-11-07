@@ -153,7 +153,6 @@ export default function InternAccessControl() {
   }, []);
   const INTERN_OPTIONS = useMemo(() => ([
     { label: 'Timesheet Admin', value: '/timesheet-dashboard' },
-    { label: 'OCR', value: '/ocr' },
     { label: 'OCR Tax', value: '/ocr-results' },
     { label: 'OCR Document', value: '/ocr-results-doc' },
     { label: 'OCR Tax Certificates', value: '/ocr-results-taxcert' },

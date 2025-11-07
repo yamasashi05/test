@@ -189,23 +189,55 @@ const onUploadAvatar = async () => {
                 <h2 className="fw-bold mb-2 fs-4">{L.title}</h2>
                 <p className="mb-0" style={{ maxWidth: 420 }}>{L.subtitle}</p>
               </div>
-              <div className="d-flex align-items-center gap-2 bg-white text-dark rounded-pill px-3 py-1 shadow-sm">
-                <div
-                  className="rounded-circle d-flex align-items-center justify-content-center"
-                  style={{
-                    width: 40,
-                    height: 40,
-                    background: '#e0e7ff',
-                    color: '#4338ca',
-                    fontWeight: 700,
-                    fontSize: 16,
-                  }}
-                >
-                  {(form.name || form.username || 'U').charAt(0).toUpperCase()}
-                </div>
-                <div>
-                  <div className="fw-semibold small">{form.name || form.username || 'User'}</div>
-                  <div className="small text-secondary small">{user.email || '—'}</div>
+              <div
+                className="d-flex align-items-center rounded-pill"
+                style={{
+                  background: '#ffffff',
+                  color: '#0f172a',
+                  padding: '6px 12px',
+                  gap: 10,
+                  border: '1px solid rgba(2,6,23,0.06)',
+                  boxShadow: '0 6px 18px rgba(2,6,23,0.08)'
+                }}
+              >
+                { (avatarPreview || user.avatar_url) ? (
+                  <img
+                    src={avatarPreview || user.avatar_url}
+                    alt="avatar"
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: '50%',
+                      objectFit: 'cover',
+                      border: '2px solid #fff',
+                      boxShadow: '0 4px 10px rgba(2,6,23,0.10)'
+                    }}
+                  />
+                ) : (
+                  <div
+                    className="rounded-circle d-flex align-items-center justify-content-center"
+                    style={{
+                      width: 42,
+                      height: 42,
+                      background: 'linear-gradient(135deg,#eef2ff,#e0e7ff)',
+                      color: '#4338ca',
+                      fontWeight: 700,
+                      fontSize: 16,
+                      border: '1px solid #c7d2fe'
+                    }}
+                  >
+                    {(form.name || form.username || 'U').charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <div style={{ lineHeight: 1.1 }}>
+                  <div style={{ fontWeight: 600 }}>{form.name || form.username || 'User'}</div>
+                  <div
+                    className="text-secondary"
+                    style={{ fontSize: 12, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                    title={user.email || ''}
+                  >
+                    {user.email || '—'}
+                  </div>
                 </div>
               </div>
             </div>
