@@ -72,7 +72,7 @@ export default function InternAccessControl() {
     }
   }, []);
 
-  const BASELINE = useMemo(() => ['/my-timesheet','/ai-assistant','/user-profile'], []);
+  const BASELINE = useMemo(() => ['/my-timesheet','/ai-assistant','/user-profile','/settings'], []);
   const INTERN_OPTIONS = useMemo(() => ([
     { label: 'Timesheet Admin', value: '/timesheet-dashboard' },
     { label: 'OCR', value: '/ocr' },
@@ -319,12 +319,7 @@ export default function InternAccessControl() {
                 <div className="fw-semibold">Global Intern Access</div>
                 <span className="badge bg-primary-subtle text-primary">{globalSelectedCount}/{INTERN_OPTIONS.length} selected</span>
               </div>
-              <div className="text-muted small mb-3">
-                Baseline always included:
-                {BASELINE.map((b) => (
-                  <span key={b} className="badge rounded-pill bg-light text-dark ms-2">{b}</span>
-                ))}
-              </div>
+              
               <div className="d-flex gap-2 mb-3">
                 <button className="btn btn-light btn-sm" onClick={selectAllGlobal}>Select all</button>
                 <button className="btn btn-light btn-sm" onClick={clearAllGlobal}>Clear all</button>
