@@ -5,6 +5,7 @@ import Swal from 'sweetalert2';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BsGlobe } from 'react-icons/bs';
 import { Button } from 'react-bootstrap';
+import { syncInternAccessCache } from './internAccessClient';
 
 export default function AuthForm({ onAuthSuccess }) {
   const [form, setForm] = useState({
@@ -261,6 +262,11 @@ export default function AuthForm({ onAuthSuccess }) {
         localStorage.setItem('username', res.data.user.username || '');
         if (res?.data?.user?.name) localStorage.setItem('name', res.data.user.name);
         if (res?.data?.user?.email) localStorage.setItem('email', res.data.user.email);
+        try {
+          await syncInternAccessCache({ token: res.data.token, username: res.data.user.username });
+        } catch (syncErr) {
+          console.warn('Failed to sync intern access cache', syncErr);
+        }
         try {
           await axios.post(`${base}/api/auth/log`, {
             username: res.data.user.username,

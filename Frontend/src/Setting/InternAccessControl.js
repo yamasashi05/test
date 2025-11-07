@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Select from 'react-select';
 import axios from 'axios';
 import Swal from 'sweetalert2';
@@ -14,13 +14,16 @@ export default function InternAccessControl() {
   const [internPaths, setInternPaths] = useState([]);
   const [selectedInternUser, setSelectedInternUser] = useState('');
   const [selectedInternPaths, setSelectedInternPaths] = useState([]);
+  const [perUserOverrides, setPerUserOverrides] = useState({});
+  const [loadingAccess, setLoadingAccess] = useState(false);
 
   const apiBase = (process.env.REACT_APP_API_URL || '').replace(/\/+$/, '');
   const usersUrl = apiBase ? `${apiBase}/api/users` : '/api/users';
   const usersDashboardUrl = apiBase ? `${apiBase}/api/usersdashboard` : '/api/usersdashboard';
-  const getAuthHeaders = () => ({
+  const internAccessUrl = apiBase ? `${apiBase}/api/intern-access` : '/api/intern-access';
+  const getAuthHeaders = useCallback(() => ({
     headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-  });
+  }), []);
 
   const fetchUsers = () => {
     setLoadingUsers(true);
@@ -58,20 +61,6 @@ export default function InternAccessControl() {
       .finally(() => setLoadingUsers(false));
   };
 
-  useEffect(() => {
-    // Load users for per-user overrides
-    fetchUsers();
-
-    // Load global intern paths
-    try {
-      const raw = localStorage.getItem('intern_allowed_paths');
-      const arr = raw ? JSON.parse(raw) : [];
-      setInternPaths(Array.isArray(arr) ? arr.filter((v) => typeof v === 'string') : []);
-    } catch (_) {
-      setInternPaths([]);
-    }
-  }, []);
-
   const BASELINE = useMemo(() => ['/my-timesheet','/ai-assistant','/user-profile','/settings'], []);
   const INTERN_OPTIONS = useMemo(() => ([
     { label: 'Timesheet Admin', value: '/timesheet-dashboard' },
@@ -85,7 +74,6 @@ export default function InternAccessControl() {
     { label: 'Line Group', value: '/linegroup' },
     { label: 'Registration', value: '/registration' },
     { label: 'Monthly Dashboard', value: '/dashboardformonth' },
-    { label: 'Finance Year', value: '/dashboard/:year' },
     { label: 'Finance', value: '/:companyId/sme-dashboard' },
     { label: 'Service Contract', value: '/service-contract' },
     { label: 'Team Management', value: '/team-management' },
@@ -103,6 +91,65 @@ export default function InternAccessControl() {
     menu: (base) => ({ ...base, zIndex: 9999 }),
     menuPortal: (base) => ({ ...base, zIndex: 9999 }),
   };
+  const toPathArray = useCallback((value) => {
+    if (!Array.isArray(value)) return [];
+    return value.filter((v) => typeof v === 'string');
+  }, []);
+  const fetchInternAccessState = useCallback(() => {
+    setLoadingAccess(true);
+    axios.get(`${internAccessUrl}/state`, getAuthHeaders())
+      .then((res) => {
+        const safeGlobal = toPathArray(res?.data?.global);
+        const serverMap = res?.data?.perUser;
+        const cleanedMap = {};
+        if (serverMap && typeof serverMap === 'object') {
+          Object.entries(serverMap).forEach(([key, value]) => {
+            cleanedMap[key] = toPathArray(value);
+          });
+        }
+        setInternPaths(safeGlobal);
+        setPerUserOverrides(cleanedMap);
+        setInternAllowedPaths(safeGlobal);
+        try {
+          localStorage.setItem('intern_allowed_paths_by_user', JSON.stringify(cleanedMap));
+        } catch (_) {}
+        if (selectedInternUser) {
+          setSelectedInternPaths(cleanedMap[selectedInternUser] || []);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load intern access state', err);
+        MySwal.fire('Error', err?.response?.data?.error || 'Could not fetch intern access configuration.', 'error');
+      })
+      .finally(() => setLoadingAccess(false));
+  }, [getAuthHeaders, internAccessUrl, selectedInternUser, toPathArray]);
+  const loadUserPaths = useCallback((username) => {
+    if (!username) return [];
+    if (perUserOverrides[username]) {
+      return perUserOverrides[username];
+    }
+    try {
+      return getInternAllowedPathsForUser(username) || [];
+    } catch (_) {
+      return [];
+    }
+  }, [perUserOverrides]);
+
+  useEffect(() => {
+    // Load users for per-user overrides
+    fetchUsers();
+
+    // Optimistically load cached global intern paths
+    try {
+      const raw = localStorage.getItem('intern_allowed_paths');
+      const arr = raw ? JSON.parse(raw) : [];
+      setInternPaths(Array.isArray(arr) ? arr.filter((v) => typeof v === 'string') : []);
+    } catch (_) {
+      setInternPaths([]);
+    }
+    // Then fetch the authoritative state from the API
+    fetchInternAccessState();
+  }, [fetchInternAccessState]);
 
   const internUsers = useMemo(() => {
     const list = Array.isArray(users) ? users : [];
@@ -129,41 +176,43 @@ export default function InternAccessControl() {
     setInternPaths((prev) => (prev.includes(val) ? prev.filter((v) => v !== val) : [...prev, val]));
   };
   const handleSaveIntern = () => {
-    try {
-      setInternAllowedPaths(internPaths);
-      MySwal.fire('Saved', 'Global Intern access updated.', 'success');
-    } catch (e) {
-      MySwal.fire('Error', 'Could not save global configuration.', 'error');
-    }
+    axios.put(`${internAccessUrl}/global`, { paths: internPaths }, getAuthHeaders())
+      .then(() => {
+        setInternAllowedPaths(internPaths);
+        MySwal.fire('Saved', 'Global Intern access updated.', 'success');
+        fetchInternAccessState();
+      })
+      .catch((err) => {
+        console.error('Failed to save global intern access', err);
+        MySwal.fire('Error', err?.response?.data?.error || 'Could not save global configuration.', 'error');
+      });
   };
   const handleResetIntern = () => {
-    try {
-      localStorage.removeItem('intern_allowed_paths');
-      setInternPaths([]);
-      MySwal.fire('Reset', 'Global Intern access reset to member defaults.', 'success');
-    } catch (_) {}
+    axios.put(`${internAccessUrl}/global`, { paths: [] }, getAuthHeaders())
+      .then(() => {
+        setInternPaths([]);
+        setInternAllowedPaths([]);
+        MySwal.fire('Reset', 'Global Intern access reset to member defaults.', 'success');
+        fetchInternAccessState();
+      })
+      .catch((err) => {
+        console.error('Failed to reset global intern access', err);
+        MySwal.fire('Error', err?.response?.data?.error || 'Could not reset global configuration.', 'error');
+      });
   };
 
   // Per-user handlers
   const handleSelectInternUser = (e) => {
     const username = e.target.value;
     setSelectedInternUser(username);
-    try {
-      const arr = getInternAllowedPathsForUser(username) || [];
-      setSelectedInternPaths(Array.isArray(arr) ? arr : []);
-    } catch (_) {
-      setSelectedInternPaths([]);
-    }
+    const arr = loadUserPaths(username);
+    setSelectedInternPaths(Array.isArray(arr) ? arr : []);
   };
   const handlePickInternUser = (opt) => {
     const username = opt?.value || '';
     setSelectedInternUser(username);
-    try {
-      const arr = getInternAllowedPathsForUser(username) || [];
-      setSelectedInternPaths(Array.isArray(arr) ? arr : []);
-    } catch (_) {
-      setSelectedInternPaths([]);
-    }
+    const arr = loadUserPaths(username);
+    setSelectedInternPaths(Array.isArray(arr) ? arr : []);
   };
   const isUserChecked = (val) => (val ? selectedInternPaths.includes(val) : false);
   const toggleUserPath = (val) => {
@@ -172,26 +221,38 @@ export default function InternAccessControl() {
   };
   const handleSaveInternUser = () => {
     if (!selectedInternUser) return;
-    try {
-      setInternAllowedPathsForUser(selectedInternUser, selectedInternPaths);
-      MySwal.fire('Saved', `Access updated for ${selectedInternUser}.`, 'success');
-    } catch (_) {
-      MySwal.fire('Error', 'Could not save user configuration.', 'error');
-    }
+    axios.put(`${internAccessUrl}/users/${encodeURIComponent(selectedInternUser)}`, { paths: selectedInternPaths }, getAuthHeaders())
+      .then(() => {
+        setInternAllowedPathsForUser(selectedInternUser, selectedInternPaths);
+        MySwal.fire('Saved', `Access updated for ${selectedInternUser}.`, 'success');
+        fetchInternAccessState();
+      })
+      .catch((err) => {
+        console.error('Failed to save intern access for user', err);
+        MySwal.fire('Error', err?.response?.data?.error || 'Could not save user configuration.', 'error');
+      });
   };
   const handleResetInternUser = () => {
     if (!selectedInternUser) return;
-    try {
-      const key = 'intern_allowed_paths_by_user';
-      const raw = localStorage.getItem(key);
-      const map = raw ? JSON.parse(raw) : {};
-      if (map && typeof map === 'object') {
-        delete map[selectedInternUser];
-        localStorage.setItem(key, JSON.stringify(map));
-      }
-      setSelectedInternPaths([]);
-      MySwal.fire('Reset', `Access reset for ${selectedInternUser}.`, 'success');
-    } catch (_) {}
+    axios.delete(`${internAccessUrl}/users/${encodeURIComponent(selectedInternUser)}`, getAuthHeaders())
+      .then(() => {
+        const key = 'intern_allowed_paths_by_user';
+        try {
+          const raw = localStorage.getItem(key);
+          const map = raw ? JSON.parse(raw) : {};
+          if (map && typeof map === 'object') {
+            delete map[selectedInternUser];
+            localStorage.setItem(key, JSON.stringify(map));
+          }
+        } catch (_) {}
+        setSelectedInternPaths([]);
+        MySwal.fire('Reset', `Access reset for ${selectedInternUser}.`, 'success');
+        fetchInternAccessState();
+      })
+      .catch((err) => {
+        console.error('Failed to reset intern access for user', err);
+        MySwal.fire('Error', err?.response?.data?.error || 'Could not reset user configuration.', 'error');
+      });
   };
   // Bulk actions
   const selectAllGlobal = () => setInternPaths(allOptionValues);
@@ -211,6 +272,9 @@ export default function InternAccessControl() {
       <div className="mb-4">
         <h2 className="fw-semibold mb-1">Intern Access Control</h2>
         <div className="text-muted">Configure minimal access rules for interns.</div>
+        {loadingAccess && (
+          <div className="text-primary small">Syncing latest assignments…</div>
+        )}
       </div>
 
       <div className="row g-4">
@@ -235,7 +299,12 @@ export default function InternAccessControl() {
                     menuPortalTarget={document.body}
                   />
                 </div>
-                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={fetchUsers} disabled={loadingUsers}>
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm"
+                  onClick={() => { fetchUsers(); fetchInternAccessState(); }}
+                  disabled={loadingUsers}
+                >
                   {loadingUsers ? 'Loading…' : 'Reload'}
                 </button>
               </div>

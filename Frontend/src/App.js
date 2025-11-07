@@ -32,6 +32,7 @@ import SettingsPage from './Setting/SettingsPage';
 import UserProfilePage from './Setting/UserProfilePage';
 import SidebarLayout from './Components/SidebarLayout';
 import { isPathAllowedForRole } from './Components/accessControl';
+import { syncInternAccessCache } from './Components/internAccessClient';
 
 // Sme Components
 import Dashboardsme from './Setting/Dashboardsme';
@@ -107,6 +108,14 @@ function App() {
     );
   }, [location.pathname]);
 
+  React.useEffect(() => {
+    if (!token) return;
+    if (role !== 'intern') return;
+    const username = localStorage.getItem('username') || '';
+    syncInternAccessCache({ token, username }).catch((err) => {
+      console.warn('Failed to refresh intern access cache', err);
+    });
+  }, [token, role]);
 
 
   const renderProtected = (element, options = {}) => {
