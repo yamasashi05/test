@@ -9,6 +9,79 @@ const MySwal = withReactContent(Swal);
 export default function AdminUserPage() {
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState('');
+  const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
+
+  useEffect(() => {
+    const onLangEvt = (e) => setLanguage(e.detail || localStorage.getItem('language') || 'th');
+    const onStorage = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
+    window.addEventListener('language-changed', onLangEvt);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('language-changed', onLangEvt);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const STR = useMemo(() => ({
+    en: {
+      title: '🛠️ Manage Users',
+      searchPlaceholder: '🔍 Search Username, Email, or Role',
+      thUsername: '👤 Username',
+      thEmail: '📧 Email',
+      thRole: '🎖 Role',
+      thActions: '🛠 Actions',
+      edit: '✏ Edit',
+      delete: '🗑 Delete',
+      noUsers: 'No users found.',
+      cardUsername: 'Username:',
+      cardEmail: 'Email:',
+      cardRole: 'Role:',
+      swalError: 'Error',
+      swalFetchFail: 'Could not fetch user data.',
+      swalEditTitle: 'Edit Username',
+      swalSave: 'Save',
+      swalCancel: 'Cancel',
+      swalNeedUsername: 'Please enter a username!',
+      swalSuccess: 'Success!',
+      swalUsernameChanged: 'Username updated successfully',
+      swalFail: 'Error!',
+      swalUsernameChangeFail: 'Could not change username.',
+      swalDeleteTitle: 'Delete this user?',
+      swalDeleteText: 'Are you sure you want to delete?',
+      swalDeleteConfirm: 'Yes, delete',
+      swalDeleteCancel: 'Cancel',
+      swalDeleteFail: 'Could not delete user.',
+    },
+    th: {
+      title: '🛠️ จัดการผู้ใช้งาน',
+      searchPlaceholder: '🔍 ค้นหา Username, Email หรือ บทบาท',
+      thUsername: '👤 ชื่อผู้ใช้',
+      thEmail: '📧 อีเมล',
+      thRole: '🎖 บทบาท',
+      thActions: '🛠 การจัดการ',
+      edit: '✏ แก้ไข',
+      delete: '🗑 ลบ',
+      noUsers: 'ไม่พบผู้ใช้',
+      cardUsername: 'ชื่อผู้ใช้:',
+      cardEmail: 'อีเมล:',
+      cardRole: 'บทบาท:',
+      swalError: 'เกิดข้อผิดพลาด',
+      swalFetchFail: 'ไม่สามารถดึงข้อมูลผู้ใช้ได้',
+      swalEditTitle: 'แก้ไข Username',
+      swalSave: 'บันทึก',
+      swalCancel: 'ยกเลิก',
+      swalNeedUsername: 'กรุณากรอก Username!',
+      swalSuccess: 'สำเร็จ!',
+      swalUsernameChanged: 'เปลี่ยน Username เรียบร้อยแล้ว',
+      swalFail: 'ผิดพลาด!',
+      swalUsernameChangeFail: 'ไม่สามารถเปลี่ยน Username ได้',
+      swalDeleteTitle: 'ลบผู้ใช้นี้?',
+      swalDeleteText: 'คุณแน่ใจหรือไม่ว่าต้องการลบ',
+      swalDeleteConfirm: 'ใช่, ลบเลย',
+      swalDeleteCancel: 'ยกเลิก',
+      swalDeleteFail: 'ไม่สามารถลบผู้ใช้ได้',
+    },
+  }), []);
 
   useEffect(() => {
     fetchUsers();
@@ -23,7 +96,7 @@ export default function AdminUserPage() {
       .then(res => setUsers(res.data))
       .catch(err => {
         console.error("Fetch Users Error:", err.response || err);
-        MySwal.fire('Error', 'Could not fetch user data.', 'error');
+        MySwal.fire(STR[language].swalError, STR[language].swalFetchFail, 'error');
       });
   };
 
@@ -32,33 +105,33 @@ export default function AdminUserPage() {
       .then(fetchUsers)
       .catch(err => {
         console.error("Change Role Error:", err.response || err);
-        MySwal.fire('Error', err.response?.data?.error || 'Could not change role.', 'error');
+        MySwal.fire(STR[language].swalError, err.response?.data?.error || STR[language].swalUsernameChangeFail, 'error');
       });
   };
 
   const handleUsernameChange = (id, currentUsername) => {
     MySwal.fire({
-      title: 'แก้ไข Username',
+      title: STR[language].swalEditTitle,
       input: 'text',
       inputValue: currentUsername,
       showCancelButton: true,
-      confirmButtonText: 'บันทึก',
-      cancelButtonText: 'ยกเลิก',
+      confirmButtonText: STR[language].swalSave,
+      cancelButtonText: STR[language].swalCancel,
       inputValidator: (value) => {
         if (!value || value.trim() === '') {
-          return 'กรุณากรอก Username!';
+          return STR[language].swalNeedUsername;
         }
       }
     }).then((result) => {
       if (result.isConfirmed) {
         axios.put(`${process.env.REACT_APP_API_URL}/api/users/${id}/username`, { username: result.value }, getAuthHeaders())
           .then(() => {
-            MySwal.fire('สำเร็จ!', 'Username ถูกเปลี่ยนเรียบร้อยแล้ว', 'success');
+            MySwal.fire(STR[language].swalSuccess, STR[language].swalUsernameChanged, 'success');
             fetchUsers();
           })
           .catch(err => {
             console.error("Update Username Error:", err.response || err);
-            MySwal.fire('ผิดพลาด!', err.response?.data?.error || 'ไม่สามารถเปลี่ยน Username ได้', 'error');
+            MySwal.fire(STR[language].swalFail, err.response?.data?.error || STR[language].swalUsernameChangeFail, 'error');
           });
       }
     });
@@ -66,19 +139,19 @@ export default function AdminUserPage() {
 
   const handleDelete = (id) => {
     MySwal.fire({
-      title: 'ลบผู้ใช้นี้?',
-      text: 'คุณแน่ใจหรือไม่ว่าต้องการลบ',
+      title: STR[language].swalDeleteTitle,
+      text: STR[language].swalDeleteText,
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonText: 'ใช่, ลบเลย',
-      cancelButtonText: 'ยกเลิก'
+      confirmButtonText: STR[language].swalDeleteConfirm,
+      cancelButtonText: STR[language].swalDeleteCancel
     }).then((result) => {
       if (result.isConfirmed) {
         axios.delete(`${process.env.REACT_APP_API_URL}/api/users/${id}`, getAuthHeaders())
           .then(fetchUsers)
           .catch(err => {
             console.error("Delete User Error:", err.response || err);
-            MySwal.fire('Error', err.response?.data?.error || 'Could not delete user.', 'error');
+            MySwal.fire(STR[language].swalError, err.response?.data?.error || STR[language].swalDeleteFail, 'error');
           });
       }
     });
@@ -92,11 +165,11 @@ export default function AdminUserPage() {
 
   return (
     <div className="container mt-4">
-      <h3>🛠️ จัดการผู้ใช้งาน</h3>
+      <h3>{STR[language].title}</h3>
       <input
         type="text"
         className="form-control mb-3"
-        placeholder="🔍 ค้นหา Username, Email หรือ บทบาท"
+        placeholder={STR[language].searchPlaceholder}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
@@ -106,10 +179,10 @@ export default function AdminUserPage() {
         <table className="table table-bordered table-hover align-middle">
           <thead className="table-dark">
             <tr>
-              <th>👤 Username</th>
-              <th>📧 Email</th>
-              <th>🎖 Role</th>
-              <th>🛠 Actions</th>
+              <th>{STR[language].thUsername}</th>
+              <th>{STR[language].thEmail}</th>
+              <th>{STR[language].thRole}</th>
+              <th>{STR[language].thActions}</th>
             </tr>
           </thead>
           <tbody>
@@ -135,20 +208,20 @@ export default function AdminUserPage() {
                     className="btn btn-primary btn-sm me-2"
                     onClick={() => handleUsernameChange(user.id, user.username)}
                   >
-                    ✏ Edit
+                    {STR[language].edit}
                   </button>
                   <button
                     className="btn btn-danger btn-sm"
                     onClick={() => handleDelete(user.id)}
                   >
-                    🗑 Delete
+                    {STR[language].delete}
                   </button>
                 </td>
               </tr>
             ))}
             {filteredUsers.length === 0 && (
               <tr>
-                <td colSpan="4" className="text-center">No users found.</td>
+                <td colSpan="4" className="text-center">{STR[language].noUsers}</td>
               </tr>
             )}
           </tbody>
@@ -161,10 +234,10 @@ export default function AdminUserPage() {
           filteredUsers.map(user => (
             <div className="card mb-3" key={user.id}>
               <div className="card-body">
-                <p className="card-text"><strong>Username:</strong> {user.username}</p>
-                <p className="card-text"><strong>Email:</strong> {user.email || '—'}</p>
+                <p className="card-text"><strong>{STR[language].cardUsername}</strong> {user.username}</p>
+                <p className="card-text"><strong>{STR[language].cardEmail}</strong> {user.email || '—'}</p>
                 <div className="mb-3">
-                  <label className="form-label fw-bold">Role:</label>
+                  <label className="form-label fw-bold">{STR[language].cardRole}</label>
                   <select
                     className="form-select form-select-sm"
                     value={user.role}
@@ -181,19 +254,19 @@ export default function AdminUserPage() {
                   className="btn btn-primary btn-sm me-2"
                   onClick={() => handleUsernameChange(user.id, user.username)}
                 >
-                  ✏ Edit
+                  {STR[language].edit}
                 </button>
                 <button
                   className="btn btn-danger btn-sm"
                   onClick={() => handleDelete(user.id)}
                 >
-                  🗑 Delete
+                  {STR[language].delete}
                 </button>
               </div>
             </div>
           ))
         ) : (
-          <div className="text-center">No users found.</div>
+          <div className="text-center">{STR[language].noUsers}</div>
         )}
       </div>
     </div>

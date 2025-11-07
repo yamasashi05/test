@@ -10,6 +10,33 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
     const bahtTxt = v => { try { return thaiBahtText(Number(v)); } catch { return ""; } };
     const fmtDate = d => d ? new Date(d).toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) : "-";
 
+    // Derive VAT-exempt and WHT from items (fallback when not provided on quotation)
+    const calcBaseAmount = (item) => {
+        const qty = Number(item.quantity) || 0;
+        const price = Number(item.unit_price) || 0;
+        const discount = Number(item.item_discount) || 0;
+        return (qty * price) - discount;
+    };
+
+    const derivedVatExemptAmount = (Array.isArray(items) ? items : []).reduce((sum, item) => {
+        const vatPct = Number(item.item_vat_percent) || 0;
+        const base = calcBaseAmount(item);
+        return vatPct > 0 ? sum : sum + base;
+    }, 0);
+
+    const derivedWhtAmount = (Array.isArray(items) ? items : []).reduce((sum, item) => {
+        const base = calcBaseAmount(item);
+        const mode = item.item_wht_mode;
+        const val = Number(item.item_wht_value) || 0;
+        if (!val) return sum;
+        if (mode === 'percent') return sum + (base * val / 100);
+        if (mode === 'amount') return sum + val;
+        return sum;
+    }, 0);
+
+    const vatExemptAmount = (Number(quotation.vat_exempt_amount) || Number(quotation.vat_exempt) || derivedVatExemptAmount || 0);
+    const whtAmount = (Number(quotation.wht_amount) || Number(quotation.wht) || derivedWhtAmount || 0);
+
     // Split items into chunks of 8
     const chunkSize = 8;
     const pages = [];
@@ -190,6 +217,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                     </span>
                                 </div>
                                 <div className="idoc-summary-block idoc-summary-block-right">
+                                    <div className="idoc-summary-row"><span>มูลค่ายกเว้นภาษี</span><span>{fmt(vatExemptAmount)}</span></div>
                                     <div className="idoc-summary-row"><span>รวมเป็นเงิน</span><span>{fmt(quotation.subtotal)}</span></div>
                                     {(+quotation.discount || 0) > 0 && (
                                         <div className="idoc-summary-row"><span>ส่วนลด</span><span>{fmt(quotation.discount)}</span></div>
@@ -197,6 +225,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                     {(+quotation.vat || 0) > 0 && (
                                         <div className="idoc-summary-row"><span>ภาษีมูลค่าเพิ่ม</span><span>{fmt(quotation.vat)}</span></div>
                                     )}
+                                    <div className="idoc-summary-row"><span>หัก ณ ที่จ่าย</span><span>{fmt(whtAmount)}</span></div>
                                     <div className="idoc-summary-row"><span>จำนวนเงินรวมทั้งสิ้น</span><span>{fmt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}</span></div>
                                     <div className="idoc-summary-row idoc-net"><span>ยอดชำระ</span><span>{fmt(quotation.total)} บาท</span></div>
                                 </div>

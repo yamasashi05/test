@@ -8,6 +8,7 @@ import { setInternAllowedPaths, setInternAllowedPathsForUser, getInternAllowedPa
 const MySwal = withReactContent(Swal);
 
 export default function InternAccessControl() {
+  const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
   const [users, setUsers] = useState([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [searchIntern, setSearchIntern] = useState('');
@@ -56,15 +57,102 @@ export default function InternAccessControl() {
       })
       .catch((err) => {
         setUsers([]);
-        try { MySwal.fire('Error', err?.response?.data?.error || 'Could not fetch users', 'error'); } catch (_) {}
+        try { MySwal.fire(STR[language].swalErrorTitle, err?.response?.data?.error || STR[language].swalFetchUsersError, 'error'); } catch (_) {}
       })
       .finally(() => setLoadingUsers(false));
   };
 
-  const BASELINE = useMemo(() => ['/my-timesheet','/ai-assistant','/user-profile','/settings'], []);
+  const BASELINE = useMemo(() => ['/my-timesheet','/ai-assistant','/user-profile','/ocr','/settings'], []);
+
+  // Localized strings (sync with Sidebar language toggle)
+  const STR = useMemo(() => ({
+    en: {
+      title: 'Intern Access Control',
+      subtitle: 'Configure minimal access rules for interns.',
+      syncing: 'Syncing latest assignments…',
+      perUser: 'Per-User Access',
+      internsBadge: 'interns',
+      internLabel: 'Intern',
+      selectInternPlaceholder: 'Select intern…',
+      reload: 'Reload',
+      loading: 'Loading…',
+      noInternsHint1: 'No interns found — try Reload or clear the search.',
+      noInternsHint2: 'To make interns selectable, change the user role to "intern" on the Manage Users page',
+      helper1: 'To select an intern, change the user\'s role to "intern" on the Manage Users page',
+      clear: 'Clear',
+      accessFor: 'Access for',
+      selected: 'selected',
+      selectAll: 'Select all',
+      clearAll: 'Clear all',
+      copyFromGlobal: 'Copy from Global',
+      saveChanges: 'Save Changes',
+      reset: 'Reset',
+      globalTitle: 'Global Intern Access',
+      resetToDefaults: 'Reset to defaults',
+      swalSavedTitle: 'Saved',
+      swalResetTitle: 'Reset',
+      swalErrorTitle: 'Error',
+      swalSavedGlobal: 'Global Intern access updated.',
+      swalResetGlobal: 'Global Intern access reset to member defaults.',
+      swalSavedUser: (u) => `Access updated for ${u}.`,
+      swalResetUser: (u) => `Access reset for ${u}.`,
+      swalFetchUsersError: 'Could not fetch users',
+      swalFetchConfigError: 'Could not fetch intern access configuration.',
+      swalSaveConfigError: 'Could not save global configuration.',
+      swalSaveUserError: 'Could not save user configuration.',
+      internsUnit: 'interns',
+    },
+    th: {
+      title: 'การกำหนดสิทธิ์นักศึกษาฝึกงาน',
+      subtitle: 'ตั้งค่าสิทธิ์การเข้าถึงขั้นต่ำสำหรับนักศึกษาฝึกงาน',
+      syncing: 'กำลังซิงค์การกำหนดสิทธิ์ล่าสุด…',
+      perUser: 'กำหนดสิทธิ์รายบุคคล',
+      internsBadge: 'คน',
+      internLabel: 'นักศึกษาฝึกงาน',
+      selectInternPlaceholder: 'เลือกนักศึกษาฝึกงาน…',
+      reload: 'รีโหลด',
+      loading: 'กำลังโหลด…',
+      noInternsHint1: 'ไม่พบนักศึกษาฝึกงานในระบบ — ลองกดรีโหลด หรือล้างคำค้น',
+      noInternsHint2: 'หากต้องการให้รายชื่อปรากฏ โปรดเปลี่ยนบทบาทผู้ใช้เป็น "intern" ที่หน้า Manage Users',
+      helper1: 'เพื่อเลือกนักศึกษาฝึกงาน โปรดเปลี่ยนบทบาทผู้ใช้เป็น "intern" ที่หน้า Manage Users',
+      clear: 'ล้าง',
+      accessFor: 'สิทธิ์ของ',
+      selected: 'ที่เลือก',
+      selectAll: 'เลือกทั้งหมด',
+      clearAll: 'ล้างทั้งหมด',
+      copyFromGlobal: 'คัดลอกจาก Global',
+      saveChanges: 'บันทึกการเปลี่ยนแปลง',
+      reset: 'รีเซ็ต',
+      globalTitle: 'สิทธิ์รวมสำหรับนักศึกษาฝึกงาน',
+      resetToDefaults: 'รีเซ็ตเป็นค่าเริ่มต้น',
+      swalSavedTitle: 'บันทึกแล้ว',
+      swalResetTitle: 'รีเซ็ตแล้ว',
+      swalErrorTitle: 'ข้อผิดพลาด',
+      swalSavedGlobal: 'อัปเดตสิทธิ์รวมของนักศึกษาฝึกงานแล้ว',
+      swalResetGlobal: 'รีเซ็ตสิทธิ์รวมกลับสู่ค่าเริ่มต้นของสมาชิกแล้ว',
+      swalSavedUser: (u) => `อัปเดตสิทธิ์ของ ${u} แล้ว`,
+      swalResetUser: (u) => `รีเซ็ตสิทธิ์ของ ${u} แล้ว`,
+      swalFetchUsersError: 'ไม่สามารถดึงข้อมูลผู้ใช้',
+      swalFetchConfigError: 'ไม่สามารถดึงการตั้งค่าสิทธิ์ของนักศึกษาฝึกงาน',
+      swalSaveConfigError: 'ไม่สามารถบันทึกการตั้งค่าระดับรวม',
+      swalSaveUserError: 'ไม่สามารถบันทึกการตั้งค่าของผู้ใช้',
+      internsUnit: 'คน',
+    },
+  }), []);
+
+  // Listen to global language changes (from Sidebar profile panel)
+  useEffect(() => {
+    const onLangEvt = (e) => setLanguage(e.detail || localStorage.getItem('language') || 'th');
+    const onStorage = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
+    window.addEventListener('language-changed', onLangEvt);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('language-changed', onLangEvt);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
   const INTERN_OPTIONS = useMemo(() => ([
     { label: 'Timesheet Admin', value: '/timesheet-dashboard' },
-    { label: 'OCR', value: '/ocr' },
     { label: 'OCR Tax', value: '/ocr-results' },
     { label: 'OCR Document', value: '/ocr-results-doc' },
     { label: 'OCR Tax Certificates', value: '/ocr-results-taxcert' },
@@ -119,7 +207,7 @@ export default function InternAccessControl() {
       })
       .catch((err) => {
         console.error('Failed to load intern access state', err);
-        MySwal.fire('Error', err?.response?.data?.error || 'Could not fetch intern access configuration.', 'error');
+        MySwal.fire(STR[language].swalErrorTitle, err?.response?.data?.error || STR[language].swalFetchConfigError, 'error');
       })
       .finally(() => setLoadingAccess(false));
   }, [getAuthHeaders, internAccessUrl, selectedInternUser, toPathArray]);
@@ -179,12 +267,12 @@ export default function InternAccessControl() {
     axios.put(`${internAccessUrl}/global`, { paths: internPaths }, getAuthHeaders())
       .then(() => {
         setInternAllowedPaths(internPaths);
-        MySwal.fire('Saved', 'Global Intern access updated.', 'success');
+        MySwal.fire(STR[language].swalSavedTitle, STR[language].swalSavedGlobal, 'success');
         fetchInternAccessState();
       })
       .catch((err) => {
         console.error('Failed to save global intern access', err);
-        MySwal.fire('Error', err?.response?.data?.error || 'Could not save global configuration.', 'error');
+        MySwal.fire(STR[language].swalErrorTitle, err?.response?.data?.error || STR[language].swalSaveConfigError, 'error');
       });
   };
   const handleResetIntern = () => {
@@ -192,12 +280,12 @@ export default function InternAccessControl() {
       .then(() => {
         setInternPaths([]);
         setInternAllowedPaths([]);
-        MySwal.fire('Reset', 'Global Intern access reset to member defaults.', 'success');
+        MySwal.fire(STR[language].swalResetTitle, STR[language].swalResetGlobal, 'success');
         fetchInternAccessState();
       })
       .catch((err) => {
         console.error('Failed to reset global intern access', err);
-        MySwal.fire('Error', err?.response?.data?.error || 'Could not reset global configuration.', 'error');
+        MySwal.fire(STR[language].swalErrorTitle, err?.response?.data?.error || STR[language].swalSaveConfigError, 'error');
       });
   };
 
@@ -224,12 +312,12 @@ export default function InternAccessControl() {
     axios.put(`${internAccessUrl}/users/${encodeURIComponent(selectedInternUser)}`, { paths: selectedInternPaths }, getAuthHeaders())
       .then(() => {
         setInternAllowedPathsForUser(selectedInternUser, selectedInternPaths);
-        MySwal.fire('Saved', `Access updated for ${selectedInternUser}.`, 'success');
+        MySwal.fire(STR[language].swalSavedTitle, STR[language].swalSavedUser(selectedInternUser), 'success');
         fetchInternAccessState();
       })
       .catch((err) => {
         console.error('Failed to save intern access for user', err);
-        MySwal.fire('Error', err?.response?.data?.error || 'Could not save user configuration.', 'error');
+        MySwal.fire(STR[language].swalErrorTitle, err?.response?.data?.error || STR[language].swalSaveUserError, 'error');
       });
   };
   const handleResetInternUser = () => {
@@ -246,12 +334,12 @@ export default function InternAccessControl() {
           }
         } catch (_) {}
         setSelectedInternPaths([]);
-        MySwal.fire('Reset', `Access reset for ${selectedInternUser}.`, 'success');
+        MySwal.fire(STR[language].swalResetTitle, STR[language].swalResetUser(selectedInternUser), 'success');
         fetchInternAccessState();
       })
       .catch((err) => {
         console.error('Failed to reset intern access for user', err);
-        MySwal.fire('Error', err?.response?.data?.error || 'Could not reset user configuration.', 'error');
+        MySwal.fire(STR[language].swalErrorTitle, err?.response?.data?.error || STR[language].swalSaveUserError, 'error');
       });
   };
   // Bulk actions
@@ -270,10 +358,10 @@ export default function InternAccessControl() {
   return (
     <div className="container py-4">
       <div className="mb-4">
-        <h2 className="fw-semibold mb-1">Intern Access Control</h2>
-        <div className="text-muted">Configure minimal access rules for interns.</div>
+        <h2 className="fw-semibold mb-1">{STR[language].title}</h2>
+        <div className="text-muted">{STR[language].subtitle}</div>
         {loadingAccess && (
-          <div className="text-primary small">Syncing latest assignments…</div>
+          <div className="text-primary small">{STR[language].syncing}</div>
         )}
       </div>
 
@@ -282,10 +370,10 @@ export default function InternAccessControl() {
           <div className="card shadow-sm border-0">
             <div className="card-body">
               <div className="d-flex align-items-center justify-content-between mb-3">
-                <div className="fw-semibold">Per-User Access</div>
-                <span className="badge bg-light text-dark">{filteredInternUsers.length} interns</span>
+                <div className="fw-semibold">{STR[language].perUser}</div>
+                <span className="badge bg-light text-dark">{filteredInternUsers.length} {STR[language].internsUnit}</span>
               </div>
-              <label className="form-label small text-uppercase text-muted mb-1">Intern</label>
+              <label className="form-label small text-uppercase text-muted mb-1">{STR[language].internLabel}</label>
               <div className="d-flex gap-2 mb-2">
                 <div className="flex-grow-1">
                   <Select
@@ -294,7 +382,7 @@ export default function InternAccessControl() {
                     onChange={handlePickInternUser}
                     isClearable
                     isLoading={loadingUsers}
-                    placeholder="Select intern…"
+                    placeholder={STR[language].selectInternPlaceholder}
                     styles={rsStyles}
                     menuPortalTarget={document.body}
                   />
@@ -305,22 +393,19 @@ export default function InternAccessControl() {
                   onClick={() => { fetchUsers(); fetchInternAccessState(); }}
                   disabled={loadingUsers}
                 >
-                  {loadingUsers ? 'Loading…' : 'Reload'}
+                  {loadingUsers ? STR[language].loading : STR[language].reload}
                 </button>
               </div>
               {!loadingUsers && filteredInternUsers.length === 0 && (
                 <>
-                  <small className="text-muted d-block">ไม่พบนักศึกษาฝึกงาน (Intern) ในระบบ — ลองกด Reload หรือล้างคำค้น</small>
-                  <small className="text-muted d-block"> หากต้องการให้รายชื่อปรากฏ โปรดเปลี่ยน Role ของผู้ใช้เป็น "intern" ที่หน้า Manage Users</small>
-                  <small className="text-muted d-block"> To make interns selectable, please change the user role to "intern" on the Manage Users page</small>
+                  <small className="text-muted d-block">{STR[language].noInternsHint1}</small>
+                  <small className="text-muted d-block">{STR[language].noInternsHint2}</small>
                 </>
               )}
 
               {/* Helper note (always visible) */}
               <div className="form-text">
-                โปรดเปลี่ยน Role ของผู้ใช้เป็น "intern" ที่หน้า Manage Users เพื่อให้สามารถเลือกเป็น Intern ได้
-                <br/>
-                To select an intern, change the user's role to "intern" on the Manage Users page
+                {STR[language].helper1}
               </div>
 
               <div className="d-flex gap-2 mt-2">
@@ -329,7 +414,7 @@ export default function InternAccessControl() {
                   className="btn btn-outline-secondary btn-sm"
                   onClick={() => { setSelectedInternUser(''); setSelectedInternPaths([]); }}
                 >
-                  Clear
+                  {STR[language].clear}
                 </button>
               </div>
             </div>
@@ -340,16 +425,16 @@ export default function InternAccessControl() {
               <div className="card-body">
                 <div className="d-flex align-items-center justify-content-between mb-2">
                   <div className="fw-semibold">
-                    Access for <span className="text-primary">{selectedInternUser}</span>
+                    {STR[language].accessFor} <span className="text-primary">{selectedInternUser}</span>
                   </div>
                   <span className="badge bg-primary-subtle text-primary">
-                    {userSelectedCount}/{INTERN_OPTIONS.length} selected
+                    {userSelectedCount}/{INTERN_OPTIONS.length} {STR[language].selected}
                   </span>
                 </div>
                 <div className="d-flex gap-2 mb-3">
-                  <button className="btn btn-light btn-sm" onClick={selectAllUser}>Select all</button>
-                  <button className="btn btn-light btn-sm" onClick={clearAllUser}>Clear all</button>
-                  <button className="btn btn-outline-primary btn-sm" onClick={() => setSelectedInternPaths(internPaths)}>Copy from Global</button>
+                  <button className="btn btn-light btn-sm" onClick={selectAllUser}>{STR[language].selectAll}</button>
+                  <button className="btn btn-light btn-sm" onClick={clearAllUser}>{STR[language].clearAll}</button>
+                  <button className="btn btn-outline-primary btn-sm" onClick={() => setSelectedInternPaths(internPaths)}>{STR[language].copyFromGlobal}</button>
                 </div>
                 <div className="row row-cols-1 row-cols-md-2 g-3">
                   {INTERN_OPTIONS.map((opt) => (
@@ -373,8 +458,8 @@ export default function InternAccessControl() {
                   ))}
                 </div>
                 <div className="d-flex gap-2 justify-content-end mt-3">
-                  <button className="btn btn-success btn-sm" onClick={handleSaveInternUser}>Save Changes</button>
-                  <button className="btn btn-outline-secondary btn-sm" onClick={handleResetInternUser}>Reset</button>
+                  <button className="btn btn-success btn-sm" onClick={handleSaveInternUser}>{STR[language].saveChanges}</button>
+                  <button className="btn btn-outline-secondary btn-sm" onClick={handleResetInternUser}>{STR[language].reset}</button>
                 </div>
               </div>
             </div>
@@ -385,13 +470,13 @@ export default function InternAccessControl() {
           <div className="card shadow-sm border-0 h-100">
             <div className="card-body">
               <div className="d-flex align-items-center justify-content-between mb-2">
-                <div className="fw-semibold">Global Intern Access</div>
-                <span className="badge bg-primary-subtle text-primary">{globalSelectedCount}/{INTERN_OPTIONS.length} selected</span>
+                <div className="fw-semibold">{STR[language].globalTitle}</div>
+                <span className="badge bg-primary-subtle text-primary">{globalSelectedCount}/{INTERN_OPTIONS.length} {STR[language].selected}</span>
               </div>
               
               <div className="d-flex gap-2 mb-3">
-                <button className="btn btn-light btn-sm" onClick={selectAllGlobal}>Select all</button>
-                <button className="btn btn-light btn-sm" onClick={clearAllGlobal}>Clear all</button>
+                <button className="btn btn-light btn-sm" onClick={selectAllGlobal}>{STR[language].selectAll}</button>
+                <button className="btn btn-light btn-sm" onClick={clearAllGlobal}>{STR[language].clearAll}</button>
               </div>
 
               <div className="row row-cols-1 row-cols-md-2 g-3">
@@ -417,8 +502,8 @@ export default function InternAccessControl() {
               </div>
 
               <div className="d-flex gap-2 justify-content-end mt-3">
-                <button className="btn btn-success btn-sm" onClick={handleSaveIntern}>Save Changes</button>
-                <button className="btn btn-outline-secondary btn-sm" onClick={handleResetIntern}>Reset to defaults</button>
+                <button className="btn btn-success btn-sm" onClick={handleSaveIntern}>{STR[language].saveChanges}</button>
+                <button className="btn btn-outline-secondary btn-sm" onClick={handleResetIntern}>{STR[language].resetToDefaults}</button>
               </div>
             </div>
           </div>
