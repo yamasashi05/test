@@ -30,16 +30,6 @@ const translations = {
     loadingCompany: "กำลังโหลดข้อมูลบริษัท...",
     error: "ผิดพลาด",
     companyLoadFailed: "โหลดข้อมูลบริษัทไม่สำเร็จ",
-    salesToday: "ยอดขายวันนี้",
-    salesTodayHelper: "ยอดรวมจากเอกสารที่ออกภายในวัน",
-    salesMonth: "ยอดขายเดือนนี้",
-    salesMonthHelper: "ยอดสุทธิของเดือนปัจจุบัน",
-    salesYear: "ยอดขายปีนี้",
-    salesYearHelper: "ยอดรวมทั้งปีงบประมาณ",
-    netIncome: "กำไรสุทธิ",
-    netIncomeHelper: "หลังหักค่าใช้จ่ายทั้งหมด",
-    totalExpense: "ค่าใช้จ่ายรวม",
-    totalExpenseHelper: "ค่าใช้จ่ายที่บันทึกในระบบ",
     teamOverview: "ภาพรวมทีม",
     teamOverviewSub: "เจาะลึกผลงานของทีมและลำดับงานที่ต้องติดตาม",
     allOverview: "ภาพรวมทั้งหมด",
@@ -90,16 +80,6 @@ const translations = {
     loadingCompany: "Loading company data...",
     error: "Error",
     companyLoadFailed: "Failed to load company data",
-    salesToday: "Sales today",
-    salesTodayHelper: "Sum of documents issued today",
-    salesMonth: "Sales this month",
-    salesMonthHelper: "Net sales of current month",
-    salesYear: "Sales this year",
-    salesYearHelper: "Total for fiscal year",
-    netIncome: "Net income",
-    netIncomeHelper: "After all expenses",
-    totalExpense: "Total expenses",
-    totalExpenseHelper: "Expenses recorded in the system",
     teamOverview: "Team overview",
     teamOverviewSub: "Deep dive into team performance and follow-ups",
     allOverview: "Overall overview",
@@ -366,56 +346,6 @@ function CompanyDashboard() {
     Number(n || 0).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmtInt = (n) => Number(n || 0).toLocaleString(locale);
 
-  const summaryCards = useMemo(
-    () => [
-      {
-        key: "sales_today",
-        label: t("salesToday"),
-        helper: t("salesTodayHelper"),
-        value: fmtMoney(summary.sales_today),
-        icon: "bi-lightning-charge-fill",
-        tone: "amber",
-        currencyLabel: t("baht"),
-      },
-      {
-        key: "sales_month",
-        label: t("salesMonth"),
-        helper: t("salesMonthHelper"),
-        value: fmtMoney(summary.sales_month),
-        icon: "bi-calendar-week",
-        tone: "indigo",
-        currencyLabel: t("baht"),
-      },
-      {
-        key: "sales_year",
-        label: t("salesYear"),
-        helper: t("salesYearHelper"),
-        value: fmtMoney(summary.sales_year),
-        icon: "bi-graph-up-arrow",
-        tone: "emerald",
-        currencyLabel: t("baht"),
-      },
-      {
-        key: "net_income",
-        label: t("netIncome"),
-        helper: t("netIncomeHelper"),
-        value: fmtMoney(summary.net_income),
-        icon: "bi-piggy-bank",
-        tone: "violet",
-        currencyLabel: t("baht"),
-      },
-      {
-        key: "total_expense",
-        label: t("totalExpense"),
-        helper: t("totalExpenseHelper"),
-        value: fmtMoney(summary.total_expense),
-        icon: "bi-receipt-cutoff",
-        tone: "rose",
-        currencyLabel: t("baht"),
-      },
-    ],
-    [summary, lang]
-  );
 
   const getMonthFromDate = (v) => {
     if (!v) return null;
@@ -930,7 +860,7 @@ function CompanyDashboard() {
 
         {summary.company_name && (
           <>
-            <DashboardSummary cards={summaryCards} />
+            
 
             {renderDashboardSection(
               true,
