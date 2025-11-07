@@ -119,6 +119,22 @@ const staticOpts = {
 app.use('/uploads', express.static(uploadsDir, staticOpts)); // legacy path
 app.use('/media', express.static(uploadsDir, staticOpts)); // ใช้เป็น public base ของไฟล์รูป
 
+//  (ให้ /uploads/... เปิดได้จากเบราว์เซอร์ รูปภาพจากBug Tracking)
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use(require('./middleware/bug-auto500')());
+
+// [DEV-ONLY: test 500, ลบออกเมื่อทดสอบเสร็จ]
+app.get('/__dev/boom', (req, res, next) => {
+  const e = new Error('DEV_SIMULATED_500');
+  e.status = 500;           // บางตัวชอบดูตรงนี้
+  next(e);                  // โยนให้ error-handler
+});
+
+// อีกแบบ: ตอบ 500 โดยตรง (บาง auto-500 จับจาก res.statusCode)
+app.get('/__dev/boom2', (req, res) => {
+  res.status(500).json({ error: 'DEV_SIMULATED_500_2' });
+});
+
 // -------------------------------
 // Logging (สีเฉพาะ console, ไฟล์เป็น plain)
 // -------------------------------
@@ -270,7 +286,6 @@ const assistantRoutes = require('./routes/assistant');
 // -------------------------------
 // Public routes (ไม่ตรวจ role)
 // -------------------------------
-app.use('/api/bug-tracking', bugTrackingRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/internship-applicants', internshipApplicants);
 app.use('/api/webhook', lineWebhook); // LINE webhook เก่า (public)
@@ -422,6 +437,11 @@ app.use('/api/automation', automationRoutes);
 
 // Linkuser
 app.use('/api/linkuser', linkuser);
+
+// Bug Tracking
+app.use('/api/bug-tracking', bugTrackingRoutes);
+
+
 
 // -------------------------------
 // Reminder Cron
