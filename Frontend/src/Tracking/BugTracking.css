@@ -1,24 +1,22 @@
 .bug-table-wrapper {
-  max-height: 500px;        /* จำกัดความสูงให้ scroll ได้ */
-  overflow-y: auto;         /* เปิดเลื่อนแนวตั้ง */
-  overflow-x: auto;         /* เปิดเลื่อนแนวนอน (ถ้าคอลัมน์เยอะ) */
+  max-height: 500px;       
+  overflow-y: auto;       
+  overflow-x: auto;         
   border-radius: 10px;
   box-shadow: 0 0 8px rgba(0, 0, 0, 0.05);
 }
 
-/* 🔹 ทำให้หัวตาราง sticky */
 .sticky-header th {
   position: sticky;
   top: 0;
-  z-index: 10;              /* 👈 ให้แน่ใจว่าอยู่เหนือ cell อื่น */
-  background: #212529;      /* Bootstrap table-dark สีหัวตาราง */
+  z-index: 10;             
+  background: #212529;    
   color: white;
   text-align: center;
   vertical-align: middle;
   border-bottom: 2px solid #444;
 }
 
-/* ✅ scrollbar สวยๆ */
 .bug-table-wrapper::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -29,4 +27,12 @@
 }
 .bug-table-wrapper::-webkit-scrollbar-thumb:hover {
   background: #666;
+}
+
+.zoomable-img {
+  transition: transform 0.2s ease;
+}
+
+.zoomable-img:hover {
+  transform: scale(1.2); 
 }

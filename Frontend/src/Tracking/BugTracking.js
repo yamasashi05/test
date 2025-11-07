@@ -1,6 +1,17 @@
+// BugTracking.jsx
 import React, { useEffect, useState, useMemo } from "react";
 import axios from "axios";
-import { Table, Form, Button, Spinner, Row, Col, Card } from "react-bootstrap";
+import {
+  Table,
+  Form,
+  Button,
+  Spinner,
+  Row,
+  Col,
+  Card,
+  Modal,
+  Image,
+} from "react-bootstrap";
 import {
   BarChart,
   Bar,
@@ -18,31 +29,243 @@ import {
 import { FaSearch } from "react-icons/fa";
 import Swal from "sweetalert2";
 import io from "socket.io-client";
-import "./BugTracking.css"
+import "./BugTracking.css";
+import ZoomableImage from "../Components/ZoomableImage";
 
 export default function BugTracking() {
   const [bugs, setBugs] = useState([]);
   const [loading, setLoading] = useState(false);
   const [socket, setSocket] = useState(null);
   const [bugReportData, setBugReportData] = useState([]);
-  // 🔹 state สำหรับ filter
+  const [showModal, setShowModal] = useState(false);
+  const [modalImages, setModalImages] = useState([]);
+  const [selectedStatus, setSelectedStatus] = useState(null);
   const [filters, setFilters] = useState({
     q: "",
     status: "",
+    assignee: "",
     progress: "",
     start: "",
     end: "",
   });
+  const [previewImage, setPreviewImage] = useState(null);
+  const [language, setLanguage] = useState(
+    () => localStorage.getItem("language") || "th"
+  );
+  const [showMyTasks, setShowMyTasks] = useState(false);
+
+  const token = localStorage.getItem("token");
+  const decodeToken = (token) => {
+    try {
+      const base64Url = token.split(".")[1];
+      const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+      const jsonPayload = decodeURIComponent(
+        atob(base64)
+          .split("")
+          .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+          .join("")
+      );
+      return JSON.parse(jsonPayload);
+    } catch (e) {
+      console.error("❌ Error decoding token:", e);
+      return null;
+    }
+  };
+
+  const getUserInfo = () => {
+    const token = localStorage.getItem("token");
+    const usernameLocal = localStorage.getItem("username");
+
+    if (!token) {
+      return { id: null, username: usernameLocal || "ไม่ทราบชื่อผู้ใช้" };
+    }
+
+    const decoded = decodeToken(token);
+    return {
+      id: decoded?.id || null,
+      username: decoded?.username || usernameLocal || "ไม่ทราบชื่อผู้ใช้",
+    };
+  };
+
+  useEffect(() => {
+    const onLangEvt = (e) =>
+      setLanguage(e.detail || localStorage.getItem("language") || "th");
+    const onStorage = (e) => {
+      if (e.key === "language") setLanguage(e.newValue || "th");
+    };
+    window.addEventListener("language-changed", onLangEvt);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("language-changed", onLangEvt);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
+  const STR = useMemo(
+    () => ({
+      en: {
+        bugSystem: "🐞 Bug Tracking System",
+        search: "Search",
+        keyword: "Keyword",
+        status: "Status",
+        progress: "Progress",
+        all: "All",
+        waiting: "Waiting",
+        inProgress: "In Progress",
+        done: "Completed",
+        cancel: "Cancelled",
+        id: "ID",
+        bugStatusChart: "📊 Bug Status Overview",
+        trendChart: "📈 Daily Open/Closed Bugs",
+        images: "Images",
+        noImages: "No images available",
+        noData: "No bug data",
+        chartTitle: {
+          dailyStatus: "Bugs by Status",
+          dailyTrend: "Daily Open/Closed Bugs",
+        },
+        lineLabel: {
+          open: "Newly Opened Bugs",
+          closed: "Closed Bugs",
+        },
+        statusMap: {
+          open: "Waiting",
+          in_progress: "In Progress",
+          done: "Completed",
+          cancel: "Cancelled",
+        },
+        assignee: "Assignee",
+        reporter: "Reporter",
+        acceptedBy: "Accepted by",
+        completedBy: "Completed by",
+        cancelledBy: "Cancelled by",
+        createdDate: "Created Date",
+        description: "description",
+        actions: "Actions",
+        accept: "Accept",
+        complete: "Complete",
+        reject: "Cancel",
+        showAll: "Show All",
+        startDate: "Start Date",
+        endDate: "End Date",
+        confirmAcceptTitle: "Confirm accepting this task?",
+        confirmAcceptBtn: "Accept",
+        confirmCancel: "Cancel",
+        successAccept: "Accepted successfully",
+        confirmCompleteTitle: "Confirm task completion?",
+        successComplete: "Task completed successfully",
+        confirmCancelTitle: "Confirm cancelling this task?",
+        successCancel: "Task cancelled successfully",
+        errorTitle: "Error occurred",
+        errorLoadBugs: "Unable to load bug list",
+        errorUpdate: "Unable to update status",
+        noImagesSwal: "This bug has no attached images",
+        loading: "Loading...",
+      },
+      th: {
+        bugSystem: "📋 ระบบติดตามบั๊ก",
+        search: "ค้นหา",
+        keyword: "คำค้นหา",
+        status: "สถานะ",
+        progress: "ความคืบหน้า",
+        all: "ทั้งหมด",
+        waiting: "รอรับงาน",
+        inProgress: "กำลังทำ",
+        done: "เสร็จสิ้น",
+        cancel: "ยกเลิก",
+        id: "รหัส",
+        bugStatusChart: "📊 สถานะของบั๊ก",
+        trendChart: "📈 แนวโน้มบั๊กเปิด/ปิดรายวัน",
+        images: "รูปภาพ",
+        noImages: "ไม่มีรูปภาพ",
+        noData: "ไม่มีข้อมูลบั๊ก",
+        chartTitle: {
+          dailyStatus: "จำนวนบั๊กตามสถานะ",
+          dailyTrend: "เปิด/ปิดบั๊กในแต่ละวัน",
+        },
+        lineLabel: {
+          open: "บั๊กที่เปิดใหม่",
+          closed: "บั๊กที่ปิดแล้ว",
+        },
+        statusMap: {
+          open: "รอรับงาน",
+          in_progress: "กำลังทำ",
+          done: "เสร็จสิ้น",
+          cancel: "ยกเลิก",
+        },
+        description: "รายละเอียด",
+        acceptedBy: "รับงานโดย",
+        completedBy: "เสร็จสิ้นโดย",
+        cancelledBy: "ยกเลิกโดย",
+        assignee: "ผู้รับมอบหมาย",
+        reporter: "ผู้รายงาน",
+        createdDate: "วันที่สร้าง",
+        actions: "จัดการ",
+        accept: "รับงาน",
+        complete: "เสร็จสิ้น",
+        reject: "ยกเลิก",
+        showAll: "แสดงทั้งหมด",
+        startDate: "เริ่มวันที่",
+        endDate: "ถึงวันที่",
+        confirmAcceptTitle: "ยืนยันรับงาน?",
+        confirmAcceptBtn: "รับงาน",
+        confirmCancel: "ยกเลิก",
+        successAccept: "รับงานสำเร็จ",
+        confirmCompleteTitle: "ยืนยันเสร็จสิ้นงาน?",
+        successComplete: "งานเสร็จสิ้น",
+        confirmCancelTitle: "ยืนยันการยกเลิกงาน?",
+        successCancel: "ยกเลิกงานเรียบร้อย",
+        errorTitle: "เกิดข้อผิดพลาด",
+        errorLoadBugs: "ไม่สามารถโหลดรายการบั๊กได้",
+        errorUpdate: "ไม่สามารถอัปเดตสถานะได้",
+        noImagesSwal: "บั๊กนี้ไม่มีรูปแนบไว้",
+        loading: "กำลังโหลด...",
+      },
+    }),
+    []
+  );
+
+  const fetchBugs = async (overrideParams = null) => {
+  setLoading(true);
+  try {
+    //  ถ้ามี overrideParams ให้ใช้เฉพาะนั้นเลย
+    const params = overrideParams
+      ? { limit: 50, ...overrideParams }
+      : {
+          limit: 50,
+          ...Object.fromEntries(
+            Object.entries(filters).filter(([_, v]) => v !== "" && v !== null)
+          ),
+        };
+
+    const res = await axios.get(
+      `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs`,
+      {
+        params,
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+
+    setBugs(res.data || []);
+  } catch (err) {
+    console.error("❌ Error loading bugs:", err);
+    Swal.fire({
+      icon: "error",
+      title: STR[language].errorTitle,
+      text: STR[language].errorLoadBugs,
+    });
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   const fetchBugReportDate = async () => {
     try {
-      const token = localStorage.getItem("token");
       const res = await axios.get(
         `${process.env.REACT_APP_API_URL}/api/bugtracking/bugreportdate`,
         {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: { Authorization: `Bearer ${token}` },
         }
       );
       setBugReportData(res.data || []);
@@ -51,286 +274,314 @@ export default function BugTracking() {
     }
   };
 
-  const fetchBugs = async () => {
-  setLoading(true);
-  try {
-    const params = { limit: 50 }; // ✅ เพิ่ม limit เริ่มต้นไว้เลย
+  const fetchImages = async (bugId) => {
+    try {
+      const res = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs/${bugId}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
 
-    // ✅ เพิ่ม filter ที่มีค่าเข้าไปด้วย
-    Object.entries(filters).forEach(([key, val]) => {
-      if (val) params[key] = val;
-    });
+      res.data.images.forEach((img) => {
+        console.log(
+          "📸 full path:",
+          `${process.env.REACT_APP_API_URL}${img.image_path}`
+        );
+      });
+      return res.data;
+    } catch (err) {
+      console.error(
+        "❌ Error fetching images:",
+        err.response?.data || err.message
+      );
+      return null;
+    }
+  };
 
-    const token = localStorage.getItem("token");
-    const res = await axios.get(
-      `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs`,
-      {
-        params, //  ส่ง params ทั้งหมด
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
-    console.log(res)
-    setBugs(res.data);
-  } catch (err) {
-    console.error("Error loading bugs:", err);
-  } finally {
-    setLoading(false);
-  }
-};
+  const handleShowImages = async (bugId) => {
+    const data = await fetchImages(bugId);
+    if (data && data.images && data.images.length > 0) {
+      setModalImages(data.images);
+      setShowModal(true);
+    } else {
+      Swal.fire({
+        icon: "info",
+        title: STR[language].noImages,
+        text: STR[language].noImagesSwal,
+        timer: 1500,
+        showConfirmButton: false,
+      });
+    }
+  };
 
-  // เริ่มเชื่อมต่อ socket เมื่อหน้าโหลด
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-
-    const s = io(process.env.REACT_APP_API_URL, {
-      auth: { token }, //  ส่ง JWT ให้ backend ตรวจสอบ
-      transports: ["websocket"], // ลด delay
-    });
-
-    setSocket(s);
-
-    s.on("connect", () => {
-      console.log("✅ Socket connected:");
-    });
-
-    // ฟัง event จาก backend เมื่อมีบั๊กใหม่หรืออัปเดต
-    s.on("bugUpdated", () => {
-      console.log("🔁 Bugs updated!");
-      fetchBugs(); // โหลดข้อมูลใหม่อัตโนมัติ
-    });
-
-    return () => {
-      s.disconnect();
-    };
-  }, []);
-
+  // ------------ socket + initial load ------------
   useEffect(() => {
     fetchBugReportDate();
     fetchBugs();
   }, []);
 
-  //  handle เปลี่ยนค่าฟิลเตอร์
-  const handleChange = (e) => {
-    setFilters({ ...filters, [e.target.name]: e.target.value });
-  };
-
-  //  ค้นหาเมื่อกดปุ่ม
-  const handleSearch = () => {
-    fetchBugs();
-  };
-
-  const handleCancelBug = async (bugId) => {
-  const token = localStorage.getItem("token");
-  const user = JSON.parse(localStorage.getItem("user"));
-  const userId = user?.id;
-  const username = user?.username || "ไม่ทราบชื่อผู้ใช้";
-
-  // ยืนยันก่อนยกเลิก
-  Swal.fire({
-    title: "ยืนยันการยกเลิกงาน?",
-    text: "คุณแน่ใจหรือไม่ว่าต้องการยกเลิกงานนี้",
-    icon: "warning",
-    showCancelButton: true,
-    confirmButtonColor: "#3085d6",
-    cancelButtonColor: "#d33",
-    confirmButtonText: "ยืนยัน",
-    cancelButtonText: "ยกเลิก",
-  }).then(async (result) => {
-    if (result.isConfirmed) {
-      try {
-        const res = await axios.patch(
-          `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs/${bugId}`,
-          {
-            progress: "cancel",
-            updated_by_name: username, // ส่งชื่อคนยกเลิกไป backend
-          },
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-
-        // ✅ แจ้งเตือนหลังอัปเดตสำเร็จ
-        Swal.fire({
-          icon: "warning",
-          title: "🚫 ยกเลิกงานสำเร็จ",
-          text: `งานถูกยกเลิกโดย ${username}`,
-          timer: 1800,
-          showConfirmButton: false,
-        });
-
-        //  โหลดข้อมูลใหม่หลังยกเลิก
-        fetchBugs();
-      } catch (err) {
-        console.error("Error canceling bug:", err);
-        Swal.fire({
-          icon: "error",
-          title: "เกิดข้อผิดพลาด!",
-          text: "ไม่สามารถเปลี่ยนสถานะได้",
-          confirmButtonColor: "#3085d6",
-          confirmButtonText: "ตกลง",
-        });
-      }
-    }
-  });
-};
-
-
+  useEffect(() => {
+    const t = localStorage.getItem("token");
+    const s = io(process.env.REACT_APP_API_URL, {
+      auth: { token: t },
+      transports: ["websocket"],
+    });
+    setSocket(s);
+    s.on("connect", () => console.log("✅ Socket connected"));
+    s.on("bugUpdated", () => {
+      // ถ้ามี selectedStatus ให้รีโหลดโดยยังคง progress ไว้
+      if (selectedStatus) fetchBugs({ progress: selectedStatus });
+      else fetchBugs();
+    });
+    return () => s.disconnect();
+  }, [selectedStatus]);
 
   const handleAcceptBug = async (bugId) => {
-  const token = localStorage.getItem("token");
-  const user = JSON.parse(localStorage.getItem("user"));
-  const userId = user?.id;
-  const username = user?.username || "ไม่ทราบชื่อผู้ใช้";
+    const { id: userId, username } = getUserInfo();
 
-  Swal.fire({
-    title: "ยืนยันรับงาน?",
-    text: "คุณแน่ใจหรือไม่ว่าต้องการรับงานนี้",
-    icon: "question",
-    showCancelButton: true,
-    confirmButtonColor: "#3085d6",
-    cancelButtonColor: "#d33",
-    confirmButtonText: "รับงาน",
-    cancelButtonText: "ยกเลิก",
-  }).then(async (result) => {
-    if (result.isConfirmed) {
-      try {
-        await axios.patch(
-          `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs/${bugId}`,
-          {
-            progress: "in_progress",
-            user_id: userId,
-            updated_by_name: username,
-          },
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
+    const confirmed = await Swal.fire({
+      title: STR[language].confirmAcceptTitle,
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonText: STR[language].confirmAcceptBtn,
+      cancelButtonText: STR[language].confirmCancel,
+    });
+    if (!confirmed.isConfirmed) return;
 
-        Swal.fire({
-          icon: "success",
-          title: "🎯 รับงานสำเร็จ!",
-          text: `คุณ (${username}) รับงานนี้แล้ว`,
-          timer: 1800,
-          showConfirmButton: false,
-        });
-
-        fetchBugs();
-      } catch (err) {
-        console.error("Error updating bug:", err);
-        Swal.fire({
-          icon: "error",
-          title: "เกิดข้อผิดพลาด!",
-          text: "ไม่สามารถอัปเดตสถานะได้",
-        });
-      }
-    }
-  });
-};
-
-// ✅ เสร็จสิ้นงาน
-const handleCompleteBug = async (bugId) => {
-  const token = localStorage.getItem("token");
-  const user = JSON.parse(localStorage.getItem("user"));
-  const userId = user?.id;
-  const username = user?.username || "ไม่ทราบชื่อผู้ใช้";
-
-  Swal.fire({
-    title: "ยืนยันเสร็จสิ้นงาน?",
-    text: "คุณต้องการเปลี่ยนสถานะเป็นเสร็จสิ้นหรือไม่",
-    icon: "question",
-    showCancelButton: true,
-    confirmButtonColor: "#28a745",
-    cancelButtonColor: "#d33",
-    confirmButtonText: "เสร็จสิ้น",
-    cancelButtonText: "ยกเลิก",
-  }).then(async (result) => {
-    if (result.isConfirmed) {
-      try {
-        await axios.patch(
-          `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs/${bugId}`,
-          {
-            progress: "done",
-            user_id: userId,
-            updated_by_name: username,
-          },
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-
-        Swal.fire({
-          icon: "success",
-          title: "✅ งานเสร็จสิ้น!",
-          text: `ดำเนินการโดย ${username}`,
-          timer: 1800,
-          showConfirmButton: false,
-        });
-
-        fetchBugs();
-      } catch (err) {
-        console.error("Error marking bug done:", err);
-        Swal.fire({
-          icon: "error",
-          title: "เกิดข้อผิดพลาด!",
-          text: "ไม่สามารถเปลี่ยนสถานะได้",
-        });
-      }
-    }
-  });
-};
-
-  //  เตรียมข้อมูลสำหรับกราฟ
-  const chartData = useMemo(() => {
-    const counts = {
-      open: 0,
-      in_progress: 0,
-      done: 0,
-      cancel: 0,
+    const payload = {
+      progress: "in_progress",
+      accept_id: userId,
+      accept_name: username,
+      updated_by: userId,
+      updated_by_name: username,
     };
+
+    console.log(payload, " accept");
+
+    try {
+      await axios.patch(
+        `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs/${bugId}`,
+        payload,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      Swal.fire({
+        icon: "success",
+        title: STR[language].successAccept,
+        text: `${STR[language].acceptedBy} ${username}`,
+        timer: 1400,
+        showConfirmButton: false,
+      });
+
+      if (selectedStatus) fetchBugs({ progress: selectedStatus });
+      else fetchBugs();
+    } catch (err) {
+      console.error("❌ [ACCEPT BUG] เกิดข้อผิดพลาด:", err);
+      Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถอัปเดตสถานะได้", "error");
+    }
+  };
+
+  const handleCompleteBug = async (bugId) => {
+    const { id: userId, username } = getUserInfo();
+
+    const confirmed = await Swal.fire({
+      title: STR[language].confirmCompleteTitle,
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonText: STR[language].complete,
+      cancelButtonText: STR[language].confirmCancel,
+    });
+    if (!confirmed.isConfirmed) return;
+
+    const payload = {
+      progress: "done",
+      accept_id: userId,
+      accept_name: username,
+      updated_by: userId,
+      updated_by_name: username,
+    };
+
+    try {
+      await axios.patch(
+        `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs/${bugId}`,
+        payload,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      Swal.fire({
+        icon: "success",
+        title: STR[language].successComplete,
+        text: `${STR[language].completedBy} ${username}`,
+        timer: 1400,
+        showConfirmButton: false,
+      });
+
+      if (selectedStatus) fetchBugs({ progress: selectedStatus });
+      else fetchBugs();
+    } catch (err) {
+      console.error("❌ [COMPLETE BUG] เกิดข้อผิดพลาด:", err);
+      Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถเปลี่ยนสถานะได้", "error");
+    }
+  };
+
+  //   const handleCancelBug = async (bugId) => {
+  //   const { id: userId, username } = getUserInfo();
+
+  //   const confirmed = await Swal.fire({
+  //     title: STR[language].confirmCancelTitle,
+  //     icon: "warning",
+  //     showCancelButton: true,
+  //     confirmButtonText: STR[language].confirmAcceptBtn,
+  //     cancelButtonText: STR[language].confirmCancel,
+  //   });
+  //   if (!confirmed.isConfirmed) return;
+
+  //   const payload = {
+  //     progress: "cancel",
+  //     is_deleted: 1,
+  //     updated_by: userId,
+  //     updated_by_name: username,
+  //   };
+
+  //   console.log(payload, "cancel")
+
+  //   try {
+  //     await axios.delete(
+  //       `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs/${bugId}`,
+  //       payload,
+  //       { headers: { Authorization: `Bearer ${token}` } }
+  //     );
+
+  //     Swal.fire({
+  //       icon: "warning",
+  //       title: STR[language].successCancel,
+  //       text: `${STR[language].cancelledBy} ${username}`,
+  //       timer: 1400,
+  //       showConfirmButton: false,
+  //     });
+
+  //     if (selectedStatus) fetchBugs({ progress: selectedStatus });
+  //     else fetchBugs();
+  //   } catch (err) {
+  //     console.error("❌ [CANCEL BUG] เกิดข้อผิดพลาด:", err);
+  //     Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถเปลี่ยนสถานะได้", "error");
+  //   }
+  // };
+
+  const handleCancelBug = async (bugId) => {
+    const { id: userId, username } = getUserInfo();
+    const token = localStorage.getItem("token");
+
+    const confirmed = await Swal.fire({
+      title: STR[language].confirmCancelTitle,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: STR[language].confirmAcceptBtn,
+      cancelButtonText: STR[language].confirmCancel,
+    });
+    if (!confirmed.isConfirmed) return;
+
+    const now = new Date().toISOString().slice(0, 19).replace("T", " "); // เวลาปัจจุบัน
+    const payload = {
+      progress: "cancel",
+      is_deleted: 1,
+      updated_by: userId,
+      updated_by_name: username,
+      closed_at: now, // ✅ ใส่เวลายกเลิกงาน
+    };
+
+    console.log("ส่งข้อมูลยกเลิก:", payload);
+
+    try {
+      await axios.delete(
+        `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs/${bugId}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          data: payload, // ✅ ส่ง payload ผ่าน data
+        }
+      );
+
+      Swal.fire({
+        icon: "warning",
+        title: STR[language].successCancel,
+        text: `${STR[language].cancelledBy} ${username}`,
+        timer: 1400,
+        showConfirmButton: false,
+      });
+
+      if (selectedStatus) fetchBugs({ progress: selectedStatus });
+      else fetchBugs();
+    } catch (err) {
+      console.error("❌ [CANCEL BUG] เกิดข้อผิดพลาด:", err);
+      Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถเปลี่ยนสถานะได้", "error");
+    }
+  };
+
+  // ------------ chart data & interaction ------------
+  const chartData = useMemo(() => {
+    const counts = { open: 0, in_progress: 0, done: 0, cancel: 0 };
     bugs.forEach((b) => {
-      if (counts[b.progress] !== undefined) {
-        counts[b.progress]++;
-      }
+      if (counts[b.progress] !== undefined) counts[b.progress]++;
     });
     return [
-      { name: "รอรับงาน", value: counts.open },
-      { name: "กำลังทำ", value: counts.in_progress },
-      { name: "เสร็จสิ้น", value: counts.done },
-      { name: "ยกเลิก", value: counts.cancel },
+      { name: STR[language].statusMap.open, key: "open", value: counts.open },
+      {
+        name: STR[language].statusMap.in_progress,
+        key: "in_progress",
+        value: counts.in_progress,
+      },
+      { name: STR[language].statusMap.done, key: "done", value: counts.done },
+      {
+        name: STR[language].statusMap.cancel,
+        key: "cancel",
+        value: counts.cancel,
+      },
     ];
+  }, [bugs, language, STR]);
+
+  const COLORS = ["#2f2cff", "#faad14", "#52c41a", "#ff4d4f"];
+
+  // เมื่อคลิกแท่งกราฟ ให้เรียก API เพื่อกรอง (backend) และเก็บ selectedStatus
+  const handleChartClick = (statusKey) => {
+    if (selectedStatus === statusKey) {
+      setSelectedStatus(null);
+      setFilters((prev) => ({ ...prev, progress: "" }));
+      fetchBugs({ progress: "" });
+    } else {
+      setSelectedStatus(statusKey);
+      setFilters((prev) => ({ ...prev, progress: statusKey }));
+      fetchBugs({ progress: statusKey });
+    }
+  };
+
+  // สร้าง filtered list for display (we use server filtering but keep this as fallback)
+  const displayedBugs = useMemo(() => {
+    const order = ["open", "in_progress", "done", "cancel"];
+    return [...bugs].sort((a, b) => {
+      const aIndex = order.indexOf(a.progress);
+      const bIndex = order.indexOf(b.progress);
+      return aIndex - bIndex;
+    });
   }, [bugs]);
 
-  const COLORS = ["#2f2cffff", "#faad14", "#52c41a", "#ff4d4f"];
-
+  // ------------ UI render ------------
   return (
     <div className="container py-4">
-      <h2 className="text-center mb-4">📋 ระบบติดตามบั๊ก</h2>
+      <h2 className="text-center mb-4">{STR[language].bugSystem}</h2>
 
-      {/* 🔹 ฟอร์มค้นหา */}
+      {/* search / filters */}
       <Form className="mb-3">
         <Row className="g-2 align-items-end">
-          <Col md={3}>
-            <Form.Group>
-              <Form.Label>คำค้นหา</Form.Label>
-              <Form.Control
-                name="q"
-                value={filters.q}
-                onChange={handleChange}
-                placeholder="เช่น API ล่ม, error 500"
-              />
-            </Form.Group>
-          </Col>
           <Col md={2}>
             <Form.Group>
-              <Form.Label>สถานะ</Form.Label>
+              <Form.Label>{STR[language].status}</Form.Label>
               <Form.Select
                 name="status"
                 value={filters.status}
-                onChange={handleChange}
+                onChange={(e) =>
+                  setFilters({ ...filters, status: e.target.value })
+                }
               >
-                <option value="">ทั้งหมด</option>
+                <option value="">{STR[language].all}</option>
                 <option value="manual">Manual</option>
                 <option value="auto">Auto</option>
               </Form.Select>
@@ -338,164 +589,342 @@ const handleCompleteBug = async (bugId) => {
           </Col>
           <Col md={2}>
             <Form.Group>
-              <Form.Label>Progress</Form.Label>
+              <Form.Label>{STR[language].progress}</Form.Label>
               <Form.Select
                 name="progress"
                 value={filters.progress}
-                onChange={handleChange}
+                onChange={(e) =>
+                  setFilters({ ...filters, progress: e.target.value })
+                }
               >
-                <option value="">ทั้งหมด</option>
-                <option value="open">รอรับงาน</option>
-                <option value="in_progress">กำลังดำเนินการ</option>
-                <option value="done">เสร็จสิ้น</option>
-                <option value="cancel">ยกเลิก</option>
+                <option value="">{STR[language].all}</option>
+                <option value="open">{STR[language].waiting}</option>
+                <option value="in_progress">{STR[language].inProgress}</option>
+                <option value="done">{STR[language].done}</option>
+                <option value="cancel">{STR[language].cancel}</option>
               </Form.Select>
             </Form.Group>
           </Col>
+
           <Col md={2}>
             <Form.Group>
-              <Form.Label>เริ่มวันที่</Form.Label>
+              <Form.Label>{STR[language].assignee}</Form.Label>
+              <Form.Control
+                name="assignee"
+                value={filters.assignee}
+                onChange={(e) =>
+                  setFilters({ ...filters, assignee: e.target.value })
+                }
+                placeholder={STR[language].assignee}
+              />
+            </Form.Group>
+          </Col>
+
+          <Col md={2}>
+            <Form.Group>
+              <Form.Label>{STR[language].startDate}</Form.Label>
               <Form.Control
                 type="date"
                 name="start"
                 value={filters.start}
-                onChange={handleChange}
+                onChange={(e) =>
+                  setFilters({ ...filters, start: e.target.value })
+                }
               />
             </Form.Group>
           </Col>
           <Col md={2}>
             <Form.Group>
-              <Form.Label>ถึงวันที่</Form.Label>
+              <Form.Label>{STR[language].endDate}</Form.Label>
               <Form.Control
                 type="date"
                 name="end"
                 value={filters.end}
-                onChange={handleChange}
+                onChange={(e) =>
+                  setFilters({ ...filters, end: e.target.value })
+                }
+              />
+            </Form.Group>
+          </Col>
+          
+
+          <Col md={11}>
+            <Form.Group>
+              <Form.Label>{STR[language].keyword}</Form.Label>
+              <Form.Control
+                name="q"
+                value={filters.q}
+                onChange={(e) => setFilters({ ...filters, q: e.target.value })}
+                placeholder="เช่น API ล่ม, error 500"
               />
             </Form.Group>
           </Col>
           <Col md={1}>
-            <Button variant="primary" className="w-100" onClick={handleSearch}>
+            <Button
+              variant="primary"
+              className="w-100"
+              onClick={() => fetchBugs()}
+            >
               <FaSearch />
             </Button>
           </Col>
         </Row>
       </Form>
 
-      {/* 🔹 กราฟสถานะบั๊ก */}
-      <Row className="mb-4">
-  <Col md={6}>
-    <Card className="shadow-sm h-100">
-      <Card.Body>
-        <h5 className="text-center mb-3">📊 สถานะของบั๊ก</h5>
-        <div style={{ width: "100%", height: 300 }}>
-          <ResponsiveContainer>
-            <BarChart data={chartData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
-              <XAxis dataKey="name" />
-              <YAxis allowDecimals={false} />
-              <Tooltip />
-              <Bar dataKey="value" barSize={60}>
-                {chartData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                ))}
-                <LabelList dataKey="value" position="top" />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </Card.Body>
-    </Card>
-  </Col>
+      {/* Chart + reset button */}
+      <Row className="mb-3">
+        <Col md={6}>
+          <Card className="shadow-sm h-100">
+            <Card.Body>
+              <h5 className="text-center mb-3">
+                {STR[language].bugStatusChart}
+              </h5>
+              <div style={{ width: "100%", height: 300 }}>
+                <ResponsiveContainer>
+                  <BarChart
+                    data={chartData}
+                    margin={{ top: 20, right: 30, left: 0, bottom: 0 }}
+                  >
+                    <XAxis dataKey="name" />
+                    <YAxis allowDecimals={false} />
+                    <Tooltip />
+                    <Bar dataKey="value" barSize={60}>
+                      {chartData.map((entry, index) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={COLORS[index % COLORS.length]}
+                          cursor="pointer"
+                          onClick={() => handleChartClick(entry.key)}
+                        />
+                      ))}
+                      <LabelList dataKey="value" position="top" />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              {selectedStatus && (
+                <div className="text-center mt-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setSelectedStatus(null);
+                      setFilters((p) => ({ ...p, progress: "" }));
+                      fetchBugs({ progress: "" });
+                    }}
+                  >
+                    {STR[language].showAll}
+                  </Button>
+                </div>
+              )}
+            </Card.Body>
+          </Card>
+        </Col>
 
-  <Col md={6}>
-    <Card className="shadow-sm h-100">
-      <Card.Body>
-        <h5 className="text-center mb-3">📈 แนวโน้มบั๊กเปิด/ปิดรายวัน</h5>
-        <div style={{ width: "100%", height: 300 }}>
-          <ResponsiveContainer>
-            <LineChart data={bugReportData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="date" />
-              <YAxis allowDecimals={false} />
-              <Tooltip />
-              <Legend />
-              <Line type="monotone" dataKey="opened" stroke="#ff7300" name="เปิดบั๊กใหม่" strokeWidth={2} dot />
-              <Line type="monotone" dataKey="closed" stroke="#387908" name="ปิดบั๊กแล้ว" strokeWidth={2} dot />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </Card.Body>
-    </Card>
-  </Col>
-</Row>
+        <Col md={6}>
+          <Card className="shadow-sm h-100">
+            <Card.Body>
+              <h5 className="text-center mb-3">{STR[language].trendChart}</h5>
+              <div style={{ width: "100%", height: 300 }}>
+                <ResponsiveContainer>
+                  <LineChart
+                    data={bugReportData}
+                    margin={{ top: 20, right: 30, left: 0, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="date" />
+                    <YAxis allowDecimals={false} />
+                    <Tooltip />
+                    <Legend />
+                    <Line
+                      type="monotone"
+                      dataKey="opened"
+                      stroke="#ff7300"
+                      name={STR[language].lineLabel.open}
+                      strokeWidth={2}
+                      dot
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="closed"
+                      stroke="#387908"
+                      name={STR[language].lineLabel.closed}
+                      strokeWidth={2}
+                      dot
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
 
-      {/* 🔹 ตารางแสดงผล */}
+      {/* table */}
       {loading ? (
         <div className="text-center py-5">
           <Spinner animation="border" />
         </div>
       ) : (
         <div className="bug-table-wrapper">
-  <table className="table table-striped table-bordered table-hover mb-0">
-    <thead className="sticky-header">
-      <tr>
-        <th>ID</th>
-        <th>รายละเอียด</th>
-        <th>สถานะ</th>
-        <th>Progress</th>
-        <th>ผู้รายงาน</th>
-        <th>รูป</th>
-        <th>วันที่สร้าง</th>
-        <th>จัดการ</th>
-      </tr>
-    </thead>
-    <tbody>
-      {bugs.map((bug, index) => (
-        <tr key={bug.id}>
-          <td>{index + 1}</td>
-          <td>{bug.description}</td>
-          <td>{bug.status}</td>
-          <td>{bug.progress}</td>
-          <td>{bug.created_by_name || "-"}</td>
-          <td>{bug.image_count || 0}</td>
-          <td>{new Date(bug.created_at).toLocaleString()}</td>
-          <td>
-            {bug.progress === "open" && (
-                <Button
-                  size="sm"
-                  variant="outline-primary"
-                  onClick={() => handleAcceptBug(bug.id)}
-                >
-                  รับงาน
-                </Button>
+          <table className="table table-striped table-bordered table-hover mb-0">
+            <thead className="sticky-header">
+              <tr>
+                <th>ID</th>
+                <th>{STR[language].description}</th>
+                <th>{STR[language].assignee}</th>
+                <th>{STR[language].progress}</th>
+                <th>{STR[language].reporter}</th>
+                <th>{STR[language].images}</th>
+                <th>{STR[language].createdDate}</th>
+                <th>{STR[language].actions}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {displayedBugs.length > 0 ? (
+                displayedBugs.map((bug, idx) => (
+                  <tr key={bug.id}>
+                    <td>{idx + 1}</td>
+                    <td
+                      style={{
+                        maxWidth: 500,
+                        whiteSpace: "pre-wrap",
+                        wordBreak: "break-word",
+                      }}
+                    >
+                      {bug.description}
+                    </td>
+                    <td>{bug.accept_name}</td>
+                    <td>
+                      {STR[language].statusMap[bug.progress] || bug.progress}
+                    </td>
+                    <td>{bug.created_by_name || "-"}</td>
+                    <td>
+                      <Button
+                        size="sm"
+                        variant="outline-primary"
+                        onClick={() => handleShowImages(bug.id)}
+                      >
+                        {bug.image_count || 0} {STR[language].images}
+                      </Button>
+                    </td>
+                    <td>{new Date(bug.created_at).toLocaleString()}</td>
+                    <td>
+                      {bug.progress === "open" && (
+                        <Button
+                          size="sm"
+                          variant="outline-primary"
+                          onClick={() => handleAcceptBug(bug.id)}
+                        >
+                          {STR[language].accept}
+                        </Button>
+                      )}
+                      {bug.progress === "in_progress" && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline-success"
+                            className="me-2"
+                            onClick={() => handleCompleteBug(bug.id)}
+                          >
+                            {STR[language].complete}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline-danger"
+                            onClick={() => handleCancelBug(bug.id)}
+                          >
+                            {STR[language].reject}
+                          </Button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="8" className="text-center text-muted py-3">
+                    {STR[language].noData}
+                  </td>
+                </tr>
               )}
-              {bug.progress === "in_progress" && (
-                <>
-                  <Button
-                    size="sm"
-                    variant="outline-success"
-                    className="me-2"
-                    onClick={() => handleCompleteBug(bug.id)}
-                  >
-                    เสร็จสิ้น
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline-danger"
-                    onClick={() => handleCancelBug(bug.id)}
-                  >
-                    ยกเลิก
-                  </Button>
-                </>
-              )}
-          </td>
-        </tr>
-      ))}
-    </tbody>
-  </table>
-</div>
-
+            </tbody>
+          </table>
+        </div>
       )}
+
+      {/* Modal รูป */}
+      <Modal
+        show={showModal}
+        onHide={() => setShowModal(false)}
+        size="lg"
+        centered
+        backdrop={true}
+      >
+        <Modal.Header closeButton>
+          <Modal.Title>{STR[language].images}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body className="d-flex flex-wrap gap-3  justify-content-center">
+          {modalImages.length > 0 ? (
+            modalImages.map((img, index) => {
+              const fullUrl = img.image_path.startsWith("http")
+                ? img.image_path
+                : `${process.env.REACT_APP_API_URL}${img.image_path}`;
+              return (
+                <Image
+                  key={index}
+                  src={fullUrl}
+                  alt={img.original_name}
+                  thumbnail
+                  onClick={() => setPreviewImage(fullUrl)}
+                  style={{
+                    maxWidth: "200px",
+                    maxHeight: "200px",
+                    objectFit: "cover",
+                    cursor: "zoom-in",
+                    transition: "transform 0.2s",
+                  }}
+                  onMouseOver={(e) =>
+                    (e.currentTarget.style.transform = "scale(1.05)")
+                  }
+                  onMouseOut={(e) =>
+                    (e.currentTarget.style.transform = "scale(1)")
+                  }
+                />
+              );
+            })
+          ) : (
+            <p className="text-center w-100">{STR[language].noImages}</p>
+          )}
+        </Modal.Body>
+      </Modal>
+
+      <Modal
+        show={!!previewImage}
+        onHide={() => setPreviewImage(null)}
+        size="xl"
+        centered
+        backdrop={true}
+        contentClassName="bg-transparent border-0 shadow-none p-0"
+        dialogClassName="m-0"
+      >
+        <div
+          onClick={() => setPreviewImage(null)} // คลิกพื้นหลังปิด
+          style={{
+            minHeight: "100vh",
+            background: "rgba(0, 0, 0, 0.9)",
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            margin: "0 auto",
+            cursor: "zoom-out",
+            overflow: "hidden",
+            padding: "0",
+          }}
+        >
+          <ZoomableImage src={previewImage} />
+        </div>
+      </Modal>
     </div>
   );
 }

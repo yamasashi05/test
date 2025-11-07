@@ -1,13 +1,24 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Modal, Button, Form } from "react-bootstrap";
+import { Modal, Button, Form, Image } from "react-bootstrap";
 import axios from "axios";
 import Swal from "sweetalert2";
 
+const token = localStorage.getItem("token");
+
 const ReportBugPage = () => {
   const navigate = useNavigate();
+  const fileInputRef = useRef(null);
   const [show, setShow] = useState(true);
   const [userId, setUserId] = useState(null);
+
+  const [formData, setFormData] = useState({
+    service: "",
+    description: "",
+    status_code: "0",
+    urls: [], 
+    previewUrls: [],
+  });
 
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
@@ -21,24 +32,45 @@ const ReportBugPage = () => {
     }
   }, []);
 
-  const [formData, setFormData] = useState({
-    service: "",
-    description: "",
-    status_code: "0",
-    url: null,
-  });
-
   const handleClose = () => {
     setShow(false);
     navigate(-1);
   };
 
+  useEffect(() => {
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }, [formData.previewUrls.length]);
+
   const handleChange = (e) =>
     setFormData({ ...formData, [e.target.name]: e.target.value });
 
   const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    setFormData({ ...formData, url: file });
+    const files = Array.from(e.target.files);
+    const previews = files.map((file) => URL.createObjectURL(file));
+
+    setFormData((prev) => ({
+      ...prev,
+      urls: [...(prev.urls || []), ...files],
+      previewUrls: [...(prev.previewUrls || []), ...previews],
+    }));
+  };
+
+  const handleRemoveImage = (index) => {
+    setFormData((prev) => {
+      const updatedUrls = [...(prev.urls || [])];
+      const updatedPreviews = [...(prev.previewUrls || [])];
+
+      updatedUrls.splice(index, 1);
+      updatedPreviews.splice(index, 1);
+
+      if (updatedUrls.length === 0 && fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+
+      return { ...prev, urls: updatedUrls, previewUrls: updatedPreviews };
+    });
   };
 
   const handleSubmit = async (e) => {
@@ -60,11 +92,16 @@ const ReportBugPage = () => {
     formDataToSend.append("status_code", formData.status_code);
     formDataToSend.append("report_type", "manual");
     if (userId) formDataToSend.append("user_id", userId);
-    if (formData.url) formDataToSend.append("url", formData.url);
 
-    const token = localStorage.getItem("token");
+    //  แนบไฟล์จริง (field name ต้องตรงกับ upload.array("images", 10))
+    formData.urls.forEach((file) => {
+      formDataToSend.append("images", file);
+    });
 
-    // 🔄 Loading Popup
+    //  แนบ images_path
+    const imagesPath = formData.urls.map((f) => f.name);
+    formDataToSend.append("images_path", JSON.stringify(imagesPath));
+
     Swal.fire({
       title: "กำลังส่งรายงาน...",
       text: "กรุณารอสักครู่",
@@ -73,23 +110,39 @@ const ReportBugPage = () => {
     });
 
     try {
-      const res = await axios.post(
-        `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs`,
-        formDataToSend,
-        {
-          headers: {
-            "Content-Type": "multipart/form-data",
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      console.log("✅ ส่งสำเร็จ:", res.data);
+      let res;
+      if (formData.bugId) {
+        // เพิ่มรูปเข้า bug ที่มีอยู่แล้ว
+        res = await axios.post(
+          `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs/${formData.bugId}/images`,
+          formDataToSend,
+          {
+            headers: {
+              "Content-Type": "multipart/form-data",
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+      } else {
+        // สร้าง bug ใหม่
+        res = await axios.post(
+          `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs`,
+          formDataToSend,
+          {
+            headers: {
+              "Content-Type": "multipart/form-data",
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+      }
 
       Swal.fire({
         icon: "success",
-        title: "✅ ส่งรายงานสำเร็จ!",
-        text: "ขอบคุณที่ช่วยแจ้งปัญหา ทีมงานจะตรวจสอบโดยเร็วที่สุด",
+        title: "✅ อัปโหลดสำเร็จ!",
+        text: formData.bugId
+          ? "เพิ่มรูปภาพเข้าในรายงานสำเร็จ"
+          : "สร้างรายงานใหม่สำเร็จ!",
         confirmButtonColor: "#28a745",
         timer: 2000,
         showConfirmButton: false,
@@ -100,7 +153,7 @@ const ReportBugPage = () => {
       console.error("❌ ส่งรายงานไม่สำเร็จ:", error);
       Swal.fire({
         icon: "error",
-        title: "❌ ส่งรายงานไม่สำเร็จ",
+        title: "❌ ไม่สำเร็จ",
         text: "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้งภายหลัง",
         confirmButtonColor: "#d33",
       });
@@ -108,13 +161,20 @@ const ReportBugPage = () => {
   };
 
   return (
-    <Modal show={show} onHide={handleClose} centered backdrop="static">
+    <Modal
+      show={show}
+      onHide={handleClose}
+      centered
+      backdrop="static"
+      size="lg"
+    >
       <Modal.Header closeButton>
         <Modal.Title>🐞 รายงานปัญหาการใช้งาน</Modal.Title>
       </Modal.Header>
 
       <Modal.Body>
         <Form onSubmit={handleSubmit}>
+          {/*  หัวข้อ */}
           <Form.Group className="mb-3">
             <Form.Label>หัวข้อหรือบริการที่พบปัญหา</Form.Label>
             <Form.Control
@@ -127,6 +187,7 @@ const ReportBugPage = () => {
             />
           </Form.Group>
 
+          {/*  รายละเอียด */}
           <Form.Group className="mb-3">
             <Form.Label>รายละเอียดของบั๊ก</Form.Label>
             <Form.Control
@@ -140,6 +201,7 @@ const ReportBugPage = () => {
             />
           </Form.Group>
 
+          {/*  ความเร่งด่วน */}
           <Form.Group className="mb-3">
             <Form.Label>ความเร่งด่วน</Form.Label>
             <Form.Select
@@ -152,13 +214,75 @@ const ReportBugPage = () => {
             </Form.Select>
           </Form.Group>
 
+          {/* 📸 แนบรูปภาพ */}
           <Form.Group className="mb-4">
-            <Form.Label>แนบภาพหน้าจอ (ถ้ามี)</Form.Label>
-            <Form.Control
+            <Form.Label>แนบภาพหน้าจอ (หลายไฟล์ได้)</Form.Label>
+            <div className="d-flex align-items-center gap-2">
+              <Button
+                variant="outline-primary"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                📁 Choose Files
+              </Button>
+            </div>
+
+            <input
               type="file"
+              ref={fileInputRef}
               accept="image/*"
+              multiple
               onChange={handleFileChange}
+              style={{ display: "none" }}
             />
+
+            {/* ✅ แสดง preview */}
+            {formData.previewUrls.length > 0 && (
+              <div className="mt-3">
+                <div className="fw-semibold mb-2">
+                  📷 ตัวอย่างภาพ ({formData.previewUrls.length} ไฟล์)
+                </div>
+                <div
+                  className="d-flex flex-wrap gap-2"
+                  style={{ maxHeight: "250px" }}
+                >
+                  {formData.previewUrls.map((preview, index) => (
+                    <div
+                      key={index}
+                      className="position-relative border rounded p-1"
+                      style={{ width: "120px", height: "120px" }}
+                    >
+                      <Image
+                        src={preview}
+                        alt={`preview-${index}`}
+                        thumbnail
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          objectFit: "cover",
+                          borderRadius: "6px",
+                        }}
+                      />
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        className="position-absolute top-0 end-0 rounded-circle d-flex align-items-center justify-content-center"
+                        style={{
+                          width: "24px",
+                          height: "24px",
+                          fontSize: "14px",
+                          padding: 0,
+                          transform: "translate(30%, -30%)", 
+                          zIndex: 10,
+                        }}
+                        onClick={() => handleRemoveImage(index)}
+                      >
+                        ✕
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </Form.Group>
 
           <div className="d-flex justify-content-end">
