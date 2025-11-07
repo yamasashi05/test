@@ -32,23 +32,7 @@ const parsePaths = (text) => {
   }
 };
 
-let ensureTablePromise = null;
-const ensureTable = () => {
-  if (!ensureTablePromise) {
-    ensureTablePromise = db.promise().query(`
-      CREATE TABLE IF NOT EXISTS intern_access_rules (
-        username VARCHAR(191) NOT NULL PRIMARY KEY,
-        paths TEXT NOT NULL,
-        updated_by VARCHAR(191) DEFAULT NULL,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-    `);
-  }
-  return ensureTablePromise;
-};
-
 const loadRules = async () => {
-  await ensureTable();
   const [rows] = await db.promise().query(
     'SELECT username, paths, updated_at, updated_by FROM intern_access_rules'
   );
@@ -67,7 +51,6 @@ const loadRules = async () => {
 };
 
 const saveRule = async (username, paths, updatedBy) => {
-  await ensureTable();
   const payload = JSON.stringify(sanitizePaths(paths));
   await db
     .promise()
@@ -84,7 +67,6 @@ const saveRule = async (username, paths, updatedBy) => {
 };
 
 const deleteRule = async (username) => {
-  await ensureTable();
   await db.promise().query('DELETE FROM intern_access_rules WHERE username = ?', [username]);
 };
 
