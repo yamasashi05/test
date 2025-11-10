@@ -1758,7 +1758,9 @@ export default function TaxMonthlyCards() {
 
       {/* สรุปยอดรายหัวข้อ */}
       <Row xs={2} md={5} className="g-3 mb-4">
-        {accountItems.map(({ code, name }) => (
+        {accountItems
+        .filter(({ code }) => totalsByItem[code] || 0 > 0)
+        .map(({ code, name }) => (
           <Col key={code}>
             <Card
               className={`text-center shadow-sm rounded-3 ${code === filterItem ? 'border border-primary border-2 bg-white' : 'bg-light'}`}
