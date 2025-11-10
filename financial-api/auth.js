@@ -47,7 +47,11 @@ router.post('/register', async (req, res) => {
       [name, username, email, hashedPassword, role, token, tokenExpires]
     );
 
-    const confirmUrl = `https://${process.env.CLIENT_URL}/verify-email?token=${token}`;
+    const rawClient = process.env.CLIENT_ORIGIN || process.env.CLIENT_URL || '';
+    // Allow providing full origin (https://domain) or just host; default to http if scheme missing
+    const origin = rawClient.startsWith('http') ? rawClient : (rawClient ? `http://${rawClient}` : '');
+    const clientOrigin = origin.replace(/\/+$/, '');
+    const confirmUrl = `${clientOrigin}/verify-email?token=${token}`;
 
     {
       const subject = `OaOffice | ยืนยันอีเมล / Email Verification`;
