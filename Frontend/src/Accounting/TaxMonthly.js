@@ -1756,28 +1756,26 @@ export default function TaxMonthlyCards() {
         </Row>
       </Row>
 
-      {/* สรุปยอดรายหัวข้อ (แสดงเฉพาะที่มีมูลค่ามากกว่า 0) */}
+      {/* สรุปยอดรายหัวข้อ */}
       <Row xs={2} md={5} className="g-3 mb-4">
-        {accountItems
-          .filter(({ code }) => parseFloat(totalsByItem[code] || 0) > 0)
-          .map(({ code, name }) => (
-            <Col key={code}>
-              <Card
-                className={`text-center shadow-sm rounded-3 ${code === filterItem ? 'border border-primary border-2 bg-white' : 'bg-light'}`}
-                onClick={() => setFilterItem(code === filterItem ? null : code)}
-                style={{ cursor: 'pointer' }}
-                aria-pressed={code === filterItem}
-                aria-label={`กรองบริษัทที่มีหัวข้อ ${name}`}
-              >
-                <Card.Body>
-                  <Card.Title className="small text-primary">
-                    <i className="bi bi-calculator me-1" />{name}
-                  </Card.Title>
-                  <div className="fw-bold">{(totalsByItem[code] || 0).toLocaleString()} {L.currency}</div>
-                </Card.Body>
-              </Card>
-            </Col>
-          ))}
+        {accountItems.map(({ code, name }) => (
+          <Col key={code}>
+            <Card
+              className={`text-center shadow-sm rounded-3 ${code === filterItem ? 'border border-primary border-2 bg-white' : 'bg-light'}`}
+              onClick={() => setFilterItem(code === filterItem ? null : code)}
+              style={{ cursor: 'pointer' }}
+              aria-pressed={code === filterItem}
+              aria-label={`กรองบริษัทที่มีหัวข้อ ${name}`}
+            >
+              <Card.Body>
+                <Card.Title className="small text-primary">
+                  <i className="bi bi-calculator me-1" />{name}
+                </Card.Title>
+                <div className="fw-bold">{(totalsByItem[code] || 0).toLocaleString()} {L.currency}</div>
+              </Card.Body>
+            </Card>
+          </Col>
+        ))}
       </Row>
 
       {/* ตัวเลือกเดือนแบบกลางหน้า */}
