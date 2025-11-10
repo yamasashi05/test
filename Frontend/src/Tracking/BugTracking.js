@@ -34,16 +34,18 @@ import ZoomableImage from "../Components/ZoomableImage";
 export default function BugTracking() {
   const [bugs, setBugs] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [chartData, setChartData] = useState([]);
   const [socket, setSocket] = useState(null);
-  const [bugReportData, setBugReportData] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [modalImages, setModalImages] = useState([]);
-  const [selectedStatus, setSelectedStatus] = useState(null);
+  const [selectedStatus, setSelectedStatus] = useState("open");
+  const [workloadData, setWorkloadData] = useState([]);
+  const [viewMode, setViewMode] = useState("all");
   const [filters, setFilters] = useState({
     q: "",
     status: "",
     assignee: "",
-    progress: "",
+    progress: "open",
     start: "",
     end: "",
   });
@@ -113,11 +115,11 @@ export default function BugTracking() {
         done: "Completed",
         cancel: "Cancelled",
         id: "ID",
-        bugStatusChart: "📊 Bug Status Overview",
-        trendChart: "📈 Daily Open/Closed Bugs",
+        bugStatusChart: "Bug Status Overview",
         images: "Images",
         noImages: "No images available",
         noData: "No bug data",
+        myTask: "My Tasks", 
         chartTitle: {
           dailyStatus: "Bugs by Status",
           dailyTrend: "Daily Open/Closed Bugs",
@@ -133,6 +135,7 @@ export default function BugTracking() {
           cancel: "Cancelled",
         },
         assignee: "Assignee",
+        workLoad: "Work In Progress",
         reporter: "Reporter",
         acceptedBy: "Accepted by",
         completedBy: "Completed by",
@@ -172,11 +175,11 @@ export default function BugTracking() {
         done: "เสร็จสิ้น",
         cancel: "ยกเลิก",
         id: "รหัส",
-        bugStatusChart: "📊 สถานะของบั๊ก",
-        trendChart: "📈 แนวโน้มบั๊กเปิด/ปิดรายวัน",
+        bugStatusChart: "สถานะของบั๊ก",
         images: "รูปภาพ",
         noImages: "ไม่มีรูปภาพ",
         noData: "ไม่มีข้อมูลบั๊ก",
+        myTask: "งานของฉัน",
         chartTitle: {
           dailyStatus: "จำนวนบั๊กตามสถานะ",
           dailyTrend: "เปิด/ปิดบั๊กในแต่ละวัน",
@@ -192,6 +195,7 @@ export default function BugTracking() {
           cancel: "ยกเลิก",
         },
         description: "รายละเอียด",
+        workLoad: "งานที่กำลังดำเนินอยู่",
         acceptedBy: "รับงานโดย",
         completedBy: "เสร็จสิ้นโดย",
         cancelledBy: "ยกเลิกโดย",
@@ -226,7 +230,7 @@ export default function BugTracking() {
   const fetchBugs = async (overrideParams = null) => {
     setLoading(true);
     try {
-      //  ถ้ามี overrideParams ให้ใช้เฉพาะนั้นเลย
+      // 🧩 กำหนด params
       const params = overrideParams
         ? { limit: 50, ...overrideParams }
         : {
@@ -236,6 +240,7 @@ export default function BugTracking() {
             ),
           };
 
+      // 🚀 ดึงข้อมูลบั๊ก
       const res = await axios.get(
         `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs`,
         {
@@ -244,9 +249,10 @@ export default function BugTracking() {
         }
       );
 
-      console.log(res);
-
       setBugs(res.data || []);
+
+      // 🔁 โหลดกราฟใหม่ทุกครั้งที่ fetchBugs สำเร็จ
+      await Promise.all([fetchBugSummary(), fetchWorkload()]);
     } catch (err) {
       console.error("❌ Error loading bugs:", err);
       Swal.fire({
@@ -256,6 +262,89 @@ export default function BugTracking() {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchMyTasks = async () => {
+    const { id: userId } = getUserInfo();
+    if (!userId) {
+      Swal.fire("ไม่พบข้อมูลผู้ใช้", "กรุณาเข้าสู่ระบบใหม่อีกครั้ง", "error");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs`,
+        {
+          params: {
+            progress: "in_progress",
+            accept_id: userId, // 🧠 ดึงเฉพาะงานของตัวเอง
+          },
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      setBugs(res.data || []);
+      setSelectedStatus("in_progress");
+
+      // โหลดกราฟใหม่ด้วย
+      await Promise.all([fetchBugSummary(), fetchWorkload()]);
+    } catch (err) {
+      console.error("❌ Error loading my tasks:", err);
+      Swal.fire("โหลดงานของฉันไม่สำเร็จ", "", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchWorkload = async () => {
+    try {
+      const res = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/bug-tracking/workload`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      setWorkloadData(res.data || []);
+    } catch (err) {
+      console.error("❌ Fetch workload failed:", err);
+    }
+  };
+
+  const fetchBugSummary = async () => {
+    try {
+      const res = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/bug-tracking/stats/summary`,
+        {
+          params: { scope: "all" },
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      console.log(res.data, "summary");
+
+      const byProgress = res.data?.by_progress || {};
+
+      const counts = {
+        open: byProgress.open || 0,
+        in_progress: byProgress.in_progress || 0,
+        done: byProgress.done || 0,
+        cancel: byProgress.cancel || 0,
+      };
+
+      setChartData([
+        { name: STR[language].waiting, key: "open", value: counts.open },
+        {
+          name: STR[language].inProgress,
+          key: "in_progress",
+          value: counts.in_progress,
+        },
+        { name: STR[language].done, key: "done", value: counts.done },
+        { name: STR[language].cancel, key: "cancel", value: counts.cancel },
+      ]);
+    } catch (err) {
+      console.error("❌ Error summary:", err);
     }
   };
 
@@ -300,23 +389,30 @@ export default function BugTracking() {
 
   // ------------ socket + initial load ------------
   useEffect(() => {
-    fetchBugs();
-  }, []);
+    fetchBugs({ progress: "open" });
+    fetchBugSummary();
+    fetchWorkload();
+  }, [language]);
 
   useEffect(() => {
     const s = io(process.env.REACT_APP_API_URL, {
       auth: { token },
       transports: ["websocket"],
     });
+
     setSocket(s);
+
     s.on("connect", () => console.log("✅ Socket connected"));
     s.on("bugUpdated", () => {
-      // ถ้ามี selectedStatus ให้รีโหลดโดยยังคง progress ไว้
-      if (selectedStatus) fetchBugs({ progress: selectedStatus });
-      else fetchBugs();
+      console.log("🔄 bugUpdated event received");
+      // เรียกข้อมูลใหม่ทั้งหมด
+      fetchBugs({ progress: selectedStatus || "" });
+      fetchBugSummary();
+      fetchWorkload();
     });
+
     return () => s.disconnect();
-  }, [selectedStatus]);
+  }, []);
 
   const handleAcceptBug = async (bugId) => {
     const { id: userId, username } = getUserInfo();
@@ -337,8 +433,6 @@ export default function BugTracking() {
       updated_by: userId,
       updated_by_name: username,
     };
-
-    console.log(payload, " accept");
 
     try {
       await axios.patch(
@@ -466,20 +560,19 @@ export default function BugTracking() {
     const now = new Date().toISOString().slice(0, 19).replace("T", " "); // เวลาปัจจุบัน
     const payload = {
       progress: "cancel",
-      is_deleted: 1,
       updated_by: userId,
       updated_by_name: username,
       closed_at: now,
     };
 
-    console.log("ส่งข้อมูลยกเลิก:", payload);
+    console.log(payload, " cancel");
 
     try {
       await axios.delete(
         `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs/${bugId}`,
         {
           headers: { Authorization: `Bearer ${token}` },
-          data: payload, 
+          data: payload,
         }
       );
 
@@ -499,43 +592,6 @@ export default function BugTracking() {
     }
   };
 
-  const workloadData = useMemo(() => {
-    if (!bugs.length) return [];
-
-    const grouped = {};
-
-    bugs.forEach((b) => {
-      if (b.progress !== "in_progress") return;
-      const user = b.accept_name || "Unassigned";
-      if (!grouped[user]) grouped[user] = { user, in_progress: 0 };
-      grouped[user].in_progress++;
-    });
-
-    return Object.values(grouped);
-  }, [bugs]);
-
-  // ------------ chart data & interaction ------------
-  const chartData = useMemo(() => {
-    const counts = { open: 0, in_progress: 0, done: 0, cancel: 0 };
-    bugs.forEach((b) => {
-      if (counts[b.progress] !== undefined) counts[b.progress]++;
-    });
-    return [
-      { name: STR[language].statusMap.open, key: "open", value: counts.open },
-      {
-        name: STR[language].statusMap.in_progress,
-        key: "in_progress",
-        value: counts.in_progress,
-      },
-      { name: STR[language].statusMap.done, key: "done", value: counts.done },
-      {
-        name: STR[language].statusMap.cancel,
-        key: "cancel",
-        value: counts.cancel,
-      },
-    ];
-  }, [bugs, language, STR]);
-
   const COLORS = ["#2f2cff", "#faad14", "#52c41a", "#ff4d4f"];
 
   // เมื่อคลิกแท่งกราฟ ให้เรียก API เพื่อกรอง (backend) และเก็บ selectedStatus
@@ -549,6 +605,16 @@ export default function BugTracking() {
       setFilters((prev) => ({ ...prev, progress: statusKey }));
       fetchBugs({ progress: statusKey });
     }
+  };
+
+  const handleChartBackgroundClick = (e) => {
+    if (!chartData.length) return;
+    const chartRect = e.currentTarget.getBoundingClientRect();
+    const clickX = e.clientX - chartRect.left;
+    const barWidth = chartRect.width / chartData.length;
+    const index = Math.floor(clickX / barWidth);
+    const target = chartData[index];
+    if (target) handleChartClick(target.key);
   };
 
   // สร้าง filtered list for display (we use server filtering but keep this as fallback)
@@ -567,117 +633,132 @@ export default function BugTracking() {
       <h2 className="text-center mb-4">{STR[language].bugSystem}</h2>
 
       {/* search / filters */}
-      <Form className="mb-3">
-        <Row className="g-2 align-items-end">
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>{STR[language].status}</Form.Label>
-              <Form.Select
-                name="status"
-                value={filters.status}
-                onChange={(e) =>
-                  setFilters({ ...filters, status: e.target.value })
-                }
+      <div className="d-flex justify-content-center">
+        <Form
+          className="mb-3 text-center"
+          style={{ width: "100%", maxWidth: "1200px" }}
+        >
+          <Row className="g-2 align-items-end justify-content-center">
+            <Col md={2}>
+              <Form.Group>
+                <Form.Label>{STR[language].status}</Form.Label>
+                <Form.Select
+                  name="status"
+                  value={filters.status}
+                  onChange={(e) =>
+                    setFilters({ ...filters, status: e.target.value })
+                  }
+                >
+                  <option value="">{STR[language].all}</option>
+                  <option value="manual">Manual</option>
+                  <option value="auto">Auto</option>
+                </Form.Select>
+              </Form.Group>
+            </Col>
+
+            <Col md={2}>
+              <Form.Group>
+                <Form.Label>{STR[language].progress}</Form.Label>
+                <Form.Select
+                  name="progress"
+                  value={filters.progress}
+                  onChange={(e) =>
+                    setFilters({ ...filters, progress: e.target.value })
+                  }
+                >
+                  <option value="">{STR[language].all}</option>
+                  <option value="open">{STR[language].waiting}</option>
+                  <option value="in_progress">
+                    {STR[language].inProgress}
+                  </option>
+                  <option value="done">{STR[language].done}</option>
+                  <option value="cancel">{STR[language].cancel}</option>
+                </Form.Select>
+              </Form.Group>
+            </Col>
+
+            <Col md={2}>
+              <Form.Group>
+                <Form.Label>{STR[language].assignee}</Form.Label>
+                <Form.Control
+                  name="assignee"
+                  value={filters.assignee}
+                  onChange={(e) =>
+                    setFilters({ ...filters, assignee: e.target.value })
+                  }
+                  placeholder={STR[language].assignee}
+                />
+              </Form.Group>
+            </Col>
+
+            <Col md={2}>
+              <Form.Group>
+                <Form.Label>{STR[language].startDate}</Form.Label>
+                <Form.Control
+                  type="date"
+                  name="start"
+                  value={filters.start}
+                  onChange={(e) =>
+                    setFilters({ ...filters, start: e.target.value })
+                  }
+                />
+              </Form.Group>
+            </Col>
+
+            <Col md={2}>
+              <Form.Group>
+                <Form.Label>{STR[language].endDate}</Form.Label>
+                <Form.Control
+                  type="date"
+                  name="end"
+                  value={filters.end}
+                  onChange={(e) =>
+                    setFilters({ ...filters, end: e.target.value })
+                  }
+                />
+              </Form.Group>
+            </Col>
+
+            <Col md={9}>
+              <Form.Group>
+                <Form.Label>{STR[language].keyword}</Form.Label>
+                <Form.Control
+                  name="q"
+                  value={filters.q}
+                  onChange={(e) =>
+                    setFilters({ ...filters, q: e.target.value })
+                  }
+                  placeholder="เช่น API ล่ม, error 500"
+                />
+              </Form.Group>
+            </Col>
+
+            <Col md={1}>
+              <Button
+                variant="primary"
+                className="w-100"
+                onClick={() => fetchBugs()}
               >
-                <option value="">{STR[language].all}</option>
-                <option value="manual">Manual</option>
-                <option value="auto">Auto</option>
-              </Form.Select>
-            </Form.Group>
-          </Col>
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>{STR[language].progress}</Form.Label>
-              <Form.Select
-                name="progress"
-                value={filters.progress}
-                onChange={(e) =>
-                  setFilters({ ...filters, progress: e.target.value })
-                }
-              >
-                <option value="">{STR[language].all}</option>
-                <option value="open">{STR[language].waiting}</option>
-                <option value="in_progress">{STR[language].inProgress}</option>
-                <option value="done">{STR[language].done}</option>
-                <option value="cancel">{STR[language].cancel}</option>
-              </Form.Select>
-            </Form.Group>
-          </Col>
-
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>{STR[language].assignee}</Form.Label>
-              <Form.Control
-                name="assignee"
-                value={filters.assignee}
-                onChange={(e) =>
-                  setFilters({ ...filters, assignee: e.target.value })
-                }
-                placeholder={STR[language].assignee}
-              />
-            </Form.Group>
-          </Col>
-
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>{STR[language].startDate}</Form.Label>
-              <Form.Control
-                type="date"
-                name="start"
-                value={filters.start}
-                onChange={(e) =>
-                  setFilters({ ...filters, start: e.target.value })
-                }
-              />
-            </Form.Group>
-          </Col>
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>{STR[language].endDate}</Form.Label>
-              <Form.Control
-                type="date"
-                name="end"
-                value={filters.end}
-                onChange={(e) =>
-                  setFilters({ ...filters, end: e.target.value })
-                }
-              />
-            </Form.Group>
-          </Col>
-
-          <Col md={11}>
-            <Form.Group>
-              <Form.Label>{STR[language].keyword}</Form.Label>
-              <Form.Control
-                name="q"
-                value={filters.q}
-                onChange={(e) => setFilters({ ...filters, q: e.target.value })}
-                placeholder="เช่น API ล่ม, error 500"
-              />
-            </Form.Group>
-          </Col>
-          <Col md={1}>
-            <Button
-              variant="primary"
-              className="w-100"
-              onClick={() => fetchBugs()}
-            >
-              <FaSearch />
-            </Button>
-          </Col>
-        </Row>
-      </Form>
+                <FaSearch />
+              </Button>
+            </Col>
+          </Row>
+        </Form>
+      </div>
 
       {/* Chart + reset button */}
       <Row className="mb-3">
         <Col md={6}>
-          <Card className="shadow-sm h-100">
+          <Card className="shadow-sm h-70">
             <Card.Body>
               <h5 className="text-center mb-3">
-                {STR[language].bugStatusChart}
+               📊 {STR[language].bugStatusChart}
               </h5>
-              <div style={{ width: "100%", height: 300 }}>
-                <ResponsiveContainer>
+              <div
+                style={{ width: "100%", height: 300 }}
+                onClick={handleChartBackgroundClick}
+              >
+                <ResponsiveContainer style={{ cursor: "pointer" }}>
                   <BarChart
                     data={chartData}
                     margin={{ top: 20, right: 30, left: 0, bottom: 0 }}
@@ -691,7 +772,7 @@ export default function BugTracking() {
                           key={`cell-${index}`}
                           fill={COLORS[index % COLORS.length]}
                           cursor="pointer"
-                          onClick={() => handleChartClick(entry.key)}
+                          onClick={() => handleChartClick(entry.key)} 
                         />
                       ))}
                       <LabelList dataKey="value" position="top" />
@@ -718,28 +799,27 @@ export default function BugTracking() {
           </Card>
         </Col>
         <Col md={6}>
-          <Card className="shadow-sm">
+          <Card className="shadow-sm h-70">
             <Card.Body>
-              <h5 className="text-center mb-3">
-                👷 งานที่กำลังดำเนินการ (In Progress)
-              </h5>
-              <div style={{ width: "100%", height: 400 }}>
+              <h5 className="text-center mb-3">👷 {STR[language].workLoad}</h5>
+              <div style={{ width: "100%", height: 300 }}>
                 <ResponsiveContainer>
                   <BarChart
                     data={workloadData}
-                    margin={{ top: 20, right: 30, left: 20, bottom: 40 }}
+                    margin={{ top: 20, right: 30, left: 0, bottom: 0 }}
                   >
-                    <XAxis
-                      dataKey="user"
-                      angle={-20}
-                      textAnchor="end"
-                      interval={0}
-                      height={70}
-                    />
+                    <XAxis dataKey="name" />
                     <YAxis allowDecimals={false} />
                     <Tooltip />
-                    <Bar dataKey="in_progress" fill="#faad14" name="กำลังทำ">
-                      <LabelList dataKey="in_progress" position="top" />
+                    <Bar dataKey="value" barSize={60}>
+                      {workloadData.map((entry, index) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill="#FFD700"
+                          cursor="default"
+                        />
+                      ))}
+                      <LabelList dataKey="value" position="top" />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
@@ -756,6 +836,33 @@ export default function BugTracking() {
         </div>
       ) : (
         <div className="bug-table-wrapper">
+          <Col md={2} className="mb-2">
+            {viewMode === "all" ? (
+              <Button
+                variant="warning"
+                className="w-100"
+                onClick={() => {
+                  setViewMode("mine");
+                  fetchMyTasks();
+                }}
+              >
+                {STR[language].myTask}
+              </Button>
+            ) : (
+              <Button
+                variant="secondary"
+                className="w-100"
+                onClick={() => {
+                  setViewMode("all");
+                  setSelectedStatus(null);
+                  setFilters((p) => ({ ...p, progress: "" }));
+                  fetchBugs({ progress: "" });
+                }}
+              >
+                ดูทั้งหมด
+              </Button>
+            )}
+          </Col>
           <table className="table table-striped table-bordered table-hover mb-0">
             <thead className="sticky-header">
               <tr>
@@ -785,28 +892,28 @@ export default function BugTracking() {
                     </td>
                     <td>{bug.accept_name}</td>
                     <td
-  style={{
-    color:
-      bug.progress === "done"
-        ? "green"
-        : bug.progress === "cancel"
-        ? "red"
-        : bug.progress === "open"
-        ? "blue"
-        : bug.progress === "in_progress"
-        ? "orange"
-        : "inherit",
-    fontWeight:
-      bug.progress === "done" ||
-      bug.progress === "cancel" ||
-      bug.progress === "open" ||
-      bug.progress === "in_progress"
-        ? "bold"
-        : "normal",
-  }}
->
-  {STR[language].statusMap[bug.progress] || bug.progress}
-</td>
+                      style={{
+                        color:
+                          bug.progress === "done"
+                            ? "green"
+                            : bug.progress === "cancel"
+                            ? "red"
+                            : bug.progress === "open"
+                            ? "blue"
+                            : bug.progress === "in_progress"
+                            ? "orange"
+                            : "inherit",
+                        fontWeight:
+                          bug.progress === "done" ||
+                          bug.progress === "cancel" ||
+                          bug.progress === "open" ||
+                          bug.progress === "in_progress"
+                            ? "bold"
+                            : "normal",
+                      }}
+                    >
+                      {STR[language].statusMap[bug.progress] || bug.progress}
+                    </td>
                     <td>{bug.created_by_name || "-"}</td>
                     <td>
                       <Button
