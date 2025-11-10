@@ -30,7 +30,7 @@ const WORKPLACE_PROCESS_GUIDE = {
     '2) Click Manage Contracts on the company row to open the modal and set Contract Date, Expire Date, Contract No., and optional Source URL.',
     '3) Link the SME company via the dropdown (required before invoicing) and add contract items with the Add Services picker; only COA in groups G1/G2 are available and each must have a THB amount.',
     '4) Save your changes. Status badges indicate whether the company has contracts, SME linkage, invoices, or receipts on file.',
-    '5) Use Create Invoice to generate the monthly invoice. The dialog lets you adjust send/created/due dates (defaults send on day 5, due +7). The backend posts to /api/invoices/from-monthly-tax and auto-schedules LINE notifications with /api/scheduler/lineflex-service-contract-invoice/auto.',
+    '5) Use Create Invoice to generate the monthly invoice. The dialog lets you adjust send/created/due dates (defaults send on day 5, due +7). If the invoice is created from a service contract, it is automatically scheduled to send on the 5th of every month unless you override the date. The backend posts to /api/invoices/from-monthly-tax and auto-schedules LINE notifications with /api/scheduler/lineflex-service-contract-invoice/auto.',
     '6) After an invoice exists, Receive Payment opens the receipt form, and Export Excel lets you download the contract dataset with the fields you selected.',
   ].join('\n'),
   th: [
@@ -48,7 +48,7 @@ const WORKPLACE_PROCESS_GUIDE = {
     '2) กดปุ่ม จัดการสัญญา ในแถวนั้นเพื่อเปิดหน้าต่าง ตั้งค่า Contract Date, Expire Date, Contract No. และ Source URL (ถ้ามี).',
     '3) เชื่อมบริษัท SME ผ่าน dropdown (จำเป็นก่อนออกบิล) แล้วกด เพิ่มบริการ เพื่อเลือก COA (G1/G2 เท่านั้น) พร้อมกรอกจำนวนเงินต่อรายการ.',
     '4) บันทึกข้อมูล สถานะทางขวาจะแจ้งว่ามีสัญญา เชื่อม SME แล้ว และมีใบแจ้งหนี้/ใบเสร็จหรือไม่.',
-    '5) ปุ่ม สร้างใบแจ้งหนี้ ให้กำหนด Invoice Sending Date, Invoice Date, Due Date (ค่าเริ่มต้นส่งวันที่ 5 ครบกำหนด +7 วัน) แล้ว backend จะเรียก /api/invoices/from-monthly-tax และ /api/scheduler/lineflex-service-contract-invoice/auto เพื่อตั้งเตือน LINE อัตโนมัติ.',
+    '5) ปุ่ม สร้างใบแจ้งหนี้ ให้กำหนด Invoice Sending Date, Invoice Date, Due Date (ค่าเริ่มต้นส่งวันที่ 5 ครบกำหนด +7 วัน) หากสร้างจากสัญญาบริการระบบจะตั้งรอบส่งอัตโนมัติเป็นวันที่ 5 ทุกเดือนจนกว่าจะปรับเอง แล้ว backend จะเรียก /api/invoices/from-monthly-tax และ /api/scheduler/lineflex-service-contract-invoice/auto เพื่อตั้งเตือน LINE อัตโนมัติ.',
     '6) เมื่อมีใบแจ้งหนี้แล้ว สามารถกด รับชำระเงิน เพื่อเปิดฟอร์มใบเสร็จ และใช้ปุ่ม Export Excel สำหรับรายงานข้อมูลสัญญา.',
   ].join('\n'),
 };
