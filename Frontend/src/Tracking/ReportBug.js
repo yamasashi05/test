@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button, Form, Image, Card, Container } from "react-bootstrap";
 import axios from "axios";
@@ -10,7 +10,9 @@ const ReportBugPage = () => {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
   const [userId, setUserId] = useState(null);
-
+  const [language, setLanguage] = useState(
+    () => localStorage.getItem("language") || "th"
+  );
   const [formData, setFormData] = useState({
     service: "",
     description: "",
@@ -30,6 +32,76 @@ const ReportBugPage = () => {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [formData]);
+
+  const STR = useMemo(
+    () => ({
+      th: {
+        title: "🐞 รายงานปัญหาการใช้งาน",
+        service: "หัวข้อหรือบริการที่พบปัญหา",
+        desc: "รายละเอียดของบั๊ก",
+        urgency: "ความเร่งด่วน",
+        normal: "ปกติ",
+        urgent: "รีบแก้ไข",
+        attach: "แนบภาพหน้าจอ (หลายไฟล์ได้)",
+        choose: "📁 เลือกไฟล์",
+        preview: "📷 ตัวอย่างภาพ",
+        cancel: "ยกเลิก",
+        submit: "ส่งรายงาน",
+        uploading: "กำลังส่งรายงาน...",
+        wait: "กรุณารอสักครู่",
+        successTitle: "✅ อัปโหลดสำเร็จ!",
+        successText: "สร้างรายงานใหม่สำเร็จ!",
+        errorTitle: "❌ ไม่สำเร็จ",
+        errorText: "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้งภายหลัง",
+        warningTitle: "⚠️ กรุณากรอกข้อมูลให้ครบ",
+        warningText: "โปรดระบุหัวข้อและรายละเอียดก่อนส่งรายงาน",
+        placeholders: {
+          service: "เช่น ระบบจัดการพนักงาน",
+          desc: "อธิบายปัญหาที่พบ...",
+        },
+      },
+      en: {
+        title: "🐞 Report a Bug",
+        service: "Service or Module with Issue",
+        desc: "Bug Details",
+        urgency: "Urgency",
+        normal: "Normal",
+        urgent: "Urgent",
+        attach: "Attach Screenshots (Multiple allowed)",
+        choose: "📁 Choose Files",
+        preview: "📷 Preview",
+        cancel: "Cancel",
+        submit: "Submit",
+        uploading: "Submitting report...",
+        wait: "Please wait",
+        successTitle: "✅ Uploaded Successfully!",
+        successText: "New bug report created successfully!",
+        errorTitle: "❌ Failed",
+        errorText: "An error occurred. Please try again later.",
+        warningTitle: "⚠️ Please complete all fields",
+        warningText: "You must fill in both the title and description.",
+        placeholders: {
+          service: "e.g. Employee Management System",
+          desc: "Describe the issue you encountered...",
+        },
+      },
+    }),
+    []
+  );
+
+  useEffect(() => {
+    const onLangEvt = (e) =>
+      setLanguage(e.detail || localStorage.getItem("language") || "th");
+    const onStorage = (e) => {
+      if (e.key === "language") setLanguage(e.newValue || "th");
+    };
+    window.addEventListener("language-changed", onLangEvt);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("language-changed", onLangEvt);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
 
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
@@ -78,8 +150,8 @@ const ReportBugPage = () => {
     if (!formData.service.trim() || !formData.description.trim()) {
       Swal.fire({
         icon: "warning",
-        title: "⚠️ กรุณากรอกข้อมูลให้ครบ",
-        text: "โปรดระบุหัวข้อและรายละเอียดก่อนส่งรายงาน",
+        title: STR[language].warningTitle,
+        text: STR[language].warningText,
         confirmButtonColor: "#3085d6",
       });
       return;
@@ -100,8 +172,8 @@ const ReportBugPage = () => {
     formDataToSend.append("images_path", JSON.stringify(imagesPath));
 
     Swal.fire({
-      title: "กำลังส่งรายงาน...",
-      text: "กรุณารอสักครู่",
+      title: STR[language].uploading,
+      text: STR[language].wait,
       allowOutsideClick: false,
       didOpen: () => Swal.showLoading(),
     });
@@ -120,9 +192,8 @@ const ReportBugPage = () => {
 
       Swal.fire({
         icon: "success",
-        title: "✅ อัปโหลดสำเร็จ!",
-        text: "สร้างรายงานใหม่สำเร็จ!",
-        confirmButtonColor: "#28a745",
+        title: STR[language].successTitle,
+        text: STR[language].successText,
         timer: 2000,
         showConfirmButton: false,
       });
@@ -130,10 +201,10 @@ const ReportBugPage = () => {
       setTimeout(() => navigate(-1), 1500);
     } catch (error) {
       console.error("❌ ส่งรายงานไม่สำเร็จ:", error);
-      Swal.fire({
+       Swal.fire({
         icon: "error",
-        title: "❌ ไม่สำเร็จ",
-        text: "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้งภายหลัง",
+        title: STR[language].errorTitle,
+        text: STR[language].errorText,
         confirmButtonColor: "#d33",
       });
     }
@@ -143,54 +214,54 @@ const ReportBugPage = () => {
     <Container className="py-4">
       <Card className="shadow-lg mx-auto" style={{ maxWidth: "720px" }}>
         <Card.Body>
-          <h4 className="text-center mb-4">🐞 รายงานปัญหาการใช้งาน</h4>
+          <h4 className="text-center mb-4">{STR[language].title}</h4>
 
           <Form onSubmit={handleSubmit}>
             <Form.Group className="mb-3">
-              <Form.Label>หัวข้อหรือบริการที่พบปัญหา</Form.Label>
+              <Form.Label>{STR[language].service}</Form.Label>
               <Form.Control
                 type="text"
                 name="service"
                 value={formData.service}
                 onChange={handleChange}
-                placeholder="เช่น ระบบจัดการพนักงาน"
+                placeholder={STR[language].placeholders.service}
                 required
               />
             </Form.Group>
 
             <Form.Group className="mb-3">
-              <Form.Label>รายละเอียดของบั๊ก</Form.Label>
+              <Form.Label>{STR[language].desc}</Form.Label>
               <Form.Control
                 as="textarea"
                 rows={4}
                 name="description"
                 value={formData.description}
                 onChange={handleChange}
-                placeholder="อธิบายปัญหาที่พบ..."
+                placeholder={STR[language].placeholders.desc}
                 required
               />
             </Form.Group>
 
             <Form.Group className="mb-3">
-              <Form.Label>ความเร่งด่วน</Form.Label>
+              <Form.Label>{STR[language].urgency}</Form.Label>
               <Form.Select
                 name="status_code"
                 value={formData.status_code}
                 onChange={handleChange}
               >
-                <option value="0">ปกติ</option>
-                <option value="1">รีบแก้ไข</option>
+                <option value="0">{STR[language].normal}</option>
+                <option value="1">{STR[language].urgent}</option>
               </Form.Select>
             </Form.Group>
 
             <Form.Group className="mb-4">
-              <Form.Label>แนบภาพหน้าจอ (หลายไฟล์ได้)</Form.Label>
+              <Form.Label>{STR[language].attach}</Form.Label>
               <div className="d-flex align-items-center gap-2">
                 <Button
                   variant="outline-primary"
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  📁 Choose Files
+                  {STR[language].choose}
                 </Button>
               </div>
 
@@ -206,7 +277,7 @@ const ReportBugPage = () => {
               {formData.previewUrls.length > 0 && (
                 <div className="mt-3">
                   <div className="fw-semibold mb-2">
-                    📷 ตัวอย่างภาพ ({formData.previewUrls.length} ไฟล์)
+                    {STR[language].preview} ({formData.previewUrls.length} ไฟล์)
                   </div>
                   <div
                     className="d-flex flex-wrap gap-2"
@@ -253,11 +324,11 @@ const ReportBugPage = () => {
             </Form.Group>
 
             <div className="d-flex justify-content-end">
-              <Button variant="secondary" onClick={() => navigate(-1)}>
-                ยกเลิก
+              <Button variant="secondary" >
+                {STR[language].cancel}
               </Button>
               <Button type="submit" className="ms-2">
-                ส่งรายงาน
+                {STR[language].submit}
               </Button>
             </div>
           </Form>

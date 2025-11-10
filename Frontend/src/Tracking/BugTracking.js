@@ -119,7 +119,7 @@ export default function BugTracking() {
         images: "Images",
         noImages: "No images available",
         noData: "No bug data",
-        myTask: "My Tasks", 
+        myTask: "My Tasks",
         chartTitle: {
           dailyStatus: "Bugs by Status",
           dailyTrend: "Daily Open/Closed Bugs",
@@ -596,16 +596,12 @@ export default function BugTracking() {
 
   // เมื่อคลิกแท่งกราฟ ให้เรียก API เพื่อกรอง (backend) และเก็บ selectedStatus
   const handleChartClick = (statusKey) => {
-    if (selectedStatus === statusKey) {
-      setSelectedStatus(null);
-      setFilters((prev) => ({ ...prev, progress: "" }));
-      fetchBugs({ progress: "" });
-    } else {
-      setSelectedStatus(statusKey);
-      setFilters((prev) => ({ ...prev, progress: statusKey }));
-      fetchBugs({ progress: statusKey });
-    }
-  };
+  if (selectedStatus === statusKey) return;
+
+  setSelectedStatus(statusKey);
+  setFilters((prev) => ({ ...prev, progress: statusKey }));
+  fetchBugs({ progress: statusKey });
+};
 
   const handleChartBackgroundClick = (e) => {
     if (!chartData.length) return;
@@ -752,10 +748,10 @@ export default function BugTracking() {
           <Card className="shadow-sm h-70">
             <Card.Body>
               <h5 className="text-center mb-3">
-               📊 {STR[language].bugStatusChart}
+                📊 {STR[language].bugStatusChart}
               </h5>
               <div
-                style={{ width: "100%", height: 300 }}
+                style={{ width: "100%", height: 350 }}
                 onClick={handleChartBackgroundClick}
               >
                 <ResponsiveContainer style={{ cursor: "pointer" }}>
@@ -772,7 +768,7 @@ export default function BugTracking() {
                           key={`cell-${index}`}
                           fill={COLORS[index % COLORS.length]}
                           cursor="pointer"
-                          onClick={() => handleChartClick(entry.key)} 
+                          onClick={() => handleChartClick(entry.key)}
                         />
                       ))}
                       <LabelList dataKey="value" position="top" />
@@ -780,21 +776,7 @@ export default function BugTracking() {
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              {selectedStatus && (
-                <div className="text-center mt-2">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      setSelectedStatus(null);
-                      setFilters((p) => ({ ...p, progress: "" }));
-                      fetchBugs({ progress: "" });
-                    }}
-                  >
-                    {STR[language].showAll}
-                  </Button>
-                </div>
-              )}
+              
             </Card.Body>
           </Card>
         </Col>
@@ -802,7 +784,7 @@ export default function BugTracking() {
           <Card className="shadow-sm h-70">
             <Card.Body>
               <h5 className="text-center mb-3">👷 {STR[language].workLoad}</h5>
-              <div style={{ width: "100%", height: 300 }}>
+              <div style={{ width: "100%", height: 350 }}>
                 <ResponsiveContainer>
                   <BarChart
                     data={workloadData}
@@ -836,33 +818,34 @@ export default function BugTracking() {
         </div>
       ) : (
         <div className="bug-table-wrapper">
+          <div className="d-flex gap-3">
+
           <Col md={2} className="mb-2">
-            {viewMode === "all" ? (
-              <Button
-                variant="warning"
-                className="w-100"
-                onClick={() => {
-                  setViewMode("mine");
-                  fetchMyTasks();
-                }}
-              >
-                {STR[language].myTask}
-              </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                className="w-100"
-                onClick={() => {
-                  setViewMode("all");
-                  setSelectedStatus(null);
-                  setFilters((p) => ({ ...p, progress: "" }));
-                  fetchBugs({ progress: "" });
-                }}
-              >
-                ดูทั้งหมด
-              </Button>
-            )}
+            <Button
+              variant="warning"
+              className="w-100"
+              onClick={() => {
+                setViewMode("mine");
+                fetchMyTasks();
+              }}
+            >
+              {STR[language].myTask}
+            </Button>
           </Col>
+          <Col md={2} className="mb-2">
+            <Button
+              className="w-100"
+              variant="secondary"
+              onClick={() => {
+                setSelectedStatus(null);
+                setFilters((p) => ({ ...p, progress: "" }));
+                fetchBugs({ progress: "" });
+              }}
+              >
+              {STR[language].showAll}
+            </Button>
+          </Col>
+              </div>
           <table className="table table-striped table-bordered table-hover mb-0">
             <thead className="sticky-header">
               <tr>
