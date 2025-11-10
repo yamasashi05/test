@@ -198,7 +198,6 @@ const ReportBugPage = () => {
         showConfirmButton: false,
       });
 
-      setTimeout(() => navigate(-1), 1500);
     } catch (error) {
       console.error("❌ ส่งรายงานไม่สำเร็จ:", error);
        Swal.fire({
@@ -211,7 +210,7 @@ const ReportBugPage = () => {
   };
 
   return (
-    <Container className="py-4">
+    <Container className="py-4 mt-5">
       <Card className="shadow-lg mx-auto" style={{ maxWidth: "720px" }}>
         <Card.Body>
           <h4 className="text-center mb-4">{STR[language].title}</h4>

@@ -46,6 +46,7 @@ import { GiBugleCall } from "react-icons/gi";
 import "./Sidebar.css";
 import SettingsSideNav from "../Setting/SettingsSideNav";
 import api from "../api";
+import axios from "axios";
 
 const MySwal = withReactContent(Swal);
 
@@ -279,8 +280,8 @@ export default function Sidebar() {
   );
 
   const [bugCount, setBugCount] = useState(
-    () => Number(localStorage.getItem("bugCount")) || 0
-  );
+  () => Number(localStorage.getItem("bugCount")) || 0
+);
 
   const [openDropdown, setOpenDropdown] = useState(
     () => localStorage.getItem("openDropdown") || null
@@ -298,42 +299,57 @@ export default function Sidebar() {
   const location = useLocation();
 
   useEffect(() => {
-    const handleUpdate = () => {
-      const count = Number(localStorage.getItem("bugCount")) || 0;
-      setBugCount(count);
-    };
+  // รับ event จากหน้าอื่น
+  const handleUpdate = () => {
+    const count = Number(localStorage.getItem("bugCount")) || 0;
+    setBugCount(count);
+  };
 
-    // โหลดค่าเริ่มต้นตอนเปิดหน้า (สำคัญมาก)
-    handleUpdate();
+  // โหลดค่าเริ่มต้นตอนเปิดหน้า
+  handleUpdate();
 
-    // ฟัง event เมื่อหน้าอื่นอัปเดตค่า
-    window.addEventListener("bugCountUpdated", handleUpdate);
+  // ฟัง event bugCountUpdated
+  window.addEventListener("bugCountUpdated", handleUpdate);
 
-    return () => window.removeEventListener("bugCountUpdated", handleUpdate);
-  }, []);
-  useEffect(() => {
-    const fetchBugCount = async () => {
-      try {
-        const token = localStorage.getItem("token");
-        const res = await api.get("/bug-tracking/stats/summary", {
+  return () => window.removeEventListener("bugCountUpdated", handleUpdate);
+}, []);
+
+useEffect(() => {
+  const fetchBugCount = async () => {
+    try {
+      const token = localStorage.getItem("token");
+      const res = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/bug-tracking/stats/summary`,
+        {
           headers: { Authorization: `Bearer ${token}` },
-        });
+        }
+      );
 
-        const count = res.data?.unresolved_total ?? 0;
+      console.log(res.data, "📊 bug count");
 
-        localStorage.setItem("bugCount", count); // เก็บค่าไว้ใน localStorage
-        window.dispatchEvent(new Event("bugCountUpdated")); // แจ้งให้ sidebar รู้
-      } catch (err) {
-        console.error("Error fetching bug count:", err);
-      }
-    };
+      // ดึงค่าเฉพาะสถานะ open + in_progress
+      const byProgress = res.data?.by_progress || {};
+      const open = Number(byProgress.open || 0);
+      const inProgress = Number(byProgress.in_progress || 0);
 
-    fetchBugCount();
+      const totalUnresolved = open + inProgress;
 
-    // อัปเดตแบบเรียลไทม์ทุกๆ 30 วินาที
-    const interval = setInterval(fetchBugCount, 30000);
-    return () => clearInterval(interval);
-  }, []);
+      // เก็บค่าใน localStorage
+      localStorage.setItem("bugCount", totalUnresolved);
+      // ส่ง event ให้ sidebar หรือหน้าอื่นอัปเดตตาม
+      window.dispatchEvent(new Event("bugCountUpdated"));
+    } catch (err) {
+      console.error("❌ Error fetching bug count:", err);
+    }
+  };
+
+  // โหลดครั้งแรก
+  fetchBugCount();
+
+  // ตั้ง interval ทุก 30 วินาที (อัปเดตอัตโนมัติ)
+  const interval = setInterval(fetchBugCount, 30000);
+  return () => clearInterval(interval);
+}, []);
 
   useEffect(() => {
     const handleClickOutside = (e) => {

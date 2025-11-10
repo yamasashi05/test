@@ -161,6 +161,13 @@ export default function BugTracking() {
         errorLoadBugs: "Unable to load bug list",
         errorUpdate: "Unable to update status",
         noImagesSwal: "This bug has no attached images",
+        place_service:
+          "e.g. API request failed (GET /users returned 500 Error)",
+        job_count: "Jobs",
+        assignee: "Assignee",
+        unit_job: "tasks",
+        status_label: "Status",
+        unit_bug: "issues",
         loading: "Loading...",
       },
       th: {
@@ -221,6 +228,12 @@ export default function BugTracking() {
         errorLoadBugs: "ไม่สามารถโหลดรายการบั๊กได้",
         errorUpdate: "ไม่สามารถอัปเดตสถานะได้",
         noImagesSwal: "บั๊กนี้ไม่มีรูปแนบไว้",
+        place_service: "เช่น API ดึงข้อมูลไม่ขึ้น (GET /users 500 Error)",
+        job_count: "จำนวนงาน",
+        assignee: "ผู้รับงาน",
+        unit_job: "งาน",
+        status_label: "สถานะ",
+        unit_bug: "รายการ",
         loading: "กำลังโหลด...",
       },
     }),
@@ -240,7 +253,6 @@ export default function BugTracking() {
             ),
           };
 
-      // 🚀 ดึงข้อมูลบั๊ก
       const res = await axios.get(
         `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs`,
         {
@@ -248,10 +260,10 @@ export default function BugTracking() {
           headers: { Authorization: `Bearer ${token}` },
         }
       );
-
+      console.log(res.data, "fetch bugs kub");
       setBugs(res.data || []);
 
-      // 🔁 โหลดกราฟใหม่ทุกครั้งที่ fetchBugs สำเร็จ
+      // โหลดกราฟใหม่ทุกครั้งที่ fetchBugs สำเร็จ
       await Promise.all([fetchBugSummary(), fetchWorkload()]);
     } catch (err) {
       console.error("❌ Error loading bugs:", err);
@@ -306,7 +318,9 @@ export default function BugTracking() {
           headers: { Authorization: `Bearer ${token}` },
         }
       );
-      setWorkloadData(res.data || []);
+
+      console.log(res.data, "fetchworkload");
+      setWorkloadData(res.data.data || []);
     } catch (err) {
       console.error("❌ Fetch workload failed:", err);
     }
@@ -317,7 +331,7 @@ export default function BugTracking() {
       const res = await axios.get(
         `${process.env.REACT_APP_API_URL}/api/bug-tracking/stats/summary`,
         {
-          params: { scope: "all" },
+          // params: { scope: "all" },
           headers: { Authorization: `Bearer ${token}` },
         }
       );
@@ -405,7 +419,6 @@ export default function BugTracking() {
     s.on("connect", () => console.log("✅ Socket connected"));
     s.on("bugUpdated", () => {
       console.log("🔄 bugUpdated event received");
-      // เรียกข้อมูลใหม่ทั้งหมด
       fetchBugs({ progress: selectedStatus || "" });
       fetchBugSummary();
       fetchWorkload();
@@ -500,50 +513,6 @@ export default function BugTracking() {
     }
   };
 
-  //   const handleCancelBug = async (bugId) => {
-  //   const { id: userId, username } = getUserInfo();
-
-  //   const confirmed = await Swal.fire({
-  //     title: STR[language].confirmCancelTitle,
-  //     icon: "warning",
-  //     showCancelButton: true,
-  //     confirmButtonText: STR[language].confirmAcceptBtn,
-  //     cancelButtonText: STR[language].confirmCancel,
-  //   });
-  //   if (!confirmed.isConfirmed) return;
-
-  //   const payload = {
-  //     progress: "cancel",
-  //     is_deleted: 1,
-  //     updated_by: userId,
-  //     updated_by_name: username,
-  //   };
-
-  //   console.log(payload, "cancel")
-
-  //   try {
-  //     await axios.delete(
-  //       `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs/${bugId}`,
-  //       payload,
-  //       { headers: { Authorization: `Bearer ${token}` } }
-  //     );
-
-  //     Swal.fire({
-  //       icon: "warning",
-  //       title: STR[language].successCancel,
-  //       text: `${STR[language].cancelledBy} ${username}`,
-  //       timer: 1400,
-  //       showConfirmButton: false,
-  //     });
-
-  //     if (selectedStatus) fetchBugs({ progress: selectedStatus });
-  //     else fetchBugs();
-  //   } catch (err) {
-  //     console.error("❌ [CANCEL BUG] เกิดข้อผิดพลาด:", err);
-  //     Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถเปลี่ยนสถานะได้", "error");
-  //   }
-  // };
-
   const handleCancelBug = async (bugId) => {
     const { id: userId, username } = getUserInfo();
     const token = localStorage.getItem("token");
@@ -596,12 +565,12 @@ export default function BugTracking() {
 
   // เมื่อคลิกแท่งกราฟ ให้เรียก API เพื่อกรอง (backend) และเก็บ selectedStatus
   const handleChartClick = (statusKey) => {
-  if (selectedStatus === statusKey) return;
+    if (selectedStatus === statusKey) return;
 
-  setSelectedStatus(statusKey);
-  setFilters((prev) => ({ ...prev, progress: statusKey }));
-  fetchBugs({ progress: statusKey });
-};
+    setSelectedStatus(statusKey);
+    setFilters((prev) => ({ ...prev, progress: statusKey }));
+    fetchBugs({ progress: statusKey });
+  };
 
   const handleChartBackgroundClick = (e) => {
     if (!chartData.length) return;
@@ -724,7 +693,7 @@ export default function BugTracking() {
                   onChange={(e) =>
                     setFilters({ ...filters, q: e.target.value })
                   }
-                  placeholder="เช่น API ล่ม, error 500"
+                  placeholder={STR[language].place_service}
                 />
               </Form.Group>
             </Col>
@@ -754,14 +723,22 @@ export default function BugTracking() {
                 style={{ width: "100%", height: 350 }}
                 onClick={handleChartBackgroundClick}
               >
-                <ResponsiveContainer style={{ cursor: "pointer" }}>
+                <ResponsiveContainer>
                   <BarChart
                     data={chartData}
                     margin={{ top: 20, right: 30, left: 0, bottom: 0 }}
                   >
                     <XAxis dataKey="name" />
                     <YAxis allowDecimals={false} />
-                    <Tooltip />
+                    <Tooltip
+                      formatter={(value, name) => [
+                        `${value} ${STR[language].unit_bug || "issues"}`,
+                        STR[language].status_label || "Status",
+                      ]}
+                      labelFormatter={(label) =>
+                        `${STR[language].status_label || "Status"}: ${label}`
+                      }
+                    />
                     <Bar dataKey="value" barSize={60}>
                       {chartData.map((entry, index) => (
                         <Cell
@@ -771,12 +748,18 @@ export default function BugTracking() {
                           onClick={() => handleChartClick(entry.key)}
                         />
                       ))}
-                      <LabelList dataKey="value" position="top" />
+                      <LabelList
+                        dataKey="value"
+                        position="insideTop"
+                        formatter={(val) =>
+                          `${val} ${STR[language].unit_bug || "issues"}`
+                        }
+                        style={{ fill: "#fff", fontWeight: "bold" }}
+                      />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              
             </Card.Body>
           </Card>
         </Col>
@@ -785,23 +768,36 @@ export default function BugTracking() {
             <Card.Body>
               <h5 className="text-center mb-3">👷 {STR[language].workLoad}</h5>
               <div style={{ width: "100%", height: 350 }}>
-                <ResponsiveContainer>
+                <ResponsiveContainer width="100%" height={300}>
                   <BarChart
                     data={workloadData}
                     margin={{ top: 20, right: 30, left: 0, bottom: 0 }}
                   >
-                    <XAxis dataKey="name" />
+                    <XAxis dataKey="accept_name" />
                     <YAxis allowDecimals={false} />
-                    <Tooltip />
-                    <Bar dataKey="value" barSize={60}>
-                      {workloadData.map((entry, index) => (
-                        <Cell
-                          key={`cell-${index}`}
-                          fill="#FFD700"
-                          cursor="default"
-                        />
-                      ))}
-                      <LabelList dataKey="value" position="top" />
+                    <Tooltip
+                      formatter={(value) => [
+                        `${value} ${STR[language].unit_job}`,
+                        STR[language].job_count,
+                      ]}
+                      labelFormatter={(label) =>
+                        `${STR[language].assignee}: ${label}`
+                      }
+                    />
+                    <Bar dataKey="in_progress_count" barSize={60}>
+                      {Array.isArray(workloadData) &&
+                        workloadData.map((entry, index) => (
+                          <Cell
+                            key={`cell-${index}`}
+                            fill="#FFD700"
+                            cursor="pointer"
+                          />
+                        ))}
+                      <LabelList
+                        dataKey="in_progress_count"
+                        position="insideTop"
+                        style={{ fill: "#000000ff", fontWeight: "bold" }}
+                      />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
@@ -817,139 +813,144 @@ export default function BugTracking() {
           <Spinner animation="border" />
         </div>
       ) : (
-        <div className="bug-table-wrapper">
+        <>
           <div className="d-flex gap-3">
-
-          <Col md={2} className="mb-2">
-            <Button
-              variant="warning"
-              className="w-100"
-              onClick={() => {
-                setViewMode("mine");
-                fetchMyTasks();
-              }}
-            >
-              {STR[language].myTask}
-            </Button>
-          </Col>
-          <Col md={2} className="mb-2">
-            <Button
-              className="w-100"
-              variant="secondary"
-              onClick={() => {
-                setSelectedStatus(null);
-                setFilters((p) => ({ ...p, progress: "" }));
-                fetchBugs({ progress: "" });
-              }}
+            <Col md={2} className="mb-2">
+              <Button
+                variant="warning"
+                className="w-100"
+                onClick={() => {
+                  setViewMode("mine");
+                  fetchMyTasks();
+                }}
               >
-              {STR[language].showAll}
-            </Button>
-          </Col>
-              </div>
-          <table className="table table-striped table-bordered table-hover mb-0">
-            <thead className="sticky-header">
-              <tr>
-                <th>{STR[language].id}</th>
-                <th>{STR[language].description}</th>
-                <th>{STR[language].assignee}</th>
-                <th>{STR[language].progress}</th>
-                <th>{STR[language].reporter}</th>
-                <th>{STR[language].images}</th>
-                <th>{STR[language].createdDate}</th>
-                <th>{STR[language].actions}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {displayedBugs.length > 0 ? (
-                displayedBugs.map((bug, idx) => (
-                  <tr key={bug.id}>
-                    <td>{idx + 1}</td>
-                    <td
-                      style={{
-                        maxWidth: 500,
-                        whiteSpace: "pre-wrap",
-                        wordBreak: "break-word",
-                      }}
-                    >
-                      {bug.description}
-                    </td>
-                    <td>{bug.accept_name}</td>
-                    <td
-                      style={{
-                        color:
-                          bug.progress === "done"
-                            ? "green"
-                            : bug.progress === "cancel"
-                            ? "red"
-                            : bug.progress === "open"
-                            ? "blue"
-                            : bug.progress === "in_progress"
-                            ? "orange"
-                            : "inherit",
-                        fontWeight:
-                          bug.progress === "done" ||
-                          bug.progress === "cancel" ||
-                          bug.progress === "open" ||
-                          bug.progress === "in_progress"
-                            ? "bold"
-                            : "normal",
-                      }}
-                    >
-                      {STR[language].statusMap[bug.progress] || bug.progress}
-                    </td>
-                    <td>{bug.created_by_name || "-"}</td>
-                    <td>
-                      <Button
-                        size="sm"
-                        variant="outline-primary"
-                        onClick={() => handleShowImages(bug.id)}
+                {STR[language].myTask}
+              </Button>
+            </Col>
+            <Col md={2} className="mb-2">
+              <Button
+                className="w-100"
+                variant="secondary"
+                onClick={() => {
+                  setSelectedStatus(null);
+                  setFilters((p) => ({ ...p, progress: "" }));
+                  fetchBugs({ progress: "" });
+                }}
+              >
+                {STR[language].showAll}
+              </Button>
+            </Col>
+          </div>
+          <div className="bug-table-wrapper">
+            <table className="table table-striped table-bordered table-hover mb-0">
+              <thead className="sticky-header">
+                <tr>
+                  <th>{STR[language].id}</th>
+                  <th>{STR[language].description}</th>
+                  <th>{STR[language].assignee}</th>
+                  <th>{STR[language].progress}</th>
+                  <th>{STR[language].reporter}</th>
+                  <th>{STR[language].images}</th>
+                  <th>{STR[language].createdDate}</th>
+                  <th>{STR[language].actions}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {displayedBugs.length > 0 ? (
+                  displayedBugs.map((bug, idx) => (
+                    <tr key={bug.id}>
+                      <td>{idx + 1}</td>
+                      <td
+                        style={{
+                          maxWidth: 500,
+                          whiteSpace: "pre-wrap",
+                          wordBreak: "break-word",
+                        }}
                       >
-                        {bug.image_count || 0} {STR[language].images}
-                      </Button>
-                    </td>
-                    <td>{new Date(bug.created_at).toLocaleString()}</td>
-                    <td>
-                      {bug.progress === "open" && (
+                        {bug.description}
+                      </td>
+                      <td>{bug.accept_name}</td>
+                      <td
+                        style={{
+                          color:
+                            bug.progress === "done"
+                              ? "green"
+                              : bug.progress === "cancel"
+                              ? "red"
+                              : bug.progress === "open"
+                              ? "blue"
+                              : bug.progress === "in_progress"
+                              ? "orange"
+                              : "inherit",
+                          fontWeight:
+                            bug.progress === "done" ||
+                            bug.progress === "cancel" ||
+                            bug.progress === "open" ||
+                            bug.progress === "in_progress"
+                              ? "bold"
+                              : "normal",
+                        }}
+                      >
+                        {STR[language].statusMap[bug.progress] || bug.progress}
+                      </td>
+                      <td>{bug.created_by_name || "-"}</td>
+                      <td>
                         <Button
                           size="sm"
                           variant="outline-primary"
-                          onClick={() => handleAcceptBug(bug.id)}
+                          onClick={() => handleShowImages(bug.id)}
                         >
-                          {STR[language].accept}
+                          {bug.image_count || 0} {STR[language].images}
                         </Button>
-                      )}
-                      {bug.progress === "in_progress" && (
-                        <>
+                      </td>
+                      <td>{new Date(bug.created_at).toLocaleString()}</td>
+                      <td>
+                        {/* ปุ่มรับงาน — เห็นได้เฉพาะงานที่ยัง open */}
+                        {bug.progress === "open" && (
                           <Button
                             size="sm"
-                            variant="outline-success"
-                            className="me-2"
-                            onClick={() => handleCompleteBug(bug.id)}
+                            variant="outline-primary"
+                            onClick={() => handleAcceptBug(bug.id)}
                           >
-                            {STR[language].complete}
+                            {STR[language].accept}
                           </Button>
-                          <Button
-                            size="sm"
-                            variant="outline-danger"
-                            onClick={() => handleCancelBug(bug.id)}
-                          >
-                            {STR[language].reject}
-                          </Button>
-                        </>
-                      )}
+                        )}
+
+                        {/* ปุ่ม Complete / Cancel — เห็นได้เฉพาะคนที่เป็นผู้รับงาน */}
+                        {bug.progress === "in_progress" &&
+                          bug.accept_id === getUserInfo().id && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline-success"
+                                className="me-2"
+                                onClick={() => handleCompleteBug(bug.id)}
+                              >
+                                {STR[language].complete}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline-danger"
+                                onClick={() => handleCancelBug(bug.id)}
+                              >
+                                {STR[language].reject}
+                              </Button>
+                            </>
+                          )}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="8" className="text-center text-muted py-3">
+                      {STR[language].noData}
                     </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="8" className="text-center text-muted py-3">
-                    {STR[language].noData}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {/* Modal รูป */}
