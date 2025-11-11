@@ -540,7 +540,31 @@ export default function DebtorsTracked({
       {/* Mode: all (ตาราง + เพจ) */}
       {mode === 'all' && (
         <div className="card">
-          <div className="debtors-tracked__table-wrapper">
+          <div className="d-flex align-items-center justify-content-end gap-2 p-2 border-bottom">
+            <select
+              className="form-select form-select-sm"
+              value={sortKey}
+              onChange={(e) => setSortKey(e.target.value)}
+              style={{ width: 180 }}
+              title="เรียงโดย"
+            >
+              <option value="overdueAmount">เรียง: พ้นกำหนด</option>
+              <option value="pendingAmount">เรียง: รอรับชำระ</option>
+              <option value="total">เรียง: รวมค้าง</option>
+              <option value="pendingCount">เรียง: จำนวนรอรับ</option>
+              <option value="overdueCount">เรียง: จำนวนพ้นกำหนด</option>
+              <option value="name">เรียง: ชื่อลูกค้า</option>
+            </select>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary"
+              onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+              title="สลับทิศทางการเรียง"
+            >
+              {sortDir === 'asc' ? 'น้อย→มาก' : 'มาก→น้อย'}
+            </button>
+          </div>
+          <div className="debtors-tracked__table-wrapper debtors-tracked__table-wrapper--stacked">
             <table className="table table-sm table-hover align-middle mb-0">
               <thead className="table-light">
                 <tr>
@@ -569,12 +593,12 @@ export default function DebtorsTracked({
                   const total = Number(r.pendingAmount || 0) + Number(r.overdueAmount || 0);
                   return (
                     <tr key={r.id}>
-                      <td>{r.name}</td>
-                      <td className="text-end">{fmtBaht(r.pendingAmount)}</td>
-                      <td className="text-end">{(Number(r.pendingCount) || 0).toLocaleString('th-TH')}</td>
-                      <td className="text-end">{fmtBaht(r.overdueAmount)}</td>
-                      <td className="text-end">{(Number(r.overdueCount) || 0).toLocaleString('th-TH')}</td>
-                      <td className="text-end">{fmtBaht(total)}</td>
+                      <td className="dt-name">{r.name}</td>
+                      <td className="text-end dt-pending-amount" data-label="รอรับชำระ">{fmtBaht(r.pendingAmount)}</td>
+                      <td className="text-end dt-pending-count" data-label="รายการรอรับ">{(Number(r.pendingCount) || 0).toLocaleString('th-TH')}</td>
+                      <td className="text-end dt-overdue-amount" data-label="พ้นกำหนด">{fmtBaht(r.overdueAmount)}</td>
+                      <td className="text-end dt-overdue-count" data-label="รายการพ้นกำหนด">{(Number(r.overdueCount) || 0).toLocaleString('th-TH')}</td>
+                      <td className="text-end dt-total" data-label="รวมค้าง">{fmtBaht(total)}</td>
                     </tr>
                   );
                 })}
