@@ -40,7 +40,9 @@ router.post('/', authenticateToken, async (req, res) => {
     bank,
     account_id,
     qr_code,
-    website
+    website,
+    vat,
+    wht
   } = req.body;
 
   if (!company_name) {
@@ -51,12 +53,12 @@ router.post('/', authenticateToken, async (req, res) => {
     const [result] = await db.promise().query(
       `INSERT INTO sme_company 
         (company_name, prefix, tax_id, name_en, address, branch, tel, email, 
-         account_name, bank, account_id, qr_code, website)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         account_name, bank, account_id, qr_code, website, vat, wht)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         norm(company_name), norm(prefix), norm(tax_id), norm(name_en), norm(address),
         norm(branch), norm(tel), norm(email), norm(account_name), norm(bank),
-        norm(account_id), norm(qr_code), norm(website)
+        norm(account_id), norm(qr_code), norm(website), norm(vat), norm(wht)
       ]
     );
     res.status(201).json({ id: result.insertId });
@@ -87,19 +89,21 @@ router.put('/:id', authenticateToken, async (req, res) => {
     bank,
     account_id,
     qr_code,
-    website
+    website,
+    vat,
+    wht
   } = req.body;
 
   try {
     const [result] = await db.promise().query(
       `UPDATE sme_company SET 
         company_name = ?, prefix = ?, tax_id = ?, name_en = ?, address = ?, branch = ?, tel = ?, email = ?,
-        account_name = ?, bank = ?, account_id = ?, qr_code = ?, website = ?
+        account_name = ?, bank = ?, account_id = ?, qr_code = ?, website = ?, vat = ?, wht = ?
        WHERE id = ?`,
       [
         norm(company_name), norm(prefix), norm(tax_id), norm(name_en), norm(address),
         norm(branch), norm(tel), norm(email), norm(account_name), norm(bank),
-        norm(account_id), norm(qr_code), norm(website), req.params.id
+        norm(account_id), norm(qr_code), norm(website), norm(vat), norm(wht), req.params.id
       ]
     );
 

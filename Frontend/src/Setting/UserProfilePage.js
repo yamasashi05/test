@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import axios from 'axios';
 
 export default function UserProfilePage() {
@@ -8,7 +8,7 @@ export default function UserProfilePage() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [user, setUser] = useState({ id: null, username: '', name: '', email: '', avatar_url: '', email_verified: undefined });
+  const [user, setUser] = useState({ id: null, username: '', name: '', email: '', avatar_url: '', profile_picture_url: '', email_verified: undefined });
   const [form, setForm] = useState({ name: '', username: '', current: '', new: '', confirm: '' });
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState('');
@@ -89,7 +89,16 @@ export default function UserProfilePage() {
       try {
         const res = await axios.get(`${API}/api/me`, { headers });
         const u = res.data || {};
-        setUser({ id: u.id || null, username: u.username || '', name: u.name || '', email: u.email || '', avatar_url: u.avatar_url || '', email_verified: !!u.email_verified });
+        const avatarUrl = u.profile_picture_url || u.avatar_url || u.picture_url || '';
+        setUser({
+          id: u.id || null,
+          username: u.username || '',
+          name: u.name || '',
+          email: u.email || '',
+          avatar_url: avatarUrl,
+          profile_picture_url: avatarUrl,
+          email_verified: !!u.email_verified
+        });
         setForm((f) => ({ ...f, name: u.name || '', username: u.username || u.name || '' }));
 
         // Fallback: if email missing, fetch from Admin users endpoint (same as Sidebar)
@@ -114,6 +123,14 @@ export default function UserProfilePage() {
   }, [API, headers]);
 
   const onChange = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+
+  const resolveAvatarUrl = useCallback((value) => {
+    if (!value) return '';
+    if (value.startsWith('data:') || /^https?:\/\//i.test(value)) return value;
+    return API ? `${API}${value}` : value;
+  }, [API]);
+
+  const displayAvatar = avatarPreview || resolveAvatarUrl(user.avatar_url);
 
   const onSave = async () => {
     // If changing password, require current and confirm == new
@@ -161,13 +178,23 @@ export default function UserProfilePage() {
 const onUploadAvatar = async () => {
   if (!avatarFile) return;
   const fd = new FormData();
-  fd.append('avatar', avatarFile);
+  fd.append('picture', avatarFile);
+  if (avatarFile?.name) fd.append('filename', avatarFile.name);
+  if (avatarPreview?.startsWith('data:image/')) {
+    fd.append('picture_base64', avatarPreview);
+  }
   try {
-    const res = await axios.post(`${API}/api/me/avatar`, fd, { headers });
-    if (res.data?.avatar_url) setUser((u) => ({ ...u, avatar_url: res.data.avatar_url }));
+    const res = await axios.post(`${API}/api/me/picture`, fd, { headers });
+    const newUrl = res.data?.profile_picture_url || res.data?.avatar_url || res.data?.picture_url || '';
+    if (newUrl) {
+      setUser((u) => ({ ...u, avatar_url: newUrl, profile_picture_url: newUrl }));
+      setAvatarPreview('');
+      setAvatarFile(null);
+    }
     alert(L.avatarSaved);
   } catch (e2) {
-    alert(L.avatarFailed);
+    const msg = e2?.response?.data?.error ? `: ${e2.response.data.error}` : '';
+    alert(`${L.avatarFailed}${msg}`);
   }
 };
 
@@ -200,9 +227,9 @@ const onUploadAvatar = async () => {
                   boxShadow: '0 6px 18px rgba(2,6,23,0.08)'
                 }}
               >
-                { (avatarPreview || user.avatar_url) ? (
+                { displayAvatar ? (
                   <img
-                    src={avatarPreview || user.avatar_url}
+                    src={displayAvatar}
                     alt="avatar"
                     style={{
                       width: 42,
@@ -353,10 +380,10 @@ const onUploadAvatar = async () => {
                       <div className="text-secondary text-uppercase small fw-semibold mb-3">{L.avatar}</div>
                       <p className="text-muted small mb-3">{L.avatarDescription}</p>
                       <div className="d-flex flex-column align-items-center gap-3">
-                        {(avatarPreview || user.avatar_url) ? (
+                        {displayAvatar ? (
                           <img
                             alt="avatar"
-                            src={avatarPreview || user.avatar_url}
+                            src={displayAvatar}
                             className="shadow-sm"
                             style={{
                               width: 96,

@@ -151,17 +151,23 @@ export default function InvoicePaperPage() {
     const handleDownloadPDF = () => {
         if (!printRef.current) return;
         const node = printRef.current;
-
-        html2pdf()
-            .from(node)
-            .set({
-                margin: [0, 0, 0, 0],
-                filename: `${quotation?.invoice_ref || 'quotation'}.pdf`,
-                html2canvas: { scale: 2 },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-                pagebreak: { mode: ['css', 'legacy'] }
-            })
-            .save();
+        // Apply tighter layout for html2pdf rendering to avoid blank trailing page
+        node.classList.add('pdf-export');
+        setTimeout(() => {
+            html2pdf()
+                .from(node)
+                .set({
+                    margin: [0, 0, 0, 0],
+                    filename: `${quotation?.invoice_ref || 'quotation'}.pdf`,
+                    html2canvas: { scale: 2 },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                    pagebreak: { mode: ['css'] }
+                })
+                .save()
+                .finally(() => {
+                    node.classList.remove('pdf-export');
+                });
+        }, 0);
     };
 
     const generateInvoicePdfFile = async (fileLabel = 'invoice.pdf') => {
@@ -170,17 +176,25 @@ export default function InvoicePaperPage() {
         }
 
         const targetName = fileLabel.endsWith('.pdf') ? fileLabel : `${fileLabel}.pdf`;
-        const pdfBlob = await html2pdf()
-            .from(printRef.current)
-            .set({
-                margin: [0, 0, 0, 0],
-                filename: targetName,
-                html2canvas: { scale: 2 },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-            })
-            .output('blob');
+        // Apply tighter layout while rendering the PDF blob
+        const node = printRef.current;
+        node.classList.add('pdf-export');
+        try {
+            const pdfBlob = await html2pdf()
+                .from(node)
+                .set({
+                    margin: [0, 0, 0, 0],
+                    filename: targetName,
+                    html2canvas: { scale: 2 },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                    pagebreak: { mode: ['css'] }
+                })
+                .output('blob');
 
-        return new File([pdfBlob], targetName, { type: 'application/pdf' });
+            return new File([pdfBlob], targetName, { type: 'application/pdf' });
+        } finally {
+            node.classList.remove('pdf-export');
+        }
     };
 
     const handleShowEmailModal = async () => {

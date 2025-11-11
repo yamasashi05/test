@@ -73,6 +73,12 @@ export default function InvoiceFormCreate({
   const [deleting, setDeleting] = useState(false);
   const [apiError, setApiError] = useState('');
   const invoiceRefInput = useRef(null);
+  const itemsTouchedRef = useRef(false);
+  const [taxDefaults, setTaxDefaults] = useState({
+    vatPercent: blankItem.item_vat_percent,
+    whtMode: blankItem.item_wht_mode,
+    whtValue: blankItem.item_wht_value,
+  });
 
   // โหลดบัญชี/สินค้า
   useEffect(() => {
@@ -89,6 +95,72 @@ export default function InvoiceFormCreate({
     };
     fetchAccounts();
   }, []);
+
+  // โหลด settings VAT/WHT ของ SME ที่ออกบิล เพื่อใช้เป็นค่าเริ่มต้นให้รายการ
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadIssuerTaxConfig = async () => {
+      if (!companyId) {
+        if (!cancelled) {
+          setTaxDefaults({
+            vatPercent: blankItem.item_vat_percent,
+            whtMode: blankItem.item_wht_mode,
+            whtValue: blankItem.item_wht_value,
+          });
+        }
+        return;
+      }
+
+      try {
+        const token = localStorage.getItem('token');
+        const res = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}`,
+          token ? { headers: { Authorization: `Bearer ${token}` } } : undefined
+        );
+        if (cancelled) return;
+
+        const vatPercent = Number.isFinite(Number(res.data?.vat))
+          ? Number(res.data.vat)
+          : blankItem.item_vat_percent;
+        const rawWht = Number.isFinite(Number(res.data?.wht))
+          ? Number(res.data.wht)
+          : blankItem.item_wht_value;
+        const whtMode = rawWht > 0 ? 'percent' : 'none';
+        const normalizedDefaults = {
+          vatPercent,
+          whtMode,
+          whtValue: whtMode === 'percent' ? rawWht : 0,
+        };
+        setTaxDefaults(normalizedDefaults);
+
+        if (!cancelled && !isEdit && !itemsTouchedRef.current) {
+          setForm(curr => ({
+            ...curr,
+            items: (curr.items && curr.items.length ? curr.items : [{ ...blankItem }]).map(item => ({
+              ...item,
+              item_vat_percent: normalizedDefaults.vatPercent,
+              item_wht_mode: normalizedDefaults.whtMode,
+              item_wht_value: normalizedDefaults.whtValue,
+            })),
+          }));
+        }
+      } catch (err) {
+        console.error('โหลดข้อมูล SME ไม่สำเร็จ:', err);
+        if (!cancelled) {
+          setTaxDefaults({
+            vatPercent: blankItem.item_vat_percent,
+            whtMode: blankItem.item_wht_mode,
+            whtValue: blankItem.item_wht_value,
+          });
+        }
+      }
+    };
+
+    loadIssuerTaxConfig();
+
+    return () => { cancelled = true; };
+  }, [companyId, isEdit]);
 
   // โหลดรายชื่อลูกค้า (customers)
   useEffect(() => {
@@ -160,6 +232,7 @@ export default function InvoiceFormCreate({
   // Modal: แก้ไขรายการสินค้า
   const handleEditItems = () => setShowEditItemsModal(true);
   const handleSaveItems = (items) => {
+    itemsTouchedRef.current = true;
     setForm(f => ({ ...f, items }));
     setShowEditItemsModal(false);
   };
@@ -512,6 +585,9 @@ export default function InvoiceFormCreate({
           items={form.items}
           onSave={handleSaveItems}
           accounts={accounts}
+          defaultVatPercent={taxDefaults.vatPercent}
+          defaultWhtMode={taxDefaults.whtMode}
+          defaultWhtValue={taxDefaults.whtValue}
         />
 
         {/* Summary */}

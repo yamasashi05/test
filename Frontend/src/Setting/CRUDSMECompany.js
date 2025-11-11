@@ -31,7 +31,9 @@ function CRUDSMECompany() {
     bank: '',
     account_id: '',
     qr_code: '',
-    website: ''
+    website: '',
+    vat: '',
+    wht: ''
   };
   const [formData, setFormData] = useState(initialForm);
 
@@ -135,13 +137,15 @@ function CRUDSMECompany() {
                 <th>เบอร์โทร</th>
                 <th>Email</th>
                 <th>เว็บไซต์</th>
-                <th>คำนำหน้า</th>
+                <th>VAT (%)</th>
+                <th>WHT (%)</th>
+                <th>จัดการ</th>
                 
               </tr>
             </thead>
             <tbody>
               {companies.length === 0 ? (
-                <tr><td colSpan="9" className="text-center">ไม่มีข้อมูล</td></tr>
+                <tr><td colSpan="11" className="text-center">ไม่มีข้อมูล</td></tr>
               ) : (
                 companies.map((c, idx) => (
                   <tr key={c.id}>
@@ -153,6 +157,8 @@ function CRUDSMECompany() {
                     <td>{c.tel}</td>
                     <td>{c.email}</td>
                     <td>{c.website}</td>
+                    <td>{c.vat ?? '-'}</td>
+                    <td>{c.wht ?? '-'}</td>
                     
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <Button
@@ -173,7 +179,9 @@ function CRUDSMECompany() {
                             bank: c.bank || '',
                             account_id: c.account_id || '',
                             qr_code: c.qr_code || '',
-                            website: c.website || ''
+                            website: c.website || '',
+                            vat: c.vat ?? '',
+                            wht: c.wht ?? ''
                           });
                           setShowModal(true);
                         }}
@@ -209,6 +217,8 @@ function CRUDSMECompany() {
           {renderInput('เลขที่บัญชี', 'account_id')}
           {renderInput('QR Code (URL/Path)', 'qr_code')}
           {renderInput('เว็บไซต์', 'website')}
+          {renderInput('VAT (%)', 'vat', 'number')}
+          {renderInput('WHT (%)', 'wht', 'number')}
         </Modal.Body>
         <Modal.Footer>
           <Button variant="secondary" onClick={() => setShowModal(false)}>ยกเลิก</Button>

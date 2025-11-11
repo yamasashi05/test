@@ -225,7 +225,6 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                 </div>
                                 <div className="idoc-summary-block idoc-summary-block-right">
                                     
-                                    <div className="idoc-summary-row"><span>รวมเป็นเงิน</span><span>{fmt(quotation.subtotal)}</span></div>
                                     <div className="idoc-summary-row"><span>มูลค่ายกเว้นภาษี</span><span>{fmt(vatExemptAmount)}</span></div>
                                     <div className="idoc-summary-row"><span>มูลค่าสินค้าที่ต้องเสียภาษี</span><span>{fmt(vatableAmount)}</span></div>
                                     
@@ -235,6 +234,11 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                     {(+quotation.vat || 0) > 0 && (
                                         <div className="idoc-summary-row"><span>ภาษีมูลค่าเพิ่ม</span><span>{fmt(quotation.vat)}</span></div>
                                     )}
+                                    <div className="idoc-summary-row"><span>รวมเป็นเงินทั้งสิ้น</span><span>{fmt((+quotation.vat || 0) + (+vatExemptAmount || 0) + (+vatableAmount || 0))}</span></div>
+
+                                    {/* <div className="idoc-summary-row"><span>มูลค่ารวมภาษี</span><span>{fmt((+quotation.subtotal || 0) - (+quotation.discount || 0) + (+quotation.vat || 0))}</span></div> */}
+
+                                    {/* <div className="idoc-summary-row"><span>&nbsp;</span><span>&nbsp;</span></div> */}
                                     <div className="idoc-summary-row"><span>หัก ณ ที่จ่าย</span><span>{fmt(whtAmount)}</span></div>
                                    {/* <div className="idoc-summary-row"><span>จำนวนเงินรวมทั้งสิ้น</span><span>{fmt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}</span></div> */}
                                     <div className="idoc-summary-row idoc-net"><span>ยอดชำระ</span><span>{fmt(quotation.total)} บาท</span></div>

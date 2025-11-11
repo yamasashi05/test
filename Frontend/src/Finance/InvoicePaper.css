@@ -15,6 +15,29 @@
   break-inside: avoid-page;
 }
 
+/* When exporting with html2pdf, we add .pdf-export on the wrapper
+   so the layout tightens to fit exactly one A4 page on screen too. */
+.quotation-a4-paper.pdf-export {
+  width: 210mm !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  background: #fff !important;
+}
+
+.quotation-a4-paper.pdf-export .idoc-a4-paper {
+  width: 210mm !important;
+  /* keep slightly under 297mm to avoid spill to a blank page */
+  max-height: 296.5mm !important;
+  min-height: auto !important;
+  height: auto !important;
+  padding: 0mm 6mm 6mm 6mm !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+.quotation-a4-paper.pdf-export .no-print { display: none !important; }
+.quotation-a4-paper.pdf-export .html2pdf__page-break:last-child { display: none !important; }
+
 .idoc-a4-paper + .idoc-a4-paper {
   page-break-before: always;
   break-before: page;
@@ -647,5 +670,58 @@ b { font-size: 12px; }
 
   /* Hide on-screen controls */
   .no-print { display: none !important; }
+
+  /* Compact layout to fit 7 description rows on one page */
+  .idoc-a4-paper {
+    /* Slightly reduce base font size for print */
+    font-size: 12px !important;
+    /* Reduce side/bottom padding to gain vertical space */
+    padding: 0mm 6mm 6mm 6mm !important;
+  }
+
+  /* Tighten header spacing */
+  .idoc-header {
+    padding-bottom: 4px !important;
+    margin-bottom: 8px !important;
+  }
+  .idoc-row-company {
+    padding-bottom: 6px !important;
+    margin-bottom: 8px !important;
+    line-height: 1.35 !important;
+  }
+  .idoc-company { line-height: 1.05 !important; }
+  .idoc-company-th { line-height: 1.05 !important; }
+  .idoc-address, .idoc-tax, .idoc-contact { margin-bottom: 0 !important; }
+
+  /* Make meta rows more compact */
+  .idoc-row { margin-bottom: 6px !important; }
+  .idoc-meta { gap: 20px !important; margin-bottom: 4px !important; }
+  .idoc-meta > div { font-size: 11px !important; }
+
+  /* Table header/body compaction */
+  .idoc-table th {
+    padding: 6px 5px 4px 5px !important;
+    font-size: 1em !important;
+    line-height: 1.15 !important;
+  }
+  .idoc-table td {
+    padding: 2px 5px !important;
+    font-size: 0.96em !important;
+    line-height: 1.15 !important;
+  }
+  .idoc-td-desc {
+    padding-left: 6px !important;
+    white-space: pre-line !important;
+  }
+  .idoc-details {
+    font-size: 0.85em !important;
+    padding: 2px 8px !important;
+    margin-top: 0 !important;
+  }
+
+  /* Tighten summary/payment/signature spacing */
+  .idoc-summary { margin-top: 6px !important; }
+  .idoc-payment { margin: 8px 0 6px 0 !important; }
+  .idoc-signature { margin-top: 6px !important; }
 }
 
