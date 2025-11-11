@@ -8,13 +8,31 @@ const whtModes = [
     { value: 'percent', label: '%' },
     { value: 'amount', label: 'จำนวนเงิน' }
 ];
-const vatRates = [
-    { value: '0', label: '0' },
-    { value: '7', label: '7' }
-];
+const baseVatRates = ['0', '7'];
 
-export default function ItemListModal({ show, onHide, items, onSave, accounts }) {
+export default function ItemListModal({
+    show,
+    onHide,
+    items,
+    onSave,
+    accounts,
+    defaultVatPercent = 0,
+    defaultWhtMode = 'none',
+    defaultWhtValue = 0
+}) {
     const [editItems, setEditItems] = useState([]);
+
+    const normalizedVatPercent = Number.isFinite(Number(defaultVatPercent))
+        ? Number(defaultVatPercent)
+        : 0;
+    const normalizedWhtValue = Number.isFinite(Number(defaultWhtValue))
+        ? Number(defaultWhtValue)
+        : 0;
+    const normalizedWhtMode = defaultWhtMode || 'none';
+    const vatRates = Array.from(new Set([
+        ...baseVatRates,
+        String(normalizedVatPercent)
+    ].filter(Boolean))).map(value => ({ value, label: value }));
 
     useEffect(() => {
         setEditItems(items.map(it => ({ ...it })));
@@ -52,9 +70,9 @@ export default function ItemListModal({ show, onHide, items, onSave, accounts })
                 quantity: 1,
                 unit_price: 0,
                 item_discount: 0,
-                item_wht_mode: 'none',
-                item_wht_value: 0,
-                item_vat_percent: 7,
+                item_wht_mode: normalizedWhtMode,
+                item_wht_value: normalizedWhtMode === 'percent' ? normalizedWhtValue : 0,
+                item_vat_percent: normalizedVatPercent,
                 remark: ''
             }
         ]);
