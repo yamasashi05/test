@@ -50,6 +50,7 @@ const translations = {
     creditnote: "ใบลดหนี้",
     companySelectPlaceholder: "กรุณาเลือกบริษัท",
     companySubtitle: "ภาพรวมการขายและเอกสารสำคัญของบริษัทในที่เดียว",
+    noCompanies: "ไม่มีบริษัทให้แสดง",
     tabQuotation: "ใบเสนอราคา",
     tabInvoice: "แจ้งหนี้",
     tabReceipt: "ใบเสร็จรับเงิน",
@@ -100,6 +101,7 @@ const translations = {
     creditnote: "Credit note",
     companySelectPlaceholder: "Please select a company",
     companySubtitle: "Sales overview and key documents in one place",
+    noCompanies: "No companies to show",
     tabQuotation: "Quotation",
     tabInvoice: "Invoice",
     tabReceipt: "Receipt",
@@ -995,7 +997,13 @@ function CompanyDashboard() {
         {/* All-companies overview cards (only when no company is selected) */}
         {!summary.company_name && (
           <section className="dashboard-section">
-            
+            <div className="dashboard-section__header">
+              <div>
+                <h2 className="dashboard-section__title">{t('allOverview')}</h2>
+                <p className="dashboard-section__subtitle">{t('allOverviewSub')}</p>
+              </div>
+            </div>
+
             {allOverviewLoading ? (
               <div className="dashboard-section__loader">
                 <Spinner animation="border" />
@@ -1003,30 +1011,74 @@ function CompanyDashboard() {
               </div>
             ) : (
               <>
-               
+                <DashboardSummary
+                  cards={[
+                    {
+                      key: 'q',
+                      tone: 'violet',
+                      icon: 'bi bi-file-earmark-text',
+                      label: t('kpiQuotation'),
+                      value: fmtMoney(allOverview.quotations.amount),
+                      helper: `${fmtInt(allOverview.quotations.count)} ${t('items')}`,
+                      currencyLabel: t('baht'),
+                    },
+                    {
+                      key: 'i',
+                      tone: 'indigo',
+                      icon: 'bi bi-receipt',
+                      label: t('kpiInvoice'),
+                      value: fmtMoney(allOverview.invoices.amount),
+                      helper: `${fmtInt(allOverview.invoices.count)} ${t('items')}`,
+                      currencyLabel: t('baht'),
+                    },
+                    {
+                      key: 'r',
+                      tone: 'emerald',
+                      icon: 'bi bi-journal-check',
+                      label: t('kpiReceipt'),
+                      value: fmtMoney(allOverview.receipts.amount),
+                      helper: `${fmtInt(allOverview.receipts.count)} ${t('items')}`,
+                      currencyLabel: t('baht'),
+                    },
+                  ]}
+                />
 
                 {/* Per-company mini dashboard (first 6 companies) */}
-                <div className="dashboard-section__grid dashboard-section__grid--three">
-                  {allCompaniesOverview.slice(0, 6).map((co) => (
-                    <div key={co.id} className="dashboard-card">
-                      <h3 className="dashboard-card__title" style={{ marginBottom: 6 }}>{co.name}</h3>
-                      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-                        <div style={{ minWidth: 120 }}>
-                          <div style={{ color: '#64748b' }}>{t('kpiQuotation')}</div>
-                          <div style={{ fontWeight: 700 }}>{fmtInt(co.quotations_count)} {t('items')}</div>
-                        </div>
-                        <div style={{ minWidth: 120 }}>
-                          <div style={{ color: '#64748b' }}>{t('kpiInvoice')}</div>
-                          <div style={{ fontWeight: 700 }}>{fmtInt(co.invoices_count)} {t('items')}</div>
-                        </div>
-                        <div style={{ minWidth: 120 }}>
-                          <div style={{ color: '#64748b' }}>{t('kpiReceipt')}</div>
-                          <div style={{ fontWeight: 700 }}>{fmtInt(co.receipts_count)} {t('items')}</div>
+                {allCompaniesOverview.length > 0 ? (
+                  <div className="dashboard-section__grid dashboard-section__grid--three">
+                    {allCompaniesOverview.slice(0, 6).map((co) => (
+                      <div key={co.id} className="dashboard-card">
+                        <h3 className="dashboard-card__title" style={{ marginBottom: 6 }}>
+                          {co.name}
+                        </h3>
+                        <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                          <div style={{ minWidth: 120 }}>
+                            <div style={{ color: '#64748b' }}>{t('kpiQuotation')}</div>
+                            <div style={{ fontWeight: 700 }}>
+                              {fmtInt(co.quotations_count)} {t('items')}
+                            </div>
+                          </div>
+                          <div style={{ minWidth: 120 }}>
+                            <div style={{ color: '#64748b' }}>{t('kpiInvoice')}</div>
+                            <div style={{ fontWeight: 700 }}>
+                              {fmtInt(co.invoices_count)} {t('items')}
+                            </div>
+                          </div>
+                          <div style={{ minWidth: 120 }}>
+                            <div style={{ color: '#64748b' }}>{t('kpiReceipt')}</div>
+                            <div style={{ fontWeight: 700 }}>
+                              {fmtInt(co.receipts_count)} {t('items')}
+                            </div>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="dashboard-card dashboard-card--compact">
+                    <p className="text-muted mb-0">{t('noCompanies')}</p>
+                  </div>
+                )}
               </>
             )}
           </section>
