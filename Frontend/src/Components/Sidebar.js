@@ -102,7 +102,7 @@ const lang = {
       { icon: <FaRobot />, label: "ผู้ช่วย AI", action: "open-ai" },
       {
         icon: <FaBug />,
-        label: "ติดตามบั๊ก",
+        label: "แจ้งปัญหา",
         isDropdown: true,
         subItems: [
           {
@@ -325,25 +325,22 @@ useEffect(() => {
         }
       );
 
-      console.log(res.data, "📊 bug count");
-
-      // ดึงค่าเฉพาะสถานะ open + in_progress
       const byProgress = res.data?.by_progress || {};
       const open = Number(byProgress.open || 0);
       const inProgress = Number(byProgress.in_progress || 0);
 
       const totalUnresolved = open + inProgress;
 
-      // เก็บค่าใน localStorage
+    
       localStorage.setItem("bugCount", totalUnresolved);
-      // ส่ง event ให้ sidebar หรือหน้าอื่นอัปเดตตาม
+      
       window.dispatchEvent(new Event("bugCountUpdated"));
     } catch (err) {
       console.error("❌ Error fetching bug count:", err);
     }
   };
 
-  // โหลดครั้งแรก
+
   fetchBugCount();
 
   // ตั้ง interval ทุก 30 วินาที (อัปเดตอัตโนมัติ)
@@ -901,7 +898,7 @@ useEffect(() => {
                     <span className="menu-icon position-relative">
                       {item.icon}
                       {(item.label.toLowerCase().includes("bug") ||
-                        item.label.includes("บั๊ก")) &&
+                        item.label.includes("แจ้งปัญหา")) &&
                         bugCount > 0 && (
                           <span
                             className="bug-badge"

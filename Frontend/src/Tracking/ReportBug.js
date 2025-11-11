@@ -1,27 +1,26 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
 import { Button, Form, Image, Card, Container } from "react-bootstrap";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import Swal from "sweetalert2";
 
-const token = localStorage.getItem("token");
-
 const ReportBugPage = () => {
-  const navigate = useNavigate();
   const fileInputRef = useRef(null);
   const [userId, setUserId] = useState(null);
   const [language, setLanguage] = useState(
     () => localStorage.getItem("language") || "th"
   );
   const [formData, setFormData] = useState({
-    service: "",
     description: "",
     status_code: "0",
+    priority: "",
     urls: [],
     previewUrls: [],
   });
 
-  // ✅ Enter = Submit
+  const token = localStorage.getItem("token");
+  const navigate = useNavigate();
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
@@ -37,7 +36,6 @@ const ReportBugPage = () => {
     () => ({
       th: {
         title: "🐞 รายงานปัญหาการใช้งาน",
-        service: "หัวข้อหรือบริการที่พบปัญหา",
         desc: "รายละเอียดของบั๊ก",
         urgency: "ความเร่งด่วน",
         normal: "ปกติ",
@@ -62,7 +60,6 @@ const ReportBugPage = () => {
       },
       en: {
         title: "🐞 Report a Bug",
-        service: "Service or Module with Issue",
         desc: "Bug Details",
         urgency: "Urgency",
         normal: "Normal",
@@ -147,20 +144,10 @@ const ReportBugPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!formData.service.trim() || !formData.description.trim()) {
-      Swal.fire({
-        icon: "warning",
-        title: STR[language].warningTitle,
-        text: STR[language].warningText,
-        confirmButtonColor: "#3085d6",
-      });
-      return;
-    }
-
     const formDataToSend = new FormData();
-    formDataToSend.append("service", formData.service);
     formDataToSend.append("description", formData.description);
     formDataToSend.append("status_code", formData.status_code);
+    formDataToSend.append("priority", formData.priority);
     formDataToSend.append("report_type", "manual");
     if (userId) formDataToSend.append("user_id", userId);
 
@@ -190,17 +177,24 @@ const ReportBugPage = () => {
         }
       );
 
-      Swal.fire({
+      console.log(res, "psot psot psot")
+
+      await Swal.fire({
         icon: "success",
         title: STR[language].successTitle,
         text: STR[language].successText,
-        timer: 2000,
+        timer: 1500,
         showConfirmButton: false,
       });
 
+      if (window.history.length > 1) {
+        navigate(-1);
+      } else {
+        navigate("/");
+      }
     } catch (error) {
       console.error("❌ ส่งรายงานไม่สำเร็จ:", error);
-       Swal.fire({
+      Swal.fire({
         icon: "error",
         title: STR[language].errorTitle,
         text: STR[language].errorText,
@@ -208,6 +202,36 @@ const ReportBugPage = () => {
       });
     }
   };
+
+  const handlePasteImage = (event) => {
+  const items = event.clipboardData.items;
+  const imageFiles = [];
+
+  for (const item of items) {
+    if (item.type.indexOf("image") !== -1) {
+      const file = item.getAsFile();
+      imageFiles.push(file);
+    }
+  }
+
+  if (imageFiles.length > 0) {
+    const previews = imageFiles.map((file) => URL.createObjectURL(file));
+
+    setFormData((prev) => ({
+      ...prev,
+      urls: [...(prev.urls || []), ...imageFiles],
+      previewUrls: [...(prev.previewUrls || []), ...previews],
+    }));
+
+    Swal.fire({
+      icon: "success",
+      title: "📸 แทรกรูปจากคลิปบอร์ดแล้ว!",
+      text: `${imageFiles.length} ไฟล์ถูกเพิ่มเรียบร้อย`,
+      timer: 1200,
+      showConfirmButton: false,
+    });
+  }
+};
 
   return (
     <Container className="py-4 mt-5">
@@ -217,18 +241,6 @@ const ReportBugPage = () => {
 
           <Form onSubmit={handleSubmit}>
             <Form.Group className="mb-3">
-              <Form.Label>{STR[language].service}</Form.Label>
-              <Form.Control
-                type="text"
-                name="service"
-                value={formData.service}
-                onChange={handleChange}
-                placeholder={STR[language].placeholders.service}
-                required
-              />
-            </Form.Group>
-
-            <Form.Group className="mb-3">
               <Form.Label>{STR[language].desc}</Form.Label>
               <Form.Control
                 as="textarea"
@@ -236,6 +248,7 @@ const ReportBugPage = () => {
                 name="description"
                 value={formData.description}
                 onChange={handleChange}
+                onPaste={handlePasteImage}
                 placeholder={STR[language].placeholders.desc}
                 required
               />
@@ -244,12 +257,12 @@ const ReportBugPage = () => {
             <Form.Group className="mb-3">
               <Form.Label>{STR[language].urgency}</Form.Label>
               <Form.Select
-                name="status_code"
-                value={formData.status_code}
+                name="priority"
+                value={formData.priority}
                 onChange={handleChange}
               >
-                <option value="0">{STR[language].normal}</option>
-                <option value="1">{STR[language].urgent}</option>
+                <option value="normal">{STR[language].normal}</option>
+                <option value="urgent">{STR[language].urgent}</option>
               </Form.Select>
             </Form.Group>
 
@@ -323,7 +336,7 @@ const ReportBugPage = () => {
             </Form.Group>
 
             <div className="d-flex justify-content-end">
-              <Button variant="secondary" >
+              <Button variant="secondary" onClick={() => navigate(-1)}>
                 {STR[language].cancel}
               </Button>
               <Button type="submit" className="ms-2">
