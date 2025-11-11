@@ -27,12 +27,13 @@ const upload = multer({
   limits: { fileSize: 15 * 1024 * 1024 }, // 15 MB
   fileFilter: (_req, file, cb) =>
     cb(
-      file.mimetype?.startsWith("image/") ? null : new Error("Only image/* allowed"),
+      file.mimetype?.startsWith("image/")
+        ? null
+        : new Error("Only image/* allowed"),
       file.mimetype?.startsWith("image/")
     ),
 });
 
-// helper: public path (ต้องแม็พกับ app.use('/uploads', express.static(...)))
 const toPublic = (absPath) => `/uploads/bugs/${path.basename(absPath)}`;
 
 // -------------------- helpers --------------------
@@ -41,16 +42,20 @@ const toIntOrNull = (v) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.trunc(n) : null;
 };
-const isAdminRole = (role) =>
-  ["admin", "manager", "head", "system"].includes(String(role || "").toLowerCase());
 
-// -------------------- LIST: GET /bugs --------------------
+// **ความเร่งด่วนมีแค่ 2 ค่า**
+const PRIORITIES = ["normal", "urgent"];
+const P_WEIGHT = { normal: 1, urgent: 2 };
+const priorityOrDefault = (v) =>
+  PRIORITIES.includes(String(v)) ? String(v) : "normal";
+
+// -------------------- LIST: GET /bugs (pagination by page & limit) --------------------
 /**
- * Query:
+ * Query ที่รองรับ:
  * - q, status(manual|auto), progress(open|in_progress|done|cancel),
- * - start(YYYY-MM-DD), end(YYYY-MM-DD), user_id, accept_id, min_code, max_code,
- * - limit, offset
+ * - start(YYYY-MM-DD), end(YYYY-MM-DD), user_id, accept_id, min_code, max_code,priority,
  * - scope=active|deleted|all (default: all)
+ * - page (default 1), limit (default 20, max 100)
  */
 router.get("/bugs", async (req, res) => {
   try {
@@ -64,17 +69,16 @@ router.get("/bugs", async (req, res) => {
       accept_id,
       min_code,
       max_code,
-      limit = 20,
-      offset = 0,
-      scope = "all", // default เป็น all
+      scope = "all",
+      priority,
     } = req.query;
 
+    // ---------- filters ----------
     const where = [];
     const params = [];
 
     if (scope === "deleted") where.push("b.is_deleted = 1");
-    else if (scope === "active") where.push("b.is_deleted = 0");
-    // scope=all ไม่กรอง is_deleted
+    else if (scope === "active") where.push("b.is_deleted = 0"); // scope=all ไม่กรอง
 
     if (q) {
       where.push("b.description LIKE ?");
@@ -112,8 +116,35 @@ router.get("/bugs", async (req, res) => {
       where.push("b.status_code <= ?");
       params.push(toIntOrNull(max_code));
     }
+    if (priority) {
+      const pr = String(priority).toLowerCase();
+      if (pr === "normal" || pr === "urgent") {
+        where.push("b.priority = ?");
+        params.push(pr);
+      }
+    }
 
     const whereSql = where.length ? "WHERE " + where.join(" AND ") : "";
+
+    // ---------- pagination ----------
+    const rawLimit = toIntOrNull(req.query.limit);
+    const rawPage = toIntOrNull(req.query.page);
+
+    const limit = Math.min(rawLimit || 20, 100); // default 20, cap 100
+    const page = Math.max(rawPage || 1, 1);
+    const offset = (page - 1) * limit;
+
+    // ---------- count ทั้งหมดตามเงื่อนไข ----------
+    const [[cnt]] = await pool.query(
+      `SELECT COUNT(*) AS total
+         FROM bug_reports b
+         ${whereSql}`,
+      params
+    );
+    const total = Number(cnt?.total || 0);
+    const total_pages = Math.max(1, Math.ceil(total / limit));
+
+    // ---------- data สำหรับหน้านี้ ----------
     const sql = `
       SELECT
         b.*,
@@ -131,19 +162,31 @@ router.get("/bugs", async (req, res) => {
       ORDER BY b.created_at DESC, b.id DESC
       LIMIT ? OFFSET ?
     `;
-    params.push(Math.min(Number(limit) || 20, 100));
-    params.push(Math.max(Number(offset) || 0, 0));
+    const [rows] = await pool.query(sql, [...params, limit, offset]);
 
-    const [rows] = await pool.query(sql, params);
-    res.json(rows);
+    const startIndex = total === 0 ? 0 : offset + 1;
+    const endIndex = Math.min(offset + limit, total);
+
+    return res.json({
+      success: true,
+      data: rows,
+      meta: {
+        total,
+        page,
+        limit,
+        total_pages,
+        has_prev: page > 1,
+        has_next: page < total_pages,
+        range: { start: startIndex, end: endIndex },
+      },
+    });
   } catch (err) {
     console.error("GET /bugs error:", err);
-    res.status(500).json({ error: "Server error" });
+    res.status(500).json({ success: false, error: "Server error" });
   }
 });
 
 // -------------------- DETAIL: GET /bugs/:id --------------------
-// อ่านได้ทั้ง is_deleted=0 และ 1
 router.get("/bugs/:id", async (req, res) => {
   try {
     const id = toIntOrNull(req.params.id);
@@ -186,7 +229,6 @@ router.get("/bugs/:id", async (req, res) => {
 });
 
 // -------------------- STATS: IN-PROGRESS BY ACCEPT --------------------
-// GET /bug-tracking/workload?scope=all|active|deleted
 router.get("/workload", async (req, res) => {
   try {
     const scope = String(req.query.scope || "all").toLowerCase();
@@ -194,28 +236,21 @@ router.get("/workload", async (req, res) => {
     const where = ["b.progress = 'in_progress'"];
     if (scope === "active") where.push("b.is_deleted = 0");
     else if (scope === "deleted") where.push("b.is_deleted = 1");
-    // scope=all ไม่กรอง is_deleted
 
-    const sql = `
+    const [rows] = await pool.query(`
       SELECT
         b.accept_id,
-        COALESCE(u.username, u.name, 'Unassigned') AS accept_name,
+        CASE WHEN b.accept_id IS NULL THEN 'Unassigned'
+             ELSE COALESCE(u.username, u.name, CONCAT('Unknown #', b.accept_id)) END AS accept_name,
         COUNT(*) AS in_progress_count
       FROM bug_reports b
       LEFT JOIN users u ON u.id = b.accept_id
       WHERE ${where.join(" AND ")}
       GROUP BY b.accept_id, accept_name
-      ORDER BY (b.accept_id IS NULL) ASC, accept_name ASC
-    `;
+      ORDER BY in_progress_count DESC, accept_name ASC
+    `);
 
-    const [rows] = await pool.query(sql);
-    const data = rows.map(r => ({
-      accept_id: r.accept_id === null ? null : Number(r.accept_id),
-      accept_name: r.accept_name,
-      in_progress_count: Number(r.in_progress_count || 0),
-    }));
-
-    res.json({ success: true, data });
+    res.json({ success: true, data: rows });
   } catch (err) {
     console.error("GET /workload error:", err);
     res.status(500).json({ success: false, error: "Server error" });
@@ -230,22 +265,30 @@ router.post(
   async (req, res) => {
     const conn = await pool.getConnection();
     try {
-      const { description, progress, accept_id, user_id: bodyUserId } = req.body;
-      if (!description) return res.status(400).json({ error: "description is required" });
+      const {
+        description,
+        progress,
+        accept_id,
+        user_id: bodyUserId,
+        priority,
+      } = req.body;
+      if (!description)
+        return res.status(400).json({ error: "description is required" });
 
-      const me = req.user || {};
-      const meId = toIntOrNull(me.id);
+      const meId = toIntOrNull(req.user?.id);
       const acceptId = toIntOrNull(accept_id);
-      const bodyUid = toIntOrNull(bodyUserId);
-      const reporterId = (isAdminRole(me.role) && bodyUid !== null) ? bodyUid : (meId ?? null);
+      // ผู้รายงานให้ใช้ meId (ไม่ต้องเช็ค role)
+      const reporterId = toIntOrNull(bodyUserId) ?? meId;
+
+      const p = priorityOrDefault(priority);
 
       await conn.beginTransaction();
 
       const [ins] = await conn.query(
         `INSERT INTO bug_reports
-         (status, progress, description, user_id, accept_id, created_by, updated_by)
-         VALUES ('manual', COALESCE(?, 'open'), ?, ?, ?, ?, ?)`,
-        [progress || null, description, reporterId, acceptId, meId, meId]
+         (status, progress, priority, description, user_id, accept_id, created_by, updated_by)
+         VALUES ('manual', COALESCE(?, 'open'), ?, ?, ?, ?, ?, ?)`,
+        [progress || null, p, description, reporterId, acceptId, meId, meId]
       );
       const bugId = ins.insertId;
 
@@ -265,9 +308,19 @@ router.post(
       }
 
       await conn.commit();
-      res.json({ success: true, id: bugId, images_added: files.length });
+      res.json({
+        success: true,
+        id: bugId,
+        images_added: files.length,
+        priority:
+          String(req.body?.priority || "").toLowerCase() === "urgent"
+            ? "urgent"
+            : "normal",
+      });
     } catch (err) {
-      try { await conn.rollback(); } catch {}
+      try {
+        await conn.rollback();
+      } catch {}
       console.error("POST /bugs error:", err);
       res.status(500).json({ error: "Server error" });
     } finally {
@@ -277,11 +330,18 @@ router.post(
 );
 
 // -------------------- CREATE (auto): POST /bugs/auto --------------------
+// auto500 = priority 'normal' เสมอ
 router.post("/bugs/auto", async (req, res) => {
   try {
-    const { description = null, status_code = null, url = null } = req.body || {};
+    const {
+      description = null,
+      status_code = null,
+      url = null,
+    } = req.body || {};
     if (!status_code && !description) {
-      return res.status(400).json({ error: "status_code or description is required" });
+      return res
+        .status(400)
+        .json({ error: "status_code or description is required" });
     }
 
     const statusCode = toIntOrNull(status_code);
@@ -289,12 +349,12 @@ router.post("/bugs/auto", async (req, res) => {
 
     const [ins] = await pool.query(
       `INSERT INTO bug_reports
-       (status, progress, description, status_code, url, created_by, updated_by)
-       VALUES ('auto', 'open', ?, ?, ?, ?, ?)`,
+       (status, progress, priority, description, status_code, url, created_by, updated_by)
+       VALUES ('auto', 'open', 'normal', ?, ?, ?, ?, ?)`,
       [description, statusCode, url || null, meId, meId]
     );
 
-    res.json({ success: true, id: ins.insertId });
+    res.json({ success: true, id: ins.insertId, priority: "normal" });
   } catch (err) {
     console.error("POST /bugs/auto error:", err);
     res.status(500).json({ error: "Server error" });
@@ -309,6 +369,7 @@ router.patch("/bugs/:id", authenticateToken, async (req, res) => {
     const body = { ...req.body };
     if ("accept_id" in body) body.accept_id = toIntOrNull(body.accept_id);
     if ("status_code" in body) body.status_code = toIntOrNull(body.status_code);
+    if ("priority" in body) body.priority = priorityOrDefault(body.priority);
 
     const allowed = [
       "description",
@@ -318,6 +379,7 @@ router.patch("/bugs/:id", authenticateToken, async (req, res) => {
       "status_code",
       "url",
       "closed_at",
+      "priority",
     ];
 
     const fields = [];
@@ -336,7 +398,8 @@ router.patch("/bugs/:id", authenticateToken, async (req, res) => {
 
     fields.push("updated_by = ?");
     params.push(toIntOrNull(req.user?.id));
-    if (!fields.length) return res.status(400).json({ error: "No fields to update" });
+    if (!fields.length)
+      return res.status(400).json({ error: "No fields to update" });
 
     params.push(id);
 
@@ -357,9 +420,8 @@ router.patch("/bugs/:id", authenticateToken, async (req, res) => {
 router.post("/bugs/:id/accept", authenticateToken, async (req, res) => {
   try {
     const bugId = toIntOrNull(req.params.id);
-    const meId  = toIntOrNull(req.user?.id);
+    const meId = toIntOrNull(req.user?.id);
     if (!bugId) return res.status(400).json({ error: "Invalid bug id" });
-    if (!meId)  return res.status(401).json({ error: "Unauthenticated" });
 
     const [r] = await pool.query(
       `UPDATE bug_reports
@@ -372,7 +434,8 @@ router.post("/bugs/:id/accept", authenticateToken, async (req, res) => {
       [meId, meId, bugId]
     );
 
-    if (!r.affectedRows) return res.status(404).json({ error: "Not found or already closed" });
+    if (!r.affectedRows)
+      return res.status(404).json({ error: "Not found or already closed" });
 
     const [[who]] = await pool.query(
       "SELECT COALESCE(username, name) AS accept_name FROM users WHERE id = ? LIMIT 1",
@@ -428,7 +491,8 @@ router.post(
       if (!bug) return res.status(404).json({ error: "Bug not found" });
 
       const files = Array.isArray(req.files) ? req.files : [];
-      if (!files.length) return res.status(400).json({ error: "No files uploaded" });
+      if (!files.length)
+        return res.status(400).json({ error: "No files uploaded" });
 
       const values = files.map((f) => [
         bugId,
@@ -445,7 +509,10 @@ router.post(
       res.json({
         success: true,
         added: files.length,
-        images: files.map((f) => ({ path: toPublic(f.path), name: f.originalname })),
+        images: files.map((f) => ({
+          path: toPublic(f.path),
+          name: f.originalname,
+        })),
       });
     } catch (err) {
       console.error("POST /bugs/:id/images error:", err);
@@ -457,33 +524,27 @@ router.post(
 );
 
 // -------------------- DELETE BUG: SOFT or HARD --------------------
-/**
- * DELETE /bugs/:id            → soft delete + เปลี่ยน progress เป็น 'cancel' (หรือกำหนด ?progress=done)
- * DELETE /bugs/:id?hard=1     → hard delete (ลบไฟล์บนดิสก์ + ลบแถวใน DB)
- *
- * ไม่มีเช็ค role (เหลือแค่ต้องมี token)
- */
 router.delete("/bugs/:id", authenticateToken, async (req, res) => {
   const conn = await pool.getConnection();
   try {
     const bugId = toIntOrNull(req.params.id);
-    const meId  = toIntOrNull(req.user?.id);
+    const meId = toIntOrNull(req.user?.id);
     const hard = String(req.query.hard || "0") === "1";
-    const softProgress = ["done", "cancel"].includes(String(req.query.progress || "").toLowerCase())
+    const softProgress = ["done", "cancel"].includes(
+      String(req.query.progress || "").toLowerCase()
+    )
       ? String(req.query.progress).toLowerCase()
-      : "cancel"; // ดีฟอลต์ cancel
+      : "cancel";
 
     if (!bugId) return res.status(400).json({ error: "Invalid bug id" });
 
     await conn.beginTransaction();
 
     if (hard) {
-      // 1) ดึงรายการรูป
       const [imgs] = await conn.query(
         "SELECT image_path FROM bug_images WHERE bug_id = ?",
         [bugId]
       );
-      // 2) ลบไฟล์จริง
       for (const img of imgs) {
         const rel = String(img.image_path || "").replace(/^\//, "");
         const abs = path.join(__dirname, "..", rel);
@@ -493,18 +554,23 @@ router.delete("/bugs/:id", authenticateToken, async (req, res) => {
           console.error("[hard delete] unlink failed:", abs, e.message);
         }
       }
-      // 3) ลบใน DB
       await conn.query("DELETE FROM bug_images WHERE bug_id = ?", [bugId]);
-      const [rBug] = await conn.query("DELETE FROM bug_reports WHERE id = ?", [bugId]);
+      const [rBug] = await conn.query("DELETE FROM bug_reports WHERE id = ?", [
+        bugId,
+      ]);
       if (!rBug.affectedRows) {
         await conn.rollback();
         return res.status(404).json({ error: "Not found" });
       }
       await conn.commit();
-      return res.json({ success: true, hard_deleted: true, bug_id: bugId, images_deleted: (imgs || []).length });
+      return res.json({
+        success: true,
+        hard_deleted: true,
+        bug_id: bugId,
+        images_deleted: (imgs || []).length,
+      });
     }
 
-    // ---- SOFT DELETE (อัปเดต progress ด้วย) ----
     const [rBug] = await conn.query(
       `UPDATE bug_reports
          SET is_deleted = 1,
@@ -528,9 +594,16 @@ router.delete("/bugs/:id", authenticateToken, async (req, res) => {
     );
 
     await conn.commit();
-    return res.json({ success: true, hard_deleted: false, bug_id: bugId, progress: softProgress });
+    return res.json({
+      success: true,
+      hard_deleted: false,
+      bug_id: bugId,
+      progress: softProgress,
+    });
   } catch (err) {
-    try { await conn.rollback(); } catch {}
+    try {
+      await conn.rollback();
+    } catch {}
     console.error("DELETE /bugs/:id error:", err);
     return res.status(500).json({ error: "Server error" });
   } finally {
@@ -541,10 +614,13 @@ router.delete("/bugs/:id", authenticateToken, async (req, res) => {
 // -------------------- SUMMARY / ANALYTICS --------------------
 router.get("/stats/summary", async (req, res) => {
   try {
-    const scope = String(req.query.scope || "all").toLowerCase(); // ค่าเริ่มต้น all
-    const where = scope === "active" ? "is_deleted = 0"
-                : scope === "deleted" ? "is_deleted = 1"
-                : "1=1";
+    const scope = String(req.query.scope || "all").toLowerCase();
+    const where =
+      scope === "active"
+        ? "is_deleted = 0"
+        : scope === "deleted"
+        ? "is_deleted = 1"
+        : "1=1";
 
     const [rows] = await pool.query(
       `SELECT progress, COUNT(*) AS cnt

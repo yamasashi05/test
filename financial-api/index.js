@@ -472,19 +472,6 @@ app.use("/api/linkuser", linkuser);
 // Bug Tracking
 app.use("/api/bug-tracking", bugTrackingRoutes);
 
-// bugtracking test Error_status_500 Endpoint
-if ((process.env.NODE_ENV || "development") !== "production") {
-  app.get("/__dev/boom", (req, res) => {
-    res.locals.__errorMessage = "DEV_SIMULATED_500";
-    res.status(500).json({ error: "DEV_SIMULATED_500" });
-  });
-
-  app.get("/__dev/boom2", (_req, _res) => {
-    // อันนี้โดน error-handler ด้านล่าง
-    throw new Error("DEV_SIMULATED_THROW");
-  });
-}
-
 // -------------------------------
 // Reminder Cron
 // -------------------------------

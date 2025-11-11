@@ -3,7 +3,6 @@ const { STATUS_CODES } = require('http');
 const db = require('../db');
 const pool = db?.promise ? db.promise() : db;
 
-// เก็บเฉพาะ path (ตัด query) เพื่อลดข้อมูลอ่อนไหวจาก query string
 const URL_MODE = (process.env.BUG500_URL_MODE || 'path').toLowerCase();
 function safePath(originalUrl = '') {
   if (URL_MODE !== 'full') {
@@ -21,14 +20,12 @@ module.exports = function bugAuto500() {
           const urlPath = safePath(req.originalUrl || '');
           const raw = STATUS_CODES[res.statusCode] || 'Internal Server Error';
           const statusText = raw.replace(/ Error$/, '');
-
-          // description แบบสั้นตามที่ออกแบบ
           const description = `${req.method} ${urlPath} -> ${res.statusCode} message=${statusText}`;
 
           await pool.query(
             `INSERT INTO bug_reports
-               (status, description, progress, status_code, url, created_by, updated_by)
-             VALUES ('auto', ?, 'open', ?, ?, NULL, NULL)`,
+               (status, description, progress, priority, status_code, url, created_by, updated_by)
+             VALUES ('auto', ?, 'open', 'normal', ?, ?, NULL, NULL)`,
             [description, res.statusCode, urlPath]
           );
         } catch (e) {
@@ -36,7 +33,6 @@ module.exports = function bugAuto500() {
         }
       }
     });
-
     next();
   };
-};
+}
