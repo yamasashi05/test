@@ -81,20 +81,19 @@ app.post('/internship-applicants', (req, res) => {
       (name, surname, email, position, start_date, finish_date, phone, education, resume_file, transcript_file, description)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
-
-        // ⛔️ สำคัญ: ให้มี "11 ค่า" เท่านั้น และ "ลำดับต้องตรงกับคอลัมน์"
+    
         const params = [
-            name,              // 1
-            surname,           // 2
-            email,             // 3
-            position,          // 4
-            start,             // 5  -> start_date
-            finish,            // 6  -> finish_date
-            phone,             // 7
-            education,         // 8
-            resumeFile,        // 9
-            transcriptFile,    // 10
-            desc || null       // 11
+            name,             
+            surname,           
+            email,             
+            position,          
+            start,             
+            finish,       
+            phone,           
+            education,
+            resumeFile,     
+            transcriptFile,   
+            desc || null      
         ];
         db.query(sql, params, (e, r) => {
             if (e) {

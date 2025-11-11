@@ -389,12 +389,20 @@ function Form({ defaultPosition }) {
                 type="text"
                 name="phone"
                 value={formData.phone}
-                onChange={handleChange}
+                onChange={(e) => {
+                  let value = e.target.value.replace(/\D/g, "");
+                  if (value.length > 10) value = value.slice(0, 10);
+                  if (value.length > 6) value = value.replace(/(\d{3})(\d{3})(\d{0,4})/, "$1-$2-$3");
+                  else if (value.length > 3) value = value.replace(/(\d{3})(\d{0,3})/, "$1-$2");
+                  setFormData({ ...formData, phone: value });
+                }}
                 required
-                placeholder="08xxxxxxxx"
+                placeholder="085-xxx-xxxx"
+                maxLength={12}
               />
             </label>
           </div>
+
           <div style={{ flex: 1, minWidth: 220 }}>
             <label style={labelStyle}>
               วุฒิการศึกษา:
