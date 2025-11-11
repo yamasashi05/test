@@ -14,14 +14,31 @@ router.get('/', authenticateToken, async (req, res) => {
   try {
     if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
 
-    const [users] = await db.promise().query(
-      "SELECT id, name, username, email, email_verified, role, picture_url FROM users WHERE id = ?",
-      [req.user.id]
-    );
-    if (users.length === 0) {
-      return res.status(404).json({ error: 'User not found' });
+    let user;
+    try {
+      const [rows] = await db.promise().query(
+        "SELECT id, name, username, email, email_verified, role, picture_url FROM users WHERE id = ?",
+        [req.user.id]
+      );
+      if (rows.length === 0) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      user = rows[0];
+    } catch (err) {
+      // Older databases still use avatar_url instead of picture_url.
+      if (err?.code === 'ER_BAD_FIELD_ERROR') {
+        const [rows] = await db.promise().query(
+          "SELECT id, name, username, email, email_verified, role, avatar_url FROM users WHERE id = ?",
+          [req.user.id]
+        );
+        if (rows.length === 0) {
+          return res.status(404).json({ error: 'User not found' });
+        }
+        user = { ...rows[0], picture_url: rows[0].avatar_url };
+      } else {
+        throw err;
+      }
     }
-    const user = users[0];
 
     const [teams] = await db.promise().query(
       `SELECT t.id AS team_id, t.team_name AS team_name, tu.role AS team_role
@@ -33,8 +50,33 @@ router.get('/', authenticateToken, async (req, res) => {
 
     console.log(`[API /api/me] user_id: ${req.user.id}, teams:`, teams);
 
+    let profilePicture = null;
+    try {
+      const [pics] = await db.promise().query(
+        'SELECT file_path FROM user_profile_pictures WHERE user_id = ? LIMIT 1',
+        [req.user.id]
+      );
+      profilePicture = pics?.[0]?.file_path || null;
+    } catch (picErr) {
+      if (picErr?.code === 'ER_NO_SUCH_TABLE') {
+        console.warn('user_profile_pictures table missing, falling back to legacy avatar columns');
+      } else {
+        throw picErr;
+      }
+    }
+
+    const avatarUrl = profilePicture || user.avatar_url || user.picture_url || null;
+
     res.json({
-      ...user,
+      id: user.id,
+      name: user.name,
+      username: user.username,
+      email: user.email,
+      email_verified: user.email_verified,
+      role: user.role,
+      avatar_url: avatarUrl,
+      picture_url: avatarUrl,
+      profile_picture_url: avatarUrl,
       teams
     });
   } catch (err) {
@@ -111,34 +153,114 @@ const pictureStorage = multer.diskStorage({
     cb(null, `${Date.now()}-${safe}`);
   }
 });
+const MAX_AVATAR_SIZE = 5 * 1024 * 1024;
+
 const pictureUpload = multer({ 
   storage: pictureStorage,
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: MAX_AVATAR_SIZE },
   fileFilter: (req, file, cb) => {
     const ok = ['image/jpeg', 'image/png', 'image/webp'];
     cb(ok.includes(file.mimetype) ? null : new Error('Invalid file type'));
   }
 });
 
+function saveInlinePicture(dataUrl) {
+  if (typeof dataUrl !== 'string') return null;
+  const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9+.\-]+);base64,(.+)$/);
+  if (!match) return null;
+  const mime = match[1].toLowerCase();
+  const ok = ['image/jpeg', 'image/png', 'image/webp'];
+  if (!ok.includes(mime)) {
+    const err = new Error('Invalid file type');
+    err.status = 400;
+    throw err;
+  }
+  const buffer = Buffer.from(match[2], 'base64');
+  if (buffer.length > MAX_AVATAR_SIZE) {
+    const err = new Error('File too large');
+    err.status = 413;
+    throw err;
+  }
+  const today = new Date().toISOString().split('T')[0];
+  const dir = path.join(__dirname, '..', 'uploads', 'pictures', today);
+  fs.mkdirSync(dir, { recursive: true });
+  const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+  const filename = `${Date.now()}-inline.${ext}`;
+  const absPath = path.join(dir, filename);
+  fs.writeFileSync(absPath, buffer);
+  return absPath;
+}
+
 router.post('/picture', authenticateToken, pictureUpload.single('picture'), async (req, res) => {
   try {
     if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' });
-    if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
+    let savedPath = req.file?.path;
 
-    const rel = path.relative(path.join(__dirname, '..'), req.file.path).replace(/\\/g, '/');
+    if (!savedPath) {
+      try {
+        savedPath = saveInlinePicture(req.body?.picture_base64 || req.body?.picture);
+      } catch (inlineErr) {
+        const status = inlineErr.status || 400;
+        return res.status(status).json({ error: inlineErr.message || 'Invalid image payload' });
+      }
+    }
+
+    if (!savedPath) {
+      console.warn('POST /api/me/picture missing file', {
+        userId: req.user?.id,
+        contentType: req.headers['content-type'] || null,
+        fields: Object.keys(req.body || {}),
+      });
+      return res.status(400).json({ error: 'No file uploaded' });
+    }
+
+    const rel = path.relative(path.join(__dirname, '..'), savedPath).replace(/\\/g, '/');
     const uploadsRel = rel.replace(/^uploads\//, '');
     const publicPath = `/media/${uploadsRel}`;
 
     try {
       await db.promise().query(
+        `INSERT INTO user_profile_pictures (user_id, file_path)
+         VALUES (?, ?)
+         ON DUPLICATE KEY UPDATE file_path = VALUES(file_path), updated_at = CURRENT_TIMESTAMP`,
+        [req.user.id, publicPath]
+      );
+    } catch (tblErr) {
+      if (tblErr?.code === 'ER_NO_SUCH_TABLE') {
+        console.warn('user_profile_pictures table missing, will use legacy avatar columns');
+      } else {
+        throw tblErr;
+      }
+    }
+
+    let persisted = false;
+    try {
+      await db.promise().query(
         'UPDATE users SET picture_url = ? WHERE id = ?',
         [publicPath, req.user.id]
       );
+      persisted = true;
     } catch (e) {
-      console.warn('users.picture_url missing, skip DB update');
+      if (e?.code === 'ER_BAD_FIELD_ERROR') {
+        console.warn('users.picture_url missing, fallback to avatar_url');
+      } else {
+        throw e;
+      }
     }
 
-    res.json({ success: true, picture_url: publicPath });
+    if (!persisted) {
+      await db.promise().query(
+        'UPDATE users SET avatar_url = ? WHERE id = ?',
+        [publicPath, req.user.id]
+      );
+    }
+
+    res.json({
+      success: true,
+      profile_picture_url: publicPath,
+      picture_url: publicPath,
+      avatar_url: publicPath
+    });
   } catch (err) {
     console.error('POST /api/me/picture error', err);
     res.status(500).json({ error: 'Server error' });

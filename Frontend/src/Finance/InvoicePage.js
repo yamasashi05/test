@@ -307,9 +307,8 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
 
     try {
       if (targetStatus === 'cancelled') {
-        await axios.put(
-          `${process.env.REACT_APP_API_URL}/api/invoices/${id}/status`,
-          { status: 'cancelled' },
+        await axios.delete(
+          `${process.env.REACT_APP_API_URL}/api/invoices/${id}`,
           { headers: { Authorization: `Bearer ${token}` } }
         );
         toast.success('Invoice cancelled');
