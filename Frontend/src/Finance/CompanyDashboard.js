@@ -344,65 +344,69 @@ function CompanyDashboard() {
         const headers = { Authorization: `Bearer ${token}` };
         const listRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, { headers });
         const companies = Array.isArray(listRes.data) ? listRes.data : [];
-        let qCount = 0, qAmount = 0;
-        let iCount = 0, iAmount = 0;
-        let rCount = 0, rAmount = 0;
+        let totalQCount = 0,
+          totalQAmount = 0,
+          totalICount = 0,
+          totalIAmount = 0,
+          totalRCount = 0,
+          totalRAmount = 0;
         const perCompany = [];
 
-        const fetchDocs = async (endpoint, company_id) => {
+        for (const company of companies) {
+          const cid = company.id;
           try {
-            const res = await axios.get(`${process.env.REACT_APP_API_URL}${endpoint}`, {
-              params: { company_id, limit: 100 },
-              headers,
-            });
-            return res.data?.data || res.data || [];
-          } catch {
-            return [];
-          }
-        };
+            const commonParams = { company_id: cid, limit: 500 };
+            const [qNoInvRes, qInvRes, qExpiredRes, iSumRes, rSumRes] = await Promise.all([
+              axios.get(`${reportsBase}/quotations/no-invoice`, { params: commonParams, headers }),
+              axios.get(`${reportsBase}/quotations/invoiced`, { params: commonParams, headers }),
+              axios.get(`${reportsBase}/quotations/expired`, { params: commonParams, headers }),
+              axios.get(`${reportsBase}/invoices/summary`, { params: { company_id: cid }, headers }),
+              axios.get(`${reportsBase}/receipts/summary`, { params: { company_id: cid }, headers }),
+            ]);
 
-        for (const c of companies) {
-          const cid = c.id;
-          const qs = await fetchDocs('/api/quotations', cid);
-          for (const row of qs) {
-            qCount += 1;
-            qAmount += Number(row.total || row.subtotal || 0);
+            const qRows = [
+              ...(Array.isArray(qNoInvRes.data) ? qNoInvRes.data : []),
+              ...(Array.isArray(qInvRes.data) ? qInvRes.data : []),
+              ...(Array.isArray(qExpiredRes.data) ? qExpiredRes.data : []),
+            ];
+            const validQRows = qRows.filter((row) => row?.quotation_no);
+            const companyQCount = validQRows.length;
+            const companyQAmount = validQRows.reduce(
+              (sum, row) => sum + Number(row.total ?? row.total_amount ?? row.subtotal ?? 0),
+              0
+            );
+
+            const companyICount = Number(iSumRes.data?.count || 0);
+            const companyIAmount = Number(iSumRes.data?.total_amount || 0);
+            const companyRCount = Number(rSumRes.data?.count || 0);
+            const companyRAmount = Number(rSumRes.data?.total_amount || 0);
+
+            totalQCount += companyQCount;
+            totalQAmount += companyQAmount;
+            totalICount += companyICount;
+            totalIAmount += companyIAmount;
+            totalRCount += companyRCount;
+            totalRAmount += companyRAmount;
+
+            perCompany.push({
+              id: cid,
+              name: company.company_name || `Company ${cid}`,
+              quotations_count: companyQCount,
+              quotations_total: companyQAmount,
+              invoices_count: companyICount,
+              invoices_total: companyIAmount,
+              receipts_count: companyRCount,
+              receipts_total: companyRAmount,
+            });
+          } catch (err) {
+            console.warn('Failed to load overview for company', cid, err);
           }
-          const invs = await fetchDocs('/api/invoices', cid);
-          let companyInvoiceCount = 0;
-          let companyReceiptCount = 0;
-          let companyInvoicesAmount = 0;
-          let companyReceiptsAmount = 0;
-          for (const inv of invs) {
-            iCount += 1;
-            iAmount += Number(inv.total || inv.subtotal || 0);
-            companyInvoiceCount += 1;
-            companyInvoicesAmount += Number(inv.total || inv.subtotal || 0);
-            const hasArr = Array.isArray(inv.receipt_refs) && inv.receipt_refs.length > 0;
-            const hasStr = !!(inv.receipt_ref && String(inv.receipt_ref).trim());
-            if (hasArr || hasStr) {
-              rCount += hasArr ? inv.receipt_refs.length : 1;
-              rAmount += Number(inv.paid_amount || inv.total || 0);
-              companyReceiptCount += hasArr ? inv.receipt_refs.length : 1;
-              companyReceiptsAmount += Number(inv.paid_amount || inv.total || 0);
-            }
-          }
-          perCompany.push({
-            id: cid,
-            name: c.company_name || `Company ${cid}`,
-            quotations_count: qs.length,
-            quotations_total: qs.reduce((s, r) => s + Number(r.total || r.subtotal || 0), 0),
-            invoices_count: companyInvoiceCount,
-            invoices_total: companyInvoicesAmount,
-            receipts_count: companyReceiptCount,
-            receipts_total: companyReceiptsAmount,
-          });
         }
 
         setAllOverview({
-          quotations: { count: qCount, amount: qAmount },
-          invoices: { count: iCount, amount: iAmount },
-          receipts: { count: rCount, amount: rAmount },
+          quotations: { count: totalQCount, amount: totalQAmount },
+          invoices: { count: totalICount, amount: totalIAmount },
+          receipts: { count: totalRCount, amount: totalRAmount },
         });
         setAllCompaniesOverview(perCompany);
       } finally {
