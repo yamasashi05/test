@@ -1,8 +1,6 @@
 import React, { useState, useRef } from "react";
 import "../components/css/Main.css";
 import axios from "axios";
-import Swal from "sweetalert2";
-
 
 const formStyle = {
   maxWidth: "1500px",
@@ -77,18 +75,19 @@ if (typeof document !== 'undefined' && !document.getElementById('shake-animation
   document.head.appendChild(style);
 }
 
-function Form() {
+
+
+function Form({ defaultPosition }) {
   const [formData, setFormData] = useState({
     name: "",
     surname: "",
     email: "",
-    position: "",
+    position: defaultPosition || "",
     start: "",
     finish: "",
     phone: "",
     education: "",
     desc: "",
-    extraFiles: [],
   });
   const [resumeFile, setResumeFile] = useState(null);
   const [transcriptFile, setTranscriptFile] = useState(null);
@@ -252,28 +251,35 @@ function Form() {
     }
 
     try {
-      // ส่งเฉพาะข้อมูลฟอร์ม (ไม่แนบไฟล์)
-      await axios.post(process.env.REACT_APP_API_URL + "/internship-applicants",
-        formData,
-        { headers: { "Content-Type": "application/json" } }
+      const fd = new FormData();
+      fd.append("name", formData.name);
+      fd.append("surname", formData.surname);
+      fd.append("email", formData.email);
+
+      const pos =
+        (typeof defaultPosition === "string" && defaultPosition) ||
+        (typeof formData.position === "string"
+          ? formData.position
+          : (formData.position?.value || formData.position?.label || ""));
+      fd.append("position", pos);
+
+      fd.append("start", formData.start);
+      fd.append("finish", formData.finish);
+      fd.append("phone", formData.phone);
+      fd.append("education", formData.education);
+      fd.append("desc", formData.desc || "");
+      if (resumeFile) fd.append("resume", resumeFile);
+      if (transcriptFile) fd.append("transcript", transcriptFile);
+
+      await axios.post(
+        `${process.env.REACT_APP_API_URL}/internship-applicants`, fd
       );
       alert("ส่งข้อมูลเรียบร้อยแล้ว!\nขอบคุณที่สมัคร");
-      // setFormData({
-      //   name: "",
-      //   surname: "",
-      //   email: "",
-      //   position: "",
-      //   start: "",
-      //   finish: "",
-      //   phone: "",
-      //   education: "",
-      //   desc: "",
-      // });
-      // setResumeFile(null);
-      // setTranscriptFile(null);
+
     } catch (error) {
       alert("เกิดข้อผิดพลาดในการสร้างข้อมูล กรุณาลองใหม่อีกครั้ง");
     }
+
   };
 
   return (
@@ -333,14 +339,16 @@ function Form() {
                 value={formData.position}
                 onChange={handleChange}
                 required
+                disabled={!!defaultPosition}
               >
                 <option value="" disabled>เลือกตำแหน่งที่สนใจ</option>
-                <option value="บัญชี">IT Support</option>
-                <option value="กฎหมาย">Data Engineering</option>
-                <option value="ที่ปรึกษาธุรกิจ">Software Developer</option>
-                <option value="ไอที">Accountant</option>
+                <option value="IT Support">IT Support</option>
+                <option value="Data Engineering">Data Engineering</option>
+                <option value="Software Developer">Software Developer</option>
+                <option value="Accountant">Accountant</option>
                 <option value="อื่นๆ">อื่นๆ</option>
               </select>
+
             </label>
           </div>
         </div>
@@ -497,168 +505,13 @@ function Form() {
         </div>
         <label style={labelStyle}>
           รายละเอียดเพิ่มเติม:
-          <div
-            style={{
-              position: "relative",
-              border: "1px solid #e0e0e0",
-              borderRadius: "8px",
-              padding: "8px",
-              background: "#fafbfc",
-              minHeight: "120px",
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              const files = Array.from(e.dataTransfer.files);
-              const total = (formData.extraFiles?.length || 0) + files.length;
-              if (total > 15) {
-                alert("สามารถอัปโหลดได้สูงสุด 15 ไฟล์");
-                return;
-              }
-              setFormData({
-                ...formData,
-                extraFiles: [...(formData.extraFiles || []), ...files],
-              });
-            }}
-            onDragOver={(e) => e.preventDefault()}
-          >
-            {/* 🔹 กล่องข้อความ */}
-            <textarea
-              style={{
-                width: "100%",
-                padding: "8px",
-                border: "none",
-                outline: "none",
-                resize: "none",
-                background: "transparent",
-                fontFamily: "inherit",
-                minHeight: "80px",
-              }}
-              name="desc"
-              value={formData.desc}
-              onChange={handleChange}
-              rows={3}
-              placeholder="กรุณาใส่รายละเอียดเพิ่มเติมเกี่ยวกับตัวคุณ (ถ้ามี)"
-            />
-
-            {/* 🔹 พื้นที่แสดงไฟล์ (อยู่ด้านในกรอบเดียวกัน) */}
-            {formData.extraFiles && formData.extraFiles.length > 0 && (
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: "8px",
-                  marginTop: "8px",
-                  borderTop: "1px solid #ddd",
-                  paddingTop: "6px",
-                }}
-              >
-                {formData.extraFiles.map((file, index) => (
-                  <div
-                    key={index}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "4px",
-                      background: "#fff",
-                      border: "1px solid #ddd",
-                      borderRadius: "6px",
-                      padding: "4px 8px",
-                      maxWidth: "150px",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {file.type.startsWith("image/") ? (
-                      <img
-                        src={URL.createObjectURL(file)}
-                        alt="preview"
-                        style={{
-                          width: 24,
-                          height: 24,
-                          borderRadius: 4,
-                          objectFit: "cover",
-                          flexShrink: 0,
-                        }}
-                      />
-                    ) : (
-                      <span style={{ fontSize: "1rem" }}>📄</span>
-                    )}
-                    <span
-                      style={{
-                        fontSize: "0.85rem",
-                        flex: 1,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                      }}
-                      title={file.name}
-                    >
-                      {file.name.length > 12
-                        ? file.name.slice(0, 12) + "..."
-                        : file.name}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        Swal.fire({
-                          title: "ยืนยันการลบไฟล์",
-                          text: `ต้องการลบไฟล์ "${file.name}" ใช่ไหม?`,
-                          icon: "warning",
-                          showCancelButton: true,
-                          confirmButtonColor: "#d33",
-                          cancelButtonColor: "#3085d6",
-                          confirmButtonText: "ลบไฟล์",
-                          cancelButtonText: "ยกเลิก",
-                        }).then((result) => {
-                          if (result.isConfirmed) {
-                            const updated = [...formData.extraFiles];
-                            updated.splice(index, 1);
-                            setFormData({ ...formData, extraFiles: updated });
-
-                            Swal.fire({
-                              icon: "success",
-                              title: "ลบไฟล์สำเร็จ",
-                              showConfirmButton: false,
-                              timer: 1200,
-                            });
-                          }
-                        });
-                      }}
-                      style={{
-                        border: "none",
-                        background: "transparent",
-                        color: "#e53935",
-                        cursor: "pointer",
-                        fontSize: "0.9rem",
-                        lineHeight: 1,
-                      }}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* ปุ่มอัปโหลดทางเลือก */}
-          <input
-            type="file"
-            multiple
-            accept=".jpg,.jpeg,.png,.pdf,.doc,.docx"
-            style={{ marginTop: 8 }}
-            onChange={(e) => {
-              const files = Array.from(e.target.files);
-              const total = (formData.extraFiles?.length || 0) + files.length;
-              if (total > 15) {
-                alert("สามารถอัปโหลดได้สูงสุด 15 ไฟล์");
-                return;
-              }
-              setFormData({
-                ...formData,
-                extraFiles: [...(formData.extraFiles || []), ...files],
-              });
-            }}
+          <textarea
+            style={textareaStyle}
+            name="desc"
+            value={formData.desc}
+            onChange={handleChange}
+            rows={4}
+            placeholder="กรุณาใส่รายละเอียดเพิ่มเติมเกี่ยวกับตัวคุณ (ถ้ามี)"
           />
         </label>
 
