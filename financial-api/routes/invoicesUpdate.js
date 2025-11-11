@@ -947,8 +947,14 @@ async function createInvoiceFromMonthlyTax({
   io = null,
   skipTeamCheck = false,
 } = {}) {
-  const WHT_MODE = 'percent';
-  const WHT_RATE = 3;
+  const DEFAULT_WHT_MODE = 'percent';
+  const DEFAULT_WHT_RATE = 3;
+  const DEFAULT_VAT_PERCENT = 0;
+
+  const normalizePercent = (value, fallback = 0) => {
+    const num = Number(value);
+    return Number.isFinite(num) && num >= 0 ? num : fallback;
+  };
 
   if (!headerId || !invoiceDate) {
     throw createHttpError(400, 'header_id และ invoice_date จำเป็น');
@@ -977,9 +983,12 @@ async function createInvoiceFromMonthlyTax({
          c.district,
          c.province,
          c.country,
-         c.zipcode
+         c.zipcode,
+         sc.vat                  AS sme_vat_rate,
+         sc.wht                  AS sme_wht_rate
        FROM monthly_tax_headers h
        JOIN customers c ON c.id = h.company_id
+  LEFT JOIN sme_company sc ON sc.id = h.sme_company_id
       WHERE h.id = ?
       FOR UPDATE`,
       [headerId]
@@ -990,6 +999,10 @@ async function createInvoiceFromMonthlyTax({
     if (!hdr.sme_company_id) {
       throw createHttpError(400, 'ยังไม่ได้เชื่อมบริษัท SME ผู้ออกบิล');
     }
+
+    const vatPercent = normalizePercent(hdr.sme_vat_rate, DEFAULT_VAT_PERCENT);
+    const whtPercent = normalizePercent(hdr.sme_wht_rate, DEFAULT_WHT_RATE);
+    const whtMode = whtPercent > 0 ? DEFAULT_WHT_MODE : 'none';
 
     if (hdr.invoice_ref) {
       const [[existingInvoice]] = await conn.query(
@@ -1112,9 +1125,9 @@ async function createInvoiceFromMonthlyTax({
       unit_price: Number(r.amount || 0),
       remark: 'จาก Monthly Tax (ฝากจ่าย)',
       item_discount: 0,
-      item_wht_mode: WHT_MODE,
-      item_wht_value: WHT_RATE,
-      item_vat_percent: 0,
+      item_wht_mode: whtMode,
+      item_wht_value: whtPercent,
+      item_vat_percent: vatPercent,
     }));
 
     const contractItems = (contractRows || []).map(r => ({
@@ -1124,9 +1137,9 @@ async function createInvoiceFromMonthlyTax({
       unit_price: Number(r.amount || 0),
       remark: 'สัญญาจ้าง',
       item_discount: 0,
-      item_wht_mode: WHT_MODE,
-      item_wht_value: WHT_RATE,
-      item_vat_percent: 0,
+      item_wht_mode: whtMode,
+      item_wht_value: whtPercent,
+      item_vat_percent: vatPercent,
     }));
 
     const items = [...contractItems, ...depositItems];
@@ -1150,13 +1163,10 @@ async function createInvoiceFromMonthlyTax({
     });
 
     const summary = summarizeItems(items);
-
-    const totalWithholding = items.reduce((sum, it) => {
-      const qty = Number(it.quantity || 0);
-      const price = Number(it.unit_price || 0);
-      const base = Math.max(0, (qty * price) - Number(it.item_discount || 0));
-      return sum + (base * (WHT_RATE / 100));
-    }, 0);
+    const totalWithholding = summary.withholding_amount;
+    const withholdingPercent = Number.isFinite(summary.withholding_percent)
+      ? summary.withholding_percent
+      : whtPercent;
 
     const hasContract = contractItems.length > 0;
     const hasDeposit = depositItems.length > 0;
@@ -1190,12 +1200,12 @@ async function createInvoiceFromMonthlyTax({
       sales_person: '',
       subtotal: summary.subtotal,
       discount: summary.totalDiscount,
-      vat_percent: summary.vat_percent,
+      vat_percent: summary.vat_percent != null ? summary.vat_percent : vatPercent,
       vat: summary.vat,
       total: summary.total,
-      withholding_percent: WHT_RATE,
+      withholding_percent: withholdingPercent,
       withholding_amount: totalWithholding,
-      wht_mode: WHT_MODE,
+      wht_mode: whtMode,
       notes: `สร้างจาก Monthly Tax (header_id=${headerId}); Invoice By: ${hdr.invoice_by || ''}; รวม: ${projectLabel}`,
       created_by: createdBy
     });
@@ -1213,7 +1223,7 @@ async function createInvoiceFromMonthlyTax({
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           invoice_id, it.product_code || '', it.description || '', qty, price, it.remark || '',
-          it.item_discount || 0, it.item_wht_mode || WHT_MODE, it.item_wht_value ?? WHT_RATE,
+          it.item_discount || 0, it.item_wht_mode || whtMode, it.item_wht_value ?? whtPercent,
           it.item_vat_percent || 0, item_vat_amount
         ]
       );
