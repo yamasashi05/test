@@ -191,6 +191,23 @@
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
 }
 
+/* Force 3 columns layout for company overview cards on wide screens */
+.dashboard-section__grid--three {
+  grid-template-columns: repeat(3, minmax(280px, 1fr));
+}
+
+@media (max-width: 992px) {
+  .dashboard-section__grid--three {
+    grid-template-columns: repeat(2, minmax(220px, 1fr));
+  }
+}
+
+@media (max-width: 576px) {
+  .dashboard-section__grid--three {
+    grid-template-columns: 1fr;
+  }
+}
+
 .dashboard-section__grid--analytics {
   display: grid;
   gap: 1.25rem;

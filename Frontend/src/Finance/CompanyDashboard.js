@@ -323,6 +323,97 @@ function CompanyDashboard() {
   // All doc category
   const [allDocCategory, setAllDocCategory] = useState("quotation");
 
+  // Detect when no real company is selected (e.g., path is '/:companyId/sme-dashboard')
+  const invalidCompanyParam = !companyId || String(companyId).includes(":");
+
+  // All-companies lightweight overview (hooks must be before any early returns)
+  const [allOverviewLoading, setAllOverviewLoading] = useState(false);
+  const [allOverview, setAllOverview] = useState({
+    quotations: { count: 0, amount: 0 },
+    invoices: { count: 0, amount: 0 },
+    receipts: { count: 0, amount: 0 },
+  });
+  const [allCompaniesOverview, setAllCompaniesOverview] = useState([]); // per-company counts for no-selected view
+
+  useEffect(() => {
+    const run = async () => {
+      if (!token) return;
+      if (!invalidCompanyParam) return; // only when no company selected
+      setAllOverviewLoading(true);
+      try {
+        const headers = { Authorization: `Bearer ${token}` };
+        const listRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, { headers });
+        const companies = Array.isArray(listRes.data) ? listRes.data : [];
+        let qCount = 0, qAmount = 0;
+        let iCount = 0, iAmount = 0;
+        let rCount = 0, rAmount = 0;
+        const perCompany = [];
+
+        const fetchDocs = async (endpoint, company_id) => {
+          try {
+            const res = await axios.get(`${process.env.REACT_APP_API_URL}${endpoint}`, {
+              params: { company_id, limit: 100 },
+              headers,
+            });
+            return res.data?.data || res.data || [];
+          } catch {
+            return [];
+          }
+        };
+
+        for (const c of companies) {
+          const cid = c.id;
+          const qs = await fetchDocs('/api/quotations', cid);
+          for (const row of qs) {
+            qCount += 1;
+            qAmount += Number(row.total || row.subtotal || 0);
+          }
+          const invs = await fetchDocs('/api/invoices', cid);
+          let companyInvoiceCount = 0;
+          let companyReceiptCount = 0;
+          let companyInvoicesAmount = 0;
+          let companyReceiptsAmount = 0;
+          for (const inv of invs) {
+            iCount += 1;
+            iAmount += Number(inv.total || inv.subtotal || 0);
+            companyInvoiceCount += 1;
+            companyInvoicesAmount += Number(inv.total || inv.subtotal || 0);
+            const hasArr = Array.isArray(inv.receipt_refs) && inv.receipt_refs.length > 0;
+            const hasStr = !!(inv.receipt_ref && String(inv.receipt_ref).trim());
+            if (hasArr || hasStr) {
+              rCount += hasArr ? inv.receipt_refs.length : 1;
+              rAmount += Number(inv.paid_amount || inv.total || 0);
+              companyReceiptCount += hasArr ? inv.receipt_refs.length : 1;
+              companyReceiptsAmount += Number(inv.paid_amount || inv.total || 0);
+            }
+          }
+          perCompany.push({
+            id: cid,
+            name: c.company_name || `Company ${cid}`,
+            quotations_count: qs.length,
+            quotations_total: qs.reduce((s, r) => s + Number(r.total || r.subtotal || 0), 0),
+            invoices_count: companyInvoiceCount,
+            invoices_total: companyInvoicesAmount,
+            receipts_count: companyReceiptCount,
+            receipts_total: companyReceiptsAmount,
+          });
+        }
+
+        setAllOverview({
+          quotations: { count: qCount, amount: qAmount },
+          invoices: { count: iCount, amount: iAmount },
+          receipts: { count: rCount, amount: rAmount },
+        });
+        setAllCompaniesOverview(perCompany);
+      } finally {
+        setAllOverviewLoading(false);
+      }
+    };
+    run();
+  }, [invalidCompanyParam, token]);
+
+  // Removed per-company overview hooks to show only when no company selected
+
   useEffect(() => {
     const fetchUser = async () => {
       if (token) {
@@ -654,6 +745,12 @@ function CompanyDashboard() {
 
   useEffect(() => {
     const loadAll = async () => {
+      // If company param is invalid (placeholder or non-numeric), skip per-company fetches
+      const invalidParam = !companyId || String(companyId).includes(":") || !/^\d+$/.test(String(companyId));
+      if (invalidParam) {
+        setLoading(false);
+        return;
+      }
       await fetchCompanyBox();
       fetchDashboardData(selectedYear, null, false); // All first
       if (selectedTeamId) {
@@ -715,6 +812,8 @@ function CompanyDashboard() {
         return null;
     }
   };
+
+  // moved earlier (above early return)
 
   const renderDashboardSection = (
     isTeam,
@@ -887,6 +986,47 @@ function CompanyDashboard() {
     <div className="company-dashboard">
       <Container fluid className="company-dashboard__container">
         <NavbarWithSidebar />
+
+        {/* If no company selected, show an overall overview for all companies */}
+        {/* All-companies overview cards (only when no company is selected) */}
+        {!summary.company_name && (
+          <section className="dashboard-section">
+            
+            {allOverviewLoading ? (
+              <div className="dashboard-section__loader">
+                <Spinner animation="border" />
+                <p>{t('loading')}</p>
+              </div>
+            ) : (
+              <>
+               
+
+                {/* Per-company mini dashboard (first 6 companies) */}
+                <div className="dashboard-section__grid dashboard-section__grid--three">
+                  {allCompaniesOverview.slice(0, 6).map((co) => (
+                    <div key={co.id} className="dashboard-card">
+                      <h3 className="dashboard-card__title" style={{ marginBottom: 6 }}>{co.name}</h3>
+                      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                        <div style={{ minWidth: 120 }}>
+                          <div style={{ color: '#64748b' }}>{t('kpiQuotation')}</div>
+                          <div style={{ fontWeight: 700 }}>{fmtInt(co.quotations_count)} {t('items')}</div>
+                        </div>
+                        <div style={{ minWidth: 120 }}>
+                          <div style={{ color: '#64748b' }}>{t('kpiInvoice')}</div>
+                          <div style={{ fontWeight: 700 }}>{fmtInt(co.invoices_count)} {t('items')}</div>
+                        </div>
+                        <div style={{ minWidth: 120 }}>
+                          <div style={{ color: '#64748b' }}>{t('kpiReceipt')}</div>
+                          <div style={{ fontWeight: 700 }}>{fmtInt(co.receipts_count)} {t('items')}</div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+        )}
 
         {summary.company_name && (
           <header className="company-dashboard__header">
