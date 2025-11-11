@@ -1,6 +1,8 @@
 import React, { useState, useRef } from "react";
 import "../components/css/Main.css";
 import axios from "axios";
+import Swal from "sweetalert2";
+
 
 const formStyle = {
   maxWidth: "1500px",
@@ -75,8 +77,6 @@ if (typeof document !== 'undefined' && !document.getElementById('shake-animation
   document.head.appendChild(style);
 }
 
-
-
 function Form() {
   const [formData, setFormData] = useState({
     name: "",
@@ -88,6 +88,7 @@ function Form() {
     phone: "",
     education: "",
     desc: "",
+    extraFiles: [],
   });
   const [resumeFile, setResumeFile] = useState(null);
   const [transcriptFile, setTranscriptFile] = useState(null);
@@ -225,7 +226,7 @@ function Form() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     // ตรวจสอบไฟล์ที่จำเป็น
     let hasError = false;
     if (!resumeFile) {
@@ -244,12 +245,12 @@ function Form() {
       setTimeout(() => setShakeTranscript(false), 500);
       hasError = true;
     }
-    
+
     // ถ้ามีข้อผิดพลาด ไม่ส่งฟอร์ม
     if (hasError) {
       return;
     }
-    
+
     try {
       // ส่งเฉพาะข้อมูลฟอร์ม (ไม่แนบไฟล์)
       await axios.post(process.env.REACT_APP_API_URL + "/internship-applicants",
@@ -433,7 +434,7 @@ function Form() {
                 {resumeFile ? (
                   <span>ไฟล์ที่เลือก: {resumeFile.name}</span>
                 ) : (
-                  <span>ลากไฟล์ Resume มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์<br/>(รองรับ .pdf, .doc, .docx, .jpg, .jpeg, .png)</span>
+                  <span>ลากไฟล์ Resume มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์<br />(รองรับ .pdf, .doc, .docx, .jpg, .jpeg, .png)</span>
                 )}
                 <input
                   ref={resumeInputRef}
@@ -475,7 +476,7 @@ function Form() {
                 {transcriptFile ? (
                   <span>ไฟล์ที่เลือก: {transcriptFile.name}</span>
                 ) : (
-                  <span>ลากไฟล์ Transcript มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์<br/>(รองรับ .pdf, .doc, .docx, .jpg, .jpeg, .png)</span>
+                  <span>ลากไฟล์ Transcript มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์<br />(รองรับ .pdf, .doc, .docx, .jpg, .jpeg, .png)</span>
                 )}
                 <input
                   ref={transcriptInputRef}
@@ -496,16 +497,171 @@ function Form() {
         </div>
         <label style={labelStyle}>
           รายละเอียดเพิ่มเติม:
-          <textarea
-            style={textareaStyle}
-            name="desc"
-            value={formData.desc}
-            onChange={handleChange}
-            rows={4}
-            placeholder="กรุณาใส่รายละเอียดเพิ่มเติมเกี่ยวกับตัวคุณ (ถ้ามี)"
+          <div
+            style={{
+              position: "relative",
+              border: "1px solid #e0e0e0",
+              borderRadius: "8px",
+              padding: "8px",
+              background: "#fafbfc",
+              minHeight: "120px",
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              const files = Array.from(e.dataTransfer.files);
+              const total = (formData.extraFiles?.length || 0) + files.length;
+              if (total > 15) {
+                alert("สามารถอัปโหลดได้สูงสุด 15 ไฟล์");
+                return;
+              }
+              setFormData({
+                ...formData,
+                extraFiles: [...(formData.extraFiles || []), ...files],
+              });
+            }}
+            onDragOver={(e) => e.preventDefault()}
+          >
+            {/* 🔹 กล่องข้อความ */}
+            <textarea
+              style={{
+                width: "100%",
+                padding: "8px",
+                border: "none",
+                outline: "none",
+                resize: "none",
+                background: "transparent",
+                fontFamily: "inherit",
+                minHeight: "80px",
+              }}
+              name="desc"
+              value={formData.desc}
+              onChange={handleChange}
+              rows={3}
+              placeholder="กรุณาใส่รายละเอียดเพิ่มเติมเกี่ยวกับตัวคุณ (ถ้ามี)"
+            />
+
+            {/* 🔹 พื้นที่แสดงไฟล์ (อยู่ด้านในกรอบเดียวกัน) */}
+            {formData.extraFiles && formData.extraFiles.length > 0 && (
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: "8px",
+                  marginTop: "8px",
+                  borderTop: "1px solid #ddd",
+                  paddingTop: "6px",
+                }}
+              >
+                {formData.extraFiles.map((file, index) => (
+                  <div
+                    key={index}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "4px",
+                      background: "#fff",
+                      border: "1px solid #ddd",
+                      borderRadius: "6px",
+                      padding: "4px 8px",
+                      maxWidth: "150px",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {file.type.startsWith("image/") ? (
+                      <img
+                        src={URL.createObjectURL(file)}
+                        alt="preview"
+                        style={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: 4,
+                          objectFit: "cover",
+                          flexShrink: 0,
+                        }}
+                      />
+                    ) : (
+                      <span style={{ fontSize: "1rem" }}>📄</span>
+                    )}
+                    <span
+                      style={{
+                        fontSize: "0.85rem",
+                        flex: 1,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                      title={file.name}
+                    >
+                      {file.name.length > 12
+                        ? file.name.slice(0, 12) + "..."
+                        : file.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        Swal.fire({
+                          title: "ยืนยันการลบไฟล์",
+                          text: `ต้องการลบไฟล์ "${file.name}" ใช่ไหม?`,
+                          icon: "warning",
+                          showCancelButton: true,
+                          confirmButtonColor: "#d33",
+                          cancelButtonColor: "#3085d6",
+                          confirmButtonText: "ลบไฟล์",
+                          cancelButtonText: "ยกเลิก",
+                        }).then((result) => {
+                          if (result.isConfirmed) {
+                            const updated = [...formData.extraFiles];
+                            updated.splice(index, 1);
+                            setFormData({ ...formData, extraFiles: updated });
+
+                            Swal.fire({
+                              icon: "success",
+                              title: "ลบไฟล์สำเร็จ",
+                              showConfirmButton: false,
+                              timer: 1200,
+                            });
+                          }
+                        });
+                      }}
+                      style={{
+                        border: "none",
+                        background: "transparent",
+                        color: "#e53935",
+                        cursor: "pointer",
+                        fontSize: "0.9rem",
+                        lineHeight: 1,
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* ปุ่มอัปโหลดทางเลือก */}
+          <input
+            type="file"
+            multiple
+            accept=".jpg,.jpeg,.png,.pdf,.doc,.docx"
+            style={{ marginTop: 8 }}
+            onChange={(e) => {
+              const files = Array.from(e.target.files);
+              const total = (formData.extraFiles?.length || 0) + files.length;
+              if (total > 15) {
+                alert("สามารถอัปโหลดได้สูงสุด 15 ไฟล์");
+                return;
+              }
+              setFormData({
+                ...formData,
+                extraFiles: [...(formData.extraFiles || []), ...files],
+              });
+            }}
           />
         </label>
-        
+
         <button type="submit" style={buttonStyle}>ส่งใบสมัคร</button>
       </form>
     </div>
