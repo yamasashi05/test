@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import "../components/css/Main.css";
 import axios from "axios";
+import Swal from "sweetalert2";
 
 const formStyle = {
   maxWidth: "1500px",
@@ -88,7 +89,12 @@ function Form({ defaultPosition }) {
     phone: "",
     education: "",
     desc: "",
+    extraFiles: [],
   });
+  const handlePreview = (file) => {
+    const fileURL = URL.createObjectURL(file);
+    window.open(fileURL, "_blank", "noopener,noreferrer");
+  };
   const [resumeFile, setResumeFile] = useState(null);
   const [transcriptFile, setTranscriptFile] = useState(null);
   const [dragActiveResume, setDragActiveResume] = useState(false);
@@ -505,14 +511,215 @@ function Form({ defaultPosition }) {
         </div>
         <label style={labelStyle}>
           รายละเอียดเพิ่มเติม:
-          <textarea
-            style={textareaStyle}
-            name="desc"
-            value={formData.desc}
-            onChange={handleChange}
-            rows={4}
-            placeholder="กรุณาใส่รายละเอียดเพิ่มเติมเกี่ยวกับตัวคุณ (ถ้ามี)"
-          />
+          <div
+            style={{
+              position: "relative",
+              border: "1px solid #e0e0e0",
+              borderRadius: "8px",
+              padding: "8px",
+              background: "#fafbfc",
+              minHeight: "120px",
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              const files = Array.from(e.dataTransfer.files);
+              const total = (formData.extraFiles?.length || 0) + files.length;
+              if (total > 15) {
+                alert("สามารถอัปโหลดได้สูงสุด 15 ไฟล์");
+                return;
+              }
+              setFormData({
+                ...formData,
+                extraFiles: [...(formData.extraFiles || []), ...files],
+              });
+            }}
+            onDragOver={(e) => e.preventDefault()}
+          >
+            {/* 🔹 กล่องข้อความ */}
+            <textarea
+              style={{
+                width: "100%",
+                padding: "8px",
+                border: "none",
+                outline: "none",
+                resize: "none",
+                background: "transparent",
+                fontFamily: "inherit",
+                minHeight: "80px",
+              }}
+              name="desc"
+              value={formData.desc}
+              onChange={handleChange}
+              rows={3}
+              placeholder="กรุณาใส่รายละเอียดเพิ่มเติมเกี่ยวกับตัวคุณ (ถ้ามี)"
+            />
+
+            {/* 🔹 พื้นที่แสดงไฟล์ (อยู่ด้านในกรอบเดียวกัน) */}
+            {formData.extraFiles && formData.extraFiles.length > 0 && (
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "row",
+                  gap: "8px",
+                  marginTop: "8px",
+                  overflowX: "auto",
+                  alignItems: "center",
+                  padding: "4px 0",
+                  scrollbarWidth: "thin",
+                }}
+              >
+                {formData.extraFiles.map((file, index) => (
+                  <div
+                    key={index}
+                    onClick={() => handlePreview(file)} // ✅ คลิกทั้งก้อนดู popup
+                    style={{
+                      flexShrink: 0,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      border: "1px solid #ddd",
+                      borderRadius: "8px",
+                      background: "#fafbfc",
+                      cursor: "pointer",
+                      padding: "4px 10px",
+                      minWidth: "160px",
+                      maxWidth: "180px",
+                      height: "42px",
+                      transition: "all 0.2s ease-in-out",
+                    }}
+                    onMouseEnter={(e) =>
+                      (e.currentTarget.style.background = "#e8f0fe")
+                    }
+                    onMouseLeave={(e) =>
+                      (e.currentTarget.style.background = "#fafbfc")
+                    }
+                  >
+                    {/* ไอคอนหรือรูปตัวอย่าง */}
+                    {file.type.startsWith("image/") ? (
+                      <img
+                        src={URL.createObjectURL(file)}
+                        alt={file.name}
+                        style={{
+                          width: "28px",
+                          height: "28px",
+                          borderRadius: "4px",
+                          objectFit: "cover",
+                          border: "1px solid #ccc",
+                        }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: "28px",
+                          height: "28px",
+                          display: "flex",
+                          justifyContent: "center",
+                          alignItems: "center",
+                          fontSize: "1.2rem",
+                          background: "#f2f2f2",
+                          borderRadius: "4px",
+                        }}
+                      >
+                        📄
+                      </div>
+                    )}
+
+                    {/* ชื่อไฟล์ด้านขวา */}
+                    <div
+                      style={{
+                        flex: 1,
+                        fontSize: "0.8rem",
+                        color: "#444",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                      title={file.name}
+                    >
+                      {file.name.length > 20
+                        ? file.name.slice(0, 20) + "..."
+                        : file.name}
+                    </div>
+
+                    {/* ปุ่มลบไฟล์ */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const updated = [...formData.extraFiles];
+                        updated.splice(index, 1);
+                        setFormData({ ...formData, extraFiles: updated });
+                      }}
+                      style={{
+                        background: "transparent",
+                        border: "none",
+                        color: "#e53935",
+                        cursor: "pointer",
+                        fontSize: "0.9rem",
+                        lineHeight: 1,
+                        padding: 0,
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* ปุ่มอัปโหลดทางเลือก */}
+          <div
+            onClick={() => document.getElementById("extraFileInput").click()}
+            style={{
+              display: "inline-block",
+              border: "1.5px dashed #b0b0b0",
+              borderRadius: "8px",
+              padding: "8px 16px",
+              textAlign: "center",
+              background: "#fafbfc",
+              color: "#555",
+              cursor: "pointer",
+              fontSize: "0.9rem",
+              marginTop: "8px",
+              marginLeft: "4px",
+              transition: "all 0.2s ease-in-out",
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.border = "1.5px dashed #1a73e8")}
+            onMouseLeave={(e) => (e.currentTarget.style.border = "1.5px dashed #b0b0b0")}
+          >
+            📎 แนบไฟล์เพิ่มเติม
+            <input
+              id="extraFileInput"
+              type="file"
+              multiple
+              accept=".jpg,.jpeg,.png,.pdf,.doc,.docx"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const newFiles = Array.from(e.target.files || []);
+                const existing = formData.extraFiles || [];
+                const combined = [...existing, ...newFiles];
+
+                // ถ้าอยากจำกัดจำนวน (เช่น 15)
+                const limited = combined.slice(0, 15);
+
+                setFormData({
+                  ...formData,
+                  extraFiles: limited,
+                });
+
+                // รีเซ็ตค่า input เพื่อให้เลือกไฟล์เดิมซ้ำได้
+                e.target.value = null;
+              }}
+            />
+          </div>
+
+          {/* แสดงจำนวนไฟล์ที่เลือกไว้ (เล็กๆ ใต้ปุ่ม) */}
+          {formData.extraFiles && formData.extraFiles.length > 0 && (
+            <div style={{ fontSize: "0.8rem", color: "#777", marginTop: "4px" }}>
+              📁 เลือกแล้ว {formData.extraFiles.length} ไฟล์
+            </div>
+          )}
         </label>
 
         <button type="submit" style={buttonStyle}>ส่งใบสมัคร</button>
