@@ -888,16 +888,13 @@ function CompanyDashboard() {
       <Container fluid className="company-dashboard__container">
         <NavbarWithSidebar />
 
-        <header className="company-dashboard__header">
-          <div>
-            <h1 className="company-dashboard__title">
-              🏢 {summary.company_name || t("companySelectPlaceholder")}
-            </h1>
-            <p className="company-dashboard__subtitle">
-              {t("companySubtitle")}
-            </p>
-          </div>
-        </header>
+        {summary.company_name && (
+          <header className="company-dashboard__header">
+            <div>
+              <h1 className="company-dashboard__title">🏢 {summary.company_name}</h1>
+            </div>
+          </header>
+        )}
 
         {summary.company_name && (
           <>
