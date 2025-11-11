@@ -540,7 +540,7 @@ export default function DebtorsTracked({
       {/* Mode: all (ตาราง + เพจ) */}
       {mode === 'all' && (
         <div className="card">
-          <div className="table-responsive">
+          <div className="debtors-tracked__table-wrapper">
             <table className="table table-sm table-hover align-middle mb-0">
               <thead className="table-light">
                 <tr>

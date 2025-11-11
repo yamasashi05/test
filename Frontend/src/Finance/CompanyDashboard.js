@@ -381,6 +381,22 @@ function CompanyDashboard() {
   const teamQNoInvM = useMemo(() => filterByMonth(teamQNoInvArr, "quotation_date"), [teamQNoInvArr, selectedMonth]);
   const teamQInvM = useMemo(() => filterByMonth(teamQInvArr, "invoice_date"), [teamQInvArr, selectedMonth]);
   const teamQExpiredM = useMemo(() => filterByMonth(teamQExpiredArr, "quotation_date"), [teamQExpiredArr, selectedMonth]);
+
+  // Filter out items without quotation_no for accurate quotation summary
+  const teamQuotesFiltered = useMemo(() => {
+    const rows = [...(teamQNoInvM || []), ...(teamQInvM || []), ...(teamQExpiredM || [])].filter(
+      (r) => r && r.quotation_no
+    );
+    const total = rows.reduce((s, r) => s + Number(r?.total || 0), 0);
+    return { rows, total, count: rows.length };
+  }, [teamQNoInvM, teamQInvM, teamQExpiredM]);
+
+  // Use filtered quotation totals for KPI display
+  const teamKpisDisplay = useMemo(() => ({
+    ...teamKpis,
+    quotations_total: teamQuotesFiltered.total,
+    quotations_count: teamQuotesFiltered.count,
+  }), [teamKpis, teamQuotesFiltered]);
   const teamIPaidM = useMemo(() => filterByMonth(teamIPaidArr, "invoice_date"), [teamIPaidArr, selectedMonth]);
   const teamIUnpaidM = useMemo(() => filterByMonth(teamIUnpaidArr, "invoice_date"), [teamIUnpaidArr, selectedMonth]);
   const teamIOverdueM = useMemo(() => filterByMonth(teamIOverdueArr, "invoice_date"), [teamIOverdueArr, selectedMonth]);
@@ -410,12 +426,17 @@ function CompanyDashboard() {
       rows.reduce((s, r) => s + Math.max(0, Number(r.total || 0) - Number(r.paid_amount || 0)), 0);
 
     if (teamDocCategory === "quotation") {
+      const qNoInvFiltered = (teamQNoInvM || []).filter((r) => r && r.quotation_no);
+      const qInvFiltered = (teamQInvM || []).filter((r) => r && r.quotation_no);
+      const qExpiredFiltered = (teamQExpiredM || []).filter((r) => r && r.quotation_no);
+      const totalFilteredCount = teamQuotesFiltered.count;
+      const totalFilteredAmount = teamQuotesFiltered.total;
       return [
-        { key: "q_all", label: t("panel_quotation_all"), amount: teamKpiForPanel.quotations_total, count: teamKpiForPanel.quotations_count, total: teamKpiForPanel.quotations_count },
-        { key: "q_wait", label: t("panel_quotation_wait"), amount: sumBy(teamQNoInvM, "total"), count: teamQNoInvM.length, total: teamKpiForPanel.quotations_count },
-        { key: "q_accepted", label: t("panel_quotation_accepted"), amount: sumBy(teamQInvM, "total"), count: teamQInvM.length, total: teamKpiForPanel.quotations_count },
-        { key: "q_done", label: t("panel_quotation_done"), amount: sumBy(teamIPaidM, "total"), count: teamIPaidM.length, total: teamKpiForPanel.quotations_count },
-        { key: "q_expired", label: t("panel_quotation_expired"), amount: sumBy(teamQExpiredM, "total"), count: teamQExpiredM.length, total: teamKpiForPanel.quotations_count },
+        { key: "q_all", label: t("panel_quotation_all"), amount: totalFilteredAmount, count: totalFilteredCount, total: totalFilteredCount },
+        { key: "q_wait", label: t("panel_quotation_wait"), amount: sumBy(qNoInvFiltered, "total"), count: qNoInvFiltered.length, total: totalFilteredCount },
+        { key: "q_accepted", label: t("panel_quotation_accepted"), amount: sumBy(qInvFiltered, "total"), count: qInvFiltered.length, total: totalFilteredCount },
+        { key: "q_done", label: t("panel_quotation_done"), amount: sumBy(teamIPaidM, "total"), count: teamIPaidM.length, total: totalFilteredCount },
+        { key: "q_expired", label: t("panel_quotation_expired"), amount: sumBy(qExpiredFiltered, "total"), count: qExpiredFiltered.length, total: totalFilteredCount },
       ];
     }
     if (teamDocCategory === "invoice") {
@@ -437,7 +458,7 @@ function CompanyDashboard() {
       return [{ key: "cn_all", label: t("panel_credit_all"), amount: 0, count: 0 }];
     }
     return [];
-  }, [teamDocCategory, teamKpis, teamQNoInvM, teamQInvM, teamQExpiredM, teamIPaidM, teamIUnpaidM, teamIOverdueM, teamKpiForPanel, lang]);
+  }, [teamDocCategory, teamKpis, teamQNoInvM, teamQInvM, teamQExpiredM, teamIPaidM, teamIUnpaidM, teamIOverdueM, teamKpiForPanel, teamQuotesFiltered, lang]);
 
   // All memos (similar to team)
   const allMonthlyChartData = useMemo(
@@ -455,6 +476,21 @@ function CompanyDashboard() {
   const allQNoInvM = useMemo(() => filterByMonth(allQNoInvArr, "quotation_date"), [allQNoInvArr, selectedMonth]);
   const allQInvM = useMemo(() => filterByMonth(allQInvArr, "invoice_date"), [allQInvArr, selectedMonth]);
   const allQExpiredM = useMemo(() => filterByMonth(allQExpiredArr, "quotation_date"), [allQExpiredArr, selectedMonth]);
+
+  // All dashboard: filter out missing quotation_no
+  const allQuotesFiltered = useMemo(() => {
+    const rows = [...(allQNoInvM || []), ...(allQInvM || []), ...(allQExpiredM || [])].filter(
+      (r) => r && r.quotation_no
+    );
+    const total = rows.reduce((s, r) => s + Number(r?.total || 0), 0);
+    return { rows, total, count: rows.length };
+  }, [allQNoInvM, allQInvM, allQExpiredM]);
+
+  const allKpisDisplay = useMemo(() => ({
+    ...allKpis,
+    quotations_total: allQuotesFiltered.total,
+    quotations_count: allQuotesFiltered.count,
+  }), [allKpis, allQuotesFiltered]);
   const allIPaidM = useMemo(() => filterByMonth(allIPaidArr, "invoice_date"), [allIPaidArr, selectedMonth]);
   const allIUnpaidM = useMemo(() => filterByMonth(allIUnpaidArr, "invoice_date"), [allIUnpaidArr, selectedMonth]);
   const allIOverdueM = useMemo(() => filterByMonth(allIOverdueArr, "invoice_date"), [allIOverdueArr, selectedMonth]);
@@ -484,12 +520,17 @@ function CompanyDashboard() {
       rows.reduce((s, r) => s + Math.max(0, Number(r.total || 0) - Number(r.paid_amount || 0)), 0);
 
     if (allDocCategory === "quotation") {
+      const qNoInvFiltered = (allQNoInvM || []).filter((r) => r && r.quotation_no);
+      const qInvFiltered = (allQInvM || []).filter((r) => r && r.quotation_no);
+      const qExpiredFiltered = (allQExpiredM || []).filter((r) => r && r.quotation_no);
+      const totalFilteredCount = allQuotesFiltered.count;
+      const totalFilteredAmount = allQuotesFiltered.total;
       return [
-        { key: "q_all", label: t("panel_quotation_all"), amount: allKpiForPanel.quotations_total, count: allKpiForPanel.quotations_count, total: allKpiForPanel.quotations_count },
-        { key: "q_wait", label: t("panel_quotation_wait"), amount: sumBy(allQNoInvM, "total"), count: allQNoInvM.length, total: allKpiForPanel.quotations_count },
-        { key: "q_accepted", label: t("panel_quotation_accepted"), amount: sumBy(allQInvM, "total"), count: allQInvM.length, total: allKpiForPanel.quotations_count },
-        { key: "q_done", label: t("panel_quotation_done"), amount: sumBy(allIPaidM, "total"), count: allIPaidM.length, total: allKpiForPanel.quotations_count },
-        { key: "q_expired", label: t("panel_quotation_expired"), amount: sumBy(allQExpiredM, "total"), count: allQExpiredM.length, total: allKpiForPanel.quotations_count },
+        { key: "q_all", label: t("panel_quotation_all"), amount: totalFilteredAmount, count: totalFilteredCount, total: totalFilteredCount },
+        { key: "q_wait", label: t("panel_quotation_wait"), amount: sumBy(qNoInvFiltered, "total"), count: qNoInvFiltered.length, total: totalFilteredCount },
+        { key: "q_accepted", label: t("panel_quotation_accepted"), amount: sumBy(qInvFiltered, "total"), count: qInvFiltered.length, total: totalFilteredCount },
+        { key: "q_done", label: t("panel_quotation_done"), amount: sumBy(allIPaidM, "total"), count: allIPaidM.length, total: totalFilteredCount },
+        { key: "q_expired", label: t("panel_quotation_expired"), amount: sumBy(qExpiredFiltered, "total"), count: qExpiredFiltered.length, total: totalFilteredCount },
       ];
     }
     if (allDocCategory === "invoice") {
@@ -511,7 +552,7 @@ function CompanyDashboard() {
       return [{ key: "cn_all", label: t("panel_credit_all"), amount: 0, count: 0 }];
     }
     return [];
-  }, [allDocCategory, allKpis, allQNoInvM, allQInvM, allQExpiredM, allIPaidM, allIUnpaidM, allIOverdueM, allKpiForPanel, lang]);
+  }, [allDocCategory, allKpis, allQNoInvM, allQInvM, allQExpiredM, allIPaidM, allIUnpaidM, allIOverdueM, allKpiForPanel, allQuotesFiltered, lang]);
 
   const fetchCompanyBox = async () => {
     try {
@@ -864,7 +905,7 @@ function CompanyDashboard() {
 
             {renderDashboardSection(
               true,
-              teamKpis,
+              teamKpisDisplay,
               teamMonthlyChartData,
               teamReceiptsMonthly,
               teamTops,
@@ -894,7 +935,7 @@ function CompanyDashboard() {
 
             {renderDashboardSection(
               false,
-              allKpis,
+              allKpisDisplay,
               allMonthlyChartData,
               allReceiptsMonthly,
               allTops,
