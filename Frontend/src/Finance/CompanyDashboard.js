@@ -20,6 +20,15 @@ import "./CompanyDashboard.css";
 
 const socket = io(process.env.REACT_APP_API_URL);
 
+const createEmptySummary = () => ({
+  sales_today: 0,
+  sales_month: 0,
+  sales_year: 0,
+  net_income: 0,
+  total_expense: 0,
+  company_name: "",
+});
+
 // i18n (EN/TH) driven by Sidebar's language button via localStorage/events
 const translations = {
   th: {
@@ -273,14 +282,7 @@ function CompanyDashboard() {
   const [selectedMonth, setSelectedMonth] = useState(0);
   const [loadingDashboard, setLoadingDashboard] = useState(true);
   const [receiptsMonthly, setReceiptsMonthly] = useState([]);
-  const [summary, setSummary] = useState({
-    sales_today: 0,
-    sales_month: 0,
-    sales_year: 0,
-    net_income: 0,
-    total_expense: 0,
-    company_name: "",
-  });
+  const [summary, setSummary] = useState(createEmptySummary);
 
   // Team dashboard states
   const [teamKpis, setTeamKpis] = useState({
@@ -754,7 +756,9 @@ function CompanyDashboard() {
       // If company param is invalid (placeholder or non-numeric), skip per-company fetches
       const invalidParam = !companyId || String(companyId).includes(":") || !/^\d+$/.test(String(companyId));
       if (invalidParam) {
+        setSummary(createEmptySummary());
         setLoading(false);
+        setLoadingDashboard(false);
         return;
       }
       await fetchCompanyBox();
@@ -999,8 +1003,8 @@ function CompanyDashboard() {
           <section className="dashboard-section">
             <div className="dashboard-section__header">
               <div>
-                <h2 className="dashboard-section__title">{t('allOverview')}</h2>
-                <p className="dashboard-section__subtitle">{t('allOverviewSub')}</p>
+                <h2 className="dashboard-section__title">All Companies Overview</h2>
+
               </div>
             </div>
 
