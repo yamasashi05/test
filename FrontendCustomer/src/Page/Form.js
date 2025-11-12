@@ -1,7 +1,7 @@
 import React, { useState, useRef } from "react";
 import "../components/css/Main.css";
 import axios from "axios";
-import Swal from "sweetalert2";
+
 
 const formStyle = {
   maxWidth: "1500px",
@@ -107,6 +107,8 @@ function Form({ defaultPosition }) {
   const [shakeTranscript, setShakeTranscript] = useState(false);
   const resumeInputRef = useRef(null);
   const transcriptInputRef = useRef(null);
+  const [extraNote, setExtraNote] = useState("");     // ✅ สำหรับหมายเหตุของไฟล์เพิ่มเติม
+
 
   // ฟังก์ชันตรวจสอบประเภทไฟล์
   const isValidFileType = (file) => {
@@ -267,7 +269,17 @@ function Form({ defaultPosition }) {
         (typeof formData.position === "string"
           ? formData.position
           : (formData.position?.value || formData.position?.label || ""));
+
       fd.append("position", pos);
+
+      if (formData.extraFiles && formData.extraFiles.length) {
+        formData.extraFiles.forEach((f) => fd.append("extraFiles", f));
+      }
+
+      if (extraNote) {
+        fd.append("extraNote", extraNote);
+      }
+
 
       fd.append("start", formData.start);
       fd.append("finish", formData.finish);
@@ -280,6 +292,7 @@ function Form({ defaultPosition }) {
       await axios.post(
         `${process.env.REACT_APP_API_URL}/internship-applicants`, fd
       );
+      
       alert("ส่งข้อมูลเรียบร้อยแล้ว!\nขอบคุณที่สมัคร");
 
     } catch (error) {
@@ -579,7 +592,7 @@ function Form({ defaultPosition }) {
                 {formData.extraFiles.map((file, index) => (
                   <div
                     key={index}
-                    onClick={() => handlePreview(file)} // ✅ คลิกทั้งก้อนดู popup
+                    onClick={() => handlePreview(file)}
                     style={{
                       flexShrink: 0,
                       display: "flex",
