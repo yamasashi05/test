@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import axios from 'axios';
-import { clearSignatureStorage, getStoredSignature, saveSignatureToStorage } from '../utils/signatureStorage';
+import { clearSignatureStorage, getStoredSignature, saveSignatureToStorage } from '../Components/signatureStorage';
 
 export default function UserProfilePage() {
   const API = process.env.REACT_APP_API_URL;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { SIGNATURE_STORAGE_KEY, getStoredSignature } from '../utils/signatureStorage';
+import { SIGNATURE_STORAGE_KEY, getStoredSignature } from '../Components/signatureStorage';
 
 export default function useSignatureImage() {
   const [signature, setSignature] = useState(() => {

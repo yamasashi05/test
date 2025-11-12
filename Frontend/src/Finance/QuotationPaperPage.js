@@ -7,7 +7,7 @@ import html2pdf from 'html2pdf.js';
 import "./QuotationPaper.css";
 // Reuse shared A4/page-break styles used by invoices
 import "./InvoicePaper.css";
-import useSignatureImage from '../hooks/useSignatureImage';
+import useSignatureImage from './useSignatureImage';
 
 export default function QuotationPaperPage() {
     const { id } = useParams();

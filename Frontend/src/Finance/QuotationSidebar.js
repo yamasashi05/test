@@ -15,7 +15,7 @@ import { Link } from 'react-router-dom';
 import CreditNoteForm from './CreditNoteForm';
 import CreditNoteFormEdit from './CreditNoteFormEdit'; // เพิ่มบรรทัดนี้
 import CreditNotePaper from './CreditNotePaper';
-import useSignatureImage from '../hooks/useSignatureImage';
+import useSignatureImage from './useSignatureImage';
 
 function QuotationSidebar({
   show,

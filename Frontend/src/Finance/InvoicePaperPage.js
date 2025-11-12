@@ -5,7 +5,7 @@ import axios from 'axios';
 import { Spinner, Alert, Button, ButtonGroup, Modal, Dropdown, Form } from 'react-bootstrap';
 import html2pdf from 'html2pdf.js';
 import "./InvoicePaper.css";
-import useSignatureImage from '../hooks/useSignatureImage';
+import useSignatureImage from './useSignatureImage';
 
 const buildInvoiceSubject = (shortName, identifier) => {
     const cleanShort = shortName ? String(shortName).trim() : '';

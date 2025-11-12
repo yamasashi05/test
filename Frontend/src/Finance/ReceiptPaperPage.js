@@ -5,7 +5,7 @@ import axios from 'axios';
 import { Spinner, Alert, Button, ButtonGroup, Modal } from 'react-bootstrap';
 import html2pdf from 'html2pdf.js';
 import "./ReceiptPaper.css";
-import useSignatureImage from '../hooks/useSignatureImage';
+import useSignatureImage from './useSignatureImage';
 
 export default function ReceiptPrintPage() {
     const { id } = useParams(); // <-- id ของ receipt (เช่น 21)
