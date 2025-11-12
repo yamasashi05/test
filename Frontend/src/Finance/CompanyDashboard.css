@@ -297,22 +297,23 @@
 }
 
 .company-overview__invoice-pills {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.35rem;
   margin: 0;
 }
 
 .company-overview__invoice-pill {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
-  padding: 0.25rem 0.85rem;
+  padding: 0.3rem 0.6rem;
   border-radius: 999px;
   background: #fff;
   border: 1px solid rgba(15, 23, 42, 0.08);
   color: #0f172a;
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
   white-space: nowrap;
+  text-align: center;
 }
 
 .company-overview__invoice-pill:hover,
@@ -322,6 +323,12 @@
   background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(14, 165, 233, 0.12));
   box-shadow: 0 6px 16px rgba(99, 102, 241, 0.15);
   outline: none;
+}
+
+@media (max-width: 480px) {
+  .company-overview__invoice-pills {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .company-overview__invoice-empty {
