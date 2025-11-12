@@ -497,13 +497,20 @@ function CompanyDashboard() {
       return <p className="company-overview__invoice-empty">{t("noDataForPeriod")}</p>;
     }
     return (
-      <ul className="company-overview__invoice-items">
-        {items.map((item) => (
-          <li key={`invoice-${item.id}-${item.invoice_ref || item.invoice_no || item.invoice_id || "un"}`}>
-            {formatInvoiceLabel(item)}
-          </li>
-        ))}
-      </ul>
+      <div className="company-overview__invoice-pills">
+        {items.map((item) => {
+          const label = formatInvoiceLabel(item);
+          return (
+            <span
+              key={`invoice-${item.id}-${item.invoice_ref || item.invoice_no || item.invoice_id || "un"}`}
+              className="company-overview__invoice-pill"
+              title={label}
+            >
+              {label}
+            </span>
+          );
+        })}
+      </div>
     );
   };
 

@@ -296,21 +296,32 @@
   color: #94a3b8;
 }
 
-.company-overview__invoice-items {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.company-overview__invoice-pills {
   display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
 }
 
-.company-overview__invoice-items li {
-  font-size: 0.85rem;
+.company-overview__invoice-pill {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.25rem 0.85rem;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
   color: #0f172a;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.company-overview__invoice-pill:hover,
+.company-overview__invoice-pill:focus-visible {
+  transform: translateY(-1px);
+  border-color: #6366f1;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(14, 165, 233, 0.12));
+  box-shadow: 0 6px 16px rgba(99, 102, 241, 0.15);
+  outline: none;
 }
 
 .company-overview__invoice-empty {
