@@ -218,6 +218,29 @@ const onUploadAvatar = async () => {
     alert(`${L.avatarFailed}${msg}`);
   }
 };
+const handleSignatureUpload = (file) => {
+    if (!file) return;
+    if (file.type && !file.type.startsWith('image/')) {
+      alert(L.signatureInvalidFile);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const result = e.target?.result;
+      if (typeof result === 'string') {
+        setSignatureData(result);
+        saveSignatureToStorage(result);
+        alert(L.signatureSaved);
+      }
+    };
+    reader.readAsDataURL(file);
+    setSignatureInputKey((k) => k + 1);
+  };
+
+  const removeSignature = () => {
+    clearSignatureStorage();
+    setSignatureData('');
+  };
 
 
   return (
