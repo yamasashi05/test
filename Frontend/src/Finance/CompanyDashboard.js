@@ -1050,33 +1050,49 @@ function CompanyDashboard() {
                 {/* Per-company mini dashboard (first 6 companies) */}
                 {allCompaniesOverview.length > 0 ? (
                   <div className="dashboard-section__grid dashboard-section__grid--three">
-                    {allCompaniesOverview.slice(0, 6).map((co) => (
-                      <div key={co.id} className="dashboard-card">
-                        <h3 className="dashboard-card__title" style={{ marginBottom: 6 }}>
-                          {co.name}
-                        </h3>
-                        <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-                          <div style={{ minWidth: 120 }}>
-                            <div style={{ color: '#64748b' }}>{t('kpiQuotation')}</div>
-                            <div style={{ fontWeight: 700 }}>
-                              {fmtInt(co.quotations_count)} {t('items')}
+                    {allCompaniesOverview.slice(0, 6).map((co) => {
+                      const receiptsCount = Number(co.receipts_count || 0);
+                      const invoicesCount = Number(co.invoices_count || 0);
+                      const invoicesWithoutReceipt = Math.max(invoicesCount - receiptsCount, 0);
+
+                      return (
+                        <div key={co.id} className="dashboard-card company-overview__card">
+                          <h3 className="dashboard-card__title" style={{ marginBottom: 6 }}>
+                            {co.name}
+                          </h3>
+                          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                            <div style={{ minWidth: 120 }}>
+                              <div style={{ color: '#64748b' }}>{t('kpiQuotation')}</div>
+                              <div style={{ fontWeight: 700 }}>
+                                {fmtInt(co.quotations_count)} {t('items')}
+                              </div>
+                            </div>
+                            <div style={{ minWidth: 120 }}>
+                              <div style={{ color: '#64748b' }}>{t('kpiInvoice')}</div>
+                              <div style={{ fontWeight: 700 }}>
+                                {fmtInt(invoicesCount)} {t('items')}
+                              </div>
+                            </div>
+                            <div style={{ minWidth: 120 }}>
+                              <div style={{ color: '#64748b' }}>{t('kpiReceipt')}</div>
+                              <div style={{ fontWeight: 700 }}>
+                                {fmtInt(receiptsCount)} {t('items')}
+                              </div>
                             </div>
                           </div>
-                          <div style={{ minWidth: 120 }}>
-                            <div style={{ color: '#64748b' }}>{t('kpiInvoice')}</div>
-                            <div style={{ fontWeight: 700 }}>
-                              {fmtInt(co.invoices_count)} {t('items')}
+                          <div className="company-overview__status">
+                            <div className="company-overview__status-item">
+                              <span> {t('panel_receipt_all')}</span>
+                              <strong>{fmtInt(receiptsCount)}</strong>
                             </div>
-                          </div>
-                          <div style={{ minWidth: 120 }}>
-                            <div style={{ color: '#64748b' }}>{t('kpiReceipt')}</div>
-                            <div style={{ fontWeight: 700 }}>
-                              {fmtInt(co.receipts_count)} {t('items')}
+                            <div className="company-overview__status-item">
+                              <span>{t('panel_receipt_no')}</span>
+                              <strong>{fmtInt(invoicesWithoutReceipt)}</strong>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="dashboard-card dashboard-card--compact">

@@ -232,6 +232,39 @@
   gap: 0.85rem;
 }
 
+.company-overview__card .dashboard-card__title {
+  font-size: 1.1rem;
+}
+
+.company-overview__status {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.company-overview__status-item {
+  background: #f8fafc;
+  border-radius: 14px;
+  padding: 0.55rem 0.85rem;
+  flex: 1 1 48%;
+  min-width: 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.company-overview__status-item span {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.company-overview__status-item strong {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #111827;
+}
+
 .dashboard-card--compact {
   padding: 0.85rem 1rem;
   border-radius: 14px;
