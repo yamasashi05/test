@@ -1664,6 +1664,8 @@ export default function TaxMonthlyCards() {
   // ============================
   // ========= Render ===========
   // ============================
+  // Hide "Invoice By" for specific company card
+  const hideInvoiceBy = (activeCompany?.name || '').trim() === 'นรารัตน์ บิซ';
   return (
     <Container className="mt-4">
       {/* ปุ่มล้างฟิลเตอร์หัวข้อเดิม (single filter) */}
@@ -2281,16 +2283,18 @@ export default function TaxMonthlyCards() {
                   </Button>
                 </Col>
 
-                <Col md={4}>
-                  <Form.Group>
-                    <Form.Label className="text-white fw-bold">{L.invoiceBy}</Form.Label>
-                    <Form.Control
-                      placeholder={L.invoiceByPlaceholder}
-                      value={headerData.invoice_by}
-                      onChange={e => setHeaderData(prev => ({ ...prev, invoice_by: e.target.value }))}
-                    />
-                  </Form.Group>
-                </Col>
+                { !hideInvoiceBy && (
+                  <Col md={4}>
+                    <Form.Group>
+                      <Form.Label className="text-white fw-bold">{L.invoiceBy}</Form.Label>
+                      <Form.Control
+                        placeholder={L.invoiceByPlaceholder}
+                        value={headerData.invoice_by}
+                        onChange={e => setHeaderData(prev => ({ ...prev, invoice_by: e.target.value }))}
+                      />
+                    </Form.Group>
+                  </Col>
+                ) }
 
                 <Col md={2} className="text-md-end">
                   <Button variant="light" className="w-100" onClick={openChecklistPicker}>
