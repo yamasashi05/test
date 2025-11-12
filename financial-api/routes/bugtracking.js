@@ -9,6 +9,8 @@ const db = require("../db");
 const pool = db?.promise ? db.promise() : db;
 
 const authenticateToken = require("../middleware/authenticateToken");
+// ใช้ทั้ง PATCH/DELETE ให้ชื่อเดียวกัน
+const { clearSquelchByUrl } = require("../middleware/bug-auto500");
 
 // -------------------- Upload config --------------------
 const BUG_UPLOAD_DIR = path.join(__dirname, "../uploads/bugs");
@@ -53,9 +55,13 @@ const priorityOrDefault = (v) =>
 /**
  * Query ที่รองรับ:
  * - q, status(manual|auto), progress(open|in_progress|done|cancel),
- * - start(YYYY-MM-DD), end(YYYY-MM-DD), user_id, accept_id, min_code, max_code,priority,
+ * - start(YYYY-MM-DD), end(YYYY-MM-DD), user_id, accept_id, min_code, max_code, priority, created_by
  * - scope=active|deleted|all (default: all)
  * - page (default 1), limit (default 20, max 100)
+ * - sort:
+ *     - (ไม่ส่ง) หรือ "recent" → created_at DESC, id DESC (พฤติกรรมเดิม)
+ *     - urgent_first       → urgent มาก่อน แล้วค่อยล่าสุด
+ *     - pp                 → 8 กลุ่ม: urgent+open → normal+open → urgent+in_progress → normal+in_progress → urgent+done → normal+done → urgent+cancel → normal+cancel
  */
 router.get("/bugs", async (req, res) => {
   try {
@@ -149,6 +155,33 @@ router.get("/bugs", async (req, res) => {
     const total = Number(cnt?.total || 0);
     const total_pages = Math.max(1, Math.ceil(total / limit));
 
+    // ---------- order/sort ----------
+    const sortKey = String(req.query.sort || "recent").toLowerCase();
+
+    // ค่าดีฟอลต์ (พฤติกรรมเดิม)
+    let orderBySql = `ORDER BY b.created_at DESC, b.id DESC`;
+
+    if (sortKey === "urgent_first") {
+      orderBySql = `ORDER BY (b.priority = 'urgent') DESC, b.created_at DESC, b.id DESC`;
+    } else if (sortKey === "pp" || sortKey === "priority_progress") {
+      // 8 กลุ่มตามที่สรุปไว้ + ใส่ normal เฉพาะให้ชัดเจน (หัวข้อ 2/4/6/8)
+      orderBySql = `
+        ORDER BY
+          CASE
+            WHEN LOWER(COALESCE(b.priority,'normal'))='urgent' AND b.progress='open'         THEN 1
+            WHEN LOWER(COALESCE(b.priority,'normal'))='normal' AND b.progress='open'         THEN 2
+            WHEN LOWER(COALESCE(b.priority,'normal'))='urgent' AND b.progress='in_progress'  THEN 3
+            WHEN LOWER(COALESCE(b.priority,'normal'))='normal' AND b.progress='in_progress'  THEN 4
+            WHEN LOWER(COALESCE(b.priority,'normal'))='urgent' AND b.progress='done'         THEN 5
+            WHEN LOWER(COALESCE(b.priority,'normal'))='normal' AND b.progress='done'         THEN 6
+            WHEN LOWER(COALESCE(b.priority,'normal'))='urgent' AND b.progress='cancel'       THEN 7
+            WHEN LOWER(COALESCE(b.priority,'normal'))='normal' AND b.progress='cancel'       THEN 8
+            ELSE 99
+          END,
+          b.created_at DESC, b.id DESC
+      `;
+    }
+
     // ---------- data สำหรับหน้านี้ ----------
     const sql = `
       SELECT
@@ -164,7 +197,7 @@ router.get("/bugs", async (req, res) => {
       LEFT JOIN users cu ON cu.id = b.created_by
       LEFT JOIN users uu ON uu.id = b.updated_by
       ${whereSql}
-      ORDER BY b.created_at DESC, b.id DESC
+      ${orderBySql}
       LIMIT ? OFFSET ?
     `;
     const [rows] = await pool.query(sql, [...params, limit, offset]);
@@ -242,7 +275,8 @@ router.get("/workload", async (req, res) => {
     if (scope === "active") where.push("b.is_deleted = 0");
     else if (scope === "deleted") where.push("b.is_deleted = 1");
 
-    const [rows] = await pool.query(`
+    const [rows] = await pool.query(
+      `
       SELECT
         b.accept_id,
         CASE WHEN b.accept_id IS NULL THEN 'Unassigned'
@@ -253,7 +287,8 @@ router.get("/workload", async (req, res) => {
       WHERE ${where.join(" AND ")}
       GROUP BY b.accept_id, accept_name
       ORDER BY in_progress_count DESC, accept_name ASC
-    `);
+      `
+    );
 
     res.json({ success: true, data: rows });
   } catch (err) {
@@ -367,7 +402,6 @@ router.post("/bugs/auto", async (req, res) => {
 });
 
 // -------------------- UPDATE: PATCH /bugs/:id --------------------
-
 router.patch("/bugs/:id", authenticateToken, async (req, res) => {
   try {
     const id = Number.isFinite(+req.params.id) ? +req.params.id : null;
@@ -554,10 +588,6 @@ router.post(
 );
 
 // -------------------- DELETE BUG: SOFT or HARD --------------------
-const {
-  clearSquelchByUrl: clearMuteByUrl,
-} = require("../middleware/bug-auto500");
-
 /**
  * DELETE /bugs/:id → soft delete + เปลี่ยน progress เป็น 'cancel' (หรือกำหนด ?progress=done)
  * DELETE /bugs/:id?hard=1 → hard delete (ลบไฟล์บนดิสก์ + ลบแถวใน DB)
@@ -615,7 +645,7 @@ router.delete("/bugs/:id", authenticateToken, async (req, res) => {
       // hard delete ก็ถือว่าปิดงาน → ปลด mute ถ้ามี url
       if (urlPath) {
         try {
-          await clearMuteByUrl(urlPath);
+          await clearSquelchByUrl(urlPath);
         } catch (e) {
           console.error("[clearSquelchByUrl] hard failed:", e?.message);
         }
@@ -655,7 +685,7 @@ router.delete("/bugs/:id", authenticateToken, async (req, res) => {
     // soft แล้ว progress เป็น done/cancel → ปลด mute
     if (urlPath && ["done", "cancel"].includes(softProgress)) {
       try {
-        await clearMuteByUrl(urlPath);
+        await clearSquelchByUrl(urlPath);
       } catch (e) {
         console.error("[clearSquelchByUrl] soft failed:", e?.message);
       }
@@ -701,20 +731,22 @@ router.get("/stats/summary", async (req, res) => {
       if (k in by_progress) by_progress[k] = Number(r.cnt || 0);
     }
 
-    const [[u]] = await pool.query(`
+    const [[u]] = await pool.query(
+      `
       SELECT
         SUM(CASE WHEN is_deleted=0 AND progress IN ('open','in_progress') THEN 1 ELSE 0 END) AS unresolved_total,
         SUM(CASE WHEN is_deleted=0 AND status='manual' AND progress IN ('open','in_progress') THEN 1 ELSE 0 END) AS unresolved_manual,
         SUM(CASE WHEN is_deleted=0 AND status='auto'   AND progress IN ('open','in_progress') THEN 1 ELSE 0 END) AS unresolved_auto,
         SUM(CASE WHEN is_deleted=0 AND status='auto'   AND status_code >= 500 AND progress IN ('open','in_progress') THEN 1 ELSE 0 END) AS unresolved_auto_5xx
       FROM bug_reports
-    `);
+      `
+    );
 
-    const [[a5]] = await pool.query(`
-      SELECT COUNT(*) AS cnt
-        FROM bug_reports
-       WHERE is_deleted=0 AND status='auto' AND status_code >= 500
-    `);
+    const [[a5]] = await pool.query(
+      `SELECT COUNT(*) AS cnt
+         FROM bug_reports
+        WHERE is_deleted=0 AND status='auto' AND status_code >= 500`
+    );
 
     res.json({
       by_progress,
