@@ -107,7 +107,15 @@ app.use((req, res, next) => {
 });
 
 //  Bug tracking auto-500 middleware path)
-app.use(require("./middleware/bug-auto500")());
+const bugAuto500 = require("./middleware/bug-auto500");
+app.use(
+  bugAuto500({
+    threshold: 3, // ครบ 3 ครั้งติด → เข้าสู่โหมดปิดเสียง
+    windowSec: 300, // นับความ “ติดกัน” ใน 5 นาที
+    muteTtlSec: 1800, // ปิดเสียงสูงสุด 30 นาที (ถ้าไม่มีใครปิดงาน)
+    afterBatch: 3, // ระหว่างปิดเสียง: ทุกๆ 3 ครั้ง บันทึก 1 แถวให้ FE เห็น
+  })
+);
 
 // รับ payload ใหญ่ (รองรับ dataURL รูปภาพจาก FE)
 // เก็บ raw body สำหรับเส้นทางที่ต้องตรวจลายเซ็น (เช่น LINE webhook) โดยไม่กระทบ route อื่น
@@ -596,13 +604,10 @@ app.use((err, req, res, next) => {
     err instanceof multer.MulterError ||
     /Unexpected field/i.test(String(err?.message || ""));
 
-  const status =
-    err.status ||
-    err.statusCode ||
-    (isMulter ? 400 : 500);
+  const status = err.status || err.statusCode || (isMulter ? 400 : 500);
 
   res.locals.__errorMessage = err?.message || "Internal Server Error";
-  res.locals.__errorStack   = err?.stack   || null;
+  res.locals.__errorStack = err?.stack || null;
 
   if (res.headersSent) return next(err);
 

@@ -71,6 +71,7 @@ router.get("/bugs", async (req, res) => {
       max_code,
       scope = "all",
       priority,
+      created_by,
     } = req.query;
 
     // ---------- filters ----------
@@ -122,6 +123,10 @@ router.get("/bugs", async (req, res) => {
         where.push("b.priority = ?");
         params.push(pr);
       }
+    }
+    if (created_by) {
+      where.push("b.created_by = ?");
+      params.push(toIntOrNull(created_by));
     }
 
     const whereSql = where.length ? "WHERE " + where.join(" AND ") : "";
@@ -362,14 +367,19 @@ router.post("/bugs/auto", async (req, res) => {
 });
 
 // -------------------- UPDATE: PATCH /bugs/:id --------------------
-// ถ้า progress เป็น 'done' หรือ 'cancel' → ปิดงาน + is_deleted=1
+
 router.patch("/bugs/:id", authenticateToken, async (req, res) => {
   try {
-    const id = toIntOrNull(req.params.id);
+    const id = Number.isFinite(+req.params.id) ? +req.params.id : null;
+    if (!id) return res.status(400).json({ error: "Invalid bug id" });
+
     const body = { ...req.body };
-    if ("accept_id" in body) body.accept_id = toIntOrNull(body.accept_id);
-    if ("status_code" in body) body.status_code = toIntOrNull(body.status_code);
-    if ("priority" in body) body.priority = priorityOrDefault(body.priority);
+    if ("accept_id" in body)
+      body.accept_id =
+        body.accept_id == null ? null : Math.trunc(+body.accept_id);
+    if ("status_code" in body)
+      body.status_code =
+        body.status_code == null ? null : Math.trunc(+body.status_code);
 
     const allowed = [
       "description",
@@ -379,11 +389,10 @@ router.patch("/bugs/:id", authenticateToken, async (req, res) => {
       "status_code",
       "url",
       "closed_at",
-      "priority",
     ];
-
     const fields = [];
     const params = [];
+
     for (const k of allowed) {
       if (k in body) {
         fields.push(`${k} = ?`);
@@ -391,13 +400,18 @@ router.patch("/bugs/:id", authenticateToken, async (req, res) => {
       }
     }
 
-    if (body?.progress && ["done", "cancel"].includes(body.progress)) {
+    // ถ้าปิดงาน ให้ set closed_at/is_deleted
+    const willClose =
+      body?.progress && ["done", "cancel"].includes(String(body.progress));
+
+    if (willClose) {
       fields.push("closed_at = COALESCE(closed_at, NOW())");
       fields.push("is_deleted = 1");
     }
 
     fields.push("updated_by = ?");
-    params.push(toIntOrNull(req.user?.id));
+    params.push(req.user?.id == null ? null : Math.trunc(+req.user.id));
+
     if (!fields.length)
       return res.status(400).json({ error: "No fields to update" });
 
@@ -408,6 +422,22 @@ router.patch("/bugs/:id", authenticateToken, async (req, res) => {
       params
     );
     if (!r.affectedRows) return res.status(404).json({ error: "Not found" });
+
+    // --- ปลดปิดเสียงตาม url ของบั๊กที่เพิ่งปิดงาน ---
+    if (willClose) {
+      const [[row]] = await pool.query(
+        `SELECT url FROM bug_reports WHERE id = ?`,
+        [id]
+      );
+      const urlPath = row?.url;
+      if (urlPath) {
+        try {
+          await clearSquelchByUrl(urlPath);
+        } catch (e) {
+          console.error("[clearSquelchByUrl] failed:", e?.message);
+        }
+      }
+    }
 
     res.json({ success: true, affectedRows: r.affectedRows });
   } catch (err) {
@@ -524,11 +554,19 @@ router.post(
 );
 
 // -------------------- DELETE BUG: SOFT or HARD --------------------
+const {
+  clearSquelchByUrl: clearMuteByUrl,
+} = require("../middleware/bug-auto500");
+
+/**
+ * DELETE /bugs/:id → soft delete + เปลี่ยน progress เป็น 'cancel' (หรือกำหนด ?progress=done)
+ * DELETE /bugs/:id?hard=1 → hard delete (ลบไฟล์บนดิสก์ + ลบแถวใน DB)
+ */
 router.delete("/bugs/:id", authenticateToken, async (req, res) => {
   const conn = await pool.getConnection();
   try {
-    const bugId = toIntOrNull(req.params.id);
-    const meId = toIntOrNull(req.user?.id);
+    const bugId = Number.isFinite(+req.params.id) ? +req.params.id : null;
+    const meId = req.user?.id == null ? null : Math.trunc(+req.user.id);
     const hard = String(req.query.hard || "0") === "1";
     const softProgress = ["done", "cancel"].includes(
       String(req.query.progress || "").toLowerCase()
@@ -540,12 +578,20 @@ router.delete("/bugs/:id", authenticateToken, async (req, res) => {
 
     await conn.beginTransaction();
 
+    // ดึง url ก่อนเผื่อเอาไว้ปลด mute
+    const [[orig]] = await conn.query(
+      `SELECT url FROM bug_reports WHERE id = ? LIMIT 1`,
+      [bugId]
+    );
+    const urlPath = orig?.url || null;
+
     if (hard) {
       const [imgs] = await conn.query(
-        "SELECT image_path FROM bug_images WHERE bug_id = ?",
+        `SELECT image_path FROM bug_images WHERE bug_id = ?`,
         [bugId]
       );
-      for (const img of imgs) {
+
+      for (const img of imgs || []) {
         const rel = String(img.image_path || "").replace(/^\//, "");
         const abs = path.join(__dirname, "..", rel);
         try {
@@ -554,15 +600,27 @@ router.delete("/bugs/:id", authenticateToken, async (req, res) => {
           console.error("[hard delete] unlink failed:", abs, e.message);
         }
       }
-      await conn.query("DELETE FROM bug_images WHERE bug_id = ?", [bugId]);
-      const [rBug] = await conn.query("DELETE FROM bug_reports WHERE id = ?", [
+
+      await conn.query(`DELETE FROM bug_images WHERE bug_id = ?`, [bugId]);
+      const [rBug] = await conn.query(`DELETE FROM bug_reports WHERE id = ?`, [
         bugId,
       ]);
       if (!rBug.affectedRows) {
         await conn.rollback();
         return res.status(404).json({ error: "Not found" });
       }
+
       await conn.commit();
+
+      // hard delete ก็ถือว่าปิดงาน → ปลด mute ถ้ามี url
+      if (urlPath) {
+        try {
+          await clearMuteByUrl(urlPath);
+        } catch (e) {
+          console.error("[clearSquelchByUrl] hard failed:", e?.message);
+        }
+      }
+
       return res.json({
         success: true,
         hard_deleted: true,
@@ -571,13 +629,14 @@ router.delete("/bugs/:id", authenticateToken, async (req, res) => {
       });
     }
 
+    // ---- SOFT DELETE ----
     const [rBug] = await conn.query(
       `UPDATE bug_reports
          SET is_deleted = 1,
              deleted_at = NOW(),
              deleted_by = ?,
-             progress   = ?,
-             closed_at  = COALESCE(closed_at, NOW())
+             progress = ?,
+             closed_at = COALESCE(closed_at, NOW())
        WHERE id = ?`,
       [meId, softProgress, bugId]
     );
@@ -587,13 +646,21 @@ router.delete("/bugs/:id", authenticateToken, async (req, res) => {
     }
 
     await conn.query(
-      `UPDATE bug_images
-         SET is_deleted = 1, deleted_at = NOW(), deleted_by = ?
-       WHERE bug_id = ? AND is_deleted = 0`,
+      `UPDATE bug_images SET is_deleted = 1, deleted_at = NOW(), deleted_by = ? WHERE bug_id = ? AND is_deleted = 0`,
       [meId, bugId]
     );
 
     await conn.commit();
+
+    // soft แล้ว progress เป็น done/cancel → ปลด mute
+    if (urlPath && ["done", "cancel"].includes(softProgress)) {
+      try {
+        await clearMuteByUrl(urlPath);
+      } catch (e) {
+        console.error("[clearSquelchByUrl] soft failed:", e?.message);
+      }
+    }
+
     return res.json({
       success: true,
       hard_deleted: false,
