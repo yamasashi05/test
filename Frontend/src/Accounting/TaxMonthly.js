@@ -56,6 +56,9 @@ export default function TaxMonthlyCards() {
 
   // ✅ Modal ใบเสร็จ (ReceiptForm)
   const [showReceiptModal, setShowReceiptModal] = useState(false);
+  const [manuallyAddedCompanies, setManuallyAddedCompanies] = useState([]);
+  const [showAddCompanyModal, setShowAddCompanyModal] = useState(false);
+  const [selectedCompanyIdToAdd, setSelectedCompanyIdToAdd] = useState(null);
 
   // ====== Language (sync with Sidebar toggle) ======
   const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
@@ -314,6 +317,25 @@ export default function TaxMonthlyCards() {
     month: new Date().getMonth() + 1,
     invoice_by: ''
   });
+
+  // Load/save manually added companies keyed by month (YYYY-MM)
+  useEffect(() => {
+    const key = `taxManualCompanies:${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
+    try {
+      const raw = localStorage.getItem(key);
+      const arr = raw ? JSON.parse(raw) : [];
+      setManuallyAddedCompanies(Array.isArray(arr) ? arr : []);
+    } catch {
+      setManuallyAddedCompanies([]);
+    }
+  }, [headerData.year, headerData.month]);
+
+  useEffect(() => {
+    const key = `taxManualCompanies:${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
+    try {
+      localStorage.setItem(key, JSON.stringify(manuallyAddedCompanies || []));
+    } catch { /* ignore */ }
+  }, [manuallyAddedCompanies, headerData.year, headerData.month]);
 
   // ====== KPI & Filter อื่น ๆ ======
   const [totalsByItem, setTotalsByItem] = useState({});           // { [code]: sum }
@@ -932,7 +954,8 @@ export default function TaxMonthlyCards() {
     // Only show companies that have any checklist data for the selected month
     const checklistMap = dataByCompany[c.id]?.checklists || {};
     const hasData = Object.keys(checklistMap).length > 0;
-    if (!hasData) return false;
+    const manuallyIncluded = manuallyAddedCompanies.includes(c.id);
+    if (!hasData && !manuallyIncluded) return false;
 
     if (!filterPaymentType) {
       // pass through to other filters
@@ -964,6 +987,13 @@ export default function TaxMonthlyCards() {
     const hasThisItem = !!checklist[filterItem];
     return nameMatch && hasThisItem;
   });// --------------------------------------------
+
+  // Companies available to add (no data yet and not manually added)
+  const companiesAvailableToAdd = useMemo(() => {
+    const idsWithData = new Set(Object.keys(dataByCompany || {}).map(id => Number(id)));
+    const added = new Set(manuallyAddedCompanies || []);
+    return (companies || []).filter(c => !idsWithData.has(c.id) && !added.has(c.id));
+  }, [companies, dataByCompany, manuallyAddedCompanies]);
   const handleEditInputChange = (companyId, code, field, value) => {
     const key = `${companyId}_${code}`;
     setEditingForm(prev => ({
@@ -1710,6 +1740,7 @@ export default function TaxMonthlyCards() {
               <i className="bi bi-ui-checks-grid me-1" /> {L.boardSelectButton}
             </Button>
 
+
             {boardSelectedItems.length > 0 && (
               <div className="d-flex flex-wrap gap-1">
                 {boardSelectedItems.map(code => (
@@ -1833,6 +1864,13 @@ export default function TaxMonthlyCards() {
             <i className="bi bi-file-earmark-excel me-2" />ส่งออก Excel
           </Button>
           <Form.Control type="file" accept=".xlsx" onChange={handleImportFromExcel} style={{ display: 'inline-block', width: 'auto' }} />
+          <Button
+            variant="primary"
+            className="ms-2 rounded-pill"
+            onClick={() => { setSelectedCompanyIdToAdd(null); setShowAddCompanyModal(true); }}
+          >
+            <i className="bi bi-plus-circle me-1" /> Add Company
+          </Button>
         </div>
       </div>
 
@@ -1853,6 +1891,47 @@ export default function TaxMonthlyCards() {
         <Modal.Footer>
           <Button variant="secondary" onClick={() => setShowExportModal(false)}>{L.cancel}</Button>
           <Button variant="primary" onClick={handleExportToExcel}>{L.export}</Button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* Modal: Add Company Card */}
+      <Modal show={showAddCompanyModal} onHide={() => setShowAddCompanyModal(false)}>
+        <Modal.Header closeButton>
+          <Modal.Title>Select a company to show this month</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <Form.Group controlId="addCompanySelect">
+            <Form.Label>Company</Form.Label>
+            <Form.Select
+              value={selectedCompanyIdToAdd ?? ''}
+              onChange={(e) => setSelectedCompanyIdToAdd(e.target.value ? Number(e.target.value) : null)}
+            >
+              <option value="">Select a company...</option>
+              {companiesAvailableToAdd.map(c => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </Form.Select>
+            {companiesAvailableToAdd.length === 0 && (
+              <Alert variant="info" className="mt-2 mb-0">No more companies to add for this month</Alert>
+            )}
+          </Form.Group>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowAddCompanyModal(false)}>Cancel</Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              if (!selectedCompanyIdToAdd) return;
+              setManuallyAddedCompanies(prev => {
+                const next = Array.from(new Set([...(prev || []), selectedCompanyIdToAdd]));
+                return next;
+              });
+              setShowAddCompanyModal(false);
+            }}
+            disabled={!selectedCompanyIdToAdd}
+          >
+            Add
+          </Button>
         </Modal.Footer>
       </Modal>
 
