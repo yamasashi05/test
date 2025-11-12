@@ -338,6 +338,7 @@ function CompanyDashboard() {
     receipts: { count: 0, amount: 0 },
   });
   const [allCompaniesOverview, setAllCompaniesOverview] = useState([]); // per-company counts for no-selected view
+  const [companyInvoiceSamples, setCompanyInvoiceSamples] = useState({});
 
   useEffect(() => {
     const run = async () => {
@@ -420,6 +421,51 @@ function CompanyDashboard() {
     run();
   }, [invalidCompanyParam, token]);
 
+  useEffect(() => {
+    if (!invalidCompanyParam) {
+      setCompanyInvoiceSamples({});
+      return;
+    }
+    if (!token) return;
+    if (!allCompaniesOverview.length) return;
+    setCompanyInvoiceSamples({});
+    let active = true;
+
+    const fetchSamples = async () => {
+      try {
+        const headers = { Authorization: `Bearer ${token}` };
+        const previewCompanies = allCompaniesOverview.slice(0, 6);
+        const results = await Promise.all(
+          previewCompanies.map(async (company) => {
+            const params = { company_id: company.id, year: selectedYear, limit: 3 };
+            const [paidRes, unpaidRes] = await Promise.all([
+              axios.get(`${reportsBase}/invoices/paid`, { params, headers }),
+              axios.get(`${reportsBase}/invoices/unpaid`, { params, headers }),
+            ]);
+            return {
+              id: company.id,
+              paid: Array.isArray(paidRes.data) ? paidRes.data : [],
+              unpaid: Array.isArray(unpaidRes.data) ? unpaidRes.data : [],
+            };
+          })
+        );
+        if (!active) return;
+        const nextSamples = results.reduce((acc, item) => {
+          acc[item.id] = { paid: item.paid, unpaid: item.unpaid };
+          return acc;
+        }, {});
+        setCompanyInvoiceSamples(nextSamples);
+      } catch (err) {
+        console.error("Failed to load invoice samples for overview", err);
+      }
+    };
+
+    fetchSamples();
+    return () => {
+      active = false;
+    };
+  }, [invalidCompanyParam, allCompaniesOverview, reportsBase, selectedYear, token]);
+
   // Removed per-company overview hooks to show only when no company selected
 
   useEffect(() => {
@@ -444,6 +490,22 @@ function CompanyDashboard() {
   const fmtMoney = (n) =>
     Number(n || 0).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmtInt = (n) => Number(n || 0).toLocaleString(locale);
+  const formatInvoiceLabel = (invoice) =>
+    invoice?.invoice_ref || invoice?.invoice_no || invoice?.invoice_id || `#${invoice?.id || ""}`;
+  const renderInvoiceList = (items) => {
+    if (!items || !items.length) {
+      return <p className="company-overview__invoice-empty">{t("noDataForPeriod")}</p>;
+    }
+    return (
+      <ul className="company-overview__invoice-items">
+        {items.map((item) => (
+          <li key={`invoice-${item.id}-${item.invoice_ref || item.invoice_no || item.invoice_id || "un"}`}>
+            {formatInvoiceLabel(item)}
+          </li>
+        ))}
+      </ul>
+    );
+  };
 
 
   const getMonthFromDate = (v) => {
@@ -1054,6 +1116,9 @@ function CompanyDashboard() {
                       const receiptsCount = Number(co.receipts_count || 0);
                       const invoicesCount = Number(co.invoices_count || 0);
                       const invoicesWithoutReceipt = Math.max(invoicesCount - receiptsCount, 0);
+                      const invoiceSamples = companyInvoiceSamples[co.id] || {};
+                      const receiptsWithInvoice = invoiceSamples.paid || [];
+                      const receiptsWithoutInvoice = invoiceSamples.unpaid || [];
 
                       return (
                         <div key={co.id} className="dashboard-card company-overview__card">
@@ -1082,12 +1147,26 @@ function CompanyDashboard() {
                           </div>
                           <div className="company-overview__status">
                             <div className="company-overview__status-item">
-                              <span> {t('panel_receipt_all')}</span>
+                              <span>Invoice no. · {t('panel_receipt_all')}</span>
                               <strong>{fmtInt(receiptsCount)}</strong>
                             </div>
                             <div className="company-overview__status-item">
-                              <span>{t('panel_receipt_no')}</span>
+                              <span>Invoice no. · {t('panel_receipt_no')}</span>
                               <strong>{fmtInt(invoicesWithoutReceipt)}</strong>
+                            </div>
+                          </div>
+                          <div className="company-overview__invoice-list">
+                            <div className="company-overview__invoice-column">
+                              <p className="company-overview__invoice-column__title">
+                                <span>Invoice no.</span> {t('panel_receipt_all')}
+                              </p>
+                              {renderInvoiceList(receiptsWithInvoice)}
+                            </div>
+                            <div className="company-overview__invoice-column">
+                              <p className="company-overview__invoice-column__title">
+                                <span>Invoice no.</span> {t('panel_receipt_no')}
+                              </p>
+                              {renderInvoiceList(receiptsWithoutInvoice)}
                             </div>
                           </div>
                         </div>
