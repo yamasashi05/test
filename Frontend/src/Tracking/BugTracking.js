@@ -1,5 +1,6 @@
 // BugTracking.jsx
 import React, { useEffect, useState, useMemo } from "react";
+import { flushSync } from "react-dom";
 import axios from "axios";
 import {
   Table,
@@ -24,6 +25,8 @@ import {
   LineChart,
   Legend,
   Line,
+  ReferenceArea,
+  Rectangle,
 } from "recharts";
 import { FaSearch } from "react-icons/fa";
 import Swal from "sweetalert2";
@@ -45,14 +48,20 @@ export default function BugTracking() {
   const [socket, setSocket] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [modalImages, setModalImages] = useState([]);
-  const [selectedStatus, setSelectedStatus] = useState("open");
+  const [selectedStatus, setSelectedStatus] = useState("");
   const [workloadData, setWorkloadData] = useState([]);
-  const [viewMode, setViewMode] = useState("all");
+  const [activeSource, setActiveSource] = useState(null);
+  const [activeBar, setActiveBar] = useState(null);
+  const [hovered, setHovered] = React.useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [selectedAssignee, setSelectedAssignee] = useState([]);
   const [filters, setFilters] = useState({
     q: "",
     status: "",
     priority: "",
-    progress: "open",
+    progress: "",
+    accept_id: "",
+    created_by: "",
     start: "",
     end: "",
   });
@@ -61,7 +70,55 @@ export default function BugTracking() {
     () => localStorage.getItem("language") || "th"
   );
 
+  const darkenColor = (color, amount = 20) => {
+    try {
+      let usePound = false;
+      if (color[0] === "#") {
+        color = color.slice(1);
+        usePound = true;
+      }
+
+      let num = parseInt(color, 16);
+      let r = (num >> 16) - amount;
+      let g = ((num >> 8) & 0x00ff) - amount;
+      let b = (num & 0x0000ff) - amount;
+
+      r = Math.max(r, 0);
+      g = Math.max(g, 0);
+      b = Math.max(b, 0);
+
+      return (
+        (usePound ? "#" : "") +
+        ((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")
+      );
+    } catch {
+      return color;
+    }
+  };
+
+  const getDefaultFilters = () => ({
+    q: "",
+    status: "",
+    priority: "",
+    progress: "",
+    accept_id: "",
+    created_by: "",
+    start: "",
+    end: "",
+  });
+
   const token = localStorage.getItem("token");
+
+  const resetAllState = () => {
+    setFilters(getDefaultFilters());
+    setSelectedStatus("");
+    setActiveSource("showAll");
+    setPage(1);
+    setReloadKey((k) => k + 1); // เผื่ออยากให้ re-fetch ใหม่หมด
+  };
+
+  const chartHeight = 300;
+
   const decodeToken = (token) => {
     try {
       const base64Url = token.split(".")[1];
@@ -80,7 +137,6 @@ export default function BugTracking() {
   };
 
   const getUserInfo = () => {
-    const token = localStorage.getItem("token");
     const usernameLocal = localStorage.getItem("username");
 
     if (!token) {
@@ -266,58 +322,17 @@ export default function BugTracking() {
     []
   );
 
-  // const fetchBugs = async (overrideParams = null) => {
-  //   setLoading(true);
-  //   try {
-  //     const params = overrideParams
-  //       ? { page, limit: 20, ...overrideParams }
-  //       : {
-  //           page,
-  //           limit: 20,
-  //           ...Object.fromEntries(
-  //             Object.entries(filters).filter(([_, v]) => v !== "" && v !== null)
-  //           ),
-  //         };
-
-  //     const res = await axios.get(
-  //       `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs`,
-  //       {
-  //         params,
-  //         headers: { Authorization: `Bearer ${token}` },
-  //       }
-  //     );
-  //     console.log(res.data.meta, "res");
-  //     console.log("✅ Response:", res.data?.data);
-
-  //     //  เซ็ตค่า bugs และจำนวนหน้าทั้งหมดจาก meta
-  //     setBugs(Array.isArray(res.data?.data) ? res.data.data : []);
-  //     setMeta(res.data.meta);
-  //     setTotalPages(res.data?.meta?.total_pages || 1);
-
-  //     await Promise.all([fetchBugSummary(), fetchWorkload()]);
-  //   } catch (err) {
-  //     console.error("❌ Error loading bugs:", err);
-  //     Swal.fire({
-  //       icon: "error",
-  //       title: STR[language].errorTitle,
-  //       text: STR[language].errorLoadBugs,
-  //     });
-  //   } finally {
-  //     setLoading(false);
-  //   }
-  // };
-
   const fetchBugs = async (overrideParams = null) => {
     setLoading(true);
     try {
-      // ✅ สร้าง params ให้รองรับทั้งการส่ง overrideParams และค่าจาก state
       const params = {
-        page, // ใช้ page จาก state
-        limit: 20,
+        page,
+        sort: "showall",
+        limit: 15,
         ...Object.fromEntries(
           Object.entries(filters).filter(([_, v]) => v !== "" && v !== null)
         ),
-        ...(overrideParams || {}), // ถ้ามี overrideParams ก็ใส่เพิ่ม
+        ...(overrideParams || {}),
       };
 
       const res = await axios.get(
@@ -327,13 +342,12 @@ export default function BugTracking() {
           headers: { Authorization: `Bearer ${token}` },
         }
       );
+      console.log("params", params);
+      // console.log(res.data.data, "fetch Bugs");
+      // console.log(res.data.meta, "fetch PAges");
 
-      console.log("✅ meta:", res.data.meta);
-      console.log("✅ data:", res.data.data);
-
-      // ✅ ตั้งค่า bugs และข้อมูล meta
       setBugs(Array.isArray(res.data?.data) ? res.data.data : []);
-      setMeta(res.data.meta);
+      setMeta(res.data.meta || {});
       setTotalPages(res.data?.meta?.total_pages || 1);
 
       // ดึงข้อมูลสรุป
@@ -350,80 +364,115 @@ export default function BugTracking() {
     }
   };
 
-  // useEffect(() => {
-  //   fetchBugs(meta.page);
-  // }, []);
-
-  const fetchMyTasks = async () => {
+  const fetchMyTasks = () => {
     const { id: userId } = getUserInfo();
     if (!userId) {
       Swal.fire("ไม่พบข้อมูลผู้ใช้", "กรุณาเข้าสู่ระบบใหม่อีกครั้ง", "error");
       return;
     }
 
-    setLoading(true);
-    try {
-      const res = await axios.get(
-        `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs`,
-        {
-          params: {
-            progress: "in_progress",
-            accept_id: userId,
-          },
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
+    setActiveSource("myTask");
+    setSelectedStatus("in_progress");
+    setPage(1);
 
-      setBugs(Array.isArray(res.data?.data) ? res.data.data : []);
-      setSelectedStatus("in_progress");
+    setFilters({
+      ...getDefaultFilters(),
+      progress: "in_progress",
+      accept_id: userId,
+    });
+  };
 
-      // โหลดกราฟใหม่ด้วย
-      await Promise.all([fetchBugSummary(), fetchWorkload()]);
-    } catch (err) {
-      console.error("❌ Error loading my tasks:", err);
-      Swal.fire("โหลดงานของฉันไม่สำเร็จ", "", "error");
-    } finally {
-      setLoading(false);
+  const fetchMyReport = () => {
+    const { id: userId } = getUserInfo();
+    if (!userId) {
+      Swal.fire("ไม่พบข้อมูลผู้ใช้", "กรุณาเข้าสู่ระบบใหม่อีกครั้ง", "error");
+      return;
+    }
+
+    setActiveSource("myReport");
+    setSelectedStatus("in_progress");
+    setPage(1);
+
+    setFilters({
+      ...getDefaultFilters(),
+      created_by: userId,
+      progress: "in_progress",
+    });
+  };
+
+  const handleChartClick = (statusKey) => {
+    if (
+      !["showAll", "auto", "manual", "myTask", "myReport"].includes(
+        activeSource
+      )
+    ) {
+      setActiveSource(`chart:${statusKey}`);
+    }
+    setSelectedStatus(statusKey);
+    setActiveBar(statusKey);
+    setPage(1);
+
+    setFilters((prev) => ({
+      ...prev,
+      progress: statusKey,
+    }));
+  };
+
+  const handleChartBackgroundClick = (e) => {
+    if (!chartData.length) return;
+    const chartRect = e.currentTarget.getBoundingClientRect();
+    const clickX = e.clientX - chartRect.left;
+    const barWidth = chartRect.width / chartData.length;
+    const index = Math.floor(clickX / barWidth);
+    const target = chartData[index];
+
+    if (target) {
+      handleChartClick(target.key);
+    } else {
+      // ✅ ถ้าไม่ได้คลิกโดนแท่งกราฟ — รีเซ็ต progress ออก
+      setFilters((prev) => ({
+        ...prev,
+        progress: "",
+      }));
+      setSelectedStatus(null);
+      setActiveSource(null);
     }
   };
 
-  // useEffect(() => {
-  //   fetchBugs();
-  // }, [filters, page]);
-
-  const handlePageChange = (newPage) => {
-  if (newPage >= 1 && newPage <= (meta.total_pages || 1)) {
-    setPage(newPage);
-  }
-};
-
-  const fetchMyReport = async () => {
-    const { id: userId } = getUserInfo();
-    if (!userId) {
-      Swal.fire("ไม่พบข้อมูลผู้ใช้", "กรุณาเข้าสู่ระบบใหม่อีกครั้ง", "error");
-      return;
-    }
-
-    setLoading(true);
+  const handleBarClick = async (data) => {
     try {
+      const token = localStorage.getItem("token");
+
+      // 🧹 เคลียร์ filter ทั้งหมดก่อน
+      setFilters({
+        q: "",
+        status: "",
+        priority: "",
+        progress: "in_progress",
+        accept_id: data.accept_id, // ✅ กรองตามผู้รับผิดชอบ
+        created_by: "",
+        start: "",
+        end: "",
+      });
+
+      // ✅ ดึงข้อมูลใหม่
       const res = await axios.get(
         `${process.env.REACT_APP_API_URL}/api/bug-tracking/bugs`,
         {
           params: {
-            user_id: userId,
+            page,
+            scope: "all",
+            accept_id: data.accept_id,
+            progress: "in_progress",
           },
           headers: { Authorization: `Bearer ${token}` },
         }
       );
 
-      setBugs(Array.isArray(res.data?.data) ? res.data.data : []);
-
-      await Promise.all([fetchBugSummary(), fetchWorkload()]);
+      setBugs(res.data.data, "handleBar");
+      setSelectedAssignee(data.accept_name);
     } catch (err) {
-      console.error("❌ Error loading my tasks:", err);
-      Swal.fire("โหลดงานของฉันไม่สำเร็จ", "", "error");
-    } finally {
-      setLoading(false);
+      console.error("❌ Error fetching filtered bugs:", err);
     }
   };
 
@@ -509,20 +558,30 @@ export default function BugTracking() {
   };
 
   useEffect(() => {
-  fetchBugs({ page });
-}, [page]);
+    fetchBugs({ ...filters, page });
+  }, [page]);
 
-useEffect(() => {
-  setPage(1); // รีเซ็ตไปหน้าแรกเมื่อ filter เปลี่ยน
-  fetchBugs({ ...filters, page: 1 });
-}, [filters]);
+  useEffect(() => {
+    setPage(1); // รีเซ็ตไปหน้าแรกเมื่อ filter เปลี่ยน
+    fetchBugs({ ...filters, page: 1 });
+  }, [filters]);
 
   // ------------ socket + initial load ------------
   useEffect(() => {
-    fetchBugs({ progress: "open" });
+    resetAllState();
+    fetchBugs({ progress: "" });
     fetchBugSummary();
     fetchWorkload();
   }, [language]);
+
+  useEffect(() => {
+    if (!selectedStatus) return;
+    fetchBugs({
+      ...filters,
+      progress: selectedStatus,
+      page,
+    });
+  }, [selectedStatus, reloadKey, page, filters]);
 
   useEffect(() => {
     const s = io(process.env.REACT_APP_API_URL, {
@@ -534,7 +593,6 @@ useEffect(() => {
 
     s.on("connect", () => console.log("✅ Socket connected"));
     s.on("bugUpdated", () => {
-      console.log("🔄 bugUpdated event received");
       fetchBugs({ progress: selectedStatus || "" });
       fetchBugSummary();
       fetchWorkload();
@@ -675,42 +733,11 @@ useEffect(() => {
     }
   };
 
-  const COLORS = ["#2f2cff", "#faad14", "#52c41a", "#ff4d4f"];
+  const COLORS = ["#2196f3", "#ffb300", "#4caf50", "#f44336"];
 
-  // เมื่อคลิกแท่งกราฟ ให้เรียก API เพื่อกรอง (backend) และเก็บ selectedStatus
-  const handleChartClick = (statusKey) => {
-    if (selectedStatus === statusKey) return;
-
-    setSelectedStatus(statusKey);
-    setFilters((prev) => ({ ...prev, progress: statusKey }));
-    fetchBugs({ progress: statusKey });
+  const handlePageChange = (newPage) => {
+    setPage(newPage); // ✅ แค่ set ค่า page เฉย ๆ
   };
-
-  const handleChartBackgroundClick = (e) => {
-    if (!chartData.length) return;
-    const chartRect = e.currentTarget.getBoundingClientRect();
-    const clickX = e.clientX - chartRect.left;
-    const barWidth = chartRect.width / chartData.length;
-    const index = Math.floor(clickX / barWidth);
-    const target = chartData[index];
-    if (target) handleChartClick(target.key);
-  };
-
-  // สร้าง filtered list for display (we use server filtering but keep this as fallback)
-  const displayedBugs = useMemo(() => {
-    if (!Array.isArray(bugs)) return [];
-
-    // 🔹 จัดเรียง: ให้ priority "urgent" มาก่อน
-    const sortedBugs = [...bugs].sort((a, b) => {
-      if (a.priority === "urgent" && b.priority !== "urgent") return -1;
-      if (a.priority !== "urgent" && b.priority === "urgent") return 1;
-      return 0; // ถ้า priority เท่ากันไม่เปลี่ยนลำดับ
-    });
-
-    const startIndex = (page - 1) * 20;
-    const endIndex = startIndex + 20;
-    return sortedBugs.slice(startIndex, endIndex);
-  }, [bugs, page]);
 
   // ------------ UI render ------------
   return (
@@ -720,141 +747,152 @@ useEffect(() => {
       {/* search / filters */}
       <div className="d-flex justify-content-center">
         <Form
-  className="mb-3 text-center"
-  style={{ width: "100%", maxWidth: "1200px" }}
->
-  <Row className="g-2 align-items-end justify-content-center">
-    {/* 🔹 สถานะ */}
-    <Col md={2}>
-      <Form.Group>
-        <Form.Label>{STR[language].status}</Form.Label>
-        <Form.Select
-          name="status"
-          value={filters.status}
-          onChange={(e) => {
-            setFilters({ ...filters, status: e.target.value });
-            setPage(1);
-            
-          }}
+          className="mb-3 text-center"
+          style={{ width: "100%", maxWidth: "1200px" }}
         >
-          <option value="">{STR[language].all}</option>
-          <option value="manual">Manual</option>
-          <option value="auto">Auto</option>
-        </Form.Select>
-      </Form.Group>
-    </Col>
+          <Row className="g-2 align-items-end justify-content-center">
+            {/* 🔹 สถานะ */}
+            <Col md={2}>
+              <Form.Group>
+                <Form.Label>{STR[language].status}</Form.Label>
+                <Form.Select
+                  name="status"
+                  value={filters.status}
+                  onChange={(e) => {
+                    setFilters({ ...filters, status: e.target.value });
+                    setPage(1);
+                  }}
+                >
+                  <option value="">{STR[language].all}</option>
+                  <option value="manual">Manual</option>
+                  <option value="auto">Auto</option>
+                </Form.Select>
+              </Form.Group>
+            </Col>
 
-    {/* 🔹 ความคืบหน้า */}
-    <Col md={2}>
-      <Form.Group>
-        <Form.Label>{STR[language].progress}</Form.Label>
-        <Form.Select
-          name="progress"
-          value={filters.progress}
-          onChange={(e) => {
-            setFilters({ ...filters, progress: e.target.value });
-            setPage(1);
-            
-          }}
-        >
-          <option value="">{STR[language].all}</option>
-          <option value="open">{STR[language].waiting}</option>
-          <option value="in_progress">{STR[language].inProgress}</option>
-          <option value="done">{STR[language].done}</option>
-          <option value="cancel">{STR[language].cancel}</option>
-        </Form.Select>
-      </Form.Group>
-    </Col>
+            {/* 🔹 ความคืบหน้า */}
+            <Col md={2}>
+              <Form.Group>
+                <Form.Label>{STR[language].progress}</Form.Label>
+                <Form.Select
+                  name="progress"
+                  value={filters.progress}
+                  onChange={(e) => {
+                    setFilters({ ...filters, progress: e.target.value });
+                    setPage(1);
+                  }}
+                >
+                  <option value="">{STR[language].all}</option>
+                  <option value="open">{STR[language].waiting}</option>
+                  <option value="in_progress">
+                    {STR[language].inProgress}
+                  </option>
+                  <option value="done">{STR[language].done}</option>
+                  <option value="cancel">{STR[language].cancel}</option>
+                </Form.Select>
+              </Form.Group>
+            </Col>
 
-    {/* 🔹 ความเร่งด่วน */}
-    <Col md={2}>
-      <Form.Group>
-        <Form.Label>{STR[language].urgency}</Form.Label>
-        <Form.Select
-          name="priority"
-          value={filters.priority}
-          onChange={(e) => {
-            setFilters({ ...filters, priority: e.target.value });
-            setPage(1);
-            
-          }}
-        >
-          <option value="">{STR[language].all}</option>
-          <option value="urgent">{STR[language].statusPriority.urgent}</option>
-          <option value="normal">{STR[language].statusPriority.normal}</option>
-        </Form.Select>
-      </Form.Group>
-    </Col>
+            {/* 🔹 ความเร่งด่วน */}
+            <Col md={2}>
+              <Form.Group>
+                <Form.Label>{STR[language].urgency}</Form.Label>
+                <Form.Select
+                  name="priority"
+                  value={filters.priority}
+                  onChange={(e) => {
+                    setFilters({ ...filters, priority: e.target.value });
+                    setPage(1);
+                  }}
+                >
+                  <option value="">{STR[language].all}</option>
+                  <option value="urgent">
+                    {STR[language].statusPriority.urgent}
+                  </option>
+                  <option value="normal">
+                    {STR[language].statusPriority.normal}
+                  </option>
+                </Form.Select>
+              </Form.Group>
+            </Col>
 
-   
+            {/* <Col md={2}>
+              <Form.Group>
+                <Form.Label>{STR[language].assignee}</Form.Label>
+                <Form.Control
+                  type="text"
+                  placeholder="พิมพ์ชื่อผู้รับผิดชอบ"
+                  value={filters.accept_name || ""}
+                  onChange={(e) => {
+                    setFilters({ ...filters, accept_name: e.target.value });
+                    setPage(1);
+                  }}
+                />
+              </Form.Group>
+            </Col> */}
 
-    {/* 🔹 วันที่เริ่ม */}
-    <Col md={2}>
-      <Form.Group>
-        <Form.Label>{STR[language].startDate}</Form.Label>
-        <Form.Control
-          type="date"
-          name="start"
-          value={filters.start}
-          onChange={(e) => {
-            setFilters({ ...filters, start: e.target.value });
-            setPage(1);
-          
-          }}
-        />
-      </Form.Group>
-    </Col>
+            {/* 🔹 วันที่เริ่ม */}
+            <Col md={2}>
+              <Form.Group>
+                <Form.Label>{STR[language].startDate}</Form.Label>
+                <Form.Control
+                  type="date"
+                  name="start"
+                  value={filters.start}
+                  onChange={(e) => {
+                    setFilters({ ...filters, start: e.target.value });
+                    setPage(1);
+                  }}
+                />
+              </Form.Group>
+            </Col>
 
-    {/* 🔹 วันที่สิ้นสุด */}
-    <Col md={2}>
-      <Form.Group>
-        <Form.Label>{STR[language].endDate}</Form.Label>
-        <Form.Control
-          type="date"
-          name="end"
-          value={filters.end}
-          onChange={(e) => {
-            setFilters({ ...filters, end: e.target.value });
-            setPage(1);
-           
-          }}
-        />
-      </Form.Group>
-    </Col>
+            {/* 🔹 วันที่สิ้นสุด */}
+            <Col md={2}>
+              <Form.Group>
+                <Form.Label>{STR[language].endDate}</Form.Label>
+                <Form.Control
+                  type="date"
+                  name="end"
+                  value={filters.end}
+                  onChange={(e) => {
+                    setFilters({ ...filters, end: e.target.value });
+                    setPage(1);
+                  }}
+                />
+              </Form.Group>
+            </Col>
 
-    {/* 🔹 ค้นหาด้วยคำหลัก */}
-    <Col md={9}>
-      <Form.Group>
-        <Form.Label>{STR[language].keyword}</Form.Label>
-        <Form.Control
-          name="q"
-          value={filters.q}
-          onChange={(e) => {
-            setFilters({ ...filters, q: e.target.value });
-            setPage(1);
-            
-          }}
-          placeholder={STR[language].place_service}
-        />
-      </Form.Group>
-    </Col>
+            {/* 🔹 ค้นหาด้วยคำหลัก */}
+            <Col md={9}>
+              <Form.Group>
+                <Form.Label>{STR[language].keyword}</Form.Label>
+                <Form.Control
+                  name="q"
+                  value={filters.q}
+                  onChange={(e) => {
+                    setFilters({ ...filters, q: e.target.value });
+                    setPage(1);
+                  }}
+                  placeholder={STR[language].place_service}
+                />
+              </Form.Group>
+            </Col>
 
-    {/* 🔹 ปุ่มค้นหา manual */}
-    <Col md={1}>
-      <Button
-        variant="primary"
-        className="w-100"
-        onClick={() => {
-          setPage(1);
-       
-        }}
-      >
-        <FaSearch />
-      </Button>
-    </Col>
-  </Row>
-</Form>
-
+            {/* 🔹 ปุ่มค้นหา manual */}
+            <Col md={1}>
+              <Button
+                variant="primary"
+                className="w-100"
+                onClick={() => {
+                  setPage(1);
+                }}
+              >
+                <FaSearch />
+              </Button>
+            </Col>
+          </Row>
+        </Form>
       </div>
 
       {/* Chart + reset button */}
@@ -869,7 +907,7 @@ useEffect(() => {
                 style={{ width: "100%", height: 350 }}
                 onClick={handleChartBackgroundClick}
               >
-                <ResponsiveContainer>
+                <ResponsiveContainer width="100%" height={chartHeight}>
                   <BarChart
                     data={chartData}
                     margin={{ top: 20, right: 30, left: 0, bottom: 0 }}
@@ -877,7 +915,7 @@ useEffect(() => {
                     <XAxis dataKey="name" />
                     <YAxis allowDecimals={false} />
                     <Tooltip
-                      formatter={(value, name) => [
+                      formatter={(value) => [
                         `${value} ${STR[language].unit_bug || "issues"}`,
                         STR[language].status_label || "Status",
                       ]}
@@ -885,15 +923,52 @@ useEffect(() => {
                         `${STR[language].status_label || "Status"}: ${label}`
                       }
                     />
-                    <Bar dataKey="value" barSize={60}>
-                      {chartData.map((entry, index) => (
-                        <Cell
-                          key={`cell-${index}`}
-                          fill={COLORS[index % COLORS.length]}
-                          cursor="pointer"
-                          onClick={() => handleChartClick(entry.key)}
-                        />
-                      ))}
+
+                    <Bar
+                      dataKey="value"
+                      barSize={60}
+                      shape={(props) => {
+                        const { x, y, width, height, payload, index } = props;
+                        const isActive = activeBar === payload.key;
+                        const baseColor = COLORS[index % COLORS.length];
+                        const activeColor = darkenColor(baseColor, 20); // ✅ ฟังก์ชันทำให้สีเข้มขึ้น
+
+                        return (
+                          <>
+                            {/* ✅ พื้นหลังเมื่อ active */}
+                            {isActive && (
+                              <rect
+                                x={x - 15}
+                                y={y - 25}
+                                width={width + 30}
+                                height={height + 35}
+                                rx={14}
+                                ry={14}
+                                fill={baseColor}
+                                opacity={0.25}
+                                style={{
+                                  filter:
+                                    "drop-shadow(0 0 6px rgba(0,0,0,0.15))",
+                                  transition: "all 0.25s ease-in-out",
+                                }}
+                              />
+                            )}
+
+                            {/* ✅ ตัว bar จริง */}
+                            <Rectangle
+                              {...props}
+                              fill={isActive ? activeColor : baseColor}
+                              cursor="pointer"
+                              onClick={() => handleChartClick(payload.key)}
+                              radius={[10, 10, 0, 0]}
+                              style={{
+                                transition: "all 0.2s ease-in-out",
+                              }}
+                            />
+                          </>
+                        );
+                      }}
+                    >
                       <LabelList
                         dataKey="value"
                         position="insideTop"
@@ -930,15 +1005,22 @@ useEffect(() => {
                         `${STR[language].assignee}: ${label}`
                       }
                     />
-                    <Bar dataKey="in_progress_count" barSize={60}>
-                      {Array.isArray(workloadData) &&
-                        workloadData.map((entry, index) => (
-                          <Cell
-                            key={`cell-${index}`}
-                            fill="#FFD700"
-                            cursor="pointer"
-                          />
-                        ))}
+                    <Bar
+                      dataKey="in_progress_count"
+                      onClick={(data) => handleBarClick(data)}
+                      barSize={60}
+                    >
+                      {workloadData.map((entry, index) => (
+                        <Cell
+                          key={index}
+                          fill={
+                            selectedAssignee === entry.accept_name
+                              ? "#FFA500"
+                              : "#FFD700"
+                          }
+                          cursor="pointer"
+                        />
+                      ))}
                       <LabelList
                         dataKey="in_progress_count"
                         position="insideTop"
@@ -966,11 +1048,14 @@ useEffect(() => {
           <div className="d-flex gap-3">
             <Col md={2} className="mb-2">
               <Button
-                variant="primary"
+                variant={
+                  activeSource === "myTask" ? "primary" : "outline-primary"
+                } // ✅ active = สีเข้ม, ไม่ active = ขอบ
                 className="w-100"
                 onClick={() => {
-                  setViewMode("mine");
                   fetchMyTasks();
+                  setPage(1);
+                  setActiveSource("myTask"); // ✅ ตั้ง active
                 }}
               >
                 {STR[language].myTask}
@@ -979,11 +1064,12 @@ useEffect(() => {
 
             <Col md={2} className="mb-2">
               <Button
-                variant="info"
+                variant={activeSource === "myReport" ? "info" : "outline-info"} // ✅ สีต่างกันตาม state
                 className="w-100"
                 onClick={() => {
-                  setViewMode("mine");
                   fetchMyReport();
+                  setPage(1);
+                  setActiveSource("myReport"); // ✅ ตั้ง active
                 }}
               >
                 {STR[language].myReport}
@@ -992,42 +1078,55 @@ useEffect(() => {
 
             <Col md={2} className="mb-2">
               <Button
-                variant="success"
+                variant={
+                  activeSource === "auto" ? "success" : "outline-success"
+                }
                 className="w-100"
                 onClick={() => {
-                  setFilters((prev) => ({ ...prev, status: "auto" }));
+                  setActiveSource("auto");
+                  setFilters({
+                    ...getDefaultFilters(),
+                    status: "auto",
+                  });
+                  setPage(1);
                 }}
               >
                 {STR[language].auto}
               </Button>
             </Col>
+
             <Col md={2} className="mb-2">
               <Button
-                variant="warning"
+                variant={
+                  activeSource === "manual" ? "warning" : "outline-warning"
+                }
                 className="w-100"
                 onClick={() => {
-                  setFilters((prev) => ({ ...prev, status: "manual" }));
+                  setActiveSource("manual");
+                  setFilters({
+                    ...getDefaultFilters(),
+                    status: "manual",
+                  });
+                  setPage(1);
                 }}
               >
                 {STR[language].manual}
               </Button>
             </Col>
+
             <Col md={2} className="mb-2">
               <Button
                 className="w-100"
-                variant="secondary"
+                variant={
+                  activeSource === "showAll" ? "secondary" : "outline-secondary"
+                }
                 onClick={() => {
+                  setActiveSource("showAll");
                   setSelectedStatus(null);
-                  setFilters((p) => ({
-                    q: "",
-                    status: "",
-                    priority: "",
-                    assignee: "",
-                    progress: "",
-                    start: "",
-                    end: "",
-                  }));
-                  fetchBugs({ progress: "" });
+                  const defaultFilter = getDefaultFilters();
+                  setFilters(defaultFilter);
+                  fetchBugs(defaultFilter);
+                  setPage(1);
                 }}
               >
                 {STR[language].showAll}
@@ -1050,18 +1149,45 @@ useEffect(() => {
                 </tr>
               </thead>
               <tbody>
-                {bugs.length > 0 ? (
+                {bugs && bugs.length > 0 ? (
                   [...bugs]
-                    .sort((a, b) =>
-                      a.priority === "urgent"
-                        ? -1
-                        : b.priority === "urgent"
-                        ? 1
-                        : 0
-                    )
+                    .sort((a, b) => {
+                      const getOrder = (bug) => {
+                        const { priority, progress } = bug;
+
+                        if (priority === "urgent" && progress === "open")
+                          return 1;
+                        if (progress === "open") return 2;
+                        if (priority === "urgent" && progress === "in_progress")
+                          return 3;
+                        if (progress === "in_progress") return 4;
+                        if (priority === "urgent" && progress === "done")
+                          return 5;
+                        if (priority === "urgent" && progress === "cancel")
+                          return 6;
+                        if (progress === "done") return 7;
+                        if (progress === "cancel") return 8;
+
+                        return 99; // อื่น ๆ ไปท้ายสุด
+                      };
+
+                      const orderA = getOrder(a);
+                      const orderB = getOrder(b);
+
+                      // ถ้าลำดับเท่ากัน เรียงวันที่ใหม่สุดก่อน
+                      if (orderA === orderB) {
+                        return new Date(b.created_at) - new Date(a.created_at);
+                      }
+
+                      return orderA - orderB;
+                    })
                     .map((bug, index) => (
                       <tr key={bug.id}>
-                        <td>{(meta.page - 1) * meta.limit + index + 1}</td>
+                        <td>
+                          {((meta?.page || 1) - 1) * (meta?.limit || 10) +
+                            index +
+                            1}
+                        </td>
 
                         <td
                           style={{

@@ -1,5 +1,4 @@
-.bug-table-wrapper {
-  max-height: 500px;       
+.bug-table-wrapper {      
   overflow-y: auto;       
   overflow-x: auto;         
   border-radius: 10px;
