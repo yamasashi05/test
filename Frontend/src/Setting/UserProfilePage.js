@@ -419,11 +419,16 @@ const handleSignatureUpload = (file) => {
                 </div>
 
                 <div className="col-12 col-lg-5">
-                  <div className="bg-body-secondary rounded-4 p-3 h-100 d-flex flex-column justify-content-between">
-                    <div>
-                      <div className="text-secondary text-uppercase small fw-semibold mb-3">{L.avatar}</div>
-                      <p className="text-muted small mb-3">{L.avatarDescription}</p>
-                      <div className="d-flex flex-column align-items-center gap-3">
+                  <div className="d-flex flex-column gap-3">
+                    <div className="bg-white rounded-4 p-3 shadow-sm border border-light-subtle">
+                      <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <div>
+                          <div className="text-secondary text-uppercase small fw-semibold">{L.avatar}</div>
+                          <p className="text-muted small mb-0">{L.avatarDescription}</p>
+                        </div>
+                        <span className="badge text-bg-light text-secondary-emphasis">Profile</span>
+                      </div>
+                      <div className="d-flex flex-column align-items-center gap-3 mt-3">
                         {displayAvatar ? (
                           <img
                             alt="avatar"
@@ -483,13 +488,13 @@ const handleSignatureUpload = (file) => {
                       </div>
                     </div>
 
-                    <div className="bg-body-secondary rounded-4 p-3 shadow-sm border-0">
+                    <div className="bg-white rounded-4 p-3 shadow-sm border border-light-subtle">
                       <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
                         <div>
                           <div className="text-secondary text-uppercase small fw-semibold">{L.signatureTitle}</div>
                           <p className="text-muted small mb-0">{L.signatureDescription}</p>
                         </div>
-                        <span className="badge text-bg-primary-subtle text-primary">Documents</span>
+                        <span className="badge text-bg-primary-subtle text-primary">Signature</span>
                       </div>
                       <div className="border rounded-4 bg-white p-3 mt-3 text-center" style={{ borderStyle: 'dashed', minHeight: 140 }}>
                         {signatureData ? (
