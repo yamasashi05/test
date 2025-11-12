@@ -591,7 +591,7 @@ const handleFileChange = (e) => {
                     company={company || {}}
                     mode="print"
                     copyType={copyType}
-                    signatureImage={signatureImage}
+                    
                 />
             </div>
 

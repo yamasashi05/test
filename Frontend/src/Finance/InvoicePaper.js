@@ -279,13 +279,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                     <div>วันที่ _____________________</div>
                                 </div>
                                 <div className="qdoc-sign">
-                                    {signatureImage && (
-                                        <img
-                                            src={signatureImage}
-                                            alt="authorized signature"
-                                            style={{ maxWidth: '80%', maxHeight: 80, objectFit: 'contain', marginBottom: 8 }}
-                                        />
-                                    )}
+                               
                                     <div className="qdoc-signline" />
                                     <div>ผู้มีอำนาจลงนาม / Authorized Signature</div>
                                     <div>วันที่ _____________________</div>

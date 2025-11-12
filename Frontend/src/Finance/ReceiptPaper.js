@@ -521,13 +521,7 @@ export default function ReceiptPaper({
                 <div>วันที่ _____________________</div>
               </div>
               <div className="rdoc-sign">
-                {signatureImage && (
-                  <img
-                    src={signatureImage}
-                    alt="authorized signature"
-                    style={{ maxWidth: '80%', maxHeight: 80, objectFit: 'contain', marginBottom: 8 }}
-                  />
-                )}
+                
                 <div className="rdoc-signline" />
                 <div>ผู้มีอำนาจลงนาม / Authorized Signature</div>
                 <div>วันที่ _____________________</div>

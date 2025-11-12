@@ -241,7 +241,7 @@ function QuotationSidebar({
                       items={quotationData?.items || []}
                       company={company || {}}
                       mode="sidebar"
-                      signatureImage={signatureImage}
+                      
                     />
                   </div>
                 </>
@@ -270,7 +270,7 @@ function QuotationSidebar({
                       items={quotationData?.items || []}
                       company={company || {}}
                       mode="sidebar"
-                      signatureImage={signatureImage}
+                    
                     />
                   </div>
                 </>
@@ -314,7 +314,7 @@ function QuotationSidebar({
                       items={quotationData?.items || []}
                       company={company || {}}
                       mode="sidebar"
-                      signatureImage={signatureImage}
+                     
                     />
                   </div>
                 </>

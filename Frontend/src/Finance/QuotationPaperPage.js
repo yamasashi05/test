@@ -294,7 +294,7 @@ export default function QuotationPaperPage() {
                     company={company || {}}
                     mode="print"
                     copyType={copyType}
-                    signatureImage={signatureImage}
+                    
                 />
 
                 <Modal show={showEmailModal} onHide={handleCloseEmailModal}>

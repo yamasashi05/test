@@ -283,7 +283,7 @@ export default function ReceiptPrintPage() {
                     company={company || {}}
                     copyType={copyType}
                     mode="print"
-                    signatureImage={signatureImage}
+                    
                 />
 
             <Modal show={showEmailModal} onHide={handleCloseEmailModal}>
