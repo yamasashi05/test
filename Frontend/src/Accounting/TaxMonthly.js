@@ -59,6 +59,8 @@ export default function TaxMonthlyCards() {
   const [manuallyAddedCompanies, setManuallyAddedCompanies] = useState([]);
   const [showAddCompanyModal, setShowAddCompanyModal] = useState(false);
   const [selectedCompanyIdToAdd, setSelectedCompanyIdToAdd] = useState(null);
+  // Default checklist item to auto-focus when adding a company (Thai name)
+  const DEFAULT_AUTO_ITEM_NAME = 'กองทุนช่วยเหลือประชาชนทางกฎหมาย';
 
   // ====== Language (sync with Sidebar toggle) ======
   const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
@@ -1110,7 +1112,7 @@ export default function TaxMonthlyCards() {
   // --------------------------------------------
   // เปิด Modal บริษัท: preload หัวข้อที่บริษัทนี้ "มีบันทึกไว้จริง"
   // --------------------------------------------
-  const openModal = (company) => {
+  const openModal = (company, initialCodes = null) => {
     setActiveCompany(company);
 
     const header = dataByCompany[company.id]?.header || {};
@@ -1121,11 +1123,14 @@ export default function TaxMonthlyCards() {
     });
 
     const existingCodes = Object.keys(dataByCompany[company.id]?.checklists || {});
-    setModalSelectedItems(existingCodes);
+    const selectedCodes = (Array.isArray(initialCodes) && initialCodes.length)
+      ? initialCodes
+      : existingCodes;
+    setModalSelectedItems(selectedCodes);
 
     const subset = {};
     const def = { amount: '', prepared_by: '', prepared_date: toYMD(bangkokToday()), reviewed_by: '', reviewed_date: toYMD(bangkokToday()), payment_type: '' };
-    existingCodes.forEach(code => {
+    selectedCodes.forEach(code => {
       const key = `${company.id}_${code}`;
       subset[key] = formData[key] ? { ...formData[key] } : { ...def };
     });
@@ -1664,8 +1669,7 @@ export default function TaxMonthlyCards() {
   // ============================
   // ========= Render ===========
   // ============================
-  // Hide "Invoice By" for specific company card
-  const hideInvoiceBy = (activeCompany?.name || '').trim() === 'นรารัตน์ บิซ';
+  // Removed "Invoice By" field from Details modal (always hidden)
   return (
     <Container className="mt-4">
       {/* ปุ่มล้างฟิลเตอร์หัวข้อเดิม (single filter) */}
@@ -1924,10 +1928,21 @@ export default function TaxMonthlyCards() {
             variant="primary"
             onClick={() => {
               if (!selectedCompanyIdToAdd) return;
+              // 1) Mark company as manually added for this month
               setManuallyAddedCompanies(prev => {
                 const next = Array.from(new Set([...(prev || []), selectedCompanyIdToAdd]));
                 return next;
               });
+
+              // 2) Open the Details modal and pre-select the requested checklist item
+              const company = (companies || []).find(c => c.id === selectedCompanyIdToAdd);
+              if (company) {
+                // Try to find the COA item by Thai name
+                const found = (accountItems || []).find(i => String(i.name || '').includes(DEFAULT_AUTO_ITEM_NAME));
+                const codes = found?.code ? [found.code] : [];
+                openModal(company, codes);
+              }
+
               setShowAddCompanyModal(false);
             }}
             disabled={!selectedCompanyIdToAdd}
@@ -2283,18 +2298,7 @@ export default function TaxMonthlyCards() {
                   </Button>
                 </Col>
 
-                { !hideInvoiceBy && (
-                  <Col md={4}>
-                    <Form.Group>
-                      <Form.Label className="text-white fw-bold">{L.invoiceBy}</Form.Label>
-                      <Form.Control
-                        placeholder={L.invoiceByPlaceholder}
-                        value={headerData.invoice_by}
-                        onChange={e => setHeaderData(prev => ({ ...prev, invoice_by: e.target.value }))}
-                      />
-                    </Form.Group>
-                  </Col>
-                ) }
+                
 
                 <Col md={2} className="text-md-end">
                   <Button variant="light" className="w-100" onClick={openChecklistPicker}>
