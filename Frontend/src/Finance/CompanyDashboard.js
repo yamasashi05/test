@@ -1147,11 +1147,11 @@ function CompanyDashboard() {
                           </div>
                           <div className="company-overview__status">
                             <div className="company-overview__status-item">
-                              <span>Invoice no. · {t('panel_receipt_all')}</span>
+                              <span>{t('panel_receipt_all')}</span>
                               <strong>{fmtInt(receiptsCount)}</strong>
                             </div>
                             <div className="company-overview__status-item">
-                              <span>Invoice no. · {t('panel_receipt_no')}</span>
+                              <span>{t('panel_receipt_no')}</span>
                               <strong>{fmtInt(invoicesWithoutReceipt)}</strong>
                             </div>
                           </div>
