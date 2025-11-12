@@ -15,6 +15,7 @@ import { Link } from 'react-router-dom';
 import CreditNoteForm from './CreditNoteForm';
 import CreditNoteFormEdit from './CreditNoteFormEdit'; // เพิ่มบรรทัดนี้
 import CreditNotePaper from './CreditNotePaper';
+import useSignatureImage from '../hooks/useSignatureImage';
 
 function QuotationSidebar({
   show,
@@ -36,6 +37,7 @@ function QuotationSidebar({
   const [creditNoteSend, setCreditNoteSend] = useState(null);
   const [creditNoteSendLoading, setCreditNoteSendLoading] = useState(false);
   const [creditNoteSendError, setCreditNoteSendError] = useState('');
+  const signatureImage = useSignatureImage();
 
   function handleInvoiceCreated(invoice) {
     onHide();
@@ -234,7 +236,13 @@ function QuotationSidebar({
                     )}
                   </div>
                   <div className="shadow-sm rounded p-3 bg-white">
-                    <QuotationPaper quotation={quotationData || {}} items={quotationData?.items || []} company={company || {}} mode="sidebar" />
+                    <QuotationPaper
+                      quotation={quotationData || {}}
+                      items={quotationData?.items || []}
+                      company={company || {}}
+                      mode="sidebar"
+                      signatureImage={signatureImage}
+                    />
                   </div>
                 </>
               );
@@ -257,7 +265,13 @@ function QuotationSidebar({
                     )}
                   </div>
                   <div className="shadow-sm rounded p-3 bg-white">
-                    <InvoicePaper quotation={quotationData || {}} items={quotationData?.items || []} company={company || {}} mode="sidebar" />
+                    <InvoicePaper
+                      quotation={quotationData || {}}
+                      items={quotationData?.items || []}
+                      company={company || {}}
+                      mode="sidebar"
+                      signatureImage={signatureImage}
+                    />
                   </div>
                 </>
               );
@@ -294,7 +308,14 @@ function QuotationSidebar({
                     </div>
                   )}
                   <div className="shadow-sm rounded p-3 bg-white">
-                    <ReceiptPaper receipt={activeReceipt} quotation={quotationData || {}} items={quotationData?.items || []} company={company || {}} mode="sidebar" />
+                    <ReceiptPaper
+                      receipt={activeReceipt}
+                      quotation={quotationData || {}}
+                      items={quotationData?.items || []}
+                      company={company || {}}
+                      mode="sidebar"
+                      signatureImage={signatureImage}
+                    />
                   </div>
                 </>
               );

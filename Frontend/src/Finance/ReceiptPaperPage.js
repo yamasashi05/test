@@ -5,6 +5,7 @@ import axios from 'axios';
 import { Spinner, Alert, Button, ButtonGroup, Modal } from 'react-bootstrap';
 import html2pdf from 'html2pdf.js';
 import "./ReceiptPaper.css";
+import useSignatureImage from '../hooks/useSignatureImage';
 
 export default function ReceiptPrintPage() {
     const { id } = useParams(); // <-- id ของ receipt (เช่น 21)
@@ -27,6 +28,7 @@ export default function ReceiptPrintPage() {
     const [attachedFiles, setAttachedFiles] = useState([]);
     const [sending, setSending] = useState(false);
     const [modalLoading, setModalLoading] = useState(false);
+    const signatureImage = useSignatureImage();
 
     useEffect(() => {
         setLoading(true);
@@ -281,6 +283,7 @@ export default function ReceiptPrintPage() {
                     company={company || {}}
                     copyType={copyType}
                     mode="print"
+                    signatureImage={signatureImage}
                 />
 
             <Modal show={showEmailModal} onHide={handleCloseEmailModal}>

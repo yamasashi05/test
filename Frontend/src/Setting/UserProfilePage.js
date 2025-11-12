@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
+import { clearSignatureStorage, getStoredSignature, saveSignatureToStorage } from '../utils/signatureStorage';
 
 export default function UserProfilePage() {
   const API = process.env.REACT_APP_API_URL;
@@ -12,6 +13,8 @@ export default function UserProfilePage() {
   const [form, setForm] = useState({ name: '', username: '', current: '', new: '', confirm: '' });
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState('');
+  const [signatureData, setSignatureData] = useState(() => getStoredSignature());
+  const [signatureInputKey, setSignatureInputKey] = useState(0);
 
   const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
   useEffect(() => {
@@ -52,6 +55,15 @@ export default function UserProfilePage() {
       avatarSaved: 'Photo updated',
       avatarFailed: 'Failed to upload photo',
       invalidCurrent: 'Current password is incorrect',
+      signatureTitle: 'Signature',
+      signatureDescription: 'Upload a signature image to reuse in quotation, invoice, and receipt documents.',
+      signatureUploadLabel: 'Upload Signature Image',
+      signaturePreview: 'Saved Signature',
+      signatureRemove: 'Remove Saved Signature',
+      signatureEmpty: 'No signature stored yet',
+      signatureSaved: 'Signature saved',
+      signatureInvalidFile: 'Please select an image file',
+      signatureTips: 'PNG or JPG (≤1MB) works best for crisp printing.',
     },
     th: {
       title: 'โปรไฟล์ผู้ใช้',
@@ -79,6 +91,15 @@ export default function UserProfilePage() {
       avatarSaved: 'อัปโหลดรูปสำเร็จ',
       avatarFailed: 'อัปโหลดรูปไม่สำเร็จ',
       invalidCurrent: 'รหัสผ่านปัจจุบันไม่ถูกต้อง',
+      signatureTitle: 'ลายเซ็น',
+      signatureDescription: 'อัปโหลดภาพลายเซ็นเพื่อนำไปใช้ในใบเสนอราคา ใบแจ้งหนี้ และใบเสร็จ',
+      signatureUploadLabel: 'อัปโหลดภาพลายเซ็น',
+      signaturePreview: 'ลายเซ็นที่บันทึกไว้',
+      signatureRemove: 'ลบลายเซ็น',
+      signatureEmpty: 'ยังไม่มีลายเซ็นที่บันทึก',
+      signatureSaved: 'บันทึกลายเซ็นแล้ว',
+      signatureInvalidFile: 'กรุณาเลือกไฟล์รูปภาพ',
+      signatureTips: 'ควรใช้ไฟล์ PNG หรือ JPG ขนาดไม่เกิน 1MB เพื่อให้พิมพ์ได้คมชัด',
     },
   }), []);
   const L = STR[language] || STR.en;
@@ -158,18 +179,42 @@ export default function UserProfilePage() {
     }
   };
 
-const onUploadAvatar = async () => {
-  if (!avatarFile) return;
-  const fd = new FormData();
-  fd.append('avatar', avatarFile);
-  try {
-    const res = await axios.post(`${API}/api/me/avatar`, fd, { headers });
-    if (res.data?.avatar_url) setUser((u) => ({ ...u, avatar_url: res.data.avatar_url }));
-    alert(L.avatarSaved);
-  } catch (e2) {
-    alert(L.avatarFailed);
-  }
-};
+  const onUploadAvatar = async () => {
+    if (!avatarFile) return;
+    const fd = new FormData();
+    fd.append('avatar', avatarFile);
+    try {
+      const res = await axios.post(`${API}/api/me/avatar`, fd, { headers });
+      if (res.data?.avatar_url) setUser((u) => ({ ...u, avatar_url: res.data.avatar_url }));
+      alert(L.avatarSaved);
+    } catch (e2) {
+      alert(L.avatarFailed);
+    }
+  };
+
+  const handleSignatureUpload = (file) => {
+    if (!file) return;
+    if (file.type && !file.type.startsWith('image/')) {
+      alert(L.signatureInvalidFile);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const result = e.target?.result;
+      if (typeof result === 'string') {
+        setSignatureData(result);
+        saveSignatureToStorage(result);
+        alert(L.signatureSaved);
+      }
+    };
+    reader.readAsDataURL(file);
+    setSignatureInputKey((k) => k + 1);
+  };
+
+  const removeSignature = () => {
+    clearSignatureStorage();
+    setSignatureData('');
+  };
 
 
   return (
@@ -251,7 +296,7 @@ const onUploadAvatar = async () => {
             </div>
           ) : (
             <div className="p-3 p-md-4">
-              <div className="row g-4">
+              <div className="row g-4 align-items-start">
                 <div className="col-12 col-lg-7">
                   <div className="bg-body-secondary rounded-4 p-3 mb-3">
                     <div className="text-secondary text-uppercase small fw-semibold mb-3">{L.name}</div>
@@ -348,31 +393,36 @@ const onUploadAvatar = async () => {
                 </div>
 
                 <div className="col-12 col-lg-5">
-                  <div className="bg-body-secondary rounded-4 p-3 h-100 d-flex flex-column justify-content-between">
-                    <div>
-                      <div className="text-secondary text-uppercase small fw-semibold mb-3">{L.avatar}</div>
-                      <p className="text-muted small mb-3">{L.avatarDescription}</p>
-                      <div className="d-flex flex-column align-items-center gap-3">
+                  <div className="d-flex flex-column gap-4">
+                    <div className="bg-body-secondary rounded-4 p-3 shadow-sm border-0">
+                      <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <div>
+                          <div className="text-secondary text-uppercase small fw-semibold">{L.avatar}</div>
+                          <p className="text-muted small mb-0">{L.avatarDescription}</p>
+                        </div>
+                        <span className="badge text-bg-light text-secondary-emphasis">Profile</span>
+                      </div>
+                      <div className="d-flex flex-column align-items-center gap-3 mt-3">
                         {(avatarPreview || user.avatar_url) ? (
                           <img
                             alt="avatar"
                             src={avatarPreview || user.avatar_url}
                             className="shadow-sm"
                             style={{
-                              width: 96,
-                              height: 96,
+                              width: 100,
+                              height: 100,
                               borderRadius: '50%',
                               objectFit: 'cover',
                               border: '3px solid #fff',
-                              boxShadow: '0 15px 25px rgba(15, 23, 42, 0.15)',
+                              boxShadow: '0 20px 30px rgba(15, 23, 42, 0.15)',
                             }}
                           />
                         ) : (
                           <div
                             className="d-flex flex-column align-items-center justify-content-center text-muted"
                             style={{
-                              width: 96,
-                              height: 96,
+                              width: 100,
+                              height: 100,
                               borderRadius: '50%',
                               background: 'linear-gradient(135deg, #e0e7ff, #f1f5f9)',
                               border: '2px dashed #c7d2fe',
@@ -382,8 +432,26 @@ const onUploadAvatar = async () => {
                             <small className="small">{L.upload}</small>
                           </div>
                         )}
+                        <div className="d-flex w-100 flex-column flex-sm-row gap-2">
+                          <button
+                            className="btn btn-sm btn-primary flex-fill shadow-sm"
+                            disabled={!avatarFile}
+                            onClick={onUploadAvatar}
+                          >
+                            {L.upload}
+                          </button>
+                          <button
+                            className="btn btn-sm btn-outline-danger flex-fill shadow-sm"
+                            onClick={() => {
+                              setAvatarFile(null);
+                              setAvatarPreview('');
+                            }}
+                          >
+                            {L.remove}
+                          </button>
+                        </div>
                         <div className="w-100">
-                          <label className="form-label text-secondary fw-semibold small">{L.upload}</label>
+                          <label className="form-label text-secondary fw-semibold small mb-1">{L.upload}</label>
                           <input
                             type="file"
                             className="form-control form-control-sm"
@@ -394,23 +462,52 @@ const onUploadAvatar = async () => {
                       </div>
                     </div>
 
-                    <div className="d-flex flex-column flex-md-row gap-2 mt-3">
-                      <button
-                        className="btn btn-sm btn-primary flex-fill shadow-sm"
-                        disabled={!avatarFile}
-                        onClick={onUploadAvatar}
-                      >
-                        {L.upload}
-                      </button>
-                      <button
-                        className="btn btn-sm btn-outline-danger flex-fill shadow-sm"
-                        onClick={() => {
-                          setAvatarFile(null);
-                          setAvatarPreview('');
-                        }}
-                      >
-                        {L.remove}
-                      </button>
+                    <div className="bg-body-secondary rounded-4 p-3 shadow-sm border-0">
+                      <div className="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <div>
+                          <div className="text-secondary text-uppercase small fw-semibold">{L.signatureTitle}</div>
+                          <p className="text-muted small mb-0">{L.signatureDescription}</p>
+                        </div>
+                        <span className="badge text-bg-primary-subtle text-primary">Documents</span>
+                      </div>
+                      <div className="border rounded-4 bg-white p-3 mt-3 text-center" style={{ borderStyle: 'dashed', minHeight: 140 }}>
+                        {signatureData ? (
+                          <img
+                            src={signatureData}
+                            alt="signature preview"
+                            style={{ maxWidth: '100%', maxHeight: 110, objectFit: 'contain' }}
+                          />
+                        ) : (
+                          <div className="text-muted small">
+                            {L.signatureEmpty}
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-muted small mt-2">
+                        {L.signatureTips}
+                      </div>
+                      <div className="mt-3">
+                        <label className="form-label text-secondary fw-semibold small">{L.signatureUploadLabel}</label>
+                        <input
+                          key={signatureInputKey}
+                          type="file"
+                          className="form-control form-control-sm"
+                          accept="image/*"
+                          onChange={(e) => handleSignatureUpload(e.target.files?.[0])}
+                        />
+                      </div>
+                      {signatureData && (
+                        <div className="mt-3">
+                          <div className="text-secondary small mb-2">{L.signaturePreview}</div>
+                          <button
+                            type="button"
+                            className="btn btn-link text-danger p-0"
+                            onClick={removeSignature}
+                          >
+                            {L.signatureRemove}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

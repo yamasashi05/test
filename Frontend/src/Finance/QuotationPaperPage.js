@@ -7,6 +7,7 @@ import html2pdf from 'html2pdf.js';
 import "./QuotationPaper.css";
 // Reuse shared A4/page-break styles used by invoices
 import "./InvoicePaper.css";
+import useSignatureImage from '../hooks/useSignatureImage';
 
 export default function QuotationPaperPage() {
     const { id } = useParams();
@@ -28,6 +29,7 @@ export default function QuotationPaperPage() {
     const [attachedFiles, setAttachedFiles] = useState([]);
     const [sending, setSending] = useState(false);
     const [modalLoading, setModalLoading] = useState(false);
+    const signatureImage = useSignatureImage();
 
     // 1. โหลด Quotation ก่อน
     useEffect(() => {
@@ -292,6 +294,7 @@ export default function QuotationPaperPage() {
                     company={company || {}}
                     mode="print"
                     copyType={copyType}
+                    signatureImage={signatureImage}
                 />
 
                 <Modal show={showEmailModal} onHide={handleCloseEmailModal}>
