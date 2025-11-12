@@ -1,12 +1,21 @@
 import React, { useState, useEffect } from "react";
 import { Pagination } from "react-bootstrap";
 
-const CustomPagination = ({ totalPages, currentPage, onPageChange }) => {
+/**
+ * CustomPagination Component
+ * 
+ * Props:
+ * - totalPages: จำนวนหน้าทั้งหมด
+ * - currentPage: หน้าปัจจุบัน
+ * - onPageChange: ฟังก์ชัน callback (รับ newPage)
+ * - disabled: ถ้า true จะปิดการคลิกทั้งหมด
+ */
+const CustomPagination = ({ totalPages = 1, currentPage = 1, onPageChange, disabled = false }) => {
   const [pages, setPages] = useState([]);
 
   useEffect(() => {
     const visiblePages = [];
-    const maxVisible = 5; 
+    const maxVisible = 5;
 
     if (totalPages <= maxVisible) {
       for (let i = 1; i <= totalPages; i++) visiblePages.push(i);
@@ -24,10 +33,16 @@ const CustomPagination = ({ totalPages, currentPage, onPageChange }) => {
     setPages(visiblePages);
   }, [totalPages, currentPage]);
 
+  const handlePageClick = (page) => {
+    if (!disabled && page !== currentPage && page >= 1 && page <= totalPages) {
+      onPageChange(page);
+    }
+  };
+
   return (
     <Pagination className="justify-content-center mt-3">
-      <Pagination.First onClick={() => onPageChange(1)} disabled={currentPage === 1} />
-      <Pagination.Prev onClick={() => onPageChange(currentPage - 1)} disabled={currentPage === 1} />
+      <Pagination.First onClick={() => handlePageClick(1)} disabled={currentPage === 1 || disabled} />
+      <Pagination.Prev onClick={() => handlePageClick(currentPage - 1)} disabled={currentPage === 1 || disabled} />
 
       {pages[0] > 1 && <Pagination.Ellipsis disabled />}
 
@@ -35,7 +50,8 @@ const CustomPagination = ({ totalPages, currentPage, onPageChange }) => {
         <Pagination.Item
           key={num}
           active={num === currentPage}
-          onClick={() => onPageChange(num)}
+          disabled={disabled}
+          onClick={() => handlePageClick(num)}
         >
           {num}
         </Pagination.Item>
@@ -44,12 +60,12 @@ const CustomPagination = ({ totalPages, currentPage, onPageChange }) => {
       {pages[pages.length - 1] < totalPages && <Pagination.Ellipsis disabled />}
 
       <Pagination.Next
-        onClick={() => onPageChange(currentPage + 1)}
-        disabled={currentPage === totalPages}
+        onClick={() => handlePageClick(currentPage + 1)}
+        disabled={currentPage === totalPages || disabled}
       />
       <Pagination.Last
-        onClick={() => onPageChange(totalPages)}
-        disabled={currentPage === totalPages}
+        onClick={() => handlePageClick(totalPages)}
+        disabled={currentPage === totalPages || disabled}
       />
     </Pagination>
   );

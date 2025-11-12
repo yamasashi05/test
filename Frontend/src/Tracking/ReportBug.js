@@ -61,7 +61,7 @@ const ReportBugPage = () => {
       en: {
         title: "🐞 Report a Bug",
         desc: "Bug Details",
-        urgency: "Urgency",
+        urgency: "Priority",
         normal: "Normal",
         urgent: "Urgent",
         attach: "Attach Screenshots (Multiple allowed)",
@@ -177,8 +177,6 @@ const ReportBugPage = () => {
         }
       );
 
-      console.log(res, "psot psot psot")
-
       await Swal.fire({
         icon: "success",
         title: STR[language].successTitle,
@@ -204,34 +202,34 @@ const ReportBugPage = () => {
   };
 
   const handlePasteImage = (event) => {
-  const items = event.clipboardData.items;
-  const imageFiles = [];
+    const items = event.clipboardData.items;
+    const imageFiles = [];
 
-  for (const item of items) {
-    if (item.type.indexOf("image") !== -1) {
-      const file = item.getAsFile();
-      imageFiles.push(file);
+    for (const item of items) {
+      if (item.type.indexOf("image") !== -1) {
+        const file = item.getAsFile();
+        imageFiles.push(file);
+      }
     }
-  }
 
-  if (imageFiles.length > 0) {
-    const previews = imageFiles.map((file) => URL.createObjectURL(file));
+    if (imageFiles.length > 0) {
+      const previews = imageFiles.map((file) => URL.createObjectURL(file));
 
-    setFormData((prev) => ({
-      ...prev,
-      urls: [...(prev.urls || []), ...imageFiles],
-      previewUrls: [...(prev.previewUrls || []), ...previews],
-    }));
+      setFormData((prev) => ({
+        ...prev,
+        urls: [...(prev.urls || []), ...imageFiles],
+        previewUrls: [...(prev.previewUrls || []), ...previews],
+      }));
 
-    Swal.fire({
-      icon: "success",
-      title: "📸 แทรกรูปจากคลิปบอร์ดแล้ว!",
-      text: `${imageFiles.length} ไฟล์ถูกเพิ่มเรียบร้อย`,
-      timer: 1200,
-      showConfirmButton: false,
-    });
-  }
-};
+      Swal.fire({
+        icon: "success",
+        title: "📸 แทรกรูปจากคลิปบอร์ดแล้ว!",
+        text: `${imageFiles.length} ไฟล์ถูกเพิ่มเรียบร้อย`,
+        timer: 1200,
+        showConfirmButton: false,
+      });
+    }
+  };
 
   return (
     <Container className="py-4 mt-5">
