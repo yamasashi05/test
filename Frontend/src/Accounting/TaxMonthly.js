@@ -1,4 +1,4 @@
-// TaxMonthlyCards.js
+﻿// TaxMonthlyCards.js
 // ==================
 // หน้านี้ใช้จัดการ "Checklist ภาษีรายเดือน" ต่อบริษัท มี Dashboard/KPI, ตัวกรอง, การ์ดบริษัท, Modal กรอก และรับชำระเงิน
 // ปรับปรุงครั้งนี้ (เวอร์ชันปรับให้ใช้ COA จริง + เสถียรภาพ/ความปลอดภัย):
@@ -923,9 +923,47 @@ export default function TaxMonthlyCards() {
     !!d.reviewed_by?.trim() &&
     !!d.reviewed_date;
 
+    // --------------------------------------------
+  // Filtered company list
   // --------------------------------------------
-  // อัปเดตค่าในฟอร์มแก้ไข (Modal) แบบ field level
-  // --------------------------------------------
+  const filteredCompanies = companies.filter(c => {
+    const nameMatch = c.name.toLowerCase().includes(searchTerm.toLowerCase());
+
+    // Only show companies that have any checklist data for the selected month
+    const checklistMap = dataByCompany[c.id]?.checklists || {};
+    const hasData = Object.keys(checklistMap).length > 0;
+    if (!hasData) return false;
+
+    if (!filterPaymentType) {
+      // pass through to other filters
+    } else {
+      if (filterPaymentType === 'ยอดค้าง') {
+        if (!(nameMatch && getOutstandingByCompany(c.id) > 0)) return false;
+      } else if (filterPaymentType === 'ยอดรับ') {
+        if (!(nameMatch && (receivedByCompany[c.id] || 0) > 0)) return false;
+      } else {
+        const checklist = dataByCompany[c.id]?.checklists || {};
+        const matchPT = Object.values(checklist).some(item =>
+          item.payment_type?.trim() === filterPaymentType && parseFloat(item.amount || 0) > 0
+        );
+        if (!(nameMatch && matchPT)) return false;
+      }
+    }
+
+    const hdr = dataByCompany[c.id]?.header || {};
+    if (listFilter === 'HAS_IV' && !hdr.invoice_ref) return false;
+    if (listFilter === 'NO_IV' && !!hdr.invoice_ref) return false;
+    if (listFilter === 'CONTRACT') {
+      const hasContract = !!contractsByCompany[c.id];
+      if (!hasContract) return false;
+    }
+
+    if (!filterItem) return nameMatch;
+
+    const checklist = dataByCompany[c.id]?.checklists || {};
+    const hasThisItem = !!checklist[filterItem];
+    return nameMatch && hasThisItem;
+  });// --------------------------------------------
   const handleEditInputChange = (companyId, code, field, value) => {
     const key = `${companyId}_${code}`;
     setEditingForm(prev => ({
@@ -1551,40 +1589,6 @@ export default function TaxMonthlyCards() {
 
   // --------------------------------------------
   // รายชื่อบริษัทที่ผ่านตัวกรอง
-  // --------------------------------------------
-  const filteredCompanies = companies.filter(c => {
-    const nameMatch = c.name.toLowerCase().includes(searchTerm.toLowerCase());
-
-    if (!filterPaymentType) {
-      // ผ่านไปเช็คเงื่อนไขปุ่มใหม่ + filterItem
-    } else {
-      if (filterPaymentType === 'ยอดค้าง') {
-        if (!(nameMatch && getOutstandingByCompany(c.id) > 0)) return false;
-      } else if (filterPaymentType === 'ยอดรับ') {
-        if (!(nameMatch && (receivedByCompany[c.id] || 0) > 0)) return false;
-      } else {
-        const checklist = dataByCompany[c.id]?.checklists || {};
-        const matchPT = Object.values(checklist).some(item =>
-          item.payment_type?.trim() === filterPaymentType && parseFloat(item.amount || 0) > 0
-        );
-        if (!(nameMatch && matchPT)) return false;
-      }
-    }
-
-    const hdr = dataByCompany[c.id]?.header || {};
-    if (listFilter === 'HAS_IV' && !hdr.invoice_ref) return false;
-    if (listFilter === 'NO_IV' && !!hdr.invoice_ref) return false;
-    if (listFilter === 'CONTRACT') {
-      const hasContract = !!contractsByCompany[c.id];
-      if (!hasContract) return false;
-    }
-
-    if (!filterItem) return nameMatch;
-
-    const checklist = dataByCompany[c.id]?.checklists || {};
-    const hasThisItem = !!checklist[filterItem];
-    return nameMatch && hasThisItem;
-  });
 
   // --------------------------------------------
   // KPI: ผลรวมแยกตามประเภทการจ่าย
@@ -2387,3 +2391,5 @@ export default function TaxMonthlyCards() {
     </Container>
   );
 }
+
+
