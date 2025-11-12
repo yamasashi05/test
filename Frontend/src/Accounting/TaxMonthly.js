@@ -1124,7 +1124,7 @@ export default function TaxMonthlyCards() {
     setModalSelectedItems(existingCodes);
 
     const subset = {};
-    const def = { amount: '', prepared_by: '', prepared_date: '', reviewed_by: '', reviewed_date: '', payment_type: '' };
+    const def = { amount: '', prepared_by: '', prepared_date: toYMD(bangkokToday()), reviewed_by: '', reviewed_date: '', payment_type: '' };
     existingCodes.forEach(code => {
       const key = `${company.id}_${code}`;
       subset[key] = formData[key] ? { ...formData[key] } : { ...def };
@@ -1173,7 +1173,7 @@ export default function TaxMonthlyCards() {
     setModalSelectedItems(selected);
 
     const subset = {};
-    const def = { amount: '', prepared_by: '', prepared_date: '', reviewed_by: '', reviewed_date: '', payment_type: '' };
+    const def = { amount: '', prepared_by: '', prepared_date: toYMD(bangkokToday()), reviewed_by: '', reviewed_date: '', payment_type: '' };
     selected.forEach(code => {
       const key = `${activeCompany.id}_${code}`;
       subset[key] = formData[key] ? { ...formData[key] } : { ...def };
