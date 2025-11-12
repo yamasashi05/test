@@ -173,8 +173,18 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
       } catch (err) {
         console.warn('Failed to fetch cancelled invoices', err);
       }
-
-      const combined = [...uniqueData, ...archivedData];
+      const archivedOrigIds = new Set(
+        archivedData
+          .map((row) => row.orig_invoice_id)
+          .filter((id) => id !== undefined && id !== null)
+          .map((id) => String(id))
+      );
+      const activeWithoutDuplicates = uniqueData.filter((row) => {
+        const currentStatus = (row.invoice_status || row.status || '').toLowerCase();
+        if (currentStatus !== 'cancelled') return true;
+        return !archivedOrigIds.has(String(row.id));
+      });
+      const combined = [...activeWithoutDuplicates, ...archivedData];
       setQuotations(combined);
 
       const withQuotationNo = combined.filter((q) => q.quotation_no).length;
@@ -307,9 +317,8 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
 
     try {
       if (targetStatus === 'cancelled') {
-        await axios.put(
-          `${process.env.REACT_APP_API_URL}/api/invoices/${id}/status`,
-          { status: 'cancelled' },
+        await axios.delete(
+          `${process.env.REACT_APP_API_URL}/api/invoices/${id}`,
           { headers: { Authorization: `Bearer ${token}` } }
         );
         toast.success('Invoice cancelled');
@@ -329,11 +338,13 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
     socket.on("quotationUpdated", refresh);
     socket.on("quotationStatusUpdated", refresh);
     socket.on("quotationDeleted", refresh);
+    socket.on("invoiceStatusUpdated", refresh);
     return () => {
       socket.off("invoiceCreated", refresh);
       socket.off("quotationUpdated", refresh);
       socket.off("quotationStatusUpdated", refresh);
       socket.off("quotationDeleted", refresh);
+      socket.off("invoiceStatusUpdated", refresh);
     };
   }, [teamId, companyId]);
 

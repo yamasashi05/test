@@ -41,6 +41,7 @@ import api from "../api";
 import { isPathAllowedForRole } from "./accessControl";
 
 const MySwal = withReactContent(Swal);
+const API_BASE = process.env.REACT_APP_API_URL || "";
 
 // --- Language Strings ---
 const lang = {
@@ -251,19 +252,26 @@ export default function Sidebar() {
   }, []);
 
   // Fetch user avatar/picture_url for profile image
+  const resolveAvatarUrl = useCallback((value) => {
+    if (!value || typeof value !== "string") return null;
+    if (value.startsWith("data:") || /^https?:\/\//i.test(value)) return value;
+    return API_BASE ? `${API_BASE}${value}` : value;
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const res = await api.get('/me');
-        const url = res?.data?.avatar_url || res?.data?.picture_url || null;
-        if (!cancelled) setAvatarUrl(url);
+        const raw = res?.data?.profile_picture_url || res?.data?.avatar_url || res?.data?.picture_url || null;
+        const resolved = resolveAvatarUrl(raw);
+        if (!cancelled) setAvatarUrl(resolved);
       } catch (_) {
         // ignore
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [resolveAvatarUrl]);
 
   useEffect(() => {
     const theme = darkMode ? "dark" : "light";

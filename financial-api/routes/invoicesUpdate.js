@@ -778,8 +778,6 @@ router.post(
   }
 );
 
-
-
 // ✏️ PUT /api/invoices/:id — อัปเดตใบแจ้งหนี้ + รายการ (กันสิทธิ์)
 router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   const { id } = req.params;
@@ -869,6 +867,75 @@ router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   }
 });
 
+// PUT /api/invoices/:id/status -- restore a cancelled invoice without cloning
+router.put('/:id/status', authenticateToken, ensureInvoiceAccess, async (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body || {};
+
+  const targetStatus = String(status || '').toLowerCase();
+  if (targetStatus !== 'issued') {
+    return res.status(400).json({ error: 'Invalid status' });
+  }
+
+  const connection = await db.promise().getConnection();
+  try {
+    await connection.beginTransaction();
+
+    const [[invoice]] = await connection.query(
+      'SELECT id, invoice_status FROM quotations WHERE id = ? AND is_invoice = 1',
+      [id]
+    );
+    if (!invoice) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Invoice not found' });
+    }
+
+    if (invoice.invoice_status === 'issued') {
+      await connection.rollback();
+      return res.json({ success: true });
+    }
+
+    await connection.query(
+      'UPDATE quotations SET invoice_status = ?, quotation_status = ?, approveIVBy = ?, updated_at = NOW() WHERE id = ? AND is_invoice = 1',
+      ['issued', 'approved', req.user.id || null, id]
+    );
+
+    const [archived] = await connection.query(
+      'SELECT id FROM cancelled_invoices WHERE orig_invoice_id = ?',
+      [id]
+    );
+    if (archived.length) {
+      const ids = archived.map((row) => row.id);
+      await connection.query(
+        'DELETE FROM cancelled_invoice_items WHERE cancelled_invoice_id IN (?)',
+        [ids]
+      );
+      await connection.query(
+        'DELETE FROM cancelled_invoices WHERE id IN (?)',
+        [ids]
+      );
+    }
+
+    await connection.commit();
+
+    const [[updated]] = await db.promise().query(
+      'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+      [id]
+    );
+
+    const io = req.app.get('io');
+    io.emit('invoiceStatusUpdated', { id: Number(id), status: 'issued' });
+
+    return res.json({ success: true, data: updated });
+  } catch (err) {
+    await connection.rollback();
+    console.error('PUT /api/invoices/:id/status error:', err);
+    return res.status(500).json({ error: 'Failed to change invoice status' });
+  } finally {
+    connection.release();
+  }
+});
+
 async function createInvoiceFromMonthlyTax({
   headerId,
   teamId,
@@ -880,8 +947,14 @@ async function createInvoiceFromMonthlyTax({
   io = null,
   skipTeamCheck = false,
 } = {}) {
-  const WHT_MODE = 'percent';
-  const WHT_RATE = 3;
+  const DEFAULT_WHT_MODE = 'percent';
+  const DEFAULT_WHT_RATE = 3;
+  const DEFAULT_VAT_PERCENT = 0;
+
+  const normalizePercent = (value, fallback = 0) => {
+    const num = Number(value);
+    return Number.isFinite(num) && num >= 0 ? num : fallback;
+  };
 
   if (!headerId || !invoiceDate) {
     throw createHttpError(400, 'header_id และ invoice_date จำเป็น');
@@ -910,9 +983,12 @@ async function createInvoiceFromMonthlyTax({
          c.district,
          c.province,
          c.country,
-         c.zipcode
+         c.zipcode,
+         sc.vat                  AS sme_vat_rate,
+         sc.wht                  AS sme_wht_rate
        FROM monthly_tax_headers h
        JOIN customers c ON c.id = h.company_id
+  LEFT JOIN sme_company sc ON sc.id = h.sme_company_id
       WHERE h.id = ?
       FOR UPDATE`,
       [headerId]
@@ -923,6 +999,10 @@ async function createInvoiceFromMonthlyTax({
     if (!hdr.sme_company_id) {
       throw createHttpError(400, 'ยังไม่ได้เชื่อมบริษัท SME ผู้ออกบิล');
     }
+
+    const vatPercent = normalizePercent(hdr.sme_vat_rate, DEFAULT_VAT_PERCENT);
+    const whtPercent = normalizePercent(hdr.sme_wht_rate, DEFAULT_WHT_RATE);
+    const whtMode = whtPercent > 0 ? DEFAULT_WHT_MODE : 'none';
 
     if (hdr.invoice_ref) {
       const [[existingInvoice]] = await conn.query(
@@ -1036,7 +1116,7 @@ async function createInvoiceFromMonthlyTax({
       }
     }
 
-    const ym = `${hdr.year}-${String(hdr.month).padStart(2, '0')}`;
+    const ym = `${hdr.year}-${String(hdr.month-1).padStart(2, '0')}`;
 
     const depositItems = (depositRows || []).map(r => ({
       product_code: r.item_type,
@@ -1045,9 +1125,9 @@ async function createInvoiceFromMonthlyTax({
       unit_price: Number(r.amount || 0),
       remark: 'จาก Monthly Tax (ฝากจ่าย)',
       item_discount: 0,
-      item_wht_mode: WHT_MODE,
-      item_wht_value: WHT_RATE,
-      item_vat_percent: 0,
+      item_wht_mode: whtMode,
+      item_wht_value: whtPercent,
+      item_vat_percent: vatPercent,
     }));
 
     const contractItems = (contractRows || []).map(r => ({
@@ -1057,9 +1137,9 @@ async function createInvoiceFromMonthlyTax({
       unit_price: Number(r.amount || 0),
       remark: 'สัญญาจ้าง',
       item_discount: 0,
-      item_wht_mode: WHT_MODE,
-      item_wht_value: WHT_RATE,
-      item_vat_percent: 0,
+      item_wht_mode: whtMode,
+      item_wht_value: whtPercent,
+      item_vat_percent: vatPercent,
     }));
 
     const items = [...contractItems, ...depositItems];
@@ -1083,13 +1163,10 @@ async function createInvoiceFromMonthlyTax({
     });
 
     const summary = summarizeItems(items);
-
-    const totalWithholding = items.reduce((sum, it) => {
-      const qty = Number(it.quantity || 0);
-      const price = Number(it.unit_price || 0);
-      const base = Math.max(0, (qty * price) - Number(it.item_discount || 0));
-      return sum + (base * (WHT_RATE / 100));
-    }, 0);
+    const totalWithholding = summary.withholding_amount;
+    const withholdingPercent = Number.isFinite(summary.withholding_percent)
+      ? summary.withholding_percent
+      : whtPercent;
 
     const hasContract = contractItems.length > 0;
     const hasDeposit = depositItems.length > 0;
@@ -1123,12 +1200,12 @@ async function createInvoiceFromMonthlyTax({
       sales_person: '',
       subtotal: summary.subtotal,
       discount: summary.totalDiscount,
-      vat_percent: summary.vat_percent,
+      vat_percent: summary.vat_percent != null ? summary.vat_percent : vatPercent,
       vat: summary.vat,
       total: summary.total,
-      withholding_percent: WHT_RATE,
+      withholding_percent: withholdingPercent,
       withholding_amount: totalWithholding,
-      wht_mode: WHT_MODE,
+      wht_mode: whtMode,
       notes: `สร้างจาก Monthly Tax (header_id=${headerId}); Invoice By: ${hdr.invoice_by || ''}; รวม: ${projectLabel}`,
       created_by: createdBy
     });
@@ -1146,7 +1223,7 @@ async function createInvoiceFromMonthlyTax({
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           invoice_id, it.product_code || '', it.description || '', qty, price, it.remark || '',
-          it.item_discount || 0, it.item_wht_mode || WHT_MODE, it.item_wht_value ?? WHT_RATE,
+          it.item_discount || 0, it.item_wht_mode || whtMode, it.item_wht_value ?? whtPercent,
           it.item_vat_percent || 0, item_vat_amount
         ]
       );
