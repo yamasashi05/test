@@ -35,7 +35,7 @@ const translations = {
     months: ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."],
     baht: "บาท",
     items: "รายการ",
-    noDataForPeriod: "ยังไม่มีข้อมูลสำหรับช่วงเวลานี้",
+    noDataForPeriod: "ยังไม่มีข้อมูล",
     loadingCompany: "กำลังโหลดข้อมูลบริษัท...",
     error: "ผิดพลาด",
     companyLoadFailed: "โหลดข้อมูลบริษัทไม่สำเร็จ",
@@ -86,7 +86,7 @@ const translations = {
     months: ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
     baht: "Baht",
     items: "items",
-    noDataForPeriod: "No data for this period yet",
+    noDataForPeriod: "No data found",
     loadingCompany: "Loading company data...",
     error: "Error",
     companyLoadFailed: "Failed to load company data",
@@ -1086,37 +1086,7 @@ function CompanyDashboard() {
               </div>
             ) : (
               <>
-                <DashboardSummary
-                  cards={[
-                    {
-                      key: 'q',
-                      tone: 'violet',
-                      icon: 'bi bi-file-earmark-text',
-                      label: t('kpiQuotation'),
-                      value: fmtMoney(allOverview.quotations.amount),
-                      helper: `${fmtInt(allOverview.quotations.count)} ${t('items')}`,
-                      currencyLabel: t('baht'),
-                    },
-                    {
-                      key: 'i',
-                      tone: 'indigo',
-                      icon: 'bi bi-receipt',
-                      label: t('kpiInvoice'),
-                      value: fmtMoney(allOverview.invoices.amount),
-                      helper: `${fmtInt(allOverview.invoices.count)} ${t('items')}`,
-                      currencyLabel: t('baht'),
-                    },
-                    {
-                      key: 'r',
-                      tone: 'emerald',
-                      icon: 'bi bi-journal-check',
-                      label: t('kpiReceipt'),
-                      value: fmtMoney(allOverview.receipts.amount),
-                      helper: `${fmtInt(allOverview.receipts.count)} ${t('items')}`,
-                      currencyLabel: t('baht'),
-                    },
-                  ]}
-                />
+                
 
                 {/* Per-company mini dashboard (first 6 companies) */}
                 {allCompaniesOverview.length > 0 ? (
