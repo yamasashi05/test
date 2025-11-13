@@ -18,6 +18,7 @@
 // 12) ✅ (ใหม่) เมื่อเกิน Due Date และยังค้างชำระ → การ์ดเป็นพื้นหลังแดง + แสดง “เกินกำหนด X วัน”
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Select from 'react-select';
 import CreatableSelect from 'react-select/creatable';
 import axios from 'axios';
 import api from '../api';
@@ -59,6 +60,7 @@ export default function TaxMonthlyCards() {
   const [manuallyAddedCompanies, setManuallyAddedCompanies] = useState([]);
   const [showAddCompanyModal, setShowAddCompanyModal] = useState(false);
   const [selectedCompanyIdToAdd, setSelectedCompanyIdToAdd] = useState(null);
+  const pendingManualCompaniesRef = useRef(new Set());
   // Default checklist item to auto-focus when adding a company (Thai name)
   const DEFAULT_AUTO_ITEM_NAME = 'กองทุนช่วยเหลือประชาชนทางกฎหมาย';
 
@@ -146,6 +148,12 @@ export default function TaxMonthlyCards() {
       selectMonth: 'เลือกเดือน',
       searchCompanyPlaceholder: '🔍 ค้นหาชื่อบริษัท...',
       monthlyTaxItems: 'รายการภาษีรายเดือน',
+      // Add company modal
+      addCompanyButton: 'เพิ่มบริษัท',
+      addCompanyModalTitle: 'เลือกบริษัทเพื่อแสดงในเดือนนี้',
+      addCompanyPlaceholder: 'เลือกหรือค้นหาบริษัท...',
+      addCompanyNoMore: 'ไม่มีบริษัทให้เพิ่มในเดือนนี้แล้ว',
+      addCompanyNoMatch: 'ไม่พบบริษัทที่ตรงกับการค้นหา',
       // Tips
       clickCardTip: 'คลิกการ์ดเพื่อเลือก/แก้ไขหัวข้อและข้อมูลภาษี',
       // Board selection controls
@@ -252,6 +260,12 @@ export default function TaxMonthlyCards() {
       selectMonth: 'Select Month',
       searchCompanyPlaceholder: '🔍 Search company name...',
       monthlyTaxItems: 'Monthly Tax Items',
+      // Add company modal
+      addCompanyButton: 'Add Company',
+      addCompanyModalTitle: 'Select a company to show this month',
+      addCompanyPlaceholder: 'Select or search company...',
+      addCompanyNoMore: 'No more companies to add for this month',
+      addCompanyNoMatch: 'No companies match your search',
       // Tips
       clickCardTip: 'Click the card to select/edit items and tax details',
       // Board selection controls
@@ -319,6 +333,10 @@ export default function TaxMonthlyCards() {
     month: new Date().getMonth() + 1,
     invoice_by: ''
   });
+
+  useEffect(() => {
+    pendingManualCompaniesRef.current = new Set();
+  }, [headerData.year, headerData.month]);
 
   // Load/save manually added companies keyed by month (YYYY-MM)
   useEffect(() => {
@@ -991,11 +1009,49 @@ export default function TaxMonthlyCards() {
   });// --------------------------------------------
 
   // Companies available to add (no data yet and not manually added)
+  const normalizeSearchText = useCallback((value) => {
+    if (value == null) return '';
+    return value
+      .toString()
+      .toLowerCase()
+      .normalize('NFC')
+      .replace(/[\u200B-\u200D\uFEFF]/g, '') // remove zero-width chars
+      .replace(/\s+/g, ' ')
+      .trim();
+  }, []);
+
   const companiesAvailableToAdd = useMemo(() => {
     const idsWithData = new Set(Object.keys(dataByCompany || {}).map(id => Number(id)));
     const added = new Set(manuallyAddedCompanies || []);
     return (companies || []).filter(c => !idsWithData.has(c.id) && !added.has(c.id));
   }, [companies, dataByCompany, manuallyAddedCompanies]);
+  const addCompanyOptions = useMemo(() => {
+    return companiesAvailableToAdd.map(c => {
+      const tokens = [
+        c.name,
+        c.name_th,
+        c.name_en,
+        c.nickname,
+        c.short_name,
+        c.alias,
+        c.tax_id
+      ].map(normalizeSearchText).filter(Boolean);
+      const searchValue = normalizeSearchText(tokens.join(' '));
+      return {
+        value: c.id,
+        label: c.name || c.name_th || c.name_en || `Company #${c.id}`,
+        data: c,
+        searchValue
+      };
+    });
+  }, [companiesAvailableToAdd, normalizeSearchText]);
+  const filterCompanyOption = useCallback((option, rawInput) => {
+    if (!rawInput) return true;
+    const keyword = normalizeSearchText(rawInput);
+    if (!keyword) return true;
+    const haystack = option?.searchValue || normalizeSearchText(option?.label || '');
+    return haystack.includes(keyword);
+  }, [normalizeSearchText]);
   const handleEditInputChange = (companyId, code, field, value) => {
     const key = `${companyId}_${code}`;
     setEditingForm(prev => ({
@@ -1303,6 +1359,14 @@ export default function TaxMonthlyCards() {
       });
 
       await fetchAll();
+      if (pendingManualCompaniesRef.current.has(activeCompany.id)) {
+        pendingManualCompaniesRef.current.delete(activeCompany.id);
+        setManuallyAddedCompanies(prev => {
+          const next = new Set(prev || []);
+          next.add(activeCompany.id);
+          return Array.from(next);
+        });
+      }
       setShowModal(false);
     } catch (err) {
       console.error('❌ Save Error:', err);
@@ -1875,7 +1939,7 @@ export default function TaxMonthlyCards() {
             className="ms-2 rounded-pill"
             onClick={() => { setSelectedCompanyIdToAdd(null); setShowAddCompanyModal(true); }}
           >
-            <i className="bi bi-plus-circle me-1" /> Add Company
+            <i className="bi bi-plus-circle me-1" /> {L.addCompanyButton}
           </Button>
         </div>
       </div>
@@ -1903,20 +1967,24 @@ export default function TaxMonthlyCards() {
       {/* Modal: Add Company Card */}
       <Modal show={showAddCompanyModal} onHide={() => setShowAddCompanyModal(false)}>
         <Modal.Header closeButton>
-          <Modal.Title>Select a company to show this month</Modal.Title>
+          <Modal.Title>{L.addCompanyModalTitle}</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <Form.Group controlId="addCompanySelect">
-            <Form.Label>Company</Form.Label>
-            <Form.Select
-              value={selectedCompanyIdToAdd ?? ''}
-              onChange={(e) => setSelectedCompanyIdToAdd(e.target.value ? Number(e.target.value) : null)}
-            >
-              <option value="">Select a company...</option>
-              {companiesAvailableToAdd.map(c => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </Form.Select>
+            <Form.Label>{L.company}</Form.Label>
+            <Select
+              classNamePrefix="add-company-select"
+              options={addCompanyOptions}
+              value={addCompanyOptions.find(opt => opt.value === selectedCompanyIdToAdd) || null}
+              onChange={(option) => setSelectedCompanyIdToAdd(option ? option.value : null)}
+              placeholder={L.addCompanyPlaceholder}
+              isClearable
+              isDisabled={companiesAvailableToAdd.length === 0}
+              filterOption={filterCompanyOption}
+              noOptionsMessage={() => companiesAvailableToAdd.length === 0
+                ? L.addCompanyNoMore
+                : L.addCompanyNoMatch}
+            />
             {companiesAvailableToAdd.length === 0 && (
               <Alert variant="info" className="mt-2 mb-0">No more companies to add for this month</Alert>
             )}
@@ -1928,13 +1996,9 @@ export default function TaxMonthlyCards() {
             variant="primary"
             onClick={() => {
               if (!selectedCompanyIdToAdd) return;
-              // 1) Mark company as manually added for this month
-              setManuallyAddedCompanies(prev => {
-                const next = Array.from(new Set([...(prev || []), selectedCompanyIdToAdd]));
-                return next;
-              });
+              pendingManualCompaniesRef.current.add(selectedCompanyIdToAdd); // show card after Save All
 
-              // 2) Open the Details modal and pre-select the requested checklist item
+              // Open the Details modal and pre-select the requested checklist item
               const company = (companies || []).find(c => c.id === selectedCompanyIdToAdd);
               if (company) {
                 // Try to find the COA item by Thai name
