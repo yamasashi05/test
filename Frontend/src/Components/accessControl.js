@@ -54,6 +54,7 @@ const MEMBER_ALLOWED = [
   ...PATHS.USER_PROFILE,
   "/ocr",
   "/settings",
+  "/reportbug",
 ];
 
 // Employee: restricted from these (other pages allowed)
