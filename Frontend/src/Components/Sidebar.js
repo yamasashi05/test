@@ -3,6 +3,8 @@ import { useNavigate, useLocation } from "react-router-dom";
 import {Collapse } from "react-bootstrap";
 import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
+import { FaUserGraduate } from "react-icons/fa";
+
 
 // --- Import Icons ---
 import { GrSettingsOption } from "react-icons/gr";
@@ -73,6 +75,7 @@ const lang = {
       { icon: <AiOutlineReconciliation />, label: "กระทบยอด", path: "/reconcile" },
       { icon: <BsLine />, label: "ไลน์", path: "/linegroup" },
       { icon: <FaRobot />, label: "ผู้ช่วย AI", action: "open-ai" },
+      { icon: <FaUserGraduate />, label: "นักศึกษาฝึกงาน", path: "/intern-dashboard" },
       {
         icon: <GrSettingsOption />,
         label: "การตั้งค่า",
@@ -122,6 +125,7 @@ const lang = {
       { icon: <AiOutlineReconciliation />, label: "Reconcile", path: "/reconcile" },
       { icon: <BsLine />, label: "Line", path: "/linegroup" },
       { icon: <FaRobot />, label: "AI Assistant", action: "open-ai" },
+      { icon: <FaUserGraduate />, label: "Intern", path: "/intern-dashboard" },
       {
         icon: <GrSettingsOption />,
         label: "Setting",
