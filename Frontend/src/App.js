@@ -34,6 +34,7 @@ import SidebarLayout from './Components/SidebarLayout';
 import { isPathAllowedForRole } from './Components/accessControl';
 import { syncInternAccessCache } from './Components/internAccessClient';
 
+
 // Sme Components
 import Dashboardsme from './Setting/Dashboardsme';
 import ChartOfAccounts from './Setting/ChartOfAccounts';
@@ -65,6 +66,9 @@ import CreditNotePaperPage from './Finance/CreditNotePaperPage';
 import CustomersPage from './Finance/CustomersPage';
 import LineGroup from './Line/LineGroup'; // Assuming you have a LineGroup component
 import AIAssistantPage from './Ai/AIAssistantPage';
+
+import InternDashboard from './InternDashboard/InternDashboard';
+
 
 const HIDE_AI_AGENT_PATHS = [
   '/login',
@@ -152,7 +156,7 @@ function App() {
           path="/registration"
           element={renderProtected(<Registration />)}
         />
-        
+
         <Route
           path="/dashboardformonth"
           element={renderProtected(<DashboardForMonth />)}
@@ -170,7 +174,7 @@ function App() {
         />
 
 
-        
+
 
         {/*Settings */}
         <Route
@@ -187,7 +191,7 @@ function App() {
         />
         <Route
           path="/manage-users"
-          element={renderProtected((role === 'admin' ) ? <AdminUserPage /> : <Navigate to="/" replace />)}
+          element={renderProtected((role === 'admin') ? <AdminUserPage /> : <Navigate to="/" replace />)}
         />
         <Route
           path="/intern-access"
@@ -218,7 +222,7 @@ function App() {
           element={renderProtected(<Dashboardsme />)}
         />
 
-        {/* Report */}         
+        {/* Report */}
         <Route
           path="/my-timesheet"
           element={renderProtected(<MyTimesheetPage />)}
@@ -227,8 +231,8 @@ function App() {
           path="/timesheet-dashboard"
           element={renderProtected(<TimesheetDashboard />)}
         />
-        
-        
+
+
         {/* OCR */}
         <Route path="/ocr" element={renderProtected(<OCRDropzone />)} />
         <Route path="/ocr-results" element={renderProtected(<OCRResults />)} />
@@ -300,6 +304,12 @@ function App() {
           path="/teams/dashboardt"
           element={renderProtected(<TeamDashboard />)}
         />
+        {/* Intern Dashboard */}
+        <Route
+          path="/intern-dashboard"
+          element={renderProtected(<InternDashboard />)}
+        />
+
 
 
         {/*
