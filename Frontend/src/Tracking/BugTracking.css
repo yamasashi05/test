@@ -1,0 +1,168 @@
+.bug-table-wrapper {      
+  overflow-y: auto;       
+  overflow-x: auto;         
+  border-radius: 10px;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.05);
+}
+
+.sticky-header th {
+  position: sticky;
+  top: 0;
+  z-index: 10;             
+  background: #212529;    
+  color: white;
+  text-align: center;
+  vertical-align: middle;
+  border-bottom: 2px solid #444;
+}
+
+.bug-table-wrapper::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.bug-table-wrapper::-webkit-scrollbar-thumb {
+  background: #aaa;
+  border-radius: 4px;
+}
+.bug-table-wrapper::-webkit-scrollbar-thumb:hover {
+  background: #666;
+}
+
+.zoomable-img {
+  transition: transform 0.2s ease;
+}
+
+.zoomable-img:hover {
+  transform: scale(1.2); 
+}
+
+.tab-button {
+  min-width: 200px;
+  background-color: #d1d3d5;
+  color: #333;
+  border: none;
+  padding: 10px 20px;
+  font-weight: 500;
+  border-radius: 6px 6px ;
+  transition: all 0.14s ease-in-out;
+  cursor: pointer;
+}
+
+.tab-button:hover {
+  background-color: #ffffff;
+  border-bottom: 3px solid #007bff; 
+  color: #007bff;
+}
+
+.tab-button.active {
+  background-color: #ffffff;
+  border-bottom: 3px solid #007bff;
+  color: #007bff;
+  font-weight: 600;
+}
+
+.tap-sub-button {
+   min-width: 180px;
+  background-color: #d1d3d5;
+  color:#303840;
+  border: none;
+  padding: 6px 16px;
+  font-weight: 500;
+  border-radius: 6px 6px;
+  transition: all 0.25s ease-in-out;
+  cursor: pointer;
+}
+.tap-sub-button:hover {
+  background-color: #007bff;
+  color:aliceblue;
+}
+
+.tap-sub-button.active {
+  background-color: #007bff;
+  color:aliceblue;
+  font-weight: 600;
+}
+
+.tab-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+/* --- กลุ่มปุ่มฝั่งซ้าย (MyTask, MyReport) --- */
+.tab-group-left {
+  display: flex;
+  justify-content: space-around;
+  gap: 10px;
+}
+
+/* --- กลุ่มปุ่มฝั่งขวา (Auto, Manual, ShowAll) --- */
+.tab-group-right {
+  display: flex;
+  justify-content: space-around;
+  gap: 10px;
+}
+
+/* --- Status Quick Filter --- */
+h6.fw-bold {
+  font-size: 0.9rem;
+  color: #343a40;
+  background-color: #d1d3d5;
+  padding: 10px 10px;
+  border-radius: 6px;
+}
+
+.form-select {
+  
+  font-size: 0.9rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid #d0d7de;
+  background-color: #fff;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+}
+
+.form-select:focus {
+  border-color: #0d6efd;
+  box-shadow: 0 0 0 2px rgba(13,110,253,0.25);
+}
+
+.filter-panel {
+  max-width: 1000px;
+  background: #fff;
+}
+
+.filter-panel label {
+  font-size: 0.9rem;
+  color: #333;
+}
+
+.filter-panel select,
+.filter-panel input {
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.filters-actions button {
+  border-radius: 8px;
+}
+
+.button-center {
+  min-height: 30px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 10px 0 0 0 ;
+
+}
+
+.top-container {
+  display: flex;
+  justify-content: space-evenly;
+}
+
+
+

@@ -1,12 +1,19 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef, useLayoutEffect } from "react";
+import React, {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  useRef,
+  useLayoutEffect,
+} from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import {Collapse } from "react-bootstrap";
+import { Collapse } from "react-bootstrap";
 import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
 
 // --- Import Icons ---
 import { GrSettingsOption } from "react-icons/gr";
-import { TbReport,TbChartRadar,TbContract,} from "react-icons/tb";
+import { TbReport, TbChartRadar, TbContract } from "react-icons/tb";
 import {
   BsFileSpreadsheetFill,
   BsBoxArrowRight,
@@ -19,7 +26,7 @@ import {
   BsSun,
   BsX,
 } from "react-icons/bs";
-import { MdAttachMoney, MdCalendarMonth} from "react-icons/md";
+import { MdAttachMoney, MdCalendarMonth } from "react-icons/md";
 import { AiOutlineReconciliation, AiOutlineTeam } from "react-icons/ai";
 import {
   FaWpforms,
@@ -34,6 +41,8 @@ import {
   FaUserEdit,
   FaUserShield,
 } from "react-icons/fa";
+import { FaScrewdriverWrench } from "react-icons/fa6";
+import { GiBugleCall } from "react-icons/gi";
 
 import "./Sidebar.css";
 import SettingsSideNav from "../Setting/SettingsSideNav";
@@ -57,23 +66,59 @@ const lang = {
     cancelButton: "ยกเลิก",
     menuItems: [
       { icon: <TbReport />, label: "รายงานประจำวัน", path: "/my-timesheet" },
-      { icon: <BsFileSpreadsheetFill />, label: "การบริหารและการมอบหมายตารางเวลา", path: "/timesheet-dashboard" },
-      { icon: <MdAttachMoney />, label: "การเงิน", path: "/:companyId/sme-dashboard" },
+      {
+        icon: <BsFileSpreadsheetFill />,
+        label: "การบริหารและการมอบหมายตารางเวลา",
+        path: "/timesheet-dashboard",
+      },
+      {
+        icon: <MdAttachMoney />,
+        label: "การเงิน",
+        path: "/:companyId/sme-dashboard",
+      },
       {
         icon: <FaWpforms />,
         label: "การบัญชี",
         isDropdown: true,
         subItems: [
           { icon: <FaRegEdit />, label: "การลงทะเบียน", path: "/registration" },
-          { icon: <MdCalendarMonth />, label: "แดชบอร์ดรายเดือน", path: "/dashboardformonth" },
-          { icon: <FaChartPie />, label: "ปีงบประมาณ", path: "/dashboard/2024" },
-          
+          {
+            icon: <MdCalendarMonth />,
+            label: "แดชบอร์ดรายเดือน",
+            path: "/dashboardformonth",
+          },
+          {
+            icon: <FaChartPie />,
+            label: "ปีงบประมาณ",
+            path: "/dashboard/2024",
+          },
         ],
       },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
-      { icon: <AiOutlineReconciliation />, label: "กระทบยอด", path: "/reconcile" },
+      {
+        icon: <AiOutlineReconciliation />,
+        label: "กระทบยอด",
+        path: "/reconcile",
+      },
       { icon: <BsLine />, label: "ไลน์", path: "/linegroup" },
       { icon: <FaRobot />, label: "ผู้ช่วย AI", action: "open-ai" },
+      {
+        icon: <FaBug />,
+        label: "แจ้งปัญหา",
+        isDropdown: true,
+        subItems: [
+          {
+            icon: <GiBugleCall />,
+            label: "แจ้งปัญหาการใช้งาน",
+            path: "/reportbug",
+          },
+          {
+            icon: <FaScrewdriverWrench />,
+            label: "แดชบอร์ดระบบแจ้งปัญหา",
+            path: "/bugtracking",
+          },
+        ],
+      },
       {
         icon: <GrSettingsOption />,
         label: "การตั้งค่า",
@@ -106,23 +151,55 @@ const lang = {
     cancelButton: "Cancel",
     menuItems: [
       { icon: <TbReport />, label: "Daily Report", path: "/my-timesheet" },
-      { icon: <BsFileSpreadsheetFill />, label: "Timesheet Admin & Assignment", path: "/timesheet-dashboard" },
-      { icon: <MdAttachMoney />, label: "Finance", path: "/:companyId/sme-dashboard" },
+      {
+        icon: <BsFileSpreadsheetFill />,
+        label: "Timesheet Admin & Assignment",
+        path: "/timesheet-dashboard",
+      },
+      {
+        icon: <MdAttachMoney />,
+        label: "Finance",
+        path: "/:companyId/sme-dashboard",
+      },
       {
         icon: <FaWpforms />,
         label: "Accounting",
         isDropdown: true,
         subItems: [
           { icon: <FaRegEdit />, label: "Registration", path: "/registration" },
-          { icon: <MdCalendarMonth />, label: "Monthly Dashboard", path: "/dashboardformonth" },
-          { icon: <FaChartPie />, label: "Finance Year", path: "/dashboard/2024" },
-          
+          {
+            icon: <MdCalendarMonth />,
+            label: "Monthly Dashboard",
+            path: "/dashboardformonth",
+          },
+          {
+            icon: <FaChartPie />,
+            label: "Finance Year",
+            path: "/dashboard/2024",
+          },
         ],
       },
       { icon: <BsFileEarmarkText />, label: "OCR", path: "/ocr" },
-      { icon: <AiOutlineReconciliation />, label: "Reconcile", path: "/reconcile" },
+      {
+        icon: <AiOutlineReconciliation />,
+        label: "Reconcile",
+        path: "/reconcile",
+      },
       { icon: <BsLine />, label: "Line", path: "/linegroup" },
       { icon: <FaRobot />, label: "AI Assistant", action: "open-ai" },
+      {
+        icon: <FaBug />,
+        label: "Bug Tracking",
+        isDropdown: true,
+        subItems: [
+          { icon: <GiBugleCall />, label: "Report Bug", path: "/reportbug" },
+          {
+            icon: <FaScrewdriverWrench />,
+            label: "Bug Dashboard",
+            path: "/bugtracking",
+          },
+        ],
+      },
       {
         icon: <GrSettingsOption />,
         label: "Setting",
@@ -156,8 +233,12 @@ export default function Sidebar() {
     JSON.parse(localStorage.getItem("darkMode") || "false")
   );
 
-  const [openDropdown, setOpenDropdown] = useState(() =>
-    localStorage.getItem("openDropdown") || null
+  const [bugCount, setBugCount] = useState(
+  () => Number(localStorage.getItem("bugCount")) || 0
+);
+
+  const [openDropdown, setOpenDropdown] = useState(
+    () => localStorage.getItem("openDropdown") || null
   ); // tracks which dropdown is open
   const [profileOpen, setProfileOpen] = useState(false); // profile panel open state
   const dropdownRef = useRef(null);
@@ -170,6 +251,56 @@ export default function Sidebar() {
 
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+  // รับ event จากหน้าอื่น
+  const handleUpdate = () => {
+    const count = Number(localStorage.getItem("bugCount")) || 0;
+    setBugCount(count);
+  };
+
+  // โหลดค่าเริ่มต้นตอนเปิดหน้า
+  handleUpdate();
+
+  // ฟัง event bugCountUpdated
+  window.addEventListener("bugCountUpdated", handleUpdate);
+
+  return () => window.removeEventListener("bugCountUpdated", handleUpdate);
+}, []);
+
+useEffect(() => {
+  const fetchBugCount = async () => {
+    try {
+      const token = localStorage.getItem("token");
+      const res = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/bug-tracking/stats/summary`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      const byProgress = res.data?.by_progress || {};
+      const open = Number(byProgress.open || 0);
+      const inProgress = Number(byProgress.in_progress || 0);
+
+      const totalUnresolved = open + inProgress;
+
+    
+      localStorage.setItem("bugCount", totalUnresolved);
+      
+      window.dispatchEvent(new Event("bugCountUpdated"));
+    } catch (err) {
+      console.error("❌ Error fetching bug count:", err);
+    }
+  };
+
+
+  fetchBugCount();
+
+  // ตั้ง interval ทุก 30 วินาที (อัปเดตอัตโนมัติ)
+  const interval = setInterval(fetchBugCount, 30000);
+  return () => clearInterval(interval);
+}, []);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -194,10 +325,14 @@ export default function Sidebar() {
     if (!triggerEl || !menuEl) return;
 
     const triggerRect = triggerEl.getBoundingClientRect();
-    const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+    const viewportHeight =
+      window.innerHeight || document.documentElement.clientHeight || 0;
     const margin = 16;
     const naturalHeight = menuEl.scrollHeight;
-    const maxHeight = Math.min(Math.max(viewportHeight - margin * 2, 120), naturalHeight);
+    const maxHeight = Math.min(
+      Math.max(viewportHeight - margin * 2, 120),
+      naturalHeight
+    );
 
     let top = triggerRect.top;
     if (top + maxHeight > viewportHeight - margin) {
@@ -210,7 +345,12 @@ export default function Sidebar() {
     const left = triggerRect.right + 12;
 
     setFloatingMenuStyles((prev) => {
-      if (prev && prev.top === top && prev.left === left && prev.maxHeight === maxHeight) {
+      if (
+        prev &&
+        prev.top === top &&
+        prev.left === left &&
+        prev.maxHeight === maxHeight
+      ) {
         return prev;
       }
       return { top, left, maxHeight };
@@ -228,12 +368,12 @@ export default function Sidebar() {
       updateFloatingMenuPosition();
     };
 
-    window.addEventListener('resize', handleReposition);
-    window.addEventListener('scroll', handleReposition, true);
+    window.addEventListener("resize", handleReposition);
+    window.addEventListener("scroll", handleReposition, true);
 
     return () => {
-      window.removeEventListener('resize', handleReposition);
-      window.removeEventListener('scroll', handleReposition, true);
+      window.removeEventListener("resize", handleReposition);
+      window.removeEventListener("scroll", handleReposition, true);
     };
   }, [isCollapsed, openDropdown, updateFloatingMenuPosition]);
 
@@ -281,7 +421,9 @@ export default function Sidebar() {
 
     if (typeof window !== "undefined") {
       try {
-        window.dispatchEvent(new CustomEvent("theme-changed", { detail: theme }));
+        window.dispatchEvent(
+          new CustomEvent("theme-changed", { detail: theme })
+        );
       } catch (error) {
         // Ignore dispatch failures (e.g. older browsers without CustomEvent support).
       }
@@ -304,8 +446,8 @@ export default function Sidebar() {
   // Listen for requests from SettingsSideNav to close on small screens
   useEffect(() => {
     const closeHandler = () => setSettingsNavOpen(false);
-    window.addEventListener('settings-nav-close', closeHandler);
-    return () => window.removeEventListener('settings-nav-close', closeHandler);
+    window.addEventListener("settings-nav-close", closeHandler);
+    return () => window.removeEventListener("settings-nav-close", closeHandler);
   }, []);
 
   
@@ -379,21 +521,26 @@ export default function Sidebar() {
     const newLang = language === "th" ? "en" : "th";
     setLanguage(newLang);
     localStorage.setItem("language", newLang);
-    window.dispatchEvent(new CustomEvent("language-changed", { detail: newLang }));
+    window.dispatchEvent(
+      new CustomEvent("language-changed", { detail: newLang })
+    );
   };
 
   // Read user info from localStorage and keep it in state so it updates after login without refresh
   const readUser = useCallback(() => {
     try {
-      const lsName = localStorage.getItem("name") || localStorage.getItem("username") || "";
+      const lsName =
+        localStorage.getItem("name") || localStorage.getItem("username") || "";
       const lsEmail = localStorage.getItem("email") || "";
       const token = localStorage.getItem("token") || "";
 
       const fromToken = (t) => {
         try {
-          const parts = t.split('.')
+          const parts = t.split(".");
           if (parts.length < 2) return {};
-          const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+          const payload = JSON.parse(
+            atob(parts[1].replace(/-/g, "+").replace(/_/g, "/"))
+          );
           return payload || {};
         } catch (e) {
           return {};
@@ -402,7 +549,12 @@ export default function Sidebar() {
 
       const payload = token ? fromToken(token) : {};
 
-      const name = lsName || payload.name || payload.username || payload.preferred_username || "";
+      const name =
+        lsName ||
+        payload.name ||
+        payload.username ||
+        payload.preferred_username ||
+        "";
       const email = lsEmail || payload.email || "";
       const picture = null; // picture not supplied by current login flow; keep null
       return { name, email, picture };
@@ -454,7 +606,7 @@ export default function Sidebar() {
         }
         const list = res.data || [];
         const found = Array.isArray(list)
-          ? list.find(u => (u.username || u.name) === username)
+          ? list.find((u) => (u.username || u.name) === username)
           : list;
         if (!cancelled && found) setFetchedEmail(found.email || "");
       } catch (err) {
@@ -462,7 +614,9 @@ export default function Sidebar() {
       }
     })();
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [user.name, user.email]);
 
   const { navItems, logoutItem, settingsItem } = useMemo(() => {
@@ -481,7 +635,9 @@ export default function Sidebar() {
     ];
 
     const isSettings = (it) =>
-      (it?.isDropdown && Array.isArray(it.subItems) && it.subItems.some((si) => SETTINGS_PATHS.includes(si?.path))) ||
+      (it?.isDropdown &&
+        Array.isArray(it.subItems) &&
+        it.subItems.some((si) => SETTINGS_PATHS.includes(si?.path))) ||
       it?.label === "Setting";
 
     const settings = allItems.find(isSettings);
@@ -527,20 +683,24 @@ export default function Sidebar() {
   const role = (localStorage.getItem("role") || "").trim().toLowerCase();
 
   const isActive = (path) => path && location.pathname === path;
-  const isDropdownActive = (subItems = []) => subItems.some((item) => isActive(item.path));
+  const isDropdownActive = (subItems = []) =>
+    subItems.some((item) => isActive(item.path));
 
   // Settings routes (show secondary nav here)
-  const settingsPaths = useMemo(() => [
-    "/service-contract",
-    "/team-management",
-    "/CRUDSMECompany",
-    "/ChartOfAccounts",
-    "/ChartOfAccountSub",
-    "/CustomerCRUD",
-    "/logsviewer",
-    "/manage-users",
-    "/user-profile",
-  ], []);
+  const settingsPaths = useMemo(
+    () => [
+      "/service-contract",
+      "/team-management",
+      "/CRUDSMECompany",
+      "/ChartOfAccounts",
+      "/ChartOfAccountSub",
+      "/CustomerCRUD",
+      "/logsviewer",
+      "/manage-users",
+      "/user-profile",
+    ],
+    []
+  );
 
   const closeMobileSidebar = useCallback(() => {
     setIsMobileOpen((prev) => {
@@ -548,7 +708,10 @@ export default function Sidebar() {
         const focusToggle = () => {
           mobileToggleRef.current?.focus();
         };
-        if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+        if (
+          typeof window !== "undefined" &&
+          typeof window.requestAnimationFrame === "function"
+        ) {
           window.requestAnimationFrame(focusToggle);
         } else {
           setTimeout(focusToggle, 0);
@@ -625,7 +788,13 @@ export default function Sidebar() {
             className="sidebar-brand"
             href="https://ornthai.com"
             rel="noopener noreferrer"
-            style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginLeft: 4 }}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              cursor: "pointer",
+              marginLeft: 4,
+            }}
             onClick={(e) => {
               e.preventDefault();
               setSettingsNavOpen(false);
@@ -633,15 +802,22 @@ export default function Sidebar() {
             }}
             onDragStart={(e) => {
               try {
-                e.dataTransfer.setData('text/uri-list', 'https://ornthai.com');
-                e.dataTransfer.setData('text/plain', 'https://ornthai.com');
-              } catch (_) { /* noop */ }
+                e.dataTransfer.setData("text/uri-list", "https://ornthai.com");
+                e.dataTransfer.setData("text/plain", "https://ornthai.com");
+              } catch (_) {
+                /* noop */
+              }
             }}
           >
             <img
               src="/oaoffice.jpg"
               alt="OA Office"
-              style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: '60%' }}
+              style={{
+                width: 40,
+                height: 40,
+                objectFit: "cover",
+                borderRadius: "60%",
+              }}
             />
           </a>
           <button
@@ -659,15 +835,24 @@ export default function Sidebar() {
         <div className="sidebar-menu-wrapper">
           <ul className="sidebar-menu">
             {navItems.map((item, idx) => {
-              const isSettingsDropdown = item.isDropdown && Array.isArray(item.subItems) && item.subItems.some((si) => settingsPaths.includes(si.path));
+              const isSettingsDropdown =
+                item.isDropdown &&
+                Array.isArray(item.subItems) &&
+                item.subItems.some((si) => settingsPaths.includes(si.path));
               if (isSettingsDropdown) {
-                const isActiveSettings = settingsNavOpen || location.pathname === "/settings";
+                const isActiveSettings =
+                  settingsNavOpen || location.pathname === "/settings";
                 return (
                   <li key={idx}>
                     <button
                       type="button"
-                      className={`menu-item ${isActiveSettings ? "active" : ""}`}
-                      onClick={() => { setSettingsNavOpen(true); navigate("/settings"); }}
+                      className={`menu-item ${
+                        isActiveSettings ? "active" : ""
+                      }`}
+                      onClick={() => {
+                        setSettingsNavOpen(true);
+                        navigate("/settings");
+                      }}
                       title={isCollapsed ? item.label : undefined}
                     >
                       <span className="menu-icon">{item.icon}</span>
@@ -685,7 +870,9 @@ export default function Sidebar() {
                     }`}
                     onClick={() => {
                       setSettingsNavOpen(false);
-                      setOpenDropdown((prev) => (prev === item.label ? null : item.label));
+                      setOpenDropdown((prev) =>
+                        prev === item.label ? null : item.label
+                      );
                     }}
                     title={isCollapsed ? item.label : undefined}
                     ref={(node) => {
@@ -696,7 +883,18 @@ export default function Sidebar() {
                       }
                     }}
                   >
-                    <span className="menu-icon">{item.icon}</span>
+                    <span className="menu-icon position-relative">
+                      {item.icon}
+                      {(item.label.toLowerCase().includes("bug") ||
+                        item.label.includes("แจ้งปัญหา")) &&
+                        bugCount > 0 && (
+                          <span
+                            className="bug-badge"
+                          >
+                            {bugCount}
+                          </span>
+                        )}
+                    </span>
                     <span className="menu-label">{item.label}</span>
                     <span
                       className={`menu-chevron ${
@@ -719,7 +917,8 @@ export default function Sidebar() {
                             }`}
                             onClick={() =>
                               handleMenuItemClick(subItem, {
-                                shouldCloseDropdown: isCollapsed || isMobileOpen,
+                                shouldCloseDropdown:
+                                  isCollapsed || isMobileOpen,
                               })
                             }
                           >
@@ -756,7 +955,8 @@ export default function Sidebar() {
                             }`}
                             onClick={() =>
                               handleMenuItemClick(subItem, {
-                                shouldCloseDropdown: isCollapsed || isMobileOpen,
+                                shouldCloseDropdown:
+                                  isCollapsed || isMobileOpen,
                               })
                             }
                           >
@@ -772,7 +972,9 @@ export default function Sidebar() {
                 <li key={idx}>
                   <button
                     type="button"
-                    className={`menu-item ${isActive(item.path) ? "active" : ""}`}
+                    className={`menu-item ${
+                      isActive(item.path) ? "active" : ""
+                    }`}
                     onClick={() => handleMenuItemClick(item)}
                     title={isCollapsed ? item.label : undefined}
                   >
@@ -797,15 +999,24 @@ export default function Sidebar() {
                   onClick={() => setProfileOpen((v) => !v)}
                   title={isCollapsed ? user.name : undefined}
                 >
-                    <span className="menu-icon">
-                      {(avatarUrl || user.picture) ? (
-                        <img src={avatarUrl || user.picture} alt="avatar" className="avatar-img" />
-                      ) : (
-                        <div className="avatar-fallback">
-                          {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
-                        </div>
-                      )}
-                    </span>
+                  <span className="menu-icon">
+                    {avatarUrl || user.picture ? (
+                      <img
+                        src={avatarUrl || user.picture}
+                        alt="avatar"
+                        className="avatar-img"
+                      />
+                    ) : (
+                      <div className="avatar-fallback">
+                        {user.name
+                          ? user.name
+                              .replace(/\s+/g, "")
+                              .slice(0, 2)
+                              .toUpperCase()
+                          : ""}
+                      </div>
+                    )}
+                  </span>
                   <span className="menu-label">{user.name}</span>
                 </button>
 
@@ -815,28 +1026,39 @@ export default function Sidebar() {
                     type="button"
                     className="profile-collapse-btn"
                     onClick={handleToggleCollapse}
-                    title={'Collapse sidebar'}
-                    aria-label={'Collapse sidebar'}
+                    title={"Collapse sidebar"}
+                    aria-label={"Collapse sidebar"}
                   >
-                    {'<<'}
+                    {"<<"}
                   </button>
                 )}
 
                 {profileOpen && (
                   <div className="profile-panel">
-                      <div className="profile-panel__header">
-                        <div className="profile-panel__avatar">
-                          {(avatarUrl || user.picture) ? (
-                            <img src={avatarUrl || user.picture} alt="avatar" className="profile-panel__avatar-img" />
-                          ) : (
-                            <div className="profile-panel__avatar-fallback">
-                              {user.name ? user.name.replace(/\s+/g, "").slice(0,2).toUpperCase() : ""}
-                            </div>
-                          )}
-                        </div>
+                    <div className="profile-panel__header">
+                      <div className="profile-panel__avatar">
+                        {avatarUrl || user.picture ? (
+                          <img
+                            src={avatarUrl || user.picture}
+                            alt="avatar"
+                            className="profile-panel__avatar-img"
+                          />
+                        ) : (
+                          <div className="profile-panel__avatar-fallback">
+                            {user.name
+                              ? user.name
+                                  .replace(/\s+/g, "")
+                                  .slice(0, 2)
+                                  .toUpperCase()
+                              : ""}
+                          </div>
+                        )}
+                      </div>
                       <div className="profile-panel__details">
                         <div className="profile-panel__name">{user.name}</div>
-                        <div className="profile-panel__email">{user.email || fetchedEmail}</div>
+                        <div className="profile-panel__email">
+                          {user.email || fetchedEmail}
+                        </div>
                       </div>
                     </div>
 
@@ -870,6 +1092,7 @@ export default function Sidebar() {
                           <GrSettingsOption /> {settingsItem.label || "Setting"}
                         </button>
                       )}
+
                       <button
                         type="button"
                         className="btn btn-sm profile-panel__action-btn"
@@ -882,10 +1105,16 @@ export default function Sidebar() {
                         type="button"
                         className="btn btn-sm profile-panel__action-btn"
                         onClick={() => setDarkMode((v) => !v)}
-                        title={darkMode ? lang[language].lightMode : lang[language].darkMode}
+                        title={
+                          darkMode
+                            ? lang[language].lightMode
+                            : lang[language].darkMode
+                        }
                       >
                         {darkMode ? <BsSun /> : <BsMoonStars />}
-                        {darkMode ? lang[language].lightMode : lang[language].darkMode}
+                        {darkMode
+                          ? lang[language].lightMode
+                          : lang[language].darkMode}
                       </button>
 
                       <button
@@ -893,7 +1122,10 @@ export default function Sidebar() {
                         className="btn btn-sm profile-panel__action-btn profile-panel__action-btn--primary"
                         onClick={logoutItem ? logoutItem.onClick : handleLogout}
                       >
-                        <BsBoxArrowRight /> {logoutItem ? logoutItem.label : lang[language].logoutButton}
+                        <BsBoxArrowRight />{" "}
+                        {logoutItem
+                          ? logoutItem.label
+                          : lang[language].logoutButton}
                       </button>
                     </div>
                   </div>
@@ -908,11 +1140,15 @@ export default function Sidebar() {
                   type="button"
                   className="menu-item"
                   onClick={handleToggleCollapse}
-                  title={'Expand sidebar'}
-                  aria-label={'Expand sidebar'}
+                  title={"Expand sidebar"}
+                  aria-label={"Expand sidebar"}
                 >
-                  <span className="menu-icon" aria-hidden="true" style={{ fontWeight: 700, fontSize: 16 }}>
-                    {'>>'}
+                  <span
+                    className="menu-icon"
+                    aria-hidden="true"
+                    style={{ fontWeight: 700, fontSize: 16 }}
+                  >
+                    {">>"}
                   </span>
                   <span className="menu-label">Expand</span>
                 </button>
