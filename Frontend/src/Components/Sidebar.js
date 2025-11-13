@@ -10,6 +10,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { Collapse } from "react-bootstrap";
 import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
+import axios from "axios";
 
 // --- Import Icons ---
 import { GrSettingsOption } from "react-icons/gr";
@@ -40,6 +41,7 @@ import {
   FaRobot,
   FaUserEdit,
   FaUserShield,
+  FaBug,
 } from "react-icons/fa";
 import { FaScrewdriverWrench } from "react-icons/fa6";
 import { GiBugleCall } from "react-icons/gi";
