@@ -60,6 +60,7 @@ export default function TaxMonthlyCards() {
   const [manuallyAddedCompanies, setManuallyAddedCompanies] = useState([]);
   const [showAddCompanyModal, setShowAddCompanyModal] = useState(false);
   const [selectedCompanyIdToAdd, setSelectedCompanyIdToAdd] = useState(null);
+  const pendingManualCompaniesRef = useRef(new Set());
   // Default checklist item to auto-focus when adding a company (Thai name)
   const DEFAULT_AUTO_ITEM_NAME = 'กองทุนช่วยเหลือประชาชนทางกฎหมาย';
 
@@ -320,6 +321,10 @@ export default function TaxMonthlyCards() {
     month: new Date().getMonth() + 1,
     invoice_by: ''
   });
+
+  useEffect(() => {
+    pendingManualCompaniesRef.current = new Set();
+  }, [headerData.year, headerData.month]);
 
   // Load/save manually added companies keyed by month (YYYY-MM)
   useEffect(() => {
@@ -1342,6 +1347,14 @@ export default function TaxMonthlyCards() {
       });
 
       await fetchAll();
+      if (pendingManualCompaniesRef.current.has(activeCompany.id)) {
+        pendingManualCompaniesRef.current.delete(activeCompany.id);
+        setManuallyAddedCompanies(prev => {
+          const next = new Set(prev || []);
+          next.add(activeCompany.id);
+          return Array.from(next);
+        });
+      }
       setShowModal(false);
     } catch (err) {
       console.error('❌ Save Error:', err);
@@ -1971,13 +1984,9 @@ export default function TaxMonthlyCards() {
             variant="primary"
             onClick={() => {
               if (!selectedCompanyIdToAdd) return;
-              // 1) Mark company as manually added for this month
-              setManuallyAddedCompanies(prev => {
-                const next = Array.from(new Set([...(prev || []), selectedCompanyIdToAdd]));
-                return next;
-              });
+              pendingManualCompaniesRef.current.add(selectedCompanyIdToAdd); // show card after Save All
 
-              // 2) Open the Details modal and pre-select the requested checklist item
+              // Open the Details modal and pre-select the requested checklist item
               const company = (companies || []).find(c => c.id === selectedCompanyIdToAdd);
               if (company) {
                 // Try to find the COA item by Thai name
