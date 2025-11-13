@@ -4,6 +4,7 @@ import axios from 'axios';
 import * as XLSX from 'xlsx';
 import CreatableSelect from 'react-select/creatable';
 import LineChat from '../Line/LineChat';
+import ServiceContractInvoicePanel from '../Line/ServiceContractInvoicePanel';
 import useLanguage from '../Components/useLanguage';
 import {
   Container,
@@ -242,6 +243,7 @@ const normalizeDateInput = (value) => {
 export default function ServiceContract() {
   const { language } = useLanguage();
   const L = STRINGS[language] || STRINGS.en;
+  const scheduleModalTitle = language === 'en' ? 'Manage LINE invoice schedules' : 'จัดการกำหนดการแจ้งเตือน LINE';
   
 
   // Light DOM adjustments for modal titles/placeholders when EN is active
@@ -367,6 +369,7 @@ export default function ServiceContract() {
   const [showContractModal, setShowContractModal] = useState(false);
   const [contractModalMode, setContractModalMode] = useState('manage');
   const [quickContractSearch, setQuickContractSearch] = useState('');
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
 
   const [contractHeaders, setContractHeaders] = useState({});
   const [smeOptions, setSmeOptions] = useState([]);
@@ -1994,6 +1997,9 @@ export default function ServiceContract() {
     };
   }, [contractModalCompany, currentSmeLinkKey, fetchSmeCompanies, smeOptions]);
 
+  const openScheduleModal = useCallback(() => setShowScheduleModal(true), []);
+  const closeScheduleModal = useCallback(() => setShowScheduleModal(false), []);
+
   const closeContractModal = useCallback(() => {
     resetContractFormState();
     setContractModalCompany(null);
@@ -2430,17 +2436,18 @@ export default function ServiceContract() {
                             </div>
                           </td>
                           <td>
-                            <div className="d-flex flex-wrap gap-2">
+                            <div className="company-action-grid">
                               <OverlayTrigger
                                 placement="top"
                                 overlay={<Tooltip id={`invoice-tip-${company.id}`}>{invoiceTooltipMessage}</Tooltip>}
                               >
-                                <span className="d-inline-block">
+                                <span className="company-action-grid__item d-inline-block">
                                   <Button
                                     variant={hasInvoice ? 'success' : 'outline-primary'}
                                     size="sm"
                                     disabled={invoiceButtonDisabled}
                                     style={invoiceButtonDisabled ? { pointerEvents: 'none' } : undefined}
+                                    className="company-action-btn"
                                     onClick={() => handleCreateInvoice(company)}
                                   >
                                     {invoiceCreatingId === company.id ? (
@@ -2456,20 +2463,36 @@ export default function ServiceContract() {
                                   </Button>
                                 </span>
                               </OverlayTrigger>
-                              <Button
-                                variant="outline-success"
-                                size="sm"
-                                onClick={() => openReceiptForm(company)}
-                              >
-                                <i className="bi bi-cash-coin me-1" /> รับชำระเงิน
-                              </Button>
-                              <Button
-                                variant="outline-primary"
-                                size="sm"
-                                onClick={() => handleManageContracts(company)}
-                              >
-                                <i className="bi bi-pencil-square me-1" /> จัดการสัญญา
-                              </Button>
+                              <div className="company-action-grid__item">
+                                <Button
+                                  variant="outline-success"
+                                  size="sm"
+                                  className="company-action-btn"
+                                  onClick={() => openReceiptForm(company)}
+                                >
+                                  <i className="bi bi-cash-coin me-1" /> รับชำระเงิน
+                                </Button>
+                              </div>
+                              <div className="company-action-grid__item">
+                                <Button
+                                  variant="outline-primary"
+                                  size="sm"
+                                  className="company-action-btn"
+                                  onClick={() => handleManageContracts(company)}
+                                >
+                                  <i className="bi bi-pencil-square me-1" /> จัดการสัญญา
+                                </Button>
+                              </div>
+                              <div className="company-action-grid__item">
+                                <Button
+                                  variant="outline-primary"
+                                  size="sm"
+                                  className="btn-outline-schedule company-action-btn"
+                                  onClick={openScheduleModal}
+                                >
+                                  <i className="bi bi-bell me-1" /> ตั้งค่ากำหนดการ
+                                </Button>
+                              </div>
                             </div>
                           </td>
                         </tr>
@@ -2831,6 +2854,22 @@ export default function ServiceContract() {
             )}
           </Modal.Footer>
         </Modal>
+
+        <Modal
+          show={showScheduleModal}
+          onHide={closeScheduleModal}
+          size="xl"
+          fullscreen="lg-down"
+          scrollable
+        >
+          <Modal.Header closeButton>
+            <Modal.Title>{scheduleModalTitle}</Modal.Title>
+          </Modal.Header>
+          <Modal.Body className="p-0">
+            <ServiceContractInvoicePanel compact />
+          </Modal.Body>
+        </Modal>
+
         <Modal show={showContractPicker} onHide={() => setShowContractPicker(false)} size="lg" centered>
           <Modal.Header closeButton>
             <Modal.Title>
