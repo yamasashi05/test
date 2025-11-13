@@ -16,7 +16,12 @@ function InternDashboard() {
     const fetchInterns = async () => {
       try {
         const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/internship-applicants`);
-        setInterns(res.data);
+        setInterns(
+          res.data.map(i => ({
+            ...i,
+            status: i.status || "รอดำเนินการ"
+          }))
+        );
 
         console.log(res.data, "intern")////////////////////////// จะ Deploy ต้องลบออก /////////////////////////////////////////////////
       } catch (err) {
@@ -69,6 +74,7 @@ function InternDashboard() {
     { name: "IT Support", value: filteredInterns.filter(i => i.position === "IT Support").length },
     { name: "Software Developer", value: filteredInterns.filter(i => i.position === "Software Developer").length },
     { name: "Data Engineering", value: filteredInterns.filter(i => i.position === "Data Engineering").length },
+    { name: "Accountant", value: filteredInterns.filter(i => i.position === "Accountant").length },
   ];
 
   const statusData = [
@@ -117,7 +123,10 @@ function InternDashboard() {
             <ResponsiveContainer width="100%" height={200}>
               <BarChart data={positionData} barCategoryGap="40%">
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="name" />
+                <XAxis dataKey="name"
+                  tick={{ fontSize: 12 }}
+                  interval={0}
+                  height={60} />
                 <YAxis allowDecimals={false} interval={0} tickCount={6} />
                 <Tooltip />
                 <Bar dataKey="value" fill="#4285F4" radius={[6, 6, 0, 0]} />
@@ -152,7 +161,7 @@ function InternDashboard() {
               type="text"
               className="form-control"
               style={{
-                margin:"auto 0",
+                margin: "auto 0",
                 padding: "5.5px"
               }}
               placeholder="พิมพ์ชื่อหรืออีเมลเพื่อค้นหา..."
@@ -171,6 +180,8 @@ function InternDashboard() {
               <option>IT Support</option>
               <option>Software Developer</option>
               <option>Data Engineering</option>
+              <option>Accountant</option>
+
             </select>
           </div>
 
@@ -199,6 +210,7 @@ function InternDashboard() {
                 <th>อีเมล</th>
                 <th>ตำแหน่ง</th>
                 <th>สถานะ</th>
+                <th>จัดการ</th>
               </tr>
             </thead>
 
@@ -206,16 +218,31 @@ function InternDashboard() {
               {filteredInterns.length ? (
                 filteredInterns.map((i) => (
                   <tr key={i.id}>
-                    <td>{i.name}</td>
+                    <td>{i.name} {i.surname}</td>
                     <td>{i.email}</td>
                     <td>{i.position}</td>
-
+                    <td>
+                      <span
+                        style={{
+                          fontWeight: 600,
+                          color:
+                            i.status === "ตอบรับ"
+                              ? "green"
+                              : i.status === "ไม่ตอบรับ"
+                                ? "red"
+                                : "#b1912c"
+                        }}
+                      >
+                        {i.status}
+                      </span>
+                    </td>
                     <td>
                       <div className="status-buttons">
 
                         <button
                           className="status-btn accept"
                           onClick={() => updateStatus(i.id, "ตอบรับ")}
+                          disabled={i.status === "ตอบรับ"}   // กดไม่ได้ถ้าตอบรับแล้ว
                         >
                           ✔ ตอบรับ
                         </button>
@@ -223,15 +250,9 @@ function InternDashboard() {
                         <button
                           className="status-btn reject"
                           onClick={() => updateStatus(i.id, "ไม่ตอบรับ")}
+                          disabled={i.status === "ไม่ตอบรับ"} // กดไม่ได้ถ้าปฏิเสธแล้ว
                         >
                           ✘ ไม่ตอบรับ
-                        </button>
-
-                        <button
-                          className="status-btn pending"
-                          onClick={() => updateStatus(i.id, "รอดำเนินการ")}
-                        >
-                          ⏳ รอดำเนินการ
                         </button>
 
                       </div>
