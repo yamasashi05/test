@@ -1,22 +1,29 @@
-const rateLimit = require("express-rate-limit");
+const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 
 const ipDailyRateLimit = rateLimit({
-  windowMs: 24 * 60 * 60 * 1000, // 24 Hours // 1 Minute 60 * 1000
-  max: 15, // 15 Time
+  // windowMs: 24 * 60 * 60 * 1000, // 24 ชั่วโมง
+  windowMs: 60 * 1000, // 24 ชั่วโมง
+  max: 1, // 15 Times
   message: {
     ok: false,
     error: "กรุณารอ 24 ชั่วโมง",
   },
   standardHeaders: true,
   legacyHeaders: false,
+
   keyGenerator: (req) => {
-    const xff = req.headers['x-forwarded-for'];
+    const xff = req.headers["x-forwarded-for"];
+
     let ip =
       (xff && xff.split(",")[0].trim()) ||
       req.ip ||
-      req.connection.remoteAddress ||
+      // req.connection.remoteAddress ||
+      req.socket.remoteAddress ||
       "";
-    return ip.replace(/^::ffff:/, "");
+
+    ip = ip.replace(/^::ffff:/, "");
+
+    return ipKeyGenerator(ip);
   },
 });
 

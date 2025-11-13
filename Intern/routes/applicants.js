@@ -69,7 +69,7 @@ router.post("/", ipDailyRateLimit, (req, res) => {
         const extras = req.files?.extraFiles || [];
 
 
-        
+
         const insertApplicant = `
       INSERT INTO internship_applicants
       (name, surname, email, position, start_date, finish_date, phone, education,
