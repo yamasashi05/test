@@ -102,114 +102,237 @@ select {
   border: 1px solid #ccc;
   font-family: "Prompt", sans-serif;
 }
-/* 🔸 ปุ่มสถานะ (ดีไซน์หรูแนว Uiverse.io) */
-.status-buttons {
+
+.intern-filter-row {
+  --filter-control-height: 52px;
+}
+
+.intern-filter-row>div {
   display: flex;
-  gap: 12px; /* 🔹 เว้นระยะระหว่างปุ่มให้เหมาะสม */
-  justify-content: flex-start;
+  align-items: center;
 }
 
-.status-btn {
-  cursor: pointer;
-  position: relative;
-  padding: 8px 18px;
-  font-size: 14px;
-  border-radius: 34px;
-  border: 2px solid;
+.intern-filter-row>div>* {
+  width: 100%;
+}
+
+.intern-filter-row .form-control,
+.intern-filter-row .form-select,
+.intern-filter-row .btn {
+  min-height: var(--filter-control-height);
+}
+
+.intern-filter-row .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-weight: 600;
-  background-color: transparent;
-  transition: all 0.35s cubic-bezier(0.23, 1, 0.320, 1);
-  overflow: hidden;
-  z-index: 1;
 }
 
-/* เอฟเฟกต์พื้นหลัง */
-.status-btn::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 50px;
-  height: 50px;
-  border-radius: inherit;
-  scale: 0;
-  z-index: -1;
-  transition: all 0.55s cubic-bezier(0.23, 1, 0.320, 1);
+.filter-input,
+.filter-select {
+  border-radius: 14px;
+  border: 1px solid #dfe4f2;
+  background: #fbfcff;
+  padding: 0 16px;
+  font-size: 15px;
+  box-shadow: inset 0 1px 2px rgba(100, 116, 139, 0.15);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.status-btn:hover::before {
-  scale: 3;
+.filter-input:focus,
+.filter-select:focus {
+  border-color: #7c9bff;
+  box-shadow: 0 0 0 3px rgba(98, 125, 255, 0.15);
 }
 
-.status-btn:hover {
-  color: #212121;
-  transform: scale(1.05);
-  box-shadow: 0 0 18px rgba(0, 0, 0, 0.15);
+.filter-input::placeholder {
+  color: #94a3b8;
 }
 
-/* 🔹 ปุ่ม "ตอบรับ" - สีเขียวทอง */
-.status-btn.accept {
-  color: rgb(0, 170, 110);
-  border-color: rgb(0, 170, 110);
-}
-.status-btn.accept::before {
-  background-color: rgb(0, 170, 110);
-}
-
-/* 🔹 ปุ่ม "ไม่ตอบรับ" - สีแดงทอง */
-.status-btn.reject {
-  color: rgb(220, 80, 80);
-  border-color: rgb(220, 80, 80);
-}
-.status-btn.reject::before {
-  background-color: rgb(220, 80, 80);
+.filter-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23677789' d='M6 8 0 0h12z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: calc(100% - 16px) 50%;
+  background-size: 12px 8px;
+  padding-right: 40px;
+  appearance: none;
 }
 
-/* 🔹 ปุ่ม "รอดำเนินการ" - สีทอง */
-.status-btn.pending {
-  color: rgb(193, 163, 98);
-  border-color: rgb(193, 163, 98);
-}
-.status-btn.pending::before {
-  background-color: rgb(193, 163, 98);
-}
-/* เปลี่ยนสีตัวหนังสือเวลาชี้ */
-.status-btn.accept:hover {
-  color: #fff; /* เขียวพื้นหลัง → ตัวหนังสือขาว */
+.filter-reset-btn {
+  border-radius: 14px;
+  background: linear-gradient(135deg, #5f6a7d, #434c5d);
+  border: none;
+  color: #fff;
+  letter-spacing: 0.02em;
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
 }
 
-.status-btn.reject:hover {
-  color: #fff; /* แดงพื้นหลัง → ตัวหนังสือขาว */
+.filter-reset-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 16px rgba(67, 76, 93, 0.25);
 }
 
-.status-btn.pending:hover {
-  color: #212121; /* ทองพื้นหลัง → ตัวหนังสือดำ */
+.filter-reset-btn:active {
+  transform: translateY(0);
+  box-shadow: none;
 }
 
-.status-btn:active {
-  transform: scale(0.98);
-  transition: 0.15s;
-}
-.status-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  margin-right: 6px;
-  transition: background-color 0.4s ease, transform 0.2s ease;
+@media (max-width: 767.98px) {
+  .intern-filter-row>div {
+    margin-top: 4px;
+  }
 }
 
-.status-dot:active {
-  transform: scale(1.4);
+.action-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
 }
+
+/* ปุ่มพื้นฐาน */
+.action-btn {
+  padding: 4px 12px;
+  font-size: 12px;
+  border-radius: 20px;
+  border: 1px solid transparent;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  position: relative;
+  z-index: 10;
+  pointer-events: auto;
+}
+
+/* ตอบรับ = เขียว */
+.action-btn.accept {
+  background-color: #e6f7ed;
+  border-color: #0c8a43;
+  color: #0c8a43;
+}
+
+/* ไม่ตอบรับ = แดง */
+.action-btn.reject {
+  background-color: #fdecea;
+  border-color: #d9363e;
+  color: #d9363e;
+}
+
+/* ดูรายละเอียด = เหลืองทอง */
+.action-btn.detail {
+  background-color: #fff7e6;
+  border-color: #ad8b00;
+  color: #ad8b00;
+}
+
+/* Hover Effect */
+.action-btn:hover {
+  opacity: 0.85;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .action-btn {
+    font-size: 11px;
+    padding: 3px 9px;
+  }
+}
+
 
 .intern-table td {
   padding: 12px 10px;
   border-bottom: 1px solid #eee;
   vertical-align: middle;
 }
+
 .dashboard-container {
   font-family: "Prompt", sans-serif;
   background-color: #f9fafc;
   min-height: 100vh;
+}
+
+.dashboard-container {
+  font-family: "Prompt", sans-serif;
+  background-color: #f9fafc;
+  min-height: 100vh;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+}
+
+.modal-backdrop-custom {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+.modal-custom {
+  background: white;
+  padding: 25px;
+  border-radius: 14px;
+  width: 380px;
+  max-width: 90%;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+
+@media (max-width: 768px) {
+  .status-buttons {
+    gap: 4px;
+  }
+
+  .status-btn {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+
+  table td,
+  table th {
+    font-size: 13px;
+    padding: 6px;
+  }
+
+  .table-responsive {
+    overflow-x: auto !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .status-btn {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+.table-hover tbody tr:hover {
+  background-color: #f5f7ff;
+}
+
+td {
+  vertical-align: middle;
+}
+
+.status-dropdown {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+  font-size: 13px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.status-dropdown:focus {
+  border-color: #7c9bff;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(124, 155, 255, 0.2);
 }
