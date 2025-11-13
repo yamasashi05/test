@@ -3,6 +3,7 @@ import "../components/css/Main.css";
 import axios from "axios";
 import Swal from "sweetalert2";
 
+
 const formStyle = {
   maxWidth: "1500px",
   margin: "0px auto",
@@ -79,6 +80,7 @@ if (typeof document !== 'undefined' && !document.getElementById('shake-animation
 
 
 function Form({ defaultPosition }) {
+  const formRef = useRef(null);
   const [formData, setFormData] = useState({
     name: "",
     surname: "",
@@ -107,6 +109,8 @@ function Form({ defaultPosition }) {
   const [shakeTranscript, setShakeTranscript] = useState(false);
   const resumeInputRef = useRef(null);
   const transcriptInputRef = useRef(null);
+  const [extraNote, setExtraNote] = useState("");
+
 
   // ฟังก์ชันตรวจสอบประเภทไฟล์
   const isValidFileType = (file) => {
@@ -257,6 +261,19 @@ function Form({ defaultPosition }) {
     }
 
     try {
+
+      const confilm = await Swal.fire({
+        title: 'ยืนยันการส่งใบสมัคร',
+        text: 'คุณแน่ใจหรือไม่ว่าต้องการส่งใบสมัครนี้?',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'ใช่, ส่งใบสมัคร',
+        cancelButtonText: 'ยกเลิก',
+      });
+      if (!confilm.isConfirmed) {
+        return;
+      }
+
       const fd = new FormData();
       fd.append("name", formData.name);
       fd.append("surname", formData.surname);
@@ -267,7 +284,17 @@ function Form({ defaultPosition }) {
         (typeof formData.position === "string"
           ? formData.position
           : (formData.position?.value || formData.position?.label || ""));
+
       fd.append("position", pos);
+
+      if (formData.extraFiles && formData.extraFiles.length) {
+        formData.extraFiles.forEach((f) => fd.append("extraFiles", f));
+      }
+
+      if (extraNote) {
+        fd.append("extraNote", extraNote);
+      }
+
 
       fd.append("start", formData.start);
       fd.append("finish", formData.finish);
@@ -278,19 +305,55 @@ function Form({ defaultPosition }) {
       if (transcriptFile) fd.append("transcript", transcriptFile);
 
       await axios.post(
-        `${process.env.REACT_APP_API_URL}/internship-applicants`, fd
+        `${process.env.REACT_APP_API_URL}/api/internship-applicants/`,
+        fd
       );
-      alert("ส่งข้อมูลเรียบร้อยแล้ว!\nขอบคุณที่สมัคร");
+
+      Swal.fire({
+        title: "ส่งใบสมัครสำเร็จ!",
+        text: "ขอบคุณที่สมัครฝึกงานกับเรา ทีมงานจะติดต่อกลับไปทางอีเมลของคุณเร็วๆ นี้",
+        icon: "success",
+        confirmButtonText: "ตกลง",
+      });
+
+      if (formRef.current) {
+        formRef.current.reset();
+      }
+
+      setFormData({
+        name: "",
+        surname: "",
+        email: "",
+        position: defaultPosition || "",
+        start: "",
+        finish: "",
+        phone: "",
+        education: "",
+        desc: "",
+        extraFiles: [],
+      });
+
+      setResumeFile(null);
+      setTranscriptFile(null);
+      setExtraNote("");
+      setShowResumeError(false);
+      setShowTranscriptError(false);
 
     } catch (error) {
-      alert("เกิดข้อผิดพลาดในการสร้างข้อมูล กรุณาลองใหม่อีกครั้ง");
+      Swal.fire({
+        title: "เกิดข้อผิดพลาด!",
+        text: "คุณส่งครบจำนวนที่กำหนดแล้ว กรุณาลองใหม่ใน 24 ชั่วโมง",
+        icon: "error",
+        confirmButtonText: "ตกลง",
+      });
     }
+
 
   };
 
   return (
     <div style={formStyle}>
-      <form onSubmit={handleSubmit} autoComplete="off">
+      <form ref={formRef} onSubmit={handleSubmit} autoComplete="off">
         <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
           <div style={{ flex: 1, minWidth: 220 }}>
             <label style={labelStyle}>
@@ -579,7 +642,7 @@ function Form({ defaultPosition }) {
                 {formData.extraFiles.map((file, index) => (
                   <div
                     key={index}
-                    onClick={() => handlePreview(file)} // ✅ คลิกทั้งก้อนดู popup
+                    onClick={() => handlePreview(file)}
                     style={{
                       flexShrink: 0,
                       display: "flex",

@@ -1,112 +1,139 @@
-const express = require("express");
-const cors = require("cors");
-const mysql = require("mysql2");
-const multer = require("multer");
-const path = require("path");
-const fs = require("fs");
-require("dotenv").config();
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
+const dotenv = require('dotenv');
+const fs = require('fs');
+const os = require('os');
+const morgan = require('morgan');
+
+dotenv.config();
 
 const app = express();
-app.use(cors({ origin: process.env.CORS_ORIGIN }));
-app.use(express.json());
+const PORT = process.env.PORT || 4000;
 
-// --- สร้างโฟลเดอร์ uploads ถ้ายังไม่มี ---
-const uploadDir = path.join(__dirname, "uploads");
-if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir);
+// -------------------------------
+// Middlewares พื้นฐาน
+// -------------------------------
+app.use(cors({
+  origin: '*',
+  credentials: true,
+}));
 
-// --- ตั้งค่า multer สำหรับอัปโหลดไฟล์ ---
-const storage = multer.diskStorage({
-    destination: (_, __, cb) => cb(null, uploadDir),
-    filename: (_, file, cb) => {
-        const unique = Date.now() + "-" + Math.round(Math.random() * 1e9);
-        const ext = path.extname(file.originalname);
-        cb(null, file.fieldname + "-" + unique + ext);
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true }));
+
+// -------------------------------
+// ให้ req.user มีค่าไว้ใช้ใน log (ไม่มีระบบ login ก็ guest ไปก่อน)
+// -------------------------------
+app.use((req, res, next) => {
+  req.user = { username: 'anonymous', role: 'guest' };
+  next();
+});
+
+// -------------------------------
+// Logging
+// -------------------------------
+morgan.token('thaidate', () =>
+  new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })
+);
+morgan.token('user', (req) => req.user?.username || 'anonymous');
+morgan.token('role', (req) => req.user?.role || 'guest');
+
+const logFormat =
+  ':thaidate :remote-addr - :user [:role] ":method :url" :status :response-time ms';
+
+app.use(morgan(logFormat));
+
+// -------------------------------
+// Static uploads (resume / transcript)
+// -------------------------------
+const uploadsDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+app.use('/uploads', express.static(uploadsDir));
+
+// -------------------------------
+// Routes หลัก: ฟอร์มสมัครฝึกงาน
+// -------------------------------
+const internshipApplicants = require('./routes/applicants');
+app.use('/api/internship-applicants', internshipApplicants);
+
+// (optional) ทดสอบว่า API ติดอยู่ไหม
+app.get('/', (req, res) => {
+  res.send('Internship API is running');
+});
+
+// -------------------------------
+// Banner Server Start
+// -------------------------------
+const clr = {
+  reset: '\x1b[0m',
+  bold: '\x1b[1m',
+  fg: {
+    magenta: '\x1b[35m',
+    green: '\x1b[32m',
+    cyan: '\x1b[36m',
+    gray: '\x1b[90m',
+  },
+};
+
+function getLocalIPv4() {
+  const nets = os.networkInterfaces();
+  const addrs = [];
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal) addrs.push(net.address);
     }
+  }
+  return addrs;
+}
+
+function thaiNow() {
+  return new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
+}
+
+function pad(str, len) {
+  const s = String(str);
+  const n = Math.max(0, len - s.length);
+  return s + ' '.repeat(n);
+}
+
+function printBanner({ port }) {
+  const cols = Math.max(80, process.stdout.columns || 80);
+  const w = Math.min(cols, 100);
+  const line = '─'.repeat(w - 2);
+  const title = `${clr.bold}${clr.fg.magenta}  API SERVER  ${clr.reset}`;
+  const node = process.version;
+  const mode = process.env.NODE_ENV || 'development';
+  const ips = getLocalIPv4();
+
+  const row = (text) => {
+    const out = pad(text, w - 4);
+    console.log(`┇ ${out} ┇`);
+  };
+
+  console.log(`${clr.fg.magenta}┏${line}┓${clr.reset}`);
+  row(`${title} app`);
+  row(`${clr.fg.cyan}Node${clr.reset}: ${node}   ${clr.fg.cyan}Mode${clr.reset}: ${mode}`);
+  row(`${clr.fg.cyan}Time${clr.reset}: ${thaiNow()}`);
+  row(`${clr.fg.cyan}CORS${clr.reset}: *`);
+  console.log(`┣${'━'.repeat(w - 2)}┫`);
+
+  row(`${clr.fg.green}Local${clr.reset}:   http://localhost:${port}`);
+  ips.forEach((ip, i) =>
+    row(`${i === 0 ? clr.fg.green + 'Network' + clr.reset + ':' : '         '} http://${ip}:${port}`)
+  );
+
+  console.log(`┣${'━'.repeat(w - 2)}┫`);
+  row(`${clr.fg.gray}PID${clr.reset}: ${process.pid}   ${clr.fg.gray}Workdir${clr.reset}: ${process.cwd()}`);
+  console.log(`${clr.fg.magenta}┗${line}┛${clr.reset}`);
+}
+
+// -------------------------------
+// Start Server
+// -------------------------------
+app.listen(PORT, () => {
+  printBanner({ port: PORT });
 });
 
-const upload = multer({
-    storage,
-    fileFilter: (_, file, cb) => {
-        const allowed = [
-            "application/pdf",
-            "application/msword",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "image/jpeg",
-            "image/png"
-        ];
-        if (allowed.includes(file.mimetype)) cb(null, true);
-        else cb(new Error("Unsupported file type"));
-    }
-}).fields([
-    { name: "resume", maxCount: 1 },
-    { name: "transcript", maxCount: 1 }
-]);
-
-// --- สร้างการเชื่อมต่อ MySQL ---
-const db = mysql.createConnection({
-    host: process.env.DB_HOST,
-    port: process.env.DB_PORT,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASS,
-    database: process.env.DB_NAME
-});
-
-// --- ทดสอบการเชื่อมต่อ DB ---
-db.connect((err) => {
-    if (err) console.error("❌ Database connection failed:", err);
-    else console.log("✅ Connected to database!");
-});
-
-// --- Route: Health check ---
-app.get("/health", (_, res) => res.json({ ok: true }));
-
-// --- Route: รับข้อมูลผู้สมัคร ---
-app.post('/internship-applicants', (req, res) => {
-    upload(req, res, (err) => {
-        if (err) return res.status(400).json({ error: err.message });
-
-        const {
-            name, surname, email, position, start, finish, phone, education, desc,
-        } = req.body;
-
-        const resumeFile = req.files?.resume?.[0]?.filename || null;
-        const transcriptFile = req.files?.transcript?.[0]?.filename || null;
-
-        // ⛳️ ตรวจดูค่าที่รับมาจริง (ดีบั๊กได้)
-        console.log({ name, surname, email, position, start, finish, phone, education, desc });
-        console.log('FILES:', req.files && Object.keys(req.files));
-
-        const sql = `
-      INSERT INTO internship_applicants
-      (name, surname, email, position, start_date, finish_date, phone, education, resume_file, transcript_file, description)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `;
-    
-        const params = [
-            name,             
-            surname,           
-            email,             
-            position,          
-            start,             
-            finish,       
-            phone,           
-            education,
-            resumeFile,     
-            transcriptFile,   
-            desc || null      
-        ];
-        db.query(sql, params, (e, r) => {
-            if (e) {
-                console.error('❌ Insert error:', e);
-                return res.status(500).json({ error: 'Database insert failed' });
-            }
-            res.json({ ok: true, id: r.insertId });
-        });
-    });
-});
-
-
-// --- เริ่มเซิร์ฟเวอร์ ---
-app.listen(process.env.PORT, () => {
-    console.log(`🚀 Backend running at http://localhost:${process.env.PORT}`);
-});
