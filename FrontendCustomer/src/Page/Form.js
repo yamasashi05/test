@@ -342,7 +342,7 @@ function Form({ defaultPosition }) {
     } catch (error) {
       Swal.fire({
         title: "เกิดข้อผิดพลาด!",
-        text: "ไม่สามารถส่งใบสมัครได้ กรุณาลองใหม่อีกครั้งในภายหลัง",
+        text: "คุณส่งครบจำนวนที่กำหนดแล้ว กรุณาลองใหม่ใน 24 ชั่วโมง",
         icon: "error",
         confirmButtonText: "ตกลง",
       });

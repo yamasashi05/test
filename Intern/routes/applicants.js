@@ -18,7 +18,7 @@ const storage = multer.diskStorage({
         const unique = Date.now() + "-" + Math.round(Math.random() * 1e9);
         cb(null, file.fieldname + "-" + unique + path.extname(file.originalname));
     },
-}); 
+});
 
 const allowed = [
     "application/pdf",
@@ -39,7 +39,7 @@ const upload = multer({
 }).fields([
     { name: "resume", maxCount: 1 },
     { name: "transcript", maxCount: 1 },
-    { name: "extraFiles", maxCount: 15 }, // ✅ ไฟล์เพิ่มเติมหลายไฟล์
+    { name: "extraFiles", maxCount: 15 },
 ]);
 
 // === สมัคร + แนบไฟล์ทั้งหมดในครั้งเดียว ===
@@ -61,14 +61,15 @@ router.post("/", ipDailyRateLimit, (req, res) => {
             extraNote,
         } = req.body;
 
-        // กันพลาด: บางครั้งฟรอนต์อาจส่ง position เป็น array
+
         if (Array.isArray(position)) position = position[0];
 
         const resume = req.files?.resume?.[0] || null;
         const transcript = req.files?.transcript?.[0] || null;
-        const extras = req.files?.extraFiles || []; // ไฟล์เพิ่มเติม
+        const extras = req.files?.extraFiles || [];
 
-        // 1) บันทึกผู้สมัครลงตารางหลัก
+
+        
         const insertApplicant = `
       INSERT INTO internship_applicants
       (name, surname, email, position, start_date, finish_date, phone, education,
