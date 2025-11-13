@@ -191,6 +191,23 @@
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
 }
 
+/* Force 3 columns layout for company overview cards on wide screens */
+.dashboard-section__grid--three {
+  grid-template-columns: repeat(3, minmax(280px, 1fr));
+}
+
+@media (max-width: 992px) {
+  .dashboard-section__grid--three {
+    grid-template-columns: repeat(2, minmax(220px, 1fr));
+  }
+}
+
+@media (max-width: 576px) {
+  .dashboard-section__grid--three {
+    grid-template-columns: 1fr;
+  }
+}
+
 .dashboard-section__grid--analytics {
   display: grid;
   gap: 1.25rem;
@@ -213,6 +230,137 @@
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+}
+
+.company-overview__card .dashboard-card__title {
+  font-size: 1.1rem;
+}
+
+.company-overview__status {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.company-overview__status-item {
+  background: #f8fafc;
+  border-radius: 14px;
+  padding: 0.55rem 0.85rem;
+  flex: 1 1 48%;
+  min-width: 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.company-overview__status-item span {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.company-overview__status-item strong {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #111827;
+}
+
+.company-overview__invoice-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+}
+
+.company-overview__invoice-column {
+  background: #f8fafc;
+  border-radius: 14px;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  min-height: 100px;
+}
+
+.company-overview__invoice-column__title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #475569;
+  margin: 0 0 0.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.company-overview__invoice-column__title span {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+}
+
+.company-overview__invoice-scroll {
+  max-height: calc(5 * 2.2rem + 0.35rem * 4);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 0.2rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(99, 102, 241, 0.5) transparent;
+}
+
+.company-overview__invoice-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.company-overview__invoice-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.company-overview__invoice-scroll::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.5);
+  border-radius: 999px;
+}
+
+.company-overview__invoice-pills {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.company-overview__invoice-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.25rem 0.5rem;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  color: #0f172a;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  white-space: nowrap;
+  text-align: center;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.company-overview__invoice-pill:hover,
+.company-overview__invoice-pill:focus-visible {
+  transform: translateY(-1px);
+  border-color: #6366f1;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.12), rgba(14, 165, 233, 0.12));
+  box-shadow: 0 6px 16px rgba(99, 102, 241, 0.15);
+  outline: none;
+}
+
+@media (max-width: 480px) {
+  .company-overview__invoice-pills {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.company-overview__invoice-empty {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #94a3b8;
 }
 
 .dashboard-card--compact {

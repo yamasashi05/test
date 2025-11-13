@@ -151,8 +151,11 @@ const PAID_SUBQUERY = `
  * -----------------------------------------------------*/
 router.get('/invoices/paid', async (req, res) => {
   try {
-    const { year, company_id, team_id } = req.query;
+    const { year, company_id, team_id, limit } = req.query;
     const { whereSql, params } = buildFilters({ year, company_id, team_id }, 'invoice_date', 'q.');
+    const limitValue = Number(limit);
+    const limitSql = Number.isFinite(limitValue) && limitValue > 0 ? ' LIMIT ?' : '';
+    const queryParams = limitSql ? [...params, limitValue] : params;
 
     const [rows] = await db.promise().query(
       `
@@ -162,8 +165,10 @@ router.get('/invoices/paid', async (req, res) => {
       LEFT JOIN (${PAID_SUBQUERY}) rs ON rs.invoice_id = q.id
       ${whereSql ? whereSql + ' AND' : 'WHERE'} q.is_invoice = 1
         AND COALESCE(rs.paid_amount,0) >= q.total
+      ORDER BY q.invoice_date DESC
+      ${limitSql}
       `,
-      params
+      queryParams
     );
     res.json(rows);
   } catch (err) {
@@ -176,8 +181,11 @@ router.get('/invoices/paid', async (req, res) => {
  * -----------------------------------------------------*/
 router.get('/invoices/unpaid', async (req, res) => {
   try {
-    const { year, company_id, team_id } = req.query;
+    const { year, company_id, team_id, limit } = req.query;
     const { whereSql, params } = buildFilters({ year, company_id, team_id }, 'invoice_date', 'q.');
+    const limitValue = Number(limit);
+    const limitSql = Number.isFinite(limitValue) && limitValue > 0 ? ' LIMIT ?' : '';
+    const queryParams = limitSql ? [...params, limitValue] : params;
 
     const [rows] = await db.promise().query(
       `
@@ -187,8 +195,10 @@ router.get('/invoices/unpaid', async (req, res) => {
       LEFT JOIN (${PAID_SUBQUERY}) rs ON rs.invoice_id = q.id
       ${whereSql ? whereSql + ' AND' : 'WHERE'} q.is_invoice = 1
         AND COALESCE(rs.paid_amount,0) < q.total
+      ORDER BY q.invoice_date DESC
+      ${limitSql}
       `,
-      params
+      queryParams
     );
     res.json(rows);
   } catch (err) {

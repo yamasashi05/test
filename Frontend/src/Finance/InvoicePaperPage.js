@@ -5,6 +5,7 @@ import axios from 'axios';
 import { Spinner, Alert, Button, ButtonGroup, Modal, Dropdown, Form } from 'react-bootstrap';
 import html2pdf from 'html2pdf.js';
 import "./InvoicePaper.css";
+import useSignatureImage from './useSignatureImage';
 
 const buildInvoiceSubject = (shortName, identifier) => {
     const cleanShort = shortName ? String(shortName).trim() : '';
@@ -38,6 +39,7 @@ export default function InvoicePaperPage() {
     const [previewLoading, setPreviewLoading] = useState(null); // 'email' | 'line'
     const [showLineModal, setShowLineModal] = useState(false);
     const [lineData, setLineData] = useState({ message: '' });
+    const signatureImage = useSignatureImage();
     const [sendingLine, setSendingLine] = useState(false);
     const [lineDisabledReason, setLineDisabledReason] = useState(null);
     const [lineTargets, setLineTargets] = useState([]);
@@ -589,6 +591,7 @@ const handleFileChange = (e) => {
                     company={company || {}}
                     mode="print"
                     copyType={copyType}
+                    
                 />
             </div>
 
