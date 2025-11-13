@@ -7,6 +7,23 @@ import { setInternAllowedPaths, setInternAllowedPathsForUser, getInternAllowedPa
 
 const MySwal = withReactContent(Swal);
 
+const BANK_STATEMENT_PATH = '/bankstatement';
+const DATA_HISTORY_PATH = '/history/:bankType';
+
+// Ensure OCR Bank Statement access always includes Data History access
+const enforceBankHistoryDependency = (paths) => {
+  if (!Array.isArray(paths)) return [];
+  const filtered = paths.filter((p) => typeof p === 'string');
+  const unique = Array.from(new Set(filtered));
+  const hasBankAccess = unique.includes(BANK_STATEMENT_PATH);
+  if (hasBankAccess && !unique.includes(DATA_HISTORY_PATH)) {
+    unique.push(DATA_HISTORY_PATH);
+  } else if (!hasBankAccess) {
+    return unique.filter((p) => p !== DATA_HISTORY_PATH);
+  }
+  return unique;
+};
+
 export default function InternAccessControl() {
   const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
   const [users, setUsers] = useState([]);
@@ -62,7 +79,7 @@ export default function InternAccessControl() {
       .finally(() => setLoadingUsers(false));
   };
 
-  const BASELINE = useMemo(() => ['/my-timesheet','/ai-assistant','/user-profile','/ocr','/settings'], []);
+  const BASELINE = useMemo(() => ['/my-timesheet','/ai-assistant','/user-profile','/ocr','/settings','/reportbug'], []);
 
   // Localized strings (sync with Sidebar language toggle)
   const STR = useMemo(() => ({
@@ -157,7 +174,8 @@ export default function InternAccessControl() {
     { label: 'OCR Document', value: '/ocr-results-doc' },
     { label: 'OCR Tax Certificates', value: '/ocr-results-taxcert' },
     { label: 'OCR Credit card statement', value: '/credit' },
-    { label: 'OCR Bank Statement', value: ['/bankstatement','/history/:bankType'] },
+    { label: 'OCR Bank Statement', value: BANK_STATEMENT_PATH },
+    { label: 'OCR Bank Data History', value: DATA_HISTORY_PATH },
     { label: 'Reconcile', value: '/reconcile' },
     { label: 'Line Group', value: '/linegroup' },
     { label: 'Registration', value: '/registration' },
@@ -181,7 +199,7 @@ export default function InternAccessControl() {
   };
   const toPathArray = useCallback((value) => {
     if (!Array.isArray(value)) return [];
-    return value.filter((v) => typeof v === 'string');
+    return enforceBankHistoryDependency(value);
   }, []);
   const fetchInternAccessState = useCallback(() => {
     setLoadingAccess(true);
@@ -213,11 +231,13 @@ export default function InternAccessControl() {
   }, [getAuthHeaders, internAccessUrl, selectedInternUser, toPathArray]);
   const loadUserPaths = useCallback((username) => {
     if (!username) return [];
-    if (perUserOverrides[username]) {
-      return perUserOverrides[username];
+    const override = perUserOverrides[username];
+    if (Array.isArray(override)) {
+      return enforceBankHistoryDependency(override);
     }
     try {
-      return getInternAllowedPathsForUser(username) || [];
+      const stored = getInternAllowedPathsForUser(username) || [];
+      return enforceBankHistoryDependency(stored);
     } catch (_) {
       return [];
     }
@@ -231,7 +251,7 @@ export default function InternAccessControl() {
     try {
       const raw = localStorage.getItem('intern_allowed_paths');
       const arr = raw ? JSON.parse(raw) : [];
-      setInternPaths(Array.isArray(arr) ? arr.filter((v) => typeof v === 'string') : []);
+      setInternPaths(Array.isArray(arr) ? enforceBankHistoryDependency(arr) : []);
     } catch (_) {
       setInternPaths([]);
     }
@@ -261,12 +281,16 @@ export default function InternAccessControl() {
   const isChecked = (val) => (val ? internPaths.includes(val) : false);
   const togglePath = (val) => {
     if (!val) return;
-    setInternPaths((prev) => (prev.includes(val) ? prev.filter((v) => v !== val) : [...prev, val]));
+    setInternPaths((prev) => enforceBankHistoryDependency(
+      prev.includes(val) ? prev.filter((v) => v !== val) : [...prev, val]
+    ));
   };
   const handleSaveIntern = () => {
-    axios.put(`${internAccessUrl}/global`, { paths: internPaths }, getAuthHeaders())
+    const normalized = enforceBankHistoryDependency(internPaths);
+    setInternPaths(normalized);
+    axios.put(`${internAccessUrl}/global`, { paths: normalized }, getAuthHeaders())
       .then(() => {
-        setInternAllowedPaths(internPaths);
+        setInternAllowedPaths(normalized);
         MySwal.fire(STR[language].swalSavedTitle, STR[language].swalSavedGlobal, 'success');
         fetchInternAccessState();
       })
@@ -294,24 +318,28 @@ export default function InternAccessControl() {
     const username = e.target.value;
     setSelectedInternUser(username);
     const arr = loadUserPaths(username);
-    setSelectedInternPaths(Array.isArray(arr) ? arr : []);
+    setSelectedInternPaths(Array.isArray(arr) ? enforceBankHistoryDependency(arr) : []);
   };
   const handlePickInternUser = (opt) => {
     const username = opt?.value || '';
     setSelectedInternUser(username);
     const arr = loadUserPaths(username);
-    setSelectedInternPaths(Array.isArray(arr) ? arr : []);
+    setSelectedInternPaths(Array.isArray(arr) ? enforceBankHistoryDependency(arr) : []);
   };
   const isUserChecked = (val) => (val ? selectedInternPaths.includes(val) : false);
   const toggleUserPath = (val) => {
     if (!val) return;
-    setSelectedInternPaths((prev) => (prev.includes(val) ? prev.filter((v) => v !== val) : [...prev, val]));
+    setSelectedInternPaths((prev) => enforceBankHistoryDependency(
+      prev.includes(val) ? prev.filter((v) => v !== val) : [...prev, val]
+    ));
   };
   const handleSaveInternUser = () => {
     if (!selectedInternUser) return;
-    axios.put(`${internAccessUrl}/users/${encodeURIComponent(selectedInternUser)}`, { paths: selectedInternPaths }, getAuthHeaders())
+    const normalized = enforceBankHistoryDependency(selectedInternPaths);
+    setSelectedInternPaths(normalized);
+    axios.put(`${internAccessUrl}/users/${encodeURIComponent(selectedInternUser)}`, { paths: normalized }, getAuthHeaders())
       .then(() => {
-        setInternAllowedPathsForUser(selectedInternUser, selectedInternPaths);
+        setInternAllowedPathsForUser(selectedInternUser, normalized);
         MySwal.fire(STR[language].swalSavedTitle, STR[language].swalSavedUser(selectedInternUser), 'success');
         fetchInternAccessState();
       })
@@ -343,10 +371,10 @@ export default function InternAccessControl() {
       });
   };
   // Bulk actions
-  const selectAllGlobal = () => setInternPaths(allOptionValues);
-  const clearAllGlobal = () => setInternPaths([]);
-  const selectAllUser = () => setSelectedInternPaths(allOptionValues);
-  const clearAllUser = () => setSelectedInternPaths([]);
+  const selectAllGlobal = () => setInternPaths(enforceBankHistoryDependency(allOptionValues));
+  const clearAllGlobal = () => setInternPaths(enforceBankHistoryDependency([]));
+  const selectAllUser = () => setSelectedInternPaths(enforceBankHistoryDependency(allOptionValues));
+  const clearAllUser = () => setSelectedInternPaths(enforceBankHistoryDependency([]));
 
   const globalSelectedCount = internPaths.length;
   const userSelectedCount = selectedInternPaths.length;
