@@ -148,6 +148,12 @@ export default function TaxMonthlyCards() {
       selectMonth: 'เลือกเดือน',
       searchCompanyPlaceholder: '🔍 ค้นหาชื่อบริษัท...',
       monthlyTaxItems: 'รายการภาษีรายเดือน',
+      // Add company modal
+      addCompanyButton: 'เพิ่มบริษัท',
+      addCompanyModalTitle: 'เลือกบริษัทเพื่อแสดงในเดือนนี้',
+      addCompanyPlaceholder: 'เลือกหรือค้นหาบริษัท...',
+      addCompanyNoMore: 'ไม่มีบริษัทให้เพิ่มในเดือนนี้แล้ว',
+      addCompanyNoMatch: 'ไม่พบบริษัทที่ตรงกับการค้นหา',
       // Tips
       clickCardTip: 'คลิกการ์ดเพื่อเลือก/แก้ไขหัวข้อและข้อมูลภาษี',
       // Board selection controls
@@ -254,6 +260,12 @@ export default function TaxMonthlyCards() {
       selectMonth: 'Select Month',
       searchCompanyPlaceholder: '🔍 Search company name...',
       monthlyTaxItems: 'Monthly Tax Items',
+      // Add company modal
+      addCompanyButton: 'Add Company',
+      addCompanyModalTitle: 'Select a company to show this month',
+      addCompanyPlaceholder: 'Select or search company...',
+      addCompanyNoMore: 'No more companies to add for this month',
+      addCompanyNoMatch: 'No companies match your search',
       // Tips
       clickCardTip: 'Click the card to select/edit items and tax details',
       // Board selection controls
@@ -1927,7 +1939,7 @@ export default function TaxMonthlyCards() {
             className="ms-2 rounded-pill"
             onClick={() => { setSelectedCompanyIdToAdd(null); setShowAddCompanyModal(true); }}
           >
-            <i className="bi bi-plus-circle me-1" /> Add Company
+            <i className="bi bi-plus-circle me-1" /> {L.addCompanyButton}
           </Button>
         </div>
       </div>
@@ -1955,23 +1967,23 @@ export default function TaxMonthlyCards() {
       {/* Modal: Add Company Card */}
       <Modal show={showAddCompanyModal} onHide={() => setShowAddCompanyModal(false)}>
         <Modal.Header closeButton>
-          <Modal.Title>Select a company to show this month</Modal.Title>
+          <Modal.Title>{L.addCompanyModalTitle}</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <Form.Group controlId="addCompanySelect">
-            <Form.Label>Company</Form.Label>
+            <Form.Label>{L.company}</Form.Label>
             <Select
               classNamePrefix="add-company-select"
               options={addCompanyOptions}
               value={addCompanyOptions.find(opt => opt.value === selectedCompanyIdToAdd) || null}
               onChange={(option) => setSelectedCompanyIdToAdd(option ? option.value : null)}
-              placeholder="Select or search company..."
+              placeholder={L.addCompanyPlaceholder}
               isClearable
               isDisabled={companiesAvailableToAdd.length === 0}
               filterOption={filterCompanyOption}
               noOptionsMessage={() => companiesAvailableToAdd.length === 0
-                ? 'No more companies to add for this month'
-                : 'No companies match your search'}
+                ? L.addCompanyNoMore
+                : L.addCompanyNoMatch}
             />
             {companiesAvailableToAdd.length === 0 && (
               <Alert variant="info" className="mt-2 mb-0">No more companies to add for this month</Alert>
