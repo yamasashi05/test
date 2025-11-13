@@ -30,7 +30,7 @@ import {
   PieChart,
   Pie,
 } from "recharts";
-import { FaSearch } from "react-icons/fa";
+
 import Swal from "sweetalert2";
 import io from "socket.io-client";
 import "./BugTracking.css";
@@ -54,6 +54,7 @@ export default function BugTracking() {
   const [workloadData, setWorkloadData] = useState([]);
   const [activeSource, setActiveSource] = useState(null);
   const [activeBar, setActiveBar] = useState(null);
+  const [myTeams, setMyTeams] = useState([]);
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedAssignee, setSelectedAssignee] = useState([]);
   const [filters, setFilters] = useState({
@@ -181,7 +182,7 @@ export default function BugTracking() {
         images: "Images",
         noImages: "No images available",
         noData: "No bug data",
-        myTask: "Assigned ny Me",
+        myTask: "Assigned By Me",
         chartTitle: {
           dailyStatus: "Bugs by Status",
           dailyTrend: "Daily Open/Closed Bugs",
@@ -242,11 +243,14 @@ export default function BugTracking() {
         statusFilter: "Quick Status Filter",
         statusFilterMap: {
           all: "All Tasks",
-          waiting: "To Do",
+          waiting: "Waiting",
           in_progress: "In Progress",
           done: "Completed",
           cancel: "Cancelled",
         },
+        clear: "Clear",
+         titleinfo: "No Results Found",
+          textinfo: "We couldn’t find any data that matches your search criteria.",
         loading: "Loading...",
       },
       th: {
@@ -331,6 +335,9 @@ export default function BugTracking() {
           done: "เสร็จสิ้น",
           cancel: "ยกเลิก",
         },
+        clear: "รีเซ็ต",
+          titleinfo: "ไม่พบข้อมูล",
+          textinfo: "ไม่มีข้อมูลที่ตรงกับเงื่อนไขที่เลือก",
         loading: "กำลังโหลด...",
       },
     }),
@@ -357,7 +364,7 @@ export default function BugTracking() {
           headers: { Authorization: `Bearer ${token}` },
         }
       );
-      console.log("params", params);
+      // console.log("params", params);
       // console.log(res.data.data, "fetch Bugs");
       // console.log(res.data.meta, "fetch PAges");
 
@@ -368,11 +375,12 @@ export default function BugTracking() {
       if (res.data?.data.length === 0) {
         Swal.fire({
           icon: "info",
-          title: "ไม่พบข้อมูล",
-          text: "ไม่มีข้อมูลที่ตรงกับเงื่อนไขที่เลือก",
+          title: STR[language].titleinfo,
+          text: STR[language].textinfo,
           confirmButtonText: "ตกลง",
         });
       }
+
 
       // ดึงข้อมูลสรุป
       await Promise.all([fetchBugSummary(), fetchWorkload()]);
@@ -386,6 +394,15 @@ export default function BugTracking() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const fetchMyTeams = async () => {
+    const res = await axios.get(
+      `${process.env.REACT_APP_API_URL}/api/teams/my`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    // console.log("My Teams:", res.data);
+    return res.data; 
   };
 
   const fetchMyTasks = () => {
@@ -582,6 +599,10 @@ export default function BugTracking() {
   };
 
   useEffect(() => {
+    fetchMyTeams().then(setMyTeams);
+  }, []);
+
+  useEffect(() => {
     fetchBugs({ ...filters, page });
   }, [page]);
 
@@ -615,7 +636,7 @@ export default function BugTracking() {
 
     setSocket(s);
 
-    s.on("connect", () => console.log("✅ Socket connected"));
+    // s.on("connect", () => console.log("✅ Socket connected"));
     s.on("bugUpdated", () => {
       fetchBugs({ progress: selectedStatus || "" });
       fetchBugSummary();
@@ -917,7 +938,7 @@ export default function BugTracking() {
                   }}
                   title="Clear all filters"
                 >
-                  ❌ Clear
+                 {STR[language].clear} 
                 </Button>
               </Col>
             </Row>
@@ -1279,15 +1300,18 @@ export default function BugTracking() {
 
                         <td>
                           {/* ปุ่มรับงาน — เฉพาะงานที่ยัง open */}
-                          {bug.progress === "open" && (
-                            <Button
-                              size="sm"
-                              variant="outline-primary"
-                              onClick={() => handleAcceptBug(bug.id)}
-                            >
-                              {STR[language].accept}
-                            </Button>
-                          )}
+                          {bug.progress === "open" &&
+                            myTeams.some(
+                              (t) => t.team_name === "IT SUPPORT"
+                            ) && (
+                              <Button
+                                size="sm"
+                                variant="outline-primary"
+                                onClick={() => handleAcceptBug(bug.id)}
+                              >
+                                {STR[language].accept}
+                              </Button>
+                            )}
 
                           {/* ปุ่ม Complete / Cancel — เฉพาะคนที่เป็นผู้รับงาน */}
                           {bug.progress === "in_progress" &&
