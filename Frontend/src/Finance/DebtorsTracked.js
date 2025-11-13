@@ -7,10 +7,113 @@ import './DebtorsTracked.css';
 
 
 // ===== Utils =====
-const fmtBaht = (n = 0) =>
-  (Number(n) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' บาท';
+const fmtBaht = (n = 0, suffix = ' บาท', locale = 'th-TH') =>
+  (Number(n) || 0).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + suffix;
 
 const TH_MONTHS = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const EN_MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// Simple local i18n synced with Sidebar language button
+const STR = {
+  th: {
+    title: 'ลูกหนี้ที่ติดตาม',
+    modeSelected: 'เฉพาะที่ติดตาม',
+    modeAll: 'ทั้งหมด',
+    year: 'ปี',
+    monthAll: 'ทั้งปี',
+    searchPlaceholder: 'ค้นหาชื่อลูกค้า...',
+    chooseDebtors: 'เลือกลูกหนี้',
+    reset: 'เริ่มใหม่',
+    exportExcel: 'Export Excel',
+    loading: 'กำลังโหลดลูกหนี้…',
+    noData: (y, mName) => `ไม่มีข้อมูลลูกหนี้สำหรับปี ${y}${mName ? ` เดือน ${mName}` : ''}`,
+    summaryPending: 'รวมรอรับชำระ',
+    summaryOverdue: 'รวมพ้นกำหนด',
+    summaryTotal: 'รวมค้างทั้งหมด',
+    pending: 'รอรับชำระ',
+    pendingItems: 'รายการรอรับ',
+    overdue: 'พ้นกำหนด',
+    overdueItems: 'รายการพ้นกำหนด',
+    total: 'รวมค้าง',
+    customer: 'ลูกค้า',
+    perPage: '/หน้า',
+    perPageTitle: 'แสดงต่อหน้า',
+    itemsWord: 'รายการ',
+    totalItems: (n) => `รวม ${n.toLocaleString('th-TH')} รายการ`,
+    prev: 'ก่อนหน้า',
+    next: 'ถัดไป',
+    pageXofY: (p, t) => `หน้า ${p}/${t}`,
+    pickerTitle: (max) => `รายชื่อลูกหนี้ (เลือกได้สูงสุด ${max} ราย)`,
+    pickerEmpty: 'ไม่มีรายชื่อลูกหนี้ให้เลือกในช่วงนี้',
+    selectedXofY: (x, y) => `เลือกแล้ว ${x}/${y}`,
+    clearSelection: 'ล้างการเลือก',
+    cancel: 'ยกเลิก',
+    confirm: 'ยืนยัน',
+    sortBy: 'เรียงโดย',
+    sortDirAsc: 'น้อย→มาก',
+    sortDirDesc: 'มาก→น้อย',
+    sortLabel: {
+      overdueAmount: 'เรียง: พ้นกำหนด',
+      pendingAmount: 'เรียง: รอรับชำระ',
+      total: 'เรียง: รวมค้าง',
+      pendingCount: 'เรียง: จำนวนรอรับ',
+      overdueCount: 'เรียง: จำนวนพ้นกำหนด',
+      name: 'เรียง: ชื่อลูกค้า',
+    },
+    months: TH_MONTHS,
+    currencySuffix: ' บาท',
+    locale: 'th-TH',
+  },
+  en: {
+    title: 'Debtors Tracked',
+    modeSelected: 'Selected',
+    modeAll: 'All',
+    year: 'Year',
+    monthAll: 'All year',
+    searchPlaceholder: 'Search customer…',
+    chooseDebtors: 'Choose debtors',
+    reset: 'Reset',
+    exportExcel: 'Export Excel',
+    loading: 'Loading debtors…',
+    noData: (y, mName) => `No debtor data for ${y}${mName ? `, ${mName}` : ''}`,
+    summaryPending: 'Pending total',
+    summaryOverdue: 'Overdue total',
+    summaryTotal: 'Total outstanding',
+    pending: 'Pending',
+    pendingItems: 'Pending items',
+    overdue: 'Overdue',
+    overdueItems: 'Overdue items',
+    total: 'Total',
+    customer: 'Customer',
+    perPage: '/page',
+    perPageTitle: 'Per page',
+    itemsWord: 'items',
+    totalItems: (n) => `Total ${n.toLocaleString('en-US')} items`,
+    prev: 'Prev',
+    next: 'Next',
+    pageXofY: (p, t) => `Page ${p}/${t}`,
+    pickerTitle: (max) => `Debtors (select up to ${max})`,
+    pickerEmpty: 'No debtors available',
+    selectedXofY: (x, y) => `Selected ${x}/${y}`,
+    clearSelection: 'Clear',
+    cancel: 'Cancel',
+    confirm: 'Confirm',
+    sortBy: 'Sort by',
+    sortDirAsc: 'Asc',
+    sortDirDesc: 'Desc',
+    sortLabel: {
+      overdueAmount: 'Sort: Overdue',
+      pendingAmount: 'Sort: Pending',
+      total: 'Sort: Total',
+      pendingCount: 'Sort: Pending count',
+      overdueCount: 'Sort: Overdue count',
+      name: 'Sort: Customer name',
+    },
+    months: EN_MONTHS,
+    currencySuffix: ' THB',
+    locale: 'en-US',
+  },
+};
 
 const getMonthFromDate = (v) => {
   if (!v) return null;
@@ -71,7 +174,7 @@ function buildCustomerMap(unpaidRaw, overdueRaw, month = 0) {
 }
 
 // ===== Presentation components =====
-function DebtorCard({ item, onClick }) {
+function DebtorCard({ item, onClick, L }) {
   const pendingCount = Number(item.pendingCount) || 0;
   const overdueCount = Number(item.overdueCount) || 0;
 
@@ -83,20 +186,20 @@ function DebtorCard({ item, onClick }) {
     >
       <span className="debtors-card__name">{item.name}</span>
       <div className="debtors-card__metric">
-        <span className="debtors-card__metric-label">รอรับชำระ</span>
-        <span className="debtors-card__metric-value">{fmtBaht(item.pendingAmount)}</span>
+        <span className="debtors-card__metric-label">{L?.pending || 'รอรับชำระ'}</span>
+        <span className="debtors-card__metric-value">{fmtBaht(item.pendingAmount, L?.currencySuffix || ' บาท', L?.locale || 'th-TH')}</span>
         <span className="debtors-card__metric-count">
-          {pendingCount.toLocaleString('th-TH')} รายการ
+          {pendingCount.toLocaleString(L?.locale || 'th-TH')} {L?.itemsWord || 'รายการ'}
         </span>
       </div>
       <span className="debtors-card__divider" aria-hidden="true" />
       <div className="debtors-card__metric">
-        <span className="debtors-card__metric-label debtors-card__metric-label--overdue">พ้นกำหนด</span>
+        <span className="debtors-card__metric-label debtors-card__metric-label--overdue">{L?.overdue || 'พ้นกำหนด'}</span>
         <span className="debtors-card__metric-value debtors-card__metric-value--overdue">
-          {fmtBaht(item.overdueAmount)}
+          {fmtBaht(item.overdueAmount, L?.currencySuffix || ' บาท', L?.locale || 'th-TH')}
         </span>
         <span className="debtors-card__metric-count">
-          {overdueCount.toLocaleString('th-TH')} รายการ
+          {overdueCount.toLocaleString(L?.locale || 'th-TH')} {L?.itemsWord || 'รายการ'}
         </span>
       </div>
     </button>
@@ -110,6 +213,7 @@ function DebtorsPicker({
   initialSelectedIds = [],
   onClose,
   onConfirm,
+  L,
 }) {
   const [selectedIds, setSelectedIds] = useState(initialSelectedIds);
 
@@ -141,12 +245,12 @@ function DebtorsPicker({
       <div className="modal-dialog modal-dialog-scrollable" onClick={(e) => e.stopPropagation()}>
         <div className="modal-content">
           <div className="modal-header">
-            <h6 className="modal-title">รายชื่อลูกหนี้ (เลือกได้สูงสุด {maxSelect} ราย)</h6>
+            <h6 className="modal-title">{L?.pickerTitle ? L.pickerTitle(maxSelect) : `รายชื่อลูกหนี้ (เลือกได้สูงสุด ${maxSelect} ราย)`}</h6>
             <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
           </div>
           <div className="modal-body">
             {options.length === 0 ? (
-              <div className="text-muted small">ไม่มีรายชื่อลูกหนี้ให้เลือกในช่วงนี้</div>
+              <div className="text-muted small">{L?.pickerEmpty || 'ไม่มีรายชื่อลูกหนี้ให้เลือกในช่วงนี้'}</div>
             ) : (
               <div className="list-group">
                 {options.map((op) => {
@@ -174,12 +278,12 @@ function DebtorsPicker({
             )}
           </div>
           <div className="modal-footer d-flex justify-content-between">
-            <div className="small text-muted">เลือกแล้ว {selectedIds.length}/{maxSelect}</div>
+            <div className="small text-muted">{L?.selectedXofY ? L.selectedXofY(selectedIds.length, maxSelect) : `เลือกแล้ว ${selectedIds.length}/${maxSelect}`}</div>
             <div className="d-flex gap-2">
-              <button type="button" className="btn btn-light" onClick={() => setSelectedIds([])}>ล้างการเลือก</button>
-              <button type="button" className="btn btn-secondary" onClick={onClose}>ยกเลิก</button>
+              <button type="button" className="btn btn-light" onClick={() => setSelectedIds([])}>{L?.clearSelection || 'ล้างการเลือก'}</button>
+              <button type="button" className="btn btn-secondary" onClick={onClose}>{L?.cancel || 'ยกเลิก'}</button>
               <button type="button" className="btn btn-primary" onClick={() => onConfirm?.(selectedIds)} disabled={options.length === 0}>
-                ยืนยัน
+                {L?.confirm || 'ยืนยัน'}
               </button>
             </div>
           </div>
@@ -206,7 +310,7 @@ export default function DebtorsTracked({
   companyId,
   teamId,
   year = new Date().getFullYear(),
-  title = 'ลูกหนี้ที่ติดตาม',
+  title,
   initialMode = 'selected',
   maxSelect = 4,
   enableMonthFilter = true,
@@ -215,6 +319,20 @@ export default function DebtorsTracked({
 }) {
   const STORAGE_KEY = 'debtorsTracked.selected';
   const reportsBase = `${process.env.REACT_APP_API_URL}/api/dashboardsme`;
+
+  // ====== Language (sync with Sidebar toggle) ======
+  const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
+  useEffect(() => {
+    const onLangEvt = (e) => setLanguage(e?.detail || localStorage.getItem('language') || 'th');
+    const onStorage = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
+    window.addEventListener('language-changed', onLangEvt);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('language-changed', onLangEvt);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+  const L = STR[language] || STR.th;
 
   // ---------- state ----------
   const [loading, setLoading] = useState(true);
@@ -439,7 +557,7 @@ export default function DebtorsTracked({
     } catch (err) {
       console.error('exportExcel error', err);
       // ถ้าต้องการ fallback เป็น CSV เดิม ให้ใส่โค้ดเดิมตรงนี้ได้
-      alert('ดาวน์โหลดไฟล์ไม่สำเร็จ');
+      alert(language === 'en' ? 'Download failed' : 'ดาวน์โหลดไฟล์ไม่สำเร็จ');
     }
   };
 
@@ -447,7 +565,7 @@ export default function DebtorsTracked({
     <div className="debtors-tracked container-fluid p-0">
       {/* Header + controls */}
       <div className="debtors-tracked__header d-flex flex-wrap align-items-center gap-2">
-        <h6 className="m-0 fw-bold">{title}</h6>
+        <h6 className="m-0 fw-bold">{title || L.title}</h6>
 
         {/* โหมด */}
         <select
@@ -457,12 +575,12 @@ export default function DebtorsTracked({
           onChange={(e) => setMode(e.target.value)}
           title="โหมดแสดงผล"
         >
-          <option value="selected">เฉพาะที่ติดตาม</option>
-          <option value="all">ทั้งหมด</option>
+          <option value="selected">{L.modeSelected}</option>
+          <option value="all">{L.modeAll}</option>
         </select>
 
         {/* ปี (read-only จาก props) */}
-        <span className="badge text-bg-light">ปี {year}</span>
+        <span className="badge text-bg-light">{L.year} {year}</span>
 
         {/* เดือน */}
         {enableMonthFilter && (
@@ -473,9 +591,9 @@ export default function DebtorsTracked({
             onChange={(e) => setMonth(Number(e.target.value))}
             title="เดือน"
           >
-            <option value={0}>ทั้งปี</option>
+            <option value={0}>{L.monthAll}</option>
             {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-              <option key={m} value={m}>{TH_MONTHS[m]}</option>
+              <option key={m} value={m}>{L.months[m]}</option>
             ))}
           </select>
         )}
@@ -486,7 +604,7 @@ export default function DebtorsTracked({
             type="text"
             className="form-control form-control-sm"
             style={{ width: 220 }}
-            placeholder="ค้นหาชื่อลูกค้า..."
+            placeholder={L.searchPlaceholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -497,7 +615,7 @@ export default function DebtorsTracked({
           {mode === 'selected' && (
             <>
               <button type="button" className="btn btn-sm btn-primary" onClick={() => setShowPicker(true)} disabled={loading}>
-                เลือกลูกหนี้
+                {L.chooseDebtors}
               </button>
               <button
                 type="button"
@@ -507,12 +625,12 @@ export default function DebtorsTracked({
                   setSelectionVersion((v) => v + 1);
                 }}
               >
-                เริ่มใหม่
+                {L.reset}
               </button>
             </>
           )}
           <button type="button" className="btn btn-sm btn-outline-success" onClick={exportCSV} disabled={loading}>
-            Export Excel
+            {L.exportExcel}
           </button>
 
         </div>
@@ -520,13 +638,13 @@ export default function DebtorsTracked({
 
       {/* Summary */}
       <div className="debtors-tracked__summary alert alert-light d-flex flex-wrap gap-3 align-items-center">
-        <div><strong>รวมรอรับชำระ:</strong> {fmtBaht(summary.pendingAmount)} <span className="text-muted">({summary.pendingCount} รายการ)</span></div>
-        <div><strong>รวมพ้นกำหนด:</strong> {fmtBaht(summary.overdueAmount)} <span className="text-muted">({summary.overdueCount} รายการ)</span></div>
-        <div className="ms-auto"><strong>รวมค้างทั้งหมด:</strong> {fmtBaht(summary.total)}</div>
+        <div><strong>{L.summaryPending}:</strong> {fmtBaht(summary.pendingAmount, L.currencySuffix, L.locale)} <span className="text-muted">({summary.pendingCount} {L.itemsWord})</span></div>
+        <div><strong>{L.summaryOverdue}:</strong> {fmtBaht(summary.overdueAmount, L.currencySuffix, L.locale)} <span className="text-muted">({summary.overdueCount} {L.itemsWord})</span></div>
+        <div className="ms-auto"><strong>{L.summaryTotal}:</strong> {fmtBaht(summary.total, L.currencySuffix, L.locale)}</div>
       </div>
 
-      {loading && <div className="text-muted">กำลังโหลดลูกหนี้…</div>}
-      {!loading && dataMap.size === 0 && <div className="text-muted">ไม่มีข้อมูลลูกหนี้สำหรับปี {year}{month ? ` เดือน ${TH_MONTHS[month]}` : ''}</div>}
+      {loading && <div className="text-muted">{L.loading}</div>}
+      {!loading && dataMap.size === 0 && <div className="text-muted">{L.noData(year, month ? L.months[month] : '')}</div>}
 
       {/* Mode: selected (การ์ด) */}
       {mode === 'selected' && (
@@ -540,27 +658,51 @@ export default function DebtorsTracked({
       {/* Mode: all (ตาราง + เพจ) */}
       {mode === 'all' && (
         <div className="card">
-          <div className="table-responsive">
+          <div className="d-flex align-items-center justify-content-end gap-2 p-2 border-bottom">
+            <select
+              className="form-select form-select-sm"
+              value={sortKey}
+              onChange={(e) => setSortKey(e.target.value)}
+              style={{ width: 180 }}
+              title={L.sortBy}
+            >
+              <option value="overdueAmount">{L.sortLabel.overdueAmount}</option>
+              <option value="pendingAmount">{L.sortLabel.pendingAmount}</option>
+              <option value="total">{L.sortLabel.total}</option>
+              <option value="pendingCount">{L.sortLabel.pendingCount}</option>
+              <option value="overdueCount">{L.sortLabel.overdueCount}</option>
+              <option value="name">{L.sortLabel.name}</option>
+            </select>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary"
+              onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+              title={L.sortBy}
+            >
+              {sortDir === 'asc' ? L.sortDirAsc : L.sortDirDesc}
+            </button>
+          </div>
+          <div className="debtors-tracked__table-wrapper debtors-tracked__table-wrapper--stacked">
             <table className="table table-sm table-hover align-middle mb-0">
               <thead className="table-light">
                 <tr>
                   <th style={{ cursor: 'pointer' }} onClick={() => changeSort('name')}>
-                    ลูกค้า {sortKey === 'name' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                    {L.customer} {sortKey === 'name' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
                   </th>
                   <th className="text-end" style={{ cursor: 'pointer' }} onClick={() => changeSort('pendingAmount')}>
-                    รอรับชำระ {sortKey === 'pendingAmount' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                    {L.pending} {sortKey === 'pendingAmount' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
                   </th>
                   <th className="text-end" style={{ cursor: 'pointer' }} onClick={() => changeSort('pendingCount')}>
-                    รายการรอรับ {sortKey === 'pendingCount' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                    {L.pendingItems} {sortKey === 'pendingCount' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
                   </th>
                   <th className="text-end" style={{ cursor: 'pointer' }} onClick={() => changeSort('overdueAmount')}>
-                    พ้นกำหนด {sortKey === 'overdueAmount' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                    {L.overdue} {sortKey === 'overdueAmount' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
                   </th>
                   <th className="text-end" style={{ cursor: 'pointer' }} onClick={() => changeSort('overdueCount')}>
-                    รายการพ้นกำหนด {sortKey === 'overdueCount' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                    {L.overdueItems} {sortKey === 'overdueCount' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
                   </th>
                   <th className="text-end" style={{ cursor: 'pointer' }} onClick={() => changeSort('total')}>
-                    รวมค้าง {sortKey === 'total' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
+                    {L.total} {sortKey === 'total' ? (sortDir === 'asc' ? '▲' : '▼') : ''}
                   </th>
                 </tr>
               </thead>
@@ -569,17 +711,17 @@ export default function DebtorsTracked({
                   const total = Number(r.pendingAmount || 0) + Number(r.overdueAmount || 0);
                   return (
                     <tr key={r.id}>
-                      <td>{r.name}</td>
-                      <td className="text-end">{fmtBaht(r.pendingAmount)}</td>
-                      <td className="text-end">{(Number(r.pendingCount) || 0).toLocaleString('th-TH')}</td>
-                      <td className="text-end">{fmtBaht(r.overdueAmount)}</td>
-                      <td className="text-end">{(Number(r.overdueCount) || 0).toLocaleString('th-TH')}</td>
-                      <td className="text-end">{fmtBaht(total)}</td>
+                      <td className="dt-name">{r.name}</td>
+                      <td className="text-end dt-pending-amount" data-label={L.pending}>{fmtBaht(r.pendingAmount, L.currencySuffix, L.locale)}</td>
+                      <td className="text-end dt-pending-count" data-label={L.pendingItems}>{(Number(r.pendingCount) || 0).toLocaleString(L.locale)}</td>
+                      <td className="text-end dt-overdue-amount" data-label={L.overdue}>{fmtBaht(r.overdueAmount, L.currencySuffix, L.locale)}</td>
+                      <td className="text-end dt-overdue-count" data-label={L.overdueItems}>{(Number(r.overdueCount) || 0).toLocaleString(L.locale)}</td>
+                      <td className="text-end dt-total" data-label={L.total}>{fmtBaht(total, L.currencySuffix, L.locale)}</td>
                     </tr>
                   );
                 })}
                 {pagedAll.length === 0 && (
-                  <tr><td colSpan={6} className="text-center text-muted py-4">ไม่พบข้อมูล</td></tr>
+                  <tr><td colSpan={6} className="text-center text-muted py-4">{language === 'en' ? 'No data' : 'ไม่พบข้อมูล'}</td></tr>
                 )}
               </tbody>
             </table>
@@ -587,21 +729,21 @@ export default function DebtorsTracked({
 
           {/* Pagination */}
           <div className="d-flex align-items-center justify-content-between p-2">
-            <div className="small text-muted">รวม {sortedAll.length.toLocaleString('th-TH')} รายการ</div>
+            <div className="small text-muted">{L.totalItems(sortedAll.length)}</div>
             <div className="d-flex align-items-center gap-2">
               <select
                 className="form-select form-select-sm"
                 value={pageSize}
                 onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
                 style={{ width: 80 }}
-                title="แสดงต่อหน้า"
+                title={L.perPageTitle}
               >
-                {[10, 12, 20, 30, 50, 100].map((n) => <option key={n} value={n}>{n}/หน้า</option>)}
+                {[10, 12, 20, 30, 50, 100].map((n) => <option key={n} value={n}>{n}{L.perPage}</option>)}
               </select>
               <div className="btn-group">
-                <button className="btn btn-sm btn-outline-secondary" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>ก่อนหน้า</button>
-                <span className="btn btn-sm btn-light disabled">หน้า {page}/{totalPages}</span>
-                <button className="btn btn-sm btn-outline-secondary" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>ถัดไป</button>
+                <button className="btn btn-sm btn-outline-secondary" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>{L.prev}</button>
+                <span className="btn btn-sm btn-light disabled">{L.pageXofY(page, totalPages)}</span>
+                <button className="btn btn-sm btn-outline-secondary" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>{L.next}</button>
               </div>
             </div>
           </div>
@@ -614,6 +756,7 @@ export default function DebtorsTracked({
         options={options}
         maxSelect={maxSelect}
         initialSelectedIds={selectedList.map((x) => x.id)}
+        L={L}
         onClose={() => setShowPicker(false)}
         onConfirm={(ids) => {
           const picked = ids.map((id) => dataMap.get(id)).filter(Boolean).slice(0, maxSelect);

@@ -20,13 +20,22 @@ import "./CompanyDashboard.css";
 
 const socket = io(process.env.REACT_APP_API_URL);
 
+const createEmptySummary = () => ({
+  sales_today: 0,
+  sales_month: 0,
+  sales_year: 0,
+  net_income: 0,
+  total_expense: 0,
+  company_name: "",
+});
+
 // i18n (EN/TH) driven by Sidebar's language button via localStorage/events
 const translations = {
   th: {
     months: ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."],
     baht: "บาท",
     items: "รายการ",
-    noDataForPeriod: "ยังไม่มีข้อมูลสำหรับช่วงเวลานี้",
+    noDataForPeriod: "ยังไม่มีข้อมูล",
     loadingCompany: "กำลังโหลดข้อมูลบริษัท...",
     error: "ผิดพลาด",
     companyLoadFailed: "โหลดข้อมูลบริษัทไม่สำเร็จ",
@@ -50,6 +59,7 @@ const translations = {
     creditnote: "ใบลดหนี้",
     companySelectPlaceholder: "กรุณาเลือกบริษัท",
     companySubtitle: "ภาพรวมการขายและเอกสารสำคัญของบริษัทในที่เดียว",
+    noCompanies: "ไม่มีบริษัทให้แสดง",
     tabQuotation: "ใบเสนอราคา",
     tabInvoice: "แจ้งหนี้",
     tabReceipt: "ใบเสร็จรับเงิน",
@@ -76,7 +86,7 @@ const translations = {
     months: ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
     baht: "Baht",
     items: "items",
-    noDataForPeriod: "No data for this period yet",
+    noDataForPeriod: "No data found",
     loadingCompany: "Loading company data...",
     error: "Error",
     companyLoadFailed: "Failed to load company data",
@@ -100,6 +110,7 @@ const translations = {
     creditnote: "Credit note",
     companySelectPlaceholder: "Please select a company",
     companySubtitle: "Sales overview and key documents in one place",
+    noCompanies: "No companies to show",
     tabQuotation: "Quotation",
     tabInvoice: "Invoice",
     tabReceipt: "Receipt",
@@ -271,14 +282,7 @@ function CompanyDashboard() {
   const [selectedMonth, setSelectedMonth] = useState(0);
   const [loadingDashboard, setLoadingDashboard] = useState(true);
   const [receiptsMonthly, setReceiptsMonthly] = useState([]);
-  const [summary, setSummary] = useState({
-    sales_today: 0,
-    sales_month: 0,
-    sales_year: 0,
-    net_income: 0,
-    total_expense: 0,
-    company_name: "",
-  });
+  const [summary, setSummary] = useState(createEmptySummary);
 
   // Team dashboard states
   const [teamKpis, setTeamKpis] = useState({
@@ -323,6 +327,147 @@ function CompanyDashboard() {
   // All doc category
   const [allDocCategory, setAllDocCategory] = useState("quotation");
 
+  // Detect when no real company is selected (e.g., path is '/:companyId/sme-dashboard')
+  const invalidCompanyParam = !companyId || String(companyId).includes(":");
+
+  // All-companies lightweight overview (hooks must be before any early returns)
+  const [allOverviewLoading, setAllOverviewLoading] = useState(false);
+  const [allOverview, setAllOverview] = useState({
+    quotations: { count: 0, amount: 0 },
+    invoices: { count: 0, amount: 0 },
+    receipts: { count: 0, amount: 0 },
+  });
+  const [allCompaniesOverview, setAllCompaniesOverview] = useState([]); // per-company counts for no-selected view
+  const [companyInvoiceSamples, setCompanyInvoiceSamples] = useState({});
+
+  useEffect(() => {
+    const run = async () => {
+      if (!token) return;
+      if (!invalidCompanyParam) return; // only when no company selected
+      setAllOverviewLoading(true);
+      try {
+        const headers = { Authorization: `Bearer ${token}` };
+        const listRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, { headers });
+        const companies = Array.isArray(listRes.data) ? listRes.data : [];
+        let totalQCount = 0,
+          totalQAmount = 0,
+          totalICount = 0,
+          totalIAmount = 0,
+          totalRCount = 0,
+          totalRAmount = 0;
+        const perCompany = [];
+
+        for (const company of companies) {
+          const cid = company.id;
+          try {
+            const commonParams = { company_id: cid, limit: 500 };
+            const [qNoInvRes, qInvRes, qExpiredRes, iSumRes, rSumRes] = await Promise.all([
+              axios.get(`${reportsBase}/quotations/no-invoice`, { params: commonParams, headers }),
+              axios.get(`${reportsBase}/quotations/invoiced`, { params: commonParams, headers }),
+              axios.get(`${reportsBase}/quotations/expired`, { params: commonParams, headers }),
+              axios.get(`${reportsBase}/invoices/summary`, { params: { company_id: cid }, headers }),
+              axios.get(`${reportsBase}/receipts/summary`, { params: { company_id: cid }, headers }),
+            ]);
+
+            const qRows = [
+              ...(Array.isArray(qNoInvRes.data) ? qNoInvRes.data : []),
+              ...(Array.isArray(qInvRes.data) ? qInvRes.data : []),
+              ...(Array.isArray(qExpiredRes.data) ? qExpiredRes.data : []),
+            ];
+            const validQRows = qRows.filter((row) => row?.quotation_no);
+            const companyQCount = validQRows.length;
+            const companyQAmount = validQRows.reduce(
+              (sum, row) => sum + Number(row.total ?? row.total_amount ?? row.subtotal ?? 0),
+              0
+            );
+
+            const companyICount = Number(iSumRes.data?.count || 0);
+            const companyIAmount = Number(iSumRes.data?.total_amount || 0);
+            const companyRCount = Number(rSumRes.data?.count || 0);
+            const companyRAmount = Number(rSumRes.data?.total_amount || 0);
+
+            totalQCount += companyQCount;
+            totalQAmount += companyQAmount;
+            totalICount += companyICount;
+            totalIAmount += companyIAmount;
+            totalRCount += companyRCount;
+            totalRAmount += companyRAmount;
+
+            perCompany.push({
+              id: cid,
+              name: company.company_name || `Company ${cid}`,
+              quotations_count: companyQCount,
+              quotations_total: companyQAmount,
+              invoices_count: companyICount,
+              invoices_total: companyIAmount,
+              receipts_count: companyRCount,
+              receipts_total: companyRAmount,
+            });
+          } catch (err) {
+            console.warn('Failed to load overview for company', cid, err);
+          }
+        }
+
+        setAllOverview({
+          quotations: { count: totalQCount, amount: totalQAmount },
+          invoices: { count: totalICount, amount: totalIAmount },
+          receipts: { count: totalRCount, amount: totalRAmount },
+        });
+        setAllCompaniesOverview(perCompany);
+      } finally {
+        setAllOverviewLoading(false);
+      }
+    };
+    run();
+  }, [invalidCompanyParam, token]);
+
+  useEffect(() => {
+    if (!invalidCompanyParam) {
+      setCompanyInvoiceSamples({});
+      return;
+    }
+    if (!token) return;
+    if (!allCompaniesOverview.length) return;
+    setCompanyInvoiceSamples({});
+    let active = true;
+
+    const fetchSamples = async () => {
+      try {
+        const headers = { Authorization: `Bearer ${token}` };
+        const previewCompanies = allCompaniesOverview.slice(0, 6);
+        const results = await Promise.all(
+          previewCompanies.map(async (company) => {
+            const params = { company_id: company.id, year: selectedYear, limit: 3 };
+            const [paidRes, unpaidRes] = await Promise.all([
+              axios.get(`${reportsBase}/invoices/paid`, { params, headers }),
+              axios.get(`${reportsBase}/invoices/unpaid`, { params, headers }),
+            ]);
+            return {
+              id: company.id,
+              paid: Array.isArray(paidRes.data) ? paidRes.data : [],
+              unpaid: Array.isArray(unpaidRes.data) ? unpaidRes.data : [],
+            };
+          })
+        );
+        if (!active) return;
+        const nextSamples = results.reduce((acc, item) => {
+          acc[item.id] = { paid: item.paid, unpaid: item.unpaid };
+          return acc;
+        }, {});
+        setCompanyInvoiceSamples(nextSamples);
+      } catch (err) {
+        console.error("Failed to load invoice samples for overview", err);
+      }
+    };
+
+    fetchSamples();
+    return () => {
+      active = false;
+    };
+  }, [invalidCompanyParam, allCompaniesOverview, reportsBase, selectedYear, token]);
+
+  // Removed per-company overview hooks to show only when no company selected
+
   useEffect(() => {
     const fetchUser = async () => {
       if (token) {
@@ -345,6 +490,31 @@ function CompanyDashboard() {
   const fmtMoney = (n) =>
     Number(n || 0).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmtInt = (n) => Number(n || 0).toLocaleString(locale);
+  const formatInvoiceLabel = (invoice) =>
+    invoice?.invoice_ref || invoice?.invoice_no || invoice?.invoice_id || `#${invoice?.id || ""}`;
+  const renderInvoiceList = (items) => {
+    if (!items || !items.length) {
+      return <p className="company-overview__invoice-empty">{t("noDataForPeriod")}</p>;
+    }
+    return (
+      <div className="company-overview__invoice-scroll">
+        <div className="company-overview__invoice-pills">
+          {items.map((item) => {
+            const label = formatInvoiceLabel(item);
+            return (
+              <span
+                key={`invoice-${item.id}-${item.invoice_ref || item.invoice_no || item.invoice_id || "un"}`}
+                className="company-overview__invoice-pill"
+                title={label}
+              >
+                {label}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
 
 
   const getMonthFromDate = (v) => {
@@ -381,6 +551,22 @@ function CompanyDashboard() {
   const teamQNoInvM = useMemo(() => filterByMonth(teamQNoInvArr, "quotation_date"), [teamQNoInvArr, selectedMonth]);
   const teamQInvM = useMemo(() => filterByMonth(teamQInvArr, "invoice_date"), [teamQInvArr, selectedMonth]);
   const teamQExpiredM = useMemo(() => filterByMonth(teamQExpiredArr, "quotation_date"), [teamQExpiredArr, selectedMonth]);
+
+  // Filter out items without quotation_no for accurate quotation summary
+  const teamQuotesFiltered = useMemo(() => {
+    const rows = [...(teamQNoInvM || []), ...(teamQInvM || []), ...(teamQExpiredM || [])].filter(
+      (r) => r && r.quotation_no
+    );
+    const total = rows.reduce((s, r) => s + Number(r?.total || 0), 0);
+    return { rows, total, count: rows.length };
+  }, [teamQNoInvM, teamQInvM, teamQExpiredM]);
+
+  // Use filtered quotation totals for KPI display
+  const teamKpisDisplay = useMemo(() => ({
+    ...teamKpis,
+    quotations_total: teamQuotesFiltered.total,
+    quotations_count: teamQuotesFiltered.count,
+  }), [teamKpis, teamQuotesFiltered]);
   const teamIPaidM = useMemo(() => filterByMonth(teamIPaidArr, "invoice_date"), [teamIPaidArr, selectedMonth]);
   const teamIUnpaidM = useMemo(() => filterByMonth(teamIUnpaidArr, "invoice_date"), [teamIUnpaidArr, selectedMonth]);
   const teamIOverdueM = useMemo(() => filterByMonth(teamIOverdueArr, "invoice_date"), [teamIOverdueArr, selectedMonth]);
@@ -410,12 +596,17 @@ function CompanyDashboard() {
       rows.reduce((s, r) => s + Math.max(0, Number(r.total || 0) - Number(r.paid_amount || 0)), 0);
 
     if (teamDocCategory === "quotation") {
+      const qNoInvFiltered = (teamQNoInvM || []).filter((r) => r && r.quotation_no);
+      const qInvFiltered = (teamQInvM || []).filter((r) => r && r.quotation_no);
+      const qExpiredFiltered = (teamQExpiredM || []).filter((r) => r && r.quotation_no);
+      const totalFilteredCount = teamQuotesFiltered.count;
+      const totalFilteredAmount = teamQuotesFiltered.total;
       return [
-        { key: "q_all", label: t("panel_quotation_all"), amount: teamKpiForPanel.quotations_total, count: teamKpiForPanel.quotations_count, total: teamKpiForPanel.quotations_count },
-        { key: "q_wait", label: t("panel_quotation_wait"), amount: sumBy(teamQNoInvM, "total"), count: teamQNoInvM.length, total: teamKpiForPanel.quotations_count },
-        { key: "q_accepted", label: t("panel_quotation_accepted"), amount: sumBy(teamQInvM, "total"), count: teamQInvM.length, total: teamKpiForPanel.quotations_count },
-        { key: "q_done", label: t("panel_quotation_done"), amount: sumBy(teamIPaidM, "total"), count: teamIPaidM.length, total: teamKpiForPanel.quotations_count },
-        { key: "q_expired", label: t("panel_quotation_expired"), amount: sumBy(teamQExpiredM, "total"), count: teamQExpiredM.length, total: teamKpiForPanel.quotations_count },
+        { key: "q_all", label: t("panel_quotation_all"), amount: totalFilteredAmount, count: totalFilteredCount, total: totalFilteredCount },
+        { key: "q_wait", label: t("panel_quotation_wait"), amount: sumBy(qNoInvFiltered, "total"), count: qNoInvFiltered.length, total: totalFilteredCount },
+        { key: "q_accepted", label: t("panel_quotation_accepted"), amount: sumBy(qInvFiltered, "total"), count: qInvFiltered.length, total: totalFilteredCount },
+        { key: "q_done", label: t("panel_quotation_done"), amount: sumBy(teamIPaidM, "total"), count: teamIPaidM.length, total: totalFilteredCount },
+        { key: "q_expired", label: t("panel_quotation_expired"), amount: sumBy(qExpiredFiltered, "total"), count: qExpiredFiltered.length, total: totalFilteredCount },
       ];
     }
     if (teamDocCategory === "invoice") {
@@ -437,7 +628,7 @@ function CompanyDashboard() {
       return [{ key: "cn_all", label: t("panel_credit_all"), amount: 0, count: 0 }];
     }
     return [];
-  }, [teamDocCategory, teamKpis, teamQNoInvM, teamQInvM, teamQExpiredM, teamIPaidM, teamIUnpaidM, teamIOverdueM, teamKpiForPanel, lang]);
+  }, [teamDocCategory, teamKpis, teamQNoInvM, teamQInvM, teamQExpiredM, teamIPaidM, teamIUnpaidM, teamIOverdueM, teamKpiForPanel, teamQuotesFiltered, lang]);
 
   // All memos (similar to team)
   const allMonthlyChartData = useMemo(
@@ -455,6 +646,21 @@ function CompanyDashboard() {
   const allQNoInvM = useMemo(() => filterByMonth(allQNoInvArr, "quotation_date"), [allQNoInvArr, selectedMonth]);
   const allQInvM = useMemo(() => filterByMonth(allQInvArr, "invoice_date"), [allQInvArr, selectedMonth]);
   const allQExpiredM = useMemo(() => filterByMonth(allQExpiredArr, "quotation_date"), [allQExpiredArr, selectedMonth]);
+
+  // All dashboard: filter out missing quotation_no
+  const allQuotesFiltered = useMemo(() => {
+    const rows = [...(allQNoInvM || []), ...(allQInvM || []), ...(allQExpiredM || [])].filter(
+      (r) => r && r.quotation_no
+    );
+    const total = rows.reduce((s, r) => s + Number(r?.total || 0), 0);
+    return { rows, total, count: rows.length };
+  }, [allQNoInvM, allQInvM, allQExpiredM]);
+
+  const allKpisDisplay = useMemo(() => ({
+    ...allKpis,
+    quotations_total: allQuotesFiltered.total,
+    quotations_count: allQuotesFiltered.count,
+  }), [allKpis, allQuotesFiltered]);
   const allIPaidM = useMemo(() => filterByMonth(allIPaidArr, "invoice_date"), [allIPaidArr, selectedMonth]);
   const allIUnpaidM = useMemo(() => filterByMonth(allIUnpaidArr, "invoice_date"), [allIUnpaidArr, selectedMonth]);
   const allIOverdueM = useMemo(() => filterByMonth(allIOverdueArr, "invoice_date"), [allIOverdueArr, selectedMonth]);
@@ -484,12 +690,17 @@ function CompanyDashboard() {
       rows.reduce((s, r) => s + Math.max(0, Number(r.total || 0) - Number(r.paid_amount || 0)), 0);
 
     if (allDocCategory === "quotation") {
+      const qNoInvFiltered = (allQNoInvM || []).filter((r) => r && r.quotation_no);
+      const qInvFiltered = (allQInvM || []).filter((r) => r && r.quotation_no);
+      const qExpiredFiltered = (allQExpiredM || []).filter((r) => r && r.quotation_no);
+      const totalFilteredCount = allQuotesFiltered.count;
+      const totalFilteredAmount = allQuotesFiltered.total;
       return [
-        { key: "q_all", label: t("panel_quotation_all"), amount: allKpiForPanel.quotations_total, count: allKpiForPanel.quotations_count, total: allKpiForPanel.quotations_count },
-        { key: "q_wait", label: t("panel_quotation_wait"), amount: sumBy(allQNoInvM, "total"), count: allQNoInvM.length, total: allKpiForPanel.quotations_count },
-        { key: "q_accepted", label: t("panel_quotation_accepted"), amount: sumBy(allQInvM, "total"), count: allQInvM.length, total: allKpiForPanel.quotations_count },
-        { key: "q_done", label: t("panel_quotation_done"), amount: sumBy(allIPaidM, "total"), count: allIPaidM.length, total: allKpiForPanel.quotations_count },
-        { key: "q_expired", label: t("panel_quotation_expired"), amount: sumBy(allQExpiredM, "total"), count: allQExpiredM.length, total: allKpiForPanel.quotations_count },
+        { key: "q_all", label: t("panel_quotation_all"), amount: totalFilteredAmount, count: totalFilteredCount, total: totalFilteredCount },
+        { key: "q_wait", label: t("panel_quotation_wait"), amount: sumBy(qNoInvFiltered, "total"), count: qNoInvFiltered.length, total: totalFilteredCount },
+        { key: "q_accepted", label: t("panel_quotation_accepted"), amount: sumBy(qInvFiltered, "total"), count: qInvFiltered.length, total: totalFilteredCount },
+        { key: "q_done", label: t("panel_quotation_done"), amount: sumBy(allIPaidM, "total"), count: allIPaidM.length, total: totalFilteredCount },
+        { key: "q_expired", label: t("panel_quotation_expired"), amount: sumBy(qExpiredFiltered, "total"), count: qExpiredFiltered.length, total: totalFilteredCount },
       ];
     }
     if (allDocCategory === "invoice") {
@@ -511,7 +722,7 @@ function CompanyDashboard() {
       return [{ key: "cn_all", label: t("panel_credit_all"), amount: 0, count: 0 }];
     }
     return [];
-  }, [allDocCategory, allKpis, allQNoInvM, allQInvM, allQExpiredM, allIPaidM, allIUnpaidM, allIOverdueM, allKpiForPanel, lang]);
+  }, [allDocCategory, allKpis, allQNoInvM, allQInvM, allQExpiredM, allIPaidM, allIUnpaidM, allIOverdueM, allKpiForPanel, allQuotesFiltered, lang]);
 
   const fetchCompanyBox = async () => {
     try {
@@ -613,6 +824,14 @@ function CompanyDashboard() {
 
   useEffect(() => {
     const loadAll = async () => {
+      // If company param is invalid (placeholder or non-numeric), skip per-company fetches
+      const invalidParam = !companyId || String(companyId).includes(":") || !/^\d+$/.test(String(companyId));
+      if (invalidParam) {
+        setSummary(createEmptySummary());
+        setLoading(false);
+        setLoadingDashboard(false);
+        return;
+      }
       await fetchCompanyBox();
       fetchDashboardData(selectedYear, null, false); // All first
       if (selectedTeamId) {
@@ -674,6 +893,8 @@ function CompanyDashboard() {
         return null;
     }
   };
+
+  // moved earlier (above early return)
 
   const renderDashboardSection = (
     isTeam,
@@ -847,16 +1068,107 @@ function CompanyDashboard() {
       <Container fluid className="company-dashboard__container">
         <NavbarWithSidebar />
 
-        <header className="company-dashboard__header">
-          <div>
-            <h1 className="company-dashboard__title">
-              🏢 {summary.company_name || t("companySelectPlaceholder")}
-            </h1>
-            <p className="company-dashboard__subtitle">
-              {t("companySubtitle")}
-            </p>
-          </div>
-        </header>
+        {/* If no company selected, show an overall overview for all companies */}
+        {/* All-companies overview cards (only when no company is selected) */}
+        {!summary.company_name && (
+          <section className="dashboard-section">
+            <div className="dashboard-section__header">
+              <div>
+                <h2 className="dashboard-section__title">All Companies Overview</h2>
+
+              </div>
+            </div>
+
+            {allOverviewLoading ? (
+              <div className="dashboard-section__loader">
+                <Spinner animation="border" />
+                <p>{t('loading')}</p>
+              </div>
+            ) : (
+              <>
+                
+
+                {/* Per-company mini dashboard (first 6 companies) */}
+                {allCompaniesOverview.length > 0 ? (
+                  <div className="dashboard-section__grid dashboard-section__grid--three">
+                    {allCompaniesOverview.slice(0, 6).map((co) => {
+                      const receiptsCount = Number(co.receipts_count || 0);
+                      const invoicesCount = Number(co.invoices_count || 0);
+                      const invoicesWithoutReceipt = Math.max(invoicesCount - receiptsCount, 0);
+                      const invoiceSamples = companyInvoiceSamples[co.id] || {};
+                      const receiptsWithInvoice = invoiceSamples.paid || [];
+                      const receiptsWithoutInvoice = invoiceSamples.unpaid || [];
+
+                      return (
+                        <div key={co.id} className="dashboard-card company-overview__card">
+                          <h3 className="dashboard-card__title" style={{ marginBottom: 6 }}>
+                            {co.name}
+                          </h3>
+                          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                            <div style={{ minWidth: 120 }}>
+                              <div style={{ color: '#64748b' }}>{t('kpiQuotation')}</div>
+                              <div style={{ fontWeight: 700 }}>
+                                {fmtInt(co.quotations_count)} {t('items')}
+                              </div>
+                            </div>
+                            <div style={{ minWidth: 120 }}>
+                              <div style={{ color: '#64748b' }}>{t('kpiInvoice')}</div>
+                              <div style={{ fontWeight: 700 }}>
+                                {fmtInt(invoicesCount)} {t('items')}
+                              </div>
+                            </div>
+                            <div style={{ minWidth: 120 }}>
+                              <div style={{ color: '#64748b' }}>{t('kpiReceipt')}</div>
+                              <div style={{ fontWeight: 700 }}>
+                                {fmtInt(receiptsCount)} {t('items')}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="company-overview__status">
+                            <div className="company-overview__status-item">
+                              <span>Invoice with {t('panel_receipt_all')}</span>
+                              <strong>{fmtInt(receiptsCount)}</strong>
+                            </div>
+                            <div className="company-overview__status-item">
+                              <span>{t('panel_receipt_no')}</span>
+                              <strong>{fmtInt(invoicesWithoutReceipt)}</strong>
+                            </div>
+                          </div>
+                          <div className="company-overview__invoice-list">
+                            <div className="company-overview__invoice-column">
+                              <p className="company-overview__invoice-column__title">
+                                <span>Invoice no.</span> {t('panel_receipt_all')}
+                              </p>
+                              {renderInvoiceList(receiptsWithInvoice)}
+                            </div>
+                            <div className="company-overview__invoice-column">
+                              <p className="company-overview__invoice-column__title">
+                                <span>Invoice no.</span> {t('panel_receipt_no')}
+                              </p>
+                              {renderInvoiceList(receiptsWithoutInvoice)}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="dashboard-card dashboard-card--compact">
+                    <p className="text-muted mb-0">{t('noCompanies')}</p>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        )}
+
+        {summary.company_name && (
+          <header className="company-dashboard__header">
+            <div>
+              <h1 className="company-dashboard__title">🏢 {summary.company_name}</h1>
+            </div>
+          </header>
+        )}
 
         {summary.company_name && (
           <>
@@ -864,7 +1176,7 @@ function CompanyDashboard() {
 
             {renderDashboardSection(
               true,
-              teamKpis,
+              teamKpisDisplay,
               teamMonthlyChartData,
               teamReceiptsMonthly,
               teamTops,
@@ -894,7 +1206,7 @@ function CompanyDashboard() {
 
             {renderDashboardSection(
               false,
-              allKpis,
+              allKpisDisplay,
               allMonthlyChartData,
               allReceiptsMonthly,
               allTops,

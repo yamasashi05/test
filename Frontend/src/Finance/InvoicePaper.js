@@ -5,7 +5,7 @@ import "./InvoicePaper.css";
 import thaiBahtText from "thai-baht-text";
 import PromptPayQR from './PromptpayQR';
 
-export default function InvoicePaper({ quotation = {}, items = [], company = {}, copyType = {} }) {
+export default function InvoicePaper({ quotation = {}, items = [], company = {}, copyType = {}, signatureImage = '' }) {
     const fmt = n => (+n || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
     const bahtTxt = v => { try { return thaiBahtText(Number(v)); } catch { return ""; } };
     const fmtDate = d => d ? new Date(d).toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) : "-";
@@ -279,6 +279,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                     <div>วันที่ _____________________</div>
                                 </div>
                                 <div className="qdoc-sign">
+                               
                                     <div className="qdoc-signline" />
                                     <div>ผู้มีอำนาจลงนาม / Authorized Signature</div>
                                     <div>วันที่ _____________________</div>

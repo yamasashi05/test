@@ -117,3 +117,56 @@
 .debtors-tracked__actions .btn {
   white-space: nowrap;
 }
+
+/* Table: show everything without horizontal scrollbar */
+.debtors-tracked__table-wrapper {
+  overflow-x: visible; /* ensure no forced horizontal scroll */
+}
+
+.debtors-tracked__table-wrapper .table {
+  width: 100%;
+  table-layout: fixed; /* make columns share available width */
+  font-size: 0.9rem;
+}
+
+.debtors-tracked__table-wrapper .table th,
+.debtors-tracked__table-wrapper .table td {
+  white-space: normal; /* allow wrapping for long headers/text */
+  word-break: break-word;
+}
+
+/* Stacked-row presentation (columns → rows) */
+.debtors-tracked__table-wrapper--stacked thead {
+  display: none; /* hide header, we show labels per cell */
+}
+
+.debtors-tracked__table-wrapper--stacked tbody tr {
+  display: grid;
+  grid-template-columns: 1fr auto; /* name full width, values align right */
+  gap: 6px 12px;
+  border-bottom: 1px solid rgba(148,163,184,0.25);
+  padding: 10px 12px;
+}
+
+.debtors-tracked__table-wrapper--stacked tbody td {
+  border: 0 !important;
+  padding: 0 !important;
+}
+
+.debtors-tracked__table-wrapper--stacked tbody td.dt-name {
+  grid-column: 1 / -1;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.debtors-tracked__table-wrapper--stacked tbody td:not(.dt-name) {
+  text-align: right;
+}
+
+.debtors-tracked__table-wrapper--stacked tbody td:not(.dt-name)::before {
+  content: attr(data-label);
+  display: block;
+  font-size: 0.75rem;
+  color: #64748b;
+  text-align: left;
+}
