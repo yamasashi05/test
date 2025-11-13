@@ -259,7 +259,6 @@ function Form({ defaultPosition }) {
     }
 
     try {
-<<<<<<< Updated upstream
       const fd = new FormData();
       fd.append("name", formData.name);
       fd.append("surname", formData.surname);
@@ -291,13 +290,7 @@ function Form({ defaultPosition }) {
       if (transcriptFile) fd.append("transcript", transcriptFile);
 
       await axios.post(
-        `${process.env.REACT_APP_API_URL}/internship-applicants`, fd
-=======
-      // ส่งเฉพาะข้อมูลฟอร์ม (ไม่แนบไฟล์)
-      await axios.post(process.env.REACT_APP_API_URL + "api/internship-applicants",
-        formData,
-        { headers: { "Content-Type": "application/json" } }
->>>>>>> Stashed changes
+        `${process.env.REACT_APP_API_URL}/api/internship-applicants/`, fd
       );
       
       alert("ส่งข้อมูลเรียบร้อยแล้ว!\nขอบคุณที่สมัคร");
