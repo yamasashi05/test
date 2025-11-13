@@ -197,7 +197,7 @@ app.use((req, res, next) => {
 // // -------------------------------
 // // Route modules (requires)
 // // -------------------------------
-const internshipApplicants = require('./routes/internshipApplicants');
+const internshipApplicants = require('./routes/applicants');
 // const ocrRoutes = require('./routes/ocrRoutes');
 // const financialRoutes = require('./routes/financialRoutes');
 // const mergeRoutes = require('./routes/mergeRoutes');

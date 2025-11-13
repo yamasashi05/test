@@ -3,6 +3,8 @@ const router = express.Router();
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
+const db = require('../db');   // ✅ ใช้ตัวเดียวกับ internshipApplicants.js
+
 
 // === เตรียมโฟลเดอร์อัปโหลด ===
 const uploadDir = path.join(__dirname, "..", "uploads");
@@ -40,12 +42,11 @@ const upload = multer({
 ]);
 
 // === สมัคร + แนบไฟล์ทั้งหมดในครั้งเดียว ===
-router.post("/internship-applicants", (req, res) => {
+router.post("/", (req, res) => {
     upload(req, res, (err) => {
         if (err) return res.status(400).json({ error: err.message });
 
-        const db = req.app.get("db"); // ได้มาจาก app.set("db", connection) ใน index.js
-
+        
         let {
             name,
             surname,
