@@ -3,7 +3,8 @@ const router = express.Router();
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
-const db = require('../db');   // ✅ ใช้ตัวเดียวกับ internshipApplicants.js
+const db = require('../db');
+const { ipDailyRateLimit } = require("../middlewares/ipDailyRateLimit");
 
 
 // === เตรียมโฟลเดอร์อัปโหลด ===
@@ -17,7 +18,7 @@ const storage = multer.diskStorage({
         const unique = Date.now() + "-" + Math.round(Math.random() * 1e9);
         cb(null, file.fieldname + "-" + unique + path.extname(file.originalname));
     },
-});
+}); 
 
 const allowed = [
     "application/pdf",
@@ -42,11 +43,11 @@ const upload = multer({
 ]);
 
 // === สมัคร + แนบไฟล์ทั้งหมดในครั้งเดียว ===
-router.post("/", (req, res) => {
+router.post("/", ipDailyRateLimit, (req, res) => {
     upload(req, res, (err) => {
         if (err) return res.status(400).json({ error: err.message });
 
-        
+
         let {
             name,
             surname,
@@ -56,8 +57,8 @@ router.post("/", (req, res) => {
             finish,
             phone,
             education,
-            desc,          // รายละเอียดเพิ่มเติม (textarea)
-            extraNote,     // (ถ้าจะส่งโน้ตรวมของ extraFiles—ไม่บังคับ)
+            desc,
+            extraNote,
         } = req.body;
 
         // กันพลาด: บางครั้งฟรอนต์อาจส่ง position เป็น array
@@ -97,17 +98,26 @@ router.post("/", (req, res) => {
 
             const applicantId = r1.insertId;
 
-            // 2) ถ้ามีไฟล์เพิ่มเติม ให้บันทึกลงตารางลูก applicant_extra_files
+
             if (!extras.length) {
-                return res.json({ ok: true, id: applicantId, extraCount: 0 });
+                return res.json({
+                    ok: true,
+                    id: applicantId,
+                    extraCount: 0,
+                    resumeFile: resume?.filename || null,
+                    transcriptFile: transcript?.filename || null,
+                    resumeUrl: resume ? `/uploads/${resume.filename}` : null,
+                    transcriptUrl: transcript ? `/uploads/${transcript.filename}` : null,
+                    extraFiles: [],
+                });
             }
 
             const values = extras.map((f) => [
                 applicantId,
-                f.filename,       // file_path (ชื่อไฟล์ที่เก็บใน /uploads)
-                f.originalname,   // original_name
-                f.mimetype,       // mime_type
-                extraNote || null // note (ถ้าต้องการส่งมาจากฟรอนต์รวม ๆ)
+                f.filename,
+                f.originalname,
+                f.mimetype,
+                extraNote || desc || null
             ]);
 
             const insertFiles = `
@@ -121,7 +131,21 @@ router.post("/", (req, res) => {
                     console.error("❌ Files insert failed:", e2);
                     return res.status(500).json({ error: "Files insert failed" });
                 }
-                res.json({ ok: true, id: applicantId, extraCount: extras.length });
+                res.json({
+                    ok: true,
+                    id: applicantId,
+                    extraCount: extras.length,
+                    resumeFile: resume?.filename || null,
+                    transcriptFile: transcript?.filename || null,
+                    resumeUrl: resume ? `/uploads/${resume.filename}` : null,
+                    transcriptUrl: transcript ? `/uploads/${transcript.filename}` : null,
+                    extraFiles: extras.map((f) => ({
+                        filePath: f.filename,
+                        originalName: f.originalname,
+                        mimeType: f.mimetype,
+                        url: `/uploads/${f.filename}`,
+                    })),
+                });
             });
         });
     });
