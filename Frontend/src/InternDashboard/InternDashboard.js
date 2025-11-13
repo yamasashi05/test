@@ -29,21 +29,20 @@ function InternDashboard() {
   // ฟังก์ชันอัปเดตสถานะ
   const updateStatus = async (id, newStatus) => {
     try {
-      await axios.put(`${process.env.REACT_APP_API_URL}/update-status/${id}`, {
+      await axios.put(`${process.env.REACT_APP_API_URL}/api/internship-applicants/${id}`, {
         status: newStatus,
       });
 
       setInterns(prev =>
-        prev.map(intern =>
-          intern.id === id ? { ...intern, status: newStatus } : intern
+        prev.map(i =>
+          i.id === id ? { ...i, status: newStatus } : i
         )
       );
 
-    } catch (error) {
-      console.error("Error updating status:", error);
+    } catch (err) {
+      console.error("Update error:", err);
     }
   };
-
 
   // ตัวกรอง
   const [search, setSearch] = useState("");
@@ -70,7 +69,6 @@ function InternDashboard() {
     { name: "IT Support", value: filteredInterns.filter(i => i.position === "IT Support").length },
     { name: "Software Developer", value: filteredInterns.filter(i => i.position === "Software Developer").length },
     { name: "Data Engineering", value: filteredInterns.filter(i => i.position === "Data Engineering").length },
-    { name: "Accountant", value: filteredInterns.filter(i => i.position === "Accountant").length },
   ];
 
   const statusData = [
@@ -78,11 +76,6 @@ function InternDashboard() {
     { name: "ไม่ตอบรับ", value: rejected, color: "#FF4D4D" },
     { name: "รอดำเนินการ", value: pending, color: "#FFBB28" },
   ];
-
-  // สำหรับเก็บข้อมูลผู้สมัคร (Intern)
-  const [selectedIntern, setSelectedIntern] = useState(null);
-  const [showDetail, setShowDetail] = useState(false);
-
 
   return (
     <div className="container-fluid py-4 dashboard-container">
@@ -124,9 +117,7 @@ function InternDashboard() {
             <ResponsiveContainer width="100%" height={200}>
               <BarChart data={positionData} barCategoryGap="40%">
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="name"
-                  tick={{ fontSize: 12 }}
-                  interval={0} />
+                <XAxis dataKey="name" />
                 <YAxis allowDecimals={false} interval={0} tickCount={6} />
                 <Tooltip />
                 <Bar dataKey="value" fill="#4285F4" radius={[6, 6, 0, 0]} />
@@ -161,7 +152,7 @@ function InternDashboard() {
               type="text"
               className="form-control"
               style={{
-                margin: "auto 0",
+                margin:"auto 0",
                 padding: "5.5px"
               }}
               placeholder="พิมพ์ชื่อหรืออีเมลเพื่อค้นหา..."
@@ -180,8 +171,6 @@ function InternDashboard() {
               <option>IT Support</option>
               <option>Software Developer</option>
               <option>Data Engineering</option>
-              <option>Accountant</option>
-
             </select>
           </div>
 
@@ -210,7 +199,6 @@ function InternDashboard() {
                 <th>อีเมล</th>
                 <th>ตำแหน่ง</th>
                 <th>สถานะ</th>
-                <th>จัดการ</th>
               </tr>
             </thead>
 
@@ -218,122 +206,50 @@ function InternDashboard() {
               {filteredInterns.length ? (
                 filteredInterns.map((i) => (
                   <tr key={i.id}>
-
-                    {/* ชื่อ */}
                     <td>{i.name}</td>
-
-                    {/* อีเมล */}
                     <td>{i.email}</td>
-
-                    {/* ตำแหน่ง */}
                     <td>{i.position}</td>
 
-                    {/* สถานะ (แสดงผล) */}
-                    <td>{i.status || "รอดำเนินการ"}</td>
-
-                    {/* Dropdown ปรับสถานะ */}
                     <td>
-                      <div className="action-buttons">
+                      <div className="status-buttons">
 
                         <button
-                          className="action-btn accept"
+                          className="status-btn accept"
                           onClick={() => updateStatus(i.id, "ตอบรับ")}
                         >
                           ✔ ตอบรับ
                         </button>
 
                         <button
-                          className="action-btn reject"
+                          className="status-btn reject"
                           onClick={() => updateStatus(i.id, "ไม่ตอบรับ")}
                         >
                           ✘ ไม่ตอบรับ
                         </button>
 
                         <button
-                          className="action-btn detail"
-                          onClick={() => {
-                            setSelectedIntern(i);
-                            setShowDetail(true);
-                          }}
+                          className="status-btn pending"
+                          onClick={() => updateStatus(i.id, "รอดำเนินการ")}
                         >
-                          📄 ดูรายละเอียด
+                          ⏳ รอดำเนินการ
                         </button>
+
                       </div>
                     </td>
+
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan="5" className="text-center text-muted">
+                  <td colSpan="4" className="text-center text-muted">
                     ไม่พบข้อมูลที่ตรงกับเงื่อนไข 🔍
                   </td>
                 </tr>
               )}
             </tbody>
-
           </table>
         </div>
       </div>
-      {showDetail && selectedIntern && (
-        <div className="modal-backdrop-custom">
-          <div className="modal-custom">
-
-            <h4 className="mb-3">รายละเอียดผู้สมัคร</h4>
-
-            <p><strong>ชื่อ:</strong> {selectedIntern.name}</p>
-            <p><strong>อีเมล:</strong> {selectedIntern.email}</p>
-            <p><strong>ตำแหน่ง:</strong> {selectedIntern.position}</p>
-
-            {/* ถ้ามีไฟล์ resume */}
-            {selectedIntern.resume_file && (
-              <p>
-                <strong>Resume:</strong>{" "}
-                <a
-                  href={`${process.env.REACT_APP_API_URL}/api/uploads/${selectedIntern.resume_file}`}
-                  target="_blank"
-                >
-                  เปิดไฟล์ Resume
-                </a>
-              </p>
-            )}
-
-            {selectedIntern.transcript_file && (
-              <p>
-                <strong>Transcript:</strong>{" "}
-                <a
-                  href={`${process.env.REACT_APP_API_URL}/api/uploads/${selectedIntern.transcript_file}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  เปิดไฟล์ Transcript
-                </a>
-              </p>
-            )}
-            {selectedIntern.extra_file && (
-              <p>
-                <strong>ไฟล์เพิ่มเติม:</strong>{" "}
-                <a
-                  href={`${process.env.REACT_APP_API_URL}/api/uploads/${selectedIntern.extra_file}`}
-                  target="_blank"
-                >
-                  เปิดไฟล์เพิ่มเติม
-                </a>
-              </p>
-            )}
-
-
-            <div className="text-end mt-3">
-              <button
-                className="btn btn-secondary"
-                onClick={() => setShowDetail(false)}
-              >
-                ปิด
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
 
     </div>
   );
