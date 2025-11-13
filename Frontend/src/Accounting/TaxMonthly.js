@@ -18,6 +18,7 @@
 // 12) ✅ (ใหม่) เมื่อเกิน Due Date และยังค้างชำระ → การ์ดเป็นพื้นหลังแดง + แสดง “เกินกำหนด X วัน”
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Select from 'react-select';
 import CreatableSelect from 'react-select/creatable';
 import axios from 'axios';
 import api from '../api';
@@ -991,11 +992,49 @@ export default function TaxMonthlyCards() {
   });// --------------------------------------------
 
   // Companies available to add (no data yet and not manually added)
+  const normalizeSearchText = useCallback((value) => {
+    if (value == null) return '';
+    return value
+      .toString()
+      .toLowerCase()
+      .normalize('NFC')
+      .replace(/[\u200B-\u200D\uFEFF]/g, '') // remove zero-width chars
+      .replace(/\s+/g, ' ')
+      .trim();
+  }, []);
+
   const companiesAvailableToAdd = useMemo(() => {
     const idsWithData = new Set(Object.keys(dataByCompany || {}).map(id => Number(id)));
     const added = new Set(manuallyAddedCompanies || []);
     return (companies || []).filter(c => !idsWithData.has(c.id) && !added.has(c.id));
   }, [companies, dataByCompany, manuallyAddedCompanies]);
+  const addCompanyOptions = useMemo(() => {
+    return companiesAvailableToAdd.map(c => {
+      const tokens = [
+        c.name,
+        c.name_th,
+        c.name_en,
+        c.nickname,
+        c.short_name,
+        c.alias,
+        c.tax_id
+      ].map(normalizeSearchText).filter(Boolean);
+      const searchValue = normalizeSearchText(tokens.join(' '));
+      return {
+        value: c.id,
+        label: c.name || c.name_th || c.name_en || `Company #${c.id}`,
+        data: c,
+        searchValue
+      };
+    });
+  }, [companiesAvailableToAdd, normalizeSearchText]);
+  const filterCompanyOption = useCallback((option, rawInput) => {
+    if (!rawInput) return true;
+    const keyword = normalizeSearchText(rawInput);
+    if (!keyword) return true;
+    const haystack = option?.searchValue || normalizeSearchText(option?.label || '');
+    return haystack.includes(keyword);
+  }, [normalizeSearchText]);
   const handleEditInputChange = (companyId, code, field, value) => {
     const key = `${companyId}_${code}`;
     setEditingForm(prev => ({
@@ -1908,15 +1947,19 @@ export default function TaxMonthlyCards() {
         <Modal.Body>
           <Form.Group controlId="addCompanySelect">
             <Form.Label>Company</Form.Label>
-            <Form.Select
-              value={selectedCompanyIdToAdd ?? ''}
-              onChange={(e) => setSelectedCompanyIdToAdd(e.target.value ? Number(e.target.value) : null)}
-            >
-              <option value="">Select a company...</option>
-              {companiesAvailableToAdd.map(c => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </Form.Select>
+            <Select
+              classNamePrefix="add-company-select"
+              options={addCompanyOptions}
+              value={addCompanyOptions.find(opt => opt.value === selectedCompanyIdToAdd) || null}
+              onChange={(option) => setSelectedCompanyIdToAdd(option ? option.value : null)}
+              placeholder="Select or search company..."
+              isClearable
+              isDisabled={companiesAvailableToAdd.length === 0}
+              filterOption={filterCompanyOption}
+              noOptionsMessage={() => companiesAvailableToAdd.length === 0
+                ? 'No more companies to add for this month'
+                : 'No companies match your search'}
+            />
             {companiesAvailableToAdd.length === 0 && (
               <Alert variant="info" className="mt-2 mb-0">No more companies to add for this month</Alert>
             )}
