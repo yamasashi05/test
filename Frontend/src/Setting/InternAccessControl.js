@@ -7,17 +7,6 @@ import { setInternAllowedPaths, setInternAllowedPathsForUser, getInternAllowedPa
 
 const MySwal = withReactContent(Swal);
 
-const getOptionPaths = (opt) => {
-  if (!opt) return [];
-  if (Array.isArray(opt.paths) && opt.paths.length > 0) {
-    return opt.paths.filter((p) => typeof p === 'string' && p.trim());
-  }
-  if (typeof opt.value === 'string' && opt.value.trim()) {
-    return [opt.value];
-  }
-  return [];
-};
-
 export default function InternAccessControl() {
   const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
   const [users, setUsers] = useState([]);
@@ -168,7 +157,7 @@ export default function InternAccessControl() {
     { label: 'OCR Document', value: '/ocr-results-doc' },
     { label: 'OCR Tax Certificates', value: '/ocr-results-taxcert' },
     { label: 'OCR Credit card statement', value: '/credit' },
-    { label: 'OCR Bank Statement', value: '/bankstatement', paths: ['/bankstatement', '/history/:bankType'] },
+    { label: 'OCR Bank Statement', value: ['/bankstatement','/history/:bankType'] },
     { label: 'Reconcile', value: '/reconcile' },
     { label: 'Line Group', value: '/linegroup' },
     { label: 'Registration', value: '/registration' },
@@ -182,13 +171,7 @@ export default function InternAccessControl() {
     { label: 'Customer', value: '/CustomerCRUD' },
     { label: 'Logs Viewer', value: '/logsviewer' },
   ]), []);
-  const allOptionPaths = useMemo(() => {
-    const unique = new Set();
-    INTERN_OPTIONS.forEach((opt) => {
-      getOptionPaths(opt).forEach((path) => unique.add(path));
-    });
-    return Array.from(unique);
-  }, [INTERN_OPTIONS]);
+  const allOptionValues = useMemo(() => INTERN_OPTIONS.map(o => o.value), [INTERN_OPTIONS]);
   const rsStyles = {
     control: (base) => ({ ...base, minHeight: 38 }),
     valueContainer: (base) => ({ ...base, paddingTop: 0, paddingBottom: 0 }),
@@ -275,27 +258,10 @@ export default function InternAccessControl() {
   }, [internUsers, searchIntern]);
 
   // Global handlers
-  const isChecked = (opt) => {
-    const paths = getOptionPaths(opt);
-    if (!paths.length) return false;
-    return paths.every((path) => internPaths.includes(path));
-  };
-  const togglePath = (opt) => {
-    const paths = getOptionPaths(opt);
-    if (!paths.length) return;
-    setInternPaths((prev) => {
-      const hasAll = paths.every((path) => prev.includes(path));
-      if (hasAll) {
-        return prev.filter((path) => !paths.includes(path));
-      }
-      const next = [...prev];
-      paths.forEach((path) => {
-        if (!next.includes(path)) {
-          next.push(path);
-        }
-      });
-      return next;
-    });
+  const isChecked = (val) => (val ? internPaths.includes(val) : false);
+  const togglePath = (val) => {
+    if (!val) return;
+    setInternPaths((prev) => (prev.includes(val) ? prev.filter((v) => v !== val) : [...prev, val]));
   };
   const handleSaveIntern = () => {
     axios.put(`${internAccessUrl}/global`, { paths: internPaths }, getAuthHeaders())
@@ -336,27 +302,10 @@ export default function InternAccessControl() {
     const arr = loadUserPaths(username);
     setSelectedInternPaths(Array.isArray(arr) ? arr : []);
   };
-  const isUserChecked = (opt) => {
-    const paths = getOptionPaths(opt);
-    if (!paths.length) return false;
-    return paths.every((path) => selectedInternPaths.includes(path));
-  };
-  const toggleUserPath = (opt) => {
-    const paths = getOptionPaths(opt);
-    if (!paths.length) return;
-    setSelectedInternPaths((prev) => {
-      const hasAll = paths.every((path) => prev.includes(path));
-      if (hasAll) {
-        return prev.filter((path) => !paths.includes(path));
-      }
-      const next = [...prev];
-      paths.forEach((path) => {
-        if (!next.includes(path)) {
-          next.push(path);
-        }
-      });
-      return next;
-    });
+  const isUserChecked = (val) => (val ? selectedInternPaths.includes(val) : false);
+  const toggleUserPath = (val) => {
+    if (!val) return;
+    setSelectedInternPaths((prev) => (prev.includes(val) ? prev.filter((v) => v !== val) : [...prev, val]));
   };
   const handleSaveInternUser = () => {
     if (!selectedInternUser) return;
@@ -394,9 +343,9 @@ export default function InternAccessControl() {
       });
   };
   // Bulk actions
-  const selectAllGlobal = () => setInternPaths([...allOptionPaths]);
+  const selectAllGlobal = () => setInternPaths(allOptionValues);
   const clearAllGlobal = () => setInternPaths([]);
-  const selectAllUser = () => setSelectedInternPaths([...allOptionPaths]);
+  const selectAllUser = () => setSelectedInternPaths(allOptionValues);
   const clearAllUser = () => setSelectedInternPaths([]);
 
   const globalSelectedCount = internPaths.length;
@@ -485,7 +434,7 @@ export default function InternAccessControl() {
                 <div className="d-flex gap-2 mb-3">
                   <button className="btn btn-light btn-sm" onClick={selectAllUser}>{STR[language].selectAll}</button>
                   <button className="btn btn-light btn-sm" onClick={clearAllUser}>{STR[language].clearAll}</button>
-                  <button className="btn btn-outline-primary btn-sm" onClick={() => setSelectedInternPaths([...internPaths])}>{STR[language].copyFromGlobal}</button>
+                  <button className="btn btn-outline-primary btn-sm" onClick={() => setSelectedInternPaths(internPaths)}>{STR[language].copyFromGlobal}</button>
                 </div>
                 <div className="row row-cols-1 row-cols-md-2 g-3">
                   {INTERN_OPTIONS.map((opt) => (
@@ -500,8 +449,8 @@ export default function InternAccessControl() {
                             className="form-check-input"
                             type="checkbox"
                             id={`user-intern-${opt.value}`}
-                            checked={isUserChecked(opt)}
-                            onChange={() => toggleUserPath(opt)}
+                            checked={isUserChecked(opt.value)}
+                            onChange={() => toggleUserPath(opt.value)}
                           />
                         </div>
                       </div>
@@ -543,8 +492,8 @@ export default function InternAccessControl() {
                           className="form-check-input"
                           type="checkbox"
                           id={`global-intern-${opt.value}`}
-                          checked={isChecked(opt)}
-                          onChange={() => togglePath(opt)}
+                          checked={isChecked(opt.value)}
+                          onChange={() => togglePath(opt.value)}
                         />
                       </div>
                     </div>
