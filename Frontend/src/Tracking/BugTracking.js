@@ -27,6 +27,8 @@ import {
   Line,
   ReferenceArea,
   Rectangle,
+  PieChart,
+  Pie,
 } from "recharts";
 import { FaSearch } from "react-icons/fa";
 import Swal from "sweetalert2";
@@ -52,7 +54,6 @@ export default function BugTracking() {
   const [workloadData, setWorkloadData] = useState([]);
   const [activeSource, setActiveSource] = useState(null);
   const [activeBar, setActiveBar] = useState(null);
-  const [hovered, setHovered] = React.useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedAssignee, setSelectedAssignee] = useState([]);
   const [filters, setFilters] = useState({
@@ -117,8 +118,6 @@ export default function BugTracking() {
     setReloadKey((k) => k + 1); // เผื่ออยากให้ re-fetch ใหม่หมด
   };
 
-  const chartHeight = 300;
-
   const decodeToken = (token) => {
     try {
       const base64Url = token.split(".")[1];
@@ -167,7 +166,7 @@ export default function BugTracking() {
   const STR = useMemo(
     () => ({
       en: {
-        bugSystem: "🐞 Bug Tracking System",
+        bugSystem: "Bug Tracking System",
         search: "Search",
         keyword: "Keyword",
         status: "Status",
@@ -182,7 +181,7 @@ export default function BugTracking() {
         images: "Images",
         noImages: "No images available",
         noData: "No bug data",
-        myTask: "My Tasks",
+        myTask: "Assigned ny Me",
         chartTitle: {
           dailyStatus: "Bugs by Status",
           dailyTrend: "Daily Open/Closed Bugs",
@@ -229,7 +228,7 @@ export default function BugTracking() {
         errorUpdate: "Unable to update status",
         noImagesSwal: "This bug has no attached images",
         place_service:
-          "e.g. API request failed (GET /users returned 500 Error)",
+          "unable to scan images, unable to send data, or (GET /users 500 Error).",
         job_count: "Jobs",
         assignee: "Assignee",
         unit_job: "tasks",
@@ -240,10 +239,18 @@ export default function BugTracking() {
         manual: "Manual",
         urgent: "Priority",
         urgency: "Priority",
+        statusFilter: "Quick Status Filter",
+        statusFilterMap: {
+          all: "All Tasks",
+          waiting: "To Do",
+          in_progress: "In Progress",
+          done: "Completed",
+          cancel: "Cancelled",
+        },
         loading: "Loading...",
       },
       th: {
-        bugSystem: "📋 ระบบติดตามบั๊ก",
+        bugSystem: "ระบบติดตามบั๊ก",
         search: "ค้นหา",
         keyword: "คำค้นหา",
         status: "สถานะ",
@@ -316,6 +323,14 @@ export default function BugTracking() {
         manual: "ผู้ใช้สร้างเอง",
         urgent: "ลำดับ",
         urgency: "ความสำคัญ",
+        statusFilter: "ตัวกรองสถานะด่วน",
+        statusFilterMap: {
+          all: "ทั้งหมด",
+          waiting: "รอดำเนินการ",
+          in_progress: "กำลังดำเนินการ",
+          done: "เสร็จสิ้น",
+          cancel: "ยกเลิก",
+        },
         loading: "กำลังโหลด...",
       },
     }),
@@ -349,6 +364,15 @@ export default function BugTracking() {
       setBugs(Array.isArray(res.data?.data) ? res.data.data : []);
       setMeta(res.data.meta || {});
       setTotalPages(res.data?.meta?.total_pages || 1);
+
+      if (res.data?.data.length === 0) {
+        Swal.fire({
+          icon: "info",
+          title: "ไม่พบข้อมูล",
+          text: "ไม่มีข้อมูลที่ตรงกับเงื่อนไขที่เลือก",
+          confirmButtonText: "ตกลง",
+        });
+      }
 
       // ดึงข้อมูลสรุป
       await Promise.all([fetchBugSummary(), fetchWorkload()]);
@@ -745,294 +769,250 @@ export default function BugTracking() {
       <h2 className="text-center mb-4">{STR[language].bugSystem}</h2>
 
       {/* search / filters */}
-      <div className="d-flex justify-content-center">
-        <Form
-          className="mb-3 text-center"
-          style={{ width: "100%", maxWidth: "1200px" }}
+      <div className="d-flex justify-content-center my-4">
+        <Card
+          className="p-4 shadow-sm border-0"
+          style={{ width: "100%", maxWidth: "1200px", borderRadius: "16px" }}
         >
-          <Row className="g-2 align-items-end justify-content-center">
-            {/* 🔹 สถานะ */}
-            <Col md={2}>
-              <Form.Group>
-                <Form.Label>{STR[language].status}</Form.Label>
-                <Form.Select
-                  name="status"
-                  value={filters.status}
-                  onChange={(e) => {
-                    setFilters({ ...filters, status: e.target.value });
+          <Form>
+            <Row className="g-3 align-items-end top-container">
+              {/* 🔹 Status */}
+              <Col md={2}>
+                <Form.Group>
+                  <Form.Label className="fw-semibold">
+                    {STR[language].status}
+                  </Form.Label>
+                  <Form.Select
+                    name="status"
+                    value={filters.status}
+                    onChange={(e) => {
+                      setFilters({ ...filters, status: e.target.value });
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">{STR[language].all}</option>
+                    <option value="manual">Manual</option>
+                    <option value="auto">Auto</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+
+              {/* 🔹 Progress */}
+              <Col md={2}>
+                <Form.Group>
+                  <Form.Label className="fw-semibold">
+                    {STR[language].progress}
+                  </Form.Label>
+                  <Form.Select
+                    name="progress"
+                    value={filters.progress}
+                    onChange={(e) => {
+                      setFilters({ ...filters, progress: e.target.value });
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">{STR[language].all}</option>
+                    <option value="open">{STR[language].waiting}</option>
+                    <option value="in_progress">
+                      {STR[language].inProgress}
+                    </option>
+                    <option value="done">{STR[language].done}</option>
+                    <option value="cancel">{STR[language].cancel}</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+
+              {/* 🔹 Priority */}
+              <Col md={2}>
+                <Form.Group>
+                  <Form.Label className="fw-semibold">
+                    {STR[language].urgency}
+                  </Form.Label>
+                  <Form.Select
+                    name="priority"
+                    value={filters.priority}
+                    onChange={(e) => {
+                      setFilters({ ...filters, priority: e.target.value });
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">{STR[language].all}</option>
+                    <option value="urgent">
+                      {STR[language].statusPriority.urgent}
+                    </option>
+                    <option value="normal">
+                      {STR[language].statusPriority.normal}
+                    </option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+
+              {/* 🔹 Start Date */}
+              <Col md={2}>
+                <Form.Group>
+                  <Form.Label className="fw-semibold">
+                    {STR[language].startDate}
+                  </Form.Label>
+                  <Form.Control
+                    type="date"
+                    name="start"
+                    value={filters.start}
+                    onChange={(e) => {
+                      setFilters({ ...filters, start: e.target.value });
+                      setPage(1);
+                    }}
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* 🔹 End Date */}
+              <Col md={2}>
+                <Form.Group>
+                  <Form.Label className="fw-semibold">
+                    {STR[language].endDate}
+                  </Form.Label>
+                  <Form.Control
+                    type="date"
+                    name="end"
+                    value={filters.end}
+                    onChange={(e) => {
+                      setFilters({ ...filters, end: e.target.value });
+                      setPage(1);
+                    }}
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
+
+            {/* 🔹 Keyword + Buttons */}
+            <Row className="g-3 align-items-center mt-2">
+              {/* 🔹 Keyword */}
+              <Col md={10}>
+                <Form.Group>
+                  <Form.Label className="fw-semibold">
+                    {STR[language].keyword}
+                  </Form.Label>
+                  <Form.Control
+                    type="text"
+                    name="q"
+                    value={filters.q}
+                    onChange={(e) => {
+                      setFilters({ ...filters, q: e.target.value });
+                      setPage(1);
+                    }}
+                    placeholder="e.g. cannot scan receipt, cannot submit form, report shows wrong balance"
+                  />
+                </Form.Group>
+              </Col>
+
+              {/* 🔹 ปุ่มเคลียร์ทั้งหมด */}
+              <Col md={2}>
+                <Button
+                  variant="outline-secondary"
+                  className="w-100 button-center"
+                  onClick={() => {
+                    const defaults = getDefaultFilters();
+                    setFilters(defaults);
                     setPage(1);
                   }}
+                  title="Clear all filters"
                 >
-                  <option value="">{STR[language].all}</option>
-                  <option value="manual">Manual</option>
-                  <option value="auto">Auto</option>
-                </Form.Select>
-              </Form.Group>
-            </Col>
-
-            {/* 🔹 ความคืบหน้า */}
-            <Col md={2}>
-              <Form.Group>
-                <Form.Label>{STR[language].progress}</Form.Label>
-                <Form.Select
-                  name="progress"
-                  value={filters.progress}
-                  onChange={(e) => {
-                    setFilters({ ...filters, progress: e.target.value });
-                    setPage(1);
-                  }}
-                >
-                  <option value="">{STR[language].all}</option>
-                  <option value="open">{STR[language].waiting}</option>
-                  <option value="in_progress">
-                    {STR[language].inProgress}
-                  </option>
-                  <option value="done">{STR[language].done}</option>
-                  <option value="cancel">{STR[language].cancel}</option>
-                </Form.Select>
-              </Form.Group>
-            </Col>
-
-            {/* 🔹 ความเร่งด่วน */}
-            <Col md={2}>
-              <Form.Group>
-                <Form.Label>{STR[language].urgency}</Form.Label>
-                <Form.Select
-                  name="priority"
-                  value={filters.priority}
-                  onChange={(e) => {
-                    setFilters({ ...filters, priority: e.target.value });
-                    setPage(1);
-                  }}
-                >
-                  <option value="">{STR[language].all}</option>
-                  <option value="urgent">
-                    {STR[language].statusPriority.urgent}
-                  </option>
-                  <option value="normal">
-                    {STR[language].statusPriority.normal}
-                  </option>
-                </Form.Select>
-              </Form.Group>
-            </Col>
-
-            {/* <Col md={2}>
-              <Form.Group>
-                <Form.Label>{STR[language].assignee}</Form.Label>
-                <Form.Control
-                  type="text"
-                  placeholder="พิมพ์ชื่อผู้รับผิดชอบ"
-                  value={filters.accept_name || ""}
-                  onChange={(e) => {
-                    setFilters({ ...filters, accept_name: e.target.value });
-                    setPage(1);
-                  }}
-                />
-              </Form.Group>
-            </Col> */}
-
-            {/* 🔹 วันที่เริ่ม */}
-            <Col md={2}>
-              <Form.Group>
-                <Form.Label>{STR[language].startDate}</Form.Label>
-                <Form.Control
-                  type="date"
-                  name="start"
-                  value={filters.start}
-                  onChange={(e) => {
-                    setFilters({ ...filters, start: e.target.value });
-                    setPage(1);
-                  }}
-                />
-              </Form.Group>
-            </Col>
-
-            {/* 🔹 วันที่สิ้นสุด */}
-            <Col md={2}>
-              <Form.Group>
-                <Form.Label>{STR[language].endDate}</Form.Label>
-                <Form.Control
-                  type="date"
-                  name="end"
-                  value={filters.end}
-                  onChange={(e) => {
-                    setFilters({ ...filters, end: e.target.value });
-                    setPage(1);
-                  }}
-                />
-              </Form.Group>
-            </Col>
-
-            {/* 🔹 ค้นหาด้วยคำหลัก */}
-            <Col md={9}>
-              <Form.Group>
-                <Form.Label>{STR[language].keyword}</Form.Label>
-                <Form.Control
-                  name="q"
-                  value={filters.q}
-                  onChange={(e) => {
-                    setFilters({ ...filters, q: e.target.value });
-                    setPage(1);
-                  }}
-                  placeholder={STR[language].place_service}
-                />
-              </Form.Group>
-            </Col>
-
-            {/* 🔹 ปุ่มค้นหา manual */}
-            <Col md={1}>
-              <Button
-                variant="primary"
-                className="w-100"
-                onClick={() => {
-                  setPage(1);
-                }}
-              >
-                <FaSearch />
-              </Button>
-            </Col>
-          </Row>
-        </Form>
+                  ❌ Clear
+                </Button>
+              </Col>
+            </Row>
+          </Form>
+        </Card>
       </div>
-
       {/* Chart + reset button */}
       <Row className="mb-3">
+        {/* === Bug Status Overview === */}
         <Col md={6}>
-          <Card className="shadow-sm h-70">
+          <Card className="shadow-sm h-100">
             <Card.Body>
               <h5 className="text-center mb-3">
-                📊 {STR[language].bugStatusChart}
+                {STR[language].bugStatusChart}
               </h5>
-              <div
-                style={{ width: "100%", height: 350 }}
-                onClick={handleChartBackgroundClick}
-              >
-                <ResponsiveContainer width="100%" height={chartHeight}>
-                  <BarChart
+              <ResponsiveContainer width="100%" height={350}>
+                <PieChart>
+                  <Pie
                     data={chartData}
-                    margin={{ top: 20, right: 30, left: 0, bottom: 0 }}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={70}
+                    outerRadius={120}
+                    paddingAngle={4}
+                    label={({ name, value }) => `${name} (${value})`}
                   >
-                    <XAxis dataKey="name" />
-                    <YAxis allowDecimals={false} />
-                    <Tooltip
-                      formatter={(value) => [
-                        `${value} ${STR[language].unit_bug || "issues"}`,
-                        STR[language].status_label || "Status",
-                      ]}
-                      labelFormatter={(label) =>
-                        `${STR[language].status_label || "Status"}: ${label}`
-                      }
-                    />
-
-                    <Bar
-                      dataKey="value"
-                      barSize={60}
-                      shape={(props) => {
-                        const { x, y, width, height, payload, index } = props;
-                        const isActive = activeBar === payload.key;
-                        const baseColor = COLORS[index % COLORS.length];
-                        const activeColor = darkenColor(baseColor, 20); // ✅ ฟังก์ชันทำให้สีเข้มขึ้น
-
-                        return (
-                          <>
-                            {/* ✅ พื้นหลังเมื่อ active */}
-                            {isActive && (
-                              <rect
-                                x={x - 15}
-                                y={y - 25}
-                                width={width + 30}
-                                height={height + 35}
-                                rx={14}
-                                ry={14}
-                                fill={baseColor}
-                                opacity={0.25}
-                                style={{
-                                  filter:
-                                    "drop-shadow(0 0 6px rgba(0,0,0,0.15))",
-                                  transition: "all 0.25s ease-in-out",
-                                }}
-                              />
-                            )}
-
-                            {/* ✅ ตัว bar จริง */}
-                            <Rectangle
-                              {...props}
-                              fill={isActive ? activeColor : baseColor}
-                              cursor="pointer"
-                              onClick={() => handleChartClick(payload.key)}
-                              radius={[10, 10, 0, 0]}
-                              style={{
-                                transition: "all 0.2s ease-in-out",
-                              }}
-                            />
-                          </>
-                        );
-                      }}
-                    >
-                      <LabelList
-                        dataKey="value"
-                        position="insideTop"
-                        formatter={(val) =>
-                          `${val} ${STR[language].unit_bug || "issues"}`
-                        }
-                        style={{ fill: "#fff", fontWeight: "bold" }}
+                    {chartData.map((entry, index) => (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={COLORS[index % COLORS.length]}
                       />
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(value, name) => [
+                      `${value} ${STR[language].unit_bug || "issues"}`,
+                      name,
+                    ]}
+                  />
+                  <Legend verticalAlign="bottom" height={36} />
+                </PieChart>
+              </ResponsiveContainer>
+              <p className="text-center mt-3 mb-0">
+                Total Bugs:{" "}
+                <strong>
+                  {chartData.reduce((sum, item) => sum + item.value, 0)}
+                </strong>
+              </p>
             </Card.Body>
           </Card>
         </Col>
+
+        {/* === Workload Management === */}
         <Col md={6}>
-          <Card className="shadow-sm h-70">
+          <Card className="shadow-sm h-100">
             <Card.Body>
-              <h5 className="text-center mb-3">👷 {STR[language].workLoad}</h5>
-              <div style={{ width: "100%", height: 350 }}>
-                <ResponsiveContainer>
-                  <BarChart
-                    data={workloadData}
-                    margin={{ top: 20, right: 30, left: 0, bottom: 0 }}
-                  >
-                    <XAxis dataKey="accept_name" />
-                    <YAxis allowDecimals={false} />
-                    <Tooltip
-                      formatter={(value) => [
-                        `${value} ${STR[language].unit_job}`,
-                        STR[language].job_count,
-                      ]}
-                      labelFormatter={(label) =>
-                        `${STR[language].assignee}: ${label}`
-                      }
-                    />
-                    <Bar
-                      dataKey="in_progress_count"
-                      onClick={(data) => handleBarClick(data)}
-                      barSize={60}
-                    >
-                      {workloadData.map((entry, index) => (
-                        <Cell
-                          key={index}
-                          fill={
-                            selectedAssignee === entry.accept_name
-                              ? "#FFA500"
-                              : "#FFD700"
-                          }
-                          cursor="pointer"
-                        />
-                      ))}
-                      <LabelList
-                        dataKey="in_progress_count"
-                        position="insideTop"
-                        style={{ fill: "#000000ff", fontWeight: "bold" }}
-                        formatter={(value) =>
-                          `${value} ${STR[language].unit_job}`
+              <h5 className="text-center mb-3"> {STR[language].workLoad}</h5>
+              <ResponsiveContainer width="100%" height={350}>
+                <BarChart
+                  data={workloadData}
+                  layout="vertical"
+                  margin={{ top: 20, right: 30, left: 40, bottom: 0 }}
+                >
+                  <XAxis type="number" allowDecimals={false} />
+                  <YAxis dataKey="accept_name" type="category" width={80} />
+                  <Tooltip
+                    formatter={(value) => [
+                      `${value} ${STR[language].unit_job}`,
+                      STR[language].job_count,
+                    ]}
+                  />
+                  <Bar dataKey="in_progress_count" barSize={40}>
+                    {workloadData.map((entry, index) => (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={
+                          selectedAssignee === entry.accept_name
+                            ? "#1E90FF"
+                            : "#63B3ED"
                         }
+                        cursor="pointer"
+                        onClick={() => handleBarClick(entry)}
                       />
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+                    ))}
+                    <LabelList
+                      dataKey="in_progress_count"
+                      position="insideRight"
+                      style={{ fill: "#fff", fontWeight: "bold" }}
+                      formatter={(val) => `${val}`}
+                    />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
             </Card.Body>
           </Card>
         </Col>
@@ -1045,94 +1025,132 @@ export default function BugTracking() {
         </div>
       ) : (
         <>
-          <div className="d-flex gap-3">
-            <Col md={2} className="mb-2">
-              <Button
-                variant={
-                  activeSource === "myTask" ? "primary" : "outline-primary"
-                } // ✅ active = สีเข้ม, ไม่ active = ขอบ
-                className="w-100"
-                onClick={() => {
-                  fetchMyTasks();
-                  setPage(1);
-                  setActiveSource("myTask"); // ✅ ตั้ง active
-                }}
-              >
-                {STR[language].myTask}
-              </Button>
-            </Col>
+          <div className="tab-container">
+            {/* กลุ่มหลัก */}
+            <div className="tab-group-left ">
+              <Col>
+                <Button
+                  className={`tab-button w-100 ${
+                    activeSource === "myTask" ? "active" : ""
+                  }`}
+                  onClick={() => {
+                    fetchMyTasks();
+                    setPage(1);
+                    setActiveSource("myTask");
+                  }}
+                >
+                  {STR[language].myTask}
+                </Button>
+              </Col>
 
-            <Col md={2} className="mb-2">
-              <Button
-                variant={activeSource === "myReport" ? "info" : "outline-info"} // ✅ สีต่างกันตาม state
-                className="w-100"
-                onClick={() => {
-                  fetchMyReport();
-                  setPage(1);
-                  setActiveSource("myReport"); // ✅ ตั้ง active
-                }}
-              >
-                {STR[language].myReport}
-              </Button>
-            </Col>
+              <Col>
+                <Button
+                  className={`tab-button w-100 ${
+                    activeSource === "myReport" ? "active" : ""
+                  }`}
+                  onClick={() => {
+                    fetchMyReport();
+                    setPage(1);
+                    setActiveSource("myReport");
+                  }}
+                >
+                  {STR[language].myReport}
+                </Button>
+              </Col>
+            </div>
 
-            <Col md={2} className="mb-2">
-              <Button
-                variant={
-                  activeSource === "auto" ? "success" : "outline-success"
-                }
-                className="w-100"
-                onClick={() => {
-                  setActiveSource("auto");
-                  setFilters({
-                    ...getDefaultFilters(),
-                    status: "auto",
-                  });
-                  setPage(1);
-                }}
-              >
-                {STR[language].auto}
-              </Button>
-            </Col>
+            {/* กลุ่มย่อย */}
+            <div className="tab-group-right">
+              <Col>
+                <Button
+                  className={`tap-sub-button w-100 ${
+                    activeSource === "auto" ? "active" : ""
+                  }`}
+                  onClick={() => {
+                    setActiveSource("auto");
+                    setFilters({
+                      ...getDefaultFilters(),
+                      status: "auto",
+                    });
+                    setPage(1);
+                  }}
+                >
+                  {STR[language].auto}
+                </Button>
+              </Col>
 
-            <Col md={2} className="mb-2">
-              <Button
-                variant={
-                  activeSource === "manual" ? "warning" : "outline-warning"
-                }
-                className="w-100"
-                onClick={() => {
-                  setActiveSource("manual");
-                  setFilters({
-                    ...getDefaultFilters(),
-                    status: "manual",
-                  });
-                  setPage(1);
-                }}
-              >
-                {STR[language].manual}
-              </Button>
-            </Col>
+              <Col>
+                <Button
+                  className={`tap-sub-button w-100 ${
+                    activeSource === "manual" ? "active" : ""
+                  }`}
+                  onClick={() => {
+                    setActiveSource("manual");
+                    setFilters({
+                      ...getDefaultFilters(),
+                      status: "manual",
+                    });
+                    setPage(1);
+                  }}
+                >
+                  {STR[language].manual}
+                </Button>
+              </Col>
 
-            <Col md={2} className="mb-2">
-              <Button
-                className="w-100"
-                variant={
-                  activeSource === "showAll" ? "secondary" : "outline-secondary"
-                }
-                onClick={() => {
-                  setActiveSource("showAll");
-                  setSelectedStatus(null);
-                  const defaultFilter = getDefaultFilters();
-                  setFilters(defaultFilter);
-                  fetchBugs(defaultFilter);
-                  setPage(1);
-                }}
-              >
-                {STR[language].showAll}
-              </Button>
-            </Col>
+              <Col>
+                <Button
+                  className={`tap-sub-button w-100 ${
+                    activeSource === "showAll" ? "active" : ""
+                  }`}
+                  onClick={() => {
+                    setActiveSource("showAll");
+                    setSelectedStatus(null);
+                    const defaultFilter = getDefaultFilters();
+                    setFilters(defaultFilter);
+                    fetchBugs(defaultFilter);
+                    setPage(1);
+                  }}
+                >
+                  {STR[language].showAll}
+                </Button>
+              </Col>
+            </div>
           </div>
+
+          <Row className="align-items-center mb-3">
+            <Col md="auto">
+              <h6 className="mb-0 fw-bold">{STR[language].statusFilter}</h6>
+            </Col>
+            <Col md={2}>
+              <Form.Select
+                value={filters.progress || "all"}
+                onChange={(e) => {
+                  const progress = e.target.value;
+                  const updated = {
+                    ...filters,
+                    progress: progress === "all" ? null : progress,
+                  };
+                  setFilters(updated);
+                  fetchBugs(updated);
+                }}
+              >
+                <option value="all">{STR[language].statusFilterMap.all}</option>
+                <option value="open">
+                  {STR[language].statusFilterMap.waiting}
+                </option>
+                <option value="in_progress">
+                  {STR[language].statusFilterMap.in_progress}
+                </option>
+                <option value="done">
+                  {STR[language].statusFilterMap.done}
+                </option>
+                <option value="cancel">
+                  {STR[language].statusFilterMap.cancel}
+                </option>
+              </Form.Select>
+            </Col>
+          </Row>
+
           <div className="bug-table-wrapper">
             <table className="table table-striped table-bordered table-hover mb-0">
               <thead className="sticky-header">
