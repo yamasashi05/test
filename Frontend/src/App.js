@@ -1,30 +1,37 @@
 // React & Router
-import React from 'react';
-import { useNavigate, useLocation, BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React from "react";
+import {
+  useNavigate,
+  useLocation,
+  BrowserRouter as Router,
+  Routes,
+  Route,
+  Navigate,
+} from "react-router-dom";
 
 // CSS
-import './App.css';
+import "./App.css";
 
 // Components - General
-import Dashboard from './Accounting/Dashboard';
-import Login from './Components/AuthForm';
-import Logout from './Components/Logout';
-import OCRDropzone from './OCR/OCRDropzone';
-import OCRResults from './OCR/OcrResultsPage';
-import OcrResultTaxCert from './OCR/OcrResultTaxCert';
-import OcrResultDocs from './OCR/OcrResultDocs';
-import Employee from './Components/Employee';
-import ComparePage from './Components/ComparePage';
-import AdminUserPage from './Setting/AdminUserPage';
-import OcrCreditTransactionsPage from './OCR/OcrCreditTransactionsPage';
-import AdminChat from './Components/AdminChat';
-import OCRUploader from './OCR/OCRUploader';
-import HistoryBank from './OCR/HistoryBank';
-import DashboardForMonth from './Accounting/DashboardForMonth';
-import ServiceContract from './Setting/ServiceContract';
-import UploadPreviewExcel from './Components/UploadPreviewExcel';
-import VerifyEmailPage from './Components/VerifyEmailPage'; // หรือที่คุณเก็บไว้
-import ResetPasswordPage from './Components/ResetPasswordPage';
+import Dashboard from "./Accounting/Dashboard";
+import Login from "./Components/AuthForm";
+import Logout from "./Components/Logout";
+import OCRDropzone from "./OCR/OCRDropzone";
+import OCRResults from "./OCR/OcrResultsPage";
+import OcrResultTaxCert from "./OCR/OcrResultTaxCert";
+import OcrResultDocs from "./OCR/OcrResultDocs";
+import Employee from "./Components/Employee";
+import ComparePage from "./Components/ComparePage";
+import AdminUserPage from "./Setting/AdminUserPage";
+import OcrCreditTransactionsPage from "./OCR/OcrCreditTransactionsPage";
+import AdminChat from "./Components/AdminChat";
+import OCRUploader from "./OCR/OCRUploader";
+import HistoryBank from "./OCR/HistoryBank";
+import DashboardForMonth from "./Accounting/DashboardForMonth";
+import ServiceContract from "./Setting/ServiceContract";
+import UploadPreviewExcel from "./Components/UploadPreviewExcel";
+import VerifyEmailPage from "./Components/VerifyEmailPage"; // หรือที่คุณเก็บไว้
+import ResetPasswordPage from "./Components/ResetPasswordPage";
 import MyTimesheetPage from "./Report/MyTimesheetPage";
 import TimesheetDashboard from './Report/TimesheetDashboard';
 import NotFound from './Components/NotFound';
@@ -48,23 +55,25 @@ import TeamDashboard from './Sme/TeamDashboard'; // Assuming you have a TeamDash
 import InternAccessControl from './Setting/InternAccessControl';
 
 //Registration
-import Registration from './Accounting/Registration'
+import Registration from "./Accounting/Registration";
 
 // Experience
-import AIAgent from './Ai/AIAgent';
+import AIAgent from "./Ai/AIAgent";
 
 // Sales Pages
-import QuotationPage from './Finance/QuotationPage';
-import InvoicePage from './Finance/InvoicePage';
-import ReceiptPage from './Finance/ReceiptPage';
-import CreditNotePage from './Finance/CreditNotePage';
-import QuotationPaperPage from './Finance/QuotationPaperPage';
-import InvoicePaperPage from './Finance/InvoicePaperPage';
-import ReceiptPaperPage from './Finance/ReceiptPaperPage';
-import CreditNotePaperPage from './Finance/CreditNotePaperPage';
-import CustomersPage from './Finance/CustomersPage';
-import LineGroup from './Line/LineGroup'; // Assuming you have a LineGroup component
-import AIAssistantPage from './Ai/AIAssistantPage';
+import QuotationPage from "./Finance/QuotationPage";
+import InvoicePage from "./Finance/InvoicePage";
+import ReceiptPage from "./Finance/ReceiptPage";
+import CreditNotePage from "./Finance/CreditNotePage";
+import QuotationPaperPage from "./Finance/QuotationPaperPage";
+import InvoicePaperPage from "./Finance/InvoicePaperPage";
+import ReceiptPaperPage from "./Finance/ReceiptPaperPage";
+import CreditNotePaperPage from "./Finance/CreditNotePaperPage";
+import CustomersPage from "./Finance/CustomersPage";
+import LineGroup from "./Line/LineGroup"; // Assuming you have a LineGroup component
+import AIAssistantPage from "./Ai/AIAssistantPage";
+import BugTracking from "./Tracking/BugTracking";
+import ReportBug from "./Tracking/ReportBug";
 
 const HIDE_AI_AGENT_PATHS = [
   '/login',
@@ -88,7 +97,6 @@ const HIDE_AI_AGENT_PATHS = [
   '/intern-access',
 ];
 
-
 // import Sidebar from './Components/Sidebar';
 // import InvoicePage from './pages/sales/InvoicePage';
 // import ReceiptPage from './pages/sales/ReceiptPage';
@@ -102,9 +110,9 @@ function App() {
   const location = useLocation();
 
   const shouldShowAIAgent = React.useMemo(() => {
-    const currentPath = location.pathname || '';
-    return !HIDE_AI_AGENT_PATHS.some((path) =>
-      currentPath === path || currentPath.startsWith(`${path}/`)
+    const currentPath = location.pathname || "";
+    return !HIDE_AI_AGENT_PATHS.some(
+      (path) => currentPath === path || currentPath.startsWith(`${path}/`)
     );
   }, [location.pathname]);
 
@@ -129,11 +137,7 @@ function App() {
       return <Navigate to="/my-timesheet" replace />;
     }
 
-    return includeSidebar ? (
-      <SidebarLayout>{element}</SidebarLayout>
-    ) : (
-      element
-    );
+    return includeSidebar ? <SidebarLayout>{element}</SidebarLayout> : element;
   };
 
   return (
@@ -142,7 +146,10 @@ function App() {
         {/* Auth & Main */}
         <Route path="/" element={<Navigate to="/my-timesheet" />} />
         <Route path="*" element={<NotFound />} />
-        <Route path="/login" element={<Login onAuthSuccess={() => navigate('/my-timesheet')} />} />
+        <Route
+          path="/login"
+          element={<Login onAuthSuccess={() => navigate("/my-timesheet")} />}
+        />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/logout" element={<Logout />} />
@@ -152,7 +159,7 @@ function App() {
           path="/registration"
           element={renderProtected(<Registration />)}
         />
-        
+
         <Route
           path="/dashboardformonth"
           element={renderProtected(<DashboardForMonth />)}
@@ -162,25 +169,18 @@ function App() {
           element={renderProtected((role === 'admin' || role === 'head') ? <Dashboard /> : <Employee />)}
         />
 
-
         {/* AI */}
         <Route
           path="/ai-assistant"
           element={renderProtected(<AIAssistantPage />)}
         />
 
-
-        
-
         {/*Settings */}
         <Route
           path="/service-contract"
           element={renderProtected(<ServiceContract />)}
         />
-        <Route
-          path="/settings"
-          element={renderProtected(<SettingsPage />)}
-        />
+        <Route path="/settings" element={renderProtected(<SettingsPage />)} />
         <Route
           path="/user-profile"
           element={renderProtected(<UserProfilePage />)}
@@ -193,10 +193,7 @@ function App() {
           path="/intern-access"
           element={renderProtected((role === 'admin' || role === 'head') ? <InternAccessControl /> : <Navigate to="/" replace />)}
         />
-        <Route
-          path="/logsviewer"
-          element={renderProtected(<LogViewer />)}
-        />
+        <Route path="/logsviewer" element={renderProtected(<LogViewer />)} />
         <Route
           path="/ChartOfAccounts"
           element={renderProtected(<ChartOfAccounts />)}
@@ -218,7 +215,7 @@ function App() {
           element={renderProtected(<Dashboardsme />)}
         />
 
-        {/* Report */}         
+        {/* Report */}
         <Route
           path="/my-timesheet"
           element={renderProtected(<MyTimesheetPage />)}
@@ -227,8 +224,7 @@ function App() {
           path="/timesheet-dashboard"
           element={renderProtected(<TimesheetDashboard />)}
         />
-        
-        
+
         {/* OCR */}
         <Route path="/ocr" element={renderProtected(<OCRDropzone />)} />
         <Route path="/ocr-results" element={renderProtected(<OCRResults />)} />
@@ -240,10 +236,7 @@ function App() {
           path="/ocr-results-doc"
           element={renderProtected(<OcrResultDocs />)}
         />
-        <Route
-          path="/comparepage"
-          element={renderProtected(<ComparePage />)}
-        />
+        <Route path="/comparepage" element={renderProtected(<ComparePage />)} />
         <Route
           path="/credit"
           element={renderProtected(<OcrCreditTransactionsPage />)}
@@ -261,13 +254,17 @@ function App() {
           element={renderProtected(<HistoryBank />)}
         />
 
-
         {/* Finance */}
         <Route path="/:companyId/navdashboard" element={<NavDashboard />} />
-        <Route path="/:companyId/sme-dashboard" element={<CompanyDashboard />} />
+        <Route
+          path="/:companyId/sme-dashboard"
+          element={<CompanyDashboard />}
+        />
         <Route
           path="/:companyId/sales/quotations"
-          element={renderProtected(<QuotationPage />, { includeSidebar: false })}
+          element={renderProtected(<QuotationPage />, {
+            includeSidebar: false,
+          })}
         />
         <Route
           path="/:companyId/sales/invoices"
@@ -279,16 +276,23 @@ function App() {
         />
         <Route
           path="/:companyId/sales/credit-notes"
-          element={renderProtected(<CreditNotePage />, { includeSidebar: false })}
+          element={renderProtected(<CreditNotePage />, {
+            includeSidebar: false,
+          })}
         />
         <Route
           path="/:companyId/sales/customers"
-          element={renderProtected(<CustomersPage />, { includeSidebar: false })}
+          element={renderProtected(<CustomersPage />, {
+            includeSidebar: false,
+          })}
         />
         <Route path="/quotation/:id/print" element={<QuotationPaperPage />} />
         <Route path="/invoice/:id/print" element={<InvoicePaperPage />} />
         <Route path="/receipt/:id/print" element={<ReceiptPaperPage />} />
-        <Route path="/credit-note/:id/print" element={<CreditNotePaperPage />} />
+        <Route
+          path="/credit-note/:id/print"
+          element={<CreditNotePaperPage />}
+        />
 
         {/* Line */}
         <Route path="/linegroup" element={renderProtected(<LineGroup />)} />
@@ -301,6 +305,9 @@ function App() {
           element={renderProtected(<TeamDashboard />)}
         />
 
+        {/* Bug Tracking */}
+        <Route path="/bugtracking" element={renderProtected(<BugTracking />)} />
+        <Route path="/reportbug" element={renderProtected(<ReportBug />)} />
 
         {/*
         <Route path="/:id/sales/invoices" element={token ? <InvoicePage /> : <Navigate to="/login" />} />

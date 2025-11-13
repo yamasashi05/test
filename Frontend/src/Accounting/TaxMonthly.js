@@ -1,4 +1,4 @@
-// TaxMonthlyCards.js
+﻿// TaxMonthlyCards.js
 // ==================
 // หน้านี้ใช้จัดการ "Checklist ภาษีรายเดือน" ต่อบริษัท มี Dashboard/KPI, ตัวกรอง, การ์ดบริษัท, Modal กรอก และรับชำระเงิน
 // ปรับปรุงครั้งนี้ (เวอร์ชันปรับให้ใช้ COA จริง + เสถียรภาพ/ความปลอดภัย):
@@ -56,6 +56,11 @@ export default function TaxMonthlyCards() {
 
   // ✅ Modal ใบเสร็จ (ReceiptForm)
   const [showReceiptModal, setShowReceiptModal] = useState(false);
+  const [manuallyAddedCompanies, setManuallyAddedCompanies] = useState([]);
+  const [showAddCompanyModal, setShowAddCompanyModal] = useState(false);
+  const [selectedCompanyIdToAdd, setSelectedCompanyIdToAdd] = useState(null);
+  // Default checklist item to auto-focus when adding a company (Thai name)
+  const DEFAULT_AUTO_ITEM_NAME = 'กองทุนช่วยเหลือประชาชนทางกฎหมาย';
 
   // ====== Language (sync with Sidebar toggle) ======
   const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
@@ -314,6 +319,25 @@ export default function TaxMonthlyCards() {
     month: new Date().getMonth() + 1,
     invoice_by: ''
   });
+
+  // Load/save manually added companies keyed by month (YYYY-MM)
+  useEffect(() => {
+    const key = `taxManualCompanies:${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
+    try {
+      const raw = localStorage.getItem(key);
+      const arr = raw ? JSON.parse(raw) : [];
+      setManuallyAddedCompanies(Array.isArray(arr) ? arr : []);
+    } catch {
+      setManuallyAddedCompanies([]);
+    }
+  }, [headerData.year, headerData.month]);
+
+  useEffect(() => {
+    const key = `taxManualCompanies:${headerData.year}-${String(headerData.month).padStart(2, '0')}`;
+    try {
+      localStorage.setItem(key, JSON.stringify(manuallyAddedCompanies || []));
+    } catch { /* ignore */ }
+  }, [manuallyAddedCompanies, headerData.year, headerData.month]);
 
   // ====== KPI & Filter อื่น ๆ ======
   const [totalsByItem, setTotalsByItem] = useState({});           // { [code]: sum }
@@ -923,9 +947,55 @@ export default function TaxMonthlyCards() {
     !!d.reviewed_by?.trim() &&
     !!d.reviewed_date;
 
+    // --------------------------------------------
+  // Filtered company list
   // --------------------------------------------
-  // อัปเดตค่าในฟอร์มแก้ไข (Modal) แบบ field level
-  // --------------------------------------------
+  const filteredCompanies = companies.filter(c => {
+    const nameMatch = c.name.toLowerCase().includes(searchTerm.toLowerCase());
+
+    // Only show companies that have any checklist data for the selected month
+    const checklistMap = dataByCompany[c.id]?.checklists || {};
+    const hasData = Object.keys(checklistMap).length > 0;
+    const manuallyIncluded = manuallyAddedCompanies.includes(c.id);
+    if (!hasData && !manuallyIncluded) return false;
+
+    if (!filterPaymentType) {
+      // pass through to other filters
+    } else {
+      if (filterPaymentType === 'ยอดค้าง') {
+        if (!(nameMatch && getOutstandingByCompany(c.id) > 0)) return false;
+      } else if (filterPaymentType === 'ยอดรับ') {
+        if (!(nameMatch && (receivedByCompany[c.id] || 0) > 0)) return false;
+      } else {
+        const checklist = dataByCompany[c.id]?.checklists || {};
+        const matchPT = Object.values(checklist).some(item =>
+          item.payment_type?.trim() === filterPaymentType && parseFloat(item.amount || 0) > 0
+        );
+        if (!(nameMatch && matchPT)) return false;
+      }
+    }
+
+    const hdr = dataByCompany[c.id]?.header || {};
+    if (listFilter === 'HAS_IV' && !hdr.invoice_ref) return false;
+    if (listFilter === 'NO_IV' && !!hdr.invoice_ref) return false;
+    if (listFilter === 'CONTRACT') {
+      const hasContract = !!contractsByCompany[c.id];
+      if (!hasContract) return false;
+    }
+
+    if (!filterItem) return nameMatch;
+
+    const checklist = dataByCompany[c.id]?.checklists || {};
+    const hasThisItem = !!checklist[filterItem];
+    return nameMatch && hasThisItem;
+  });// --------------------------------------------
+
+  // Companies available to add (no data yet and not manually added)
+  const companiesAvailableToAdd = useMemo(() => {
+    const idsWithData = new Set(Object.keys(dataByCompany || {}).map(id => Number(id)));
+    const added = new Set(manuallyAddedCompanies || []);
+    return (companies || []).filter(c => !idsWithData.has(c.id) && !added.has(c.id));
+  }, [companies, dataByCompany, manuallyAddedCompanies]);
   const handleEditInputChange = (companyId, code, field, value) => {
     const key = `${companyId}_${code}`;
     setEditingForm(prev => ({
@@ -1042,7 +1112,7 @@ export default function TaxMonthlyCards() {
   // --------------------------------------------
   // เปิด Modal บริษัท: preload หัวข้อที่บริษัทนี้ "มีบันทึกไว้จริง"
   // --------------------------------------------
-  const openModal = (company) => {
+  const openModal = (company, initialCodes = null) => {
     setActiveCompany(company);
 
     const header = dataByCompany[company.id]?.header || {};
@@ -1053,11 +1123,14 @@ export default function TaxMonthlyCards() {
     });
 
     const existingCodes = Object.keys(dataByCompany[company.id]?.checklists || {});
-    setModalSelectedItems(existingCodes);
+    const selectedCodes = (Array.isArray(initialCodes) && initialCodes.length)
+      ? initialCodes
+      : existingCodes;
+    setModalSelectedItems(selectedCodes);
 
     const subset = {};
-    const def = { amount: '', prepared_by: '', prepared_date: '', reviewed_by: '', reviewed_date: '', payment_type: '' };
-    existingCodes.forEach(code => {
+    const def = { amount: '', prepared_by: '', prepared_date: toYMD(bangkokToday()), reviewed_by: '', reviewed_date: toYMD(bangkokToday()), payment_type: '' };
+    selectedCodes.forEach(code => {
       const key = `${company.id}_${code}`;
       subset[key] = formData[key] ? { ...formData[key] } : { ...def };
     });
@@ -1105,7 +1178,7 @@ export default function TaxMonthlyCards() {
     setModalSelectedItems(selected);
 
     const subset = {};
-    const def = { amount: '', prepared_by: '', prepared_date: '', reviewed_by: '', reviewed_date: '', payment_type: '' };
+    const def = { amount: '', prepared_by: '', prepared_date: toYMD(bangkokToday()), reviewed_by: '', reviewed_date: toYMD(bangkokToday()), payment_type: '' };
     selected.forEach(code => {
       const key = `${activeCompany.id}_${code}`;
       subset[key] = formData[key] ? { ...formData[key] } : { ...def };
@@ -1551,40 +1624,6 @@ export default function TaxMonthlyCards() {
 
   // --------------------------------------------
   // รายชื่อบริษัทที่ผ่านตัวกรอง
-  // --------------------------------------------
-  const filteredCompanies = companies.filter(c => {
-    const nameMatch = c.name.toLowerCase().includes(searchTerm.toLowerCase());
-
-    if (!filterPaymentType) {
-      // ผ่านไปเช็คเงื่อนไขปุ่มใหม่ + filterItem
-    } else {
-      if (filterPaymentType === 'ยอดค้าง') {
-        if (!(nameMatch && getOutstandingByCompany(c.id) > 0)) return false;
-      } else if (filterPaymentType === 'ยอดรับ') {
-        if (!(nameMatch && (receivedByCompany[c.id] || 0) > 0)) return false;
-      } else {
-        const checklist = dataByCompany[c.id]?.checklists || {};
-        const matchPT = Object.values(checklist).some(item =>
-          item.payment_type?.trim() === filterPaymentType && parseFloat(item.amount || 0) > 0
-        );
-        if (!(nameMatch && matchPT)) return false;
-      }
-    }
-
-    const hdr = dataByCompany[c.id]?.header || {};
-    if (listFilter === 'HAS_IV' && !hdr.invoice_ref) return false;
-    if (listFilter === 'NO_IV' && !!hdr.invoice_ref) return false;
-    if (listFilter === 'CONTRACT') {
-      const hasContract = !!contractsByCompany[c.id];
-      if (!hasContract) return false;
-    }
-
-    if (!filterItem) return nameMatch;
-
-    const checklist = dataByCompany[c.id]?.checklists || {};
-    const hasThisItem = !!checklist[filterItem];
-    return nameMatch && hasThisItem;
-  });
 
   // --------------------------------------------
   // KPI: ผลรวมแยกตามประเภทการจ่าย
@@ -1630,6 +1669,7 @@ export default function TaxMonthlyCards() {
   // ============================
   // ========= Render ===========
   // ============================
+  // Removed "Invoice By" field from Details modal (always hidden)
   return (
     <Container className="mt-4">
       {/* ปุ่มล้างฟิลเตอร์หัวข้อเดิม (single filter) */}
@@ -1705,6 +1745,7 @@ export default function TaxMonthlyCards() {
             <Button variant="outline-primary" size="sm" className="rounded-pill" onClick={openBoardChecklistPicker}>
               <i className="bi bi-ui-checks-grid me-1" /> {L.boardSelectButton}
             </Button>
+
 
             {boardSelectedItems.length > 0 && (
               <div className="d-flex flex-wrap gap-1">
@@ -1829,6 +1870,13 @@ export default function TaxMonthlyCards() {
             <i className="bi bi-file-earmark-excel me-2" />ส่งออก Excel
           </Button>
           <Form.Control type="file" accept=".xlsx" onChange={handleImportFromExcel} style={{ display: 'inline-block', width: 'auto' }} />
+          <Button
+            variant="primary"
+            className="ms-2 rounded-pill"
+            onClick={() => { setSelectedCompanyIdToAdd(null); setShowAddCompanyModal(true); }}
+          >
+            <i className="bi bi-plus-circle me-1" /> Add Company
+          </Button>
         </div>
       </div>
 
@@ -1849,6 +1897,58 @@ export default function TaxMonthlyCards() {
         <Modal.Footer>
           <Button variant="secondary" onClick={() => setShowExportModal(false)}>{L.cancel}</Button>
           <Button variant="primary" onClick={handleExportToExcel}>{L.export}</Button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* Modal: Add Company Card */}
+      <Modal show={showAddCompanyModal} onHide={() => setShowAddCompanyModal(false)}>
+        <Modal.Header closeButton>
+          <Modal.Title>Select a company to show this month</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <Form.Group controlId="addCompanySelect">
+            <Form.Label>Company</Form.Label>
+            <Form.Select
+              value={selectedCompanyIdToAdd ?? ''}
+              onChange={(e) => setSelectedCompanyIdToAdd(e.target.value ? Number(e.target.value) : null)}
+            >
+              <option value="">Select a company...</option>
+              {companiesAvailableToAdd.map(c => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </Form.Select>
+            {companiesAvailableToAdd.length === 0 && (
+              <Alert variant="info" className="mt-2 mb-0">No more companies to add for this month</Alert>
+            )}
+          </Form.Group>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowAddCompanyModal(false)}>Cancel</Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              if (!selectedCompanyIdToAdd) return;
+              // 1) Mark company as manually added for this month
+              setManuallyAddedCompanies(prev => {
+                const next = Array.from(new Set([...(prev || []), selectedCompanyIdToAdd]));
+                return next;
+              });
+
+              // 2) Open the Details modal and pre-select the requested checklist item
+              const company = (companies || []).find(c => c.id === selectedCompanyIdToAdd);
+              if (company) {
+                // Try to find the COA item by Thai name
+                const found = (accountItems || []).find(i => String(i.name || '').includes(DEFAULT_AUTO_ITEM_NAME));
+                const codes = found?.code ? [found.code] : [];
+                openModal(company, codes);
+              }
+
+              setShowAddCompanyModal(false);
+            }}
+            disabled={!selectedCompanyIdToAdd}
+          >
+            Add
+          </Button>
         </Modal.Footer>
       </Modal>
 
@@ -2198,16 +2298,7 @@ export default function TaxMonthlyCards() {
                   </Button>
                 </Col>
 
-                <Col md={4}>
-                  <Form.Group>
-                    <Form.Label className="text-white fw-bold">{L.invoiceBy}</Form.Label>
-                    <Form.Control
-                      placeholder={L.invoiceByPlaceholder}
-                      value={headerData.invoice_by}
-                      onChange={e => setHeaderData(prev => ({ ...prev, invoice_by: e.target.value }))}
-                    />
-                  </Form.Group>
-                </Col>
+                
 
                 <Col md={2} className="text-md-end">
                   <Button variant="light" className="w-100" onClick={openChecklistPicker}>
@@ -2387,3 +2478,5 @@ export default function TaxMonthlyCards() {
     </Container>
   );
 }
+
+
