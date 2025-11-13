@@ -14,7 +14,10 @@ const patternToRegex = (pattern) => {
 const pathMatchesAny = (path, patterns) => {
   return patterns.some((p) => {
     if (typeof p === "string") {
-      // exact or prefix match semantics
+      if (p.includes(":")) {
+        return patternToRegex(p).test(path);
+      }
+      // exact or prefix match semantics for static paths
       return path === p || path.startsWith(`${p}/`);
     }
     if (p instanceof RegExp) {
