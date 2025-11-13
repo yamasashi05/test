@@ -5,6 +5,7 @@ import * as XLSX from 'xlsx';
 import CreatableSelect from 'react-select/creatable';
 import LineChat from '../Line/LineChat';
 import useLanguage from '../Components/useLanguage';
+import api from '../api'
 import {
   Container,
   Row,
@@ -27,6 +28,8 @@ import ReceiptForm from '../Finance/ReceiptForm';
 import './ServiceContract.css';
 
 const MySwal = withReactContent(Swal);
+
+
 
 // Track UI language and listen for Sidebar toggle
 const useUILanguage = () => {
@@ -395,6 +398,7 @@ export default function ServiceContract() {
   const smeLinkSyncRef = useRef(null);
   const receiptsLoadedRef = useRef(new Set());
   const skipAutoDueDateRef = useRef(false);
+
 
   // Specific handling for Receipt modal title when opened (place after state declarations)
   useEffect(() => {
@@ -2470,6 +2474,7 @@ export default function ServiceContract() {
                               >
                                 <i className="bi bi-pencil-square me-1" /> จัดการสัญญา
                               </Button>
+                               
                             </div>
                           </td>
                         </tr>
@@ -2481,6 +2486,7 @@ export default function ServiceContract() {
             </Card.Body>
           </Card>
         )}
+       
         <Modal show={showContractModal} onHide={closeContractModal} size="lg" centered>
           <Modal.Header closeButton>
             <Modal.Title>
