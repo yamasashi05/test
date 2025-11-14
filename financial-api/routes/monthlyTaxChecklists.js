@@ -277,6 +277,75 @@ router.delete('/', authenticateToken, async (req, res) => {
   }
 });
 
+// 📌 POST: ลบข้อมูล monthly tax (header + checklist) ตาม header_id หรือ company+month
+router.post('/delete', authenticateToken, async (req, res) => {
+  const { header_id, company_id, month } = req.body || {};
+  let targetHeaderId = header_id || null;
+
+  try {
+    let year, monthNum;
+    if (!targetHeaderId) {
+      if (!company_id) {
+        return res.status(400).json({ error: 'header_id or company_id is required' });
+      }
+
+      if (month && /^\d{4}-\d{2}$/.test(String(month))) {
+        const [yStr, mStr] = month.split('-');
+        year = parseInt(yStr, 10);
+        monthNum = parseInt(mStr, 10);
+      } else {
+        year = parseInt(req.body?.year, 10);
+        monthNum = parseInt(req.body?.month, 10);
+      }
+
+      if (!Number.isFinite(year) || !Number.isFinite(monthNum) || monthNum < 1 || monthNum > 12) {
+        return res.status(400).json({ error: 'Missing or invalid month (use month=YYYY-MM or year & month)' });
+      }
+
+      const [[header]] = await db.promise().query(
+        `SELECT id FROM monthly_tax_headers WHERE company_id = ? AND year = ? AND month = ? LIMIT 1`,
+        [company_id, year, monthNum]
+      );
+      if (!header) {
+        return res.status(404).json({ error: 'Monthly tax header not found' });
+      }
+      targetHeaderId = header.id;
+    }
+
+    let conn;
+    try {
+      conn = await db.promise().getConnection();
+      await conn.beginTransaction();
+
+      const [checklistResult] = await conn.query(
+        `DELETE FROM monthly_tax_checklists WHERE header_id = ?`,
+        [targetHeaderId]
+      );
+      const [headerResult] = await conn.query(
+        `DELETE FROM monthly_tax_headers WHERE id = ?`,
+        [targetHeaderId]
+      );
+
+      await conn.commit();
+      res.json({
+        success: true,
+        deleted_checklists: checklistResult?.affectedRows ?? 0,
+        deleted_headers: headerResult?.affectedRows ?? 0
+      });
+    } catch (err) {
+      if (conn) {
+        try { await conn.rollback(); } catch (_) { /* ignore rollback error */ }
+      }
+      throw err;
+    } finally {
+      conn?.release();
+    }
+  } catch (err) {
+    console.error('DB error (POST /monthly-tax-checklists/delete):', err);
+    res.status(500).json({ error: 'Failed to delete monthly tax data' });
+  }
+});
+
 // 📌 GET: headers ของบริษัท (ประวัติเดือน/ปี)
 router.get('/headers/:company_id', authenticateToken, async (req, res) => {
   const { company_id } = req.params;
