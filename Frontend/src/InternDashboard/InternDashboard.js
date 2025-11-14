@@ -7,56 +7,45 @@ import {
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./InternDashboard.css";
 
-
-const API_URL = process.env.REACT_APP_API_URL;
-
-
-const getAuthHeader = () => {
-  const token = localStorage.getItem("token");
-  return token ? { Authorization: `Bearer ${token}` } : {};
-};
-
 function InternDashboard() {
 
   const [interns, setInterns] = useState([]);
 
-
+  // โหลดข้อมูลจาก API
   useEffect(() => {
     const fetchInterns = async () => {
       try {
-
-        const res = await axios.get(
-          `${API_URL}/api/internship-applicants`,
-          {
-            headers: getAuthHeader(),
-          }
-        );
-
+        const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/internship-applicants`);
         setInterns(
-          res.data.map(i => ({
-            ...i,
-            status: i.status || "รอดำเนินการ"
-          }))
-        );
+          res.data
+            .filter(i => !deletedIds.includes(i.id))   // ⬅ ซ่อนคนที่ถูกลบ
+            .map(i => {
+              let status = i.status ? i.status.toLowerCase() : "pending";
 
-      
+              if (status === "pending") status = "รอดำเนินการ";
+              if (status === "accepted") status = "ตอบรับ";
+              if (status === "rejected") status = "ไม่ตอบรับ";
+
+              return { ...i, status };
+            })
+        );
+        console.log(res.data, "intern")////////////////////////// จะ Deploy ต้องลบออก /////////////////////////////////////////////////
       } catch (err) {
         console.error("Error loading interns:", err);
       }
     };
     fetchInterns();
+
+    const saved = JSON.parse(localStorage.getItem("deletedInterns")) || [];
+    setDeletedIds(saved);
   }, []);
 
-
+  // ฟังก์ชันอัปเดตสถานะ
   const updateStatus = async (id, newStatus) => {
     try {
-      await axios.put(
-        `${API_URL}/api/internship-applicants/${id}`,
-        { status: newStatus },
-        {
-          headers: getAuthHeader(),
-        }
-      );
+      await axios.put(`${process.env.REACT_APP_API_URL}/api/internship-applicants/${id}`, {
+        status: newStatus,
+      });
 
       setInterns(prev =>
         prev.map(i =>
@@ -68,10 +57,102 @@ function InternDashboard() {
       console.error("Update error:", err);
     }
   };
+  const toggleSelect = (id) => {
+    setSelectedToDelete(prev =>
+      prev.includes(id)
+        ? prev.filter(x => x !== id)   // เอาออก
+        : [...prev, id]                // เพิ่มเข้า
+    );
+  };
+  const deleteSelected = () => {
+    // รวม id ที่ลบใหม่ + id ที่เคยลบ
+    const updated = [...deletedIds, ...selectedToDelete];
 
+    // เก็บลง localStorage
+    localStorage.setItem("deletedInterns", JSON.stringify(updated));
 
+    // อัปเดต state
+    setDeletedIds(updated);
+
+    // ลบออกจากหน้า UI
+    setInterns(prev => prev.filter(i => !selectedToDelete.includes(i.id)));
+
+    // ล้าง checkbox
+    setSelectedToDelete([]);
+  };
+
+  const restoreAll = () => {
+    localStorage.removeItem("deletedInterns");
+    setDeletedIds([]);
+    // Reload intern list from server again
+    window.location.reload();
+  };
+  const sendEmail = (intern) => {
+    const email = intern.email;
+    const subject = encodeURIComponent("แจ้งผลการสมัครฝึกงาน");
+    const body = encodeURIComponent(
+      `สวัสดีคุณ ${intern.name} ${intern.surname}
+
+ขอบคุณที่สนใจสำหรับการสมัครฝึกงานกับบริษัทของเรา
+ทางทีมงานได้รับใบสมัครของคุณเรียบร้อยแล้ว
+
+เราจะติดต่อกลับโดยเร็วที่สุดครับ/ค่ะ
+
+ขอแสดงความนับถือ
+ฝ่ายบุคคล`
+    );
+
+    window.open(
+      `https://mail.google.com/mail/?view=cm&fs=1&to=${email}&su=${subject}&body=${body}`,
+      "_blank"
+    );
+  };
+  const extractImagesFromDescription = (desc) => {
+    if (!desc) return [];
+
+    const urlPattern = /(https?:\/\/\S+\.(?:jpg|jpeg|png|gif))/gi;
+    const base64Pattern = /(data:image\/[a-zA-Z]*;base64,[^\"]*)/gi;
+
+    const urls = desc.match(urlPattern) || [];
+    const base64s = desc.match(base64Pattern) || [];
+
+    return [...urls, ...base64s];
+  };
+
+  const isImage = (filename) => {
+    return /\.(jpg|jpeg|png|gif)$/i.test(filename);
+  };
+
+  // ตัวกรอง
   const [search, setSearch] = useState("");
   const [filterPosition, setFilterPosition] = useState("ทั้งหมด");
+  const [selectedIntern, setSelectedIntern] = useState(null);
+  const [showModal, setShowModal] = useState(false);
+  const [deletedIds, setDeletedIds] = useState([]);
+  const [selectedToDelete, setSelectedToDelete] = useState([]);
+  const images = extractImagesFromDescription(selectedIntern?.description || "");
+  const [imagePreview, setImagePreview] = useState(null);
+
+
+
+
+
+  const formatDateThai = (dateString) => {
+    const months = [
+      "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน",
+      "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม",
+      "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"
+    ];
+
+    const date = new Date(dateString);
+    const d = date.getDate();
+    const m = date.getMonth();
+    const y = date.getFullYear();
+
+    return `${d} ${months[m]} ${y}`;
+  };
+
+
 
   const filteredInterns = useMemo(() => {
     return interns.filter((i) => {
@@ -103,8 +184,9 @@ function InternDashboard() {
     { name: "รอดำเนินการ", value: pending, color: "#FFBB28" },
   ];
 
+
   return (
-    <div className="container-fluid py-4 dashboard-container">
+    <div className="container-fluid py-4 dashboard-container intern-dashboard">
       <h1 className="dashboard-title mb-4">🎓 แดชบอร์ดนักศึกษาฝึกงาน</h1>
 
       {/* การ์ดสรุป */}
@@ -213,7 +295,7 @@ function InternDashboard() {
                 setFilterPosition("ทั้งหมด");
               }}
             >
-              รีเซ็ต
+              ล้างตัวกรอง
             </button>
           </div>
         </div>
@@ -222,10 +304,31 @@ function InternDashboard() {
       {/* ตารางข้อมูล */}
       <div className="card shadow-sm p-3">
         <h5 className="mb-3">รายชื่อผู้สมัคร ({filteredInterns.length})</h5>
+        <div className="d-flex gap-2 mb-3">
+
+          <button
+            className="btn btn-danger"
+            onClick={deleteSelected}
+            disabled={selectedToDelete.length === 0}
+          >
+            🗑️ ลบที่เลือก ({selectedToDelete.length})
+          </button>
+
+          <button
+            className="btn btn-secondary"
+            onClick={restoreAll}
+            disabled={deletedIds.length === 0}
+          >
+            ♻️ คืนค่าทั้งหมด
+          </button>
+
+        </div>
+
         <div className="table-responsive">
           <table className="table table-hover align-middle">
-            <thead className="table-light">
+            <thead>
               <tr>
+                <th></th>
                 <th>ชื่อ</th>
                 <th>อีเมล</th>
                 <th>ตำแหน่ง</th>
@@ -238,13 +341,20 @@ function InternDashboard() {
               {filteredInterns.length ? (
                 filteredInterns.map((i) => (
                   <tr key={i.id}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={selectedToDelete.includes(i.id)}
+                        onChange={() => toggleSelect(i.id)}
+                      />
+                    </td>
                     <td>{i.name} {i.surname}</td>
                     <td>{i.email}</td>
                     <td>{i.position}</td>
                     <td>
                       <span
                         style={{
-                          fontWeight: 600,
+                          fontWeight: 500,
                           color:
                             i.status === "ตอบรับ"
                               ? "green"
@@ -274,6 +384,16 @@ function InternDashboard() {
                         >
                           ✘ ไม่ตอบรับ
                         </button>
+                        <button
+                          className="status-btn detail"
+                          onClick={() => {
+                            setSelectedIntern(i);
+                            setShowModal(true);
+                          }}
+                        >
+                          🔍 ดูรายละเอียด
+                        </button>
+
 
                       </div>
                     </td>
@@ -282,7 +402,7 @@ function InternDashboard() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan="5" className="text-center text-muted">
+                  <td colSpan="4" className="text-center text-muted">
                     ไม่พบข้อมูลที่ตรงกับเงื่อนไข 🔍
                   </td>
                 </tr>
@@ -291,6 +411,107 @@ function InternDashboard() {
           </table>
         </div>
       </div>
+      {showModal && selectedIntern && (
+        <div className="preview-modal">
+          <div className="preview-box">
+
+            <h3>รายละเอียดผู้สมัคร</h3>
+
+            <p><b>ชื่อ :</b> {selectedIntern.name} {selectedIntern.surname}</p>
+            <p><b>อีเมล :</b> {selectedIntern.email}</p>
+            <p><b>เบอร์โทร :</b> {selectedIntern.phone}</p>
+            <p><b>ตำแหน่งที่สมัคร :</b> {selectedIntern.position}</p>
+            <p><b>วันที่เริ่มฝึกงาน :</b> {formatDateThai(selectedIntern.start_date)}</p>
+            <p><b>วันสิ้นสุดฝึกงาน :</b> {formatDateThai(selectedIntern.finish_date)}</p>
+            <p><b>ระดับการศึกษา :</b> {selectedIntern.education}</p>
+            <p><b>รายละเอียดเพิ่มเติม :</b> {selectedIntern.description || "-"}
+            </p>
+
+            <hr />
+            <div className="file-preview-box">
+              <div className="file-info">
+                <span className="file-icon">📄</span>
+                <span className="file-name">{selectedIntern.resume_file}</span>
+              </div>
+
+              {isImage(selectedIntern.resume_file || "") ? (
+                <button
+                  className="file-open-btn"
+                  onClick={() =>
+                    setImagePreview(`${process.env.REACT_APP_API_URL}/uploads/${selectedIntern.resume_file}`)
+                  }
+                >
+                  🔍 เปิดไฟล์
+                </button>
+              ) : (
+                <a
+                  className="file-open-btn"
+                  href={`${process.env.REACT_APP_API_URL}/uploads/${selectedIntern.resume_file}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  🔍 เปิดไฟล์
+                </a>
+              )}
+            </div>
+            <div className="file-preview-box">
+              <div className="file-info">
+                <span className="file-icon">📄</span>
+                <span className="file-name">{selectedIntern.transcript_file}</span>
+              </div>
+
+              {isImage(selectedIntern.transcript_file || "") ? (
+                <button
+                  className="file-open-btn"
+                  onClick={() =>
+                    setImagePreview(`${process.env.REACT_APP_API_URL}/uploads/${selectedIntern.transcript_file}`)
+                  }
+                >
+                  🔍 เปิดไฟล์
+                </button>
+              ) : (
+                <a
+                  className="file-open-btn"
+                  href={`${process.env.REACT_APP_API_URL}/uploads/${selectedIntern.transcript_file}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  🔍 เปิดไฟล์
+                </a>
+              )}
+            </div>
+
+
+            <br /><br />
+
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: "20px" }}>
+
+              <button
+                className="status-btn reject"
+                onClick={() => setShowModal(false)}
+              >
+                ปิด
+              </button>
+
+              <button
+                className="email-btn"
+                onClick={() => sendEmail(selectedIntern)}
+              >
+                📧 ส่งอีเมล
+              </button>
+
+            </div>
+
+
+
+          </div>
+        </div>
+      )}
+      {imagePreview && (
+        <div className="image-viewer-overlay" onClick={() => setImagePreview(null)}>
+          <img src={imagePreview} alt="preview" className="image-viewer" />
+        </div>
+      )}
 
     </div>
   );
