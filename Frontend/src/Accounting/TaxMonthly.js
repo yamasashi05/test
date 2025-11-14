@@ -837,7 +837,7 @@ export default function TaxMonthlyCards() {
     const monthStr = `${year}-${String(month).padStart(2, '0')}`;
 
     const [companiesRes, checklistRes] = await Promise.all([
-      axios.get('/api/companies', { headers: { Authorization: `Bearer ${token}` } }),
+      axios.get('/api/customers', { headers: { Authorization: `Bearer ${token}` } }),
       axios.get('/api/monthly-tax-checklists', {
         params: { month: monthStr },
         headers: { Authorization: `Bearer ${token}` }
