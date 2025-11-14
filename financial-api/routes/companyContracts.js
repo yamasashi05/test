@@ -98,6 +98,45 @@ function toIsoDate(value) {
   return `${year}-${month}-${day}`;
 }
 
+function toIntOrNull(value) {
+  if (value == null) return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+function deriveYearMonth(isoDate) {
+  if (typeof isoDate !== 'string' || !isoDate) return { year: null, month: null };
+  const match = /^(\d{4})-(\d{2})/.exec(isoDate);
+  if (!match) return { year: null, month: null };
+  const year = parseInt(match[1], 10);
+  const month = parseInt(match[2], 10);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
+    return { year: null, month: null };
+  }
+  return { year, month };
+}
+
+function buildIsoDateFromYearMonth(year, month) {
+  if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
+    return null;
+  }
+  return `${year}-${String(month).padStart(2, '0')}-01`;
+}
+
+function mapContractHeadRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    company_id: row.company_id,
+    contract_ref: row.contract_ref,
+    source_url: row.source_url,
+    contract_date: toIsoDate(row.contract_date),
+    expire_date: toIsoDate(row.expire_date),
+    year: toIntOrNull(row.year),
+    month: toIntOrNull(row.month)
+  };
+}
+
 /* ===========================
  * GET: รายการที่ผูกไว้ (รวม source_url)
  * =========================== */
@@ -106,9 +145,9 @@ async function handleGetCompanyContracts(req, res) {
   if (!companyId) return res.status(400).json({ error: 'invalid companyId' });
 
   try {
-    const [[head]] = await db.promise().query(
+    const [[headRow]] = await db.promise().query(
       `
-      SELECT id, contract_ref, source_url, contract_date, expire_date
+      SELECT id, company_id, contract_ref, source_url, contract_date, expire_date, \`year\`, \`month\`
       FROM company_contracts
       WHERE company_id = ?
       ORDER BY updated_at DESC, id DESC
@@ -116,6 +155,7 @@ async function handleGetCompanyContracts(req, res) {
       `,
       [companyId]
     );
+    const head = mapContractHeadRow(headRow);
 
     let items = [];
     if (head?.id) {
@@ -154,6 +194,8 @@ async function handleGetCompanyContracts(req, res) {
       contract_date: toIsoDate(head?.contract_date),
       expire_date: toIsoDate(head?.expire_date),
       source_url: head?.source_url || null,
+      year: head?.year ?? null,
+      month: head?.month ?? null,
       items
     });
   } catch (err) {
@@ -205,8 +247,7 @@ async function handlePutCompanyContracts(req, res) {
     return trimmed.slice(0, 100);
   };
 
-  // Optional: ensure monthly header for a specific period (year+month OR month=YYYY-MM)
-  // If provided, this endpoint will also upsert a monthly_tax_headers row for that period.
+  // Optional: allow callers to target a specific contract period (year+month OR month=YYYY-MM)
   let ensureYear = null;
   let ensureMonth = null;
   if (req.body && typeof req.body.month === 'string' && /^\d{4}-\d{2}$/.test(req.body.month)) {
@@ -217,6 +258,16 @@ async function handlePutCompanyContracts(req, res) {
     ensureYear = parseInt(req.body.year, 10);
     ensureMonth = parseInt(req.body.month, 10);
   }
+  const hasEnsurePeriod =
+    Number.isFinite(ensureYear) &&
+    Number.isFinite(ensureMonth) &&
+    ensureMonth >= 1 &&
+    ensureMonth <= 12;
+  if (!hasEnsurePeriod) {
+    ensureYear = null;
+    ensureMonth = null;
+  }
+  const ensurePeriodIsoDate = hasEnsurePeriod ? buildIsoDateFromYearMonth(ensureYear, ensureMonth) : null;
 
   if (!companyId) return res.status(400).json({ error: 'invalid companyId' });
 
@@ -231,7 +282,7 @@ async function handlePutCompanyContracts(req, res) {
     if (contractId) {
       const [[row]] = await conn.query(
         `
-        SELECT id, company_id, contract_ref, source_url, contract_date, expire_date
+        SELECT id, company_id, contract_ref, source_url, contract_date, expire_date, \`year\`, \`month\`
         FROM company_contracts
         WHERE id = ? AND company_id = ?
         LIMIT 1
@@ -242,35 +293,39 @@ async function handlePutCompanyContracts(req, res) {
         await conn.rollback();
         return res.status(404).json({ error: 'ไม่พบสัญญาสำหรับบริษัทนี้' });
       }
-      currentHead = {
-        id: row.id,
-        company_id: row.company_id,
-        contract_ref: row.contract_ref,
-        source_url: row.source_url,
-        contract_date: toIsoDate(row.contract_date),
-        expire_date: toIsoDate(row.expire_date)
-      };
+      currentHead = mapContractHeadRow(row);
     } else {
-      const [[row]] = await conn.query(
-        `
-        SELECT id, company_id, contract_ref, source_url, contract_date, expire_date
-        FROM company_contracts
-        WHERE company_id = ?
-        ORDER BY updated_at DESC, id DESC
-        LIMIT 1
-        `,
-        [companyId]
-      );
-      if (row) {
-        contractId = row.id;
-        currentHead = {
-          id: row.id,
-          company_id: row.company_id,
-          contract_ref: row.contract_ref,
-          source_url: row.source_url,
-          contract_date: toIsoDate(row.contract_date),
-          expire_date: toIsoDate(row.expire_date)
-        };
+      if (hasEnsurePeriod) {
+        const [[row]] = await conn.query(
+          `
+          SELECT id, company_id, contract_ref, source_url, contract_date, expire_date, \`year\`, \`month\`
+          FROM company_contracts
+          WHERE company_id = ? AND \`year\` = ? AND \`month\` = ?
+          ORDER BY updated_at DESC, id DESC
+          LIMIT 1
+          `,
+          [companyId, ensureYear, ensureMonth]
+        );
+        if (row) {
+          contractId = row.id;
+          currentHead = mapContractHeadRow(row);
+        }
+      }
+      if (!currentHead) {
+        const [[row]] = await conn.query(
+          `
+          SELECT id, company_id, contract_ref, source_url, contract_date, expire_date, \`year\`, \`month\`
+          FROM company_contracts
+          WHERE company_id = ?
+          ORDER BY updated_at DESC, id DESC
+          LIMIT 1
+          `,
+          [companyId]
+        );
+        if (row) {
+          contractId = row.id;
+          currentHead = mapContractHeadRow(row);
+        }
       }
     }
 
@@ -282,13 +337,21 @@ async function handlePutCompanyContracts(req, res) {
       ? normalizeContractRef(contractRefField.value)
       : (currentHead ? currentHead.contract_ref : null);
 
-    const nextContractDate = contractDateField.present
+    const fallbackContractDate = currentHead?.contract_date
+      || (Number.isFinite(currentHead?.year) && Number.isFinite(currentHead?.month)
+        ? buildIsoDateFromYearMonth(currentHead.year, currentHead.month)
+        : null);
+    let nextContractDate = contractDateField.present
       ? toIsoDate(contractDateField.value)
-      : (currentHead ? currentHead.contract_date : null);
+      : fallbackContractDate;
+    if (!nextContractDate && ensurePeriodIsoDate) {
+      nextContractDate = ensurePeriodIsoDate;
+    }
 
     const nextExpireDate = expireDateField.present
       ? toIsoDate(expireDateField.value)
       : (currentHead ? currentHead.expire_date : null);
+    const { year: nextYear, month: nextMonth } = deriveYearMonth(nextContractDate);
 
     if (contractId) {
       await conn.query(
@@ -298,18 +361,20 @@ async function handlePutCompanyContracts(req, res) {
                contract_ref = ?,
                contract_date = ?,
                expire_date = ?,
+               \`year\` = ?,
+               \`month\` = ?,
                updated_by = ?
          WHERE id = ?
         `,
-        [nextSourceUrl, nextContractRef, nextContractDate, nextExpireDate, userId, contractId]
+        [nextSourceUrl, nextContractRef, nextContractDate, nextExpireDate, nextYear, nextMonth, userId, contractId]
       );
     } else {
       const [ins] = await conn.query(
         `
-        INSERT INTO company_contracts (company_id, contract_ref, source_url, contract_date, expire_date, created_by, updated_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO company_contracts (company_id, contract_ref, source_url, contract_date, expire_date, \`year\`, \`month\`, created_by, updated_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
-        [companyId, nextContractRef, nextSourceUrl, nextContractDate, nextExpireDate, userId, userId]
+        [companyId, nextContractRef, nextSourceUrl, nextContractDate, nextExpireDate, nextYear, nextMonth, userId, userId]
       );
       contractId = ins.insertId;
     }
@@ -320,7 +385,9 @@ async function handlePutCompanyContracts(req, res) {
       contract_ref: nextContractRef,
       source_url: nextSourceUrl,
       contract_date: nextContractDate,
-      expire_date: nextExpireDate
+      expire_date: nextExpireDate,
+      year: nextYear,
+      month: nextMonth
     };
 
     /* 2) กรณีไม่มี items (ผู้ใช้ล้างรายการทั้งหมด) */
@@ -337,6 +404,8 @@ async function handlePutCompanyContracts(req, res) {
         contract_date: currentHead.contract_date,
         expire_date: currentHead.expire_date,
         source_url: currentHead.source_url,
+        year: currentHead.year ?? null,
+        month: currentHead.month ?? null,
         items: []
       });
     }
@@ -400,40 +469,6 @@ async function handlePutCompanyContracts(req, res) {
       expire_date: it.expire_date
     }));
 
-    // Optionally ensure monthly header for (ensureYear, ensureMonth)
-    let ensuredHeaderId = null;
-    try {
-      if (Number.isFinite(ensureYear) && Number.isFinite(ensureMonth) && ensureMonth >= 1 && ensureMonth <= 12) {
-        // Check if header exists
-        const [[found]] = await db.promise().query(
-          `SELECT id, sme_company_id, invoice_by FROM monthly_tax_headers WHERE company_id = ? AND year = ? AND month = ? LIMIT 1`,
-          [companyId, ensureYear, ensureMonth]
-        );
-        if (!found) {
-          // Try to seed from previous header
-          const [[prev]] = await db.promise().query(
-            `SELECT sme_company_id, invoice_by FROM monthly_tax_headers
-             WHERE company_id = ? AND (year < ? OR (year = ? AND month < ?))
-             ORDER BY year DESC, month DESC LIMIT 1`,
-            [companyId, ensureYear, ensureYear, ensureMonth]
-          );
-          const smeToUse = (prev && prev.sme_company_id != null) ? prev.sme_company_id : null;
-          const invoiceByToUse = (prev && prev.invoice_by) ? prev.invoice_by : '';
-          const [ins] = await db.promise().query(
-            `INSERT INTO monthly_tax_headers (company_id, year, month, invoice_by, sme_company_id, created_by, updated_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            [companyId, ensureYear, ensureMonth, invoiceByToUse, smeToUse, userId, userId]
-          );
-          ensuredHeaderId = ins.insertId;
-        } else {
-          ensuredHeaderId = found.id;
-        }
-      }
-    } catch (ensureErr) {
-      console.error('PUT company-contracts ensure header error:', ensureErr);
-      // do not fail the main response if header ensure fails
-    }
-
     return res.json({
       success: true,
       contract_id: contractId,
@@ -441,8 +476,9 @@ async function handlePutCompanyContracts(req, res) {
       contract_date: currentHead.contract_date,
       expire_date: currentHead.expire_date,
       source_url: currentHead.source_url,
-      items: responseItems,
-      header_id: ensuredHeaderId
+      year: currentHead.year ?? null,
+      month: currentHead.month ?? null,
+      items: responseItems
     });
   } catch (err) {
     await conn.rollback();
