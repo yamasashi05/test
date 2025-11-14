@@ -175,7 +175,6 @@ export default function InternAccessControl() {
     { label: 'OCR Tax Certificates', value: '/ocr-results-taxcert' },
     { label: 'OCR Credit card statement', value: '/credit' },
     { label: 'OCR Bank Statement', value: BANK_STATEMENT_PATH },
-    { label: 'OCR Bank Data History', value: DATA_HISTORY_PATH },
     { label: 'Reconcile', value: '/reconcile' },
     { label: 'Line Group', value: '/linegroup' },
     { label: 'Registration', value: '/registration' },
