@@ -123,6 +123,34 @@ function buildIsoDateFromYearMonth(year, month) {
   return `${year}-${String(month).padStart(2, '0')}-01`;
 }
 
+function normalizeInvoiceRef(value) {
+  if (value == null) return null;
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, 100);
+}
+
+function extractPeriodFromPayload(body) {
+  let year = null;
+  let month = null;
+  if (body && typeof body.month === 'string' && /^\d{4}-\d{2}$/.test(body.month)) {
+    const [yStr, mStr] = String(body.month).split('-');
+    year = parseInt(yStr, 10);
+    month = parseInt(mStr, 10);
+  } else if (body) {
+    const yearCandidate = parseInt(body.year, 10);
+    const monthCandidate = parseInt(body.month, 10);
+    if (Number.isFinite(yearCandidate) && Number.isFinite(monthCandidate)) {
+      year = yearCandidate;
+      month = monthCandidate;
+    }
+  }
+  if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
+    return { year: null, month: null };
+  }
+  return { year, month };
+}
+
 function mapContractHeadRow(row) {
   if (!row) return null;
   return {
@@ -132,6 +160,7 @@ function mapContractHeadRow(row) {
     source_url: row.source_url,
     contract_date: toIsoDate(row.contract_date),
     expire_date: toIsoDate(row.expire_date),
+    invoice_ref: row.invoice_ref || null,
     year: toIntOrNull(row.year),
     month: toIntOrNull(row.month)
   };
@@ -147,7 +176,7 @@ async function handleGetCompanyContracts(req, res) {
   try {
     const [[headRow]] = await db.promise().query(
       `
-      SELECT id, company_id, contract_ref, source_url, contract_date, expire_date, \`year\`, \`month\`
+      SELECT id, company_id, contract_ref, source_url, contract_date, expire_date, invoice_ref, \`year\`, \`month\`
       FROM company_contracts
       WHERE company_id = ?
       ORDER BY updated_at DESC, id DESC
@@ -194,6 +223,7 @@ async function handleGetCompanyContracts(req, res) {
       contract_date: toIsoDate(head?.contract_date),
       expire_date: toIsoDate(head?.expire_date),
       source_url: head?.source_url || null,
+      invoice_ref: head?.invoice_ref || null,
       year: head?.year ?? null,
       month: head?.month ?? null,
       items
@@ -248,16 +278,7 @@ async function handlePutCompanyContracts(req, res) {
   };
 
   // Optional: allow callers to target a specific contract period (year+month OR month=YYYY-MM)
-  let ensureYear = null;
-  let ensureMonth = null;
-  if (req.body && typeof req.body.month === 'string' && /^\d{4}-\d{2}$/.test(req.body.month)) {
-    const [yStr, mStr] = String(req.body.month).split('-');
-    ensureYear = parseInt(yStr, 10);
-    ensureMonth = parseInt(mStr, 10);
-  } else if (req.body && Number.isFinite(parseInt(req.body.year, 10)) && Number.isFinite(parseInt(req.body.month, 10))) {
-    ensureYear = parseInt(req.body.year, 10);
-    ensureMonth = parseInt(req.body.month, 10);
-  }
+  let { year: ensureYear, month: ensureMonth } = extractPeriodFromPayload(req.body);
   const hasEnsurePeriod =
     Number.isFinite(ensureYear) &&
     Number.isFinite(ensureMonth) &&
@@ -282,7 +303,7 @@ async function handlePutCompanyContracts(req, res) {
     if (contractId) {
       const [[row]] = await conn.query(
         `
-        SELECT id, company_id, contract_ref, source_url, contract_date, expire_date, \`year\`, \`month\`
+        SELECT id, company_id, contract_ref, source_url, contract_date, expire_date, invoice_ref, \`year\`, \`month\`
         FROM company_contracts
         WHERE id = ? AND company_id = ?
         LIMIT 1
@@ -298,7 +319,7 @@ async function handlePutCompanyContracts(req, res) {
       if (hasEnsurePeriod) {
         const [[row]] = await conn.query(
           `
-          SELECT id, company_id, contract_ref, source_url, contract_date, expire_date, \`year\`, \`month\`
+          SELECT id, company_id, contract_ref, source_url, contract_date, expire_date, invoice_ref, \`year\`, \`month\`
           FROM company_contracts
           WHERE company_id = ? AND \`year\` = ? AND \`month\` = ?
           ORDER BY updated_at DESC, id DESC
@@ -314,7 +335,7 @@ async function handlePutCompanyContracts(req, res) {
       if (!currentHead) {
         const [[row]] = await conn.query(
           `
-          SELECT id, company_id, contract_ref, source_url, contract_date, expire_date, \`year\`, \`month\`
+          SELECT id, company_id, contract_ref, source_url, contract_date, expire_date, invoice_ref, \`year\`, \`month\`
           FROM company_contracts
           WHERE company_id = ?
           ORDER BY updated_at DESC, id DESC
@@ -353,6 +374,8 @@ async function handlePutCompanyContracts(req, res) {
       : (currentHead ? currentHead.expire_date : null);
     const { year: nextYear, month: nextMonth } = deriveYearMonth(nextContractDate);
 
+    const existingInvoiceRef = currentHead?.invoice_ref || null;
+
     if (contractId) {
       await conn.query(
         `
@@ -386,6 +409,7 @@ async function handlePutCompanyContracts(req, res) {
       source_url: nextSourceUrl,
       contract_date: nextContractDate,
       expire_date: nextExpireDate,
+      invoice_ref: existingInvoiceRef,
       year: nextYear,
       month: nextMonth
     };
@@ -404,6 +428,7 @@ async function handlePutCompanyContracts(req, res) {
         contract_date: currentHead.contract_date,
         expire_date: currentHead.expire_date,
         source_url: currentHead.source_url,
+        invoice_ref: currentHead.invoice_ref ?? null,
         year: currentHead.year ?? null,
         month: currentHead.month ?? null,
         items: []
@@ -476,6 +501,7 @@ async function handlePutCompanyContracts(req, res) {
       contract_date: currentHead.contract_date,
       expire_date: currentHead.expire_date,
       source_url: currentHead.source_url,
+      invoice_ref: currentHead.invoice_ref ?? null,
       year: currentHead.year ?? null,
       month: currentHead.month ?? null,
       items: responseItems
@@ -489,10 +515,91 @@ async function handlePutCompanyContracts(req, res) {
   }
 }
 
+async function handlePatchContractInvoiceRef(req, res) {
+  const companyId = Number(req.params.companyId || 0);
+  const userId = Number(req.user?.id || req.user?.user_id || 0);
+  if (!companyId) return res.status(400).json({ error: 'invalid companyId' });
+
+  const body = req.body || {};
+  const invoiceRefValue =
+    Object.prototype.hasOwnProperty.call(body, 'invoice_ref')
+      ? body.invoice_ref
+      : (Object.prototype.hasOwnProperty.call(body, 'invoiceRef') ? body.invoiceRef : null);
+  const invoiceRef = normalizeInvoiceRef(invoiceRefValue);
+  const { year, month } = extractPeriodFromPayload(body);
+
+  const conn = await db.promise().getConnection();
+  try {
+    await conn.beginTransaction();
+
+    let targetRow = null;
+    if (Number.isFinite(year) && Number.isFinite(month)) {
+      const [[row]] = await conn.query(
+        `
+        SELECT id, company_id, contract_ref, source_url, contract_date, expire_date, invoice_ref, \`year\`, \`month\`
+        FROM company_contracts
+        WHERE company_id = ? AND \`year\` = ? AND \`month\` = ?
+        ORDER BY updated_at DESC, id DESC
+        LIMIT 1
+        `,
+        [companyId, year, month]
+      );
+      if (row) {
+        targetRow = row;
+      }
+    }
+
+    if (!targetRow) {
+      const [[row]] = await conn.query(
+        `
+        SELECT id, company_id, contract_ref, source_url, contract_date, expire_date, invoice_ref, \`year\`, \`month\`
+        FROM company_contracts
+        WHERE company_id = ?
+        ORDER BY updated_at DESC, id DESC
+        LIMIT 1
+        `,
+        [companyId]
+      );
+      if (row) {
+        targetRow = row;
+      }
+    }
+
+    if (!targetRow) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'ไม่พบสัญญาสำหรับบริษัทนี้' });
+    }
+
+    await conn.query(
+      `UPDATE company_contracts SET invoice_ref = ?, updated_by = ? WHERE id = ?`,
+      [invoiceRef, userId || null, targetRow.id]
+    );
+
+    await conn.commit();
+
+    return res.json({
+      success: true,
+      contract_id: targetRow.id,
+      invoice_ref: invoiceRef,
+      year: targetRow.year ?? null,
+      month: targetRow.month ?? null
+    });
+  } catch (err) {
+    await conn.rollback();
+    console.error('PATCH company-contracts invoice-ref error:', err);
+    return res.status(500).json({ error: 'Database error' });
+  } finally {
+    conn.release();
+  }
+}
+
 // Primary path
 router.put('/company-contracts/:companyId', authenticateToken, handlePutCompanyContracts);
 // Backward-compatible alias
 router.put('/customer-contracts/:companyId', authenticateToken, handlePutCompanyContracts);
+
+router.patch('/company-contracts/:companyId/invoice-ref', authenticateToken, handlePatchContractInvoiceRef);
+router.patch('/customer-contracts/:companyId/invoice-ref', authenticateToken, handlePatchContractInvoiceRef);
 
  
 

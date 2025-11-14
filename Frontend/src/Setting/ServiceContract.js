@@ -781,6 +781,24 @@ export default function ServiceContract() {
     }
   }, [token]);
 
+  const persistInvoiceRef = useCallback(async (companyId, periodMeta = {}, invoiceRef = null) => {
+    if (!token || !companyId) return;
+    try {
+      const payload = {
+        invoice_ref: invoiceRef ?? null
+      };
+      const year = Number(periodMeta.year);
+      const month = Number(periodMeta.month);
+      if (Number.isFinite(year)) payload.year = year;
+      if (Number.isFinite(month)) payload.month = month;
+      await axios.patch(`/api/company-contracts/${companyId}/invoice-ref`, payload, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+    } catch (error) {
+      console.error('persistInvoiceRef error:', error);
+    }
+  }, [token]);
+
   useEffect(() => {
     const ids = Object.keys(contractDetails || {});
     if (!ids.length) return;
@@ -1042,6 +1060,16 @@ export default function ServiceContract() {
           receiptsLoadedRef.current.delete(refreshed.invoice_ref);
           await loadReceiptsForHeaders({ [companyId]: refreshed });
         }
+        const persistYear = Number(refreshed?.year ?? header.year ?? period.year);
+        const persistMonth = Number(refreshed?.month ?? header.month ?? period.month);
+        const refToStore = refreshed?.invoice_ref || ivRef || null;
+        if (refToStore) {
+          await persistInvoiceRef(
+            companyId,
+            { year: persistYear, month: persistMonth },
+            refToStore
+          );
+        }
         await fetchContractSummary(period.year, period.month, companies);
       } catch (error) {
         console.error('handleCreateInvoice error:', error);
@@ -1059,6 +1087,7 @@ export default function ServiceContract() {
     period.month,
     period.year,
     prepareInvoiceData,
+    persistInvoiceRef,
     token
   ]);
 
@@ -1394,6 +1423,16 @@ export default function ServiceContract() {
             receiptsLoadedRef.current.delete(refreshed.invoice_ref);
             await loadReceiptsForHeaders({ [company.id]: refreshed });
           }
+          const persistYear = Number(refreshed?.year ?? header.year ?? period.year);
+          const persistMonth = Number(refreshed?.month ?? header.month ?? period.month);
+          const refToStore = refreshed?.invoice_ref || ivRef || null;
+          if (refToStore) {
+            await persistInvoiceRef(
+              company.id,
+              { year: persistYear, month: persistMonth },
+              refToStore
+            );
+          }
 
           if (already) {
             summary.skipped.push({ company, reason: `สร้างไว้แล้ว (${ivRef || refreshed?.invoice_ref || '-'})` });
@@ -1473,7 +1512,8 @@ export default function ServiceContract() {
     period.month,
     loadReceiptsForHeaders,
     fetchContractSummary,
-    companies
+    companies,
+    persistInvoiceRef
   ]);
 
   const runReceiptAutomation = useCallback(async () => {
