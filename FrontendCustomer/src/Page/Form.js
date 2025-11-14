@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import "../components/css/Main.css";
 import axios from "axios";
 import Swal from "sweetalert2";
@@ -110,6 +110,18 @@ function Form({ defaultPosition }) {
   const resumeInputRef = useRef(null);
   const transcriptInputRef = useRef(null);
   const [extraNote, setExtraNote] = useState("");
+
+  useEffect(() => {
+    const fetchToken = async () => {
+      try {
+        const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/auth/public-token`);
+        localStorage.setItem('internFormToken', res.data.token);
+      } catch (err) {
+        console.error("Error fetching public token:", err);
+      }
+    };
+    fetchToken();
+  }, []);
 
 
   // ฟังก์ชันตรวจสอบประเภทไฟล์
@@ -261,6 +273,7 @@ function Form({ defaultPosition }) {
     }
 
     try {
+      const token = localStorage.getItem('internFormToken');
 
       const confilm = await Swal.fire({
         title: 'ยืนยันการส่งใบสมัคร',
@@ -305,8 +318,13 @@ function Form({ defaultPosition }) {
       if (transcriptFile) fd.append("transcript", transcriptFile);
 
       await axios.post(
-        `${process.env.REACT_APP_API_URL}/api/internship-applicants/`,
-        fd
+        `${process.env.REACT_APP_API_URL}/api/internship-applicants/`, fd,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "multipart/form-data",
+          },
+        }
       );
 
       Swal.fire({

@@ -7,15 +7,31 @@ import {
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./InternDashboard.css";
 
+
+const API_URL = process.env.REACT_APP_API_URL;
+
+
+const getAuthHeader = () => {
+  const token = localStorage.getItem("token");
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
 function InternDashboard() {
 
   const [interns, setInterns] = useState([]);
 
-  // โหลดข้อมูลจาก API
+
   useEffect(() => {
     const fetchInterns = async () => {
       try {
-        const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/internship-applicants`);
+
+        const res = await axios.get(
+          `${API_URL}/api/internship-applicants`,
+          {
+            headers: getAuthHeader(),
+          }
+        );
+
         setInterns(
           res.data.map(i => ({
             ...i,
@@ -23,7 +39,7 @@ function InternDashboard() {
           }))
         );
 
-        console.log(res.data, "intern")////////////////////////// จะ Deploy ต้องลบออก /////////////////////////////////////////////////
+      
       } catch (err) {
         console.error("Error loading interns:", err);
       }
@@ -31,12 +47,16 @@ function InternDashboard() {
     fetchInterns();
   }, []);
 
-  // ฟังก์ชันอัปเดตสถานะ
+
   const updateStatus = async (id, newStatus) => {
     try {
-      await axios.put(`${process.env.REACT_APP_API_URL}/api/internship-applicants/${id}`, {
-        status: newStatus,
-      });
+      await axios.put(
+        `${API_URL}/api/internship-applicants/${id}`,
+        { status: newStatus },
+        {
+          headers: getAuthHeader(),
+        }
+      );
 
       setInterns(prev =>
         prev.map(i =>
@@ -49,7 +69,7 @@ function InternDashboard() {
     }
   };
 
-  // ตัวกรอง
+
   const [search, setSearch] = useState("");
   const [filterPosition, setFilterPosition] = useState("ทั้งหมด");
 
@@ -262,7 +282,7 @@ function InternDashboard() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan="4" className="text-center text-muted">
+                  <td colSpan="5" className="text-center text-muted">
                     ไม่พบข้อมูลที่ตรงกับเงื่อนไข 🔍
                   </td>
                 </tr>

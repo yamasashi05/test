@@ -3,7 +3,7 @@ const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 const ipDailyRateLimit = rateLimit({
   // windowMs: 24 * 60 * 60 * 1000, // 24 ชั่วโมง
   windowMs: 60 * 1000, // 1 นาที (สำหรับทดสอบ)
-  max: 1, // 15 Times
+  max: 15, // 15 Times
   message: {
     ok: false,
     error: "กรุณารอ 24 ชั่วโมง",

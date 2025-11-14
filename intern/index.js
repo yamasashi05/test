@@ -11,9 +11,6 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-// -------------------------------
-// Middlewares พื้นฐาน
-// -------------------------------
 app.use(cors({
   origin: '*',
   credentials: true,
@@ -22,13 +19,6 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// -------------------------------
-// ให้ req.user มีค่าไว้ใช้ใน log (ไม่มีระบบ login ก็ guest ไปก่อน)
-// -------------------------------
-app.use((req, res, next) => {
-  req.user = { username: 'anonymous', role: 'guest' };
-  next();
-});
 
 // -------------------------------
 // Logging
@@ -44,29 +34,22 @@ const logFormat =
 
 app.use(morgan(logFormat));
 
-// -------------------------------
-// Static uploads (resume / transcript)
-// -------------------------------
 const uploadsDir = path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
 app.use('/uploads', express.static(uploadsDir));
 
-// -------------------------------
-// Routes หลัก: ฟอร์มสมัครฝึกงาน
-// -------------------------------
 const internshipApplicants = require('./routes/applicants');
 app.use('/api/internship-applicants', internshipApplicants);
 
-// (optional) ทดสอบว่า API ติดอยู่ไหม
+const authRoutes = require('./routes/auth');
+app.use('/api/auth', authRoutes);
+
 app.get('/', (req, res) => {
   res.send('Internship API is running');
 });
 
-// -------------------------------
-// Banner Server Start
-// -------------------------------
 const clr = {
   reset: '\x1b[0m',
   bold: '\x1b[1m',
@@ -130,9 +113,6 @@ function printBanner({ port }) {
   console.log(`${clr.fg.magenta}┗${line}┛${clr.reset}`);
 }
 
-// -------------------------------
-// Start Server
-// -------------------------------
 app.listen(PORT, () => {
   printBanner({ port: PORT });
 });
