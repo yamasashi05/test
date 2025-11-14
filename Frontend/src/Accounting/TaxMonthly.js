@@ -154,6 +154,11 @@ export default function TaxMonthlyCards() {
       addCompanyPlaceholder: 'เลือกหรือค้นหาบริษัท...',
       addCompanyNoMore: 'ไม่มีบริษัทให้เพิ่มในเดือนนี้แล้ว',
       addCompanyNoMatch: 'ไม่พบบริษัทที่ตรงกับการค้นหา',
+      deleteCompanyButton: 'ลบบริษัท',
+      deleteCompanyConfirmTitle: 'ยืนยันการลบบริษัทนี้?',
+      deleteCompanyConfirmHtml: (name, monthLabel) => 'การลบ <strong>' + name + '</strong> จะลบข้อมูลทั้งหมดของเดือน ' + monthLabel + ' ทิ้งถาวร',
+      deleteCompanySuccess: 'ลบการ์ดออกจากรายการเรียบร้อยแล้ว',
+      deleteCompanyError: 'ลบการ์ดไม่สำเร็จ',
       // Tips
       clickCardTip: 'คลิกการ์ดเพื่อเลือก/แก้ไขหัวข้อและข้อมูลภาษี',
       // Board selection controls
@@ -266,6 +271,11 @@ export default function TaxMonthlyCards() {
       addCompanyPlaceholder: 'Select or search company...',
       addCompanyNoMore: 'No more companies to add for this month',
       addCompanyNoMatch: 'No companies match your search',
+      deleteCompanyButton: 'Delete company',
+      deleteCompanyConfirmTitle: 'Remove this company?',
+      deleteCompanyConfirmHtml: (name, monthLabel) => 'Deleting <strong>' + name + '</strong> removes every checklist item for ' + monthLabel + '.',
+      deleteCompanySuccess: 'Company removed from this month.',
+      deleteCompanyError: 'Unable to delete the card.',
       // Tips
       clickCardTip: 'Click the card to select/edit items and tax details',
       // Board selection controls
@@ -837,7 +847,7 @@ export default function TaxMonthlyCards() {
     const monthStr = `${year}-${String(month).padStart(2, '0')}`;
 
     const [companiesRes, checklistRes] = await Promise.all([
-      axios.get('/api/companies', { headers: { Authorization: `Bearer ${token}` } }),
+      axios.get('/api/customers', { headers: { Authorization: `Bearer ${token}` } }),
       axios.get('/api/monthly-tax-checklists', {
         params: { month: monthStr },
         headers: { Authorization: `Bearer ${token}` }
@@ -1371,6 +1381,52 @@ export default function TaxMonthlyCards() {
     } catch (err) {
       console.error('❌ Save Error:', err);
       showToast({ icon: 'error', title: 'บันทึกไม่สำเร็จ' });
+    }
+  };
+
+  const handleDeleteCompanyCard = async (company) => {
+    if (!company) return;
+    const header = dataByCompany[company.id]?.header || {};
+    const year = header.year || headerData.year;
+    const month = header.month || headerData.month;
+    const monthLabel = `${year}-${String(month).padStart(2, '0')}`;
+    const companyName = company.name || L.unknownCompany;
+
+    const confirm = await MySwal.fire({
+      icon: 'warning',
+      title: L.deleteCompanyConfirmTitle,
+      html: STR[language].deleteCompanyConfirmHtml(esc(companyName), esc(monthLabel)),
+      showCancelButton: true,
+      confirmButtonColor: '#dc3545',
+      confirmButtonText: L.deleteCompanyButton,
+      cancelButtonText: L.cancel,
+      reverseButtons: true
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+      await axios.post('/api/monthly-tax-checklists/delete', {
+        company_id: company.id,
+        month: monthLabel
+      }, { headers: { Authorization: `Bearer ${token}` } });
+
+      pendingManualCompaniesRef.current.delete(company.id);
+      setManuallyAddedCompanies(prev => (prev || []).filter(id => id !== company.id));
+
+      showToast({
+        icon: 'success',
+        title: companyName,
+        html: esc(L.deleteCompanySuccess)
+      });
+
+      await fetchAll();
+    } catch (err) {
+      console.error('handleDeleteCompanyCard error:', err);
+      showToast({
+        icon: 'error',
+        title: companyName,
+        html: esc(L.deleteCompanyError)
+      });
     }
   };
 
@@ -2280,7 +2336,13 @@ export default function TaxMonthlyCards() {
                       </Row>
 
                       <div className="position-absolute end-0 bottom-0 m-2 d-flex gap-2">
-                       
+                        <Button
+                          variant="outline-danger"
+                          size="sm"
+                          onClick={(e) => { e.stopPropagation(); handleDeleteCompanyCard(company); }}
+                        >
+                          <i className="bi bi-trash me-1" /> {L.deleteCompanyButton}
+                        </Button>
 
                         {/* ปุ่มสร้าง Invoice */
                         }
