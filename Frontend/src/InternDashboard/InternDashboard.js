@@ -244,6 +244,36 @@ function InternDashboard() {
     return /\.(jpg|jpeg|png|gif)$/i.test(filename);
   };
 
+  
+  const openSecureFile = async (fileUrl, mimeType, isImageFile = false) => {
+    try {
+      const fileName = fileUrl.split("/").pop();
+
+      const res = await axios.get(
+        `${API_URL}/secure-file/${fileName}`,
+        {
+          responseType: "blob",
+          headers: getAuthHeader(),
+        }
+      );
+
+      const blob = new Blob(
+        [res.data],
+        { type: mimeType || res.headers["content-type"] || "application/octet-stream" }
+      );
+
+      const url = URL.createObjectURL(blob);
+
+      if (isImageFile) {
+        setImagePreview(url);
+      } else {
+        window.open(url, "_blank");
+      }
+    } catch (err) {
+      console.error("Open secure file failed:", err);
+    }
+  };
+
 
   const [search, setSearch] = useState("");
   const [filterPosition, setFilterPosition] = useState("ทั้งหมด");
@@ -577,6 +607,38 @@ function InternDashboard() {
             <p><b>{STR[language].endDate} :</b> {formatDateThai(selectedIntern.finish_date)}</p>
             <p><b>{STR[language].education} :</b> {selectedIntern.education}</p>
             <p><b>{STR[language].description} :</b> {selectedIntern.description || "-"}</p>
+
+            {selectedIntern.extraFiles && selectedIntern.extraFiles.length > 0 && (
+              <>
+                <h5 className="mt-3">ไฟล์ในรายละเอียดเพิ่มเติม:</h5>
+
+                {selectedIntern.extraFiles.map((f, index) => (
+                  <div key={index} className="file-preview-box">
+
+                    <div className="file-info">
+                      <span className="file-icon">📄</span>
+                      <span className="file-name">{f.originalName}</span>
+                    </div>
+
+                    {f.mimeType.startsWith("image/") ? (
+                      <button
+                        className="file-open-btn"
+                        onClick={() => openSecureFile(f.url, f.mimeType, true)}
+                      >
+                        🔍 เปิดรูป
+                      </button>
+                    ) : (
+                      <button
+                        className="file-open-btn"
+                        onClick={() => openSecureFile(f.url, f.mimeType, false)}
+                      >
+                        🔍 เปิดไฟล์
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </>
+            )}
 
             <hr />
 
