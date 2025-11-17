@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const morgan = require('morgan');
 const axios = require('axios');
+const jwt = require('jsonwebtoken');
 
 dotenv.config();
 
@@ -62,6 +63,20 @@ const uploadsDir = path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
+
+function authenticateDownload(req, res, next) {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.split(" ")[1];
+
+  if (!token) return res.status(401).send("Missing token");
+
+  jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
+    if (err) return res.status(403).send("Invalid token");
+    req.user = user;
+    next();
+  });
+}
+
 app.use('/uploads', express.static(uploadsDir));
 
 const internshipApplicants = require('./routes/applicants');
@@ -72,6 +87,17 @@ app.use('/api/auth', authRoutes);
 
 app.get('/', (req, res) => {
   res.send('Internship API is running');
+});
+
+app.get("/secure-file/:name", authenticateDownload, (req, res) => {
+  const fileName = req.params.name;
+  const filePath = path.join(uploadsDir, fileName);
+
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).send("File not found");
+  }
+
+  res.sendFile(filePath);
 });
 
 const clr = {

@@ -32,7 +32,9 @@ function InternDashboard() {
     return token ? { Authorization: `Bearer ${token}` } : {};
   };
 
-  const API_URL = process.env.REACT_APP_INTERNS_API_URL || "http://localhost:4000";
+  const API_URL = process.env.REACT_APP_INTERNS_API_URL || "http://192.168.0.135:4000";
+  console.log("API_URL:", API_URL);
+
 
   const STR = useMemo(() => ({
     en: {
@@ -586,26 +588,62 @@ function InternDashboard() {
               </div>
 
               {isImage(selectedIntern.resume_file || "") ? (
+                // ถ้าเป็นรูป → โหลดด้วย axios + header แล้ว preview ใน modal
                 <button
                   className="file-open-btn"
-                  onClick={() => {
-                    const url = `${API_URL}/uploads/${selectedIntern.resume_file}`;
-                    setImagePreview(url);
+                  onClick={async () => {
+                    try {
+                      const res = await axios.get(
+                        `${API_URL}/secure-file/${selectedIntern.resume_file}`,
+                        {
+                          responseType: "blob",
+                          headers: getAuthHeader(), // << ส่ง token ใน header
+                        }
+                      );
+
+                      const blob = new Blob(
+                        [res.data],
+                        { type: res.headers["content-type"] || "image/*" }
+                      );
+                      const url = URL.createObjectURL(blob);
+                      setImagePreview(url);
+                    } catch (err) {
+                      console.error("Open resume image failed:", err);
+                    }
                   }}
                 >
                   🔍 {STR[language].openFile}
                 </button>
               ) : (
-                <a
+                // ถ้าไม่ใช่รูป → โหลดด้วย axios + header แล้วเปิดหน้าใหม่
+                <button
                   className="file-open-btn"
-                  href={`${API_URL}/uploads/${selectedIntern.resume_file}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  onClick={async () => {
+                    try {
+                      const res = await axios.get(
+                        `${API_URL}/secure-file/${selectedIntern.resume_file}`,
+                        {
+                          responseType: "blob",
+                          headers: getAuthHeader(),
+                        }
+                      );
+
+                      const blob = new Blob(
+                        [res.data],
+                        { type: res.headers["content-type"] || "application/octet-stream" }
+                      );
+                      const url = URL.createObjectURL(blob);
+                      window.open(url, "_blank");
+                    } catch (err) {
+                      console.error("Open resume file failed:", err);
+                    }
+                  }}
                 >
                   🔍 {STR[language].openFile}
-                </a>
+                </button>
               )}
             </div>
+
 
             {/* Transcript */}
             <div className="file-preview-box">
@@ -614,25 +652,28 @@ function InternDashboard() {
                 <span className="file-name">{selectedIntern.transcript_file}</span>
               </div>
 
-              {isImage(selectedIntern.transcript_file || "") ? (
-                <button
-                  className="file-open-btn"
-                  onClick={() =>
-                    setImagePreview(`${API_URL}/uploads/${selectedIntern.transcript_file}`)
+              <button
+                className="file-open-btn"
+                onClick={async () => {
+                  try {
+                    const res = await axios.get(
+                      `${API_URL}/secure-file/${selectedIntern.transcript_file}`,
+                      {
+                        responseType: "blob",
+                        headers: getAuthHeader(),
+                      }
+                    );
+
+                    // เปิดไฟล์ในแท็บใหม่
+                    const fileURL = URL.createObjectURL(res.data);
+                    window.open(fileURL, "_blank");
+                  } catch (err) {
+                    console.error("Open transcript failed:", err);
                   }
-                >
-                  🔍 {STR[language].openFile}
-                </button>
-              ) : (
-                <a
-                  className="file-open-btn"
-                  href={`${API_URL}/uploads/${selectedIntern.transcript_file}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  🔍 {STR[language].openFile}
-                </a>
-              )}
+                }}
+              >
+                🔍 {STR[language].openFile}
+              </button>
             </div>
 
             <div
@@ -681,7 +722,7 @@ function InternDashboard() {
           </div>
         </div>
       )}
-      
+
     </div>
   );
 }
