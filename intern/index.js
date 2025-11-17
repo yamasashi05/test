@@ -5,11 +5,16 @@ const dotenv = require('dotenv');
 const fs = require('fs');
 const os = require('os');
 const morgan = require('morgan');
+const axios = require('axios');
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 4000;
+
+// External Financial API Base URL
+const FIN_API_BASE_URL = process.env.FIN_API_BASE_URL || 'http://localhost:3000';
+
 
 app.use(cors({
   origin: '*',
@@ -33,6 +38,25 @@ const logFormat =
   ':thaidate :remote-addr - :user [:role] ":method :url" :status :response-time ms';
 
 app.use(morgan(logFormat));
+
+// Forward logs to Financial API server
+app.use((req, res, next) => {
+  res.on('finish', async () => {
+    try {
+      await axios.post(`${FIN_API_BASE_URL}/api/intern-log`, {
+        method: req.method,
+        path: req.originalUrl || req.url,
+        status: res.statusCode,
+        ip: req.ip,
+        time: new Date().toISOString(),
+      });
+    } catch (err) {
+      console.log('Forward log to 3000 failed:', err.message);
+    }
+  });
+
+  next();
+});
 
 const uploadsDir = path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadsDir)) {

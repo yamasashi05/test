@@ -36,7 +36,7 @@ const fileFilter = (_, file, cb) =>
 const upload = multer({
     storage,
     fileFilter,
-    // จะเพิ่ม/ลดลิมิตได้ตามนโยบาย (ตัวอย่าง 10MB/ไฟล์)
+
     limits: { fileSize: 10 * 1024 * 1024 },
 }).fields([
     { name: "resume", maxCount: 1 },
@@ -74,11 +74,11 @@ router.post("/", ipDailyRateLimit, authenticateToken, (req, res) => {
 
 
         const insertApplicant = `
-  INSERT INTO internship_applicants
-  (name, surname, email, position, start_date, finish_date, phone, education,
-   resume_file, transcript_file, description, status)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-`;
+      INSERT INTO internship_applicants
+      (name, surname, email, position, start_date, finish_date, phone, education,
+       resume_file, transcript_file, description, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `;
         const params = [
             name,
             surname,
@@ -156,23 +156,69 @@ router.post("/", ipDailyRateLimit, authenticateToken, (req, res) => {
         });
     });
 });
+
+// === ดึงข้อมูลผู้สมัครทั้งหมด + ไฟล์แนบ + URL ===
 router.get("/", authenticateToken, (req, res) => {
-    const sql = `
+    const sqlApplicants = `
     SELECT id, name, surname, email, position, start_date, finish_date,
            phone, education, resume_file, transcript_file, description, status, created_at
     FROM internship_applicants
     ORDER BY created_at DESC
   `;
 
-    db.query(sql, (err, rows) => {
+    db.query(sqlApplicants, (err, applicants) => {
         if (err) {
             console.error("❌ Database select failed:", err);
             return res.status(500).json({ error: "Database select failed" });
         }
-        res.json(rows);
+
+        if (!applicants.length) {
+            return res.json([]);
+        }
+
+        const ids = applicants.map(a => a.id);
+        const sqlExtras = `
+      SELECT id, applicant_id, file_path, original_name, mime_type, note, created_at
+      FROM applicant_extra_files
+      WHERE applicant_id IN (?)
+    `;
+
+        db.query(sqlExtras, [ids], (err2, extraRows) => {
+            if (err2) {
+                console.error("❌ Extra files select failed:", err2);
+                return res.status(500).json({ error: "Extra files select failed" });
+            }
+
+            const extrasByApplicant = {};
+            extraRows.forEach(r => {
+                if (!extrasByApplicant[r.applicant_id]) {
+                    extrasByApplicant[r.applicant_id] = [];
+                }
+                extrasByApplicant[r.applicant_id].push({
+                    id: r.id,
+                    filePath: r.file_path,
+                    originalName: r.original_name,
+                    mimeType: r.mime_type,
+                    note: r.note,
+                    url: `/uploads/${r.file_path}`,
+                    createdAt: r.created_at,
+                });
+            });
+
+            const result = applicants.map(a => ({
+                ...a,
+                resumeUrl: a.resume_file ? `/uploads/${a.resume_file}` : null,
+                transcriptUrl: a.transcript_file ? `/uploads/${a.transcript_file}` : null,
+                extraFiles: extrasByApplicant[a.id] || [],
+            }));
+
+            res.json(result);
+        });
     });
 });
-router.put("/:id", (req, res) => {
+
+// === อัปเดตสถานะ ===
+router.put("/:id", authenticateToken, (req, res) => {
     const { id } = req.params;
     const { status } = req.body;
 

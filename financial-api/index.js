@@ -83,6 +83,17 @@ io.on('connection', (socket) => {
 });
 
 // -------------------------------
+// Log forwarding endpoint for Intern API
+// -------------------------------
+app.post('/api/intern-log', (req, res) => {
+  const { method, path, status, ip, time } = req.body || {};
+  console.log(
+    `📩 [INTERN] ${time || ''} ${ip || ''} - ${method || ''} ${path || ''} -> ${status || ''}`
+  );
+  res.sendStatus(204);
+});
+
+// -------------------------------
 // Core middlewares (ก่อน routes)
 // -------------------------------
 app.use(cors({
