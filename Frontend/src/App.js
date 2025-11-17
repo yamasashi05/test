@@ -66,7 +66,6 @@ import CreditNotePaperPage from './Finance/CreditNotePaperPage';
 import CustomersPage from './Finance/CustomersPage';
 import LineGroup from './Line/LineGroup'; // Assuming you have a LineGroup component
 import AIAssistantPage from './Ai/AIAssistantPage';
-
 import InternDashboard from './InternDashboard/InternDashboard';
 
 
