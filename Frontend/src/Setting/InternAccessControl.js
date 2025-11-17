@@ -79,7 +79,7 @@ export default function InternAccessControl() {
       .finally(() => setLoadingUsers(false));
   };
 
-  const BASELINE = useMemo(() => ['/my-timesheet','/ai-assistant','/user-profile','/ocr','/settings','/reportbug'], []);
+  const BASELINE = useMemo(() => ['/my-timesheet','/ai-assistant','/user-profile','/ocr','/settings','/reportbug','/bugtracking'], []);
 
   // Localized strings (sync with Sidebar language toggle)
   const STR = useMemo(() => ({
