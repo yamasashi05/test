@@ -3,139 +3,45 @@ import axios from "axios";
 
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  PieChart, Pie, Cell, ResponsiveContainer, Legend
+  PieChart, Pie, Cell, ResponsiveContainer,
 } from "recharts";
 
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./InternDashboard.css";
 
-function displayStatus(status) {
-  switch (status) {
-    case "accepted": return "ตอบรับ";
-    case "rejected": return "ไม่ตอบรับ";
-    case "pending":
-    default: return "รอดำเนินการ";
-  }
-}
+
 
 function InternDashboard() {
 
   const [interns, setInterns] = useState([]);
-  const [modalImages, setModalImages] = useState([]);
+
 
   const getAuthHeader = () => {
     const token = localStorage.getItem("token");
     return token ? { Authorization: `Bearer ${token}` } : {};
   };
 
-  const token = localStorage.getItem("token");
+  const API_URL = process.env.REACT_APP_INTERNS_API_URL || "http://localhost:4000";
+  // console.log("InternDashboard API_URL =", API_URL);
 
-  const API_URL = process.env.REACT_APP_API_URL || "http://localhost:4000";
+  // โหลดข้อมูลจาก API
 
-  const STR = useMemo(() => ({
-    en: {
-      title: "Internship Dashboard",
-      search: "Search",
-      all: "All",
-      status: "Status",
-      actions: "Actions",
-      pending: "Pending",
-      accepted: "Accepted",
-      rejected: "Rejected",
-      accept: "Accept",
-      reject: "Reject",
-      detail: "Details",
-      startDate: "Start Date",
-      endDate: "End Date",
-      education: "Education",
-      phone: "Phone",
-      email: "Email",
-      name: "Name",
-      position: "Position",
-      description: "Description",
-      noData: "No Data",
-      ApplicationStatus: "Application Status",
-      applicantsList: "Applicants List",
-      totalapplicants: "Total Applicants",
-      applicantsPosition: "Applicants by Position",
-      searchintern: "Search Internship Data",
-      placeholderfind: "Type a name or email to search...",
-      clearfilters: "Clear Filters",
-      deleteselect: "Delete Selected",
-      resetAll: "Reset All",
-      applicantsDetail: "Applicants Detail",
-      openFile: "Open File",
-      closes: "Close",
-      sendmail: "Send Email",
+  // const fetchImages = async (bugId) => {
+  //     try {
+  //       const res = await axios.get(
+  //         `${API_URL}/api/bug-tracking/bugs/${bugId}`,
+  //         { headers: { Authorization: `Bearer ${token}` } }
+  //       );
 
-      statusMap: {
-        pending: "Pending",
-        accepted: "Accepted",
-        rejected: "Rejected",
-      }
-    },
-
-    th: {
-      title: "แดชบอร์ดนักศึกษาฝึกงาน",
-      search: "ค้นหา",
-      all: "ทั้งหมด",
-      status: "สถานะ",
-      actions: "จัดการ",
-      pending: "รอดำเนินการ",
-      accepted: "ตอบรับ",
-      rejected: "ไม่ตอบรับ",
-      accept: "ตอบรับ",
-      reject: "ไม่ตอบรับ",
-      detail: "ดูรายละเอียด",
-      startDate: "วันที่เริ่มฝึกงาน",
-      endDate: "วันสิ้นสุดฝึกงาน",
-      education: "ระดับการศึกษา",
-      phone: "เบอร์โทร",
-      email: "อีเมล",
-      name: "ชื่อ",
-      position: "ตำแหน่ง",
-      description: "รายละเอียดเพิ่มเติม",
-      noData: "ไม่มีข้อมูล",
-      ApplicationStatus: "สถานะการสมัคร",
-      applicantsList: "รายชื่อผู้สมัคร",
-      totalapplicants: "จำนวนผู้สมัครทั้งหมด",
-      applicantsPosition: "จำวนผู้สมัครแต่ละตำแหน่ง",
-      searchintern: "ค้นหาข้อมูลนักศึกษาฝึกงาน",
-      placeholderfind: "พิมพ์ชื่อหรืออีเมลเพื่อค้นหา...",
-      clearfilters: "ล้างตัวกรอง",
-      deleteselect: "ลบที่เลือก",
-      resetAll: "คืนค่าทั้งหมด",
-      applicantsDetail: "รายละเอียดผู้สมัคร",
-      openFile: "เปิดไฟล์",
-      closes: "ปิด",
-      sendmail: "ส่งอีเมล",
-
-      statusMap: {
-        pending: "รอดำเนินการ",
-        accepted: "ตอบรับ",
-        rejected: "ไม่ตอบรับ",
-      }
-    },
-  }), []);
-
-  const [language, setLanguage] = useState(
-    localStorage.getItem("language") || "th"
-  );
-
-  useEffect(() => {
-    const onLangEvt = (e) =>
-      setLanguage(e.detail || localStorage.getItem("language") || "th");
-    const onStorage = (e) => {
-      if (e.key === "language") setLanguage(e.newValue || "th");
-    };
-    window.addEventListener("language-changed", onLangEvt);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      window.removeEventListener("language-changed", onLangEvt);
-      window.removeEventListener("storage", onStorage);
-    };
-  }, []);
-
+  //       return res.data;
+  //     } catch (err) {
+  //       console.error(
+  //         "❌ Error fetching images:",
+  //         err.response?.data || err.message
+  //       );
+  //       return null;
+  //     }
+  //   };
 
   useEffect(() => {
     const fetchInterns = async () => {
@@ -194,26 +100,21 @@ function InternDashboard() {
     );
   };
   const deleteSelected = () => {
-    // รวม id ที่ลบใหม่ + id ที่เคยลบ
     const updated = [...deletedIds, ...selectedToDelete];
 
-    // เก็บลง localStorage
     localStorage.setItem("deletedInterns", JSON.stringify(updated));
 
-    // อัปเดต state
     setDeletedIds(updated);
 
-    // ลบออกจากหน้า UI
     setInterns(prev => prev.filter(i => !selectedToDelete.includes(i.id)));
 
-    // ล้าง checkbox
     setSelectedToDelete([]);
   };
 
   const restoreAll = () => {
     localStorage.removeItem("deletedInterns");
     setDeletedIds([]);
-
+    // Reload intern list from server again
     window.location.reload();
   };
   const sendEmail = (intern) => {
@@ -261,9 +162,6 @@ function InternDashboard() {
   const [selectedToDelete, setSelectedToDelete] = useState([]);
   const images = extractImagesFromDescription(selectedIntern?.description || "");
   const [imagePreview, setImagePreview] = useState(null);
-  // const token = localStorage.getItem("token");
-  const [lang, setLang] = useState("th");
-  const [activeIndex, setActiveIndex] = useState(null);
 
   const formatDateThai = (dateString) => {
     const months = [
@@ -280,6 +178,8 @@ function InternDashboard() {
     return `${d} ${months[m]} ${y}`;
   };
 
+
+
   const filteredInterns = useMemo(() => {
     return interns.filter((i) => {
       const matchSearch =
@@ -291,12 +191,11 @@ function InternDashboard() {
     });
   }, [interns, search, filterPosition]);
 
-  // ค่าต่าง ๆ บน Dashboard
-  const total = filteredInterns.length;
-  const accepted = filteredInterns.filter(i => i.status === "accepted").length;
-  const rejected = filteredInterns.filter(i => i.status === "rejected").length;
-  const pending = filteredInterns.filter(i => i.status === "pending").length;
 
+  const total = filteredInterns.length;
+  const accepted = filteredInterns.filter(i => i.status === "ตอบรับ").length;
+  const rejected = filteredInterns.filter(i => i.status === "ไม่ตอบรับ").length;
+  const pending = filteredInterns.filter(i => i.status === "รอดำเนินการ").length;
 
   const positionData = [
     { name: "IT Support", value: filteredInterns.filter(i => i.position === "IT Support").length },
@@ -306,39 +205,39 @@ function InternDashboard() {
   ];
 
   const statusData = [
-    { name: STR[language].accepted, value: accepted, color: "#00C49F" },
-    { name: STR[language].rejected, value: rejected, color: "#FF4D4D" },
-    { name: STR[language].pending, value: pending, color: "#FFBB28" },
+    { name: "ตอบรับ", value: accepted, color: "#00C49F" },
+    { name: "ไม่ตอบรับ", value: rejected, color: "#FF4D4D" },
+    { name: "รอดำเนินการ", value: pending, color: "#FFBB28" },
   ];
 
 
   return (
     <div className="container-fluid py-4 dashboard-container intern-dashboard">
-      <h1 className="dashboard-title mb-4">🎓 {STR[language].title}</h1>
+      <h1 className="dashboard-title mb-4">🎓 แดชบอร์ดนักศึกษาฝึกงาน</h1>
 
       {/* การ์ดสรุป */}
       <div className="row g-3 mb-4">
         <div className="col-md-3 col-sm-6">
           <div className="card shadow-sm text-center p-3">
-            <h6 className="text-muted">{STR[language].totalapplicants}</h6>
+            <h6 className="text-muted">จำนวนผู้สมัครทั้งหมด</h6>
             <h3 className="text-primary fw-bold">{total}</h3>
           </div>
         </div>
         <div className="col-md-3 col-sm-6">
           <div className="card shadow-sm text-center p-3">
-            <h6 className="text-muted">{STR[language].accepted}</h6>
+            <h6 className="text-muted">ตอบรับแล้ว</h6>
             <h3 className="text-success fw-bold">{accepted}</h3>
           </div>
         </div>
         <div className="col-md-3 col-sm-6">
           <div className="card shadow-sm text-center p-3">
-            <h6 className="text-muted">{STR[language].rejected}</h6>
+            <h6 className="text-muted">ไม่ตอบรับ</h6>
             <h3 className="text-danger fw-bold">{rejected}</h3>
           </div>
         </div>
         <div className="col-md-3 col-sm-6">
           <div className="card shadow-sm text-center p-3">
-            <h6 className="text-muted">{STR[language].pending}</h6>
+            <h6 className="text-muted">รอดำเนินการ</h6>
             <h3 className="text-warning fw-bold">{pending}</h3>
           </div>
         </div>
@@ -348,7 +247,7 @@ function InternDashboard() {
       <div className="row g-4 mb-4 align-items-stretch">
         <div className="col-lg-6 col-md-12">
           <div className="card shadow-sm p-3 h-100">
-            <h5 className="text-center mb-3">{STR[language].applicantsPosition}</h5>
+            <h5 className="text-center mb-3">จำนวนผู้สมัครแต่ละตำแหน่ง</h5>
             <ResponsiveContainer width="100%" height={200}>
               <BarChart data={positionData} barCategoryGap="40%">
                 <CartesianGrid strokeDasharray="3 3" />
@@ -366,63 +265,24 @@ function InternDashboard() {
 
         <div className="col-lg-6 col-md-12">
           <div className="card shadow-sm p-3 h-100">
-            <h5 className="text-center mb-3">{STR[language].ApplicationStatus}</h5>
-            <ResponsiveContainer width="100%" height={260}>
+            <h5 className="text-center mb-3">สถานะการสมัคร</h5>
+            <ResponsiveContainer width="100%" height={200}>
               <PieChart>
-                <Pie
-                  data={statusData}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={35}      // 👈 ทำให้กลายเป็นโดนัท
-                  outerRadius={70}
-                  paddingAngle={2}
-                  labelLine={{
-                    stroke: "var(--text-color)",
-                    strokeWidth: 1.5,
-                  }}
-                  label={({ name, value, percent }) => {
-                    if (value === 0) return null;  // ซ่อน label ของ 0%
-                    return `${name} - ${(percent * 100).toFixed(1)}%`;
-                  }}
-                  labelStyle={{
-                    fill: "var(--text-color)",
-                    fontSize: 13
-                  }}
-                >
+                <Pie data={statusData} dataKey="value" cx="50%" cy="50%" outerRadius={70} label>
                   {statusData.map((entry, index) => (
-                    <Cell key={index} fill={entry.color} />
+                    <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
-
-                <Tooltip
-                  contentStyle={{
-                    background: "var(--card-bg)", color: "var(--text-color)",
-                    borderRadius: "7px",
-                  }}
-                  itemStyle={{ color: "var(--text-color)" }}
-                />
-
-                <Legend
-                  iconType="circle"
-                  verticalAlign="bottom"
-                  height={36}
-                  wrapperStyle={{
-                    color: "var(--text-color)",
-                    fontSize: "14px"
-                  }}
-                />
+                <Tooltip />
               </PieChart>
             </ResponsiveContainer>
-
           </div>
         </div>
       </div>
 
       {/* Search & Filter */}
       <div className="card p-3 shadow-sm mb-4">
-        <h5 className="mb-3">🔍 {STR[language].searchintern}</h5>
+        <h5 className="mb-3">🔍 ค้นหาข้อมูลนักศึกษาฝึกงาน</h5>
         <div className="row g-3 align-items-center">
           <div className="col-md-6">
             <input
@@ -432,7 +292,7 @@ function InternDashboard() {
                 margin: "auto 0",
                 padding: "5.5px"
               }}
-              placeholder={STR[language]?.placeholderfind || ""}
+              placeholder="พิมพ์ชื่อหรืออีเมลเพื่อค้นหา..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -444,7 +304,7 @@ function InternDashboard() {
               value={filterPosition}
               onChange={(e) => setFilterPosition(e.target.value)}
             >
-              <option>{STR[language].all}</option>
+              <option>ทั้งหมด</option>
               <option>IT Support</option>
               <option>Software Developer</option>
               <option>Data Engineering</option>
@@ -461,7 +321,7 @@ function InternDashboard() {
                 setFilterPosition("ทั้งหมด");
               }}
             >
-              {STR[language].clearfilters}
+              ล้างตัวกรอง
             </button>
           </div>
         </div>
@@ -469,7 +329,7 @@ function InternDashboard() {
 
       {/* ตารางข้อมูล */}
       <div className="card shadow-sm p-3">
-        <h5 className="mb-3">{STR[language].applicantsList} ({filteredInterns.length})</h5>
+        <h5 className="mb-3">รายชื่อผู้สมัคร ({filteredInterns.length})</h5>
         <div className="d-flex gap-2 mb-3">
 
           <button
@@ -477,7 +337,7 @@ function InternDashboard() {
             onClick={deleteSelected}
             disabled={selectedToDelete.length === 0}
           >
-            🗑️ {STR[language].deleteselect} ({selectedToDelete.length})
+            🗑️ ลบที่เลือก ({selectedToDelete.length})
           </button>
 
           <button
@@ -485,7 +345,7 @@ function InternDashboard() {
             onClick={restoreAll}
             disabled={deletedIds.length === 0}
           >
-            ♻️ {STR[language].resetAll}
+            ♻️ คืนค่าทั้งหมด
           </button>
 
         </div>
@@ -495,11 +355,11 @@ function InternDashboard() {
             <thead>
               <tr>
                 <th></th>
-                <th>{STR[language].name}</th>
-                <th>{STR[language].email}</th>
-                <th>{STR[language].position}</th>
-                <th>{STR[language].status}</th>
-                <th>{STR[language].actions}</th>
+                <th>ชื่อ</th>
+                <th>อีเมล</th>
+                <th>ตำแหน่ง</th>
+                <th>สถานะ</th>
+                <th>จัดการ</th>
               </tr>
             </thead>
 
@@ -518,38 +378,37 @@ function InternDashboard() {
                     <td>{i.email}</td>
                     <td>{i.position}</td>
                     <td>
-                      <span style={{
-                        fontWeight: 500,
-                        color:
-                          i.status === "accepted"
-                            ? "green"
-                            : i.status === "rejected"
-                              ? "red"
-                              : "#b1912c"
-                      }}>
-                        {displayStatus(i.status)}
+                      <span
+                        style={{
+                          fontWeight: 500,
+                          color:
+                            i.status === "ตอบรับ"
+                              ? "green"
+                              : i.status === "ไม่ตอบรับ"
+                                ? "red"
+                                : "#b1912c"
+                        }}
+                      >
+                        {i.status}
                       </span>
                     </td>
-
                     <td>
                       <div className="status-buttons">
 
                         <button
                           className="status-btn accept"
-                          onClick={() => updateStatus(i.id, "accepted")}
-
-                          disabled={i.status === STR[language].accepted}   // กดไม่ได้ถ้าตอบรับแล้ว
+                          onClick={() => updateStatus(i.id, "ตอบรับ")}
+                          disabled={i.status === "ตอบรับ"}
                         >
-                          ✔ {STR[language].accepted}
+                          ✔ ตอบรับ
                         </button>
 
                         <button
                           className="status-btn reject"
-                          onClick={() => updateStatus(i.id, "rejected")}
-
-                          disabled={i.status === STR[language].rejected} // กดไม่ได้ถ้าปฏิเสธแล้ว
+                          onClick={() => updateStatus(i.id, "ไม่ตอบรับ")}
+                          disabled={i.status === "ไม่ตอบรับ"}
                         >
-                          ✘ {STR[language].rejected}
+                          ✘ ไม่ตอบรับ
                         </button>
                         <button
                           className="status-btn detail"
@@ -558,7 +417,7 @@ function InternDashboard() {
                             setShowModal(true);
                           }}
                         >
-                          🔍 {STR[language].detail}
+                          🔍 ดูรายละเอียด
                         </button>
 
 
@@ -570,7 +429,7 @@ function InternDashboard() {
               ) : (
                 <tr>
                   <td colSpan="4" className="text-center text-muted">
-                    {STR[language].noData} 🔍
+                    ไม่พบข้อมูลที่ตรงกับเงื่อนไข 🔍
                   </td>
                 </tr>
               )}
@@ -578,24 +437,27 @@ function InternDashboard() {
           </table>
         </div>
       </div>
+
+      {/* ========== MODAL : รายละเอียดผู้สมัคร ========== */}
       {showModal && selectedIntern && (
         <div className="preview-modal">
           <div className="preview-box">
 
-            <h3>{STR[language].applicantsDetail}</h3>
+            <h3>รายละเอียดผู้สมัคร</h3>
 
-            <p><b>{STR[language].name} :</b> {selectedIntern.name} {selectedIntern.surname}</p>
-            <p><b>{STR[language].email} :</b> {selectedIntern.email}</p>
-            <p><b>{STR[language].phone} :</b> {selectedIntern.phone}</p>
-            <p><b>{STR[language].position} :</b> {selectedIntern.position}</p>
-            <p><b>{STR[language].startDate} :</b> {formatDateThai(selectedIntern.start_date)}</p>
-            <p><b>{STR[language].endDate} :</b> {formatDateThai(selectedIntern.finish_date)}</p>
-            <p><b>{STR[language].education} :</b> {selectedIntern.education}</p>
-            <p><b>{STR[language].description} :</b> {selectedIntern.description || "-"}
-            </p>
+            <p><b>ชื่อ :</b> {selectedIntern.name} {selectedIntern.surname}</p>
+            <p><b>อีเมล :</b> {selectedIntern.email}</p>
+            <p><b>เบอร์โทร :</b> {selectedIntern.phone}</p>
+            <p><b>ตำแหน่งที่สมัคร :</b> {selectedIntern.position}</p>
+            <p><b>วันที่เริ่มฝึกงาน :</b> {formatDateThai(selectedIntern.start_date)}</p>
+            <p><b>วันสิ้นสุดฝึกงาน :</b> {formatDateThai(selectedIntern.finish_date)}</p>
+            <p><b>ระดับการศึกษา :</b> {selectedIntern.education}</p>
+            <p><b>รายละเอียดเพิ่มเติม :</b> {selectedIntern.description || "-"}</p>
 
             <hr />
-             <div className="file-preview-box">
+
+            {/* ---------- Resume ---------- */}
+            <div className="file-preview-box">
               <div className="file-info">
                 <span className="file-icon">📄</span>
                 <span className="file-name">{selectedIntern.resume_file}</span>
@@ -604,23 +466,28 @@ function InternDashboard() {
               {isImage(selectedIntern.resume_file || "") ? (
                 <button
                   className="file-open-btn"
-                  onClick={() =>
-                    setModalImages(`${API_URL}/uploads/${selectedIntern.resume_file}`)
-                  }
+                  onClick={() => {
+                    const url = `${API_URL}/uploads/${selectedIntern.resume_file}`;
+                    console.log("IMAGE PREVIEW URL =", url);
+                    setImagePreview(url);
+                  }}
                 >
-                  🔍 {STR[language].openFile}
+                  🔍 เปิดไฟล์
                 </button>
               ) : (
                 <a
                   className="file-open-btn"
-                  href={`${process.env.REACT_APP_API_URL}/uploads/${selectedIntern.resume_file}`}
+                  href={`${API_URL}/uploads/${selectedIntern.resume_file}`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  🔍 {STR[language].openFile}
+                  🔍 เปิดไฟล์
                 </a>
               )}
+
             </div>
+
+            {/* ---------- Transcript ---------- */}
             <div className="file-preview-box">
               <div className="file-info">
                 <span className="file-icon">📄</span>
@@ -631,49 +498,62 @@ function InternDashboard() {
                 <button
                   className="file-open-btn"
                   onClick={() =>
-                    setModalImages(`${process.env.REACT_APP_API_URL}${selectedIntern.transcript_file}`)
+                    setImagePreview(`${API_URL}/uploads/${selectedIntern.transcript_file}`)
                   }
                 >
-                  🔍 {STR[language].openFile}
+                  🔍 เปิดไฟล์
                 </button>
               ) : (
                 <a
                   className="file-open-btn"
-                  href={`${process.env.REACT_APP_API_URL}/uploads/${selectedIntern.transcript_file}`}
+                  href={`${API_URL}/uploads/${selectedIntern.transcript_file}`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  🔍 {STR[language].openFile}
+                  🔍 เปิดไฟล์
                 </a>
               )}
             </div>
 
-
             <br /><br />
 
-            <div style={{ display: "flex", justifyContent: "space-between", marginTop: "20px" }}>
-
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                marginTop: "20px",
+              }}
+            >
               <button
                 className="status-btn reject"
                 onClick={() => setShowModal(false)}
               >
-                {STR[language].closes}
+                ปิด
               </button>
 
               <button
                 className="email-btn"
                 onClick={() => sendEmail(selectedIntern)}
               >
-                📧 {STR[language].sendmail}
+                📧 ส่งอีเมล
               </button>
-
             </div>
-
-
 
           </div>
         </div>
       )}
+
+      {imagePreview && (
+        <div
+          className="image-viewer-overlay"
+          onClick={() => setImagePreview(null)}
+        >
+          <img src={imagePreview} alt="preview" className="image-viewer" />
+        </div>
+      )}
+
+
+      {/* ========== IMAGE PREVIEW MODAL ========== */}
       {imagePreview && (
         <div className="modal-overlay" onClick={() => setImagePreview(null)}>
           <div className="image-preview-box" onClick={(e) => e.stopPropagation()}>
@@ -683,8 +563,8 @@ function InternDashboard() {
             </button>
           </div>
         </div>
-      
       )}
+
 
     </div>
   );
