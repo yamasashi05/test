@@ -217,6 +217,8 @@ function InternDashboard() {
 
     window.location.reload();
   };
+
+  // Accept email
   const sendEmail = async (intern) => {
     try {
       await axios.post(
