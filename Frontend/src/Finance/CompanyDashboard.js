@@ -43,6 +43,8 @@ const translations = {
     teamOverviewSub: "เจาะลึกผลงานของทีมและลำดับงานที่ต้องติดตาม",
     allOverview: "ภาพรวมทั้งหมด",
     allOverviewSub: "ดูภาพรวมการขายทุกทีมพร้อมรายการยอดนิยม",
+    viewDashboard: "แดชบอร์ด",
+    viewTable: "ตาราง",
     yearLabel: "ปี",
     monthLabel: "เดือน",
     allYear: "ทั้งปี",
@@ -92,6 +94,8 @@ const translations = {
     companyLoadFailed: "Failed to load company data",
     teamOverview: "Team overview",
     teamOverviewSub: "Deep dive into team performance and follow-ups",
+    viewDashboard: "Dashboard",
+    viewTable: "Table",
     allOverview: "Overall overview",
     allOverviewSub: "See overall sales across teams with top lists",
     yearLabel: "Year",
@@ -244,6 +248,7 @@ function CompanyDashboard() {
   const { companyId } = useParams();
 
   const [activeTab, setActiveTab] = useState("quotation");
+  const [activeView, setActiveView] = useState("dashboard"); // toggles dashboard vs. table view
   const [loading, setLoading] = useState(true);
 
   // Team states
@@ -869,6 +874,11 @@ function CompanyDashboard() {
     { key: "customer", label: `👥 ${t("tabCustomer")}` },
   ];
 
+  const mainTabs = [
+    { key: "dashboard", label: t("viewDashboard") },
+    { key: "table", label: t("viewTable") },
+  ];
+
   const renderTabContent = () => {
     const sharedProps = {
       companyId,
@@ -1172,27 +1182,14 @@ function CompanyDashboard() {
 
         {summary.company_name && (
           <>
-            
-
-            {renderDashboardSection(
-              true,
-              teamKpisDisplay,
-              teamMonthlyChartData,
-              teamReceiptsMonthly,
-              teamTops,
-              teamDocCategory,
-              setTeamDocCategory,
-              teamPanelItems
-            )}
-
             <section className="dashboard-card dashboard-tabs">
               <div className="dashboard-tabs__list">
-                {tabs.map((tab) => (
+                {mainTabs.map((tab) => (
                   <button
                     key={tab.key}
                     type="button"
-                    onClick={() => setActiveTab(tab.key)}
-                    className={`dashboard-tabs__button ${activeTab === tab.key ? "dashboard-tabs__button--active" : ""}`}
+                    onClick={() => setActiveView(tab.key)}
+                    className={`dashboard-tabs__button ${activeView === tab.key ? "dashboard-tabs__button--active" : ""}`}
                   >
                     {tab.label}
                   </button>
@@ -1200,19 +1197,50 @@ function CompanyDashboard() {
               </div>
             </section>
 
-            <section className="dashboard-card dashboard-card--full dashboard-tabs__content">
-              {renderTabContent()}
-            </section>
+            {activeView === "dashboard" ? (
+              <>
+                {renderDashboardSection(
+                  true,
+                  teamKpisDisplay,
+                  teamMonthlyChartData,
+                  teamReceiptsMonthly,
+                  teamTops,
+                  teamDocCategory,
+                  setTeamDocCategory,
+                  teamPanelItems
+                )}
+                {renderDashboardSection(
+                  false,
+                  allKpisDisplay,
+                  allMonthlyChartData,
+                  allReceiptsMonthly,
+                  allTops,
+                  allDocCategory,
+                  setAllDocCategory,
+                  allPanelItems
+                )}
+              </>
+            ) : (
+              <>
+                <section className="dashboard-card dashboard-tabs">
+                  <div className="dashboard-tabs__list">
+                    {tabs.map((tab) => (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => setActiveTab(tab.key)}
+                        className={`dashboard-tabs__button ${activeTab === tab.key ? "dashboard-tabs__button--active" : ""}`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                </section>
 
-            {renderDashboardSection(
-              false,
-              allKpisDisplay,
-              allMonthlyChartData,
-              allReceiptsMonthly,
-              allTops,
-              allDocCategory,
-              setAllDocCategory,
-              allPanelItems
+                <section className="dashboard-card dashboard-card--full dashboard-tabs__content">
+                  {renderTabContent()}
+                </section>
+              </>
             )}
           </>
         )}
