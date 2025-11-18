@@ -742,18 +742,18 @@ export default function SendPanel({
                 <div className="border rounded p-3 mt-3 linesend-flex-box">
                   <div className="form-check form-switch">
                     <input className="form-check-input" type="checkbox" id="useFlex" checked={useFlex} onChange={(e) => setUseFlex(e.target.checked)} disabled={sending} />
-                    <label className="form-check-label fw-semibold" htmlFor="useFlex">แนบ Flex Message</label>
+                    <label className="form-check-label fw-semibold linesend-text-subtitle" htmlFor="useFlex">แนบ Flex Message</label>
                   </div>
 
                   <div className={`mt-2 ${useFlex ? "" : "opacity-50"}`}>
                     <div className="row g-2">
                       <div className="col-12 col-md-6">
-                        <label className="form-label">altText</label>
+                        <label className="form-label linesend-text-subtitle">altText</label>
                         <input className="form-control" placeholder="เช่น Holiday Notice" value={flexAltText} onChange={(e) => setFlexAltText(e.target.value)} disabled={!useFlex || sending}/>
-                        <div className="form-text">รองรับตัวแปร {`{{group_label}}`} ฯลฯ (จะถูกแทนค่าตามปลายทาง)</div>
+                        <div className="form-text linesend-text-subtitle">รองรับตัวแปร {`{{group_label}}`} ฯลฯ (จะถูกแทนค่าตามปลายทาง)</div>
                       </div>
                       <div className="col-12">
-                        <label className="form-label">Flex JSON (bubble / carousel)</label>
+                        <label className="form-label linesend-text-subtitle">Flex JSON (bubble / carousel)</label>
                         <textarea
                           className={`form-control ${flexError ? "is-invalid" : ""}`}
                           rows={10}

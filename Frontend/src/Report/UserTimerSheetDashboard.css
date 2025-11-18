@@ -3,7 +3,7 @@
 
 /* ---------- Tokens ---------- */
 :root {
-  --utsd-bg: linear-gradient(135deg, #f9fafb 0%, #f3f4f6 50%, #ffffff 100%);
+  
   --utsd-card-bg: #ffffff;
   --utsd-card-border: #e5e7eb;
   --utsd-card-hover: #fafafa;

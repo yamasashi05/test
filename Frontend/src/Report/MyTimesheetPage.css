@@ -15,7 +15,7 @@
   --ts-shadow-lg: 0 10px 30px rgba(0,0,0,.10);
   --ts-divider: rgba(0,0,0,.06);
 
-  --ts-card-bg: var(--bs-body-bg);
+  --ts-card-bg: var(--app-body-bg);
   --ts-card-fg: var(--bs-body-color);
 
   --ts-accent: #0d6efd;

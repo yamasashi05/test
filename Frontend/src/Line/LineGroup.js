@@ -6,6 +6,7 @@ import LineFlex from "./LineFlex"; // <<< เพิ่มแท็บ Flex
 import FlexDailyReportPanel from "./FlexDailyReportPanel";
 import LineFlexReminderManager from "./LineFlexReminderManager";
 import ServiceContractInvoicePanel from "./ServiceContractInvoicePanel";
+import './LineGroup.css';
 import api from '../api'; // axios instance กลาง
 
 // --------------------------------------------------------------
@@ -360,22 +361,22 @@ export default function LineGroupPage() {
   return (
     <div
       className="min-vh-100"
-      style={{
-        background: "linear-gradient(135deg, #eef2ff 0%, #f8fbff 48%, #f2fffb 100%)",
-      }}
+      // style={{
+      //   background: "linear-gradient(135deg, #eef2ff 0%, #f8fbff 48%, #f2fffb 100%)",
+      // }}
     >
       <header
         className="py-4 position-sticky top-0"
         style={{
           marginTop: "-56px",
           zIndex: 1020,
-          background: "linear-gradient(135deg, rgba(238,242,255,0.92) 0%, rgba(248,251,255,0.9) 55%, rgba(242,255,251,0.92) 100%)",
-          backdropFilter: "blur(14px)",
+          // background: "linear-gradient(135deg, rgba(238,242,255,0.92) 0%, rgba(248,251,255,0.9) 55%, rgba(242,255,251,0.92) 100%)",
+          // backdropFilter: "blur(14px)",
         }}
       >
         <div className="container-xxl">
           <div
-            className="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-4 rounded-4 shadow-sm p-4 p-lg-5 bg-white bg-opacity-75"
+            className="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-4 rounded-4 shadow-sm p-4 p-lg-5 bg-white bg-opacity-75 bh-header-card"
             style={{
               border: "1px solid rgba(255, 255, 255, 0.6)",
               boxShadow: "0 18px 40px rgba(79,70,229,0.08)",
@@ -460,7 +461,7 @@ export default function LineGroupPage() {
 
       <div className="container-xxl mt-5">
         <div
-          className="rounded-4 shadow-sm bg-white bg-opacity-75 p-3 p-lg-4"
+          className="rounded-4 shadow-sm bg-white bg-opacity-75 p-3 p-lg-4 "
           style={{
             border: "1px solid rgba(255, 255, 255, 0.65)",
             backdropFilter: "blur(18px)",
@@ -496,7 +497,7 @@ export default function LineGroupPage() {
 
       <main className="container-xxl py-5">
         <div
-          className="rounded-4 shadow-sm bg-white bg-opacity-75 p-4 p-lg-5"
+          className="rounded-4 shadow-sm bg-white bg-opacity-75 p-4 p-lg-5 "
           style={{
             border: "1px solid rgba(255, 255, 255, 0.65)",
             backdropFilter: "blur(18px)",

@@ -1108,19 +1108,23 @@ function CompanyDashboard() {
                           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
                             <div style={{ minWidth: 120 }}>
                               <div style={{ color: '#64748b' }}>{t('kpiQuotation')}</div>
-                              <div style={{ fontWeight: 700 }}>
+                              <div style={{ fontWeight: 700, color: 'var(--app-body-color)' }}>
+                               
                                 {fmtInt(co.quotations_count)} {t('items')}
                               </div>
                             </div>
                             <div style={{ minWidth: 120 }}>
                               <div style={{ color: '#64748b' }}>{t('kpiInvoice')}</div>
-                              <div style={{ fontWeight: 700 }}>
+                              <div style={{ fontWeight: 700,
+                                color: 'var(--app-body-color)'
+                               }}>
                                 {fmtInt(invoicesCount)} {t('items')}
                               </div>
                             </div>
                             <div style={{ minWidth: 120 }}>
                               <div style={{ color: '#64748b' }}>{t('kpiReceipt')}</div>
-                              <div style={{ fontWeight: 700 }}>
+                              <div style={{ fontWeight: 700,
+                                color: 'var(--app-body-color)' }}>
                                 {fmtInt(receiptsCount)} {t('items')}
                               </div>
                             </div>

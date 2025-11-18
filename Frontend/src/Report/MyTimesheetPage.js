@@ -14,10 +14,8 @@ import Swal from "sweetalert2";
 import { createPortal } from "react-dom";
 import Select from "react-select";
 
-
 const API_BASE = process.env.REACT_APP_API_URL || "http://localhost:3000";
 const api = axios.create({ baseURL: `${API_BASE}/api` });
-
 
 api.interceptors.request.use((cfg) => {
   const t = localStorage.getItem("token");
@@ -32,8 +30,6 @@ api.interceptors.response.use(
     return Promise.reject(err);
   }
 );
-
-
 
 const STR = {
   th: {
@@ -116,8 +112,7 @@ const STR = {
     startTodayOnly:
       "เริ่มจับเวลาได้เฉพาะ “วันนี้” – ระบบสลับวันที่เป็นวันนี้ให้แล้ว",
     autoPaused: "พัก (สลับงาน)",
-    autoPausedTitle:
-      "งานนี้ถูกพักโดยอัตโนมัติเมื่อคุณสลับไปทำงานอื่น",
+    autoPausedTitle: "งานนี้ถูกพักโดยอัตโนมัติเมื่อคุณสลับไปทำงานอื่น",
     oneRunningHint:
       "ระบบอนุญาตให้วิ่งได้ทีละ 1 งาน — เมื่อเริ่มงานใหม่ งานที่กำลังวิ่งจะถูกปิดทันที",
 
@@ -159,10 +154,8 @@ const STR = {
     saNeedCompany: "กรุณาเลือกบริษัทก่อนเริ่ม",
 
     // Review Queue
-    reviewQueueTitle:
-      "งานที่ฉันมอบหมาย/หรือฉันเป็นผู้รีวิว (รอตรวจ)",
-    reviewQueueHint:
-      "แสดงเฉพาะงานที่อยู่ในสถานะ ready_for_review",
+    reviewQueueTitle: "งานที่ฉันมอบหมาย/หรือฉันเป็นผู้รีวิว (รอตรวจ)",
+    reviewQueueHint: "แสดงเฉพาะงานที่อยู่ในสถานะ ready_for_review",
     reviewCategory: "หมวด (รอตรวจ)",
     reviewAge: "เวลาที่รอ",
     reviewApprove: "อนุมัติ",
@@ -253,8 +246,7 @@ const STR = {
     modeTimer: "Timer",
     modeManual: "Manual",
     quickStart: "Quick start",
-    startTodayOnly:
-      'Timer can start for "today" only — switched to today.',
+    startTodayOnly: 'Timer can start for "today" only — switched to today.',
     autoPaused: "Paused (switched)",
     autoPausedTitle:
       "This entry was auto-paused when you switched to another task",
@@ -296,10 +288,8 @@ const STR = {
     saOn: "Assign to me",
     saNeedCompany: "Please select company before starting",
 
-    reviewQueueTitle:
-      "Assigned by me / I'm reviewer (Ready for review)",
-    reviewQueueHint:
-      "Showing only assignments with status ready_for_review",
+    reviewQueueTitle: "Assigned by me / I'm reviewer (Ready for review)",
+    reviewQueueHint: "Showing only assignments with status ready_for_review",
     reviewCategory: "Category (review)",
     reviewAge: "Waiting time",
     reviewApprove: "Approve",
@@ -317,9 +307,7 @@ const STR = {
 const readLangFromStorage = () => {
   if (typeof window === "undefined") return "th";
   return (
-    localStorage.getItem("language") ||
-    localStorage.getItem("ui_lang") ||
-    "th"
+    localStorage.getItem("language") || localStorage.getItem("ui_lang") || "th"
   );
 };
 
@@ -337,14 +325,13 @@ const fmtLong = (mins, lang) => {
   const h = Math.floor((m % 1440) / 60);
   const mm = m % 60;
   if (d > 0)
-    return `${d}d ${h}:${String(mm).padStart(2, "0")} ${lang === "th" ? "ชม." : "hrs"
-      }`;
+    return `${d}d ${h}:${String(mm).padStart(2, "0")} ${
+      lang === "th" ? "ชม." : "hrs"
+    }`;
   return fmt(m, lang);
 };
 const genUid = () =>
-  `ck-${Date.now().toString(36)}-${Math.random()
-    .toString(36)
-    .slice(2, 8)}`;
+  `ck-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 function linkify(text) {
   if (!text) return null;
@@ -381,8 +368,8 @@ function mergedMinutes(entries, isToday) {
       const eMs = e.end_time
         ? dayjs(e.end_time).valueOf()
         : isToday
-          ? dayjs().valueOf()
-          : s;
+        ? dayjs().valueOf()
+        : s;
       return { start: Math.min(s, eMs), end: Math.max(s, eMs) };
     })
     .filter((r) => r.end > r.start)
@@ -419,7 +406,7 @@ function MoreMenu({ open, onClose, children, anchorRef }) {
   const rect = anchorRef?.current?.getBoundingClientRect?.();
   const top = (rect?.bottom || 0) + 6;
   // Align to the right of trigger; fallback left margin if rect missing
-  const left = Math.max(8, (rect ? rect.right - 240 : 0));
+  const left = Math.max(8, rect ? rect.right - 240 : 0);
   return createPortal(
     <div
       className="menu-popup"
@@ -477,12 +464,12 @@ function ActionCell({
   const ckBadge = ckLoaded ? `(${ckDone}/${ckTotal})` : "";
   const ckTitle = ckLoaded
     ? `${t("เช็กลิสต์", "Checklist")} • ${t(
-      "ยังไม่ทำ",
-      "Pending"
-    )}: ${ckPending}, ${t("ทำแล้ว", "Done")}: ${ckDone}, ${t(
-      "ทั้งหมด",
-      "Total"
-    )}: ${ckTotal}`
+        "ยังไม่ทำ",
+        "Pending"
+      )}: ${ckPending}, ${t("ทำแล้ว", "Done")}: ${ckDone}, ${t(
+        "ทั้งหมด",
+        "Total"
+      )}: ${ckTotal}`
     : t("เช็กลิสต์", "Checklist");
 
   return (
@@ -636,7 +623,6 @@ function PortalModal({ open, onClose, children, size = "modal-lg" }) {
   );
 }
 
-
 export default function MyTimesheetPage() {
   const [lang, setLang] = useState(readLangFromStorage);
   const [me, setMe] = useState(null);
@@ -763,7 +749,9 @@ export default function MyTimesheetPage() {
       setError("");
       try {
         await api.post("/ts/day/ensure", { date });
-        const { data: list } = await api.get("/ts/entries", { params: { date } });
+        const { data: list } = await api.get("/ts/entries", {
+          params: { date },
+        });
         setEntries(Array.isArray(list) ? list : []);
         let sum = { total_minutes: 0, total_hours: 0 };
         if (date === today()) {
@@ -771,9 +759,11 @@ export default function MyTimesheetPage() {
           sum = data || sum;
         } else {
           try {
-            const { data } = await api.get("/ts/summary/day", { params: { date } });
+            const { data } = await api.get("/ts/summary/day", {
+              params: { date },
+            });
             sum = data || sum;
-          } catch { }
+          } catch {}
         }
         setSummary(sum);
       } catch (e) {
@@ -789,14 +779,14 @@ export default function MyTimesheetPage() {
     try {
       const { data } = await api.get("/assign/companies");
       setCompanies(Array.isArray(data) ? data : []);
-    } catch { }
+    } catch {}
   }, []);
   const loadCategories = useCallback(async () => {
     try {
       const { data } = await api.get("/assign/categories");
       const rows = Array.isArray(data) ? data : [];
       setCategories(rows);
-    } catch { }
+    } catch {}
   }, []);
 
   useEffect(() => {
@@ -815,7 +805,8 @@ export default function MyTimesheetPage() {
         params: { status: "ready_for_review" },
       });
       const list = (Array.isArray(data) ? data : []).filter(
-        (r) => r.reviewer_username === me.username || r.created_by === me.username
+        (r) =>
+          r.reviewer_username === me.username || r.created_by === me.username
       );
       const ts = (a) =>
         a.ready_for_review_at ||
@@ -909,7 +900,10 @@ export default function MyTimesheetPage() {
     const end = e.end_time ? dayjs(e.end_time) : dayjs();
     const recordedBreak = e.break_minutes || 0;
     const pendingBreak = pausedDeltaMinutes(e.id);
-    return Math.max(0, end.diff(start, "minute") - recordedBreak - pendingBreak);
+    return Math.max(
+      0,
+      end.diff(start, "minute") - recordedBreak - pendingBreak
+    );
   }, []);
 
   const onDeleteEntry = useCallback(
@@ -959,38 +953,35 @@ export default function MyTimesheetPage() {
     [lang]
   );
 
-  const stopAllRunning = useCallback(
-    async () => {
-      if (!runningList.length) return;
-      const ok = await Swal.fire({
-        icon: "warning",
-        title: STR[lang].confirmStopAllTitle(runningList.length),
-        text: STR[lang].confirmStopAllText,
-        showCancelButton: true,
-        confirmButtonText: STR[lang].confirmYes,
-        cancelButtonText: STR[lang].confirmCancel,
-      }).then((r) => r.isConfirmed);
-      if (!ok) return;
-      try {
-        setBusy((b) => ({ ...b, stopAll: true }));
-        await Promise.all(
-          runningList.map((e) =>
-            api.patch(`/ts/entries/${e.id}`, {
-              end_time: toSQL(new Date()),
-              break_minutes: (e.break_minutes || 0) + pausedDeltaMinutes(e.id),
-            })
-          )
-        );
-        runningList.forEach((e) => clearPausedISO(e.id));
-        await loadAll(workDate);
-      } catch {
-        Swal.fire("Oops", STR[lang].stopFail, "error");
-      } finally {
-        setBusy((b) => ({ ...b, stopAll: false }));
-      }
-    },
-    [runningList, lang, workDate, loadAll]
-  );
+  const stopAllRunning = useCallback(async () => {
+    if (!runningList.length) return;
+    const ok = await Swal.fire({
+      icon: "warning",
+      title: STR[lang].confirmStopAllTitle(runningList.length),
+      text: STR[lang].confirmStopAllText,
+      showCancelButton: true,
+      confirmButtonText: STR[lang].confirmYes,
+      cancelButtonText: STR[lang].confirmCancel,
+    }).then((r) => r.isConfirmed);
+    if (!ok) return;
+    try {
+      setBusy((b) => ({ ...b, stopAll: true }));
+      await Promise.all(
+        runningList.map((e) =>
+          api.patch(`/ts/entries/${e.id}`, {
+            end_time: toSQL(new Date()),
+            break_minutes: (e.break_minutes || 0) + pausedDeltaMinutes(e.id),
+          })
+        )
+      );
+      runningList.forEach((e) => clearPausedISO(e.id));
+      await loadAll(workDate);
+    } catch {
+      Swal.fire("Oops", STR[lang].stopFail, "error");
+    } finally {
+      setBusy((b) => ({ ...b, stopAll: false }));
+    }
+  }, [runningList, lang, workDate, loadAll]);
   const [startModalOpen, setStartModalOpen] = useState(false);
   const [startMode, setStartMode] = useState("timer"); // "timer" | "manual"
 
@@ -1091,84 +1082,85 @@ export default function MyTimesheetPage() {
   ]);
 
   // ===== Self-assign start handler =====
-  const handleStart = useCallback(
-    async () => {
-      if (workDate !== today()) {
-        setWorkDate(today());
-        Swal.fire("Info", STR[lang].startTodayOnly, "info");
-        return;
-      }
-      const title = (todo || "").trim();
-      if (!title) {
-        Swal.fire("Oops", STR[lang].mustFill, "warning");
-        return;
-      }
-      try {
-        // ensure only one running: stop all
-        for (const e of runningList) await stopEntry(e);
+  const handleStart = useCallback(async () => {
+    if (workDate !== today()) {
+      setWorkDate(today());
+      Swal.fire("Info", STR[lang].startTodayOnly, "info");
+      return;
+    }
+    const title = (todo || "").trim();
+    if (!title) {
+      Swal.fire("Oops", STR[lang].mustFill, "warning");
+      return;
+    }
+    try {
+      // ensure only one running: stop all
+      for (const e of runningList) await stopEntry(e);
 
-        let assignment_id = null;
-        if (saOn) {
-          if (!saCompany) {
-            Swal.fire("Oops", STR[lang].saNeedCompany, "warning");
-            return;
-          }
-          const payload = {
-            company_id: Number(saCompany),
-            title,
-            description: title,
-            category_id: saCategory ? Number(saCategory) : null,
-            priority: saPriority,
-            status: "in_progress",
-            assignee_username: me.username,
-            reviewer_username: me.username,
-            due_date: saDue || null,
-          };
-          const { data: a } = await api.post("/assign/assignments", payload);
-          assignment_id = a?.id || a?.assignment_id || null;
+      let assignment_id = null;
+      if (saOn) {
+        if (!saCompany) {
+          Swal.fire("Oops", STR[lang].saNeedCompany, "warning");
+          return;
         }
-
-        // start entry
-        const body = {
-          date: workDate,
+        const payload = {
+          company_id: Number(saCompany),
+          title,
           description: title,
-          start_time: toSQL(new Date()),
-          source: "timer",
+          category_id: saCategory ? Number(saCategory) : null,
+          priority: saPriority,
+          status: "in_progress",
+          assignee_username: me.username,
+          reviewer_username: me.username,
+          due_date: saDue || null,
         };
-        if (assignment_id) body.assignment_id = assignment_id;
-        await api.post("/ts/entries", body);
-        setTodo("");
-        await loadAll(workDate);
-      } catch (e) {
-        Swal.fire(
-          "Oops",
-          e?.response?.data?.error || STR[lang].startFail,
-          "error"
-        );
+        const { data: a } = await api.post("/assign/assignments", payload);
+        assignment_id = a?.id || a?.assignment_id || null;
       }
-    },
-    [
-      workDate,
-      lang,
-      todo,
-      saOn,
-      saCompany,
-      saCategory,
-      saPriority,
-      saDue,
-      me?.username,
-      runningList,
-      stopEntry,
-      loadAll,
-    ]
-  );
+
+      // start entry
+      const body = {
+        date: workDate,
+        description: title,
+        start_time: toSQL(new Date()),
+        source: "timer",
+      };
+      if (assignment_id) body.assignment_id = assignment_id;
+      await api.post("/ts/entries", body);
+      setTodo("");
+      await loadAll(workDate);
+    } catch (e) {
+      Swal.fire(
+        "Oops",
+        e?.response?.data?.error || STR[lang].startFail,
+        "error"
+      );
+    }
+  }, [
+    workDate,
+    lang,
+    todo,
+    saOn,
+    saCompany,
+    saCategory,
+    saPriority,
+    saDue,
+    me?.username,
+    runningList,
+    stopEntry,
+    loadAll,
+  ]);
 
   // ===== resume/pause helpers to enforce single active (not-paused) =====
   const pauseAllExcept = useCallback(
     (keepId) => {
       const nowIso = toISO(new Date());
       entries.forEach((x) => {
-        if (!x.end_time && String(x.id) !== String(keepId) && !getPausedISO(x.id)) {
+        if (
+          !x.end_time &&
+          String(x.id) !== String(keepId) &&
+          !getPausedISO(x.id)
+        ) {
           setPausedISO(x.id, nowIso);
         }
       });
@@ -1242,17 +1234,13 @@ export default function MyTimesheetPage() {
       setManual({ description: "", startHHmm: "", endHHmm: "" });
       await loadAll(workDate);
     } catch (e) {
-      Swal.fire(
-        "Oops",
-        e?.response?.data?.error || STR[lang].addFail,
-        "error"
-      );
+      Swal.fire("Oops", e?.response?.data?.error || STR[lang].addFail, "error");
     } finally {
       setBusy((b) => ({ ...b, add: false }));
     }
   };
 
-  const companyOptions = companies.map(c => ({
+  const companyOptions = companies.map((c) => ({
     value: String(c.company_id),
     label: c.company_name,
   }));
@@ -1294,9 +1282,13 @@ export default function MyTimesheetPage() {
       try {
         for (const e of runningList) await stopEntry(e);
         try {
-          await api.patch(`/assign/assignments/${a.id}`, { status: "in_progress" });
-        } catch { }
-        const desc = `${a.company_name ? `[${a.company_name}] ` : ""}${a.title}`.trim();
+          await api.patch(`/assign/assignments/${a.id}`, {
+            status: "in_progress",
+          });
+        } catch {}
+        const desc = `${a.company_name ? `[${a.company_name}] ` : ""}${
+          a.title
+        }`.trim();
         await api.post("/ts/entries", {
           date: workDate,
           description: desc,
@@ -1383,7 +1375,11 @@ export default function MyTimesheetPage() {
           },
         }));
       } catch (e) {
-        Swal.fire("Oops", e?.response?.data?.error || STR[lang].loadFail, "error");
+        Swal.fire(
+          "Oops",
+          e?.response?.data?.error || STR[lang].loadFail,
+          "error"
+        );
       } finally {
         setCkBusy((b) => {
           const n = { ...b.load };
@@ -1420,7 +1416,11 @@ export default function MyTimesheetPage() {
       await api.put(`/ts/entries/${entryId}/checklist`, payload);
       await loadChecklist(entryId);
     } catch (e) {
-      Swal.fire("Oops", e?.response?.data?.error || STR[lang].loadFail, "error");
+      Swal.fire(
+        "Oops",
+        e?.response?.data?.error || STR[lang].loadFail,
+        "error"
+      );
     } finally {
       setCkBusy((b) => {
         const n = { ...b.save };
@@ -1508,7 +1508,13 @@ export default function MyTimesheetPage() {
       };
       const items = [
         ...pack.items,
-        { id: uid, text: "", timed: true, done: false, order: pack.items?.length || 0 },
+        {
+          id: uid,
+          text: "",
+          timed: true,
+          done: false,
+          order: pack.items?.length || 0,
+        },
       ];
       return { ...m, [entryId]: { ...pack, items, dirty: true } };
     });
@@ -1527,7 +1533,8 @@ export default function MyTimesheetPage() {
       if (!pack) return m;
       const arr = [...(pack.items || [])];
       const idx = arr.findIndex((x) => x.id === uid);
-      const ni = dir === "up" ? Math.max(0, idx - 1) : Math.min(arr.length - 1, idx + 1);
+      const ni =
+        dir === "up" ? Math.max(0, idx - 1) : Math.min(arr.length - 1, idx + 1);
       if (ni === idx) return m;
       const tmp = arr[idx];
       arr[idx] = arr[ni];
@@ -1574,7 +1581,10 @@ export default function MyTimesheetPage() {
     a.created_at ||
     null;
   const waitMinutes = (a) =>
-    Math.max(0, dayjs().diff(readyTs(a) ? dayjs(readyTs(a)) : dayjs(), "minute"));
+    Math.max(
+      0,
+      dayjs().diff(readyTs(a) ? dayjs(readyTs(a)) : dayjs(), "minute")
+    );
   const reviewCatsAgg = useMemo(() => {
     const map = {};
     reviewQueue.forEach((a) => {
@@ -1736,10 +1746,11 @@ export default function MyTimesheetPage() {
     return str.length > n ? str.slice(0, n) + "…" : str;
   };
 
-
   return (
-    <div className="container py-4 my-timesheet" style={{ maxWidth: 1100, marginTop: 80 }}>
-
+    <div
+      className="container py-4 my-timesheet"
+      style={{ maxWidth: 1100, marginTop: 80 }}
+    >
       {/* Header */}
       <header className="d-flex flex-wrap gap-3 justify-content-between align-items-center mb-3">
         <div>
@@ -1748,8 +1759,11 @@ export default function MyTimesheetPage() {
             <span className="badge text-bg-primary ms-2">MyPage</span>
           </h4>
           <div className="text-muted small">
-            {STR[lang].user}: <strong>{me?.username}</strong> • {STR[lang].date}:{" "}
-            <strong>{dayjs(workDate).locale(lang).format("DD MMM YYYY")}</strong>
+            {STR[lang].user}: <strong>{me?.username}</strong> • {STR[lang].date}
+            :{" "}
+            <strong>
+              {dayjs(workDate).locale(lang).format("DD MMM YYYY")}
+            </strong>
           </div>
         </div>
         <div className="d-flex align-items-center gap-2 flex-wrap">
@@ -1769,7 +1783,6 @@ export default function MyTimesheetPage() {
           >
             {STR[lang].today}
           </button>
-          
         </div>
       </header>
 
@@ -1781,7 +1794,9 @@ export default function MyTimesheetPage() {
               className="fw-semibold d-flex flex-wrap gap-2 justify-content-between align-items-center summary-card-header-green "
               style={{
                 background: "#19875422",
-                border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
+                border: "none",
+                position: "relative",
+                padding: "0.9rem 1rem 0.9rem 1rem",
                 padding: "8px 12px",
                 borderRadius: "6px",
               }}
@@ -1809,23 +1824,37 @@ export default function MyTimesheetPage() {
                 )}
                 {/* Quick Start Modal */}
                 {startModalOpen && (
-                  <PortalModal open={startModalOpen} onClose={() => setStartModalOpen(false)}>
+                  <PortalModal
+                    open={startModalOpen}
+                    onClose={() => setStartModalOpen(false)}
+                  >
                     <div
                       className="modal-header"
                       style={{
-                        background:
-                          "white",
-
+                        background: "var(--app-surface-bg)",
                       }}
                     >
                       <h5 className="modal-title">▶︎ {STR[lang].quickStart}</h5>
-                      <button type="button" className="btn-close" onClick={() => setStartModalOpen(false)} />
+                      <button
+                        type="button"
+                        className="btn-close"
+                        onClick={() => setStartModalOpen(false)}
+                      />
                     </div>
-                    <div className="small text-muted mt-2 " style={{ marginLeft: "1rem" }}>{STR[lang].oneRunningHint}</div>
+                    <div
+                      className="small text-muted mt-2 "
+                      style={{ marginLeft: "1rem" }}
+                    >
+                      {STR[lang].oneRunningHint}
+                    </div>
                     <div className="modal-body">
                       {/* เลือกโหมด */}
                       <div className="d-flex gap-2 mb-3">
-                        <div className="btn-group" role="group" aria-label="mode">
+                        <div
+                          className="btn-group"
+                          role="group"
+                          aria-label="mode"
+                        >
                           <input
                             type="radio"
                             className="btn-check"
@@ -1834,7 +1863,10 @@ export default function MyTimesheetPage() {
                             checked={startMode === "timer"}
                             onChange={() => setStartMode("timer")}
                           />
-                          <label className="btn btn-outline-primary" htmlFor="qs-mode-timer">
+                          <label
+                            className="btn btn-outline-primary"
+                            htmlFor="qs-mode-timer"
+                          >
                             {STR[lang].modeTimer}
                           </label>
 
@@ -1846,7 +1878,10 @@ export default function MyTimesheetPage() {
                             checked={startMode === "manual"}
                             onChange={() => setStartMode("manual")}
                           />
-                          <label className="btn btn-outline-primary" htmlFor="qs-mode-manual">
+                          <label
+                            className="btn btn-outline-primary"
+                            htmlFor="qs-mode-manual"
+                          >
                             {STR[lang].modeManual}
                           </label>
                         </div>
@@ -1855,7 +1890,9 @@ export default function MyTimesheetPage() {
                       {/* ฟอร์ม */}
                       <div className="row g-2">
                         <div className="col-12">
-                          <label className="form-label small">{STR[lang].todo}</label>
+                          <label className="form-label small">
+                            {STR[lang].todo}
+                          </label>
                           <textarea
                             className="form-control"
                             rows={2}
@@ -1865,11 +1902,11 @@ export default function MyTimesheetPage() {
                           />
                         </div>
 
-
-
                         {/* Assign to me */}
                         <div className="col-12 d-flex align-items-center justify-content-between">
-                          <strong className="small">{STR[lang].startAssignTitle}</strong>
+                          <strong className="small">
+                            {STR[lang].startAssignTitle}
+                          </strong>
                           <div className="form-check form-switch">
                             <input
                               className="form-check-input"
@@ -1878,29 +1915,49 @@ export default function MyTimesheetPage() {
                               checked={saOn}
                               onChange={(e) => setSaOn(e.target.checked)}
                             />
-                            <label className="form-check-label small" htmlFor="qs-saOn">
+                            <label
+                              className="form-check-label small"
+                              htmlFor="qs-saOn"
+                            >
                               {STR[lang].saOn}
                             </label>
                           </div>
                         </div>
 
                         <div className="col-12 col-sm-6 col-md-4">
-                          <label className="form-label small">{STR[lang].saCompany}</label>
+                          <label className="form-label small">
+                            {STR[lang].saCompany}
+                          </label>
                           <Select
+                            classNamePrefix="select"
                             options={companyOptions}
-                            value={companyOptions.find(o => o.value === String(saCompany || "")) || null}
-                            onChange={(opt) => setSaCompany(opt ? opt.value : "")}
+                            value={
+                              companyOptions.find(
+                                (o) => o.value === String(saCompany || "")
+                              ) || null
+                            }
+                            onChange={(opt) =>
+                              setSaCompany(opt ? opt.value : "")
+                            }
                             isDisabled={!saOn}
                             isClearable
-                            menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
+                            menuPortalTarget={document.body}
                             menuPosition="fixed"
-                            styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
-                            placeholder={companies.length ? STR[lang].saPickCompany : STR[lang].saNoCompanies}
+                            styles={{
+                              menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+                            }}
+                            placeholder={
+                              companies.length
+                                ? STR[lang].saPickCompany
+                                : STR[lang].saNoCompanies
+                            }
                           />
                         </div>
 
                         <div className="col-6 col-md-3">
-                          <label className="form-label small">{STR[lang].saCategory}</label>
+                          <label className="form-label small">
+                            {STR[lang].saCategory}
+                          </label>
                           <select
                             className="form-select"
                             value={saCategory}
@@ -1908,7 +1965,9 @@ export default function MyTimesheetPage() {
                             disabled={!saOn}
                           >
                             <option value="">
-                              {categories.length ? STR[lang].saPickCategory : STR[lang].saNoCategories}
+                              {categories.length
+                                ? STR[lang].saPickCategory
+                                : STR[lang].saNoCategories}
                             </option>
                             {categories.map((c) => (
                               <option key={c.id} value={c.id}>
@@ -1919,7 +1978,9 @@ export default function MyTimesheetPage() {
                         </div>
 
                         <div className="col-6 col-md-2">
-                          <label className="form-label small">{STR[lang].saPriority}</label>
+                          <label className="form-label small">
+                            {STR[lang].saPriority}
+                          </label>
                           <select
                             className="form-select"
                             value={saPriority}
@@ -1934,7 +1995,9 @@ export default function MyTimesheetPage() {
                         </div>
 
                         <div className="col-6 col-md-3 col-lg-3">
-                          <label className="form-label small">{STR[lang].saDue}</label>
+                          <label className="form-label small">
+                            {STR[lang].saDue}
+                          </label>
                           <input
                             type="date"
                             className="form-control"
@@ -1948,25 +2011,35 @@ export default function MyTimesheetPage() {
                         {startMode === "manual" && (
                           <>
                             <div className="col-6 col-md-3">
-                              <label className="form-label small">{STR[lang].startTime}</label>
+                              <label className="form-label small">
+                                {STR[lang].startTime}
+                              </label>
                               <input
                                 type="time"
                                 className="form-control"
                                 value={manual.startHHmm}
                                 onChange={(e) =>
-                                  setManual((s) => ({ ...s, startHHmm: e.target.value }))
+                                  setManual((s) => ({
+                                    ...s,
+                                    startHHmm: e.target.value,
+                                  }))
                                 }
                               />
                             </div>
                             <div className="col-6 col-md-3">
-                              <label className="form-label small">{lang === "th" ? "เวลาจบ" : "End time"}</label>
+                              <label className="form-label small">
+                                {lang === "th" ? "เวลาจบ" : "End time"}
+                              </label>
                               <div className="input-group">
                                 <input
                                   type="time"
                                   className="form-control"
                                   value={manual.endHHmm}
                                   onChange={(e) =>
-                                    setManual((s) => ({ ...s, endHHmm: e.target.value }))
+                                    setManual((s) => ({
+                                      ...s,
+                                      endHHmm: e.target.value,
+                                    }))
                                   }
                                 />
                                 {workDate === today() && (
@@ -1974,7 +2047,10 @@ export default function MyTimesheetPage() {
                                     type="button"
                                     className="btn btn-outline-secondary"
                                     onClick={() =>
-                                      setManual((s) => ({ ...s, endHHmm: dayjs().format("HH:mm") }))
+                                      setManual((s) => ({
+                                        ...s,
+                                        endHHmm: dayjs().format("HH:mm"),
+                                      }))
                                     }
                                   >
                                     {STR[lang].now}
@@ -1988,10 +2064,18 @@ export default function MyTimesheetPage() {
                     </div>
 
                     <div className="modal-footer">
-                      <button className="btn btn-success" onClick={handleQuickSubmit}>
-                        {startMode === "timer" ? `▶︎ ${STR[lang].start}` : STR[lang].add}
+                      <button
+                        className="btn btn-success"
+                        onClick={handleQuickSubmit}
+                      >
+                        {startMode === "timer"
+                          ? `▶︎ ${STR[lang].start}`
+                          : STR[lang].add}
                       </button>
-                      <button className="btn btn-secondary" onClick={() => setStartModalOpen(false)}>
+                      <button
+                        className="btn btn-secondary"
+                        onClick={() => setStartModalOpen(false)}
+                      >
                         {STR[lang].cancel}
                       </button>
                     </div>
@@ -2015,10 +2099,15 @@ export default function MyTimesheetPage() {
               {mode === "timer" && (
                 <>
                   {startPanelOpen && (
-                    <div id="assignStartForm" className="border rounded-3 p-3 bg-light mt-2">
+                    <div
+                      id="assignStartForm"
+                      className="border rounded-3 p-3 bg-light mt-2"
+                    >
                       <div className="row g-2">
                         <div className="col-12">
-                          <label className="form-label small">{STR[lang].todo}</label>
+                          <label className="form-label small">
+                            {STR[lang].todo}
+                          </label>
                           <textarea
                             className="form-control"
                             rows={2}
@@ -2028,7 +2117,9 @@ export default function MyTimesheetPage() {
                           />
                         </div>
                         <div className="col-12 col-sm-6 col-md-4">
-                          <label className="form-label small">{STR[lang].saCompany}</label>
+                          <label className="form-label small">
+                            {STR[lang].saCompany}
+                          </label>
                           <select
                             className="form-select"
                             value={saCompany}
@@ -2048,7 +2139,9 @@ export default function MyTimesheetPage() {
                           </select>
                         </div>
                         <div className="col-6 col-md-3">
-                          <label className="form-label small">{STR[lang].saCategory}</label>
+                          <label className="form-label small">
+                            {STR[lang].saCategory}
+                          </label>
                           <select
                             className="form-select"
                             value={saCategory}
@@ -2068,7 +2161,9 @@ export default function MyTimesheetPage() {
                           </select>
                         </div>
                         <div className="col-6 col-md-2">
-                          <label className="form-label small">{STR[lang].saPriority}</label>
+                          <label className="form-label small">
+                            {STR[lang].saPriority}
+                          </label>
                           <select
                             className="form-select"
                             value={saPriority}
@@ -2082,7 +2177,9 @@ export default function MyTimesheetPage() {
                           </select>
                         </div>
                         <div className="col-6 col-md-2">
-                          <label className="form-label small">{STR[lang].saDue}</label>
+                          <label className="form-label small">
+                            {STR[lang].saDue}
+                          </label>
                           <input
                             type="date"
                             className="form-control"
@@ -2092,7 +2189,9 @@ export default function MyTimesheetPage() {
                           />
                         </div>
                         <div className="col-12 col-md-1 d-grid">
-                          <label className="form-label small opacity-0">.</label>
+                          <label className="form-label small opacity-0">
+                            .
+                          </label>
                           <button
                             className="btn btn-success"
                             onClick={handleStart}
@@ -2108,16 +2207,32 @@ export default function MyTimesheetPage() {
                   {/* Now Working */}
                   <div className="mt-3 ts-divider" />
                   {runningList.length === 0 ? (
-                    <div className="text-muted" style={{ textAlign: "center", fontSize: "1.5rem", marginTop: "3rem" }}>{STR[lang].noRunning}</div>
+                    <div
+                      className="text-muted"
+                      style={{
+                        textAlign: "center",
+                        fontSize: "1.5rem",
+                        marginTop: "3rem",
+                      }}
+                    >
+                      {STR[lang].noRunning}
+                    </div>
                   ) : (
                     <div className="table-responsive table-mobile">
                       <table className="table align-middle mb-0">
-                        <thead className="text-allign-center" style={{ borderBottom: "2px solid #e5e7eb" }}>
+                        <thead
+                          className="text-allign-center"
+                          style={{ borderBottom: "2px solid #e5e7eb" }}
+                        >
                           <tr>
-                            <th style={{ width: 120 }}>{STR[lang].startTime}</th>
+                            <th style={{ width: 120 }}>
+                              {STR[lang].startTime}
+                            </th>
                             {/* ปล่อยให้รายละเอียดกว้างเต็ม */}
                             <th>{STR[lang].todo}</th>
-                            <th style={{ width: 180 }} className="text-end">{STR[lang].totalLive}</th>
+                            <th style={{ width: 180 }} className="text-end">
+                              {STR[lang].totalLive}
+                            </th>
                           </tr>
                         </thead>
 
@@ -2133,13 +2248,19 @@ export default function MyTimesheetPage() {
                                   </td>
 
                                   <td data-label={STR[lang].todo}>
-                                    <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                                    <div
+                                      style={{
+                                        whiteSpace: "pre-wrap",
+                                        wordBreak: "break-word",
+                                      }}
+                                    >
                                       {linkify(e.description)}
                                     </div>
 
                                     {e.assignment_id && (
                                       <span className="ms-2 badge text-bg-info">
-                                        {STR[lang].assignment} #{e.assignment_id}
+                                        {STR[lang].assignment} #
+                                        {e.assignment_id}
                                       </span>
                                     )}
 
@@ -2148,16 +2269,21 @@ export default function MyTimesheetPage() {
                                         <span className="badge text-bg-warning me-2">
                                           {STR[lang].onBreak}
                                         </span>
-                                        {STR[lang].breakTotal}: {fmt(breakTotal(e), lang)}
+                                        {STR[lang].breakTotal}:{" "}
+                                        {fmt(breakTotal(e), lang)}
                                       </div>
                                     )}
                                   </td>
 
-                                  <td data-label={STR[lang].totalLive} className="text-end">
+                                  <td
+                                    data-label={STR[lang].totalLive}
+                                    className="text-end"
+                                  >
                                     <div>{fmt(liveMinutes(e), lang)}</div>
                                     {!paused && breakTotal(e) > 0 && (
                                       <div className="small text-muted">
-                                        {STR[lang].breakTotal}: {fmt(breakTotal(e), lang)}
+                                        {STR[lang].breakTotal}:{" "}
+                                        {fmt(breakTotal(e), lang)}
                                       </div>
                                     )}
                                   </td>
@@ -2168,16 +2294,23 @@ export default function MyTimesheetPage() {
                                   <td colSpan={3} className="pt-2 pb-3">
                                     <div
                                       className="d-flex justify-content-between align-items-center flex-wrap gap-2"
-                                      style={{ borderTop: "1px dashed #e5e7eb", paddingTop: 8 }}
+                                      style={{
+                                        borderTop: "1px dashed #e5e7eb",
+                                        paddingTop: 8,
+                                      }}
                                     >
                                       {/* ซ้าย: ปุ่มไป Assignment (ถ้ามี) */}
-                                      <div >
+                                      <div>
                                         {e.assignment_id && (
                                           <button
                                             className="btn btn-sm btn-outline-dark"
-                                            onClick={() => openAssignmentModal(e.assignment_id)}
+                                            onClick={() =>
+                                              openAssignmentModal(
+                                                e.assignment_id
+                                              )
+                                            }
                                             title={STR[lang].goToAssignment}
-                                            style={{ marginTop: "30px", }}
+                                            style={{ marginTop: "30px" }}
                                           >
                                             {STR[lang].open} #{e.assignment_id}
                                           </button>
@@ -2185,45 +2318,70 @@ export default function MyTimesheetPage() {
                                       </div>
 
                                       {/* ขวา: ปุ่มพัก/เล่นต่อ/หยุด */}
-                                      <div >
+                                      <div>
                                         {workDate === today() && (
-                                          <div className="btn-group" style={{ marginTop: "30px", }}>
+                                          <div
+                                            className="btn-group"
+                                            style={{ marginTop: "30px" }}
+                                          >
                                             {!paused ? (
                                               <button
                                                 className="btn btn-sm btn-outline-warning"
                                                 onClick={() => {
                                                   setBusy((b) => ({
                                                     ...b,
-                                                    pauseIds: { ...b.pauseIds, [e.id]: true },
+                                                    pauseIds: {
+                                                      ...b.pauseIds,
+                                                      [e.id]: true,
+                                                    },
                                                   }));
-                                                  setPausedISO(e.id, toISO(new Date()));
+                                                  setPausedISO(
+                                                    e.id,
+                                                    toISO(new Date())
+                                                  );
                                                   setTick((x) => x + 1);
                                                   setBusy((b) => {
                                                     const n = { ...b.pauseIds };
                                                     delete n[e.id];
-                                                    return { ...b, pauseIds: n };
+                                                    return {
+                                                      ...b,
+                                                      pauseIds: n,
+                                                    };
                                                   });
                                                 }}
-                                                disabled={loading || busy.pauseIds[e.id]}
+                                                disabled={
+                                                  loading || busy.pauseIds[e.id]
+                                                }
                                               >
-                                                {busy.pauseIds[e.id] ? "…" : STR[lang].pause}
+                                                {busy.pauseIds[e.id]
+                                                  ? "…"
+                                                  : STR[lang].pause}
                                               </button>
                                             ) : (
                                               <button
                                                 className="btn btn-sm btn-outline-success"
                                                 onClick={() => resumeSingle(e)}
-                                                disabled={loading || busy.resumeIds[e.id]}
+                                                disabled={
+                                                  loading ||
+                                                  busy.resumeIds[e.id]
+                                                }
                                               >
-                                                {busy.resumeIds[e.id] ? "…" : STR[lang].resume}
+                                                {busy.resumeIds[e.id]
+                                                  ? "…"
+                                                  : STR[lang].resume}
                                               </button>
                                             )}
 
                                             <button
                                               className="btn btn-sm btn-danger"
                                               onClick={() => handleStop(e.id)}
-                                              disabled={loading || busy.stopIds[e.id]}
+                                              disabled={
+                                                loading || busy.stopIds[e.id]
+                                              }
                                             >
-                                              {busy.stopIds[e.id] ? "…" : STR[lang].stop}
+                                              {busy.stopIds[e.id]
+                                                ? "…"
+                                                : STR[lang].stop}
                                             </button>
                                           </div>
                                         )}
@@ -2251,25 +2409,40 @@ export default function MyTimesheetPage() {
               className="summary-card-header fw-semibold d-flex flex-wrap gap-2 justify-content-between align-items-center"
               style={{
                 background: "#0d6efd22",
-                borderLeft: "6px solid #0d6efd", border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
+                borderLeft: "6px solid #0d6efd",
+                border: "none",
+                position: "relative",
+                padding: "0.9rem 1rem 0.9rem 1rem",
                 padding: "10px 12px",
                 borderRadius: "6px",
               }}
             >
-              <strong className="summary-title" style={{ fontSize: "1.2rem" }} >📜 Summary</strong>
+              <strong className="summary-title" style={{ fontSize: "1.2rem" }}>
+                📜 Summary
+              </strong>
             </div>
             <div className="card-body " style={{ marginTop: "-10px" }}>
-              <div className="d-flex flex-column h-100 justify-content-between" >
+              <div className="d-flex flex-column h-100 justify-content-between">
                 <div>
                   <div className="d-flex align-items-end justify-content-between">
                     <div>
-                      <div className="text-muted small" style={{ marginBottom: "10px", marginTop: "40px" }}>{STR[lang].totalTodayLive}</div>
+                      <div
+                        className="text-muted small"
+                        style={{ marginBottom: "10px", marginTop: "40px" }}
+                      >
+                        {STR[lang].totalTodayLive}
+                      </div>
                       <div style={{ fontSize: "1.6rem", fontWeight: 700 }}>
                         {fmt(sumMinutes, lang)}
                       </div>
                     </div>
                     <div className="text-end">
-                      <div className="text-muted small" style={{ marginBottom: "10px", marginTop: "40px" }}>{STR[lang].runningSection}</div>
+                      <div
+                        className="text-muted small"
+                        style={{ marginBottom: "10px", marginTop: "40px" }}
+                      >
+                        {STR[lang].runningSection}
+                      </div>
                       <div style={{ fontSize: "1.25rem", fontWeight: 600 }}>
                         {runningList.length}
                       </div>
@@ -2291,8 +2464,18 @@ export default function MyTimesheetPage() {
                   </div>
                 </div>
                 <div className="mt-3">
-                  <div className="d-flex gap-3 flex-wrap" style={{ width: "200%", marginLeft: "-3%", marginBottom: "0%" }}>
-                    <StatChip label={STR[lang].netTime} value={fmt(netMinutes, lang)} />
+                  <div
+                    className="d-flex gap-3 flex-wrap"
+                    style={{
+                      width: "200%",
+                      marginLeft: "-3%",
+                      marginBottom: "0%",
+                    }}
+                  >
+                    <StatChip
+                      label={STR[lang].netTime}
+                      value={fmt(netMinutes, lang)}
+                    />
                     <StatChip
                       label={STR[lang].totalClosed}
                       value={fmt(summary?.total_minutes || 0, lang)}
@@ -2305,8 +2488,6 @@ export default function MyTimesheetPage() {
         </div>
       </div>
 
-
-
       {/* ===== My Assignments (assignee = me) ===== */}
       <div className="mb-4">
         <div className="card h-100 shadow-sm border-0">
@@ -2314,12 +2495,17 @@ export default function MyTimesheetPage() {
             className=" summary-card-header-purple fw-semibold d-flex flex-wrap gap-2 justify-content-between align-items-center"
             style={{
               background: "#6610f222",
-              borderLeft: "6px solid #6610f2", border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
+              borderLeft: "6px solid #6610f2",
+              border: "none",
+              position: "relative",
+              padding: "0.9rem 1rem 0.9rem 1rem",
               padding: "10px 12px",
               borderRadius: "6px",
             }}
           >
-            <strong className="summary-title" style={{ fontSize: "1.2rem" }}>📌 {STR[lang].assignments}</strong>
+            <strong className="summary-title" style={{ fontSize: "1.2rem" }}>
+              📌 {STR[lang].assignments}
+            </strong>
             <button
               className="btn btn-sm btn-outline-secondary"
               onClick={loadMyAssignments}
@@ -2332,7 +2518,10 @@ export default function MyTimesheetPage() {
           <div className="card-body">
             <div className="table-responsive table-mobile table-stack">
               <table className="table table-sm align-middle">
-                <thead className="table-light" style={{ borderBottom: "2px solid #e5e7eb" }}>
+                <thead
+                  className="table-light"
+                  style={{ borderBottom: "2px solid #e5e7eb" }}
+                >
                   <tr>
                     <th style={{ minWidth: 150 }}>{STR[lang].company}</th>
                     <th style={{ minWidth: 400 }}>{STR[lang].todo}</th>
@@ -2347,7 +2536,10 @@ export default function MyTimesheetPage() {
                   {assignLoading && (
                     <tr>
                       <td colSpan={5} className="text-center text-muted py-3">
-                        <span className="spinner-border spinner-border-sm me-2" role="status" />
+                        <span
+                          className="spinner-border spinner-border-sm me-2"
+                          role="status"
+                        />
                         Loading…
                       </td>
                     </tr>
@@ -2358,33 +2550,51 @@ export default function MyTimesheetPage() {
                       const overdue =
                         a.due_date &&
                         dayjs(a.due_date).isBefore(dayjs(), "day") &&
-                        !["done", "cancelled"].includes((a.status || "").toLowerCase());
+                        !["done", "cancelled"].includes(
+                          (a.status || "").toLowerCase()
+                        );
                       const prioCls =
                         a.priority === "urgent"
                           ? "text-bg-danger"
                           : a.priority === "high"
-                            ? "text-bg-warning"
-                            : a.priority === "low"
-                              ? "text-bg-secondary"
-                              : "text-bg-primary";
+                          ? "text-bg-warning"
+                          : a.priority === "low"
+                          ? "text-bg-secondary"
+                          : "text-bg-primary";
                       return (
-                        <tr key={a.id} className={overdue ? "table-warning" : ""}>
+                        <tr
+                          key={a.id}
+                          className={overdue ? "table-warning" : ""}
+                        >
                           <td data-label={STR[lang].company}>
-                            <div className="fw-semibold">{a.company_name || "-"}</div>
+                            <div className="fw-semibold">
+                              {a.company_name || "-"}
+                            </div>
                           </td>
                           <td data-label={STR[lang].todo}>
-                            <div className="fw-semibold assignment-title">{a.title}</div>
-                            <div className="small assignment-title">{linkify(a.description)}</div>
+                            <div className="fw-semibold assignment-title">
+                              {a.title}
+                            </div>
+                            <div className="small assignment-title">
+                              {linkify(a.description)}
+                            </div>
                           </td>
-                          <td data-label={STR[lang].priority} style={{ textAlign: "center" }}>
-                            <span className={`badge ${prioCls}`}>{a.priority || "-"}</span>
+                          <td
+                            data-label={STR[lang].priority}
+                            style={{ textAlign: "center" }}
+                          >
+                            <span className={`badge ${prioCls}`}>
+                              {a.priority || "-"}
+                            </span>
                           </td>
                           <td
                             data-label={STR[lang].due}
                             className={overdue ? "text-danger fw-semibold" : ""}
                             style={{ textAlign: "center" }}
                           >
-                            {a.due_date ? dayjs(a.due_date).format("DD MMM") : "-"}
+                            {a.due_date
+                              ? dayjs(a.due_date).format("DD MMM")
+                              : "-"}
                           </td>
                           <td
                             className="text-end"
@@ -2438,32 +2648,43 @@ export default function MyTimesheetPage() {
             className=" summary-card-header-yellow fw-semibold d-flex flex-wrap gap-2 justify-content-between align-items-center"
             style={{
               background: "#ffc10722",
-              borderLeft: "6px solid #6610f2", border: "none", position: "relative", padding: "0.9rem 1rem 0.9rem 1rem",
+              borderLeft: "6px solid #6610f2",
+              border: "none",
+              position: "relative",
+              padding: "0.9rem 1rem 0.9rem 1rem",
               padding: "10px 12px",
               borderRadius: "6px",
             }}
           >
             <div className="d-flex align-items-center gap-2">
-              <strong className="summary-title" style={{ fontSize: "1.2rem" }}>🧐 {STR[lang].reviewQueueTitle}</strong>
+              <strong className="summary-title" style={{ fontSize: "1.2rem" }}>
+                🧐 {STR[lang].reviewQueueTitle}
+              </strong>
               <span className="badge text-bg-dark">{reviewQueue.length}</span>
             </div>
 
             <div className="d-flex align-items-center gap-2">
-              <label className="form-label m-0 small" style={{ minWidth: "80px" }}>{STR[lang].reviewFilter}</label>
+              <label
+                className="form-label m-0 small"
+                style={{ minWidth: "80px" }}
+              >
+                {STR[lang].reviewFilter}
+              </label>
               <select
                 className="form-select form-select-sm"
                 style={{ minWidth: 180 }}
                 value={reviewCat}
                 onChange={(e) => setReviewCat(e.target.value)}
               >
-                <option value="">{STR[lang].reviewAll}  </option>
-                {[...new Set(reviewQueue.map((x) => x.category_code || "-"))].map((code) => (
-                  <option key={code} value={code} >
-                    {(
-                      categories.find((c) => c.code === code)?.name_th ||
+                <option value="">{STR[lang].reviewAll} </option>
+                {[
+                  ...new Set(reviewQueue.map((x) => x.category_code || "-")),
+                ].map((code) => (
+                  <option key={code} value={code}>
+                    {categories.find((c) => c.code === code)?.name_th ||
                       categories.find((c) => c.code === code)?.name_en ||
-                      code
-                    ) || code}
+                      code ||
+                      code}
                   </option>
                 ))}
               </select>
@@ -2477,7 +2698,6 @@ export default function MyTimesheetPage() {
               </button>
             </div>
           </div>
-
 
           {/* Category summary chips */}
           <div className="px-3 pt-3">
@@ -2504,7 +2724,9 @@ export default function MyTimesheetPage() {
                 })}
               </div>
             ) : (
-              <div className="text-muted small">{STR[lang].reviewQueueHint}</div>
+              <div className="text-muted small">
+                {STR[lang].reviewQueueHint}
+              </div>
             )}
           </div>
 
@@ -2517,8 +2739,10 @@ export default function MyTimesheetPage() {
                     <th style={{ minWidth: 150 }}>{STR[lang].company}</th>
                     <th style={{ minWidth: 300 }}>{STR[lang].todo}</th>
                     <th style={{ minWidth: 100 }}>{STR[lang].category}</th>
-                    <th style={{ minWidth: 100, textAlign: "center" }}>{STR[lang].assignee}</th>
-                    <th style={{ minWidth: 150, }}>{STR[lang].reviewAge}</th>
+                    <th style={{ minWidth: 100, textAlign: "center" }}>
+                      {STR[lang].assignee}
+                    </th>
+                    <th style={{ minWidth: 150 }}>{STR[lang].reviewAge}</th>
                     <th className="text-end" style={{ width: 280 }}>
                       Actions
                     </th>
@@ -2528,26 +2752,38 @@ export default function MyTimesheetPage() {
                   {reviewLoading && (
                     <tr>
                       <td colSpan={6} className="text-center text-muted py-3">
-                        <span className="spinner-border spinner-border-sm me-2" /> Loading…
+                        <span className="spinner-border spinner-border-sm me-2" />{" "}
+                        Loading…
                       </td>
                     </tr>
                   )}
                   {!reviewLoading &&
                     reviewFiltered.map((a) => {
                       const catLabel =
-                        categories.find((c) => c.code === (a.category_code || "-"))?.name_th ||
-                        categories.find((c) => c.code === (a.category_code || "-"))?.name_en ||
+                        categories.find(
+                          (c) => c.code === (a.category_code || "-")
+                        )?.name_th ||
+                        categories.find(
+                          (c) => c.code === (a.category_code || "-")
+                        )?.name_en ||
                         a.category_code ||
                         "-";
                       const w = waitMinutes(a);
                       const readyAt = readyTs(a);
                       return (
                         <tr key={a.id}>
-                          <td className="fw-semibold">{a.company_name || "-"}</td>
+                          <td className="fw-semibold">
+                            {a.company_name || "-"}
+                          </td>
                           <td>
                             <div
                               className="small text-muted"
-                              style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 350 }}
+                              style={{
+                                whiteSpace: "nowrap",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                maxWidth: 350,
+                              }}
                               title={a.description} // hover ดูเต็ม
                             >
                               {truncate(a.description, 20)}
@@ -2555,14 +2791,25 @@ export default function MyTimesheetPage() {
                           </td>
 
                           <td>
-                            <span className="badge text-bg-secondary" >{catLabel}</span>
+                            <span className="badge text-bg-secondary">
+                              {catLabel}
+                            </span>
                           </td>
-                          <td style={{ textAlign: "center" }}>{a.assignee_username || "-"}</td>
+                          <td style={{ textAlign: "center" }}>
+                            {a.assignee_username || "-"}
+                          </td>
                           <td>
-                            <div className="fw-semibold">{fmtLong(w, lang)}</div>
-                            <div className="small text-muted" style={{ minWidth: "120px" }}>
+                            <div className="fw-semibold">
+                              {fmtLong(w, lang)}
+                            </div>
+                            <div
+                              className="small text-muted"
+                              style={{ minWidth: "120px" }}
+                            >
                               {STR[lang].reviewSince}:{" "}
-                              {readyAt ? dayjs(readyAt).format("DD MMM HH:mm") : "-"}
+                              {readyAt
+                                ? dayjs(readyAt).format("DD MMM HH:mm")
+                                : "-"}
                             </div>
                           </td>
                           <td className="text-end">
@@ -2572,7 +2819,9 @@ export default function MyTimesheetPage() {
                                 onClick={() => approveReview(a)}
                                 disabled={!!busy.reviewActIds[a.id]}
                               >
-                                {busy.reviewActIds[a.id] ? "…" : STR[lang].reviewApprove}
+                                {busy.reviewActIds[a.id]
+                                  ? "…"
+                                  : STR[lang].reviewApprove}
                               </button>
                               <button
                                 className="btn btn-sm btn-outline-warning"
@@ -2608,7 +2857,8 @@ export default function MyTimesheetPage() {
           <div className="d-lg-none">
             {reviewLoading && (
               <div className="text-center text-muted py-3">
-                <span className="spinner-border spinner-border-sm me-2" /> Loading…
+                <span className="spinner-border spinner-border-sm me-2" />{" "}
+                Loading…
               </div>
             )}
             {!reviewLoading && reviewFiltered.length === 0 && (
@@ -2619,25 +2869,37 @@ export default function MyTimesheetPage() {
             {!reviewLoading &&
               reviewFiltered.map((a) => {
                 const catLabel =
-                  categories.find((c) => c.code === (a.category_code || "-"))?.name_th ||
-                  categories.find((c) => c.code === (a.category_code || "-"))?.name_en ||
+                  categories.find((c) => c.code === (a.category_code || "-"))
+                    ?.name_th ||
+                  categories.find((c) => c.code === (a.category_code || "-"))
+                    ?.name_en ||
                   a.category_code ||
                   "-";
                 const w = waitMinutes(a);
                 const readyAt = readyTs(a);
                 return (
-                  <div key={a.id} className="border rounded-3 p-3 mb-2 card-mobile">
+                  <div
+                    key={a.id}
+                    className="border rounded-3 p-3 mb-2 card-mobile"
+                  >
                     <div className="d-flex justify-content-between align-items-start gap-2">
                       <div>
                         <div className="fw-semibold">{a.title}</div>
-                        <div className="small text-muted">{a.company_name || "-"}</div>
+                        <div className="small text-muted">
+                          {a.company_name || "-"}
+                        </div>
                       </div>
-                      <span className="badge text-bg-secondary">{catLabel}</span>
+                      <span className="badge text-bg-secondary">
+                        {catLabel}
+                      </span>
                     </div>
                     {a.description && (
                       <div
                         className="mt-2 small"
-                        style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
+                        style={{
+                          whiteSpace: "pre-wrap",
+                          wordBreak: "break-word",
+                        }}
                       >
                         {linkify(a.description)}
                       </div>
@@ -2647,7 +2909,9 @@ export default function MyTimesheetPage() {
                         👤 {a.assignee_username || "-"}
                         <div className="text-muted">
                           ⏱ {fmtLong(w, lang)} • {STR[lang].reviewSince}{" "}
-                          {readyAt ? dayjs(readyAt).format("DD MMM HH:mm") : "-"}
+                          {readyAt
+                            ? dayjs(readyAt).format("DD MMM HH:mm")
+                            : "-"}
                         </div>
                       </div>
                       <div className="btn-group">
@@ -2723,7 +2987,10 @@ export default function MyTimesheetPage() {
               onClick={async () => {
                 try {
                   setBusy((b) => ({ ...b, submit: true }));
-                  await api.post("/ts/day/submit", { date: workDate, note: note || null });
+                  await api.post("/ts/day/submit", {
+                    date: workDate,
+                    note: note || null,
+                  });
                   Swal.fire("✓", STR[lang].submitOk, "success");
                   await loadAll(workDate);
                 } catch (e) {
@@ -2743,13 +3010,20 @@ export default function MyTimesheetPage() {
           </div>
         </div>
 
-        <div className="table-responsive table-mobile table-stack" style={{ maxHeight: 520 }}>
+        <div
+          className="table-responsive table-mobile table-stack"
+          style={{ maxHeight: 520 }}
+        >
           <table className="table table-sm align-middle mb-0">
             <thead className="table-light sticky-top">
               <tr>
                 <th style={{ width: 70 }}>{STR[lang].startTime}</th>
-                <th style={{ width: 70 }}>{lang === "th" ? "เวลาจบ" : "End"}</th>
-                <th style={{ width: 95 }}>{lang === "th" ? "ระยะเวลา" : "Duration"}</th>
+                <th style={{ width: 70 }}>
+                  {lang === "th" ? "เวลาจบ" : "End"}
+                </th>
+                <th style={{ width: 95 }}>
+                  {lang === "th" ? "ระยะเวลา" : "Duration"}
+                </th>
                 <th>{STR[lang].todo}</th>
                 <th style={{ width: 130 }}>{STR[lang].source}</th>
                 <th style={{ width: 260 }} className="text-end">
@@ -2818,7 +3092,10 @@ export default function MyTimesheetPage() {
                             value={editing.text}
                             autoFocus
                             onChange={(ev) =>
-                              setEditing((p) => ({ ...p, text: ev.target.value }))
+                              setEditing((p) => ({
+                                ...p,
+                                text: ev.target.value,
+                              }))
                             }
                             onKeyDown={(ev) => {
                               if (ev.key === "Enter") saveEdit();
@@ -2826,7 +3103,12 @@ export default function MyTimesheetPage() {
                             }}
                           />
                         ) : (
-                          <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                          <div
+                            style={{
+                              whiteSpace: "pre-wrap",
+                              wordBreak: "break-word",
+                            }}
+                          >
                             {linkify(e.description)}
                           </div>
                         )}
@@ -2881,7 +3163,9 @@ export default function MyTimesheetPage() {
                           onStop={() => handleStop(e.id)}
                           onContinue={() => handleContinue(e)}
                           onEdit={() => startEdit(e)}
-                          onOpenAssign={() => openAssignmentModal(e.assignment_id)}
+                          onOpenAssign={() =>
+                            openAssignmentModal(e.assignment_id)
+                          }
                           onSubmitReview={async () => {
                             if (!e.assignment_id) {
                               Swal.fire(
@@ -2898,10 +3182,17 @@ export default function MyTimesheetPage() {
                                 ...b,
                                 submitIds: { ...b.submitIds, [e.id]: true },
                               }));
-                              await api.patch(`/assign/assignments/${e.assignment_id}`, {
-                                status: "ready_for_review",
-                              });
-                              Swal.fire("✓", STR[lang].submittedForReview, "success");
+                              await api.patch(
+                                `/assign/assignments/${e.assignment_id}`,
+                                {
+                                  status: "ready_for_review",
+                                }
+                              );
+                              Swal.fire(
+                                "✓",
+                                STR[lang].submittedForReview,
+                                "success"
+                              );
                             } catch (ex) {
                               Swal.fire(
                                 "Oops",
@@ -2942,27 +3233,36 @@ export default function MyTimesheetPage() {
                                 <button
                                   className="btn btn-sm btn-outline-primary"
                                   onClick={() => addCkItem(e.id)}
-                                  disabled={!!ckBusy.load[e.id] || !!ckBusy.save[e.id]}
+                                  disabled={
+                                    !!ckBusy.load[e.id] || !!ckBusy.save[e.id]
+                                  }
                                 >
                                   + {STR[lang].addItem}
                                 </button>
                                 <button
                                   className="btn btn-sm btn-dark"
                                   onClick={() => saveChecklist(e.id)}
-                                  disabled={!ckMap[e.id]?.dirty || !!ckBusy.save[e.id]}
+                                  disabled={
+                                    !ckMap[e.id]?.dirty || !!ckBusy.save[e.id]
+                                  }
                                   title={STR[lang].saveChecklist}
                                 >
-                                  {ckBusy.save[e.id] ? "…" : STR[lang].saveChecklist}
+                                  {ckBusy.save[e.id]
+                                    ? "…"
+                                    : STR[lang].saveChecklist}
                                 </button>
                               </div>
                             </div>
 
                             {ckBusy.load[e.id] ? (
                               <div className="text-muted small py-3">
-                                <span className="spinner-border spinner-border-sm me-2" /> Loading…
+                                <span className="spinner-border spinner-border-sm me-2" />{" "}
+                                Loading…
                               </div>
                             ) : (ckMap[e.id]?.items?.length || 0) === 0 ? (
-                              <div className="text-muted">{STR[lang].noneChecklist}</div>
+                              <div className="text-muted">
+                                {STR[lang].noneChecklist}
+                              </div>
                             ) : (
                               <div className="table-responsive table-mobile">
                                 <table className="table table-sm align-middle mb-0">
@@ -2970,10 +3270,19 @@ export default function MyTimesheetPage() {
                                     <tr>
                                       <th style={{ width: 64 }}>#</th>
                                       <th>{STR[lang].todo}</th>
-                                      <th style={{ width: 120 }}>{STR[lang].timed}</th>
-                                      <th style={{ width: 160 }}>{STR[lang].timeSpent}</th>
-                                      <th style={{ width: 160 }}>{STR[lang].confirmed}</th>
-                                      <th style={{ width: 240 }} className="text-end">
+                                      <th style={{ width: 120 }}>
+                                        {STR[lang].timed}
+                                      </th>
+                                      <th style={{ width: 160 }}>
+                                        {STR[lang].timeSpent}
+                                      </th>
+                                      <th style={{ width: 160 }}>
+                                        {STR[lang].confirmed}
+                                      </th>
+                                      <th
+                                        style={{ width: 240 }}
+                                        className="text-end"
+                                      >
                                         {STR[lang].status}
                                       </th>
                                     </tr>
@@ -2985,14 +3294,18 @@ export default function MyTimesheetPage() {
                                       const hasUid = !!it.id;
                                       const canStart = !it.done && it.timed;
                                       const canStop = it.has_open === true;
-                                      const canDone = !it.done && (it.time_spent_minutes || 0) >= 0;
+                                      const canDone =
+                                        !it.done &&
+                                        (it.time_spent_minutes || 0) >= 0;
                                       return (
                                         <tr key={it.id || `tmp-${i}`}>
                                           <td data-label="#">
                                             <div className="btn-group">
                                               <button
                                                 className="btn btn-sm btn-outline-secondary"
-                                                onClick={() => moveCkItem(e.id, it.id, "up")}
+                                                onClick={() =>
+                                                  moveCkItem(e.id, it.id, "up")
+                                                }
                                                 disabled={i === 0}
                                                 title={STR[lang].up}
                                               >
@@ -3000,8 +3313,19 @@ export default function MyTimesheetPage() {
                                               </button>
                                               <button
                                                 className="btn btn-sm btn-outline-secondary"
-                                                onClick={() => moveCkItem(e.id, it.id, "down")}
-                                                disabled={i === (ckMap[e.id]?.items?.length || 1) - 1}
+                                                onClick={() =>
+                                                  moveCkItem(
+                                                    e.id,
+                                                    it.id,
+                                                    "down"
+                                                  )
+                                                }
+                                                disabled={
+                                                  i ===
+                                                  (ckMap[e.id]?.items?.length ||
+                                                    1) -
+                                                    1
+                                                }
                                                 title={STR[lang].down}
                                               >
                                                 ↓
@@ -3014,7 +3338,9 @@ export default function MyTimesheetPage() {
                                               value={it.text || ""}
                                               placeholder={STR[lang].itemPh}
                                               onChange={(ev) =>
-                                                patchCkItem(e.id, it.id, { text: ev.target.value })
+                                                patchCkItem(e.id, it.id, {
+                                                  text: ev.target.value,
+                                                })
                                               }
                                             />
                                           </td>
@@ -3041,21 +3367,32 @@ export default function MyTimesheetPage() {
                                           </td>
                                           <td data-label={STR[lang].timeSpent}>
                                             <div className="fw-semibold">
-                                              {fmt(it.time_spent_minutes || 0, lang)}
+                                              {fmt(
+                                                it.time_spent_minutes || 0,
+                                                lang
+                                              )}
                                             </div>
                                           </td>
                                           <td data-label={STR[lang].confirmed}>
                                             <div className="fw-semibold">
-                                              {fmt(it.confirmed_minutes || 0, lang)}
+                                              {fmt(
+                                                it.confirmed_minutes || 0,
+                                                lang
+                                              )}
                                             </div>
                                           </td>
-                                          <td data-label={STR[lang].status} className="text-end">
+                                          <td
+                                            data-label={STR[lang].status}
+                                            className="text-end"
+                                          >
                                             <div className="d-inline-flex align-items-center gap-2">
                                               {renderStatusBadge(it)}
                                               {!it.done && canStart && (
                                                 <button
                                                   className="btn btn-sm btn-outline-success"
-                                                  onClick={() => startItem(e.id, it)}
+                                                  onClick={() =>
+                                                    startItem(e.id, it)
+                                                  }
                                                   disabled={acting}
                                                   title={STR[lang].startSubtask}
                                                 >
@@ -3065,7 +3402,9 @@ export default function MyTimesheetPage() {
                                               {canStop && (
                                                 <button
                                                   className="btn btn-sm btn-outline-warning"
-                                                  onClick={() => stopItem(e.id, it)}
+                                                  onClick={() =>
+                                                    stopItem(e.id, it)
+                                                  }
                                                   disabled={acting || !hasUid}
                                                   title={STR[lang].stopSubtask}
                                                 >
@@ -3075,7 +3414,9 @@ export default function MyTimesheetPage() {
                                               {!it.done && (
                                                 <button
                                                   className="btn btn-sm btn-outline-primary"
-                                                  onClick={() => doneItem(e.id, it)}
+                                                  onClick={() =>
+                                                    doneItem(e.id, it)
+                                                  }
                                                   disabled={acting || !hasUid}
                                                   title={STR[lang].doneSubtask}
                                                 >
@@ -3084,7 +3425,9 @@ export default function MyTimesheetPage() {
                                               )}
                                               <button
                                                 className="btn btn-sm btn-outline-danger"
-                                                onClick={() => removeCkItem(e.id, it.id)}
+                                                onClick={() =>
+                                                  removeCkItem(e.id, it.id)
+                                                }
                                                 title={STR[lang].remove}
                                               >
                                                 {STR[lang].remove}
@@ -3106,7 +3449,7 @@ export default function MyTimesheetPage() {
                 );
               })}
             </tbody>
-            <tfoot className="table-light sticky-bottom">
+            <tfoot className="sticky-bottom custom-tfoot">
               <tr>
                 <th colSpan={2}>{STR[lang].totalTodayLive}</th>
                 <th>{fmt(sumMinutes, lang)}</th>
@@ -3148,9 +3491,14 @@ export default function MyTimesheetPage() {
             }}
           >
             <h5 className="modal-title">
-              Assignment <span className="badge text-bg-dark">#{modalAssignId}</span>
+              Assignment{" "}
+              <span className="badge text-bg-dark">#{modalAssignId}</span>
             </h5>
-            <button type="button" className="btn-close" onClick={() => setShowAssignModal(false)} />
+            <button
+              type="button"
+              className="btn-close"
+              onClick={() => setShowAssignModal(false)}
+            />
           </div>
           <div className="modal-body">
             {modalLoading ? (
@@ -3158,7 +3506,9 @@ export default function MyTimesheetPage() {
                 <div className="spinner-border" role="status" />
               </div>
             ) : !modalAssign ? (
-              <div className="alert alert-warning mb-0">ไม่พบข้อมูล Assignment นี้</div>
+              <div className="alert alert-warning mb-0">
+                ไม่พบข้อมูล Assignment นี้
+              </div>
             ) : (
               <>
                 <div className="d-flex justify-content-between flex-wrap mb-3">
@@ -3187,15 +3537,21 @@ export default function MyTimesheetPage() {
                 <div className="row g-2 mb-3">
                   <div className="col-md-4">
                     <div className="small text-muted">{STR[lang].category}</div>
-                    <div className="fw-semibold">{modalAssign.category_code || "-"}</div>
+                    <div className="fw-semibold">
+                      {modalAssign.category_code || "-"}
+                    </div>
                   </div>
                   <div className="col-md-4">
                     <div className="small text-muted">{STR[lang].assignee}</div>
-                    <div className="fw-semibold">{modalAssign.assignee_username || "-"}</div>
+                    <div className="fw-semibold">
+                      {modalAssign.assignee_username || "-"}
+                    </div>
                   </div>
                   <div className="col-md-4">
                     <div className="small text-muted">{STR[lang].reviewer}</div>
-                    <div className="fw-semibold">{modalAssign.reviewer_username || "-"}</div>
+                    <div className="fw-semibold">
+                      {modalAssign.reviewer_username || "-"}
+                    </div>
                   </div>
                   <div className="col-md-4">
                     <div className="small text-muted">{STR[lang].due}</div>
@@ -3209,7 +3565,9 @@ export default function MyTimesheetPage() {
                     <div className="small text-muted">{STR[lang].created}</div>
                     <div className="fw-semibold">
                       {modalAssign.created_at
-                        ? dayjs(modalAssign.created_at).format("DD MMM YYYY HH:mm")
+                        ? dayjs(modalAssign.created_at).format(
+                            "DD MMM YYYY HH:mm"
+                          )
                         : "-"}
                     </div>
                   </div>
@@ -3217,15 +3575,21 @@ export default function MyTimesheetPage() {
                     <div className="small text-muted">{STR[lang].updated}</div>
                     <div className="fw-semibold">
                       {modalAssign.updated_at
-                        ? dayjs(modalAssign.updated_at).format("DD MMM YYYY HH:mm")
+                        ? dayjs(modalAssign.updated_at).format(
+                            "DD MMM YYYY HH:mm"
+                          )
                         : "-"}
                     </div>
                   </div>
                 </div>
 
                 <div className="p-3 rounded-3 border bg-light">
-                  <div className="small text-muted mb-1">{STR[lang].detail}</div>
-                  <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                  <div className="small text-muted mb-1">
+                    {STR[lang].detail}
+                  </div>
+                  <div
+                    style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
+                  >
                     {linkify(modalAssign.description || "-")}
                   </div>
                 </div>
@@ -3274,9 +3638,12 @@ export default function MyTimesheetPage() {
                     className="btn btn-outline-primary"
                     onClick={async () => {
                       try {
-                        await api.patch(`/assign/assignments/${modalAssign.id}`, {
-                          status: "ready_for_review",
-                        });
+                        await api.patch(
+                          `/assign/assignments/${modalAssign.id}`,
+                          {
+                            status: "ready_for_review",
+                          }
+                        );
                         Swal.fire("✓", STR[lang].submittedForReview, "success");
                         await loadReviewQueue();
                         setShowAssignModal(false);
