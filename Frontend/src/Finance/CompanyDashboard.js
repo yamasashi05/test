@@ -437,7 +437,7 @@ function CompanyDashboard() {
         const previewCompanies = allCompaniesOverview.slice(0, 6);
         const results = await Promise.all(
           previewCompanies.map(async (company) => {
-            const params = { company_id: company.id, year: selectedYear, limit: 3 };
+            const params = { company_id: company.id, year: selectedYear };
             const [paidRes, unpaidRes] = await Promise.all([
               axios.get(`${reportsBase}/invoices/paid`, { params, headers }),
               axios.get(`${reportsBase}/invoices/unpaid`, { params, headers }),
@@ -1099,6 +1099,7 @@ function CompanyDashboard() {
                       const receiptsWithInvoice = invoiceSamples.paid || [];
                       const receiptsWithoutInvoice = invoiceSamples.unpaid || [];
 
+                      console.log('Company overview for', co.name, { receiptsWithInvoice, receiptsWithoutInvoice });
                       return (
                         <div key={co.id} className="dashboard-card company-overview__card">
                           <h3 className="dashboard-card__title" style={{ marginBottom: 6 }}>
