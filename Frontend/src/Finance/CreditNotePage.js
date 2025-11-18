@@ -1,4 +1,4 @@
-// src/pages/sales/CreditNotePage.js
+// npmcd// src/pages/sales/CreditNotePage.js
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Table, Container, Row, Col, Form, Button, Pagination, Spinner } from 'react-bootstrap';

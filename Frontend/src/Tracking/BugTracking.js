@@ -1299,7 +1299,7 @@ export default function BugTracking() {
                         <td>{new Date(bug.created_at).toLocaleString()}</td>
 
                         <td>
-                          {/* ปุ่มรับงาน — เฉพาะงานที่ยัง open */}
+                          {/* ปุ่มรับงาน — เฉพาะงานที่ยัง open & team IT SUPPORT*/}
                           {bug.progress === "open" &&
                             myTeams.some(
                               (t) => t.team_name === "IT SUPPORT"

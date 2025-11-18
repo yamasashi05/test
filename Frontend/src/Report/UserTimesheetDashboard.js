@@ -133,7 +133,7 @@ export default function UserTimerSheetDashboard({ defaultUsername = '' }) {
       {/* Cards */}
       {data && !loading && (
         <>
-          <div className="row g-3">
+          <div className="row g-3 mt-2">
             {/* Card 1 */}
             <div className="col-md-3">
               <div className="card h-100 utsd-card">

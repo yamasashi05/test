@@ -18,13 +18,13 @@
 }
 
 .clean-ui {
-  background-color: var(--sc-bg);
-  color: var(--sc-text);
+  background-color: var(--bs-body-bg);
+  color: var(--app-input-text);
 }
 
 /* Headings */
 .clean-ui h1, .clean-ui h2, .clean-ui h3, .clean-ui h4 {
-  color: var(--sc-text);
+  color: var(--app-input-text);
   letter-spacing: 0.2px;
 }
 

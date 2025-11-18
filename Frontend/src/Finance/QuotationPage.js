@@ -23,7 +23,13 @@ import { motion } from "framer-motion";
 import dayjs from "dayjs";
 import { Dropdown, ButtonGroup } from "react-bootstrap";
 
-function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId ,onTeamChange}) {
+function QuotationPage({
+  companyId: propCompanyId,
+  hideNavbar,
+  hideChart,
+  teamId,
+  onTeamChange,
+}) {
   const params = useParams();
   const companyId = propCompanyId || params.companyId;
   const token = localStorage.getItem("token");
@@ -56,12 +62,19 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
   });
 
   // ฟังก์ชันนับจำนวนแต่ละสถานะ
-  const getQStatus = (q) => (q.quotation_status || q.status || "").toLowerCase();
+  const getQStatus = (q) =>
+    (q.quotation_status || q.status || "").toLowerCase();
   // Invoice status helper (use only invoice status, not quotation status)
   const getInvoiceStatus = (q) => (q.invoice_status || "").toLowerCase();
-  const countDraft = quotations.filter((q) => q.quotation_status === "draft").length;
-  const countApproved = quotations.filter((q) => q.quotation_status === "approved").length;
-  const countCancelled = quotations.filter((q) => q.quotation_status === "cancelled").length;
+  const countDraft = quotations.filter(
+    (q) => q.quotation_status === "draft"
+  ).length;
+  const countApproved = quotations.filter(
+    (q) => q.quotation_status === "approved"
+  ).length;
+  const countCancelled = quotations.filter(
+    (q) => q.quotation_status === "cancelled"
+  ).length;
 
   // พ้นกำหนด: ถ้า expire_date < วันนี้ และสถานะไม่ใช่ cancelled
   const countExpired = quotations.filter(
@@ -171,8 +184,9 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
     }
   };
 
-  
-    useEffect(() => { if (teamId && companyId) fetchQuotations(); }, [teamId, companyId]);
+  useEffect(() => {
+    if (teamId && companyId) fetchQuotations();
+  }, [teamId, companyId]);
 
   // Filter display
   useEffect(() => {
@@ -188,9 +202,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
       );
     }
     if (statusFilter) {
-      data = data.filter(
-        (q) => getQStatus(q) === statusFilter.toLowerCase()
-      );
+      data = data.filter((q) => getQStatus(q) === statusFilter.toLowerCase());
     }
     if (startDate) {
       data = data.filter(
@@ -235,9 +247,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
       );
     }
     if (statusFilter) {
-      data = data.filter(
-        (q) => getQStatus(q) === statusFilter.toLowerCase()
-      );
+      data = data.filter((q) => getQStatus(q) === statusFilter.toLowerCase());
     }
     if (startDate) {
       data = data.filter(
@@ -259,8 +269,8 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
       targetStatus === "approved"
         ? "อนุมัติ (Approve)"
         : targetStatus === "draft"
-          ? "กลับเป็นฉบับร่าง (Draft)"
-          : "ยกเลิก (Cancelled)";
+        ? "กลับเป็นฉบับร่าง (Draft)"
+        : "ยกเลิก (Cancelled)";
 
     const result = await Swal.fire({
       title: "ยืนยันการเปลี่ยนสถานะ?",
@@ -285,7 +295,12 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
       setQuotations((prev) =>
         prev.map((q) =>
           q.id === id
-            ? { ...q, status: targetStatus, quotation_status: targetStatus, invoice_ref: invoice_ref || q.invoice_ref }
+            ? {
+                ...q,
+                status: targetStatus,
+                quotation_status: targetStatus,
+                invoice_ref: invoice_ref || q.invoice_ref,
+              }
             : q
         )
       );
@@ -314,7 +329,14 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
     socket.on("quotationStatusUpdated", ({ id, newStatus, invoice_ref }) => {
       setQuotations((prev) =>
         prev.map((q) =>
-          q.id === id ? { ...q, status: newStatus, quotation_status: newStatus, invoice_ref } : q
+          q.id === id
+            ? {
+                ...q,
+                status: newStatus,
+                quotation_status: newStatus,
+                invoice_ref,
+              }
+            : q
         )
       );
     });
@@ -434,7 +456,6 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
             <div
               className="d-flex flex-wrap justify-content-center gap-2 py-2 mb-3 shadow-sm rounded-pill"
               style={{
-                background: "#f6faff",
                 borderRadius: 32,
                 minWidth: 330,
                 boxShadow: "0 2px 12px #d3e0f6",
@@ -444,7 +465,15 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
                 size="md"
                 className="px-4 fw-bold"
                 variant={tabFilter === "all" ? "primary" : "outline-primary"}
-                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                style={{
+                  borderRadius: 20,
+                  minWidth: 110,
+                  transition: "0.2s",
+                  background:
+                    tabFilter === "all"
+                      ? "var(--bs-primary)"
+                      : "var(--app-body-bg)",
+                }}
                 onClick={() => setTabFilter("all")}
               >
                 ทั้งหมด{" "}
@@ -456,7 +485,15 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
                 size="md"
                 className="px-4 fw-bold"
                 variant={tabFilter === "draft" ? "warning" : "outline-warning"}
-                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                style={{
+                  borderRadius: 20,
+                  minWidth: 110,
+                  transition: "0.2s",
+                  background:
+                    tabFilter === "draft"
+                      ? "var(--bs-warning)"
+                      : "var(--app-body-bg)",
+                }}
                 onClick={() => setTabFilter("draft")}
               >
                 รอตอบรับ{" "}
@@ -467,10 +504,16 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
               <Button
                 size="md"
                 className="px-4 fw-bold"
-                variant={
-                  tabFilter === "expired" ? "danger" : "outline-danger"
-                }
-                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                variant={tabFilter === "expired" ? "danger" : "outline-danger"}
+                style={{
+                  borderRadius: 20,
+                  minWidth: 110,
+                  transition: "0.2s",
+                  background:
+                    tabFilter === "expired"
+                      ? "var(--bs-danger)"
+                      : "var(--app-body-bg)",
+                }}
                 onClick={() => setTabFilter("expired")}
               >
                 พ้นกำหนด{" "}
@@ -484,7 +527,15 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
                 variant={
                   tabFilter === "approved" ? "success" : "outline-success"
                 }
-                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                style={{
+                  borderRadius: 20,
+                  minWidth: 110,
+                  transition: "0.2s",
+                  background:
+                    tabFilter === "approved"
+                      ? "var(--bs-success)"
+                      : "var(--app-body-bg)",
+                }}
                 onClick={() => setTabFilter("approved")}
               >
                 ยอมรับแล้ว{" "}
@@ -498,7 +549,15 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
                 variant={
                   tabFilter === "cancelled" ? "secondary" : "outline-secondary"
                 }
-                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                style={{
+                  borderRadius: 20,
+                  minWidth: 110,
+                  transition: "0.2s",
+                  background:
+                    tabFilter === "cancelled"
+                      ? "var(--bs-secondary)"
+                      : "var(--app-body-bg)",
+                }}
                 onClick={() => setTabFilter("cancelled")}
               >
                 ปฎิเสธแล้ว{" "}
@@ -510,7 +569,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
             <div
               className="text-center shadow-sm"
               style={{
-                background: "#fff",
+                background: "var(--app-body-bg)",
                 border: "1px solid #012974ff",
                 borderRadius: 18,
                 padding: "12px 32px",
@@ -580,10 +639,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
                   let isExpired = false,
                     isNearlyExpired = false;
 
-                  if (
-                    getQStatus(q) !== "cancelled" &&
-                    q.expire_date
-                  ) {
+                  if (getQStatus(q) !== "cancelled" && q.expire_date) {
                     const exp = dayjs(q.expire_date);
                     const today = dayjs();
                     if (exp.isBefore(today, "day")) {
@@ -647,40 +703,49 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
                               getQStatus(q) === "approved"
                                 ? "success"
                                 : getQStatus(q) === "cancelled"
-                                  ? "secondary"
-                                  : "warning"
+                                ? "secondary"
+                                : "warning"
                             }
                             id={`dropdown-${q.id}`}
                           >
                             {getQStatus(q) === "approved"
                               ? "✅ Approved"
                               : getQStatus(q) === "cancelled"
-                                ? "🚫 Cancelled"
-                                : "↩ Draft"}
+                              ? "🚫 Cancelled"
+                              : "↩ Draft"}
                           </Dropdown.Toggle>
 
                           <Dropdown.Menu>
                             {getQStatus(q) !== "approved" && (
-                              <Dropdown.Item onClick={() => handleToggleStatus(q.id, "approved")}>
+                              <Dropdown.Item
+                                onClick={() =>
+                                  handleToggleStatus(q.id, "approved")
+                                }
+                              >
                                 ✅ เปลี่ยนเป็น Approved
                               </Dropdown.Item>
                             )}
                             {getQStatus(q) !== "draft" && (
-                              <Dropdown.Item onClick={() => handleToggleStatus(q.id, "draft")}>
+                              <Dropdown.Item
+                                onClick={() =>
+                                  handleToggleStatus(q.id, "draft")
+                                }
+                              >
                                 ↩ เปลี่ยนเป็น Draft
                               </Dropdown.Item>
                             )}
                             {getQStatus(q) !== "cancelled" && (
                               <Dropdown.Item
                                 className="text-danger"
-                                onClick={() => handleToggleStatus(q.id, "cancelled")}
+                                onClick={() =>
+                                  handleToggleStatus(q.id, "cancelled")
+                                }
                               >
                                 🚫 เปลี่ยนเป็น Cancelled
                               </Dropdown.Item>
                             )}
                           </Dropdown.Menu>
                         </Dropdown>
-
                       </td>
                       <td
                         className="text-primary text-decoration-underline"
@@ -714,8 +779,8 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
                               color: isExpired
                                 ? "#be0000"
                                 : isNearlyExpired
-                                  ? "#c6a800"
-                                  : "#999",
+                                ? "#c6a800"
+                                : "#999",
                             }}
                           >
                             หมดอายุ: {dayjs(q.expire_date).format("DD/MM/YY")}
@@ -725,7 +790,11 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
                       <td className="text-center">
                         {q.invoice_ref ? (
                           <span
-                            className={`badge bg-${getInvoiceStatus(q) === 'cancelled' ? 'secondary' : 'success'}`}
+                            className={`badge bg-${
+                              getInvoiceStatus(q) === "cancelled"
+                                ? "secondary"
+                                : "success"
+                            }`}
                             title="เชื่อมกับ Invoice แล้ว"
                           >
                             {q.invoice_ref}
@@ -755,14 +824,10 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
               )}
             </tbody>
           </Table>
-
         )}
         <Row className="justify-content-center align-items-center mb-3 gap-2">
           <Col xs="auto" className="d-flex align-items-center gap-2">
-            <span
-              className="fw-bold text-secondary"
-              style={{ fontSize: 15 }}
-            >
+            <span className="fw-bold text-secondary" style={{ fontSize: 15 }}>
               <i className="bi bi-list-ol me-1" /> แสดง
             </span>
             <Form.Select
@@ -818,8 +883,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart, teamId
                     textAlign: "center",
                     margin: "0 2px",
                     fontWeight: 600,
-                    background:
-                      i + 1 === currentPage ? "#4285f4" : undefined,
+                    background: i + 1 === currentPage ? "#4285f4" : undefined,
                     color: i + 1 === currentPage ? "#fff" : undefined,
                     boxShadow:
                       i + 1 === currentPage ? "0 2px 8px #e3edff" : undefined,

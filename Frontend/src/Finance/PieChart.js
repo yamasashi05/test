@@ -116,7 +116,7 @@ function PChart({
   const buildCardSurfaceStyle = () => ({
     width: isDashboard ? "100%" : cardWidth,
     maxWidth: isDashboard ? undefined : undefined,
-    background: isDashboard ? "rgba(255, 255, 255, 0.94)" : "#fff",
+    background: isDashboard ? "var(--app-surface-bg)" : "#fff",
     borderRadius: isDashboard ? 16 : 12,
     boxShadow: isDashboard ? "0 18px 34px rgba(15, 23, 42, 0.08)" : "0 2px 8px #eee",
     padding: isDashboard ? 20 : 24,
@@ -277,7 +277,7 @@ function PChart({
 
     const totalValueStyle = {
       fontWeight: 600,
-      color: "#111827",
+      color: "var(--app-input-text)",
       textAlign: isDashboard ? "left" : "right",
       fontSize: isDashboard ? 24 : 26,
       lineHeight: 1.2,
@@ -313,7 +313,7 @@ function PChart({
     };
 
     const rowNameBaseStyle = {
-      color: "#1f2937",
+      color: "var(--app-input-text)",
       fontWeight: 500,
       whiteSpace: "normal",
       overflow: "hidden",
@@ -325,7 +325,7 @@ function PChart({
 
     const rowValueBaseStyle = {
       fontWeight: 500,
-      color: "#111827",
+      color: "var(--app-input-text)",
       textAlign: isDashboard ? "left" : "right",
       whiteSpace: "normal",
       overflow: "hidden",
