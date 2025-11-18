@@ -174,6 +174,7 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
                                 </Form.Label>
                                 <Select
                                     name="iv_id"
+                                    classNamePrefix="select"
                                     value={allIVs.find(iv => iv.id === form.iv_id) || null}
                                     onChange={option =>
                                         setForm(f => ({

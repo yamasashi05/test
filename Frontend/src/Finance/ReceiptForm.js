@@ -137,6 +137,13 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
     const [error, setError] = useState('');
     const current = receipts[activeReceiptIndex];
     const token = localStorage.getItem('token');
+    const transformReceipts = (list = []) => (list || []).map(r => ({
+        ...r,
+        receipt_date: r.receipt_date?.slice(0, 10) || '',
+        payment_date: r.payment_date?.slice(0, 10) || '',
+        attachment: null,
+        attachment_url: r.attachment ? `${process.env.REACT_APP_API_URL}/${r.attachment}` : null
+    }));
 
     useEffect(() => {
         if (!propInvoiceId && companyId && teamId) {
@@ -176,22 +183,16 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
             setLoading(true);
             setError('');
             try {
-                const [invoiceRes, receiptsRes] = await Promise.all([
-                    axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${invoiceId}`, {
-                        headers: { Authorization: `Bearer ${token}` },
-                    }),
-                    axios.get(`${process.env.REACT_APP_API_URL}/api/receipts/invoice/${invoiceId}`, {
-                        headers: { Authorization: `Bearer ${token}` },
-                    }),
-                ]);
-                setInvoice(invoiceRes.data);
-                const transformed = (receiptsRes.data || []).map(r => ({
-                    ...r,
-                    receipt_date: r.receipt_date?.slice(0, 10) || '',
-                    payment_date: r.payment_date?.slice(0, 10) || '',
-                    attachment: null,
-                    attachment_url: r.attachment ? `${process.env.REACT_APP_API_URL}/${r.attachment}` : null
-                }));
+            const [invoiceRes, receiptsRes] = await Promise.all([
+                axios.get(`${process.env.REACT_APP_API_URL}/api/quotations/${invoiceId}`, {
+                    headers: { Authorization: `Bearer ${token}` },
+                }),
+                axios.get(`${process.env.REACT_APP_API_URL}/api/receipts/invoice/${invoiceId}`, {
+                    headers: { Authorization: `Bearer ${token}` },
+                }),
+            ]);
+            setInvoice(invoiceRes.data);
+            const transformed = transformReceipts(receiptsRes.data);
                 setReceipts(transformed);
                 // After loading receipts and invoice, set sensible default selection for new receipts
                 try {
@@ -287,7 +288,7 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                 const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/receipts/invoice/${invoiceId}`, {
                     headers: { Authorization: `Bearer ${token}` },
                 });
-                setReceipts(res.data || []);
+                setReceipts(transformReceipts(res.data));
                 setActiveReceiptIndex(0);
                 Swal.fire({
                     title: t('deleteSuccess'),
@@ -305,20 +306,18 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
     const handleSubmit = async (e) => {
         e.preventDefault();
         const re = receipts[activeReceiptIndex];
+        const isEditingExisting = Boolean(re?.id);
         if (!re.amount || isNaN(re.amount)) {
             Swal.fire(t('amountInvalid'), '', 'warning');
             return;
         }
-        if (receiptTypesToCreate.length === 0) {
+        if (!isEditingExisting && receiptTypesToCreate.length === 0) {
             Swal.fire(language === 'en' ? 'Please select at least 1 receipt type' : 'กรุณาเลือกประเภทใบเสร็จอย่างน้อย 1 ประเภท', '', 'warning');
             return;
         }
         setLoading(true);
         try {
-            const createResults = [];
-            for (const type of receiptTypesToCreate) {
-                if (receipts.some(r => r.receipt_type === type && r.id)) continue;
-
+            if (isEditingExisting) {
                 const formData = new FormData();
                 formData.append('invoice_id', invoiceId);
                 formData.append('receipt_date', re.receipt_date);
@@ -327,27 +326,62 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                 formData.append('amount', parseFloat(re.amount));
                 formData.append('payment_date', re.payment_date);
                 formData.append('receipt_note', re.receipt_note);
-                formData.append('receipt_type', type);
+                formData.append('receipt_type', re.receipt_type);
                 if (re.attachment) formData.append('attachment', re.attachment);
 
-                const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/receipts`, formData, {
+                const updateRes = await axios.put(`${process.env.REACT_APP_API_URL}/api/receipts/${re.id}`, formData, {
                     headers: { Authorization: `Bearer ${token}` },
                 });
-                createResults.push(res.data);
+                const refreshed = await axios.get(`${process.env.REACT_APP_API_URL}/api/receipts/invoice/${invoiceId}`, {
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+                const mapped = transformReceipts(refreshed.data);
+                setReceipts(mapped);
+                const idx = mapped.findIndex(r => r.id === re.id);
+                setActiveReceiptIndex(idx >= 0 ? idx : 0);
+                if (onSuccess) onSuccess(updateRes.data);
+                Swal.fire({
+                    title: t('saveSuccess'),
+                    icon: 'success',
+                    timer: 1200,
+                    showConfirmButton: false
+                });
+            } else {
+                const createResults = [];
+                for (const type of receiptTypesToCreate) {
+                    if (receipts.some(r => r.receipt_type === type && r.id)) continue;
+
+                    const formData = new FormData();
+                    formData.append('invoice_id', invoiceId);
+                    formData.append('receipt_date', re.receipt_date);
+                    formData.append('payment_method', re.payment_method);
+                    formData.append('bank_account', re.bank_account);
+                    formData.append('amount', parseFloat(re.amount));
+                    formData.append('payment_date', re.payment_date);
+                    formData.append('receipt_note', re.receipt_note);
+                    formData.append('receipt_type', type);
+                    if (re.attachment) formData.append('attachment', re.attachment);
+
+                    const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/receipts`, formData, {
+                        headers: { Authorization: `Bearer ${token}` },
+                    });
+                    createResults.push(res.data);
+                }
+                const newRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/receipts/invoice/${invoiceId}`, {
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+                const mapped = transformReceipts(newRes.data);
+                setReceipts(mapped);
+                setActiveReceiptIndex(mapped.length - 1);
+                if (onSuccess) onSuccess(createResults);
+                Swal.fire({
+                    title: t('saveSuccess'),
+                    html: `${t('saveSuccessHtmlPrefix')} <br>${receiptTypesToCreate.join(', ')}`,
+                    icon: 'success',
+                    timer: 1200,
+                    showConfirmButton: false
+                });
             }
-            const newRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/receipts/invoice/${invoiceId}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            setReceipts(newRes.data || []);
-            setActiveReceiptIndex(newRes.data.length - 1);
-            if (onSuccess) onSuccess(createResults);
-            Swal.fire({
-                title: t('saveSuccess'),
-                html: `${t('saveSuccessHtmlPrefix')} <br>${receiptTypesToCreate.join(', ')}`,
-                icon: 'success',
-                timer: 1200,
-                showConfirmButton: false
-            });
         } catch (err) {
             Swal.fire(t('saveFail'), '', 'error');
         }
@@ -365,6 +399,7 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                         onChange={option => setInvoiceId(option ? option.value : null)}
                         placeholder={t('selectInvoicePlaceholder')}
                         isClearable
+                        classNamePrefix="select"
                     />
                 </Card.Body>
             </Card>
@@ -426,7 +461,7 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
 
 
     return (
-        <Card className="p-4 shadow-lg border-0 rounded-4" style={{ background: 'linear-gradient(135deg, #f8fafc 0%, #e0e7ff 100%)' }}>
+        <Card className="p-4 themed-card" >
             <Card.Body>
                 <div className="d-flex align-items-center mb-3">
                     <Card.Title className="fw-bold fs-3 text-primary mb-0 flex-grow-1">
@@ -440,7 +475,7 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                 </div>
 
                 {invoice && (
-                    <Card className="mb-3 border-0 shadow-sm rounded-3" style={{ background: '#f1f5f9' }}>
+                    <Card className="mb-3 themed-subcard" >
                         <Card.Body className="py-2">
                             <Row>
                                 <Col md={4} xs={12} className="mb-2 mb-md-0">

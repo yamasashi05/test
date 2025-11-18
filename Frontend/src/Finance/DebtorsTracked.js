@@ -565,7 +565,7 @@ export default function DebtorsTracked({
     <div className="debtors-tracked container-fluid p-0">
       {/* Header + controls */}
       <div className="debtors-tracked__header d-flex flex-wrap align-items-center gap-2">
-        <h6 className="m-0 fw-bold">{title || L.title}</h6>
+        <h6 className="m-0 fw-bold shadow-sm" style={{ background: "var(--app-surface-subtle)", color: "var(--app-body-color)", border:"0.5px solid var( --app-border-color)"}}>{title || L.title}</h6>
 
         {/* โหมด */}
         <select

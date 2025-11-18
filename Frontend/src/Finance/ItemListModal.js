@@ -162,6 +162,7 @@ export default function ItemListModal({
                                             onChange={option => handleAccountSelect(idx, option)}
                                             placeholder="เลือก/ค้นหาสินค้า/บริการ"
                                             isSearchable
+                                            classNamePrefix="select"
                                             menuPortalTarget={document.body}
                                             styles={{
                                                 menuPortal: base => ({ ...base, zIndex: 9999 }),

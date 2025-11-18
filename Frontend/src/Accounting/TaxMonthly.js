@@ -2029,7 +2029,7 @@ export default function TaxMonthlyCards() {
           <Form.Group controlId="addCompanySelect">
             <Form.Label>{L.company}</Form.Label>
             <Select
-              classNamePrefix="add-company-select"
+              classNamePrefix="select"
               options={addCompanyOptions}
               value={addCompanyOptions.find(opt => opt.value === selectedCompanyIdToAdd) || null}
               onChange={(option) => setSelectedCompanyIdToAdd(option ? option.value : null)}
@@ -2307,20 +2307,20 @@ export default function TaxMonthlyCards() {
                         </Row>
                       )}
 
-                      <Row className="text-center g-2 mb-2">
-                        <Col md={4}>
+                      <Row className="text-center g-2 mb-3">
+                        <Col xs={12} md={4}>
                           <Alert variant="info" className="py-2 mb-0 shadow-sm">
                             <i className="bi bi-calculator me-1" />
                             <strong>{L.taxTotal}:</strong> {formatTotalAmount(company.id)} {L.currency}
                           </Alert>
                         </Col>
-                        <Col md={4}>
+                        <Col xs={12} md={4}>
                           <Alert variant="warning" className="py-2 mb-0 shadow-sm">
                             <i className="bi bi-arrow-repeat me-1" />
                             <strong>{L.customerDue}:</strong> {getTotalDueByCompany(company.id).toLocaleString()} {L.currency}
                           </Alert>
                         </Col>
-                        <Col md={4}>
+                        <Col xs={12} md={4}>
                           <Alert variant={isOverdue ? 'danger' : dueToday ? 'warning' : 'secondary'} className="py-2 mb-0 shadow-sm">
                             <i className="bi bi-exclamation-circle-fill me-1" />
                             <strong>{L.outstanding}:</strong>{' '}
@@ -2335,7 +2335,7 @@ export default function TaxMonthlyCards() {
                         </Col>
                       </Row>
 
-                      <div className="position-absolute end-0 bottom-0 m-2 d-flex gap-2">
+                      <div className="d-flex flex-wrap justify-content-end gap-2 mt-3">
                         <Button
                           variant="outline-danger"
                           size="sm"

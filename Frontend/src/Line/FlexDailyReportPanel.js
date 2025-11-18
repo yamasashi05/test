@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import api from "../api";
 import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
+
 const MySwal = withReactContent(Swal);
 
 /* ---------------- Helpers ---------------- */
@@ -449,7 +450,7 @@ export default function LineFlexDailyReportFull() {
                 </span>
                 <input
                   type="text"
-                  className="form-control border-0 bg-transparent"
+                  className="form-control  input-theme"
                   placeholder="ค้นหาชื่อ/ID"
                   style={{
                           paddingTop: 0,

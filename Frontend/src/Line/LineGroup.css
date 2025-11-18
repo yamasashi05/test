@@ -1,0 +1,46 @@
+/* ========== BACKGROUND PAGE ========== */
+.broadcast-hub-page {
+  background: var(--bh-bg-gradient);
+  min-height: 100vh;
+}
+
+/* ========== HEADER ========== */
+.bh-header-card {
+  background: var(--bh-card-bg);
+  border: 1px solid var(--bh-card-border);
+  backdrop-filter: var(--bh-card-blur);
+  -webkit-backdrop-filter: var(--bh-card-blur);
+  box-shadow: var(--bh-card-shadow);
+}
+
+/* ========== MINI BADGE & TEXT ========== */
+.bh-muted {
+  color: var(--bh-muted) !important;
+}
+
+.bh-section-title {
+  color: var(--bh-section-title);
+}
+
+/* ========== MAIN CARD PANEL ========== */
+.bh-panel {
+  background: var(--bh-panel-bg);
+  border: 1px solid var(--bh-panel-border);
+  border-radius: 1rem;
+  backdrop-filter: var(--bh-card-blur);
+  -webkit-backdrop-filter: var(--bh-card-blur);
+  box-shadow: var(--bh-card-shadow);
+}
+
+/* ========== TABS ========== */
+.bh-tab {
+  background: var(--bh-tab-bg) !important;
+  color: var(--bh-tab-text) !important;
+  border: none !important;
+}
+
+.bh-tab.active {
+  background: var(--bh-tab-active-bg) !important;
+  color: var(--bh-tab-active-text) !important;
+  box-shadow: 0 0 0 2px rgba(79,70,229,0.4);
+}
