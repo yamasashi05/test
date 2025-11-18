@@ -875,8 +875,9 @@ function CompanyDashboard() {
   ];
 
   const mainTabs = [
-    { key: "dashboard", label: t("viewDashboard") },
     { key: "table", label: t("viewTable") },
+    { key: "dashboard", label: t("viewDashboard") },
+    
   ];
 
   const renderTabContent = () => {
