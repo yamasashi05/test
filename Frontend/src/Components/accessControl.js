@@ -55,6 +55,7 @@ const MEMBER_ALLOWED = [
   "/ocr",
   "/settings",
   "/reportbug",
+  "/bugtracking"
 ];
 
 // Employee: restricted from these (other pages allowed)
