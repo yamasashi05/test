@@ -311,7 +311,7 @@ const fallbackScheduleDate = (day) => {
   return base.toISOString().slice(0, 10);
 };
 
-export default function ServiceContractInvoicePanel() {
+export default function ServiceContractInvoicePanel({ compact = false } = {}) {
   const { language } = useLanguage();
   const L = STR[language] || STR.th;
   const [destinations, setDestinations] = useState([]);
@@ -772,39 +772,43 @@ export default function ServiceContractInvoicePanel() {
   return (
     <div className="service-invoice-panel py-4">
       <div className="container-xl panel-container">
-        <div className="panel-hero mb-4">
-          <div className="hero-copy">
-            <span className="hero-pill">LINE Automation</span>
-            <h1 className="hero-title">Service Contract Invoice Scheduler</h1>
-            <p className="hero-subtitle">{L.heroSubtitle}</p>
-            <div className="hero-stats">
-              <div className="hero-stat">
-                <span className="stat-label">{L.statSelectedCompaniesLabel}</span>
-                <span className="stat-value">{targets.length}</span>
-              </div>
-              <div className="hero-stat">
-                <span className="stat-label">{L.statTotalDestinationsLabel}</span>
-                <span className="stat-value">{destinations.length}</span>
-              </div>
-              {scheduleSummary?.nextRun && (
-                <div className="hero-stat">
-                  <span className="stat-label">{L.statNextRunLabel}</span>
-                  <span className="stat-value">{formatDateTimeThai(scheduleSummary.nextRun)}</span>
+        {!compact && (
+          <>
+            <div className="panel-hero mb-4">
+              <div className="hero-copy">
+                <span className="hero-pill">LINE Automation</span>
+                <h1 className="hero-title">Service Contract Invoice Scheduler</h1>
+                <p className="hero-subtitle">{L.heroSubtitle}</p>
+                <div className="hero-stats">
+                  <div className="hero-stat">
+                    <span className="stat-label">{L.statSelectedCompaniesLabel}</span>
+                    <span className="stat-value">{targets.length}</span>
+                  </div>
+                  <div className="hero-stat">
+                    <span className="stat-label">{L.statTotalDestinationsLabel}</span>
+                    <span className="stat-value">{destinations.length}</span>
+                  </div>
+                  {scheduleSummary?.nextRun && (
+                    <div className="hero-stat">
+                      <span className="stat-label">{L.statNextRunLabel}</span>
+                      <span className="stat-value">{formatDateTimeThai(scheduleSummary.nextRun)}</span>
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
+              <div className="hero-illustration d-none d-md-flex" aria-hidden="true">
+                <div className="bubble bubble-lg" />
+                <div className="bubble bubble-md" />
+                <div className="bubble bubble-sm" />
+              </div>
             </div>
-          </div>
-          <div className="hero-illustration d-none d-md-flex" aria-hidden="true">
-            <div className="bubble bubble-lg" />
-            <div className="bubble bubble-md" />
-            <div className="bubble bubble-sm" />
-          </div>
-        </div>
 
-        <div className="panel-info mb-4">
-          <i className="bi bi-magic me-2" aria-hidden="true" />
-          <span>{L.infoLine1} {L.infoLine2}</span>
-        </div>
+            <div className="panel-info mb-4">
+              <i className="bi bi-magic me-2" aria-hidden="true" />
+              <span>{L.infoLine1} {L.infoLine2}</span>
+            </div>
+          </>
+        )}
 
         <section className="panel-card mb-4">
           <div className="section-heading">
@@ -1024,14 +1028,16 @@ export default function ServiceContractInvoicePanel() {
           </div>
         </section>
 
-        <section className="panel-card mb-4">
-          <div className="section-heading">
-            <div>
-              <span className="section-chip">{L.step3Chip}</span>
-              <h5 className="section-title">{L.step3Title}</h5>
-              <p className="section-subtitle">{L.step3Subtitle}</p>
-            </div>
-          </div>
+        {!compact && (
+          <>
+            <section className="panel-card mb-4">
+              <div className="section-heading">
+                <div>
+                  <span className="section-chip">{L.step3Chip}</span>
+                  <h5 className="section-title">{L.step3Title}</h5>
+                  <p className="section-subtitle">{L.step3Subtitle}</p>
+                </div>
+              </div>
 
           <div className="row g-3 align-items-end">
             <div className="col-lg-3 col-md-4">
@@ -1155,16 +1161,16 @@ export default function ServiceContractInvoicePanel() {
               })}
             </div>
           )}
-        </section>
+            </section>
 
-        <section className="panel-card mb-4">
-          <div className="section-heading">
-            <div>
-              <span className="section-chip">Overview</span>
-              <h5 className="section-title">{L.schedulesTitle}</h5>
-              <p className="section-subtitle">{L.schedulesSubtitle}</p>
-            </div>
-          </div>
+            <section className="panel-card mb-4">
+              <div className="section-heading">
+                <div>
+                  <span className="section-chip">Overview</span>
+                  <h5 className="section-title">{L.schedulesTitle}</h5>
+                  <p className="section-subtitle">{L.schedulesSubtitle}</p>
+                </div>
+              </div>
 
           {scheduleLoading ? (
             <div className="empty-state">
@@ -1230,7 +1236,9 @@ export default function ServiceContractInvoicePanel() {
               <div>{L.noSchedulesText}</div>
             </div>
           )}
-        </section>
+            </section>
+          </>
+        )}
       </div>
     </div>
   );

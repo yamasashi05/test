@@ -4,10 +4,9 @@
 // Utility: convert a route pattern like "/:companyId/sales/customers" to a regex
 const patternToRegex = (pattern) => {
   if (!pattern) return /^$/;
-  const escaped = pattern
-    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&") // escape regex chars
-    .replace(/\\:\\w+/g, "[^/]+"); // replace ":param" with wildcard
-  return new RegExp(`^${escaped}(?:/.*)?$`, "i");
+  const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const withParams = escaped.replace(/:(\w+)/g, "[^/]+"); // replace :param tokens with wildcard segment
+  return new RegExp(`^${withParams}(?:/.*)?$`, "i");
 };
 
 // Helper to match a path against a list of patterns
@@ -55,6 +54,7 @@ const MEMBER_ALLOWED = [
   ...PATHS.USER_PROFILE,
   "/ocr",
   "/settings",
+  "/reportbug",
 ];
 
 // Employee: restricted from these (other pages allowed)

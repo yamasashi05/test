@@ -1,9 +1,10 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import * as XLSX from 'xlsx';
 import CreatableSelect from 'react-select/creatable';
 import LineChat from '../Line/LineChat';
+import ServiceContractInvoicePanel from '../Line/ServiceContractInvoicePanel';
 import useLanguage from '../Components/useLanguage';
 import api from '../api'
 import {
@@ -245,6 +246,7 @@ const normalizeDateInput = (value) => {
 export default function ServiceContract() {
   const { language } = useLanguage();
   const L = STRINGS[language] || STRINGS.en;
+  const scheduleModalTitle = language === 'en' ? 'Manage LINE invoice schedules' : 'จัดการกำหนดการแจ้งเตือน LINE';
   
 
   // Light DOM adjustments for modal titles/placeholders when EN is active
@@ -316,6 +318,8 @@ export default function ServiceContract() {
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [contractSummary, setContractSummary] = useState({});
   const [contractDetails, setContractDetails] = useState({});
+  const contractHeaders = contractDetails;
+  const setContractHeaders = setContractDetails;
   const [searchTerm, setSearchTerm] = useState('');
   const [period, setPeriod] = useState({
     year: new Date().getFullYear(),
@@ -370,8 +374,8 @@ export default function ServiceContract() {
   const [showContractModal, setShowContractModal] = useState(false);
   const [contractModalMode, setContractModalMode] = useState('manage');
   const [quickContractSearch, setQuickContractSearch] = useState('');
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
 
-  const [contractHeaders, setContractHeaders] = useState({});
   const [smeOptions, setSmeOptions] = useState([]);
   const [smeSelected, setSmeSelected] = useState(null);
   const [smeBusy, setSmeBusy] = useState(false);
@@ -451,47 +455,60 @@ export default function ServiceContract() {
     [allowedCodeSet]
   );
 
-  const sanitizeDetailMap = useCallback(
-    (detailMap = {}) => {
-      const result = {};
-      Object.entries(detailMap).forEach(([id, data]) => {
-        const sanitizedItems = sanitizeItems(data?.items);
-        result[id] = { ...data, items: sanitizedItems };
-      });
-      return result;
+  const sanitizeContractDetail = useCallback(
+    (data = {}) => {
+      const sanitizedItems = sanitizeItems(data?.items);
+      const contractId = data?.contract_id ?? data?.contractId ?? data?.header_id ?? null;
+      return {
+        ...data,
+        contract_id: contractId,
+        header_id: contractId,
+        items: sanitizedItems
+      };
     },
     [sanitizeItems]
   );
 
-  const loadReceiptsForHeaders = useCallback(async (headersMap = contractHeaders) => {
+  const sanitizeDetailMap = useCallback(
+    (detailMap = {}) => {
+      const result = {};
+      Object.entries(detailMap).forEach(([id, data]) => {
+        result[id] = sanitizeContractDetail(data);
+      });
+      return result;
+    },
+    [sanitizeContractDetail]
+  );
+
+  const loadReceiptsForContracts = useCallback(async (detailsMap = contractDetails) => {
     if (!token) return;
-    const entries = Object.entries(headersMap || {});
+    const entries = Object.entries(detailsMap || {});
     if (!entries.length) return;
     const updates = {};
 
-    for (const [companyId, header] of entries) {
-      const ivRef = header?.invoice_ref;
+    for (const [companyId, detail] of entries) {
+      const ivRef = detail?.invoice_ref;
       if (!ivRef || receiptsLoadedRef.current.has(ivRef)) continue;
 
-      let invoiceId = header?.invoice_id || null;
+      let invoiceId = null;
       try {
-        if (!invoiceId && ivRef) {
-          const res = await axios.get(
-            `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
-            { headers: { Authorization: `Bearer ${token}` } }
-          );
-          invoiceId = res?.data?.id || null;
+        const invRes = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/quotations/by-ref/${encodeURIComponent(ivRef)}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        invoiceId = invRes?.data?.id || null;
+        if (!invoiceId) {
+          receiptsLoadedRef.current.add(ivRef);
+          continue;
         }
-
-        if (!invoiceId) continue;
 
         const receiptRes = await axios.get(
           `${process.env.REACT_APP_API_URL}/api/receipts/invoice/${invoiceId}`,
           { headers: { Authorization: `Bearer ${token}` } }
         );
         const rows = Array.isArray(receiptRes.data) ? receiptRes.data : [];
-
         rows.sort((a, b) => new Date(b.created_at || b.receipt_date || 0) - new Date(a.created_at || a.receipt_date || 0));
+
         const latestByType = {};
         rows.forEach(row => {
           const t = String(row.receipt_type || '').toUpperCase();
@@ -513,23 +530,22 @@ export default function ServiceContract() {
         if (axios.isAxiosError?.(error)) {
           const status = error.response?.status;
           if (status === 404) {
-            // invoice not found in backend, treat as having no receipts and stop refetching every time
-            if (ivRef) receiptsLoadedRef.current.add(ivRef);
+            receiptsLoadedRef.current.add(ivRef);
             continue;
           }
           if (status === 403) {
-            console.warn('loadReceiptsForHeaders forbidden for invoice:', ivRef);
+            console.warn('loadReceiptsForContracts forbidden for invoice:', ivRef);
             continue;
           }
         }
-        console.error('loadReceiptsForHeaders error:', error);
+        console.error('loadReceiptsForContracts error:', error);
       }
     }
 
     if (Object.keys(updates).length) {
       setReceiptsByCompany(prev => ({ ...prev, ...updates }));
     }
-  }, [contractHeaders, token]);
+  }, [contractDetails, token]);
 
   const fetchSmeCompanies = useCallback(async (q = '') => {
     if (!token) return [];
@@ -650,12 +666,14 @@ export default function ServiceContract() {
 
   const fetchContractDetailsForCompanies = useCallback(async (companyIds = []) => {
     if (!token || !companyIds.length) return {};
+    const params = { year: period.year, month: period.month };
     const results = await Promise.allSettled(
       companyIds.map(async (id) => {
         const res = await axios.get(`/api/company-contracts/${id}`, {
+          params,
           headers: { Authorization: `Bearer ${token}` }
         });
-        return [id, res.data || {}];
+        return [id, sanitizeContractDetail(res.data || {})];
       })
     );
     const map = {};
@@ -666,7 +684,47 @@ export default function ServiceContract() {
       }
     });
     return map;
-  }, [token]);
+  }, [period.month, period.year, sanitizeContractDetail, token]);
+
+  const ensureContractDetail = useCallback(async (companyId, { force } = {}) => {
+    if (!token || !companyId) return null;
+    if (!force && contractDetails[companyId]) {
+      return contractDetails[companyId];
+    }
+    try {
+      const res = await axios.get(`/api/company-contracts/${companyId}`, {
+        params: { year: period.year, month: period.month },
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const sanitized = sanitizeContractDetail(res.data || {});
+      setContractDetails(prev => ({ ...prev, [companyId]: sanitized }));
+      return sanitized;
+    } catch (error) {
+      console.error('ensureContractDetail error:', error);
+      throw error;
+    }
+  }, [contractDetails, period.month, period.year, sanitizeContractDetail, token]);
+
+  const ensureContractHeader = useCallback(async (companyId, overrides = {}) => {
+    if (!token || !companyId) return null;
+    const hasSmeOverride = Object.prototype.hasOwnProperty.call(overrides, 'sme_company_id');
+    if (hasSmeOverride) {
+      try {
+        const payload = {
+          sme_company_id: overrides.sme_company_id,
+          year: period.year,
+          month: period.month
+        };
+        await axios.patch(`/api/company-contracts/${companyId}/sme-company`, payload, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+      } catch (error) {
+        console.error('ensureContractHeader (sme link) error:', error);
+        throw error;
+      }
+    }
+    return ensureContractDetail(companyId, { force: overrides.force });
+  }, [ensureContractDetail, period.month, period.year, token]);
 
   const fetchContractSummary = useCallback(async (year, month, companyList = []) => {
     if (!token) return;
@@ -721,32 +779,6 @@ export default function ServiceContract() {
     }
   }, [token, fetchContractDetailsForCompanies, sanitizeDetailMap]);
 
-  const ensureContractHeader = useCallback(async (companyId, overrides = {}) => {
-    if (!token || !companyId) return null;
-    try {
-      const payload = {
-        company_id: companyId,
-        year: period.year,
-        month: period.month,
-        ...overrides,
-      };
-      const res = await axios.post('/api/monthly-tax-checklists/headers/ensure', payload, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const header = res?.data?.header || null;
-      if (header) {
-        setContractHeaders(prev => ({ ...prev, [companyId]: header }));
-        if (header.invoice_ref) {
-          receiptsLoadedRef.current.delete(header.invoice_ref);
-          loadReceiptsForHeaders({ [companyId]: header });
-        }
-      }
-      return header;
-    } catch (error) {
-      console.error('ensureContractHeader error:', error);
-      throw error;
-    }
-  }, [loadReceiptsForHeaders, period.month, period.year, token]);
 
   const autoScheduleInvoice = useCallback(async ({
     invoiceId,
@@ -779,75 +811,56 @@ export default function ServiceContract() {
   }, [token]);
 
   useEffect(() => {
-    const ids = Object.keys(contractDetails || {});
-    if (!ids.length) return;
-    const missing = ids.filter(id => !contractHeaders[id]);
-    if (!missing.length) return;
-    (async () => {
-      await Promise.all(
-        missing.map(id => ensureContractHeader(Number(id)).catch(() => null))
-      );
-    })();
-  }, [contractDetails, contractHeaders, ensureContractHeader, token, setContractHeaders]);
-
-  useEffect(() => {
-    if (!Object.keys(contractHeaders || {}).length) return;
-    loadReceiptsForHeaders(contractHeaders);
-  }, [contractHeaders, loadReceiptsForHeaders]);
+    if (!Object.keys(contractDetails || {}).length) return;
+    loadReceiptsForContracts(contractDetails);
+  }, [contractDetails, loadReceiptsForContracts]);
 
   const prepareInvoiceData = useCallback(async (company, options = {}) => {
     const companyId = company?.id;
     if (!companyId) {
-      const error = new Error('ไม่พบบริษัท');
+      const error = new Error('กรุณาเลือกบริษัท');
       error.code = 'invalid_company';
       throw error;
     }
 
-    let header = contractHeaders[companyId];
-    if (!header) {
-      header = await ensureContractHeader(companyId);
+    let contract = contractDetails[companyId];
+    if (!contract) {
+      contract = await ensureContractDetail(companyId);
     }
 
-    if (!header?.header_id) {
-      const error = new Error('ไม่พบข้อมูลหัวข้อของเดือนนี้');
-      error.code = 'no_header';
+    if (!contract?.contract_id) {
+      const error = new Error('ไม่พบข้อมูลสัญญาสำหรับเดือนนี้');
+      error.code = 'no_contract';
       throw error;
     }
 
-    if (!header?.sme_company_id) {
-      const error = new Error('โปรดเชื่อมบริษัท SME ผู้ออกบิลก่อน');
+    if (!contract?.sme_company_id) {
+      const error = new Error('โปรดเชื่อมบริษัท SME ผู้ออกบิล');
       error.code = 'missing_sme';
       throw error;
     }
 
-    if (header?.invoice_ref) {
-      const ref = header.invoice_ref;
+    if (contract?.invoice_ref) {
+      const ref = contract.invoice_ref;
       try {
         await axios.get(`/api/quotations/by-ref/${encodeURIComponent(ref)}`, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        const error = new Error('ใบแจ้งหนี้มีอยู่แล้ว');
+        const error = new Error('มีใบแจ้งหนี้แล้ว');
         error.code = 'already';
         error.invoiceRef = ref;
         throw error;
       } catch (lookupError) {
         if (axios.isAxiosError?.(lookupError) && lookupError.response?.status === 404) {
-          header = {
-            ...header,
-            invoice_ref: null,
-            invoice_id: null,
-            invoice_date: null,
-            due_date: null
-          };
-          setContractHeaders(prev => ({ ...prev, [companyId]: header }));
+          contract = { ...contract, invoice_ref: null };
+          setContractDetails(prev => ({ ...prev, [companyId]: contract }));
         } else {
           throw lookupError;
         }
       }
     }
 
-    const detail = contractDetails[companyId];
-    const items = Array.isArray(detail?.items) ? detail.items : [];
+    const items = Array.isArray(contract?.items) ? contract.items : [];
     const sanitizedCodes = Array.isArray(options?.productCodes)
       ? Array.from(new Set(options.productCodes.map(code => String(code || '').trim()).filter(Boolean)))
       : [];
@@ -860,15 +873,15 @@ export default function ServiceContract() {
     if (!payableContracts.length) {
       const error = new Error(
         sanitizedCodes.length
-          ? 'ไม่มีบริการที่เลือกสำหรับบริษัทนี้'
-          : 'ไม่มีรายการสัญญาจ้างที่เป็นจำนวนเงิน'
+          ? 'รายการที่เลือกไม่มีวงเงินในสัญญา'
+          : 'ไม่มีรายการสัญญาที่เป็นจำนวนเงิน'
       );
       error.code = 'no_contracts';
       throw error;
     }
 
-    return { header, payableContracts };
-  }, [contractDetails, contractHeaders, ensureContractHeader, token, setContractHeaders]);
+    return { contract, payableContracts };
+  }, [contractDetails, ensureContractDetail, setContractDetails, token]);
 
   const handleCreateInvoice = useCallback(async (company) => {
     if (!company) return;
@@ -895,10 +908,10 @@ export default function ServiceContract() {
         return;
       }
 
-      const { header, payableContracts } = prepared;
+      const { contract, payableContracts } = prepared;
       const formatAmount = (value) => Number(value || 0).toLocaleString();
-      const year = header.year || period.year;
-      const month = header.month || period.month;
+      const year = contract.year || period.year;
+      const month = contract.month || period.month;
       const yearNum = Number(year);
       const monthNum = Number(month);
       const referenceDate =
@@ -924,8 +937,7 @@ export default function ServiceContract() {
       const html = `
         <div class="text-start">
           <div class="mb-2"><strong>บริษัทลูกค้า:</strong> ${esc(companyName(company))}</div>
-          <div class="mb-2"><strong>SME (ผู้ออกบิล):</strong> ${esc(header.sme_company_id || '-')}</div>
-          <div class="mb-2"><strong>Invoice By:</strong> ${esc(header.invoice_by || '-')}</div>
+          <div class="mb-2"><strong>SME (ผู้ออกบิล):</strong> ${esc(contract.sme_company_id || '-')}</div>
           <div class="mb-2"><strong>เดือน:</strong> ${year}-${String(month).padStart(2, '0')}</div>
           <div class="mb-2"><strong>รายการสัญญาจ้าง (${payableContracts.length.toLocaleString()} รายการ)</strong></div>
           <ul class="mb-3">${contractListHtml}</ul>
@@ -993,10 +1005,11 @@ export default function ServiceContract() {
 
       try {
         const payload = {
-          header_id: header.header_id,
+          contract_id: contract.contract_id,
           invoice_date: invoice_created_date,
           due_date,
-          include_contracts: true,
+          year,
+          month,
           contract_codes: payableContracts.map(item => item.product_code)
         };
         const storedTeamId = localStorage.getItem('team_id');
@@ -1004,7 +1017,7 @@ export default function ServiceContract() {
           const parsedTeam = Number(storedTeamId);
           payload.team_id = Number.isNaN(parsedTeam) ? storedTeamId : parsedTeam;
         }
-        const response = await axios.post('/api/invoices/from-monthly-tax', payload, {
+        const response = await axios.post(`/api/company-contracts/${companyId}/invoices`, payload, {
           headers: { Authorization: `Bearer ${token}` }
         });
         const ivRef = response?.data?.invoice_ref || '';
@@ -1034,10 +1047,17 @@ export default function ServiceContract() {
           MySwal.fire('No Line ID for customer', 'กรุณากำหนด LINE recipient ใน Service Contract Invoice Scheduler ก่อนส่งแจ้งเตือน', 'warning');
         }
 
-        const refreshed = await ensureContractHeader(companyId);
-        if (refreshed?.invoice_ref) {
-          receiptsLoadedRef.current.delete(refreshed.invoice_ref);
-          await loadReceiptsForHeaders({ [companyId]: refreshed });
+        const refToStore = ivRef || null;
+        if (refToStore) {
+          receiptsLoadedRef.current.delete(refToStore);
+          const nextContract = {
+            ...(contractHeaders[companyId] || contract),
+            invoice_ref: refToStore,
+            year,
+            month
+          };
+          setContractHeaders(prev => ({ ...prev, [companyId]: nextContract }));
+          await loadReceiptsForContracts({ [companyId]: nextContract });
         }
         await fetchContractSummary(period.year, period.month, companies);
       } catch (error) {
@@ -1052,7 +1072,7 @@ export default function ServiceContract() {
     ensureContractHeader,
     fetchContractSummary,
     autoScheduleInvoice,
-    loadReceiptsForHeaders,
+    loadReceiptsForContracts,
     period.month,
     period.year,
     prepareInvoiceData,
@@ -1200,7 +1220,7 @@ export default function ServiceContract() {
         const header = await ensureContractHeader(company.id);
         if (header?.invoice_ref) {
           receiptsLoadedRef.current.delete(header.invoice_ref);
-          await loadReceiptsForHeaders({ [company.id]: header });
+          await loadReceiptsForContracts({ [company.id]: header });
         }
       } catch (error) {
         console.error('handleReceiptSuccess ensure error:', error);
@@ -1220,7 +1240,7 @@ export default function ServiceContract() {
     companies,
     ensureContractHeader,
     fetchContractSummary,
-    loadReceiptsForHeaders,
+    loadReceiptsForContracts,
     period.month,
     period.year,
     receiptCompany
@@ -1320,51 +1340,35 @@ export default function ServiceContract() {
         const label = companyName(company) || '-';
 
         try {
-          let header = contractHeaders[company.id];
-          if (!header) {
-            header = await ensureContractHeader(company.id);
-          }
-
-          if (!header?.header_id) {
-            summary.skipped.push({ company, reason: 'ยังไม่มีหัวข้อสำหรับเดือนนี้' });
-            console.log(`Skipped auto invoice for ${label}: header not ready.`);
+          let prepared;
+          try {
+            prepared = await prepareInvoiceData(company);
+          } catch (error) {
+            let reason = error?.message || 'ไม่สามารถเตรียมข้อมูลสัญญาได้';
+            if (error?.code === 'missing_sme') reason = 'ยังไม่ได้เชื่อมบริษัท SME ผู้ออกบิล';
+            else if (error?.code === 'no_contracts') reason = 'ไม่มีรายการสัญญาที่เป็นจำนวนเงิน';
+            else if (error?.code === 'no_contract') reason = 'ยังไม่มีสัญญาสำหรับเดือนนี้';
+            else if (error?.code === 'already') reason = `มีใบแจ้งหนี้แล้ว (${error?.invoiceRef || '-'})`;
+            summary.skipped.push({ company, reason });
+            console.warn(`Skipped auto invoice for ${label}: ${reason}`);
             continue;
           }
 
-          if (!header?.sme_company_id) {
-            summary.skipped.push({ company, reason: 'ยังไม่ได้เชื่อมบริษัท SME ผู้ออกบิล' });
-            console.log(`Skipped auto invoice for ${label}: SME billing company missing.`);
-            continue;
-          }
-
-          if (header?.invoice_ref) {
-            summary.skipped.push({ company, reason: `มีใบแจ้งหนี้แล้ว (${header.invoice_ref})` });
-            console.log(`Skipped auto invoice for ${label}: already created (${header.invoice_ref}).`);
-            continue;
-          }
-
-          const detail = contractDetails[company.id];
-          const items = Array.isArray(detail?.items) ? detail.items : [];
-          const payableContracts = items.filter(item => Number(item.amount || 0) > 0);
-          if (!payableContracts.length) {
-            summary.skipped.push({ company, reason: 'ไม่มีรายการสัญญาที่เป็นจำนวนเงิน' });
-            console.log(`Skipped auto invoice for ${label}: no payable contracts.`);
-            continue;
-          }
-
-          const bulkYear = Number(header.year || period.year);
-          const bulkMonth = Number(header.month || period.month);
-          const bulkReference =
+          const { contract, payableContracts } = prepared;
+          const bulkYear = Number(contract.year || period.year);
+          const bulkMonth = Number(contract.month || period.month);
+          const referenceDate =
             Number.isFinite(bulkYear) && Number.isFinite(bulkMonth)
               ? new Date(bulkYear, bulkMonth - 1, 1)
               : new Date();
-          const { invoiceCreatedDate, dueDate } = computeInvoiceAndDueDates(bulkReference);
+          const { invoiceCreatedDate, dueDate } = computeInvoiceAndDueDates(referenceDate);
 
           const payload = {
-            header_id: header.header_id,
+            contract_id: contract.contract_id,
             invoice_date: invoiceCreatedDate,
             due_date: dueDate,
-            include_contracts: true,
+            year: bulkYear || period.year,
+            month: bulkMonth || period.month,
             contract_codes: payableContracts.map(item => item.product_code)
           };
 
@@ -1380,25 +1384,31 @@ export default function ServiceContract() {
             console.error('auto invoice team id error:', storageError);
           }
 
-          const response = await axios.post('/api/invoices/from-monthly-tax', payload, {
+          const response = await axios.post(`/api/company-contracts/${company.id}/invoices`, payload, {
             headers: { Authorization: `Bearer ${token}` }
           });
           const ivRef = response?.data?.invoice_ref || '';
           const already = response?.data?.already_exists;
 
-          const refreshed = await ensureContractHeader(company.id);
-          if (refreshed?.invoice_ref) {
-            receiptsLoadedRef.current.delete(refreshed.invoice_ref);
-            await loadReceiptsForHeaders({ [company.id]: refreshed });
-          }
-
           if (already) {
-            summary.skipped.push({ company, reason: `สร้างไว้แล้ว (${ivRef || refreshed?.invoice_ref || '-'})` });
-            console.log(`Skipped auto invoice for ${label}: already exists (${ivRef || refreshed?.invoice_ref || '-'})`);
+            summary.skipped.push({ company, reason: `สร้างไว้แล้ว (${ivRef || '-'})` });
+            console.log(`Skipped auto invoice for ${label}: already exists (${ivRef || '-'})`);
             continue;
           }
 
-          summary.success.push({ company, invoiceRef: ivRef || refreshed?.invoice_ref || '' });
+          if (ivRef) {
+            receiptsLoadedRef.current.delete(ivRef);
+            const nextContract = {
+              ...(contractHeaders[company.id] || contract),
+              invoice_ref: ivRef,
+              year: payload.year,
+              month: payload.month
+            };
+            setContractHeaders(prev => ({ ...prev, [company.id]: nextContract }));
+            await loadReceiptsForContracts({ [company.id]: nextContract });
+          }
+
+          summary.success.push({ company, invoiceRef: ivRef || '' });
           console.log(`Auto invoice created for ${label}${ivRef ? ` (IV: ${ivRef})` : ''}.`);
         } catch (error) {
           const message = error?.response?.data?.error || error?.message || 'unknown error';
@@ -1465,10 +1475,11 @@ export default function ServiceContract() {
     filteredCompanies,
     contractHeaders,
     ensureContractHeader,
+    prepareInvoiceData,
     contractDetails,
     period.year,
     period.month,
-    loadReceiptsForHeaders,
+    loadReceiptsForContracts,
     fetchContractSummary,
     companies
   ]);
@@ -1570,7 +1581,7 @@ export default function ServiceContract() {
           const effectiveHeader = refreshed || header;
           if (effectiveHeader?.invoice_ref) {
             receiptsLoadedRef.current.delete(effectiveHeader.invoice_ref);
-            await loadReceiptsForHeaders({
+            await loadReceiptsForContracts({
               [company.id]: { ...effectiveHeader, invoice_id: invoiceId }
             });
           }
@@ -1644,7 +1655,7 @@ export default function ServiceContract() {
     filteredCompanies,
     contractHeaders,
     ensureContractHeader,
-    loadReceiptsForHeaders,
+    loadReceiptsForContracts,
     monthValue,
     setContractHeaders
   ]);
@@ -1997,6 +2008,9 @@ export default function ServiceContract() {
       cancelled = true;
     };
   }, [contractModalCompany, currentSmeLinkKey, fetchSmeCompanies, smeOptions]);
+
+  const openScheduleModal = useCallback(() => setShowScheduleModal(true), []);
+  const closeScheduleModal = useCallback(() => setShowScheduleModal(false), []);
 
   const closeContractModal = useCallback(() => {
     resetContractFormState();
@@ -2434,17 +2448,18 @@ export default function ServiceContract() {
                             </div>
                           </td>
                           <td>
-                            <div className="d-flex flex-wrap gap-2">
+                            <div className="company-action-grid">
                               <OverlayTrigger
                                 placement="top"
                                 overlay={<Tooltip id={`invoice-tip-${company.id}`}>{invoiceTooltipMessage}</Tooltip>}
                               >
-                                <span className="d-inline-block">
+                                <span className="company-action-grid__item d-inline-block">
                                   <Button
                                     variant={hasInvoice ? 'success' : 'outline-primary'}
                                     size="sm"
                                     disabled={invoiceButtonDisabled}
                                     style={invoiceButtonDisabled ? { pointerEvents: 'none' } : undefined}
+                                    className="company-action-btn"
                                     onClick={() => handleCreateInvoice(company)}
                                   >
                                     {invoiceCreatingId === company.id ? (
@@ -2460,21 +2475,36 @@ export default function ServiceContract() {
                                   </Button>
                                 </span>
                               </OverlayTrigger>
-                              <Button
-                                variant="outline-success"
-                                size="sm"
-                                onClick={() => openReceiptForm(company)}
-                              >
-                                <i className="bi bi-cash-coin me-1" /> รับชำระเงิน
-                              </Button>
-                              <Button
-                                variant="outline-primary"
-                                size="sm"
-                                onClick={() => handleManageContracts(company)}
-                              >
-                                <i className="bi bi-pencil-square me-1" /> จัดการสัญญา
-                              </Button>
-                               
+                              <div className="company-action-grid__item">
+                                <Button
+                                  variant="outline-success"
+                                  size="sm"
+                                  className="company-action-btn"
+                                  onClick={() => openReceiptForm(company)}
+                                >
+                                  <i className="bi bi-cash-coin me-1" /> รับชำระเงิน
+                                </Button>
+                              </div>
+                              <div className="company-action-grid__item">
+                                <Button
+                                  variant="outline-primary"
+                                  size="sm"
+                                  className="company-action-btn"
+                                  onClick={() => handleManageContracts(company)}
+                                >
+                                  <i className="bi bi-pencil-square me-1" /> จัดการสัญญา
+                                </Button>
+                              </div>
+                              <div className="company-action-grid__item">
+                                <Button
+                                  variant="outline-primary"
+                                  size="sm"
+                                  className="btn-outline-schedule company-action-btn"
+                                  onClick={openScheduleModal}
+                                >
+                                  <i className="bi bi-bell me-1" /> ตั้งค่ากำหนดการ
+                                </Button>
+                              </div>
                             </div>
                           </td>
                         </tr>
@@ -2837,6 +2867,22 @@ export default function ServiceContract() {
             )}
           </Modal.Footer>
         </Modal>
+
+        <Modal
+          show={showScheduleModal}
+          onHide={closeScheduleModal}
+          size="xl"
+          fullscreen="lg-down"
+          scrollable
+        >
+          <Modal.Header closeButton>
+            <Modal.Title>{scheduleModalTitle}</Modal.Title>
+          </Modal.Header>
+          <Modal.Body className="p-0">
+            <ServiceContractInvoicePanel compact />
+          </Modal.Body>
+        </Modal>
+
         <Modal show={showContractPicker} onHide={() => setShowContractPicker(false)} size="lg" centered>
           <Modal.Header closeButton>
             <Modal.Title>
