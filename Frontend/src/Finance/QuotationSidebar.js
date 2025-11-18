@@ -17,6 +17,10 @@ import CreditNoteFormEdit from './CreditNoteFormEdit'; // เพิ่มบร�
 import CreditNotePaper from './CreditNotePaper';
 import useSignatureImage from './useSignatureImage';
 
+const MIN_SIDEBAR_WIDTH = 480;
+// Match the Sales Dashboard container cap so the panel can stretch to a similar width
+const MAX_SIDEBAR_WIDTH = 1380;
+
 function QuotationSidebar({
   show,
   onHide,
@@ -28,6 +32,7 @@ function QuotationSidebar({
   creditNoteIdToEdit, // Prop for editing credit notes
 }) {
   const [activeTab, setActiveTab] = useState(mode);
+  const [currentQuotation, setCurrentQuotation] = useState(quotationData);
   const token = localStorage.getItem('token');
   const [activeReceiptIndex, setActiveReceiptIndex] = useState(0);
   const [receipts, setReceipts] = useState([]);
@@ -38,6 +43,16 @@ function QuotationSidebar({
   const [creditNoteSendLoading, setCreditNoteSendLoading] = useState(false);
   const [creditNoteSendError, setCreditNoteSendError] = useState('');
   const signatureImage = useSignatureImage();
+  const [viewportWidth, setViewportWidth] = useState(
+    typeof window !== 'undefined' ? window.innerWidth : MAX_SIDEBAR_WIDTH
+  );
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    if (typeof window === 'undefined') return 850;
+    const initial = Math.min(window.innerWidth * 0.9, MAX_SIDEBAR_WIDTH);
+    const maxAllowed = Math.min(MAX_SIDEBAR_WIDTH, window.innerWidth - 24);
+    return Math.max(MIN_SIDEBAR_WIDTH, Math.min(initial, maxAllowed));
+  });
+  const [isResizing, setIsResizing] = useState(false);
 
   function handleInvoiceCreated(invoice) {
     onHide();
@@ -47,6 +62,13 @@ function QuotationSidebar({
     onHide();
   }
 
+  const handleQuotationSaved = (savedQuotation) => {
+    if (savedQuotation) {
+      setCurrentQuotation(savedQuotation);
+    }
+    setActiveTab('qt-edit');
+  };
+
   // Keep tab in sync with the mode prop from the parent page
   useEffect(() => {
     if (show) {
@@ -54,12 +76,16 @@ function QuotationSidebar({
     }
   }, [show, mode]);
 
+  useEffect(() => {
+    setCurrentQuotation(quotationData);
+  }, [quotationData]);
+
   // Load receipts when viewing the receipt tab for an existing document
   useEffect(() => {
-    if (activeTab === 're-send' && quotationData?.id) {
+    if (activeTab === 're-send' && currentQuotation?.id) {
       setReceiptLoading(true);
       axios
-        .get(`${process.env.REACT_APP_API_URL}/api/receipts/invoice/${quotationData.id}`, {
+        .get(`${process.env.REACT_APP_API_URL}/api/receipts/invoice/${currentQuotation.id}`, {
           headers: { Authorization: `Bearer ${token}` }
         })
         .then(res => {
@@ -72,15 +98,15 @@ function QuotationSidebar({
         })
         .finally(() => setReceiptLoading(false));
     }
-  }, [activeTab, quotationData, token]);
+  }, [activeTab, currentQuotation, token]);
   
   // Load credit note for viewing
   useEffect(() => {
-    if (activeTab === 'cn-send' && quotationData?.id) {
+    if (activeTab === 'cn-send' && currentQuotation?.id) {
       setCreditNoteSendLoading(true);
       setCreditNoteSendError('');
       axios.get(`${process.env.REACT_APP_API_URL}/api/credit-notes`, {
-        params: { quotation_id: quotationData.id },
+        params: { quotation_id: currentQuotation.id },
         headers: { Authorization: `Bearer ${token}` }
       })
         .then(res => {
@@ -105,8 +131,39 @@ function QuotationSidebar({
       setCreditNoteSendError('');
       setCreditNoteSendLoading(false);
     }
-  }, [activeTab, quotationData, token]);
+  }, [activeTab, currentQuotation, token]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const handleResize = () => {
+      const vw = window.innerWidth;
+      setViewportWidth(vw);
+      setSidebarWidth(prev => {
+        const maxAllowed = Math.min(MAX_SIDEBAR_WIDTH, vw - 24);
+        return Math.min(Math.max(MIN_SIDEBAR_WIDTH, prev), maxAllowed);
+      });
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
+    if (!isResizing || typeof window === 'undefined') return undefined;
+    const handleMouseMove = (e) => {
+      const vw = window.innerWidth;
+      const maxAllowed = Math.min(MAX_SIDEBAR_WIDTH, vw - 24);
+      const newWidth = Math.min(Math.max(MIN_SIDEBAR_WIDTH, vw - e.clientX), maxAllowed);
+      setSidebarWidth(newWidth);
+    };
+    const handleMouseUp = () => setIsResizing(false);
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isResizing]);
 
   // Reset receipt index if it goes out of bounds
   useEffect(() => {
@@ -129,10 +186,10 @@ function QuotationSidebar({
   const [docType, modeType] = activeTab.split('-');
   const canCreate = modeType === 'create';
 
-  const canEdit = Boolean(quotationData);
-  const canViewInvoice = Boolean(quotationData);
-  const canViewReceipt = Boolean(quotationData?.invoice_ref || (quotationData?.status === 'approved' && quotationData?.id));
-  const canViewCreditNote = Boolean(quotationData?.invoice_ref || (quotationData?.status === 'approved' && quotationData?.id));
+  const canEdit = Boolean(currentQuotation);
+  const canViewInvoice = Boolean(currentQuotation);
+  const canViewReceipt = Boolean(currentQuotation?.invoice_ref || (currentQuotation?.status === 'approved' && currentQuotation?.id));
+  const canViewCreditNote = Boolean(currentQuotation?.invoice_ref || (currentQuotation?.status === 'approved' && currentQuotation?.id));
 
   const tabLabels = {
     qt: '📝 ใบเสนอราคา',
@@ -146,6 +203,9 @@ function QuotationSidebar({
     send: '📤 ส่ง',
   };
 
+  const maxAllowedWidth = Math.min(MAX_SIDEBAR_WIDTH, viewportWidth - 24);
+  const computedSidebarWidth = Math.min(Math.max(MIN_SIDEBAR_WIDTH, sidebarWidth), maxAllowedWidth);
+
   return (
     <Offcanvas
       show={show}
@@ -154,13 +214,34 @@ function QuotationSidebar({
       scroll
       backdrop={false}
       style={{
-        width: 'min(100%, 850px)',
+        width: computedSidebarWidth,
         borderTopLeftRadius: '1rem',
         borderBottomLeftRadius: '1rem',
         boxShadow: '0 0 24px rgba(0,0,0,0.12)'
       }}
       className="bg-light"
     >
+      <div
+        className="position-absolute top-0 start-0 h-100"
+        style={{
+          width: 10,
+          cursor: 'ew-resize',
+          transform: 'translateX(-4px)',
+          zIndex: 1060
+        }}
+        onMouseDown={(e) => {
+          e.preventDefault();
+          setIsResizing(true);
+        }}
+      >
+        <div
+          className="h-100 mx-auto"
+          style={{
+            width: 2,
+            backgroundColor: 'rgba(0,0,0,0.1)'
+          }}
+        />
+      </div>
       <Offcanvas.Header closeButton className="border-bottom shadow-sm">
         <Offcanvas.Title>
           <span className="fw-bold">{tabLabels[docType] || ''}</span>
@@ -220,15 +301,15 @@ function QuotationSidebar({
           switch (activeTab) {
             // --- QT TAB ---
             case 'qt-create':
-              return <QuotationForm onClose={onHide} onSubmit={onHide} companyId={companyId} teamId={teamId} />;
+              return <QuotationForm onClose={onHide} onSubmit={handleQuotationSaved} companyId={companyId} teamId={teamId} />;
             case 'qt-edit':
-              return <QuotationForm mode="edit" quotation={quotationData} onClose={onHide} onSubmit={onHide} companyId={companyId} teamId={teamId} />;
+              return <QuotationForm mode="edit" quotation={currentQuotation} onClose={onHide} onSubmit={handleQuotationSaved} companyId={companyId} teamId={teamId} />;
             case 'qt-send':
               return (
                 <>
                   <div className="d-flex justify-content-end mb-3">
-                    {quotationData?.id && (
-                      <Link to={`/quotation/${quotationData.id}/print`} target="_blank">
+                    {currentQuotation?.id && (
+                      <Link to={`/quotation/${currentQuotation.id}/print`} target="_blank">
                         <Button variant="outline-primary" size="sm">
                           <i className="bi bi-printer me-1"></i> Print
                         </Button>
@@ -237,8 +318,8 @@ function QuotationSidebar({
                   </div>
                   <div className="shadow-sm rounded p-3 bg-white">
                     <QuotationPaper
-                      quotation={quotationData || {}}
-                      items={quotationData?.items || []}
+                      quotation={currentQuotation || {}}
+                      items={currentQuotation?.items || []}
                       company={company || {}}
                       mode="sidebar"
                       
@@ -251,13 +332,13 @@ function QuotationSidebar({
             case 'iv-create':
               return <InvoiceFormCreate onClose={onHide} onSubmit={onHide} companyId={companyId} teamId={teamId} />;
             case 'iv-edit':
-              return <InvoiceFormCreate quotation={quotationData} onClose={onHide} onSubmit={onHide} companyId={companyId} teamId={teamId} />;
+              return <InvoiceFormCreate quotation={currentQuotation} onClose={onHide} onSubmit={onHide} companyId={companyId} teamId={teamId} />;
             case 'iv-send':
               return (
                 <>
                   <div className="d-flex justify-content-end mb-3">
-                    {quotationData?.id && (
-                      <Link to={`/invoice/${quotationData.id}/print`} target="_blank">
+                    {currentQuotation?.id && (
+                      <Link to={`/invoice/${currentQuotation.id}/print`} target="_blank">
                         <Button variant="outline-primary" size="sm">
                           <i className="bi bi-printer me-1"></i> Print
                         </Button>
@@ -266,8 +347,8 @@ function QuotationSidebar({
                   </div>
                   <div className="shadow-sm rounded p-3 bg-white">
                     <InvoicePaper
-                      quotation={quotationData || {}}
-                      items={quotationData?.items || []}
+                      quotation={currentQuotation || {}}
+                      items={currentQuotation?.items || []}
                       company={company || {}}
                       mode="sidebar"
                     
@@ -281,7 +362,7 @@ function QuotationSidebar({
             case 're-edit':
               return (
                 <ReceiptForm
-                  invoiceId={quotationData?.id}
+                  invoiceId={currentQuotation?.id}
                   companyId={companyId}
                   teamId={teamId}
                   onSuccess={data => console.log('🎉 Receipt saved:', data)}
@@ -310,8 +391,8 @@ function QuotationSidebar({
                   <div className="shadow-sm rounded p-3 bg-white">
                     <ReceiptPaper
                       receipt={activeReceipt}
-                      quotation={quotationData || {}}
-                      items={quotationData?.items || []}
+                      quotation={currentQuotation || {}}
+                      items={currentQuotation?.items || []}
                       company={company || {}}
                       mode="sidebar"
                      
@@ -322,10 +403,10 @@ function QuotationSidebar({
               
             // --- CN TAB ---
             case 'cn-create':
-              return <CreditNoteForm quotation={quotationData} company={company} onClose={onHide} teamId={teamId} />;
+              return <CreditNoteForm quotation={currentQuotation} company={company} onClose={onHide} teamId={teamId} />;
             case 'cn-edit':
               if (!creditNoteIdToEdit) return <div className="text-muted">ไม่พบใบลดหนี้ที่เกี่ยวข้อง</div>;
-              return <CreditNoteFormEdit creditNoteId={creditNoteIdToEdit} quotation={quotationData} company={company} onClose={onHide} />;
+              return <CreditNoteFormEdit creditNoteId={creditNoteIdToEdit} quotation={currentQuotation} company={company} onClose={onHide} />;
             case 'cn-send':
               if (creditNoteSendLoading) return <div className="text-center"><Spinner animation="border" /></div>;
               if (creditNoteSendError) return <div className="text-danger">{creditNoteSendError}</div>;
@@ -338,7 +419,7 @@ function QuotationSidebar({
                     </Link>
                   </div>
                   <div className="shadow-sm rounded p-3 bg-white">
-                    <CreditNotePaper creditNote={creditNoteSend} quotation={quotationData || {}} items={creditNoteSend?.items || []} company={company || {}} mode="sidebar" />
+                    <CreditNotePaper creditNote={creditNoteSend} quotation={currentQuotation || {}} items={creditNoteSend?.items || []} company={company || {}} mode="sidebar" />
                   </div>
                 </div>
               );
