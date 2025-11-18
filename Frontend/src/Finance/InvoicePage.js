@@ -65,6 +65,12 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
 
   const applySort = (data, key, direction) => {
     return data.sort((a, b) => {
+      if (key === "invoice_ref") {
+        const aRef = (a.invoice_ref || "").toString().toLowerCase();
+        const bRef = (b.invoice_ref || "").toString().toLowerCase();
+        return direction === "asc" ? aRef.localeCompare(bRef) : bRef.localeCompare(aRef);
+      }
+
       let aVal = 0;
       let bVal = 0;
 
@@ -582,7 +588,9 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
               <tr className="align-middle text-center" style={{ fontSize: 16, fontWeight: 600 }}>
                 <th style={{ width: 40 }}></th>
                 <th style={{ width: 120 }}>อัปเดตสถานะ</th>
-                <th>เลขที่ใบแจ้งหนี้</th>
+                <th onClick={() => handleSort("invoice_ref")} style={{ cursor: "pointer" }}>
+                  เลขที่ใบแจ้งหนี้ {getSortIcon("invoice_ref")}
+                </th>
                 <th>วันที่ออก</th>
                 <th>ใบเสร็จอ้างอิง</th>
                 <th>ชื่อลูกค้า</th>

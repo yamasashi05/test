@@ -58,6 +58,12 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
 
   const applySort = (data, key, direction) => {
     return data.sort((a, b) => {
+      if (key === "receipt_ref") {
+        const aRef = (a.receipt_refs || a.receipt_ref || "").toString().toLowerCase();
+        const bRef = (b.receipt_refs || b.receipt_ref || "").toString().toLowerCase();
+        return direction === "asc" ? aRef.localeCompare(bRef) : bRef.localeCompare(aRef);
+      }
+
       let aVal = 0;
       let bVal = 0;
 
@@ -538,7 +544,9 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
                   />
                 </th>
                 <th>อัปเดตสถานะ</th>
-                <th>ใบเสร็จรับเงิน</th>
+                <th onClick={() => handleSort("receipt_ref")} style={{ cursor: "pointer" }}>
+                  ใบเสร็จรับเงิน {getSortIcon("receipt_ref")}
+                </th>
                 <th>สถานะ</th>
                 <th>วันที่</th>
                 <th>ใบแจ้งหนี้</th>
