@@ -1,5 +1,7 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import axios from "axios";
+import Swal from "sweetalert2";
+
 
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -9,23 +11,20 @@ import {
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./InternDashboard.css";
 
-function displayStatus(status) {
-  switch (status) {
-    case "accepted": return "ตอบรับ";
-    case "rejected": return "ไม่ตอบรับ";
-    case "pending":
-    default: return "รอดำเนินการ";
-  }
+function displayStatus(status, language, STR) {
+  return STR[language].statusMap[status] || status;
 }
+
 
 function InternDashboard() {
 
   const [interns, setInterns] = useState([]);
-  const [selectedIntern, setSelectedIntern] = useState(null);
-  const [showModal, setShowModal] = useState(false);
+  
   const [deletedIds, setDeletedIds] = useState([]);
   const [selectedToDelete, setSelectedToDelete] = useState([]);
   const [imagePreview, setImagePreview] = useState(null);
+  const [expandedRow, setExpandedRow] = useState(null);
+
 
   const getAuthHeader = () => {
     const token = localStorage.getItem("token");
@@ -44,8 +43,8 @@ function InternDashboard() {
       status: "Status",
       actions: "Actions",
       pending: "Pending",
-      accepted: "Accepted",
-      rejected: "Rejected",
+      accepted: "Accept",
+      rejected: "Reject",
       accept: "Accept",
       reject: "Reject",
       detail: "Details",
@@ -72,6 +71,11 @@ function InternDashboard() {
       closes: "Close",
       sendmail: "Send Email",
 
+      statusMap: {
+        accepted: "Accept",
+        rejected: "Reject",
+        pending: "Pending"
+      }
 
     },
 
@@ -110,6 +114,11 @@ function InternDashboard() {
       closes: "ปิด",
       sendmail: "ส่งอีเมล",
 
+      statusMap: {
+        accepted: "ตอบรับ",
+        rejected: "ไม่ตอบรับ",
+        pending: "รอดำเนินการ"
+      }
 
     },
   }), []);
@@ -117,6 +126,8 @@ function InternDashboard() {
   const [language, setLanguage] = useState(
     localStorage.getItem("language") || "th"
   );
+
+
 
   useEffect(() => {
     const onLangEvt = (e) =>
@@ -217,9 +228,123 @@ function InternDashboard() {
 
     window.location.reload();
   };
+  const handleAccept = (intern) => {
+    Swal.fire({
+      title: "เลือกวิธีส่งอีเมลตอบรับ",
+      icon: "question",
+      showCancelButton: true,
+      showDenyButton: true,
+      confirmButtonText: "📧 ส่งผ่าน Gmail (พิมพ์เอง)",
+      denyButtonText: "🤖 ส่งโดยระบบอัตโนมัติ",
+      cancelButtonText: "ยกเลิก"
+    }).then((result) => {
+      if (result.isConfirmed) {
+        sendViaGmail(intern);
+      } else if (result.isDenied) {
+        sendAutoAccept(intern);
+      }
+    });
+  };
 
-  // Accept email
-  const sendEmail = async (intern) => {
+  // ส่งอีเมลผ่าน Gmail โดยเปิดหน้าต่างร่างอีเมล
+  // ส่งอีเมลผ่าน Gmail โดยเปิดหน้าต่างร่างอีเมล
+  const sendViaGmail = async (intern) => {
+    const subject = "Internship Acceptance Confirmation";
+
+    const interviewDate = formatDateThai(intern.interview_date);
+    const interviewTime = intern.interview_time || "10:00 AM";
+
+    const body = `
+=======================================
+🎓 INTERNSHIP ACCEPTANCE CONFIRMATION
+=======================================
+
+Dear ${intern.name} ${intern.surname},
+
+We are pleased to inform you that you have been **accepted** for the internship position:
+
+**Position:** ${intern.position}  
+**Start Date:** ${formatDateThai(intern.start_date)}
+
+Please review the details below.
+
+---------------------------------------
+📞 INTERVIEW APPOINTMENT
+---------------------------------------
+You are invited to attend an interview as part of the onboarding process.
+
+• **Interview Date:** ${interviewDate}  
+• **Interview Time:** ${interviewTime}  
+• **Location:** Ladprao 48, Bangkok  
+• **Contact Person:** Noppamas (HR)
+
+Please arrive 10–15 minutes before the scheduled time.
+
+---------------------------------------
+📌 INTERNSHIP DETAILS
+---------------------------------------
+• **Location:** Ladprao 48, Bangkok  
+• **Internship Period:** January – December 2025  
+• **Working Hours:** 08:30 AM – 05:30 PM  
+
+🗓️ **Work Schedule**  
+• January – May → Monday to Saturday  
+• June – December →  
+   • Week 1–2: Monday to Saturday  
+   • Week 3–4: Monday to Friday  
+
+---------------------------------------
+💰 COMPENSATION
+---------------------------------------
+• **Daily Allowance:** 250 THB  
+  (includes performance bonus, subject to conditions)
+
+*Bonus is granted only when there is no absence, lateness, or leave during the month.*
+
+---------------------------------------
+👕 DRESS CODE
+---------------------------------------
+• Collared shirts and formal pants/skirts  
+• No jeans, no open-toe sandals  
+• Bring indoor slippers  
+• Bring a reusable insulated water bottle  
+
+---------------------------------------
+📚 PRE-INTERNSHIP PREPARATION
+---------------------------------------
+Please study the following topics before starting:
+
+1. Backend fundamentals  
+2. API usage (ESP OCR service)  
+3. Database design  
+4. Middleware, authentication, validation  
+
+---------------------------------------
+📄 ADDITIONAL NOTE
+---------------------------------------
+The official company certification letter was sent via the automatic email.  
+If you need the file again, please contact HR.
+
+Let us know if you have any questions.
+
+Best regards,  
+**Noppamas**
+
+`;
+
+    window.open(
+      `https://mail.google.com/mail/?view=cm&fs=1&to=${intern.email}` +
+      `&su=${encodeURIComponent(subject)}` +
+      `&body=${encodeURIComponent(body)}`,
+      "_blank"
+    );
+
+    await updateStatus(intern.id, "accepted");
+
+    Swal.fire("Success", "Status updated to accepted", "success");
+  };
+
+  const sendAutoAccept = async (intern) => {
     try {
       await axios.post(
         `${API_URL}/api/internship-applicants/${intern.id}/send-accept-email`,
@@ -227,13 +352,48 @@ function InternDashboard() {
         { headers: getAuthHeader() }
       );
 
-      alert("📧 ส่งอีเมลตอบรับเรียบร้อยแล้ว");
+      await updateStatus(intern.id, "accepted");
+
+      Swal.fire("ส่งสำเร็จ", "ส่งอีเมลตอบรับจากระบบแล้ว", "success");
     } catch (err) {
-      console.error("Send email failed:", err);
-      alert("ส่งอีเมลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+      console.error(err);
+      Swal.fire("ผิดพลาด", "ส่งอีเมลไม่สำเร็จ", "error");
     }
   };
 
+  const handleReject = async (intern) => {
+    Swal.fire({
+      title: "Are you sure?",
+      text: `Do you want to send a rejection email to ${intern.name} ${intern.surname}?`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Yes, send rejection",
+      cancelButtonText: "Cancel",
+      confirmButtonColor: "#d33",
+    }).then(async (result) => {
+
+      if (result.isConfirmed) {
+        try {
+          await axios.post(
+            `${API_URL}/api/internship-applicants/${intern.id}/send-reject-email`,
+            {},
+            { headers: getAuthHeader() }
+          );
+
+          await updateStatus(intern.id, "rejected");
+
+          Swal.fire(
+            "Sent!",
+            "Rejection email has been sent successfully.",
+            "success"
+          );
+        } catch (err) {
+          console.error("Reject email failed:", err);
+          Swal.fire("Error", "Failed to send rejection email.", "error");
+        }
+      }
+    });
+  };
 
 
   const isImage = (filename) => {
@@ -513,7 +673,7 @@ function InternDashboard() {
 
             <tbody>
               {filteredInterns.length ? (
-                filteredInterns.map((i) => (
+                filteredInterns.map((i) => (<>
                   <tr key={i.id}>
                     <td>
                       <input
@@ -537,7 +697,7 @@ function InternDashboard() {
                                 : "#b1912c"
                         }}
                       >
-                        {displayStatus(i.status)}
+                        {displayStatus(i.status, language, STR)}
                       </span>
                     </td>
 
@@ -546,27 +706,26 @@ function InternDashboard() {
 
                         <button
                           className="status-btn accept"
-                          onClick={() => updateStatus(i.id, "accepted")}
-                          disabled={i.status === "accepted"}
+                          onClick={() => handleAccept(i)}
                         >
                           ✔ {STR[language].accepted}
                         </button>
 
                         <button
                           className="status-btn reject"
-                          onClick={() => updateStatus(i.id, "rejected")}
-                          disabled={i.status === "rejected"}
+                          onClick={() => handleReject(i)}
                         >
                           ✘ {STR[language].rejected}
                         </button>
 
                         <button
                           className="status-btn detail"
-                          onClick={() => {
-                            setSelectedIntern(i);
-                            setShowModal(true);
-                          }}
+                          onClick={() =>
+                            setExpandedRow(expandedRow === i.id ? null : i.id)
+                          }
+
                         >
+
                           🔍 {STR[language].detail}
                         </button>
 
@@ -575,193 +734,150 @@ function InternDashboard() {
                     </td>
 
                   </tr>
+                  {expandedRow === i.id && (
+                    <tr className="expanded-row">
+                      <td colSpan="6">
+                        <div className="inline-card-container clean">
+
+                          {/* 2 COLUMN LAYOUT */}
+                          <div className="two-col-layout">
+
+                            {/* LEFT SIDE */}
+                            <div className="left-col">
+                              <div className="item-block">
+                                <label>{STR[language].name}</label>
+                                <p className="name-value">{i.name} {i.surname}</p>
+                              </div>
+
+                              <div className="item-block">
+                                <label>{STR[language].email}</label>
+                                <p>{i.email}</p>
+                              </div>
+
+                              <div className="item-block">
+                                <label>{STR[language].phone}</label>
+                                <p>{i.phone}</p>
+                              </div>
+
+                              <div className="item-block">
+                                <label>{STR[language].position}</label>
+                                <p>{i.position}</p>
+                              </div>
+                            </div>
+
+                            {/* RIGHT SIDE */}
+                            <div className="right-col">
+                              <div className="item-block">
+                                <label>{STR[language].startDate}</label>
+                                <p>{formatDateThai(i.start_date)}</p>
+                              </div>
+
+                              <div className="item-block">
+                                <label>{STR[language].endDate}</label>
+                                <p>{formatDateThai(i.finish_date)}</p>
+                              </div>
+
+                              <div className="item-block">
+                                <label>{STR[language].education}</label>
+                                <p>{i.education}</p>
+                              </div>
+
+                              <div className="item-block">
+                                <label>{STR[language].description}</label>
+                                <p>{i.description || "-"}</p>
+                              </div>
+                            </div>
+
+                          </div>
+
+                          {/* FILES SECTION (FULL WIDTH) */}
+                          {i.extraFiles?.length > 0 && (
+                            <div className="item-block full">
+                              <label>{STR[language].description}</label>
+                              {i.extraFiles.map((f, idx) => (
+                                <div key={idx} className="file-preview-box clean">
+                                  <div className="file-info">
+                                    <span>📄</span>
+                                    <span>{f.originalName}</span>
+                                  </div>
+                                  <button
+                                    className="file-open-btn"
+                                    onClick={() =>
+                                      openSecureFile(
+                                        f.url,
+                                        f.mimeType,
+                                        f.mimeType.startsWith("image/")
+                                      )
+                                    }
+                                  >
+                                    🔍 {STR[language].openFile}
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* RESUME */}
+                          <div className="item-block full">
+                            <label>Resume</label>
+                            <div className="file-preview-box clean">
+                              <div className="file-info">
+                                <span>📄</span>
+                                <span>{i.resume_file}</span>
+                              </div>
+                              <button
+                                className="file-open-btn"
+                                onClick={() =>
+                                  openSecureFile(`${API_URL}/secure-file/${i.resume_file}`, null, isImage(i.resume_file))
+                                }
+                              >
+                                🔍 {STR[language].openFile}
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* TRANSCRIPT */}
+                          <div className="item-block full">
+                            <label>Transcript</label>
+                            <div className="file-preview-box clean">
+                              <div className="file-info">
+                                <span>📄</span>
+                                <span>{i.transcript_file}</span>
+                              </div>
+                              <button
+                                className="file-open-btn"
+                                onClick={() =>
+                                  openSecureFile(`${API_URL}/secure-file/${i.transcript_file}`, null, false)
+                                }
+                              >
+                                🔍 {STR[language].openFile}
+                              </button>
+                            </div>
+                          </div>
+
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+
+
+
+                </>
                 ))
+
               ) : (
                 <tr>
                   <td colSpan="6" className="text-center text-muted">
                     {STR[language].noData} 🔍
                   </td>
                 </tr>
+
               )}
             </tbody>
           </table>
         </div>
       </div>
-
-      {/* ========== MODAL : รายละเอียดผู้สมัคร ========== */}
-      {showModal && selectedIntern && (
-        <div className="preview-modal">
-          <div className="preview-box">
-
-            <h3>{STR[language].applicantsDetail}</h3>
-
-            <p><b>{STR[language].name} :</b> {selectedIntern.name} {selectedIntern.surname}</p>
-            <p><b>{STR[language].email} :</b> {selectedIntern.email}</p>
-            <p><b>{STR[language].phone} :</b> {selectedIntern.phone}</p>
-            <p><b>{STR[language].position} :</b> {selectedIntern.position}</p>
-            <p><b>{STR[language].startDate} :</b> {formatDateThai(selectedIntern.start_date)}</p>
-            <p><b>{STR[language].endDate} :</b> {formatDateThai(selectedIntern.finish_date)}</p>
-            <p><b>{STR[language].education} :</b> {selectedIntern.education}</p>
-            <p><b>{STR[language].description} :</b> {selectedIntern.description || "-"}</p>
-
-            {selectedIntern.extraFiles && selectedIntern.extraFiles.length > 0 && (
-              <>
-                <h5 className="mt-3">ไฟล์ในรายละเอียดเพิ่มเติม:</h5>
-
-                {selectedIntern.extraFiles.map((f, index) => (
-                  <div key={index} className="file-preview-box">
-
-                    <div className="file-info">
-                      <span className="file-icon">📄</span>
-                      <span className="file-name">{f.originalName}</span>
-                    </div>
-
-                    {f.mimeType.startsWith("image/") ? (
-                      <button
-                        className="file-open-btn"
-                        onClick={() => openSecureFile(f.url, f.mimeType, true)}
-                      >
-                        🔍 เปิดรูป
-                      </button>
-                    ) : (
-                      <button
-                        className="file-open-btn"
-                        onClick={() => openSecureFile(f.url, f.mimeType, false)}
-                      >
-                        🔍 เปิดไฟล์
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </>
-            )}
-
-            <hr />
-
-            {/* Resume */}
-            <div className="file-preview-box">
-              <div className="file-info">
-                <span className="file-icon">📄</span>
-                <span className="file-name">{selectedIntern.resume_file}</span>
-              </div>
-
-              {isImage(selectedIntern.resume_file || "") ? (
-                // ถ้าเป็นรูป → โหลดด้วย axios + header แล้ว preview ใน modal
-                <button
-                  className="file-open-btn"
-                  onClick={async () => {
-                    try {
-                      const res = await axios.get(
-                        `${API_URL}/secure-file/${selectedIntern.resume_file}`,
-                        {
-                          responseType: "blob",
-                          headers: getAuthHeader(), // << ส่ง token ใน header
-                        }
-                      );
-
-                      const blob = new Blob(
-                        [res.data],
-                        { type: res.headers["content-type"] || "image/*" }
-                      );
-                      const url = URL.createObjectURL(blob);
-                      setImagePreview(url);
-                    } catch (err) {
-                      console.error("Open resume image failed:", err);
-                    }
-                  }}
-                >
-                  🔍 {STR[language].openFile}
-                </button>
-              ) : (
-                // ถ้าไม่ใช่รูป → โหลดด้วย axios + header แล้วเปิดหน้าใหม่
-                <button
-                  className="file-open-btn"
-                  onClick={async () => {
-                    try {
-                      const res = await axios.get(
-                        `${API_URL}/secure-file/${selectedIntern.resume_file}`,
-                        {
-                          responseType: "blob",
-                          headers: getAuthHeader(),
-                        }
-                      );
-
-                      const blob = new Blob(
-                        [res.data],
-                        { type: res.headers["content-type"] || "application/octet-stream" }
-                      );
-                      const url = URL.createObjectURL(blob);
-                      window.open(url, "_blank");
-                    } catch (err) {
-                      console.error("Open resume file failed:", err);
-                    }
-                  }}
-                >
-                  🔍 {STR[language].openFile}
-                </button>
-              )}
-            </div>
-
-
-            {/* Transcript */}
-            <div className="file-preview-box">
-              <div className="file-info">
-                <span className="file-icon">📄</span>
-                <span className="file-name">{selectedIntern.transcript_file}</span>
-              </div>
-
-              <button
-                className="file-open-btn"
-                onClick={async () => {
-                  try {
-                    const res = await axios.get(
-                      `${API_URL}/secure-file/${selectedIntern.transcript_file}`,
-                      {
-                        responseType: "blob",
-                        headers: getAuthHeader(),
-                      }
-                    );
-
-                    // เปิดไฟล์ในแท็บใหม่
-                    const fileURL = URL.createObjectURL(res.data);
-                    window.open(fileURL, "_blank");
-                  } catch (err) {
-                    console.error("Open transcript failed:", err);
-                  }
-                }}
-              >
-                🔍 {STR[language].openFile}
-              </button>
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                marginTop: "20px",
-              }}
-            >
-              <button
-                className="status-btn reject"
-                onClick={() => setShowModal(false)}
-              >
-                {STR[language].closes}
-              </button>
-
-              <button
-                className="email-btn"
-                onClick={() => sendEmail(selectedIntern)}
-              >
-                📧 {STR[language].sendmail}
-              </button>
-
-            </div>
-
-
-
-          </div>
-        </div>
-      )}
+      
 
       {/* IMAGE PREVIEW MODAL (อันเดียวพอ ไม่ซ้ำ) */}
       {imagePreview && (
@@ -771,12 +887,7 @@ function InternDashboard() {
             onClick={(e) => e.stopPropagation()}
           >
             <img src={imagePreview} alt="preview" className="preview-image" />
-            <button
-              className="modal-close"
-              onClick={() => setImagePreview(null)}
-            >
-              {STR[language].closes}
-            </button>
+
           </div>
         </div>
       )}

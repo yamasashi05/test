@@ -447,4 +447,68 @@ router.post("/:id/send-accept-email", authenticateToken, (req, res) => {
     });
 });
 
+// === ส่งอีเมลไม่ตอบรับนักศึกษาฝึกงาน ===
+router.post("/:id/send-reject-email", authenticateToken, (req, res) => {
+    const { id } = req.params;
+
+    const sql = `
+    SELECT id, name, surname, email, position
+    FROM internship_applicants
+    WHERE id = ?
+  `;
+
+    db.query(sql, [id], (err, rows) => {
+        if (err) {
+            console.error("❌ DB select failed:", err);
+            return res.status(500).json({ error: "Database error" });
+        }
+
+        if (!rows.length) {
+            return res.status(404).json({ error: "Applicant not found" });
+        }
+
+        const applicant = rows[0];
+
+        const html = `
+      <div style="font-family: 'Segoe UI', Tahoma, sans-serif; background: #fafafa; padding: 25px;">
+        <div style="max-width: 700px; margin: auto; background: white; padding: 30px; border-radius: 12px;">
+          <h2 style="color: #b71c1c; text-align: center;">Internship Application Result</h2>
+          <p>Dear <b>${applicant.name} ${applicant.surname}</b>,</p>
+          <p>
+            Thank you for your interest in the internship position
+            <b>${applicant.position}</b> at our company.
+          </p>
+          <p>
+            We have carefully reviewed your application, and we regret to inform you
+            that you have not been selected for this internship position at this time.
+          </p>
+          <p>
+            We greatly appreciate the time and effort you invested in your application and encourage you to apply again for future opportunities.
+          </p>
+          <p style="margin-top: 20px;">Best regards,<br/><b>Noppamas</b></p>
+        </div>
+      </div>
+    `;
+
+        transporter.sendMail(
+            {
+                from: process.env.SMTP_FROM,
+                to: applicant.email,
+                subject: "Internship Application Result",
+                html,
+            },
+            (mailErr, info) => {
+                if (mailErr) {
+                    console.error("❌ Reject email send failed:", mailErr);
+                    return res.status(500).json({ error: "Email send failed" });
+                }
+
+                console.log("📧 Reject email sent:", info.messageId);
+                return res.json({ ok: true, message: "Reject email sent successfully" });
+            }
+        );
+    });
+});
+
+
 module.exports = router;

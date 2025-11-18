@@ -107,12 +107,12 @@
   --filter-control-height: 52px;
 }
 
-.intern-dashboard .intern-filter-row > div {
+.intern-dashboard .intern-filter-row>div {
   display: flex;
   align-items: center;
 }
 
-.intern-dashboard .intern-filter-row > div > * {
+.intern-dashboard .intern-filter-row>div>* {
   width: 100%;
 }
 
@@ -179,14 +179,16 @@
 }
 
 @media (max-width: 767.98px) {
-  .intern-filter-row > div {
+  .intern-filter-row>div {
     margin-top: 4px;
   }
 }
+
 /* 🔸 ปุ่มสถานะ (ดีไซน์หรูแนว Uiverse.io) */
 .status-buttons {
   display: flex;
-  gap: 12px; /* 🔹 เว้นระยะระหว่างปุ่มให้เหมาะสม */
+  gap: 12px;
+  /* 🔹 เว้นระยะระหว่างปุ่มให้เหมาะสม */
   justify-content: flex-start;
 }
 
@@ -233,6 +235,7 @@
   color: rgb(0, 170, 110);
   border-color: rgb(0, 170, 110);
 }
+
 .status-btn.accept::before {
   background-color: rgb(0, 170, 110);
 }
@@ -242,6 +245,7 @@
   color: rgb(220, 80, 80);
   border-color: rgb(220, 80, 80);
 }
+
 .status-btn.reject::before {
   background-color: rgb(220, 80, 80);
 }
@@ -251,34 +255,32 @@
   color: rgb(193, 163, 98);
   border-color: rgb(193, 163, 98);
 }
+
 .status-btn.pending::before {
   background-color: rgb(193, 163, 98);
 }
+
 /* เปลี่ยนสีตัวหนังสือเวลาชี้ */
 .status-btn.accept:hover {
-  color: #fff; /* เขียวพื้นหลัง → ตัวหนังสือขาว */
+  color: #fff;
+  /* เขียวพื้นหลัง → ตัวหนังสือขาว */
 }
 
 .status-btn.reject:hover {
-  color: #fff; /* แดงพื้นหลัง → ตัวหนังสือขาว */
+  color: #fff;
+  /* แดงพื้นหลัง → ตัวหนังสือขาว */
 }
 
 .status-btn.pending:hover {
-  color: #212121; /* ทองพื้นหลัง → ตัวหนังสือดำ */
+  color: #212121;
+  /* ทองพื้นหลัง → ตัวหนังสือดำ */
 }
 
 .status-btn:active {
   transform: scale(0.98);
   transition: 0.15s;
 }
-.status-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  margin-right: 6px;
-  transition: background-color 0.4s ease, transform 0.2s ease;
-}
+
 
 .status-dot:active {
   transform: scale(1.4);
@@ -289,11 +291,7 @@
   border-bottom: 1px solid #eee;
   vertical-align: middle;
 }
-.dashboard-container {
-  font-family: "Prompt", sans-serif;
-  background-color: #f9fafc;
-  min-height: 100vh;
-}
+
 .dashboard-container {
   font-family: "Prompt", sans-serif;
   background-color: #f9fafc;
@@ -305,4 +303,148 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
+}
+
+.inline-card-wrapper {
+  display: block !important;
+  /* กันไม่ให้ติด table-cell */
+  width: 100%;
+}
+
+/* ปิดการโดนสไตล์จาก table / global */
+.inline-card-container.clean,
+.inline-card-container.clean * {
+  text-align: left !important;
+  color: var(--text-color) !important;
+  font-weight: normal !important;
+}
+
+/* โครงสร้างการ์ด */
+.inline-card-container.clean {
+  background: var(--card-bg);
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* หัวข้อ (label) */
+.item-block label {
+  font-size: 18px !important;
+  opacity: 0.6;
+  margin-bottom: 2px;
+  font-weight: 400 !important;
+}
+
+/* ค่าของข้อมูล */
+.item-block p {
+  margin: 0;
+  font-size: 16px !important;
+  font-weight: 500 !important;
+}
+
+/* เฉพาะชื่อให้เด่นขึ้น */
+.item-block p.name-value {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+}
+
+.two-col-layout {
+  display: flex;
+  gap: 30px;
+  width: 100%;
+}
+
+.left-col,
+.right-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.item-block label {
+  font-size: 16px !important;
+}
+
+.item-block p {
+  margin: 0;
+  font-size: 16px !important;
+  font-weight: 400 !important;
+}
+
+.name-value {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+}
+
+/* กล่องรวมไฟล์ (ทั้ง extraFiles / Resume / Transcript) */
+.item-block.full {
+  margin-top: 6px;
+  margin-bottom: 4px;
+}
+
+/* กล่องไฟล์ */
+.file-preview-box.clean {
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  /* เพิ่มความเข้มของขอบ */
+  background: var(--card-bg);
+  padding: 6px 10px;
+  /* ลด padding ให้แคบลง */
+  border-radius: 8px;
+  margin-top: 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  transition: 0.15s ease;
+}
+
+.file-preview-box.clean:hover {
+  border-color: rgb(1, 98, 254);
+  box-shadow: 0 0 5px rgba(0, 92, 251, 0.99);
+}
+
+/* ปรับกลุ่มข้อมูลไฟล์ */
+.file-info {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.file-info span {
+  font-size: 14px !important;
+}
+
+/* ปุ่มเปิดไฟล์แบบพรีเมียม */
+.file-open-btn {
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: #2d7df4;
+  color: white !important;
+  border: none;
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transition: 0.15s ease;
+}
+
+.file-open-btn:hover {
+  background: #1f5ec0;
+  transform: translateY(-1px);
+}
+
+.file-open-btn:active {
+  transform: scale(0.96);
+}
+
+
+@media (max-width: 768px) {
+  .two-col-layout {
+    flex-direction: column;
+    gap: 20px;
+  }
 }
