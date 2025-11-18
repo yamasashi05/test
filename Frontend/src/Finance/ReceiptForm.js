@@ -365,6 +365,7 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                         onChange={option => setInvoiceId(option ? option.value : null)}
                         placeholder={t('selectInvoicePlaceholder')}
                         isClearable
+                        classNamePrefix="select"
                     />
                 </Card.Body>
             </Card>
@@ -426,7 +427,7 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
 
 
     return (
-        <Card className="p-4 shadow-lg border-0 rounded-4" style={{ background: 'linear-gradient(135deg, #f8fafc 0%, #e0e7ff 100%)' }}>
+        <Card className="p-4 themed-card" >
             <Card.Body>
                 <div className="d-flex align-items-center mb-3">
                     <Card.Title className="fw-bold fs-3 text-primary mb-0 flex-grow-1">
@@ -440,7 +441,7 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                 </div>
 
                 {invoice && (
-                    <Card className="mb-3 border-0 shadow-sm rounded-3" style={{ background: '#f1f5f9' }}>
+                    <Card className="mb-3 themed-subcard" >
                         <Card.Body className="py-2">
                             <Row>
                                 <Col md={4} xs={12} className="mb-2 mb-md-0">

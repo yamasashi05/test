@@ -2029,7 +2029,7 @@ export default function TaxMonthlyCards() {
           <Form.Group controlId="addCompanySelect">
             <Form.Label>{L.company}</Form.Label>
             <Select
-              classNamePrefix="add-company-select"
+              classNamePrefix="select"
               options={addCompanyOptions}
               value={addCompanyOptions.find(opt => opt.value === selectedCompanyIdToAdd) || null}
               onChange={(option) => setSelectedCompanyIdToAdd(option ? option.value : null)}

@@ -314,7 +314,7 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId
                 <div
                     className="d-flex flex-wrap justify-content-center gap-2 py-2 mb-3 shadow-sm rounded-pill"
                     style={{
-                        background: "#f6faff",
+                        
                         borderRadius: 32,
                         minWidth: 330,
                         boxShadow: "0 2px 12px #d3e0f6",
@@ -324,7 +324,12 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId
                         size="md"
                         className="px-4 fw-bold"
                         variant={tabFilter === "all" ? "primary" : "outline-primary"}
-                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" , background:
+                    tabFilter === "all"
+                      ? "var(--bs-primary)"
+                      : "var(--app-body-bg)",
+                          
+                        }}
                         onClick={() => setTabFilter("all")}
                     >
                         ทั้งหมด{" "}
@@ -334,7 +339,11 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId
                         size="md"
                         className="px-4 fw-bold"
                         variant={tabFilter === "draft" ? "warning" : "outline-warning"}
-                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" ,
+                  background:
+                    tabFilter === "draft"
+                      ? "var(--bs-warning)"
+                      : "var(--app-body-bg)",}}
                         onClick={() => setTabFilter("draft")}
                     >
                         ฉบับร่าง{" "}
@@ -344,7 +353,10 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId
                         size="md"
                         className="px-4 fw-bold"
                         variant={tabFilter === "approved" ? "success" : "outline-success"}
-                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s",background:
+                    tabFilter === "approved"
+                      ? "var(--bs-success)"
+                      : "var(--app-body-bg)", }}
                         onClick={() => setTabFilter("approved")}
                     >
                         อนุมัติแล้ว{" "}
@@ -354,7 +366,10 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId
                         size="md"
                         className="px-4 fw-bold"
                         variant={tabFilter === "cancelled" ? "secondary" : "outline-secondary"}
-                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
+                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" ,background:
+                    tabFilter === "cancelled"
+                      ? "var(--bs-secondary)"
+                      : "var(--app-body-bg)",}}
                         onClick={() => setTabFilter("cancelled")}
                     >
                         ยกเลิกแล้ว{" "}
@@ -364,7 +379,7 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId
                 <div
                   className="text-center shadow-sm"
                   style={{
-                      background: "#fff",
+                      background: "var(--app-body-bg)",
                       border: "1px solid #012974ff",
                       borderRadius: 18,
                       padding: "12px 32px",

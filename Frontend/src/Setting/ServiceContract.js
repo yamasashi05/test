@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import * as XLSX from 'xlsx';
@@ -2749,6 +2749,7 @@ export default function ServiceContract() {
                       placeholder="ค้นหา/เลือกบริษัท SME..."
                       menuPortalTarget={typeof document !== "undefined" ? document.body : null}
                       menuPosition="fixed"
+                      classNamePrefix="select"
                       styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
                     />
                   </Form.Group>

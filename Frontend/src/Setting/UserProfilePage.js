@@ -309,9 +309,9 @@ export default function UserProfilePage() {
   };
 
   return (
-    <div className="bg-body-tertiary min-vh-100 py-3">
+    <div className=" min-vh-100 py-3">
       <div className="container" style={{ maxWidth: 720 }}>
-        <div className="rounded-4 shadow-lg overflow-hidden bg-white border-0">
+        <div className="rounded-4 shadow-lg overflow-hidden bg-white  border-0">
           <div
             className="p-3 p-md-4"
             style={{

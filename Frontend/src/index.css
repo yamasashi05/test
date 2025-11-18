@@ -317,7 +317,9 @@ code {
   color: var(--app-input-text) !important;
 }
 
-
+.select__single-value {
+  color: var(--app-input-text) !important;
+}
 
 
 
@@ -756,3 +758,41 @@ body.ai-assistant-no-scroll .container-fluid {
   padding-top: 0 !important;
   padding-bottom: 0 !important;
 }
+
+/* ==========================
+   UNIVERSAL THEMED CARD
+========================== */
+.themed-card {
+  background: var(--app-surface-bg) !important;
+  color: var(--app-body-color) !important;
+  border: 1px solid var(--app-border-color) !important;
+  border-radius: 1rem;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+}
+
+/* สำหรับ Card ย่อย เช่น invoice items */
+.themed-subcard {
+  background: var(--app-surface-subtle) !important;
+  color: var(--app-body-color) !important;
+  border: 1px solid var(--app-border-color) !important;
+  border-radius: .75rem;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+
+/* สำหรับ header section หรือเมนูแท็บ */
+.themed-header {
+  background: var(--app-surface-subtle) !important;
+  color: var(--app-body-color) !important;
+  border-bottom: 1px solid var(--app-border-color) !important;
+}
+
+/* ตารางในธีม */
+.themed-table table {
+  background: var(--app-surface-bg) !important;
+  color: var(--app-body-color) !important;
+  border-color: var(--app-border-color) !important;
+}
+.themed-table thead {
+  background: var(--app-surface-subtle) !important;
+}
+
