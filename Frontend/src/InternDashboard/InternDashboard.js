@@ -217,34 +217,28 @@ function InternDashboard() {
 
     window.location.reload();
   };
+  const sendEmail = async (intern) => {
+    try {
+      await axios.post(
+        `${API_URL}/api/internship-applicants/${intern.id}/send-accept-email`,
+        {},
+        { headers: getAuthHeader() }
+      );
 
-  const sendEmail = (intern) => {
-    const email = intern.email;
-    const subject = encodeURIComponent("แจ้งผลการสมัครฝึกงาน");
-    const body = encodeURIComponent(
-      `สวัสดีคุณ ${intern.name} ${intern.surname}
-
-ขอบคุณที่สนใจสำหรับการสมัครฝึกงานกับบริษัทของเรา
-ทางทีมงานได้รับใบสมัครของคุณเรียบร้อยแล้ว
-
-เราจะติดต่อกลับโดยเร็วที่สุดครับ/ค่ะ
-
-ขอแสดงความนับถือ
-ฝ่ายบุคคล`
-    );
-
-    window.open(
-      `https://mail.google.com/mail/?view=cm&fs=1&to=${email}&su=${subject}&body=${body}`,
-      "_blank"
-    );
+      alert("📧 ส่งอีเมลตอบรับเรียบร้อยแล้ว");
+    } catch (err) {
+      console.error("Send email failed:", err);
+      alert("ส่งอีเมลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+    }
   };
+
 
 
   const isImage = (filename) => {
     return /\.(jpg|jpeg|png|gif)$/i.test(filename);
   };
 
-  
+
   const openSecureFile = async (fileUrl, mimeType, isImageFile = false) => {
     try {
       const fileName = fileUrl.split("/").pop();

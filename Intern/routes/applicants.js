@@ -6,12 +6,24 @@ const fs = require("fs");
 const db = require('../db');
 const { ipDailyRateLimit } = require("../middlewares/ipDailyRateLimit");
 const authenticateToken = require('../middlewares/authenticateToken');
+const nodemailer = require("nodemailer");
 
 
 
 // === เตรียมโฟลเดอร์อัปโหลด ===
 const uploadDir = path.join(__dirname, "..", "uploads");
 if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+
+//  === Email Transporter ===
+const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT) || 587,
+    secure: false,
+    auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS,
+    },
+});
 
 // === ตั้งค่า multer ===
 const storage = multer.diskStorage({
@@ -266,6 +278,173 @@ router.put("/:id", authenticateToken, (req, res) => {
 
 });
 
+// === ส่งอีเมลตอบรับนักศึกษาฝึกงาน (พร้อมโลโก้ + Template บริษัท) ===
+router.post("/:id/send-accept-email", authenticateToken, (req, res) => {
+    const { id } = req.params;
 
+    const sql = `
+      SELECT id, name, surname, email, position, start_date, finish_date
+      FROM internship_applicants
+      WHERE id = ?
+    `;
+
+    db.query(sql, [id], (err, rows) => {
+        if (err) {
+            console.error("❌ DB select failed:", err);
+            return res.status(500).json({ error: "Database error" });
+        }
+
+        if (!rows.length) {
+            return res.status(404).json({ error: "Applicant not found" });
+        }
+
+        const applicant = rows[0];
+
+        // =============================
+        //      HTML Email Template
+        // =============================
+
+        const html = `
+        <div style="font-family: 'Segoe UI', Tahoma, sans-serif; background: #fafafa; padding: 25px;"> 
+
+            <!-- Logo -->
+            <div style="text-align: center; margin-bottom: 20px;">
+                <img src="cid:CompanyLogo" 
+                     alt="Company Logo" 
+                     style="width: 120px; border-radius: 8px;" />
+            </div>
+
+            <!-- Content Box -->
+            <div style="
+                background: white; 
+                max-width: 700px; 
+                margin: auto; 
+                padding: 30px;
+                border-radius: 12px; 
+                border: 1px solid #e6e6e6; 
+                box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+            ">
+            
+                <h2 style="color: #b71c1c; margin-top: 0; text-align: center;">
+                    Internship Acceptance Confirmation
+                </h2>
+
+                <p>Dear <b>${applicant.name} ${applicant.surname}</b>,</p>
+
+                <p>
+                    We are pleased to confirm your internship placement at our organization.  
+                    Please review the following details carefully:
+                </p>
+
+                <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+
+                <!-- Internship Details -->
+                <h3 style="color: #c62828;">Internship Details</h3>
+
+                <p><b>Position:</b> ${applicant.position}</p>
+                <p><b>Location:</b> Ladprao 48, Bangkok</p>
+                <p><b>Internship Period:</b> January to December 2025</p>
+
+                <ul>
+                    <li><b>January - May:</b> Monday to Saturday</li>
+                    <li>
+                        <b>June - December:</b>
+                        <ul>
+                            <li>1st & 2nd weeks: Monday to Saturday</li>
+                            <li>3rd & 4th weeks: Monday to Friday</li>
+                        </ul>
+                    </li>
+                    <li><b>Working Hours:</b> 08:30 AM - 05:30 PM</li>
+                </ul>
+
+                <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+
+                <!-- Compensation -->
+                <h3 style="color: #c62828;">Compensation</h3>
+
+                <ul>
+                    <li>
+                        <b>Daily Allowance:</b> 250 THB 
+                        <span style="color: gray;">
+                            (including performance bonus, subject to conditions)
+                        </span>
+                    </li>
+                </ul>
+
+                <p style="font-style: italic; color: #666;">
+                    *Bonus applies only when there is no absence, no lateness and no leave during the month.*
+                </p>
+
+                <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+
+                <!-- Dress Code -->
+                <h3 style="color: #c62828;">Dress Code</h3>
+
+                <ul>
+                    <li>Proper attire: collared shirts & formal pants/skirts (no shorts)</li>
+                    <li>No jeans or open-toe sandals</li>
+                    <li>Bring indoor slippers</li>
+                    <li>Bring reusable insulated water bottle</li>
+                </ul>
+
+                <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+
+                <!-- Preparation -->
+                <h3 style="color: #c62828;">Pre-Internship Preparation</h3>
+
+                <p>Please study the following topics beforehand:</p>
+
+                <ol>
+                    <li>Backend</li>
+                    <li>API (ESP service for OCR)</li>
+                    <li>Database Design</li>
+                    <li>Middleware, Authentication, Validation</li>
+                </ol>
+
+                <p style="margin-top: 20px;">
+                    The company certification letter is attached for university submission.
+                </p>
+
+                <br/>
+                <p>Regards,<br/><b>Noppamas</b></p>
+            </div>
+        </div>
+        `;
+
+        // =============================
+        //        Send Email
+        // =============================
+
+        transporter.sendMail(
+            {
+                from: process.env.SMTP_FROM,
+                to: applicant.email,
+                subject: "Internship Acceptance Confirmation",
+                html,
+                attachments: [
+                    {
+                        filename: "logo-oa.png",
+                        path: path.join(__dirname, "..", "static", "logo-oa.png"),
+                        cid: "CompanyLogo"
+                    },
+                    {
+                        filename: "68.7.3 หนังสือรับรองบริษัท_บจ.อรไทย.pdf",
+                        path: path.join(__dirname, "..", "static", "68.7.3 หนังสือรับรองบริษัท_บจ.อรไทย.pdf")
+                    }
+                ]
+
+            },
+            (mailErr, info) => {
+                if (mailErr) {
+                    console.error("❌ Email send failed:", mailErr);
+                    return res.status(500).json({ error: "Email send failed" });
+                }
+
+                console.log("📧 Email sent:", info.messageId);
+                return res.json({ ok: true, message: "Email sent successfully" });
+            }
+        );
+    });
+});
 
 module.exports = router;
