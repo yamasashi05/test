@@ -1152,12 +1152,7 @@ export default function TaxMonthlyCards() {
           }
         });
 
-        console.log("🧩 Final grouped:", grouped);
-        console.log("📝 Form data:", form);
-        console.log("💰 Totals:", totals);
-
-        console.log("📦 Customers response:", companiesRes.data);
-        console.log("📦 Checklist response:", checklistRes.data);
+       
 
         setCompanies(companiesRes.data || []);
         setDataByCompany(grouped);
@@ -1463,7 +1458,7 @@ export default function TaxMonthlyCards() {
   // เปลี่ยนเดือน/ปีทั้งหน้า
   // --------------------------------------------
   const handleGlobalMonthYearChange = (newYear, newMonth) => {
-    console.log("🔵 handleGlobalMonthYearChange:", { newYear, newMonth });
+
     setHeaderData((prev) => ({ ...prev, year: newYear, month: newMonth }));
     setGlobalHeaderData({ year: newYear, month: newMonth });
     fetchAll(newYear, newMonth);
@@ -1731,42 +1726,36 @@ export default function TaxMonthlyCards() {
   // };
 
   const handleSaveAll = async () => {
-    console.log("▶️ handleSaveAll() START");
-    console.log("activeCompany:", activeCompany);
-    console.log("headerData:", headerData);
-    console.log("modalSelectedItems:", modalSelectedItems);
-    console.log("editingForm:", editingForm);
+
 
     if (!activeCompany) {
-      console.log("⛔ No active company — exit");
+
       return;
     }
 
     const { year, month, invoice_by } = headerData;
     const monthStr = `${year}-${String(month).padStart(2, "0")}`;
 
-    console.log("Computed monthStr:", monthStr);
+
 
     try {
       for (const code of modalSelectedItems) {
-        console.log("--------------");
-        console.log(`🟦 Processing item_type: ${code}`);
+      
 
         const key = `${activeCompany.id}_${code}`;
         const data = editingForm[key];
 
-        console.log("FormKey:", key);
-        console.log("Data from editingForm:", data);
+    
 
         if (!data) {
-          console.log("⚠️ No data found for this item, skipping...");
+        
           continue;
         }
 
         const amount = parseFloat(data?.amount || 0);
 
         if (amount > 0 && !data?.payment_type) {
-          console.log("⚠️ Missing payment_type for:", code);
+        
 
           setTriedSubmit(true);
           return MySwal.fire({
@@ -1786,18 +1775,16 @@ export default function TaxMonthlyCards() {
           ...data,
         };
 
-        console.log("📤 POST /api/monthly-tax-checklists payload:", payload);
+     
 
         const res = await axios.post("/api/monthly-tax-checklists", payload, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
-        console.log("📥 POST Response:", res.data);
+    
       }
 
-      console.log("===============");
-      console.log("🔍 Comparing changes vs old data");
-      console.log("dataByCompany:", dataByCompany);
+      
 
       const updatedItems = modalSelectedItems.flatMap((code) => {
         const key = `${activeCompany.id}_${code}`;
@@ -1805,9 +1792,7 @@ export default function TaxMonthlyCards() {
           dataByCompany[activeCompany.id]?.checklists?.[code] || {};
         const newData = editingForm[key] || {};
 
-        console.log(`📌 Compare item: ${code}`);
-        console.log("Old:", oldData);
-        console.log("New:", newData);
+       
 
         const changes = [];
         const fields = {
@@ -1824,7 +1809,7 @@ export default function TaxMonthlyCards() {
           const newValue = newData[field] ?? "-";
 
           if (oldValue !== newValue) {
-            console.log(`✏️ Changed: ${field} | ${oldValue} → ${newValue}`);
+           
             changes.push(
               `<div><small>└ ${esc(fields[field])}: ${esc(oldValue)} → ${esc(
                 newValue
@@ -1841,7 +1826,7 @@ export default function TaxMonthlyCards() {
           : [];
       });
 
-      console.log("🟢 Final updatedItems:", updatedItems);
+     
 
       const company = companies.find((c) => c.id === activeCompany.id);
       const companyName = company?.name || L.unknownCompany;
@@ -1855,18 +1840,18 @@ export default function TaxMonthlyCards() {
             : '<div class="text-muted">ไม่มีการเปลี่ยนแปลง</div>',
       });
 
-      console.log("📡 Sending socket event checklistUpdated");
+      
       socketRef.current?.emit("checklistUpdated", {
         company_id: activeCompany.id,
         items: updatedItems,
         name: companyName,
       });
 
-      console.log("🔄 Re-fetching all data...");
+     
       await fetchAll();
 
       if (pendingManualCompaniesRef.current.has(activeCompany.id)) {
-        console.log("🟠 This company was manually added. Updating state...");
+       
         pendingManualCompaniesRef.current.delete(activeCompany.id);
 
         setManuallyAddedCompanies((prev) => {
@@ -1876,10 +1861,10 @@ export default function TaxMonthlyCards() {
         });
       }
 
-      console.log("📪 Closing modal");
+    
       setShowModal(false);
 
-      console.log("✔️ handleSaveAll() FINISHED");
+     
     } catch (err) {
       console.error("❌ Save Error:", err);
       showToast({ icon: "error", title: "บันทึกไม่สำเร็จ" });
