@@ -1,0 +1,88 @@
+@import url('https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap');
+
+body {
+  margin: 0;
+}
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+}
+
+:root {
+  /* ----- Base ----- */
+  --app-body-bg: #f5f7fa;
+  --app-body-color: #1e293b;
+
+  /* ----- Surface Layers ----- */
+  --app-surface-bg: #ffffff;
+  --app-surface-subtle: #f1f5f9;
+  --app-surface-hover: #e2e8f0;
+
+  /* ----- Borders & Lines ----- */
+  --app-border-color: rgba(0, 0, 0, 0.15);
+  --app-border-strong: rgba(0, 0, 0, 0.25);
+
+  /* ----- Muted / Secondary Text ----- */
+  --app-muted-color: #64748b;
+
+  /* ----- Inputs ----- */
+  --app-input-bg: #ffffff;
+  --app-input-border: #cbd5e1;
+  --app-input-text: #1e293b;
+  --app-input-placeholder: #94a3b8;
+
+  /* ----- Focus / State Colors ----- */
+  --app-focus-ring: rgba(99, 102, 241, 0.35);  /* indigo */
+  --app-active-bg: #e0e7ff;
+  --app-active-text: #4338ca;
+
+  /* ----- Primary Brand ----- */
+  --app-primary: #6366f1;      /* indigo 500 */
+  --app-primary-light: #a5b4ff;
+  --app-primary-dark: #4338ca;
+
+  /* ----- Danger / Warning / Success ----- */
+  --app-danger: #ef4444;
+  --app-warning: #f59e0b;
+  --app-success: #22c55e;
+}
+
+:root[data-bs-theme="dark"] {
+  /* ----- Base ----- */
+  --app-body-bg: #0f172a;
+  --app-body-color: #e2e8f0;
+
+  /* ----- Surface Layers ----- */
+  --app-surface-bg: #1e293b;
+  --app-surface-subtle: #162033;
+  --app-surface-hover: #26354d;
+
+  /* ----- Borders & Lines ----- */
+  --app-border-color: rgba(148, 163, 184, 0.25);
+  --app-border-strong: rgba(148, 163, 184, 0.4);
+
+  /* ----- Muted / Secondary Text ----- */
+  --app-muted-color: rgba(148,163,184,0.75);
+
+  /* ----- Inputs ----- */
+  --app-input-bg: #1e293b;
+  --app-input-border: #334155;
+  --app-input-text: #e2e8f0;
+  --app-input-placeholder: #94a3b8;
+
+  /* ----- Focus / State Colors ----- */
+  --app-focus-ring: rgba(99, 102, 241, 0.45); /* indigo glow */
+  --app-active-bg: rgba(99,102,241,0.15);
+  --app-active-text: #c7d2fe;
+
+  /* ----- Primary ----- */
+  --app-primary: #818cf8;
+  --app-primary-light: #c7d2fe;
+  --app-primary-dark: #4f46e5;
+
+  /* ----- State Colors ----- */
+  --app-danger: #f87171;
+  --app-warning: #fbbf24;
+  --app-success: #4ade80;
+}
+

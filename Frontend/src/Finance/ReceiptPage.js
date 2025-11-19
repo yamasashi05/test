@@ -54,6 +54,45 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
     receiptWith: 0,
     receiptWithout: 0,
   });
+  const [sortConfig, setSortConfig] = useState({ key: "id", direction: "asc" });
+
+  const applySort = (data, key, direction) => {
+    return data.sort((a, b) => {
+      if (key === "receipt_ref") {
+        const aRef = (a.receipt_refs || a.receipt_ref || "").toString().toLowerCase();
+        const bRef = (b.receipt_refs || b.receipt_ref || "").toString().toLowerCase();
+        return direction === "asc" ? aRef.localeCompare(bRef) : bRef.localeCompare(aRef);
+      }
+
+      let aVal = 0;
+      let bVal = 0;
+
+      if (key === "subtotal") {
+        aVal = parseFloat(a.subtotal) || 0;
+        bVal = parseFloat(b.subtotal) || 0;
+      } else if (key === "total") {
+        aVal = parseFloat(a.total) || 0;
+        bVal = parseFloat(b.total) || 0;
+      } else {
+        aVal = Number(a.id) || 0;
+        bVal = Number(b.id) || 0;
+      }
+
+      return direction === "asc" ? aVal - bVal : bVal - aVal;
+    });
+  };
+
+  const handleSort = (key) => {
+    const direction =
+      sortConfig.key === key && sortConfig.direction === "asc" ? "desc" : "asc";
+    setSortConfig({ key, direction });
+    setQuotations((prev) => applySort([...prev], key, direction));
+  };
+
+  const getSortIcon = (key) => {
+    if (sortConfig.key !== key) return "↕️";
+    return sortConfig.direction === "asc" ? "⬇️" : "⬆️";
+  };
 
   const getQStatus = (q) => (q.quotation_status || q.status || '').toLowerCase();
   const getInvoiceStatus = (q) => (q.invoice_status || '').toLowerCase();
@@ -141,7 +180,7 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
           return acc;
         }, {})
       );
-      setQuotations(uniqueData);
+      setQuotations(applySort([...uniqueData], sortConfig.key, sortConfig.direction));
       // Stats
       const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
       const withoutQuotationNo = uniqueData.filter(
@@ -254,14 +293,18 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
       toast.success(`สถานะใบเสนอราคาถูกเปลี่ยนเป็น ${targetStatus}`);
 
       setQuotations((prev) =>
-        prev.map((q) =>
-          q.id === id
-            ? {
-                ...q,
-                quotation_status: targetStatus,
-                invoice_ref: invoice_ref || q.invoice_ref,
-              }
-            : q
+        applySort(
+          prev.map((q) =>
+            q.id === id
+              ? {
+                  ...q,
+                  quotation_status: targetStatus,
+                  invoice_ref: invoice_ref || q.invoice_ref,
+                }
+              : q
+          ),
+          sortConfig.key,
+          sortConfig.direction
         )
       );
 
@@ -501,15 +544,21 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
                   />
                 </th>
                 <th>อัปเดตสถานะ</th>
-                <th>ใบเสร็จรับเงิน</th>
+                <th onClick={() => handleSort("receipt_ref")} style={{ cursor: "pointer" }}>
+                  ใบเสร็จรับเงิน {getSortIcon("receipt_ref")}
+                </th>
                 <th>สถานะ</th>
                 <th>วันที่</th>
                 <th>ใบแจ้งหนี้</th>
                 <th>ชื่อลูกค้า</th>
                 <th>รายละเอียดการชำระเงิน</th>
                 <th>สินค้า</th>
-                <th>ยอดเงินรวม</th>
-                <th>ยอดสุทธิ</th>
+                <th onClick={() => handleSort("subtotal")} style={{ cursor: "pointer" }}>
+                  ยอดเงินรวม {getSortIcon("subtotal")}
+                </th>
+                <th onClick={() => handleSort("total")} style={{ cursor: "pointer" }}>
+                  ยอดสุทธิ {getSortIcon("total")}
+                </th>
               </tr>
             </thead>
             <tbody>

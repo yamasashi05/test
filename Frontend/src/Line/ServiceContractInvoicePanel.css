@@ -1,5 +1,5 @@
 .service-invoice-panel {
-  background: linear-gradient(180deg, #f4f7ff 0%, #ffffff 40%, #ffffff 100%);
+  /* background: linear-gradient(180deg, #f4f7ff 0%, #ffffff 40%, #ffffff 100%); */
   /* Reduce overall section height to content, not full viewport */
   min-height: 0;
 }
@@ -126,7 +126,7 @@
 }
 
 .panel-info {
-  background: #ffffff;
+ 
   border-radius: 18px;
   padding: 1rem 1.5rem;
   display: flex;
@@ -155,7 +155,8 @@
   padding: 0.35rem 1rem;
   border-radius: 999px;
   background: rgba(67, 97, 238, 0.08);
-  color: #22306d;
+  
+  border: 1px solid #686c7c;
   font-weight: 600;
   text-transform: uppercase;
   font-size: 0.78rem;
@@ -199,8 +200,8 @@
 }
 
 .badge-soft-primary {
-  background: rgba(67, 97, 238, 0.12);
-  color: #2a3d91;
+  color: #333437;
+  background-color: #d2f1fb;
   font-weight: 600;
   padding: 0.45rem 0.85rem;
 }
@@ -249,7 +250,7 @@
   border-radius: 16px;
   padding: 1.25rem 1.5rem;
   border: 1px solid rgba(67, 97, 238, 0.15);
-  color: #24336c;
+
 }
 
 .highlight-card.neutral {

@@ -61,6 +61,45 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
     receiptWith: 0,
     receiptWithout: 0,
   });
+  const [sortConfig, setSortConfig] = useState({ key: "id", direction: "asc" });
+
+  const applySort = (data, key, direction) => {
+    return data.sort((a, b) => {
+      if (key === "invoice_ref") {
+        const aRef = (a.invoice_ref || "").toString().toLowerCase();
+        const bRef = (b.invoice_ref || "").toString().toLowerCase();
+        return direction === "asc" ? aRef.localeCompare(bRef) : bRef.localeCompare(aRef);
+      }
+
+      let aVal = 0;
+      let bVal = 0;
+
+      if (key === "subtotal") {
+        aVal = parseFloat(a.subtotal) || 0;
+        bVal = parseFloat(b.subtotal) || 0;
+      } else if (key === "total") {
+        aVal = parseFloat(a.total) || 0;
+        bVal = parseFloat(b.total) || 0;
+      } else {
+        aVal = Number(a.id) || 0;
+        bVal = Number(b.id) || 0;
+      }
+
+      return direction === "asc" ? aVal - bVal : bVal - aVal;
+    });
+  };
+
+  const handleSort = (key) => {
+    const direction =
+      sortConfig.key === key && sortConfig.direction === "asc" ? "desc" : "asc";
+    setSortConfig({ key, direction });
+    setQuotations((prev) => applySort([...prev], key, direction));
+  };
+
+  const getSortIcon = (key) => {
+    if (sortConfig.key !== key) return "↕️";
+    return sortConfig.direction === "asc" ? "⬇️" : "⬆️";
+  };
 
   const getInvoiceStatus = (inv) => (inv.invoice_status || '').toLowerCase();
   const getQStatus = (inv) => (inv.quotation_status || inv.status || '').toLowerCase();
@@ -185,7 +224,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
         return !archivedOrigIds.has(String(row.id));
       });
       const combined = [...activeWithoutDuplicates, ...archivedData];
-      setQuotations(combined);
+      setQuotations(applySort([...combined], sortConfig.key, sortConfig.direction));
 
       const withQuotationNo = combined.filter((q) => q.quotation_no).length;
       const withoutQuotationNo = combined.filter((q) => !q.quotation_no).length;
@@ -450,78 +489,132 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
         <Row className="mb-2">
             <Col xs={12} className="d-flex flex-column align-items-center">
                 <div
-                    className="d-flex flex-wrap justify-content-center gap-2 py-2 mb-3 shadow-sm rounded-pill"
-                    style={{
-                        background: "#f6faff",
-                        borderRadius: 32,
-                        minWidth: 330,
-                        boxShadow: "0 2px 12px #ffffff",
-                    }}
-                >
-                    <Button
-                        size="md"
-                        className="px-4 fw-bold"
-                        variant={tabFilter === "all" ? "primary" : "outline-primary"}
-                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
-                        onClick={() => setTabFilter("all")}
-                    >
-                        ทั้งหมด{" "}
-                        <span className="badge bg-light text-dark ms-1">{quotations.length}</span>
-                    </Button>
-                    <Button
-                        size="md"
-                        className="px-4 fw-bold"
-                        variant={tabFilter === "draft" ? "warning" : "outline-warning"}
-                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
-                        onClick={() => setTabFilter("draft")}
-                    >
-                        รอตอบรับ{" "}
-                        <span className="badge bg-light text-dark ms-1">{countDraft}</span>
-                    </Button>
-                    <Button
-                        size="md"
-                        className="px-4 fw-bold"
-                        variant={tabFilter === "expired" ? "danger" : "outline-danger"}
-                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
-                        onClick={() => setTabFilter("expired")}
-                    >
-                        พ้นกำหนด{" "}
-                        <span className="badge bg-light text-dark ms-1">{countExpired}</span>
-                    </Button>
-                    <Button
-                        size="md"
-                        className="px-4 fw-bold"
-                        variant={tabFilter === "approved" ? "success" : "outline-success"}
-                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
-                        onClick={() => setTabFilter("approved")}
-                    >
-                        ยอมรับแล้ว{" "}
-                        <span className="badge bg-light text-dark ms-1">{countApproved}</span>
-                    </Button>
-                    <Button
-                        size="md"
-                        className="px-4 fw-bold"
-                        variant={tabFilter === "cancelled" ? "secondary" : "outline-secondary"}
-                        style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
-                        onClick={() => setTabFilter("cancelled")}
-                    >
-                        ปฏิเสธแล้ว{" "}
-                        <span className="badge bg-light text-dark ms-1">{countCancelled}</span>
-                    </Button>
-                </div>
-                <div
-                    className="text-center shadow-sm"
-                    style={{
-                        background: "#fff",
-                        border: "1px solid #012974ff",
-                        borderRadius: 18,
-                        padding: "12px 32px",
-                        display: "inline-block",
-                        fontSize: 16,
-                        marginTop: 0,
-                        boxShadow: "0 2px 8px #f3f5fb",
-                    }}
-                >
+                              className="d-flex flex-wrap justify-content-center gap-2 py-2 mb-3 shadow-sm rounded-pill"
+                              style={{
+                               
+                                borderRadius: 32,
+                                minWidth: 330,
+                                boxShadow: "0 2px 12px #d3e0f6",
+                              }}
+                            >
+                              <Button
+                                size="md"
+                                className="px-4 fw-bold"
+                                variant={tabFilter === "all" ? "primary" : "outline-primary"}
+                                style={{
+                                  borderRadius: 20,
+                                  minWidth: 110,
+                                  transition: "0.2s",
+                                  background:
+                                    tabFilter === "all"
+                                      ? "var(--bs-primary)"
+                                      : "var(--app-body-bg)",
+                                }}
+                                onClick={() => setTabFilter("all")}
+                              >
+                                ทั้งหมด{" "}
+                                <span className="badge bg-light text-dark ms-1">
+                                  {quotations.length}
+                                </span>
+                              </Button>
+                              <Button
+                                size="md"
+                                className="px-4 fw-bold"
+                                variant={tabFilter === "draft" ? "warning" : "outline-warning"}
+                                style={{
+                                  borderRadius: 20,
+                                  minWidth: 110,
+                                  transition: "0.2s",
+                                  background:
+                                    tabFilter === "draft"
+                                      ? "var(--bs-warning)"
+                                      : "var(--app-body-bg)",
+                                }}
+                                onClick={() => setTabFilter("draft")}
+                              >
+                                รอตอบรับ{" "}
+                                <span className="badge bg-light text-dark ms-1">
+                                  {countDraft}
+                                </span>
+                              </Button>
+                              <Button
+                                size="md"
+                                className="px-4 fw-bold"
+                                variant={tabFilter === "expired" ? "danger" : "outline-danger"}
+                                style={{
+                                  borderRadius: 20,
+                                  minWidth: 110,
+                                  transition: "0.2s",
+                                  background:
+                                    tabFilter === "expired"
+                                      ? "var(--bs-danger)"
+                                      : "var(--app-body-bg)",
+                                }}
+                                onClick={() => setTabFilter("expired")}
+                              >
+                                พ้นกำหนด{" "}
+                                <span className="badge bg-light text-dark ms-1">
+                                  {countExpired}
+                                </span>
+                              </Button>
+                              <Button
+                                size="md"
+                                className="px-4 fw-bold"
+                                variant={
+                                  tabFilter === "approved" ? "success" : "outline-success"
+                                }
+                                style={{
+                                  borderRadius: 20,
+                                  minWidth: 110,
+                                  transition: "0.2s",
+                                  background:
+                                    tabFilter === "approved"
+                                      ? "var(--bs-success)"
+                                      : "var(--app-body-bg)",
+                                }}
+                                onClick={() => setTabFilter("approved")}
+                              >
+                                ยอมรับแล้ว{" "}
+                                <span className="badge bg-light text-dark ms-1">
+                                  {countApproved}
+                                </span>
+                              </Button>
+                              <Button
+                                size="md"
+                                className="px-4 fw-bold"
+                                variant={
+                                  tabFilter === "cancelled" ? "secondary" : "outline-secondary"
+                                }
+                                style={{
+                                  borderRadius: 20,
+                                  minWidth: 110,
+                                  transition: "0.2s",
+                                  background:
+                                    tabFilter === "cancelled"
+                                      ? "var(--bs-secondary)"
+                                      : "var(--app-body-bg)",
+                                }}
+                                onClick={() => setTabFilter("cancelled")}
+                              >
+                                ปฎิเสธแล้ว{" "}
+                                <span className="badge bg-light text-dark ms-1">
+                                  {countCancelled}
+                                </span>
+                              </Button>
+                            </div>
+                            <div
+                              className="text-center shadow-sm"
+                              style={{
+                                background: "var(--app-body-bg)",
+                                border: "1px solid #012974ff",
+                                borderRadius: 18,
+                                padding: "12px 32px",
+                                display: "inline-block",
+                                fontSize: 16,
+                                marginTop: 0,
+                                boxShadow: "0 2px 8px #f3f5fb",
+                              }}
+                            >
                     <span style={{ color: "#0d6efd", fontWeight: "bold" }}>
                         📄 ทั้งหมด: {quotations.length}
                     </span>
@@ -549,12 +642,18 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
               <tr className="align-middle text-center" style={{ fontSize: 16, fontWeight: 600 }}>
                 <th style={{ width: 40 }}></th>
                 <th style={{ width: 120 }}>อัปเดตสถานะ</th>
-                <th>เลขที่ใบแจ้งหนี้</th>
+                <th onClick={() => handleSort("invoice_ref")} style={{ cursor: "pointer" }}>
+                  เลขที่ใบแจ้งหนี้ {getSortIcon("invoice_ref")}
+                </th>
                 <th>วันที่ออก</th>
                 <th>ใบเสร็จอ้างอิง</th>
                 <th>ชื่อลูกค้า</th>
-                <th>ยอดรวม</th>
-                <th>ยอดสุทธิ</th>
+                <th onClick={() => handleSort("subtotal")} style={{ cursor: "pointer" }}>
+                  ยอดรวม {getSortIcon("subtotal")}
+                </th>
+                <th onClick={() => handleSort("total")} style={{ cursor: "pointer" }}>
+                  ยอดสุทธิ {getSortIcon("total")}
+                </th>
               </tr>
             </thead>
 

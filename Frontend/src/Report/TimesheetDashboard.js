@@ -226,6 +226,9 @@ const rsStyles = {
   menu: (base) => ({ ...base, zIndex: 9999 }),
   menuPortal: (base) => ({ ...base, zIndex: 9999 }),
 };
+
+
+
 const companyToOption = (c) => ({
   value: c.company_id,
   label: `${c.company_name}${c.tax_id ? ` (${c.tax_id})` : ""}`,
@@ -1157,6 +1160,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                 isClearable
                 placeholder={L.filters.companyPh}
                 styles={rsStyles}
+                classNamePrefix="react-select"
               />
             </Field>
           </div>
@@ -1195,6 +1199,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                 isLoading={usersBusy}
                 placeholder={onlyMine ? me?.username : L.form.selectUser}
                 styles={rsStyles}
+                classNamePrefix="react-select"
               />
               {usersBusy && <div className="form-text">{language === 'th' ? 'กำลังโหลดรายชื่อผู้ใช้…' : 'Loading users…'}</div>}
             </Field>
@@ -1210,6 +1215,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                 isLoading={usersBusy}
                 placeholder={L.form.selectUser}
                 styles={rsStyles}
+                classNamePrefix="react-select"
               />
               {usersBusy && <div className="form-text">{language === 'th' ? 'กำลังโหลดรายชื่อผู้ใช้…' : 'Loading users…'}</div>}
             </Field>
@@ -1302,6 +1308,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                 isClearable
                 placeholder={L.form.companyPh}
                 styles={rsStyles}
+                classNamePrefix="react-select"
               />
             </Field>
           </div>
@@ -1375,6 +1382,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                 onChange={(opt) => setForm((f) => ({ ...f, status: opt?.value || "open" }))}
                 isClearable={false}
                 styles={rsStyles}
+                classNamePrefix="react-select"
                 menuPortalTarget={document.body} // Add this prop
               />
             </Field>
@@ -1395,6 +1403,7 @@ function AssignmentsPane({ users = [], usersBusy = false, me = null, isMgr = fal
                   isLoading={usersBusy}
                   placeholder={L.form.selectUser}
                   styles={rsStyles}
+                  classNamePrefix="react-select"
                   className="flex-grow-1"
                   menuPortalTarget={document.body} // <<< ADD THIS LINE
                 />
@@ -2215,6 +2224,7 @@ function CategoriesPane({ users = [], usersBusy = false }) {
                   isLoading={usersBusy}
                   placeholder="เลือกผู้ใช้…"
                   styles={rsStyles}
+                  classNamePrefix="react-select"
                 />
                 {usersBusy && <div className="form-text">กำลังโหลดรายชื่อผู้ใช้…</div>}
               </Field>
@@ -2548,6 +2558,7 @@ function ReportsPane({ users = [], usersBusy = false }) {
                 isLoading={usersBusy}
                 placeholder="-- ทั้งหมด --"
                 styles={rsStyles}
+                classNamePrefix="react-select"
               />
             </Field>
           </div>
@@ -3036,6 +3047,7 @@ function RemindersPane({ users = [], usersBusy = false }) {
               isLoading={usersBusy}
               placeholder="เลือกผู้ใช้…"
               styles={rsStyles}
+              classNamePrefix="react-select"
             />
             <div className="form-text">* เลือกผู้ใช้ที่จะรับอีเมลเตือน</div>
           </Field>
@@ -3355,6 +3367,7 @@ function ExportPane({ users = [], usersBusy = false }) {
               isLoading={usersBusy}
               placeholder="-- ทั้งหมด --"
               styles={rsStyles}
+              classNamePrefix="react-select"
             />
           </Field>
         </div>
@@ -3378,6 +3391,7 @@ function ExportPane({ users = [], usersBusy = false }) {
                 isClearable
                 placeholder="พิมพ์ชื่อบริษัท…"
                 styles={rsStyles}
+                classNamePrefix="react-select"
               />
             </Field>
           </div>

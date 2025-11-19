@@ -5,7 +5,7 @@
 }
 
 .customerCrud .surface {
-  background: #ffffff;
+  background: var(--app-surface-bg);
   border-radius: 12px;
   border: 1px solid rgba(0,0,0,0.06);
 }
@@ -48,12 +48,12 @@
 }
 
 .customerCrud-modal .modal-header {
-  background: #fafafa;
+  background: var(--app-surface-hover);
   border-bottom: 1px solid rgba(0,0,0,0.06);
 }
 
 .customerCrud-modal .modal-footer {
-  background: #fafafa;
+  background: var(--app-surface-hover);
   border-top: 1px solid rgba(0,0,0,0.06);
 }
 

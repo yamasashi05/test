@@ -52,7 +52,7 @@
 
 /* KPI tile */
 .tda .tda-kpi {
-  background: linear-gradient(180deg, #f8fafc, #f4f5f8);
+  background: linear-gradient(180deg, var(--tda-accent), var(--tda-primary));
   border-color: var(--tda-border);
   transition: transform .15s ease, box-shadow .15s ease;
 }
@@ -121,3 +121,31 @@
     font-size: 14px;
   }
 }
+
+/* MyCardd // */
+
+.my-card-col {
+  margin-bottom: 1rem;
+}
+
+.my-card {
+  border: 1px solid #ccc;
+  border-radius: 0.75rem;
+  padding: 1rem;
+  background-color: #ff0000;
+}
+
+.my-kpis {
+  margin-bottom: 0.5rem;
+}
+
+.my-progress-wrapper {
+  margin-top: 0.5rem;
+}
+
+.my-progress {
+  height: 1rem;
+  border-radius: 0.5rem;
+}
+
+

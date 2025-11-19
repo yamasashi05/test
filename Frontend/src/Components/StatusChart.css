@@ -6,18 +6,19 @@
   font-family: 'Segoe UI', sans-serif;
 }
 
+
 .chart-section {
   flex: 2;
   padding: 24px;
-  background-color: #ffffff;
+  background-color: var(--app-surface-bg);
   overflow-y: auto;
-  border-right: 1px solid #e0e0e0;
+  border-right: 1px solid var(--app-surface-hover);
 }
 
 .status-summary-grid {
   flex: 1;
   padding: 24px;
-  background-color: #f9f9f9;
+  background-color: var(--app-body-bg);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -26,8 +27,8 @@
 }
 
 .status-box {
-  background: #fff;
-  border: 1px solid #ddd;
+  background: var(--app-surface-bg);
+  border: 1px solid var(--app-surface-hover);
   border-radius: 8px;
   padding: 16px;
   transition: box-shadow 0.3s ease;
@@ -35,13 +36,13 @@
 }
 
 .status-box:hover {
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 10px var(--app-soft-badge-bg);
 }
 
 .status-box h4 {
   margin-bottom: 8px;
   font-size: 16px;
-  color: #333;
+  color: var(--app-body-colo);
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -58,13 +59,13 @@
   display: flex;
   justify-content: space-between;
   font-size: 14px;
-  color: #444;
+  color: var(--app-muted-color);
   margin-bottom: 4px;
 }
 
 .status-value {
   font-weight: bold;
-  color: #000;
+  color: var(--app-body-color);
 }
 
 .status-chart-header {
@@ -81,19 +82,19 @@
   padding: 6px 10px;
   font-size: 14px;
   border-radius: 6px;
-  border: 1px solid #ccc;
-  background-color: #f5f5f5;
+  border: 1px solid var(--app-input-border);
+  background-color: var(--app-body-bg);
   margin-left: 8px;
   cursor: pointer;
 }
 
 .status-chart-controls button:hover {
-  background-color: #e0e0e0;
+  background-color: var(--app-surface-hover);
 }
 
 .status-chart-total {
   font-size: 14px;
-  color: #555;
+  color: var( --app-muted-color);
   margin-bottom: 12px;
 }
 
@@ -149,3 +150,4 @@
   flex-direction: column;
   justify-content: center;
 }
+

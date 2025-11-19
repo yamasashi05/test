@@ -79,7 +79,7 @@ export default function InternAccessControl() {
       .finally(() => setLoadingUsers(false));
   };
 
-  const BASELINE = useMemo(() => ['/my-timesheet','/ai-assistant','/user-profile','/ocr','/settings','/reportbug'], []);
+  const BASELINE = useMemo(() => ['/my-timesheet','/ai-assistant','/user-profile','/ocr','/settings','/reportbug','/bugtracking'], []);
 
   // Localized strings (sync with Sidebar language toggle)
   const STR = useMemo(() => ({
@@ -404,6 +404,7 @@ export default function InternAccessControl() {
               <div className="d-flex gap-2 mb-2">
                 <div className="flex-grow-1">
                   <Select
+                   classNamePrefix="select"
                     options={internOptions}
                     value={selectedInternUser ? { value: selectedInternUser, label: selectedInternUser } : null}
                     onChange={handlePickInternUser}

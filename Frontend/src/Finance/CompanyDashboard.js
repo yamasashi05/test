@@ -43,6 +43,8 @@ const translations = {
     teamOverviewSub: "เจาะลึกผลงานของทีมและลำดับงานที่ต้องติดตาม",
     allOverview: "ภาพรวมทั้งหมด",
     allOverviewSub: "ดูภาพรวมการขายทุกทีมพร้อมรายการยอดนิยม",
+    viewDashboard: "แดชบอร์ด",
+    viewTable: "ตาราง",
     yearLabel: "ปี",
     monthLabel: "เดือน",
     allYear: "ทั้งปี",
@@ -92,6 +94,8 @@ const translations = {
     companyLoadFailed: "Failed to load company data",
     teamOverview: "Team overview",
     teamOverviewSub: "Deep dive into team performance and follow-ups",
+    viewDashboard: "Dashboard",
+    viewTable: "Table",
     allOverview: "Overall overview",
     allOverviewSub: "See overall sales across teams with top lists",
     yearLabel: "Year",
@@ -244,6 +248,7 @@ function CompanyDashboard() {
   const { companyId } = useParams();
 
   const [activeTab, setActiveTab] = useState("quotation");
+  const [activeView, setActiveView] = useState("dashboard"); // toggles dashboard vs. table view
   const [loading, setLoading] = useState(true);
 
   // Team states
@@ -437,7 +442,7 @@ function CompanyDashboard() {
         const previewCompanies = allCompaniesOverview.slice(0, 6);
         const results = await Promise.all(
           previewCompanies.map(async (company) => {
-            const params = { company_id: company.id, year: selectedYear, limit: 3 };
+            const params = { company_id: company.id, year: selectedYear };
             const [paidRes, unpaidRes] = await Promise.all([
               axios.get(`${reportsBase}/invoices/paid`, { params, headers }),
               axios.get(`${reportsBase}/invoices/unpaid`, { params, headers }),
@@ -869,6 +874,12 @@ function CompanyDashboard() {
     { key: "customer", label: `👥 ${t("tabCustomer")}` },
   ];
 
+  const mainTabs = [
+    { key: "table", label: t("viewTable") },
+    { key: "dashboard", label: t("viewDashboard") },
+    
+  ];
+
   const renderTabContent = () => {
     const sharedProps = {
       companyId,
@@ -1099,6 +1110,7 @@ function CompanyDashboard() {
                       const receiptsWithInvoice = invoiceSamples.paid || [];
                       const receiptsWithoutInvoice = invoiceSamples.unpaid || [];
 
+                      console.log('Company overview for', co.name, { receiptsWithInvoice, receiptsWithoutInvoice });
                       return (
                         <div key={co.id} className="dashboard-card company-overview__card">
                           <h3 className="dashboard-card__title" style={{ marginBottom: 6 }}>
@@ -1107,19 +1119,23 @@ function CompanyDashboard() {
                           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
                             <div style={{ minWidth: 120 }}>
                               <div style={{ color: '#64748b' }}>{t('kpiQuotation')}</div>
-                              <div style={{ fontWeight: 700 }}>
+                              <div style={{ fontWeight: 700, color: 'var(--app-body-color)' }}>
+                               
                                 {fmtInt(co.quotations_count)} {t('items')}
                               </div>
                             </div>
                             <div style={{ minWidth: 120 }}>
                               <div style={{ color: '#64748b' }}>{t('kpiInvoice')}</div>
-                              <div style={{ fontWeight: 700 }}>
+                              <div style={{ fontWeight: 700,
+                                color: 'var(--app-body-color)'
+                               }}>
                                 {fmtInt(invoicesCount)} {t('items')}
                               </div>
                             </div>
                             <div style={{ minWidth: 120 }}>
                               <div style={{ color: '#64748b' }}>{t('kpiReceipt')}</div>
-                              <div style={{ fontWeight: 700 }}>
+                              <div style={{ fontWeight: 700,
+                                color: 'var(--app-body-color)' }}>
                                 {fmtInt(receiptsCount)} {t('items')}
                               </div>
                             </div>
@@ -1172,27 +1188,14 @@ function CompanyDashboard() {
 
         {summary.company_name && (
           <>
-            
-
-            {renderDashboardSection(
-              true,
-              teamKpisDisplay,
-              teamMonthlyChartData,
-              teamReceiptsMonthly,
-              teamTops,
-              teamDocCategory,
-              setTeamDocCategory,
-              teamPanelItems
-            )}
-
             <section className="dashboard-card dashboard-tabs">
               <div className="dashboard-tabs__list">
-                {tabs.map((tab) => (
+                {mainTabs.map((tab) => (
                   <button
                     key={tab.key}
                     type="button"
-                    onClick={() => setActiveTab(tab.key)}
-                    className={`dashboard-tabs__button ${activeTab === tab.key ? "dashboard-tabs__button--active" : ""}`}
+                    onClick={() => setActiveView(tab.key)}
+                    className={`dashboard-tabs__button ${activeView === tab.key ? "dashboard-tabs__button--active" : ""}`}
                   >
                     {tab.label}
                   </button>
@@ -1200,19 +1203,50 @@ function CompanyDashboard() {
               </div>
             </section>
 
-            <section className="dashboard-card dashboard-card--full dashboard-tabs__content">
-              {renderTabContent()}
-            </section>
+            {activeView === "dashboard" ? (
+              <>
+                {renderDashboardSection(
+                  true,
+                  teamKpisDisplay,
+                  teamMonthlyChartData,
+                  teamReceiptsMonthly,
+                  teamTops,
+                  teamDocCategory,
+                  setTeamDocCategory,
+                  teamPanelItems
+                )}
+                {renderDashboardSection(
+                  false,
+                  allKpisDisplay,
+                  allMonthlyChartData,
+                  allReceiptsMonthly,
+                  allTops,
+                  allDocCategory,
+                  setAllDocCategory,
+                  allPanelItems
+                )}
+              </>
+            ) : (
+              <>
+                <section className="dashboard-card dashboard-tabs">
+                  <div className="dashboard-tabs__list">
+                    {tabs.map((tab) => (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => setActiveTab(tab.key)}
+                        className={`dashboard-tabs__button ${activeTab === tab.key ? "dashboard-tabs__button--active" : ""}`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                </section>
 
-            {renderDashboardSection(
-              false,
-              allKpisDisplay,
-              allMonthlyChartData,
-              allReceiptsMonthly,
-              allTops,
-              allDocCategory,
-              setAllDocCategory,
-              allPanelItems
+                <section className="dashboard-card dashboard-card--full dashboard-tabs__content">
+                  {renderTabContent()}
+                </section>
+              </>
             )}
           </>
         )}

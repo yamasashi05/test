@@ -335,6 +335,7 @@ console.log('Payload:', payload);
               <CreatableSelect
                 options={customerOptions}
                 isClearable
+                classNamePrefix="select"
                 placeholder="เลือกชื่อลูกค้า หรือพิมพ์เพิ่ม"
                 value={customerOptions.find(opt => opt.label === form.customer_name) || (form.customer_name ? { label: form.customer_name, value: null } : null)}
                 onChange={opt => {

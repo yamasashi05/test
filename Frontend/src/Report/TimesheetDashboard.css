@@ -16,7 +16,7 @@
   --ts-border: 1px solid rgba(0,0,0,.06);
   --ts-divider: rgba(0,0,0,.06);
 
-  --ts-card-bg: var(--bs-body-bg);
+  --ts-card-bg: var(--app-body-bg);
   --ts-card-fg: var(--bs-body-color);
   --ts-chip-bg: rgba(33,37,41,.04);
   --ts-chip-border: rgba(33,37,41,.06);
@@ -59,7 +59,7 @@
 /* Sticky filter/tool bar (opt-in: add .ts-sticky on container you want sticky) */
 .ts-sticky {
   position: sticky; top: 64px; z-index: 1010;
-  background: var(--bs-body-bg);
+  background: var(--app-body-bg);
   border-bottom: 1px solid var(--ts-divider);
 }
 
@@ -133,7 +133,7 @@
 }
 .ts-card:hover .ts-toolbar { opacity: 1; pointer-events: auto; }
 .ts-ghost-btn {
-  background: rgba(255,255,255,.92);
+  background: var(--app-border-color);
   border: 1px solid rgba(0,0,0,.08);
   backdrop-filter: blur(4px);
   padding: 4px 8px; border-radius: 10px;
