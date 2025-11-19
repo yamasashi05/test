@@ -229,6 +229,29 @@ router.get("/", authenticateToken, (req, res) => {
     });
 });
 
+// GET จำนวนผู้สมัครที่รอดำเนินการ (pending)
+router.get('/pending-count', async (req, res) => {
+    try {
+        const sql = `SELECT COUNT(*) AS total FROM internship_applicants WHERE status = 'pending'`;
+
+        db.query(sql, (err, result) => {
+            if (err) {
+                console.error("Error fetching pending count:", err);
+                return res.status(500).json({ ok: false, error: "Database error" });
+            }
+
+            return res.json({
+                ok: true,
+                pending: result[0].total
+            });
+        });
+
+    } catch (e) {
+        return res.status(500).json({ ok: false, error: "Server error" });
+    }
+});
+
+
 // === อัปเดตสถานะ ===
 router.put("/:id", authenticateToken, (req, res) => {
     const { id } = req.params;
@@ -281,6 +304,7 @@ router.put("/:id", authenticateToken, (req, res) => {
 // === ส่งอีเมลตอบรับนักศึกษาฝึกงาน (พร้อมโลโก้ + Template บริษัท) ===
 router.post("/:id/send-accept-email", authenticateToken, (req, res) => {
     const { id } = req.params;
+    const { interviewDate, interviewTime, lineLink } = req.body || {};
 
     const sql = `
       SELECT id, name, surname, email, position, start_date, finish_date
@@ -301,6 +325,50 @@ router.post("/:id/send-accept-email", authenticateToken, (req, res) => {
         const applicant = rows[0];
 
         // =============================
+        //   สร้าง block วัน/เวลา สัมภาษณ์ + ลิงก์ไลน์
+        // =============================
+
+        let interviewBlock = "";
+
+        if (interviewDate || interviewTime || lineLink) {
+            let formattedDate = "";
+
+            if (interviewDate) {
+                const d = new Date(interviewDate);
+                if (!isNaN(d)) {
+                    formattedDate = d.toLocaleDateString("en-GB", {
+                        day: "2-digit",
+                        month: "long",
+                        year: "numeric",
+                    });
+                } else {
+                    formattedDate = interviewDate;
+                }
+            }
+
+            interviewBlock = `
+    <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+
+    <h3 style="color: #c62828;">Interview Appointment</h3>
+
+    <p>
+      You are invited to attend an interview as part of the onboarding process.
+    </p>
+
+    <ul>
+      ${formattedDate ? `<li><b>Interview Date:</b> ${formattedDate}</li>` : ""}
+      ${interviewTime ? `<li><b>Interview Time:</b> ${interviewTime}</li>` : ""}
+      <li><b>Location:</b> Ladprao 48, Bangkok</li>
+      <li><b>Contact Person:</b> Noppamas (Director)</li>
+      ${lineLink
+                    ? `<li><b>Line Contact:</b> <a href="${lineLink}" target="_blank" rel="noreferrer">${lineLink}</a></li>`
+                    : ""
+                }
+    </ul>
+  `;
+        }
+
+        // =============================
         //      HTML Email Template
         // =============================
 
@@ -308,14 +376,14 @@ router.post("/:id/send-accept-email", authenticateToken, (req, res) => {
         <div style="font-family: 'Segoe UI', Tahoma, sans-serif; background: #fafafa; padding: 25px;"> 
 
             <!-- Logo -->
-            <div style="text-align: center; margin-bottom: 20px;">
-                <img src="cid:CompanyLogo" 
-                     alt="Company Logo" 
-                     style="width: 120px; border-radius: 8px;" />
-            </div>
+        <div style="text-align: center; margin-bottom: 20px;">
+            <img src="cid:CompanyLogo" 
+                alt="Company Logo" 
+                style="width: 120px; border-radius: 8px;" />
+        </div>
 
             <!-- Content Box -->
-            <div style="
+        <div style="
                 background: white; 
                 max-width: 700px; 
                 margin: auto; 
@@ -323,93 +391,95 @@ router.post("/:id/send-accept-email", authenticateToken, (req, res) => {
                 border-radius: 12px; 
                 border: 1px solid #e6e6e6; 
                 box-shadow: 0 4px 10px rgba(0,0,0,0.06);
-            ">
-            
-                <h2 style="color: #b71c1c; margin-top: 0; text-align: center;">
-                    Internship Acceptance Confirmation
-                </h2>
+        ">
+  
+        <h2 style="color: #b71c1c; margin-top: 0; text-align: center;">
+            Internship Acceptance Confirmation
+        </h2>
 
-                <p>Dear <b>${applicant.name} ${applicant.surname}</b>,</p>
+        <p>Dear <b>${applicant.name} ${applicant.surname}</b>,</p>
 
-                <p>
-                    We are pleased to confirm your internship placement at our organization.  
-                    Please review the following details carefully:
-                </p>
+        <p>
+            We are pleased to confirm your internship placement at our organization.  
+            Please review the following details carefully:
+        </p>
 
-                <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+        <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
 
-                <!-- Internship Details -->
-                <h3 style="color: #c62828;">Internship Details</h3>
+            <!-- Internship Details -->
+        <h3 style="color: #c62828;">Internship Details</h3>
 
-                <p><b>Position:</b> ${applicant.position}</p>
-                <p><b>Location:</b> Ladprao 48, Bangkok</p>
-                <p><b>Internship Period:</b> January to December 2025</p>
+        <p><b>Position:</b> ${applicant.position}</p>
+        <p><b>Location:</b> Ladprao 48, Bangkok</p>
+        <p><b>Internship Period:</b> January to December 2025</p>
 
-                <ul>
-                    <li><b>January - May:</b> Monday to Saturday</li>
-                    <li>
-                        <b>June - December:</b>
-                        <ul>
-                            <li>1st & 2nd weeks: Monday to Saturday</li>
-                            <li>3rd & 4th weeks: Monday to Friday</li>
-                        </ul>
-                    </li>
-                    <li><b>Working Hours:</b> 08:30 AM - 05:30 PM</li>
-                </ul>
+        <ul>
+            <li><b>January - May:</b> Monday to Saturday</li>
+            <li>
+                <b>June - December:</b>
+        <ul>
+            <li>1st & 2nd weeks: Monday to Saturday</li>
+            <li>3rd & 4th weeks: Monday to Friday</li>
+        </ul>
+            </li>
+            <li><b>Working Hours:</b> 08:30 AM - 05:30 PM</li>
+        </ul>
 
-                <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+    ${interviewBlock}
 
-                <!-- Compensation -->
-                <h3 style="color: #c62828;">Compensation</h3>
+        <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
 
-                <ul>
-                    <li>
-                        <b>Daily Allowance:</b> 250 THB 
-                        <span style="color: gray;">
-                            (including performance bonus, subject to conditions)
-                        </span>
-                    </li>
-                </ul>
+            <!-- Compensation -->
+        <h3 style="color: #c62828;">Compensation</h3>
 
-                <p style="font-style: italic; color: #666;">
-                    *Bonus applies only when there is no absence, no lateness and no leave during the month.*
-                </p>
+        <ul>
+        <li>
+            <b>Daily Allowance:</b> 250 THB 
+            <span style="color: gray;">
+            (including performance bonus, subject to conditions)
+            </span>
+        </li>
+        </ul>
 
-                <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+        <p style="font-style: italic; color: #666;">
+        *Bonus applies only when there is no absence, no lateness and no leave during the month.*
+        </p>
 
-                <!-- Dress Code -->
-                <h3 style="color: #c62828;">Dress Code</h3>
+        <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
 
-                <ul>
-                    <li>Proper attire: collared shirts & formal pants/skirts (no shorts)</li>
-                    <li>No jeans or open-toe sandals</li>
-                    <li>Bring indoor slippers</li>
-                    <li>Bring reusable insulated water bottle</li>
-                </ul>
+        <!-- Dress Code -->
+        <h3 style="color: #c62828;">Dress Code</h3>
 
-                <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+        <ul>
+            <li>Proper attire: collared shirts & formal pants/skirts (no shorts)</li>
+            <li>No jeans or open-toe sandals</li>
+            <li>Bring indoor slippers</li>
+            <li>Bring reusable insulated water bottle</li>
+        </ul>
 
-                <!-- Preparation -->
-                <h3 style="color: #c62828;">Pre-Internship Preparation</h3>
+        <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
 
-                <p>Please study the following topics beforehand:</p>
+            <!-- Preparation -->
+        <h3 style="color: #c62828;">Pre-Internship Preparation</h3>
 
-                <ol>
-                    <li>Backend</li>
-                    <li>API (ESP service for OCR)</li>
-                    <li>Database Design</li>
-                    <li>Middleware, Authentication, Validation</li>
-                </ol>
+        <p>Please study the following topics beforehand:</p>
 
-                <p style="margin-top: 20px;">
-                    The company certification letter is attached for university submission.
-                </p>
+        <ol>
+            <li>Backend</li>
+            <li>API (ESP service for OCR)</li>
+            <li>Database Design</li>
+            <li>Middleware, Authentication, Validation</li>
+        </ol>
 
-                <br/>
-                <p>Regards,<br/><b>Noppamas</b></p>
-            </div>
-        </div>
-        `;
+        <p style="margin-top: 20px;">
+            The company certification letter is attached for university submission.
+        </p>
+
+    <br/>
+        <p>Regards,<br/><b>Noppamas</b></p>
+    </div>
+</div>
+`;
 
         // =============================
         //        Send Email
@@ -446,6 +516,7 @@ router.post("/:id/send-accept-email", authenticateToken, (req, res) => {
         );
     });
 });
+
 
 // === ส่งอีเมลไม่ตอบรับนักศึกษาฝึกงาน ===
 router.post("/:id/send-reject-email", authenticateToken, (req, res) => {

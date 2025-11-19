@@ -19,7 +19,7 @@ function displayStatus(status, language, STR) {
 function InternDashboard() {
 
   const [interns, setInterns] = useState([]);
-  
+
   const [deletedIds, setDeletedIds] = useState([]);
   const [selectedToDelete, setSelectedToDelete] = useState([]);
   const [imagePreview, setImagePreview] = useState(null);
@@ -228,138 +228,130 @@ function InternDashboard() {
 
     window.location.reload();
   };
+
   const handleAccept = (intern) => {
     Swal.fire({
-      title: "เลือกวิธีส่งอีเมลตอบรับ",
+      title: "ต้องการส่งอีเมลตอบรับหรือไม่",
       icon: "question",
       showCancelButton: true,
-      showDenyButton: true,
-      confirmButtonText: "📧 ส่งผ่าน Gmail (พิมพ์เอง)",
-      denyButtonText: "🤖 ส่งโดยระบบอัตโนมัติ",
-      cancelButtonText: "ยกเลิก"
+      confirmButtonText: "📤 ส่งอีเมลตอบรับ",
+      cancelButtonText: "ยกเลิก",
     }).then((result) => {
       if (result.isConfirmed) {
-        sendViaGmail(intern);
-      } else if (result.isDenied) {
+
         sendAutoAccept(intern);
       }
     });
   };
 
-  // ส่งอีเมลผ่าน Gmail โดยเปิดหน้าต่างร่างอีเมล
-  // ส่งอีเมลผ่าน Gmail โดยเปิดหน้าต่างร่างอีเมล
-  const sendViaGmail = async (intern) => {
-    const subject = "Internship Acceptance Confirmation";
-
-    const interviewDate = formatDateThai(intern.interview_date);
-    const interviewTime = intern.interview_time || "10:00 AM";
-
-    const body = `
-=======================================
-🎓 INTERNSHIP ACCEPTANCE CONFIRMATION
-=======================================
-
-Dear ${intern.name} ${intern.surname},
-
-We are pleased to inform you that you have been **accepted** for the internship position:
-
-**Position:** ${intern.position}  
-**Start Date:** ${formatDateThai(intern.start_date)}
-
-Please review the details below.
-
----------------------------------------
-📞 INTERVIEW APPOINTMENT
----------------------------------------
-You are invited to attend an interview as part of the onboarding process.
-
-• **Interview Date:** ${interviewDate}  
-• **Interview Time:** ${interviewTime}  
-• **Location:** Ladprao 48, Bangkok  
-• **Contact Person:** Noppamas (HR)
-
-Please arrive 10–15 minutes before the scheduled time.
-
----------------------------------------
-📌 INTERNSHIP DETAILS
----------------------------------------
-• **Location:** Ladprao 48, Bangkok  
-• **Internship Period:** January – December 2025  
-• **Working Hours:** 08:30 AM – 05:30 PM  
-
-🗓️ **Work Schedule**  
-• January – May → Monday to Saturday  
-• June – December →  
-   • Week 1–2: Monday to Saturday  
-   • Week 3–4: Monday to Friday  
-
----------------------------------------
-💰 COMPENSATION
----------------------------------------
-• **Daily Allowance:** 250 THB  
-  (includes performance bonus, subject to conditions)
-
-*Bonus is granted only when there is no absence, lateness, or leave during the month.*
-
----------------------------------------
-👕 DRESS CODE
----------------------------------------
-• Collared shirts and formal pants/skirts  
-• No jeans, no open-toe sandals  
-• Bring indoor slippers  
-• Bring a reusable insulated water bottle  
-
----------------------------------------
-📚 PRE-INTERNSHIP PREPARATION
----------------------------------------
-Please study the following topics before starting:
-
-1. Backend fundamentals  
-2. API usage (ESP OCR service)  
-3. Database design  
-4. Middleware, authentication, validation  
-
----------------------------------------
-📄 ADDITIONAL NOTE
----------------------------------------
-The official company certification letter was sent via the automatic email.  
-If you need the file again, please contact HR.
-
-Let us know if you have any questions.
-
-Best regards,  
-**Noppamas**
-
-`;
-
-    window.open(
-      `https://mail.google.com/mail/?view=cm&fs=1&to=${intern.email}` +
-      `&su=${encodeURIComponent(subject)}` +
-      `&body=${encodeURIComponent(body)}`,
-      "_blank"
-    );
-
-    await updateStatus(intern.id, "accepted");
-
-    Swal.fire("Success", "Status updated to accepted", "success");
-  };
-
+  const FIXED_LINE_LINK = "https://line.me/ti/p/0s_FNA8x-7";
   const sendAutoAccept = async (intern) => {
+    const { value: formValues } = await Swal.fire({
+      title: "กำหนดวันและเวลา สัมภาษณ์",
+      html: `
+      <div style="display:flex;flex-direction:column;gap:10px;text-align:left">
+
+        <label for="swal-interview-date">📅 วันสัมภาษณ์ (ไม่บังคับ)</label>
+        <input id="swal-interview-date" type="date" class="swal2-input" />
+
+        <label for="swal-interview-time">⏰ เวลา (ไม่บังคับ)</label>
+        <input id="swal-interview-time" type="time" class="swal2-input" />
+
+        <div class="intern-line-toggle-row">
+          <div class="intern-line-toggle-text">
+            <div class="intern-line-toggle-title">
+              💬 แนบลิงก์ไลน์สำหรับติดต่อ
+            </div>
+            <div class="intern-line-toggle-subtitle">
+              เปิดเพื่อแนบลิงก์ไลน์ไปกับอีเมลตอบรับ
+            </div>
+          </div>
+
+          <label class="intern-line-toggle">
+            <input type="checkbox" id="swal-line-toggle" checked />
+            <span class="intern-line-toggle-slider"></span>
+          </label>
+        </div>
+
+        <label for="swal-line-link" class="intern-line-link-label">ลิงก์ไลน์</label>
+        <input
+          id="swal-line-link"
+          class="swal2-input intern-line-link-input"
+          value="${FIXED_LINE_LINK}"
+          readonly
+        />
+      </div>
+    `,
+      focusConfirm: false,
+      showCancelButton: true,
+      confirmButtonText: "📤 ส่งอีเมลตอบรับ",
+      cancelButtonText: "ยกเลิก",
+
+      didOpen: () => {
+        const toggle = document.getElementById("swal-line-toggle");
+        const linkInput = document.getElementById("swal-line-link");
+
+        if (toggle && linkInput) {
+          const syncState = () => {
+            // ถ้าไม่ส่งลิงก์ → ทำให้ช่องจางลงหน่อย
+            linkInput.style.opacity = toggle.checked ? "1" : "0.45";
+          };
+          syncState();
+          toggle.addEventListener("change", syncState);
+        }
+      },
+
+      preConfirm: () => {
+        const dateInput = document.getElementById("swal-interview-date");
+        const timeInput = document.getElementById("swal-interview-time");
+        const toggle = document.getElementById("swal-line-toggle");
+
+        const interviewDate = dateInput?.value || "";
+        const interviewTime = timeInput?.value || "";
+        const includeLine = toggle?.checked ?? false;
+
+        // ❗ ไม่บังคับกรอกวัน/เวลา — เก็บได้แม้จะว่าง
+        return {
+          interviewDate,
+          interviewTime,
+          includeLine,
+        };
+      },
+    });
+
+    if (!formValues) return; // กดยกเลิก
+
     try {
+      Swal.fire({
+        title: "กำลังส่งอีเมล...",
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading();
+        },
+      });
+
       await axios.post(
         `${API_URL}/api/internship-applicants/${intern.id}/send-accept-email`,
-        {},
+        {
+          interviewDate: formValues.interviewDate,
+          interviewTime: formValues.interviewTime,
+          // ✅ ถ้า toggle เปิด → ส่งลิงก์, ถ้าปิด → ส่งค่าว่าง
+          lineLink: formValues.includeLine ? FIXED_LINE_LINK : "",
+        },
         { headers: getAuthHeader() }
       );
 
       await updateStatus(intern.id, "accepted");
 
-      Swal.fire("ส่งสำเร็จ", "ส่งอีเมลตอบรับจากระบบแล้ว", "success");
+      Swal.fire("ส่งสำเร็จ", "ส่งอีเมลตอบรับเรียบร้อยแล้ว", "success");
     } catch (err) {
       console.error(err);
       Swal.fire("ผิดพลาด", "ส่งอีเมลไม่สำเร็จ", "error");
     }
   };
+
+
+
 
   const handleReject = async (intern) => {
     Swal.fire({
@@ -877,7 +869,7 @@ Best regards,
           </table>
         </div>
       </div>
-      
+
 
       {/* IMAGE PREVIEW MODAL (อันเดียวพอ ไม่ซ้ำ) */}
       {imagePreview && (
