@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import axios from "axios";
+import axios, { all } from "axios";
 import Swal from "sweetalert2";
 
 
@@ -19,11 +19,13 @@ function displayStatus(status, language, STR) {
 function InternDashboard() {
 
   const [interns, setInterns] = useState([]);
-
+  const detailRef = useRef(null);
   const [deletedIds, setDeletedIds] = useState([]);
   const [selectedToDelete, setSelectedToDelete] = useState([]);
   const [imagePreview, setImagePreview] = useState(null);
   const [expandedRow, setExpandedRow] = useState(null);
+  const [statusFilter, setStatusFilter] = useState("all");
+  
 
 
   const getAuthHeader = () => {
@@ -32,7 +34,7 @@ function InternDashboard() {
   };
 
   const API_URL = process.env.REACT_APP_INTERNS_API_URL || "http://192.168.0.135:4000";
-  console.log("API_URL:", API_URL);
+
 
 
   const STR = useMemo(() => ({
@@ -70,6 +72,21 @@ function InternDashboard() {
       openFile: "Open File",
       closes: "Close",
       sendmail: "Send Email",
+      resumelabee: "Resume",
+      transcriptlabel: "Transcript",
+      texthandreject: "Do you want to send a rejection email to",
+      titlehandreject: "Are you sure?",
+      confirmRejected: "Yes",
+      cancelRejected: "Cancel",
+      sendViaGmail: "Send via Gmail (manual typing)",
+      titlchoose: "Want to send a response email?",
+      Answered: "Accepted",
+      FormalInterview: "Formal Interview Scheduled",
+      InterviewDate: "Interview Date (Optional)",
+      InterviewTime: "Interview Time (Optional)",
+      IncludeLine: "Include LINE link for contact",
+      OpenLine: "Open to attach the LINE contact link with the confirmation email",
+      Linkline: "LINE Link",
 
       statusMap: {
         accepted: "Accept",
@@ -113,6 +130,21 @@ function InternDashboard() {
       openFile: "เปิดไฟล์",
       closes: "ปิด",
       sendmail: "ส่งอีเมล",
+      resumelabee: "เรซูเม่",
+      transcriptlabel: "ทรานสคริปต์",
+      texthandreject: "คุณต้องการส่งอีเมลปฏิเสธไปให้",
+      titlehandreject: "คุณแน่ใจไหม",
+      confirmRejected: "ยืนยัน",
+      cancelRejected: "ยกเลิก",
+      sendViaGmail: "ส่งอีเมลตอบรับ",
+      titlchoose: "คุณต้องการส่งอีเมลตอบรับใช่ไหม",
+      Answered: "ตอบรับ",
+      FormalInterview: "กำหนดวันเเละเวลาสัมภาษณ์",
+      InterviewDate: "วันสัมภาษณ์ (ไม่บังคับ)",
+      InterviewTime: "เวลา (ไม่บังคับ)",
+      IncludeLine: "แนบลิงก์ไลน์สำหรับติดต่อ",
+      OpenLine: "เปิดเพื่อแนบลิงก์ไลน์ไปกับอีเมลตอบรับ",
+      Linkline: "ลิงก์ไลน์",
 
       statusMap: {
         accepted: "ตอบรับ",
@@ -127,6 +159,15 @@ function InternDashboard() {
     localStorage.getItem("language") || "th"
   );
 
+  useEffect(() => {
+    if (detailRef.current) {
+      detailRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+      detailRef.current.focus();
+    }
+  }, [expandedRow]);
 
 
   useEffect(() => {
@@ -231,11 +272,11 @@ function InternDashboard() {
 
   const handleAccept = (intern) => {
     Swal.fire({
-      title: "ต้องการส่งอีเมลตอบรับหรือไม่",
+      title: STR[language].titlchoose,
       icon: "question",
       showCancelButton: true,
-      confirmButtonText: "📤 ส่งอีเมลตอบรับ",
-      cancelButtonText: "ยกเลิก",
+      confirmButtonText: `📤 ${STR[language].Answered}`,
+      cancelButtonText: STR[language].cancelRejected,
     }).then((result) => {
       if (result.isConfirmed) {
 
@@ -247,23 +288,23 @@ function InternDashboard() {
   const FIXED_LINE_LINK = "https://line.me/ti/p/0s_FNA8x-7";
   const sendAutoAccept = async (intern) => {
     const { value: formValues } = await Swal.fire({
-      title: "กำหนดวันและเวลา สัมภาษณ์",
+      title: STR[language].FormalInterview,
       html: `
       <div style="display:flex;flex-direction:column;gap:10px;text-align:left">
 
-        <label for="swal-interview-date">📅 วันสัมภาษณ์ (ไม่บังคับ)</label>
+        <label for="swal-interview-date">📅 ${STR[language].InterviewDate}</label>
         <input id="swal-interview-date" type="date" class="swal2-input" />
 
-        <label for="swal-interview-time">⏰ เวลา (ไม่บังคับ)</label>
+        <label for="swal-interview-time">⏰ ${STR[language].InterviewTime}</label>
         <input id="swal-interview-time" type="time" class="swal2-input" />
 
         <div class="intern-line-toggle-row">
           <div class="intern-line-toggle-text">
             <div class="intern-line-toggle-title">
-              💬 แนบลิงก์ไลน์สำหรับติดต่อ
+              💬 ${STR[language].IncludeLine}
             </div>
             <div class="intern-line-toggle-subtitle">
-              เปิดเพื่อแนบลิงก์ไลน์ไปกับอีเมลตอบรับ
+              ${STR[language].OpenLine}
             </div>
           </div>
 
@@ -273,7 +314,7 @@ function InternDashboard() {
           </label>
         </div>
 
-        <label for="swal-line-link" class="intern-line-link-label">ลิงก์ไลน์</label>
+        <label for="swal-line-link" class="intern-line-link-label">${STR[language].Linkline}</label>
         <input
           id="swal-line-link"
           class="swal2-input intern-line-link-input"
@@ -284,8 +325,8 @@ function InternDashboard() {
     `,
       focusConfirm: false,
       showCancelButton: true,
-      confirmButtonText: "📤 ส่งอีเมลตอบรับ",
-      cancelButtonText: "ยกเลิก",
+      confirmButtonText: `📤${STR[language].Answered}`,
+      cancelButtonText: `📤${STR[language].cancelRejected}`,
 
       didOpen: () => {
         const toggle = document.getElementById("swal-line-toggle");
@@ -355,12 +396,12 @@ function InternDashboard() {
 
   const handleReject = async (intern) => {
     Swal.fire({
-      title: "Are you sure?",
-      text: `Do you want to send a rejection email to ${intern.name} ${intern.surname}?`,
+      title: STR[language].titlehandreject,
+      text: `${STR[language].texthandreject} ${intern.name} ${intern.surname}?`,
       icon: "warning",
       showCancelButton: true,
-      confirmButtonText: "Yes, send rejection",
-      cancelButtonText: "Cancel",
+      confirmButtonText: STR[language].confirmRejected,
+      cancelButtonText: STR[language].cancelRejected,
       confirmButtonColor: "#d33",
     }).then(async (result) => {
 
@@ -424,7 +465,7 @@ function InternDashboard() {
 
 
   const [search, setSearch] = useState("");
-  const [filterPosition, setFilterPosition] = useState("ทั้งหมด");
+  const [filterPosition, setFilterPosition] = useState("all");
 
 
   const formatDateThai = (dateString) => {
@@ -447,11 +488,16 @@ function InternDashboard() {
       const matchSearch =
         i.name.toLowerCase().includes(search.toLowerCase()) ||
         i.email.toLowerCase().includes(search.toLowerCase());
+
       const matchPos =
-        filterPosition === "ทั้งหมด" || i.position === filterPosition;
-      return matchSearch && matchPos;
+        filterPosition === "all" || i.position === filterPosition;
+
+      const matchStatus =
+        statusFilter === "all" || i.status === statusFilter;
+
+      return matchSearch && matchPos && matchStatus;
     });
-  }, [interns, search, filterPosition]);
+  }, [interns, search, filterPosition, statusFilter]);
 
   // summary
   const total = filteredInterns.length;
@@ -585,31 +631,41 @@ function InternDashboard() {
       <div className="card p-3 shadow-sm mb-4">
         <h5 className="mb-3">🔍 {STR[language].searchintern}</h5>
         <div className="row g-3 align-items-center">
-          <div className="col-md-6">
+          <div className="col-md-5">
             <input
               type="text"
               className="form-control"
-              style={{ margin: "auto 0", padding: "5.5px" }}
+              style={{ margin: "auto 0", padding: "4px" }}
               placeholder={STR[language].placeholderfind}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
 
-          <div className="col-md-4">
+          <div className="col-md-3">
             <select
               className="form-select"
               value={filterPosition}
               onChange={(e) => setFilterPosition(e.target.value)}
             >
-              <option>{STR[language].all}</option>
-              <option>IT Support</option>
-              <option>Software Developer</option>
-              <option>Data Engineering</option>
-              <option>Accountant</option>
-
+              <option value="all">{STR[language].all}</option>
+              <option value="IT Support">IT Support</option>
+              <option value="Software Developer">Software Developer</option>
+              <option value="Data Engineering">Data Engineering</option>
+              <option value="Accountant">Accountant</option>
             </select>
           </div>
+          <select
+            className="form-select"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            style={{ width: "180px" }}
+          >
+            <option value="all">{STR[language].all}</option>
+            <option value="accepted">{STR[language].accepted}</option>
+            <option value="rejected">{STR[language].rejected}</option>
+            <option value="pending">{STR[language].pending}</option>
+          </select>
 
           <div className="col-md-2">
             <button
@@ -617,6 +673,8 @@ function InternDashboard() {
               onClick={() => {
                 setSearch("");
                 setFilterPosition("ทั้งหมด");
+                setFilterPosition("all");
+                setStatusFilter("all");
               }}
             >
               {STR[language].clearfilters}
@@ -624,6 +682,7 @@ function InternDashboard() {
           </div>
         </div>
       </div>
+
 
       {/* ตารางข้อมูล */}
       <div className="card shadow-sm p-3">
@@ -675,7 +734,17 @@ function InternDashboard() {
                       />
                     </td>
                     <td>{i.name} {i.surname}</td>
-                    <td>{i.email}</td>
+                    <td>
+                      <a
+                        className="intern-email-link"
+                        href={`https://mail.google.com/mail/u/0/#search/${encodeURIComponent(i.email)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <span className="intern-email-icon">✉</span>
+                        <span className="intern-email-text">{i.email}</span>
+                      </a>
+                    </td>
                     <td>{i.position}</td>
                     <td>
                       <span
@@ -729,16 +798,20 @@ function InternDashboard() {
                   {expandedRow === i.id && (
                     <tr className="expanded-row">
                       <td colSpan="6">
-                        <div className="inline-card-container clean">
-
+                        <div
+                          className="inline-card-container clean"
+                          ref={detailRef}
+                          tabIndex={-1}
+                        >
                           {/* 2 COLUMN LAYOUT */}
                           <div className="two-col-layout">
-
                             {/* LEFT SIDE */}
                             <div className="left-col">
                               <div className="item-block">
                                 <label>{STR[language].name}</label>
-                                <p className="name-value">{i.name} {i.surname}</p>
+                                <p className="name-value">
+                                  {i.name} {i.surname}
+                                </p>
                               </div>
 
                               <div className="item-block">
@@ -779,7 +852,6 @@ function InternDashboard() {
                                 <p>{i.description || "-"}</p>
                               </div>
                             </div>
-
                           </div>
 
                           {/* FILES SECTION (FULL WIDTH) */}
@@ -811,7 +883,7 @@ function InternDashboard() {
 
                           {/* RESUME */}
                           <div className="item-block full">
-                            <label>Resume</label>
+                            <label>{STR[language].resumelabee}</label>
                             <div className="file-preview-box clean">
                               <div className="file-info">
                                 <span>📄</span>
@@ -830,7 +902,7 @@ function InternDashboard() {
 
                           {/* TRANSCRIPT */}
                           <div className="item-block full">
-                            <label>Transcript</label>
+                            <label>{STR[language].transcriptlabel}</label>
                             <div className="file-preview-box clean">
                               <div className="file-info">
                                 <span>📄</span>

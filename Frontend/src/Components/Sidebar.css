@@ -29,7 +29,8 @@
   position: fixed;
   top: 0;
   left: 0;
-  height: 100dvh; /* Dynamic viewport height is better for mobile browsers */
+  height: 100dvh;
+  /* Dynamic viewport height is better for mobile browsers */
   width: 260px;
   padding: 0.75rem;
   box-sizing: border-box;
@@ -40,7 +41,8 @@
   backdrop-filter: blur(var(--sidebar-glass-blur));
   -webkit-backdrop-filter: blur(var(--sidebar-glass-blur));
   transition: width 0.3s ease-in-out, background-color 0.3s ease, box-shadow 0.3s ease;
-  z-index: 1040; /* Positioned below modals but above most content */
+  z-index: 1040;
+  /* Positioned below modals but above most content */
 }
 
 /* Collapsed State */
@@ -138,8 +140,10 @@
   display: flex;
   align-items: center;
   width: 100%;
-  padding: 0.75rem; /* 12px */
-  border-radius: 999px; /* Pill shape */
+  padding: 0.75rem;
+  /* 12px */
+  border-radius: 999px;
+  /* Pill shape */
   border: none;
   background-color: transparent;
   color: var(--bs-body-color);
@@ -161,8 +165,12 @@
 }
 
 .menu-icon {
-  font-size: 1.3rem; /* ~21px */
-  margin-right: 1rem; /* 16px */
+  position: relative;
+  overflow: visible;
+  font-size: 1.3rem;
+  /* ~21px */
+  margin-right: 1rem;
+  /* 16px */
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -170,17 +178,32 @@
   width: 24px;
   transition: margin-right 0.3s ease-in-out;
 }
+
+.bug-badge {
+  position: absolute;
+  top: -5px;
+  right: -11px;
+  background-color: #dc3545;
+  color: #fff;
+  border-radius: 50%;
+  padding: 2px 3px;
+  font-size: 0.6rem;
+  line-height: 1;
+}
+
 /* Larger avatar specifically for the profile toggle in the footer */
 .profile-toggle .menu-icon {
   width: 36px;
   height: 36px;
 }
+
 .profile-toggle .menu-icon .avatar-img {
   width: 100%;
   height: 100%;
   border-radius: 50%;
   object-fit: cover;
 }
+
 .profile-toggle .menu-icon .avatar-fallback {
   width: 100%;
   height: 100%;
@@ -216,13 +239,15 @@
 .gemini-sidebar.collapsed .menu-chevron {
   opacity: 0;
   width: 0;
-  position: absolute; /* Remove from layout */
+  position: absolute;
+  /* Remove from layout */
   pointer-events: none;
 }
 
 /* Footer Section */
 .sidebar-footer {
-  margin-top: auto; /* Pushes footer to the bottom */
+  margin-top: auto;
+  /* Pushes footer to the bottom */
   padding-top: 0.5rem;
   border-top: 1px solid var(--bs-border-color-translucent);
 }
@@ -249,7 +274,8 @@
 
 .sidebar-submenu {
   list-style: none;
-  padding-left: 1.5rem; /* Indent sub-items */
+  padding-left: 1.5rem;
+  /* Indent sub-items */
   margin-top: 0.25rem;
   margin-bottom: 0;
 }
@@ -260,7 +286,8 @@
 }
 
 .sidebar-submenu .menu-icon {
-  font-size: 1.1rem; /* Make sub-item icons slightly smaller */
+  font-size: 1.1rem;
+  /* Make sub-item icons slightly smaller */
 }
 
 .sidebar-submenu .menu-label {
@@ -276,8 +303,10 @@
     height: 100%;
     transform: translateX(-100%);
     transition: transform 0.3s ease-in-out;
-    z-index: 1050; /* Ensure it's above other content */
-    background-color: var(--sidebar-bg); /* Give it a solid background */
+    z-index: 1050;
+    /* Ensure it's above other content */
+    background-color: var(--sidebar-bg);
+    /* Give it a solid background */
     background-image: var(--sidebar-surface);
     border-right: 1px solid var(--sidebar-border);
     box-shadow: var(--sidebar-shadow);
@@ -295,7 +324,8 @@
   }
 
   body.settings-nav-open {
-    padding-left: 0; /* don't push on small screens */
+    padding-left: 0;
+    /* don't push on small screens */
   }
 }
 
@@ -321,7 +351,8 @@ body.sidebar-mobile-open {
 }
 
 .mobile-sidebar-toggle {
-  display: none; /* Hidden by default on large screens */
+  display: none;
+  /* Hidden by default on large screens */
   position: fixed;
   top: 15px;
   left: 15px;
@@ -394,7 +425,7 @@ body.sidebar-mobile-open {
   display: none;
 }
 
-.gemini-sidebar.collapsed .floating-submenu[data-floating="true"] li + li {
+.gemini-sidebar.collapsed .floating-submenu[data-floating="true"] li+li {
   margin-top: 0.25rem;
 }
 
@@ -422,6 +453,7 @@ body.sidebar-mobile-open {
     opacity: 0;
     transform: translateY(-6px) scale(0.98);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -431,13 +463,15 @@ body.sidebar-mobile-open {
 
 @media (max-width: 768px) {
   .mobile-sidebar-toggle {
-    display: flex; /* Show on mobile/tablet */
+    display: flex;
+    /* Show on mobile/tablet */
   }
 
   /* <<< NEWLY ADDED CODE >>> */
   body.sidebar-mobile-open .mobile-sidebar-toggle {
     display: none;
   }
+
   /* <<< END OF NEWLY ADDED CODE >>> */
 }
 
@@ -598,10 +632,69 @@ body.sidebar-mobile-open {
   font-size: 1rem;
 }
 
+.pending-badge {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  background: #fbc02d;
+  color: #000;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 10px;
+}
+
+.pending-badge-text {
+  background: #fbc02d;
+  color: #000;
+  margin-left: 8px;
+  padding: 2px 6px;
+  font-size: 11px;
+  border-radius: 8px;
+  font-weight: 700;
+}
+
 @media (max-width: 576px) {
   .profile-panel {
     inset-inline-start: 50%;
     transform: translateX(-50%);
     bottom: calc(100% + 0.5rem);
   }
+}
+
+/* กระพริบแบบ Smooth */
+@keyframes pulsePending {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  50% {
+    transform: scale(1.25);
+    opacity: 0.75;
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* ใช้ animation กับ badge */
+.pending-badge {
+  animation: pulsePending 1.5s infinite ease-in-out;
+}
+
+.pending-badge {
+  background: #fbc02d;
+  color: #000;
+  padding: 2px 6px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.25);
+  animation: pulsePending 1.5s infinite ease-in-out;
 }

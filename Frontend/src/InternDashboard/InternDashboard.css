@@ -419,26 +419,52 @@
 
 /* ปุ่มเปิดไฟล์แบบพรีเมียม */
 .file-open-btn {
-  padding: 5px 12px;
-  border-radius: 6px;
-  background: #2d7df4;
-  color: white !important;
-  border: none;
+  position: relative;
   font-size: 13px;
+  text-transform: uppercase;
+  text-decoration: none;
+  padding: 0.65em 1.4em;
+  display: inline-block;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  transition: 0.15s ease;
+  border-radius: 6em;
+  transition: all 0.2s;
+  border: none;
+  font-family: inherit;
+  font-weight: 500;
+  color: white;
+  background-color: #2d7df4;
+  /* สีฟ้าจากระบบของคุณ */
+  z-index: 1;
 }
 
 .file-open-btn:hover {
-  background: #1f5ec0;
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.18);
 }
 
 .file-open-btn:active {
-  transform: scale(0.96);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.15);
+}
+
+.file-open-btn::after {
+  content: "";
+  display: inline-block;
+  height: 100%;
+  width: 100%;
+  border-radius: 100px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  transition: all 0.4s;
+  background-color: #4a8fff;
+  /* สีพื้นหลังเอฟเฟกต์ */
+}
+
+.file-open-btn:hover::after {
+  transform: scaleX(1.4) scaleY(1.6);
+  opacity: 0;
 }
 
 
@@ -513,11 +539,11 @@
 }
 
 /* เปิดสวิตช์ */
-.intern-line-toggle input:checked + .intern-line-toggle-slider {
+.intern-line-toggle input:checked+.intern-line-toggle-slider {
   background: linear-gradient(135deg, #22c55e, #16a34a);
 }
 
-.intern-line-toggle input:checked + .intern-line-toggle-slider::before {
+.intern-line-toggle input:checked+.intern-line-toggle-slider::before {
   transform: translateX(22px);
 }
 
@@ -533,3 +559,257 @@
   cursor: not-allowed !important;
   font-size: 13px !important;
 }
+
+.intern-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid #eee;
+  vertical-align: middle;
+}
+
+.dashboard-container {
+  font-family: "Prompt", sans-serif;
+  background-color: #f9fafc;
+  min-height: 100vh;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.inline-card-wrapper {
+  display: block !important;
+  /* กันไม่ให้ติด table-cell */
+  width: 100%;
+}
+
+/* ปิดการโดนสไตล์จาก table / global */
+.inline-card-container.clean,
+.inline-card-container.clean * {
+  text-align: left !important;
+  color: var(--text-color) !important;
+  font-weight: normal !important;
+}
+
+/* โครงสร้างการ์ด */
+.inline-card-container.clean {
+  background: var(--card-bg);
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* หัวข้อ (label) */
+.item-block label {
+  font-size: 18px !important;
+  opacity: 0.6;
+  margin-bottom: 2px;
+  font-weight: 400 !important;
+}
+
+/* ค่าของข้อมูล */
+.item-block p {
+  margin: 0;
+  font-size: 16px !important;
+  font-weight: 500 !important;
+}
+
+/* เฉพาะชื่อให้เด่นขึ้น */
+.item-block p.name-value {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+}
+
+.two-col-layout {
+  display: flex;
+  gap: 30px;
+  width: 100%;
+}
+
+.left-col,
+.right-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.item-block label {
+  font-size: 16px !important;
+}
+
+.item-block p {
+  margin: 0;
+  font-size: 16px !important;
+  font-weight: 400 !important;
+}
+
+.name-value {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+}
+
+/* กล่องรวมไฟล์ (ทั้ง extraFiles / Resume / Transcript) */
+.item-block.full {
+  margin-top: 6px;
+  margin-bottom: 4px;
+}
+
+/* กล่องไฟล์ */
+.file-preview-box.clean {
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  /* เพิ่มความเข้มของขอบ */
+  background: var(--card-bg);
+  padding: 6px 10px;
+  /* ลด padding ให้แคบลง */
+  border-radius: 8px;
+  margin-top: 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  transition: 0.15s ease;
+}
+
+.file-preview-box.clean:hover {
+  border-color: rgb(1, 98, 254);
+  box-shadow: 0 0 5px rgba(0, 92, 251, 0.99);
+}
+
+/* ปรับกลุ่มข้อมูลไฟล์ */
+.file-info {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.file-info span {
+  font-size: 14px !important;
+}
+
+@media (max-width: 768px) {
+  .two-col-layout {
+    flex-direction: column;
+    gap: 20px;
+  }
+}
+
+/* ===== MOBILE CARD VIEW ===== */
+@media (max-width: 768px) {
+
+  table {
+    border-collapse: separate;
+    border-spacing: 0 15px;
+  }
+
+  table thead {
+    display: none;
+    /* ซ่อนหัวตาราง */
+  }
+
+  table tr {
+    display: block;
+    background: var(--card-bg);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    margin-bottom: 12px;
+  }
+
+  table td {
+    display: block;
+    width: 100%;
+    text-align: left !important;
+    border: none !important;
+    padding: 4px 0;
+  }
+
+  table td[data-label]::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--text-muted);
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  /* กรอบ Checkbox ด้านบน */
+  .mobile-checkbox {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    transform: scale(1.1);
+  }
+
+  /* ปุ่มจัดการให้มาอยู่กลาง */
+  .mobile-action-row {
+    margin-top: 12px;
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+}
+
+/* 📨 ลิงก์อีเมลในตารางผู้สมัคร */
+.intern-dashboard .intern-email-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  font-size: 14px;
+  font-weight: 500;
+  color: #1d4ed8;
+  text-decoration: none;
+  white-space: nowrap;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.12s ease;
+}
+
+.intern-dashboard .intern-email-link:hover {
+  background: linear-gradient(135deg, #eff6ff, #dbeafe);
+  border-color: #2563eb;
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.22);
+  transform: translateY(-1px);
+  color: #1d4ed8;
+}
+
+.intern-dashboard .intern-email-link:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.18);
+}
+
+/* ไอคอนซองจดหมาย */
+.intern-dashboard .intern-email-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+/* ตัวอีเมล – ตัดคำกรณียาวมาก */
+.intern-dashboard .intern-email-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
