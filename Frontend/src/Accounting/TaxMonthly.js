@@ -104,7 +104,6 @@ export default function TaxMonthlyCards() {
   // const init = new Date();
   // init.setMonth(init.getMonth() - 1);
   // const getMonthStr = (year, month) => `${year}-${String(month).padStart(2, "0")}`;
-  
 
   const handleClearOne = (companyId, code) => {
     const key = `${companyId}_${code}`;
@@ -157,7 +156,8 @@ export default function TaxMonthlyCards() {
         title: activeCompany.name,
         html: "ลบรายการที่เลือกทั้งหมดสำเร็จ",
       });
-     
+
+      setModalSelectedItems([]);
       await fetchAll(); // รีเฟรชข้อมูล
     } catch (err) {
       showToast({
@@ -180,40 +180,37 @@ export default function TaxMonthlyCards() {
 
   const { year: initYear, month: initMonth } = getInitialPrevYearMonth();
 
-// const fetchChecklist = async (monthStr) => {
-//   try {
-//     const token = localStorage.getItem("token"); // หรือเอาจาก state/props
-//     const res = await axios.get(
-//       `${process.env.REACT_APP_API_URL}/api/monthly-tax-checklists`,
-//       {
-//         params: { month: monthStr },
-//         headers: {
-//           Authorization: `Bearer ${token}`,
-//         },
-//       }
-//     );
+  // const fetchChecklist = async (monthStr) => {
+  //   try {
+  //     const token = localStorage.getItem("token"); // หรือเอาจาก state/props
+  //     const res = await axios.get(
+  //       `${process.env.REACT_APP_API_URL}/api/monthly-tax-checklists`,
+  //       {
+  //         params: { month: monthStr },
+  //         headers: {
+  //           Authorization: `Bearer ${token}`,
+  //         },
+  //       }
+  //     );
 
-//     console.log("API Loaded:", monthStr, res.data);
-//     setChecklist(res.data);
-//   } catch (err) {
-//     console.error("Error fetching:", err);
-//   }
-// };
+  //     console.log("API Loaded:", monthStr, res.data);
+  //     setChecklist(res.data);
+  //   } catch (err) {
+  //     console.error("Error fetching:", err);
+  //   }
+  // };
 
-// const handleMonthChange = (newMonthStr) => {
-//   setSelectedMonth(newMonthStr); // อัปเดต state
-//   // fetchChecklist(newMonthStr);   // ดึงข้อมูลใหม่ทันที
-// };
+  // const handleMonthChange = (newMonthStr) => {
+  //   setSelectedMonth(newMonthStr); // อัปเดต state
+  //   // fetchChecklist(newMonthStr);   // ดึงข้อมูลใหม่ทันที
+  // };
 
-// useEffect(() => {
-//   // เมื่อ selectedMonth เปลี่ยนให้โหลดข้อมูลใหม่ทันที
-//   fetchChecklist(selectedMonth);
-// }, [selectedMonth]);
+  // useEffect(() => {
+  //   // เมื่อ selectedMonth เปลี่ยนให้โหลดข้อมูลใหม่ทันที
+  //   fetchChecklist(selectedMonth);
+  // }, [selectedMonth]);
 
-
-
-
-// end addNew
+  // end addNew
 
   // UI strings
   const STR = useMemo(
@@ -500,7 +497,7 @@ export default function TaxMonthlyCards() {
   // });
 
   const [headerData, setHeaderData] = useState({
-    year: initYear,   // ใช้ปีของเดือนที่แล้ว
+    year: initYear, // ใช้ปีของเดือนที่แล้ว
     month: initMonth, // ใช้เดือนที่แล้ว
     invoice_by: "",
   });
@@ -570,7 +567,7 @@ export default function TaxMonthlyCards() {
   //   year: init.getFullYear(),
   // });
   const [globalHeaderData, setGlobalHeaderData] = useState({
-    year: initYear,   // ใช้ปีของเดือนที่แล้ว
+    year: initYear, // ใช้ปีของเดือนที่แล้ว
     month: initMonth, // ใช้เดือนที่แล้ว
   });
 
@@ -1086,12 +1083,10 @@ export default function TaxMonthlyCards() {
   // --------------------------------------------
   const fetchAll = useCallback(
     async (y, m) => {
-      
       const year = y ?? headerData.year;
       const month = m ?? headerData.month;
       const monthStr = `${year}-${String(month).padStart(2, "0")}`;
-      
-      
+
       try {
         const [companiesRes, checklistRes] = await Promise.all([
           axios.get("/api/customers", {
@@ -1099,95 +1094,91 @@ export default function TaxMonthlyCards() {
           }),
           // ดึง Checklist ตาม monthStr
           axios.get("/api/monthly-tax-checklists", {
-            params: { month: monthStr }, 
+            params: { month: monthStr },
             headers: { Authorization: `Bearer ${token}` },
           }),
         ]);
 
-      
+        const companyList = Array.isArray(companiesRes.data)
+          ? companiesRes.data
+          : [];
+        setCompanies(companyList);
+        const grouped = {};
+        const form = {};
+        const totals = {};
 
-      const companyList = Array.isArray(companiesRes.data)
-        ? companiesRes.data
-        : [];
-      setCompanies(companyList);
-      const grouped = {};
-      const form = {};
-      const totals = {};
-
-      checklistRes.data.forEach((row) => {
-        if (!grouped[row.company_id]) {
-          grouped[row.company_id] = {
-            header: {
-              year: row.year,
-              month: row.month,
-              invoice_by: row.invoice_by,
-              header_id: row.header_id,
-              sme_company_id: row.sme_company_id ?? null,
-              invoice_id: row.invoice_id ?? null, // ✅ ดึง id ใบแจ้งหนี้มาเก็บ
-              invoice_ref: row.invoice_ref ?? null, // ✅ ดึงเลข IV
-              invoice_date: row.invoice_date ?? null,
-              due_date: row.due_date ?? null,
-              created_by: row.created_by ?? null,
-              updated_by: row.updated_by ?? null,
-              header_by_name: row.header_by_name ?? null,
-              created_by_name: row.created_by_name ?? null,
-              updated_by_name: row.updated_by_name ?? null,
-            },
-            checklists: {},
-          };
-        }
-
-        if (row.item_type) {
-          const formatDate = (str) => (str ? String(str).slice(0, 10) : "");
-          grouped[row.company_id].checklists[row.item_type] = {
-            amount: row.amount || "",
-            prepared_by: row.prepared_by || "",
-            prepared_date: formatDate(row.prepared_date),
-            reviewed_by: row.reviewed_by || "",
-            reviewed_date: formatDate(row.reviewed_date),
-            updated_at: row.updated_at || null,
-            payment_type: row.payment_type || "",
-          };
-
-          form[`${row.company_id}_${row.item_type}`] =
-            grouped[row.company_id].checklists[row.item_type];
-
-          const amt = parseFloat(row.amount || 0);
-          if (!isNaN(amt)) {
-            totals[row.item_type] = (totals[row.item_type] || 0) + amt;
+        checklistRes.data.forEach((row) => {
+          if (!grouped[row.company_id]) {
+            grouped[row.company_id] = {
+              header: {
+                year: row.year,
+                month: row.month,
+                invoice_by: row.invoice_by,
+                header_id: row.header_id,
+                sme_company_id: row.sme_company_id ?? null,
+                invoice_id: row.invoice_id ?? null, // ✅ ดึง id ใบแจ้งหนี้มาเก็บ
+                invoice_ref: row.invoice_ref ?? null, // ✅ ดึงเลข IV
+                invoice_date: row.invoice_date ?? null,
+                due_date: row.due_date ?? null,
+                created_by: row.created_by ?? null,
+                updated_by: row.updated_by ?? null,
+                header_by_name: row.header_by_name ?? null,
+                created_by_name: row.created_by_name ?? null,
+                updated_by_name: row.updated_by_name ?? null,
+              },
+              checklists: {},
+            };
           }
-        }
-      });
 
+          if (row.item_type) {
+            const formatDate = (str) => (str ? String(str).slice(0, 10) : "");
+            grouped[row.company_id].checklists[row.item_type] = {
+              amount: row.amount || "",
+              prepared_by: row.prepared_by || "",
+              prepared_date: formatDate(row.prepared_date),
+              reviewed_by: row.reviewed_by || "",
+              reviewed_date: formatDate(row.reviewed_date),
+              updated_at: row.updated_at || null,
+              payment_type: row.payment_type || "",
+            };
 
-         
-      
-setCompanies(companiesRes.data || []);
+            form[`${row.company_id}_${row.item_type}`] =
+              grouped[row.company_id].checklists[row.item_type];
+
+            const amt = parseFloat(row.amount || 0);
+            if (!isNaN(amt)) {
+              totals[row.item_type] = (totals[row.item_type] || 0) + amt;
+            }
+          }
+        });
+
+        console.log("🧩 Final grouped:", grouped);
+        console.log("📝 Form data:", form);
+        console.log("💰 Totals:", totals);
+
+        console.log("📦 Customers response:", companiesRes.data);
+        console.log("📦 Checklist response:", checklistRes.data);
+
+        setCompanies(companiesRes.data || []);
         setDataByCompany(grouped);
         setFormData(form);
         setTotalsByItem(totals);
-      loadReceiptsForCompanies(grouped);
+        loadReceiptsForCompanies(grouped);
 
-      // KPI: สรุปยอดรับแล้วต่อบริษัท (ยังใช้ summary เดิมได้)
-      const receivedRes = await axios.get("/api/payment-receipts/summary", {
-        params: { year, month },
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setPaymentsReceived(receivedRes.data);
+        // KPI: สรุปยอดรับแล้วต่อบริษัท (ยังใช้ summary เดิมได้)
+        const receivedRes = await axios.get("/api/payment-receipts/summary", {
+          params: { year, month },
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setPaymentsReceived(receivedRes.data);
 
-         
+        // สรุป “มีสัญญาจ้างไหม”
+        await loadContractSummary(year, month, companiesRes.data);
 
-      // สรุป “มีสัญญาจ้างไหม”
-      await loadContractSummary(year, month, companiesRes.data);
-       
-      // ดึงยอดค้างจากฝั่งเอกสาร (IV/RE) ของแต่ละบริษัท
-      await fetchOutstandingAll(companyList, grouped);
-
-      
-
-     } catch (err) {
+        // ดึงยอดค้างจากฝั่งเอกสาร (IV/RE) ของแต่ละบริษัท
+        await fetchOutstandingAll(companyList, grouped);
+      } catch (err) {
         console.error("Error fetching all:", err);
-       
       }
     },
     [headerData.year, headerData.month, token, loadContractSummary]
@@ -1636,19 +1627,147 @@ setCompanies(companiesRes.data || []);
   // --------------------------------------------
   // บันทึก checklist จาก Modal (เฉพาะหัวข้อที่เลือก)
   // --------------------------------------------
+  // const handleSaveAll = async () => {
+  //   if (!activeCompany) return;
+  //   const { year, month, invoice_by } = headerData;
+  //   const monthStr = `${year}-${String(month).padStart(2, "0")}`;
+
+  //   try {
+  //     for (const code of modalSelectedItems) {
+  //       const key = `${activeCompany.id}_${code}`;
+  //       const data = editingForm[key];
+  //       if (!data) continue;
+
+  //       const amount = parseFloat(data?.amount || 0);
+  //       if (amount > 0 && !data?.payment_type) {
+  //         setTriedSubmit(true);
+  //         return MySwal.fire({
+  //           icon: "warning",
+  //           title: "กรุณาเลือกประเภทการจ่ายเงิน",
+  //           html: `ยังไม่ได้เลือกประเภทการจ่ายเงินสำหรับรายการ <strong>${esc(
+  //             itemMap[code] || code
+  //           )}</strong>`,
+  //         });
+  //       }
+
+  //       await axios.post(
+  //         "/api/monthly-tax-checklists",
+  //         {
+  //           company_id: activeCompany.id,
+  //           item_type: code, // ส่ง product_code
+  //           month: monthStr,
+  //           invoice_by: invoice_by || null,
+  //           ...data,
+  //         },
+  //         { headers: { Authorization: `Bearer ${token}` } }
+  //       );
+  //     }
+
+  //     const updatedItems = modalSelectedItems.flatMap((code) => {
+  //       const key = `${activeCompany.id}_${code}`;
+  //       const oldData =
+  //         dataByCompany[activeCompany.id]?.checklists?.[code] || {};
+  //       const newData = editingForm[key] || {};
+  //       const changes = [];
+  //       const fields = {
+  //         amount: L.amount,
+  //         prepared_by: L.preparedBy,
+  //         prepared_date: L.preparedDate,
+  //         reviewed_by: L.reviewedBy,
+  //         reviewed_date: L.reviewedDate,
+  //         payment_type: L.paymentType,
+  //       };
+  //       for (const field in fields) {
+  //         const oldValue = oldData[field] ?? "-";
+  //         const newValue = newData[field] ?? "-";
+  //         if (oldValue !== newValue) {
+  //           changes.push(
+  //             `<div><small>└ ${esc(fields[field])}: ${esc(oldValue)} → ${esc(
+  //               newValue
+  //             )}</small></div>`
+  //           );
+  //         }
+  //       }
+  //       return changes.length
+  //         ? [
+  //             `<div><strong>• ${esc(itemMap[code] || code)}</strong></div>`,
+  //             ...changes,
+  //           ]
+  //         : [];
+  //     });
+
+  //     const company = companies.find((c) => c.id === activeCompany.id);
+  //     const companyName = company?.name || L.unknownCompany;
+
+  //     showToast({
+  //       icon: "success",
+  //       title: `บันทึก: ${esc(companyName)}`,
+  //       html:
+  //         updatedItems.length > 0
+  //           ? updatedItems.join("")
+  //           : '<div class="text-muted">ไม่มีการเปลี่ยนแปลง</div>',
+  //     });
+
+  //     socketRef.current?.emit("checklistUpdated", {
+  //       company_id: activeCompany.id,
+  //       items: updatedItems,
+  //       name: companyName,
+  //     });
+
+  //     await fetchAll();
+  //     if (pendingManualCompaniesRef.current.has(activeCompany.id)) {
+  //       pendingManualCompaniesRef.current.delete(activeCompany.id);
+  //       setManuallyAddedCompanies((prev) => {
+  //         const next = new Set(prev || []);
+  //         next.add(activeCompany.id);
+  //         return Array.from(next);
+  //       });
+  //     }
+  //     setShowModal(false);
+  //   } catch (err) {
+  //     console.error("❌ Save Error:", err);
+  //     showToast({ icon: "error", title: "บันทึกไม่สำเร็จ" });
+  //   }
+  // };
+
   const handleSaveAll = async () => {
-    if (!activeCompany) return;
+    console.log("▶️ handleSaveAll() START");
+    console.log("activeCompany:", activeCompany);
+    console.log("headerData:", headerData);
+    console.log("modalSelectedItems:", modalSelectedItems);
+    console.log("editingForm:", editingForm);
+
+    if (!activeCompany) {
+      console.log("⛔ No active company — exit");
+      return;
+    }
+
     const { year, month, invoice_by } = headerData;
     const monthStr = `${year}-${String(month).padStart(2, "0")}`;
 
+    console.log("Computed monthStr:", monthStr);
+
     try {
       for (const code of modalSelectedItems) {
+        console.log("--------------");
+        console.log(`🟦 Processing item_type: ${code}`);
+
         const key = `${activeCompany.id}_${code}`;
         const data = editingForm[key];
-        if (!data) continue;
+
+        console.log("FormKey:", key);
+        console.log("Data from editingForm:", data);
+
+        if (!data) {
+          console.log("⚠️ No data found for this item, skipping...");
+          continue;
+        }
 
         const amount = parseFloat(data?.amount || 0);
+
         if (amount > 0 && !data?.payment_type) {
+          console.log("⚠️ Missing payment_type for:", code);
+
           setTriedSubmit(true);
           return MySwal.fire({
             icon: "warning",
@@ -1659,24 +1778,37 @@ setCompanies(companiesRes.data || []);
           });
         }
 
-        await axios.post(
-          "/api/monthly-tax-checklists",
-          {
-            company_id: activeCompany.id,
-            item_type: code, // ส่ง product_code
-            month: monthStr,
-            invoice_by: invoice_by || null,
-            ...data,
-          },
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
+        const payload = {
+          company_id: activeCompany.id,
+          item_type: code,
+          month: monthStr,
+          invoice_by: invoice_by || null,
+          ...data,
+        };
+
+        console.log("📤 POST /api/monthly-tax-checklists payload:", payload);
+
+        const res = await axios.post("/api/monthly-tax-checklists", payload, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        console.log("📥 POST Response:", res.data);
       }
+
+      console.log("===============");
+      console.log("🔍 Comparing changes vs old data");
+      console.log("dataByCompany:", dataByCompany);
 
       const updatedItems = modalSelectedItems.flatMap((code) => {
         const key = `${activeCompany.id}_${code}`;
         const oldData =
           dataByCompany[activeCompany.id]?.checklists?.[code] || {};
         const newData = editingForm[key] || {};
+
+        console.log(`📌 Compare item: ${code}`);
+        console.log("Old:", oldData);
+        console.log("New:", newData);
+
         const changes = [];
         const fields = {
           amount: L.amount,
@@ -1686,10 +1818,13 @@ setCompanies(companiesRes.data || []);
           reviewed_date: L.reviewedDate,
           payment_type: L.paymentType,
         };
+
         for (const field in fields) {
           const oldValue = oldData[field] ?? "-";
           const newValue = newData[field] ?? "-";
+
           if (oldValue !== newValue) {
+            console.log(`✏️ Changed: ${field} | ${oldValue} → ${newValue}`);
             changes.push(
               `<div><small>└ ${esc(fields[field])}: ${esc(oldValue)} → ${esc(
                 newValue
@@ -1697,6 +1832,7 @@ setCompanies(companiesRes.data || []);
             );
           }
         }
+
         return changes.length
           ? [
               `<div><strong>• ${esc(itemMap[code] || code)}</strong></div>`,
@@ -1704,6 +1840,8 @@ setCompanies(companiesRes.data || []);
             ]
           : [];
       });
+
+      console.log("🟢 Final updatedItems:", updatedItems);
 
       const company = companies.find((c) => c.id === activeCompany.id);
       const companyName = company?.name || L.unknownCompany;
@@ -1717,22 +1855,31 @@ setCompanies(companiesRes.data || []);
             : '<div class="text-muted">ไม่มีการเปลี่ยนแปลง</div>',
       });
 
+      console.log("📡 Sending socket event checklistUpdated");
       socketRef.current?.emit("checklistUpdated", {
         company_id: activeCompany.id,
         items: updatedItems,
         name: companyName,
       });
 
+      console.log("🔄 Re-fetching all data...");
       await fetchAll();
+
       if (pendingManualCompaniesRef.current.has(activeCompany.id)) {
+        console.log("🟠 This company was manually added. Updating state...");
         pendingManualCompaniesRef.current.delete(activeCompany.id);
+
         setManuallyAddedCompanies((prev) => {
           const next = new Set(prev || []);
           next.add(activeCompany.id);
           return Array.from(next);
         });
       }
+
+      console.log("📪 Closing modal");
       setShowModal(false);
+
+      console.log("✔️ handleSaveAll() FINISHED");
     } catch (err) {
       console.error("❌ Save Error:", err);
       showToast({ icon: "error", title: "บันทึกไม่สำเร็จ" });
@@ -2481,36 +2628,38 @@ setCompanies(companiesRes.data || []);
               />
             </Form.Group> */}
             <Form.Group>
-  <Form.Label
-    className="fw-bold text-primary text-center d-block"
-    style={{ fontSize: "1.25rem" }}
-  >
-    📆 {L.selectMonth}
-  </Form.Label>
+              <Form.Label
+                className="fw-bold text-primary text-center d-block"
+                style={{ fontSize: "1.25rem" }}
+              >
+                📆 {L.selectMonth}
+              </Form.Label>
 
-  <Form.Control
-    type="month"
-    className="text-center fw-bold"
-    style={{
-      fontSize: "1.25rem",
-      padding: "10px",
-      borderColor: "#0d6efd",
-      boxShadow: "0 0 5px rgba(13,110,253,0.5)",
-    }}
-    value={`${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, "0")}`}
-    onChange={(e) => {
-      const [yearStr, monthStr] = e.target.value.split("-");
-      const year = parseInt(yearStr, 10);
-      const month = parseInt(monthStr, 10);
+              <Form.Control
+                type="month"
+                className="text-center fw-bold"
+                style={{
+                  fontSize: "1.25rem",
+                  padding: "10px",
+                  borderColor: "#0d6efd",
+                  boxShadow: "0 0 5px rgba(13,110,253,0.5)",
+                }}
+                value={`${globalHeaderData.year}-${String(
+                  globalHeaderData.month
+                ).padStart(2, "0")}`}
+                onChange={(e) => {
+                  const [yearStr, monthStr] = e.target.value.split("-");
+                  const year = parseInt(yearStr, 10);
+                  const month = parseInt(monthStr, 10);
 
-      // อัปเดต global state
-      setGlobalHeaderData({ year, month });
+                  // อัปเดต global state
+                  setGlobalHeaderData({ year, month });
 
-      // เรียกฟังก์ชันเพื่ออัปเดต headerData และ fetch ข้อมูลใหม่
-      handleGlobalMonthYearChange(year, month);
-    }}
-  />
-</Form.Group>
+                  // เรียกฟังก์ชันเพื่ออัปเดต headerData และ fetch ข้อมูลใหม่
+                  handleGlobalMonthYearChange(year, month);
+                }}
+              />
+            </Form.Group>
           </div>
         </Col>
       </Row>
@@ -2955,15 +3104,15 @@ setCompanies(companiesRes.data || []);
                         </Row>
                       )}
 
-                      <Row className="text-center g-2 mb-2">
-                        <Col md={4}>
+                      <Row className="text-center g-2 mb-3">
+                        <Col xs={12} md={4}>
                           <Alert variant="info" className="py-2 mb-0 shadow-sm">
                             <i className="bi bi-calculator me-1" />
                             <strong>{L.taxTotal}:</strong>{" "}
                             {formatTotalAmount(company.id)} {L.currency}
                           </Alert>
                         </Col>
-                        <Col md={4}>
+                        <Col xs={12} md={4}>
                           <Alert
                             variant="warning"
                             className="py-2 mb-0 shadow-sm"
@@ -2974,7 +3123,7 @@ setCompanies(companiesRes.data || []);
                             {L.currency}
                           </Alert>
                         </Col>
-                        <Col md={4}>
+                        <Col xs={12} md={4}>
                           <Alert
                             variant={
                               isOverdue
@@ -3002,7 +3151,7 @@ setCompanies(companiesRes.data || []);
                         </Col>
                       </Row>
 
-                      <div className="position-absolute end-0 bottom-0 m-2 d-flex gap-2">
+                      <div className="d-flex flex-wrap justify-content-end gap-2 mt-3">
                         <Button
                           variant="outline-danger"
                           size="sm"
@@ -3221,9 +3370,12 @@ setCompanies(companiesRes.data || []);
                       id={`checklist-${code}`}
                       className="border rounded-3 p-3 mb-4 bg-white shadow-sm"
                     >
-                      <h5 className="fw-bold text-primary border-bottom pb-2 mb-3">
-                        <i className="bi bi-card-checklist me-1" />
-                        {itemMap[code] || code}
+                      <div className="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+                        <h5 className="fw-bold text-primary m-0">
+                          <i className="bi bi-card-checklist me-1" />
+                          {itemMap[code] || code}
+                        </h5>
+
                         <Button
                           variant="outline-danger"
                           size="sm"
@@ -3231,7 +3383,7 @@ setCompanies(companiesRes.data || []);
                         >
                           <i className="bi bi-eraser-fill me-1" /> ล้างรายการนี้
                         </Button>
-                      </h5>
+                      </div>
 
                       <Row className="g-3">
                         <Col md={6}>
