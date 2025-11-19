@@ -157,7 +157,7 @@ export default function TaxMonthlyCards() {
         title: activeCompany.name,
         html: "ลบรายการที่เลือกทั้งหมดสำเร็จ",
       });
-      setShowModal(false);
+     
       await fetchAll(); // รีเฟรชข้อมูล
     } catch (err) {
       showToast({
