@@ -1246,6 +1246,28 @@ export default function TaxMonthlyCards() {
     // Only show companies that have any checklist data for the selected month
     const checklistMap = dataByCompany[c.id]?.checklists || {};
     const hasData = Object.keys(checklistMap).length > 0;
+    const getOutstandingByCompany = (companyId) => {
+      const getTotalDueByCompany = (companyId) => {
+    const hasInvoice = !!dataByCompany[companyId]?.header?.invoice_ref;
+    if (hasInvoice) {
+      // ✅ ถ้ามีใบแจ้งหนี้ของเดือนนี้ → ใช้ total จาก IV
+      const t = Number(invoiceTotalByCompany[companyId] ?? 0);
+      return Math.max(t, 0);
+    }
+
+    // 🔁 ถ้ายังไม่มี IV → fallback: รวมเฉพาะรายการ 'ฝากจ่าย' ใน checklist
+    const checklist = dataByCompany[companyId]?.checklists || {};
+    return Object.values(checklist).reduce((sum, item) => {
+      const amt = parseFloat(item.amount || 0);
+      return item.payment_type?.trim() === "ฝากจ่าย"
+        ? sum + (isNaN(amt) ? 0 : amt)
+        : sum;
+    }, 0);
+  };
+    const due = getTotalDueByCompany(companyId);
+    const received = paymentsReceived[companyId] || 0;
+    return Math.max(due - received, 0);
+  };
     const manuallyIncluded = manuallyAddedCompanies.includes(c.id);
     if (!hasData && !manuallyIncluded) return false;
 
@@ -1253,6 +1275,7 @@ export default function TaxMonthlyCards() {
       // pass through to other filters
     } else {
       if (filterPaymentType === "ยอดค้าง") {
+       
         if (!(nameMatch && getOutstandingByCompany(c.id) > 0)) return false;
       } else if (filterPaymentType === "ยอดรับ") {
         if (!(nameMatch && (receivedByCompany[c.id] || 0) > 0)) return false;
@@ -3229,11 +3252,12 @@ export default function TaxMonthlyCards() {
               <Row className="g-2 align-items-end">
                 <Col md={4}>
                   <Form.Group>
-                    <Form.Label className="text-white fw-bold">
+                    <Form.Label className="text-white fw-bold" >
                       {L.linkCompanySME}
                     </Form.Label>
                     <CreatableSelect
                       isClearable
+                      classNamePrefix="select"
                       isLoading={smeBusy}
                       options={smeOptions}
                       value={smeSelected}
@@ -3394,6 +3418,7 @@ export default function TaxMonthlyCards() {
                               )
                             }
                             placeholder={L.chooseOrTypeName}
+                            classNamePrefix="select"
                             isClearable
                             getOptionValue={(opt) => String(opt?.value ?? "")}
                             getOptionLabel={(opt) => String(opt?.label ?? "")}
@@ -3432,6 +3457,7 @@ export default function TaxMonthlyCards() {
                               )
                             }
                             placeholder={L.chooseOrTypeName}
+                            classNamePrefix="select"
                             isClearable
                             getOptionValue={(opt) => String(opt?.value ?? "")}
                             getOptionLabel={(opt) => String(opt?.label ?? "")}
