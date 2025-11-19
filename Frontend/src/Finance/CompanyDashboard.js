@@ -248,7 +248,7 @@ function CompanyDashboard() {
   const { companyId } = useParams();
 
   const [activeTab, setActiveTab] = useState("quotation");
-  const [activeView, setActiveView] = useState("dashboard"); // toggles dashboard vs. table view
+  const [activeView, setActiveView] = useState("table"); // toggles dashboard vs. table view
   const [loading, setLoading] = useState(true);
 
   // Team states
@@ -482,6 +482,7 @@ function CompanyDashboard() {
           if (res.data?.teams?.length > 0 && !selectedTeamId) {
             setSelectedTeamId(res.data.teams[0].team_id);
           }
+      
         } catch (error) {
           console.error("Failed to fetch user:", error);
         }
@@ -1081,13 +1082,36 @@ function CompanyDashboard() {
 
         {/* If no company selected, show an overall overview for all companies */}
         {/* All-companies overview cards (only when no company is selected) */}
-        {!summary.company_name && (
-          <section className="dashboard-section">
-            <div className="dashboard-section__header">
-              <div>
-                <h2 className="dashboard-section__title">All Companies Overview</h2>
+       {/* 1. Header: เปลี่ยนให้เป็นชื่อรวม ไม่ผูกกับบริษัทเดียว */}
+      <header className="company-dashboard__header">
+        <div>
+          <h1 className="company-dashboard__title">🏢 All Companies Overview</h1>
+        </div>
+      </header>
 
-              </div>
+      {/* 2. Main Tabs: เลือกดู Dashboard หรือ ตารางข้อมูล */}
+      <section className="dashboard-card dashboard-tabs">
+        <div className="dashboard-tabs__list">
+          {mainTabs.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveView(tab.key)}
+              className={`dashboard-tabs__button ${activeView === tab.key ? "dashboard-tabs__button--active" : ""}`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* 3. Content Area */}
+      {activeView === "dashboard" ? (
+        <>
+          {/* --- ส่วนที่ 1: Grid การ์ดแสดงยอดรายบริษัท (จาก Code ส่วนแรกของคุณ) --- */}
+          <section className="dashboard-section" style={{ marginBottom: '2rem' }}>
+            <div className="dashboard-section__header">
+              <h2 className="dashboard-section__title">Per-Company Quick View</h2>
             </div>
 
             {allOverviewLoading ? (
@@ -1097,9 +1121,6 @@ function CompanyDashboard() {
               </div>
             ) : (
               <>
-                
-
-                Per-company mini dashboard (first 6 companies)
                 {allCompaniesOverview.length > 0 ? (
                   <div className="dashboard-section__grid dashboard-section__grid--three">
                     {allCompaniesOverview.slice(0, 6).map((co) => {
@@ -1110,7 +1131,6 @@ function CompanyDashboard() {
                       const receiptsWithInvoice = invoiceSamples.paid || [];
                       const receiptsWithoutInvoice = invoiceSamples.unpaid || [];
 
-                      console.log('Company overview for', co.name, { receiptsWithInvoice, receiptsWithoutInvoice });
                       return (
                         <div key={co.id} className="dashboard-card company-overview__card">
                           <h3 className="dashboard-card__title" style={{ marginBottom: 6 }}>
@@ -1120,26 +1140,24 @@ function CompanyDashboard() {
                             <div style={{ minWidth: 120 }}>
                               <div style={{ color: '#64748b' }}>{t('kpiQuotation')}</div>
                               <div style={{ fontWeight: 700, color: 'var(--app-body-color)' }}>
-                               
-                                {fmtInt(co.quotations_count)} {t('items')}ddd
+                                {fmtInt(co.quotations_count)} {t('items')}
                               </div>
                             </div>
                             <div style={{ minWidth: 120 }}>
                               <div style={{ color: '#64748b' }}>{t('kpiInvoice')}</div>
-                              <div style={{ fontWeight: 700,
-                                color: 'var(--app-body-color)'
-                               }}>
+                              <div style={{ fontWeight: 700, color: 'var(--app-body-color)' }}>
                                 {fmtInt(invoicesCount)} {t('items')}
                               </div>
                             </div>
                             <div style={{ minWidth: 120 }}>
                               <div style={{ color: '#64748b' }}>{t('kpiReceipt')}</div>
-                              <div style={{ fontWeight: 700,
-                                color: 'var(--app-body-color)' }}>
+                              <div style={{ fontWeight: 700, color: 'var(--app-body-color)' }}>
                                 {fmtInt(receiptsCount)} {t('items')}
                               </div>
                             </div>
                           </div>
+                          
+                          {/* Status Bars & Invoice Lists logic (ย่อไว้ตามโค้ดเดิมของคุณ) */}
                           <div className="company-overview__status">
                             <div className="company-overview__status-item">
                               <span>Invoice with {t('panel_receipt_all')}</span>
@@ -1151,18 +1169,18 @@ function CompanyDashboard() {
                             </div>
                           </div>
                           <div className="company-overview__invoice-list">
-                            <div className="company-overview__invoice-column">
-                              <p className="company-overview__invoice-column__title">
-                                <span>Invoice no.</span> {t('panel_receipt_all')}
-                              </p>
-                              {renderInvoiceList(receiptsWithInvoice)}
-                            </div>
-                            <div className="company-overview__invoice-column">
-                              <p className="company-overview__invoice-column__title">
-                                <span>Invoice no.</span> {t('panel_receipt_no')}
-                              </p>
-                              {renderInvoiceList(receiptsWithoutInvoice)}
-                            </div>
+                             <div className="company-overview__invoice-column">
+                               <p className="company-overview__invoice-column__title">
+                                 <span>Invoice no.</span> {t('panel_receipt_all')}
+                               </p>
+                               {renderInvoiceList(receiptsWithInvoice)}
+                             </div>
+                             <div className="company-overview__invoice-column">
+                               <p className="company-overview__invoice-column__title">
+                                 <span>Invoice no.</span> {t('panel_receipt_no')}
+                               </p>
+                               {renderInvoiceList(receiptsWithoutInvoice)}
+                             </div>
                           </div>
                         </div>
                       );
@@ -1176,80 +1194,43 @@ function CompanyDashboard() {
               </>
             )}
           </section>
-        )}
 
-        {summary.company_name && (
-          <header className="company-dashboard__header">
-            <div>
-              <h1 className="company-dashboard__title">🏢 {summary.company_name}</h1>
+          {/* --- ส่วนที่ 2: Chart & KPI รวมทุกบริษัท (ใช้ตัวแปร 'all...') --- */}
+          {renderDashboardSection(
+            false, // false = น่าจะหมายถึงไม่ใช่ Team แต่เป็น All (ตามบริบทเดิม)
+            allKpisDisplay,
+            allMonthlyChartData,
+            allReceiptsMonthly,
+            allTops,
+            allDocCategory,
+            setAllDocCategory,
+            allPanelItems
+          )}
+        </>
+      ) : (
+        /* --- หน้าตารางข้อมูล (Quotations/Invoices/Receipts) --- */
+        <>
+          <section className="dashboard-card dashboard-tabs">
+            <div className="dashboard-tabs__list">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`dashboard-tabs__button ${activeTab === tab.key ? "dashboard-tabs__button--active" : ""}`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
-          </header>
-        )}
+          </section>
 
-        {summary.company_name && (
-          <>
-            <section className="dashboard-card dashboard-tabs">
-              <div className="dashboard-tabs__list">
-                {mainTabs.map((tab) => (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setActiveView(tab.key)}
-                    className={`dashboard-tabs__button ${activeView === tab.key ? "dashboard-tabs__button--active" : ""}`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            {activeView === "dashboard" ? (
-              <>
-                {renderDashboardSection(
-                  true,
-                  teamKpisDisplay,
-                  teamMonthlyChartData,
-                  teamReceiptsMonthly,
-                  teamTops,
-                  teamDocCategory,
-                  setTeamDocCategory,
-                  teamPanelItems
-                )}
-                {renderDashboardSection(
-                  false,
-                  allKpisDisplay,
-                  allMonthlyChartData,
-                  allReceiptsMonthly,
-                  allTops,
-                  allDocCategory,
-                  setAllDocCategory,
-                  allPanelItems
-                )}
-              </>
-            ) : (
-              <>
-                <section className="dashboard-card dashboard-tabs">
-                  <div className="dashboard-tabs__list">
-                    {tabs.map((tab) => (
-                      <button
-                        key={tab.key}
-                        type="button"
-                        onClick={() => setActiveTab(tab.key)}
-                        className={`dashboard-tabs__button ${activeTab === tab.key ? "dashboard-tabs__button--active" : ""}`}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
-                </section>
-
-                <section className="dashboard-card dashboard-card--full dashboard-tabs__content">
-                  {renderTabContent()}
-                </section>
-              </>
-            )}
-          </>
-        )}
+          <section className="dashboard-card dashboard-card--full dashboard-tabs__content">
+            {/* ตรวจสอบว่า renderTabContent สามารถแสดงข้อมูลรวมทั้งหมดได้ */}
+            {renderTabContent()}
+          </section>
+        </>
+      )}
       </Container>
     </div>
   );

@@ -149,46 +149,67 @@ function NavbarWithSidebar() {
     return (
         <>
             <Navbar expand="lg" className="navbar-with-sidebar shadow-sm">
-                <div className="navbar-with-sidebar__left">
-                    <div className="navbar-with-sidebar__brand">
-                        <div className="navbar-with-sidebar__brand-icon">
-                            <i className="bi bi-bar-chart-line" />
-                        </div>
-                        <div>
-                            <div className="navbar-with-sidebar__brand-title">{t('dashboardTitle')}</div>
-                            <div className="navbar-with-sidebar__brand-subtitle">{t('dashboardSubtitle')}</div>
-                        </div>
-                    </div>
-                </div>
+    <div className="navbar-with-sidebar__left">
+        <div className="navbar-with-sidebar__brand">
+            <div className="navbar-with-sidebar__brand-icon">
+                <i className="bi bi-bar-chart-line" />
+            </div>
+            <div>
+                <div className="navbar-with-sidebar__brand-title">{t('dashboardTitle')}</div>
+                <div className="navbar-with-sidebar__brand-subtitle">{t('dashboardSubtitle')}</div>
+            </div>
+        </div>
+    </div>
 
-                <div className="navbar-with-sidebar__right">
-                    <Dropdown className="navbar-with-sidebar__dropdown">
-                        <Dropdown.Toggle variant="light" id="company-dropdown" className="navbar-with-sidebar__toggle">
-                            <span className="me-2">🏢</span>
-                            <span>{currentCompany || t('selectCompany')}</span>
-                        </Dropdown.Toggle>
-                        <Dropdown.Menu className="navbar-with-sidebar__menu">
-                            {loadingCompanies ? (
-                                <Dropdown.Item disabled>
-                                    <Spinner animation="border" size="sm" /> {t('loading')}
+    <div className="navbar-with-sidebar__right">
+        <Dropdown className="navbar-with-sidebar__dropdown">
+            <Dropdown.Toggle variant="light" id="company-dropdown" className="navbar-with-sidebar__toggle">
+                <span className="me-2">🏢</span>
+                {/* ถ้าไม่มี companyId หรือเป็น 'all' ให้แสดงคำว่า บริษัททั้งหมด */}
+                <span>
+                    {(!companyId || companyId === 'all') 
+                        ? (t('allCompanies') || 'บริษัททั้งหมด') 
+                        : (currentCompany || t('selectCompany'))}
+                </span>
+            </Dropdown.Toggle>
+            <Dropdown.Menu className="navbar-with-sidebar__menu">
+                {loadingCompanies ? (
+                    <Dropdown.Item disabled>
+                        <Spinner animation="border" size="sm" /> {t('loading')}
+                    </Dropdown.Item>
+                ) : (
+                    <>
+                        {/* ✅ 1. เพิ่มตัวเลือก บริษัททั้งหมด */}
+                        <Dropdown.Item
+                            active={!companyId || companyId === 'all'} // ตรวจสอบว่ากำลังเลือก All อยู่หรือไม่
+                            onClick={() => navigate(`/all/sme-dashboard`)} // ⚠️ แก้ Path นี้ให้ตรงกับ Route ที่คุณใช้แสดงข้อมูลรวม
+                        >
+                            🌍 {t('allCompanies') || 'บริษัททั้งหมด'}
+                        </Dropdown.Item>
+
+                        {/* เส้นคั่นเพื่อความสวยงาม (ถ้ามีบริษัทให้เลือก) */}
+                        {companies.length > 0 && <Dropdown.Divider />}
+
+                        {/* ✅ 2. รายการบริษัทรายตัว (Logic เดิม) */}
+                        {companies.length === 0 ? (
+                            <Dropdown.Item disabled>{t('noCompanies')}</Dropdown.Item>
+                        ) : (
+                            companies.map((company) => (
+                                <Dropdown.Item
+                                    key={company.id}
+                                    active={String(company.id) === String(companyId)}
+                                    onClick={() => navigate(`/${company.id}/sme-dashboard`)}
+                                >
+                                    🏢 {company.company_name}
                                 </Dropdown.Item>
-                            ) : companies.length === 0 ? (
-                                <Dropdown.Item disabled>{t('noCompanies')}</Dropdown.Item>
-                            ) : (
-                                companies.map((company) => (
-                                    <Dropdown.Item
-                                        key={company.id}
-                                        active={String(company.id) === String(companyId)}
-                                        onClick={() => navigate(`/${company.id}/sme-dashboard`)}
-                                    >
-                                        🏢 {company.company_name}
-                                    </Dropdown.Item>
-                                ))
-                            )}
-                        </Dropdown.Menu>
-                    </Dropdown>
-                </div>
-            </Navbar>
+                            ))
+                        )}
+                    </>
+                )}
+            </Dropdown.Menu>
+        </Dropdown>
+    </div>
+</Navbar>
 
             <Sidebar />
         </>
