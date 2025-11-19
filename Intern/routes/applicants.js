@@ -175,6 +175,7 @@ router.get("/", authenticateToken, (req, res) => {
     SELECT id, name, surname, email, position, start_date, finish_date,
            phone, education, resume_file, transcript_file, description, status, created_at
     FROM internship_applicants
+    WHERE is_deleted = 0
     ORDER BY created_at DESC
   `;
 
@@ -581,5 +582,46 @@ router.post("/:id/send-reject-email", authenticateToken, (req, res) => {
     });
 });
 
+// === Soft delete applicant (ซ่อน แต่ไม่ลบข้อมูล) ===
+router.put("/:id/soft-delete", authenticateToken, (req, res) => {
+    const { id } = req.params;
+
+    const sql = `
+      UPDATE internship_applicants
+      SET is_deleted = 1
+      WHERE id = ?
+    `;
+
+    db.query(sql, [id], (err, result) => {
+        if (err) {
+            console.error("❌ Soft delete failed:", err);
+            return res.status(500).json({ error: "Database update failed" });
+        }
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ error: "Applicant not found" });
+        }
+
+        res.json({ ok: true, id });
+    });
+});
+
+// === Restore all soft-deleted applicants ===
+router.post("/restore-all", authenticateToken, (req, res) => {
+    const sql = `
+      UPDATE internship_applicants
+      SET is_deleted = 0
+      WHERE is_deleted = 1
+    `;
+
+    db.query(sql, (err, result) => {
+        if (err) {
+            console.error("❌ Restore all failed:", err);
+            return res.status(500).json({ error: "Database update failed" });
+        }
+
+        res.json({ ok: true, restored: result.affectedRows });
+    });
+});
 
 module.exports = router;

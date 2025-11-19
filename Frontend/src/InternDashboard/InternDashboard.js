@@ -1,6 +1,8 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import axios, { all } from "axios";
+import axios from "axios";
 import Swal from "sweetalert2";
+import React, { } from "react";
+
 
 
 import {
@@ -20,12 +22,15 @@ function InternDashboard() {
 
   const [interns, setInterns] = useState([]);
   const detailRef = useRef(null);
-  const [deletedIds, setDeletedIds] = useState([]);
+
   const [selectedToDelete, setSelectedToDelete] = useState([]);
   const [imagePreview, setImagePreview] = useState(null);
   const [expandedRow, setExpandedRow] = useState(null);
   const [statusFilter, setStatusFilter] = useState("all");
-  
+  const [search, setSearch] = useState("");
+  const [filterPosition, setFilterPosition] = useState("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
 
 
   const getAuthHeader = () => {
@@ -160,6 +165,10 @@ function InternDashboard() {
   );
 
   useEffect(() => {
+    setCurrentPage(1);
+  }, [search, filterPosition, statusFilter]);
+
+  useEffect(() => {
     if (detailRef.current) {
       detailRef.current.scrollIntoView({
         behavior: "smooth",
@@ -208,7 +217,7 @@ function InternDashboard() {
           }))
         );
 
-        console.log("Interns loaded:", res.data);
+
 
       } catch (err) {
         console.error("Error loading interns:", err);
@@ -246,29 +255,97 @@ function InternDashboard() {
     );
   };
 
-  const deleteSelected = () => {
+  const deleteSelected = async () => {
+    if (selectedToDelete.length === 0) {
+      return;
+    }
 
-    const updated = [...deletedIds, ...selectedToDelete];
+    const confirmResult = await Swal.fire({
+      title: language === "th" ? "ยืนยันการลบ" : "Confirm delete",
+      text:
+        language === "th"
+          ? "คุณต้องการซ่อนผู้สมัครที่เลือกใช่ไหม (ข้อมูลยังอยู่ในฐานข้อมูล)"
+          : "Do you want to hide selected applicants? (Data will remain in the database)",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: language === "th" ? "ใช่, ซ่อนเลย" : "Yes, hide",
+      cancelButtonText: language === "th" ? "ยกเลิก" : "Cancel",
+    });
 
+    if (!confirmResult.isConfirmed) return;
 
-    localStorage.setItem("deletedInterns", JSON.stringify(updated));
+    try {
+      await Promise.all(
+        selectedToDelete.map((id) =>
+          axios.put(
+            `${API_URL}/api/internship-applicants/${id}/soft-delete`,
+            {},
+            { headers: getAuthHeader() }
+          )
+        )
+      );
 
+      setInterns((prev) => prev.filter((i) => !selectedToDelete.includes(i.id)));
+      setSelectedToDelete([]);
 
-    setDeletedIds(updated);
-
-
-    setInterns(prev => prev.filter(i => !selectedToDelete.includes(i.id)));
-
-
-    setSelectedToDelete([]);
+      Swal.fire({
+        icon: "success",
+        title: language === "th" ? "ซ่อนสำเร็จ" : "Hidden",
+        text:
+          language === "th"
+            ? "ผู้สมัครที่เลือกถูกซ่อนแล้ว (ข้อมูลยังอยู่ในฐานข้อมูล)"
+            : "Selected applicants have been hidden.",
+      });
+    } catch (err) {
+      console.error("Soft delete failed:", err);
+      Swal.fire({
+        icon: "error",
+        title: language === "th" ? "ผิดพลาด" : "Error",
+        text:
+          language === "th"
+            ? "ไม่สามารถซ่อนผู้สมัครได้"
+            : "Unable to hide applicants.",
+      });
+    }
   };
 
-  const restoreAll = () => {
-    localStorage.removeItem("deletedInterns");
-    setDeletedIds([]);
 
-    window.location.reload();
+  const restoreAll = async () => {
+    try {
+      const confirmResult = await Swal.fire({
+        title: language === "th" ? "คืนค่าทั้งหมด?" : "Restore all?",
+        text:
+          language === "th"
+            ? "คุณต้องการคืนค่าผู้สมัครที่เคยถูกซ่อนทั้งหมดใช่ไหม"
+            : "Do you want to restore all hidden applicants?",
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonText: language === "th" ? "ใช่, คืนค่า" : "Yes, restore",
+        cancelButtonText: language === "th" ? "ยกเลิก" : "Cancel",
+      });
+
+      if (!confirmResult.isConfirmed) return;
+
+      await axios.post(
+        `${API_URL}/api/internship-applicants/restore-all`,
+        {},
+        { headers: getAuthHeader() }
+      );
+
+      window.location.reload();
+    } catch (err) {
+      console.error("Restore all failed:", err);
+      Swal.fire({
+        icon: "error",
+        title: language === "th" ? "ผิดพลาด" : "Error",
+        text:
+          language === "th"
+            ? "ไม่สามารถคืนค่าผู้สมัครได้"
+            : "Unable to restore applicants.",
+      });
+    }
   };
+
 
   const handleAccept = (intern) => {
     Swal.fire({
@@ -463,9 +540,7 @@ function InternDashboard() {
     }
   };
 
-
-  const [search, setSearch] = useState("");
-  const [filterPosition, setFilterPosition] = useState("all");
+  
 
 
   const formatDateThai = (dateString) => {
@@ -484,7 +559,7 @@ function InternDashboard() {
   };
 
   const filteredInterns = useMemo(() => {
-    return interns.filter((i) => {
+    const result = interns.filter((i) => {
       const matchSearch =
         i.name.toLowerCase().includes(search.toLowerCase()) ||
         i.email.toLowerCase().includes(search.toLowerCase());
@@ -497,13 +572,24 @@ function InternDashboard() {
 
       return matchSearch && matchPos && matchStatus;
     });
+
+    const statusOrder = { pending: 1, accepted: 2, rejected: 3 };
+
+    return result.sort((a, b) => {
+      return statusOrder[a.status] - statusOrder[b.status];
+    });
+
   }, [interns, search, filterPosition, statusFilter]);
 
-  // summary
+  const totalPages = Math.max(1, Math.ceil(filteredInterns.length / itemsPerPage));
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const pagedInterns = filteredInterns.slice(startIndex, startIndex + itemsPerPage);
+
   const total = filteredInterns.length;
   const acceptedCount = filteredInterns.filter(i => i.status === "accepted").length;
   const rejectedCount = filteredInterns.filter(i => i.status === "rejected").length;
   const pendingCount = filteredInterns.filter(i => i.status === "pending").length;
+
 
   const positionData = [
     { name: "IT Support", value: filteredInterns.filter(i => i.position === "IT Support").length },
@@ -672,9 +758,10 @@ function InternDashboard() {
               className="btn btn-secondary w-100"
               onClick={() => {
                 setSearch("");
-                setFilterPosition("ทั้งหมด");
+
                 setFilterPosition("all");
                 setStatusFilter("all");
+                setCurrentPage(1);
               }}
             >
               {STR[language].clearfilters}
@@ -702,18 +789,19 @@ function InternDashboard() {
           <button
             className="btn btn-secondary"
             onClick={restoreAll}
-            disabled={deletedIds.length === 0}
+
           >
             ♻️ {STR[language].resetAll}
           </button>
 
+
         </div>
 
         <div className="table-responsive">
-          <table className="table table-hover align-middle">
+          <table className="table table-hover align-middle intern-table">
             <thead>
               <tr>
-                <th></th>
+                <th className="intern-select-col"></th>
                 <th>{STR[language].name}</th>
                 <th>{STR[language].email}</th>
                 <th>{STR[language].position}</th>
@@ -724,211 +812,226 @@ function InternDashboard() {
 
             <tbody>
               {filteredInterns.length ? (
-                filteredInterns.map((i) => (<>
-                  <tr key={i.id}>
-                    <td>
-                      <input
-                        type="checkbox"
-                        checked={selectedToDelete.includes(i.id)}
-                        onChange={() => toggleSelect(i.id)}
-                      />
-                    </td>
-                    <td>{i.name} {i.surname}</td>
-                    <td>
-                      <a
-                        className="intern-email-link"
-                        href={`https://mail.google.com/mail/u/0/#search/${encodeURIComponent(i.email)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <span className="intern-email-icon">✉</span>
-                        <span className="intern-email-text">{i.email}</span>
-                      </a>
-                    </td>
-                    <td>{i.position}</td>
-                    <td>
-                      <span
-                        style={{
-                          fontWeight: 500,
-                          color:
-                            i.status === "accepted"
-                              ? "green"
-                              : i.status === "rejected"
-                                ? "red"
-                                : "#b1912c"
-                        }}
-                      >
-                        {displayStatus(i.status, language, STR)}
-                      </span>
-                    </td>
-
-                    <td>
-                      <div className="status-buttons">
-
+                pagedInterns.map((i) => (
+                  <React.Fragment key={i.id}>
+                    <tr
+                      key={i.id}
+                      className={selectedToDelete.includes(i.id) ? "intern-select-row-active" : ""}
+                    >
+                      <td className="intern-select-col">
                         <button
-                          className="status-btn accept"
-                          onClick={() => handleAccept(i)}
-                        >
-                          ✔ {STR[language].accepted}
-                        </button>
-
-                        <button
-                          className="status-btn reject"
-                          onClick={() => handleReject(i)}
-                        >
-                          ✘ {STR[language].rejected}
-                        </button>
-
-                        <button
-                          className="status-btn detail"
-                          onClick={() =>
-                            setExpandedRow(expandedRow === i.id ? null : i.id)
+                          type="button"
+                          className={
+                            "intern-select-dot" +
+                            (selectedToDelete.includes(i.id) ? " intern-select-dot--active" : "")
                           }
+                          onClick={() => toggleSelect(i.id)}
+                          aria-pressed={selectedToDelete.includes(i.id)}
+                        />
+                      </td>
 
+                      <td className="name-col">{i.name} {i.surname}</td>
+                      <td className="email-col">
+                        <a
+                          className="intern-email-link"
+                          href={`https://mail.google.com/mail/u/0/#search/${encodeURIComponent(i.email)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
                         >
-
-                          🔍 {STR[language].detail}
-                        </button>
-
-
-                      </div>
-                    </td>
-
-                  </tr>
-                  {expandedRow === i.id && (
-                    <tr className="expanded-row">
-                      <td colSpan="6">
-                        <div
-                          className="inline-card-container clean"
-                          ref={detailRef}
-                          tabIndex={-1}
+                          <span className="intern-email-icon">✉</span>
+                          <span className="intern-email-text">{i.email}</span>
+                        </a>
+                      </td>
+                      <td className="position-col">{i.position}</td>
+                      <td>
+                        <span
+                          style={{
+                            fontWeight: 500,
+                            color:
+                              i.status === "accepted"
+                                ? "green"
+                                : i.status === "rejected"
+                                  ? "red"
+                                  : "#b1912c"
+                          }}
                         >
-                          {/* 2 COLUMN LAYOUT */}
-                          <div className="two-col-layout">
-                            {/* LEFT SIDE */}
-                            <div className="left-col">
-                              <div className="item-block">
-                                <label>{STR[language].name}</label>
-                                <p className="name-value">
-                                  {i.name} {i.surname}
-                                </p>
-                              </div>
+                          {displayStatus(i.status, language, STR)}
+                        </span>
+                      </td>
 
-                              <div className="item-block">
-                                <label>{STR[language].email}</label>
-                                <p>{i.email}</p>
-                              </div>
+                      <td>
+                        <div className="status-buttons">
+                          {/* ปุ่มตอบรับ */}
+                          <button
+                            className={
+                              "status-btn accept" +
+                              (i.status === "accepted" ? " status-selected-accept" : "")
+                            }
+                            onClick={() => handleAccept(i)}
+                            disabled={i.status !== "pending"}  // ✅ ถ้าไม่ใช่ pending ให้กดไม่ได้
+                          >
+                            ✔ {STR[language].accepted}
+                          </button>
 
-                              <div className="item-block">
-                                <label>{STR[language].phone}</label>
-                                <p>{i.phone}</p>
-                              </div>
+                          {/* ปุ่มไม่ตอบรับ */}
+                          <button
+                            className={
+                              "status-btn reject" +
+                              (i.status === "rejected" ? " status-selected-reject" : "")
+                            }
+                            onClick={() => handleReject(i)}
+                            disabled={i.status !== "pending"}  // ✅ กดได้เฉพาะตอน pending
+                          >
+                            ✘ {STR[language].rejected}
+                          </button>
 
-                              <div className="item-block">
-                                <label>{STR[language].position}</label>
-                                <p>{i.position}</p>
-                              </div>
-                            </div>
+                          {/* ปุ่มรายละเอียด – ใช้ได้ตลอด */}
+                          <button
+                            className="status-btn detail"
+                            onClick={() =>
+                              setExpandedRow(expandedRow === i.id ? null : i.id)
+                            }
 
-                            {/* RIGHT SIDE */}
-                            <div className="right-col">
-                              <div className="item-block">
-                                <label>{STR[language].startDate}</label>
-                                <p>{formatDateThai(i.start_date)}</p>
-                              </div>
+                          >
 
-                              <div className="item-block">
-                                <label>{STR[language].endDate}</label>
-                                <p>{formatDateThai(i.finish_date)}</p>
-                              </div>
+                            🔍 {STR[language].detail}
+                          </button>
 
-                              <div className="item-block">
-                                <label>{STR[language].education}</label>
-                                <p>{i.education}</p>
-                              </div>
-
-                              <div className="item-block">
-                                <label>{STR[language].description}</label>
-                                <p>{i.description || "-"}</p>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* FILES SECTION (FULL WIDTH) */}
-                          {i.extraFiles?.length > 0 && (
-                            <div className="item-block full">
-                              <label>{STR[language].description}</label>
-                              {i.extraFiles.map((f, idx) => (
-                                <div key={idx} className="file-preview-box clean">
-                                  <div className="file-info">
-                                    <span>📄</span>
-                                    <span>{f.originalName}</span>
-                                  </div>
-                                  <button
-                                    className="file-open-btn"
-                                    onClick={() =>
-                                      openSecureFile(
-                                        f.url,
-                                        f.mimeType,
-                                        f.mimeType.startsWith("image/")
-                                      )
-                                    }
-                                  >
-                                    🔍 {STR[language].openFile}
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-
-                          {/* RESUME */}
-                          <div className="item-block full">
-                            <label>{STR[language].resumelabee}</label>
-                            <div className="file-preview-box clean">
-                              <div className="file-info">
-                                <span>📄</span>
-                                <span>{i.resume_file}</span>
-                              </div>
-                              <button
-                                className="file-open-btn"
-                                onClick={() =>
-                                  openSecureFile(`${API_URL}/secure-file/${i.resume_file}`, null, isImage(i.resume_file))
-                                }
-                              >
-                                🔍 {STR[language].openFile}
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* TRANSCRIPT */}
-                          <div className="item-block full">
-                            <label>{STR[language].transcriptlabel}</label>
-                            <div className="file-preview-box clean">
-                              <div className="file-info">
-                                <span>📄</span>
-                                <span>{i.transcript_file}</span>
-                              </div>
-                              <button
-                                className="file-open-btn"
-                                onClick={() =>
-                                  openSecureFile(`${API_URL}/secure-file/${i.transcript_file}`, null, false)
-                                }
-                              >
-                                🔍 {STR[language].openFile}
-                              </button>
-                            </div>
-                          </div>
 
                         </div>
                       </td>
+
+
                     </tr>
-                  )}
+                    {expandedRow === i.id && (
+                      <tr className="expanded-row">
+                        <td colSpan="6">
+                          <div
+                            className="inline-card-container clean"
+                            ref={detailRef}
+                            tabIndex={-1}
+                          >
+                            {/* 2 COLUMN LAYOUT */}
+                            <div className="two-col-layout">
+                              {/* LEFT SIDE */}
+                              <div className="left-col">
+                                <div className="item-block">
+                                  <label>{STR[language].name}</label>
+                                  <p className="name-value">
+                                    {i.name} {i.surname}
+                                  </p>
+                                </div>
 
+                                <div className="item-block">
+                                  <label>{STR[language].email}</label>
+                                  <p>{i.email}</p>
+                                </div>
 
+                                <div className="item-block">
+                                  <label>{STR[language].phone}</label>
+                                  <p>{i.phone}</p>
+                                </div>
 
-                </>
-                ))
+                                <div className="item-block">
+                                  <label>{STR[language].position}</label>
+                                  <p>{i.position}</p>
+                                </div>
+                              </div>
 
+                              {/* RIGHT SIDE */}
+                              <div className="right-col">
+                                <div className="item-block">
+                                  <label>{STR[language].startDate}</label>
+                                  <p>{formatDateThai(i.start_date)}</p>
+                                </div>
+
+                                <div className="item-block">
+                                  <label>{STR[language].endDate}</label>
+                                  <p>{formatDateThai(i.finish_date)}</p>
+                                </div>
+
+                                <div className="item-block">
+                                  <label>{STR[language].education}</label>
+                                  <p>{i.education}</p>
+                                </div>
+
+                                <div className="item-block">
+                                  <label>{STR[language].description}</label>
+                                  <p>{i.description || "-"}</p>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* FILES SECTION (FULL WIDTH) */}
+                            {i.extraFiles?.length > 0 && (
+                              <div className="item-block full">
+                                <label>{STR[language].description}</label>
+                                {i.extraFiles.map((f, idx) => (
+                                  <div key={idx} className="file-preview-box clean">
+                                    <div className="file-info">
+                                      <span>📄</span>
+                                      <span>{f.originalName}</span>
+                                    </div>
+                                    <button
+                                      className="file-open-btn"
+                                      onClick={() =>
+                                        openSecureFile(
+                                          f.url,
+                                          f.mimeType,
+                                          f.mimeType.startsWith("image/")
+                                        )
+                                      }
+                                    >
+                                      🔍 {STR[language].openFile}
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* RESUME */}
+                            <div className="item-block full">
+                              <label>{STR[language].resumelabee}</label>
+                              <div className="file-preview-box clean">
+                                <div className="file-info">
+                                  <span>📄</span>
+                                  <span>{i.resume_file}</span>
+                                </div>
+                                <button
+                                  className="file-open-btn"
+                                  onClick={() =>
+                                    openSecureFile(`${API_URL}/secure-file/${i.resume_file}`, null, isImage(i.resume_file))
+                                  }
+                                >
+                                  🔍 {STR[language].openFile}
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* TRANSCRIPT */}
+                            <div className="item-block full">
+                              <label>{STR[language].transcriptlabel}</label>
+                              <div className="file-preview-box clean">
+                                <div className="file-info">
+                                  <span>📄</span>
+                                  <span>{i.transcript_file}</span>
+                                </div>
+                                <button
+                                  className="file-open-btn"
+                                  onClick={() =>
+                                    openSecureFile(`${API_URL}/secure-file/${i.transcript_file}`, null, false)
+                                  }
+                                >
+                                  🔍 {STR[language].openFile}
+                                </button>
+                              </div>
+                            </div>
+
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>))
               ) : (
                 <tr>
                   <td colSpan="6" className="text-center text-muted">
@@ -940,6 +1043,55 @@ function InternDashboard() {
             </tbody>
           </table>
         </div>
+        {totalPages > 1 && (
+          <div className="d-flex justify-content-end mt-3">
+            <nav>
+              <ul className="pagination pagination-sm mb-0">
+                {/* ปุ่มก่อนหน้า */}
+                <li className={`page-item ${currentPage === 1 ? "disabled" : ""}`}>
+                  <button
+                    className="page-link"
+                    onClick={() =>
+                      setCurrentPage((prev) => Math.max(prev - 1, 1))
+                    }
+                  >
+                    ◀
+                  </button>
+                </li>
+
+                {/* เลขหน้า */}
+                {Array.from({ length: totalPages }, (_, idx) => (
+                  <li
+                    key={idx}
+                    className={`page-item ${currentPage === idx + 1 ? "active" : ""}`}
+                  >
+                    <button
+                      className="page-link"
+                      onClick={() => setCurrentPage(idx + 1)}
+                    >
+                      {idx + 1}
+                    </button>
+                  </li>
+                ))}
+
+                {/* ปุ่มถัดไป */}
+                <li
+                  className={`page-item ${currentPage === totalPages ? "disabled" : ""
+                    }`}
+                >
+                  <button
+                    className="page-link"
+                    onClick={() =>
+                      setCurrentPage((prev) => Math.min(prev + 1, totalPages))
+                    }
+                  >
+                    ▶
+                  </button>
+                </li>
+              </ul>
+            </nav>
+          </div>
+        )}
       </div>
 
 
