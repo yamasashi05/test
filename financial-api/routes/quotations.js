@@ -513,9 +513,14 @@ router.get('/:id', authenticateToken, ensureQuotationAccess, async (req, res) =>
 
   try {
     const [[quotation]] = await db.promise().query(
-      `SELECT q.*, u.username AS created_by_username
-         FROM quotations q
-         LEFT JOIN users u ON q.created_by = u.id
+      `SELECT 
+         q.*, 
+         u.username AS created_by_username,
+         sc.vat AS issuer_vat_rate,
+         sc.wht AS issuer_wht_rate
+       FROM quotations q
+       LEFT JOIN users u ON q.created_by = u.id
+       LEFT JOIN sme_company sc ON sc.id = q.company_id
        WHERE q.id = ?`,
       [id]
     );

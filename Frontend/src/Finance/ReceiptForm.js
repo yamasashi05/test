@@ -196,25 +196,34 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                 // After loading receipts and invoice, set sensible default selection for new receipts
                 try {
                     const items = invoiceRes.data?.items || [];
-                    const vatPercents = items.map(it => Number(it.item_vat_percent || 0));
-                    const hasAnyVat = vatPercents.some(p => p > 0);
-                    const hasOnlyNoVat = items.length > 0 ? vatPercents.every(p => p === 0) : true;
-                    const hasOnlyVat = items.length > 0 ? vatPercents.every(p => p > 0) : false;
+                    const vatConfigRaw = invoiceRes.data?.issuer_vat_rate;
+                    const vatConfig = (vatConfigRaw === null || typeof vatConfigRaw === 'undefined')
+                        ? null
+                        : Number(vatConfigRaw);
                     const existingTypes = new Set((receiptsRes.data || []).map(r => r.receipt_type).filter(Boolean));
 
                     let defaultTypes = [];
-                    if (hasOnlyNoVat) {
-                        // No VAT items only -> RE + RI
-                        defaultTypes = ['RE', 'RI'];
-                    } else if (hasOnlyVat) {
-                        // VAT items only -> TAX + RI
-                        defaultTypes = ['TAX', 'RI'];
-                    } else if (hasAnyVat) {
-                        // Mixed VAT and non-VAT -> RI + RE + TAX
-                        defaultTypes = ['RI', 'RE', 'TAX'];
+                    if (vatConfig !== null && !Number.isNaN(vatConfig)) {
+                        if (vatConfig > 0) {
+                            defaultTypes = ['TAX', 'RI'];
+                        } else {
+                            defaultTypes = ['RE', 'RI'];
+                        }
+                    } else {
+                        const vatPercents = items.map(it => Number(it.item_vat_percent || 0));
+                        const hasAnyVat = vatPercents.some(p => p > 0);
+                        const hasOnlyNoVat = items.length > 0 ? vatPercents.every(p => p === 0) : true;
+                        const hasOnlyVat = items.length > 0 ? vatPercents.every(p => p > 0) : false;
+
+                        if (hasOnlyNoVat) {
+                            defaultTypes = ['RE', 'RI'];
+                        } else if (hasOnlyVat) {
+                            defaultTypes = ['TAX', 'RI'];
+                        } else if (hasAnyVat) {
+                            defaultTypes = ['RI', 'RE', 'TAX'];
+                        }
                     }
 
-                    // Filter out types that already exist for this invoice
                     defaultTypes = defaultTypes.filter(t => !existingTypes.has(t));
                     if (defaultTypes.length > 0) setReceiptTypesToCreate(defaultTypes);
                 } catch (err) {
