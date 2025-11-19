@@ -1099,7 +1099,7 @@ function CompanyDashboard() {
               <>
                 
 
-                {/* Per-company mini dashboard (first 6 companies) */}
+                Per-company mini dashboard (first 6 companies)
                 {allCompaniesOverview.length > 0 ? (
                   <div className="dashboard-section__grid dashboard-section__grid--three">
                     {allCompaniesOverview.slice(0, 6).map((co) => {
@@ -1121,7 +1121,7 @@ function CompanyDashboard() {
                               <div style={{ color: '#64748b' }}>{t('kpiQuotation')}</div>
                               <div style={{ fontWeight: 700, color: 'var(--app-body-color)' }}>
                                
-                                {fmtInt(co.quotations_count)} {t('items')}
+                                {fmtInt(co.quotations_count)} {t('items')}ddd
                               </div>
                             </div>
                             <div style={{ minWidth: 120 }}>
