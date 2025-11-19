@@ -34,7 +34,6 @@ const I18N = {
         bankAccountSelectPlaceholder: 'เลือกบัญชีธนาคาร',
         bankAccountNoData: 'ยังไม่มีบัญชีธนาคารของบริษัทนี้',
         bankAccountLoadError: 'ไม่สามารถโหลดบัญชีธนาคารได้',
-        bankAccountManualPlaceholder: 'หรือกรอกบัญชีด้วยตนเอง',
         bankAccountLoading: 'กำลังโหลดบัญชีธนาคาร...',
         invoiceItems: 'รายการสินค้า/บริการในใบแจ้งหนี้',
         th_index: '#',
@@ -91,7 +90,6 @@ const I18N = {
         bankAccountSelectPlaceholder: 'Select bank account',
         bankAccountNoData: 'No bank accounts set for this company',
         bankAccountLoadError: 'Unable to load bank accounts',
-        bankAccountManualPlaceholder: 'or type a bank account manually',
         bankAccountLoading: 'Loading bank accounts...',
         invoiceItems: 'Invoice Items',
         th_index: '#',
@@ -195,7 +193,7 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
         return Array.from(ids);
     }, [companyId, invoice]);
     const bankOptions = useMemo(() => {
-        return companyIdsForBank.flatMap(id => {
+        const options = companyIdsForBank.flatMap(id => {
             const list = companyBanks[id] || [];
             return list.map((bank, idx) => {
                 if (bank == null) {
@@ -222,7 +220,19 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                 };
             });
         }).filter(opt => opt.value || opt.label);
-    }, [companyIdsForBank, companyBanks, language]);
+
+        if (isTransferPayment && current?.bank_account) {
+            const exists = options.some(opt => opt.value === current.bank_account);
+            if (!exists) {
+                options.push({
+                    key: `custom-${current.bank_account}`,
+                    value: current.bank_account,
+                    label: current.bank_account
+                });
+            }
+        }
+        return options;
+    }, [companyIdsForBank, companyBanks, language, isTransferPayment, current?.bank_account]);
     const bankSelectValue = (isTransferPayment && current?.bank_account && bankOptions.some(opt => opt.value === current.bank_account))
         ? current.bank_account
         : '';
@@ -739,7 +749,7 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                         <Col md={6}>
                             <Form.Group>
                                 <Form.Label>{t('bankAccount')}</Form.Label>
-                                {isTransferPayment && (
+                                {isTransferPayment ? (
                                     <>
                                         <Form.Select
                                             value={bankSelectValue}
@@ -772,14 +782,14 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                                             </Form.Text>
                                         )}
                                     </>
+                                ) : (
+                                    <Form.Control
+                                        type="text"
+                                        value={current.bank_account || ''}
+                                        onChange={(e) => updateActiveReceipt('bank_account', e.target.value)}
+                                        className="shadow-sm"
+                                    />
                                 )}
-                                <Form.Control
-                                    type="text"
-                                    value={current.bank_account || ''}
-                                    onChange={(e) => updateActiveReceipt('bank_account', e.target.value)}
-                                    className="shadow-sm"
-                                    placeholder={isTransferPayment ? t('bankAccountManualPlaceholder') : ''}
-                                />
                             </Form.Group>
                         </Col>
                     </Row>
