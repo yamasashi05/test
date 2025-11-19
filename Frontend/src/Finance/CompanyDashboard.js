@@ -95,7 +95,7 @@ const translations = {
     teamOverview: "Team overview",
     teamOverviewSub: "Deep dive into team performance and follow-ups",
     viewDashboard: "Dashboard",
-    viewTable: "Table",
+    viewTable: "Revenue",
     allOverview: "Overall overview",
     allOverviewSub: "See overall sales across teams with top lists",
     yearLabel: "Year",
