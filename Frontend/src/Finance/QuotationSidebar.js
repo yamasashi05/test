@@ -18,8 +18,7 @@ import CreditNotePaper from './CreditNotePaper';
 import useSignatureImage from './useSignatureImage';
 
 const MIN_SIDEBAR_WIDTH = 480;
-// Match the Sales Dashboard container cap so the panel can stretch to a similar width
-const MAX_SIDEBAR_WIDTH = 1380;
+const MAX_SIDEBAR_WIDTH = 1200;
 
 function QuotationSidebar({
   show,
@@ -47,7 +46,7 @@ function QuotationSidebar({
   );
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     if (typeof window === 'undefined') return 850;
-    const initial = Math.min(window.innerWidth * 0.9, MAX_SIDEBAR_WIDTH);
+    const initial = Math.min(window.innerWidth * 0.75, 850);
     const maxAllowed = Math.min(MAX_SIDEBAR_WIDTH, window.innerWidth - 24);
     return Math.max(MIN_SIDEBAR_WIDTH, Math.min(initial, maxAllowed));
   });
