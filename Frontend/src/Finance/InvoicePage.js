@@ -679,7 +679,16 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
           <Table striped bordered hover>
             <thead >
               <tr className="align-middle text-center" style={{ fontSize: 16, fontWeight: 600 }}>
-                <th style={{ width: 40 }}></th>
+                <th>
+                                    <Form.Check
+                                      type="checkbox"
+                                      onChange={(e) =>
+                                        setSelectedIds(
+                                          e.target.checked ? filtered.map((q) => q.id) : []
+                                        )
+                                      }
+                                    />
+                                  </th>
                 <th style={{ width: 120 }}>อัปเดตสถานะ</th>
                 <th onClick={() => handleSort("invoice_ref")} style={{ cursor: "pointer" }}>
                   เลขที่ใบแจ้งหนี้ {getSortIcon("invoice_ref")}

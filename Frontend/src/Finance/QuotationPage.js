@@ -170,64 +170,83 @@ function QuotationPage({
 
   // Fetch quotations (by selectedTeamId, companyId)
   const fetchQuotations = async () => {
-  if (!teamId) return;
-  setLoading(true);
+    if (!teamId) return;
+    setLoading(true);
 
-  try {
-    const headers = { Authorization: `Bearer ${token}` };
-    let allData = [];
+    try {
+      const headers = { Authorization: `Bearer ${token}` };
+      let allData = [];
 
-    if (companyId === "all") {
-      // 🔹 ดึงรายการบริษัททั้งหมด
-      const listRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, { headers });
-      const companies = Array.isArray(listRes.data) ? listRes.data : [];
+      if (companyId === "all") {
+        // 🔹 ดึงรายการบริษัททั้งหมด
+        const listRes = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/sme_company`,
+          { headers }
+        );
+        const companies = Array.isArray(listRes.data) ? listRes.data : [];
 
-      for (const company of companies) {
-        const params = { company_id: company.id, team_id: teamId, limit: 100 };
-        const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations`, { params, headers });
-        const data = res.data?.data || [];
-        allData.push(...data);
+        for (const company of companies) {
+          const params = {
+            company_id: company.id,
+            team_id: teamId,
+            limit: 100,
+          };
+          const res = await axios.get(
+            `${process.env.REACT_APP_API_URL}/api/quotations`,
+            { params, headers }
+          );
+          const data = res.data?.data || [];
+          allData.push(...data);
+        }
+      } else {
+        const params = { company_id: companyId, team_id: teamId, limit: 100 };
+        const res = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/quotations`,
+          { params, headers }
+        );
+        allData = res.data?.data || [];
       }
-    } else {
-      const params = { company_id: companyId, team_id: teamId, limit: 100 };
-      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations`, { params, headers });
-      allData = res.data?.data || [];
+
+      // ❌ ลบ duplicate
+      const uniqueData = Object.values(
+        allData.reduce((acc, cur) => {
+          acc[cur.id] = cur;
+          return acc;
+        }, {})
+      );
+
+      // อัปเดต state
+      setQuotations(
+        applySort([...uniqueData], sortConfig.key, sortConfig.direction)
+      );
+
+      const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
+      const withoutQuotationNo = uniqueData.filter(
+        (q) => !q.quotation_no
+      ).length;
+      const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
+      const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
+      const withReceiptRef = uniqueData.filter((q) => q.receipt_ref).length;
+      const withoutReceiptRef = uniqueData.filter((q) => !q.receipt_ref).length;
+
+      setQuotationNoCount({
+        with: withQuotationNo,
+        without: withoutQuotationNo,
+        invoiceWith: withInvoiceRef,
+        invoiceWithout: withoutInvoiceRef,
+        receiptWith: withReceiptRef,
+        receiptWithout: withoutReceiptRef,
+      });
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
     }
-
-    // ❌ ลบ duplicate
-    const uniqueData = Object.values(allData.reduce((acc, cur) => {
-      acc[cur.id] = cur;
-      return acc;
-    }, {}));
-
-    // อัปเดต state
-    setQuotations(applySort([...uniqueData], sortConfig.key, sortConfig.direction));
-
-    const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
-    const withoutQuotationNo = uniqueData.filter((q) => !q.quotation_no).length;
-    const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
-    const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
-    const withReceiptRef = uniqueData.filter((q) => q.receipt_ref).length;
-    const withoutReceiptRef = uniqueData.filter((q) => !q.receipt_ref).length;
-
-    setQuotationNoCount({
-      with: withQuotationNo,
-      without: withoutQuotationNo,
-      invoiceWith: withInvoiceRef,
-      invoiceWithout: withoutInvoiceRef,
-      receiptWith: withReceiptRef,
-      receiptWithout: withoutReceiptRef,
-    });
-  } catch (err) {
-    console.error(err);
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
   useEffect(() => {
-  if (teamId && companyId) fetchQuotations();
-}, [teamId, companyId]);
+    if (teamId && companyId) fetchQuotations();
+  }, [teamId, companyId]);
 
   // Filter display
   useEffect(() => {
@@ -337,7 +356,12 @@ function QuotationPage({
         applySort(
           prev.map((q) =>
             q.id === id
-              ? { ...q, status: targetStatus, quotation_status: targetStatus, invoice_ref: invoice_ref || q.invoice_ref }
+              ? {
+                  ...q,
+                  status: targetStatus,
+                  quotation_status: targetStatus,
+                  invoice_ref: invoice_ref || q.invoice_ref,
+                }
               : q
           ),
           sortConfig.key,
@@ -361,11 +385,7 @@ function QuotationPage({
             sortConfig.direction
           );
         }
-        return applySort(
-          [data, ...prev],
-          sortConfig.key,
-          sortConfig.direction
-        );
+        return applySort([data, ...prev], sortConfig.key, sortConfig.direction);
       });
     });
     socket.on("quotationUpdated", ({ id, ...rest }) => {
@@ -382,7 +402,14 @@ function QuotationPage({
       setQuotations((prev) =>
         applySort(
           prev.map((q) =>
-            q.id === id ? { ...q, status: newStatus, quotation_status: newStatus, invoice_ref } : q
+            q.id === id
+              ? {
+                  ...q,
+                  status: newStatus,
+                  quotation_status: newStatus,
+                  invoice_ref,
+                }
+              : q
           ),
           sortConfig.key,
           sortConfig.direction
@@ -660,10 +687,23 @@ function QuotationPage({
                 className="align-middle text-center"
                 style={{ fontSize: 16, fontWeight: 600 }}
               >
-                <th style={{ width: 40 }}></th>
+                <th>
+                  <Form.Check
+                    type="checkbox"
+                    onChange={(e) =>
+                      setSelectedIds(
+                        e.target.checked ? filtered.map((q) => q.id) : []
+                      )
+                    }
+                  />
+                </th>
+
                 <th style={{ width: 100 }}>อัปเดตสถานะ</th>
-                
-                <th onClick={() => handleSort("id")} style={{ cursor: "pointer" }}>
+
+                <th
+                  onClick={() => handleSort("id")}
+                  style={{ cursor: "pointer" }}
+                >
                   ใบเสนอราคา {getSortIcon("id")}
                 </th>
                 <th>วันที่</th>
@@ -671,10 +711,18 @@ function QuotationPage({
                 <th>ชื่อลูกค้า</th>
                 <th>รายละเอียด</th>
                 <th>รหัสสินค้า</th>
-                <th className="text-center" onClick={() => handleSort("subtotal")} style={{ cursor: "pointer" }}>
+                <th
+                  className="text-center"
+                  onClick={() => handleSort("subtotal")}
+                  style={{ cursor: "pointer" }}
+                >
                   ยอดรวม {getSortIcon("subtotal")}
                 </th>
-                <th className="text-center" onClick={() => handleSort("total")} style={{ cursor: "pointer" }}>
+                <th
+                  className="text-center"
+                  onClick={() => handleSort("total")}
+                  style={{ cursor: "pointer" }}
+                >
                   ยอดสุทธิ {getSortIcon("total")}
                 </th>
               </tr>

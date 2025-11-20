@@ -94,7 +94,7 @@ function NavbarWithSidebar() {
     }, [token]);
 
     useEffect(() => {
-    if (companyId) {
+    if (!companyId) {
         navigate(`/all/sme-dashboard`, { replace: true });
     }
 }, [companyId, navigate]);
