@@ -831,6 +831,7 @@ router.post('/export-details', authenticateToken, async (req, res) => {
         q.quotation_status AS quotation_status,
         q.invoice_status AS invoice_status,
         q.invoice_ref,
+        r.receipt_refs,
         q.customer_name,
         q.customer_address,
         q.customer_tax_id,
@@ -864,6 +865,11 @@ router.post('/export-details', authenticateToken, async (req, res) => {
         qi.remark
 
       FROM quotations q
+      LEFT JOIN (
+        SELECT invoice_id, GROUP_CONCAT(receipt_ref ORDER BY receipt_date ASC SEPARATOR ', ') AS receipt_refs
+        FROM receipts
+        GROUP BY invoice_id
+      ) r ON r.invoice_id = q.id
       LEFT JOIN quotation_items qi ON q.id = qi.quotation_id
       WHERE q.id IN (${placeholders})
       ORDER BY q.id ASC

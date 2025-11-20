@@ -13,6 +13,7 @@ function ExportModal({ show, onClose, quotationIds }) {
         { name: 'quotation_date', label: 'วันที่', checked: true },
         { name: 'status', label: 'สถานะ', checked: true },
         { name: 'invoice_ref', label: 'ใบแจ้งหนี้/ส่งของ', checked: true },
+        { name: 'receipt_refs', label: 'เลขที่ใบเสร็จรับเงิน', checked: true },
         { name: 'customer_name', label: 'ชื่อลูกค้า', checked: true },
         { name: 'customer_tax_id', label: 'เลขประจำตัวผู้เสียภาษี', checked: true },
         // { name: 'customer_tax_id', label: 'เลขประจำตัวผู้เสียภาษี', checked: true },
