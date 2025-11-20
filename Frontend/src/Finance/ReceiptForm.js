@@ -49,6 +49,7 @@ const I18N = {
         attachProof: '📎 แนบหลักฐานการชำระเงิน',
         viewOldAttach: 'ดูไฟล์แนบเดิม',
         note: '📝 หมายเหตุเพิ่มเติม',
+        autoPaymentDetailHint: 'ข้อความจะแสดงใน Payment Detail อัตโนมัติ',
         btnDelete: 'ลบ',
         btnCancel: 'ยกเลิก',
         btnSave: 'บันทึกใบเสร็จ',
@@ -104,6 +105,7 @@ const I18N = {
         attachProof: '📎 Attach payment proof',
         viewOldAttach: 'View existing attachment',
         note: '📝 Additional note',
+        autoPaymentDetailHint: 'This message will appear in Payment Detail automatically',
         btnDelete: 'Delete',
         btnCancel: 'Cancel',
         btnSave: 'Save Receipt',
@@ -128,6 +130,25 @@ const isTransferMethod = (method) => {
         || normalized === 'transfer'
         || normalized.includes('โอน')
         || normalized.includes('transfer');
+};
+
+const formatThaiDate = (isoDate) => {
+    if (!isoDate) return '';
+    const parsed = new Date(isoDate);
+    if (Number.isNaN(parsed.getTime())) return '';
+    const day = String(parsed.getDate()).padStart(2, '0');
+    const month = String(parsed.getMonth() + 1).padStart(2, '0');
+    const year = parsed.getFullYear() + 543;
+    return `${day}/${month}/${year}`;
+};
+
+const formatCurrencyTh = (value) => {
+    const numValue = Number(value);
+    if (!Number.isFinite(numValue)) return '';
+    return numValue.toLocaleString('th-TH', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
 };
 
 function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, teamId, initialReceiptRef = null }) {
@@ -201,7 +222,8 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                         label: '',
                     };
                 }
-                const primitiveText = (typeof bank === 'string' || typeof bank === 'number') ? String(bank) : '';
+                const isPrimitiveBank = typeof bank === 'string' || typeof bank === 'number';
+                const primitiveText = isPrimitiveBank ? String(bank) : '';
                 const bankName = bank.bank_name || bank.bank || bank.name || '';
                 const accountNo = bank.account_number || bank.accountNo || bank.account || bank.account_id || '';
                 const accountName = bank.account_name || bank.accountName || '';
@@ -215,6 +237,12 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                     key: `${id}-${key}`,
                     value: compiledValue,
                     label,
+                    meta: {
+                        bankName,
+                        accountNo,
+                        accountName,
+                        raw: !isPrimitiveBank ? bank : null
+                    },
                 };
             });
         }).filter(opt => opt.value || opt.label);
@@ -233,6 +261,32 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
     const bankSelectValue = (isTransferPayment && current?.bank_account && bankOptions.some(opt => opt.value === current.bank_account))
         ? current.bank_account
         : '';
+    const selectedBankOption = useMemo(
+        () => bankOptions.find(opt => opt.value === current?.bank_account),
+        [bankOptions, current?.bank_account]
+    );
+    const autoPaymentDetail = useMemo(() => {
+        if (!isTransferPayment || !selectedBankOption) return '';
+        const meta = selectedBankOption.meta || {};
+        const rawBank = (meta.raw && typeof meta.raw === 'object') ? meta.raw : {};
+        const bankLabelRaw = meta.bankName || rawBank.bank_name || rawBank.bank || selectedBankOption.label || '';
+        const hasBankPrefix = bankLabelRaw.startsWith('ธนาคาร');
+        const bankLabel = bankLabelRaw
+            ? (hasBankPrefix ? bankLabelRaw : `ธนาคาร${bankLabelRaw}`)
+            : '';
+        const accountNo = meta.accountNo || rawBank.account_number || rawBank.account_id || rawBank.account || '';
+        const accountName = meta.accountName || rawBank.account_name || '';
+        const dateText = formatThaiDate(current?.payment_date);
+        const amountText = formatCurrencyTh(current?.amount);
+        if (!bankLabel && !accountNo && !accountName && !dateText && !amountText) return '';
+        let detail = 'โอนเข้า';
+        if (bankLabel) detail += ` ${bankLabel}`;
+        if (accountNo) detail += ` ${accountNo}`;
+        if (accountName) detail += ` (${accountName})`;
+        if (dateText) detail += ` วันที่ ${dateText}`;
+        if (amountText) detail += ` จำนวน ${amountText} บาท`;
+        return detail;
+    }, [isTransferPayment, selectedBankOption, current?.payment_date, current?.amount]);
     useEffect(() => {
         if (!isTransferPayment) return;
         if (current?.bank_account) return;
@@ -267,6 +321,17 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
             updateActiveReceipt('bank_account', '');
         }
     }, [isTransferPayment, current?.bank_account]);
+    useEffect(() => {
+        if (!isTransferPayment) return;
+        if (!autoPaymentDetail) return;
+        if (current?.receipt_note === autoPaymentDetail) return;
+        updateActiveReceipt('receipt_note', autoPaymentDetail);
+    }, [isTransferPayment, autoPaymentDetail, current?.receipt_note]);
+    useEffect(() => {
+        if (isTransferPayment) return;
+        if (!current?.receipt_note) return;
+        updateActiveReceipt('receipt_note', '');
+    }, [isTransferPayment, current?.receipt_note]);
     useEffect(() => {
         if (!isTransferPayment) {
             setBankOptionsError('');
@@ -891,11 +956,16 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                         <Form.Control
                             as="textarea"
                             style={{ height: '100px' }}
-                            value={current.receipt_note || ''}
-                            onChange={(e) => updateActiveReceipt('receipt_note', e.target.value)}
+                            value={isTransferPayment ? (autoPaymentDetail || '') : ''}
                             placeholder="..."
                             className="shadow-sm"
+                            readOnly
                         />
+                        {isTransferPayment && autoPaymentDetail && (
+                            <Form.Text className="text-muted">
+                                {t('autoPaymentDetailHint')}
+                            </Form.Text>
+                        )}
                     </FloatingLabel>
 
                     <div className="d-flex justify-content-end gap-2 mt-4">
