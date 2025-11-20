@@ -26,11 +26,9 @@ const translations = {
         user: 'User',
         selectCompany: 'Select company',
         noCompanies: 'No companies',
-<<<<<<< Updated upstream
-        allCompanies: 'All Companies',
-=======
+        
         allCompanies: 'All Companies'
->>>>>>> Stashed changes
+
     },
 };
 const getInitialLang = () => {
