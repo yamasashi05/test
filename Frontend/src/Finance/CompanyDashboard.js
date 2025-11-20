@@ -44,7 +44,7 @@ const translations = {
     allOverview: "ภาพรวมทั้งหมด",
     allOverviewSub: "ดูภาพรวมการขายทุกทีมพร้อมรายการยอดนิยม",
     viewDashboard: "แดชบอร์ด",
-    viewTable: "ตาราง",
+    viewTable: "รายได้",
     yearLabel: "ปี",
     monthLabel: "เดือน",
     allYear: "ทั้งปี",
@@ -95,7 +95,7 @@ const translations = {
     teamOverview: "Team overview",
     teamOverviewSub: "Deep dive into team performance and follow-ups",
     viewDashboard: "Dashboard",
-    viewTable: "Table",
+    viewTable: "Revenue.",
     allOverview: "Overall overview",
     allOverviewSub: "See overall sales across teams with top lists",
     yearLabel: "Year",
@@ -346,130 +346,147 @@ function CompanyDashboard() {
   const [companyInvoiceSamples, setCompanyInvoiceSamples] = useState({});
 
   useEffect(() => {
-    const run = async () => {
-      if (!token) return;
-      if (!invalidCompanyParam) return; // only when no company selected
-      setAllOverviewLoading(true);
-      try {
-        const headers = { Authorization: `Bearer ${token}` };
-        const listRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, { headers });
-        const companies = Array.isArray(listRes.data) ? listRes.data : [];
-        let totalQCount = 0,
-          totalQAmount = 0,
-          totalICount = 0,
-          totalIAmount = 0,
-          totalRCount = 0,
-          totalRAmount = 0;
-        const perCompany = [];
+  if (!token) return;
+  if (invalidCompanyParam) return;
 
-        for (const company of companies) {
-          const cid = company.id;
-          try {
-            const commonParams = { company_id: cid, limit: 500 };
-            const [qNoInvRes, qInvRes, qExpiredRes, iSumRes, rSumRes] = await Promise.all([
-              axios.get(`${reportsBase}/quotations/no-invoice`, { params: commonParams, headers }),
-              axios.get(`${reportsBase}/quotations/invoiced`, { params: commonParams, headers }),
-              axios.get(`${reportsBase}/quotations/expired`, { params: commonParams, headers }),
-              axios.get(`${reportsBase}/invoices/summary`, { params: { company_id: cid }, headers }),
-              axios.get(`${reportsBase}/receipts/summary`, { params: { company_id: cid }, headers }),
-            ]);
+  let active = true;
 
-            const qRows = [
-              ...(Array.isArray(qNoInvRes.data) ? qNoInvRes.data : []),
-              ...(Array.isArray(qInvRes.data) ? qInvRes.data : []),
-              ...(Array.isArray(qExpiredRes.data) ? qExpiredRes.data : []),
-            ];
-            const validQRows = qRows.filter((row) => row?.quotation_no);
-            const companyQCount = validQRows.length;
-            const companyQAmount = validQRows.reduce(
-              (sum, row) => sum + Number(row.total ?? row.total_amount ?? row.subtotal ?? 0),
-              0
-            );
+  const run = async () => {
+    console.log("🚀 โหลด Overview เริ่มต้น...");
 
-            const companyICount = Number(iSumRes.data?.count || 0);
-            const companyIAmount = Number(iSumRes.data?.total_amount || 0);
-            const companyRCount = Number(rSumRes.data?.count || 0);
-            const companyRAmount = Number(rSumRes.data?.total_amount || 0);
+    setAllOverviewLoading(true);
 
-            totalQCount += companyQCount;
-            totalQAmount += companyQAmount;
-            totalICount += companyICount;
-            totalIAmount += companyIAmount;
-            totalRCount += companyRCount;
-            totalRAmount += companyRAmount;
+    try {
+      const headers = { Authorization: `Bearer ${token}` };
 
-            perCompany.push({
-              id: cid,
-              name: company.company_name || `Company ${cid}`,
-              quotations_count: companyQCount,
-              quotations_total: companyQAmount,
-              invoices_count: companyICount,
-              invoices_total: companyIAmount,
-              receipts_count: companyRCount,
-              receipts_total: companyRAmount,
-            });
-          } catch (err) {
-            console.warn('Failed to load overview for company', cid, err);
-          }
+      // 🔹 ดึงรายการบริษัท
+      const listRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, { headers });
+      const companies = Array.isArray(listRes.data) ? listRes.data : [];
+      console.log("✔ ได้รายการบริษัท:", companies);
+
+      // ตัวแปรรวม
+      let totalQCount = 0, totalQAmount = 0;
+      let totalICount = 0, totalIAmount = 0;
+      let totalRCount = 0, totalRAmount = 0;
+      const perCompany = [];
+
+      // 🔹 LOOP ทุกบริษัท
+      for (const company of companies) {
+        const cid = company.id;
+        try {
+          const params = { company_id: cid, limit: 500 };
+
+          const [qNoInvRes, qInvRes, qExpiredRes, iSumRes, rSumRes] = await Promise.all([
+            axios.get(`${reportsBase}/quotations/no-invoice`, { params, headers }),
+            axios.get(`${reportsBase}/quotations/invoiced`, { params, headers }),
+            axios.get(`${reportsBase}/quotations/expired`, { params, headers }),
+            axios.get(`${reportsBase}/invoices/summary`, { params, headers }),
+            axios.get(`${reportsBase}/receipts/summary`, { params, headers }),
+          ]);
+
+          const qRows = [
+            ...(Array.isArray(qNoInvRes.data) ? qNoInvRes.data : []),
+            ...(Array.isArray(qInvRes.data) ? qInvRes.data : []),
+            ...(Array.isArray(qExpiredRes.data) ? qExpiredRes.data : []),
+          ].filter(r => r?.quotation_no);
+
+          const qCount = qRows.length;
+          const qAmount = qRows.reduce((sum, row) => sum + Number(row.total ?? row.total_amount ?? row.subtotal ?? 0), 0);
+
+          const iCount = Number(iSumRes.data?.count || 0);
+          const iAmount = Number(iSumRes.data?.total_amount || 0);
+
+          const rCount = Number(rSumRes.data?.count || 0);
+          const rAmount = Number(rSumRes.data?.total_amount || 0);
+
+          // รวม summary ทั้งหมด
+          totalQCount += qCount;
+          totalQAmount += qAmount;
+          totalICount += iCount;
+          totalIAmount += iAmount;
+          totalRCount += rCount;
+          totalRAmount += rAmount;
+
+          perCompany.push({
+            id: cid,
+            name: company.company_name,
+            quotations_count: qCount,
+            quotations_total: qAmount,
+            invoices_count: iCount,
+            invoices_total: iAmount,
+            receipts_count: rCount,
+            receipts_total: rAmount,
+          });
+        } catch (err) {
+          console.warn(`⚠ โหลดข้อมูลบริษัทล้มเหลว (ID: ${cid})`, err);
         }
-
-        setAllOverview({
-          quotations: { count: totalQCount, amount: totalQAmount },
-          invoices: { count: totalICount, amount: totalIAmount },
-          receipts: { count: totalRCount, amount: totalRAmount },
-        });
-        setAllCompaniesOverview(perCompany);
-      } finally {
-        setAllOverviewLoading(false);
       }
-    };
-    run();
-  }, [invalidCompanyParam, token]);
 
-  useEffect(() => {
-    if (!invalidCompanyParam) {
-      setCompanyInvoiceSamples({});
-      return;
+      if (!active) return;
+
+      // 🔹 อัปเดต state
+      setAllOverview({
+        quotations: { count: totalQCount, amount: totalQAmount },
+        invoices: { count: totalICount, amount: totalIAmount },
+        receipts: { count: totalRCount, amount: totalRAmount },
+      });
+      setAllCompaniesOverview(perCompany);
+
+      console.log("🏁 โหลด Overview เสร็จ");
+    } finally {
+      setAllOverviewLoading(false);
     }
-    if (!token) return;
-    if (!allCompaniesOverview.length) return;
-    setCompanyInvoiceSamples({});
-    let active = true;
+  };
 
-    const fetchSamples = async () => {
-      try {
-        const headers = { Authorization: `Bearer ${token}` };
-        const previewCompanies = allCompaniesOverview.slice(0, 6);
-        const results = await Promise.all(
-          previewCompanies.map(async (company) => {
-            const params = { company_id: company.id, year: selectedYear };
-            const [paidRes, unpaidRes] = await Promise.all([
-              axios.get(`${reportsBase}/invoices/paid`, { params, headers }),
-              axios.get(`${reportsBase}/invoices/unpaid`, { params, headers }),
-            ]);
-            return {
-              id: company.id,
-              paid: Array.isArray(paidRes.data) ? paidRes.data : [],
-              unpaid: Array.isArray(unpaidRes.data) ? unpaidRes.data : [],
-            };
-          })
-        );
-        if (!active) return;
-        const nextSamples = results.reduce((acc, item) => {
-          acc[item.id] = { paid: item.paid, unpaid: item.unpaid };
-          return acc;
-        }, {});
-        setCompanyInvoiceSamples(nextSamples);
-      } catch (err) {
-        console.error("Failed to load invoice samples for overview", err);
-      }
-    };
+  run();
+  return () => { active = false; };
+}, [invalidCompanyParam, token]);
 
-    fetchSamples();
-    return () => {
-      active = false;
-    };
-  }, [invalidCompanyParam, allCompaniesOverview, reportsBase, selectedYear, token]);
+
+// โหลดตัวอย่าง invoice ของแต่ละบริษัท (เช่น preview 6 บริษัทแรก)
+useEffect(() => {
+  if (!token || !allCompaniesOverview.length) return;
+
+  let active = true;
+  setCompanyInvoiceSamples({});
+
+  const fetchSamples = async () => {
+    try {
+      const headers = { Authorization: `Bearer ${token}` };
+      const previewCompanies = allCompaniesOverview.slice(0, 6);
+
+      const results = await Promise.all(
+        previewCompanies.map(async (company) => {
+          const params = { company_id: company.id, year: selectedYear };
+          const [paidRes, unpaidRes] = await Promise.all([
+            axios.get(`${reportsBase}/invoices/paid`, { params, headers }),
+            axios.get(`${reportsBase}/invoices/unpaid`, { params, headers }),
+          ]);
+
+          return {
+            id: company.id,
+            paid: Array.isArray(paidRes.data) ? paidRes.data : [],
+            unpaid: Array.isArray(unpaidRes.data) ? unpaidRes.data : [],
+          };
+        })
+      );
+
+      if (!active) return;
+
+      const nextSamples = results.reduce((acc, item) => {
+        acc[item.id] = { paid: item.paid, unpaid: item.unpaid };
+        return acc;
+      }, {});
+
+      setCompanyInvoiceSamples(nextSamples);
+    } catch (err) {
+      console.error("❌ โหลด invoice samples ล้มเหลว", err);
+    }
+  };
+
+  fetchSamples();
+  return () => { active = false; };
+}, [allCompaniesOverview, selectedYear, token]);
 
   // Removed per-company overview hooks to show only when no company selected
 
