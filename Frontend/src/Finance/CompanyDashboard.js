@@ -83,6 +83,8 @@ const translations = {
     panel_receipt_no: "ใบแจ้งหนี้ที่ยังไม่ออกใบเสร็จ",
     panel_receipt_all: "ใบเสร็จที่ออก",
     panel_credit_all: "ใบลดหนี้ทั้งหมด",
+    kpiOutstanding: "ยอดคงเหลือ",
+
   },
   en: {
     months: ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
@@ -136,6 +138,7 @@ const translations = {
     panel_receipt_no: "Invoices without receipt yet",
     panel_receipt_all: "Receipts issued",
     panel_credit_all: "All credit notes",
+    kpiOutstanding: "Outstanding",
   },
 };
 const getInitialLang = () => {
@@ -207,8 +210,16 @@ const DashboardKpis = ({ items, currencyLabel, itemCountLabel }) => (
         </div>
         <div className="dashboard-kpis__meta">
           <span className="dashboard-kpis__label">{item.title}</span>
-          <strong className="dashboard-kpis__value">{item.amount} {currencyLabel}</strong>
-          <span className="dashboard-kpis__count">{item.count} {itemCountLabel}</span>
+          <strong className="dashboard-kpis__value">
+            {item.amount} {currencyLabel}
+          </strong>
+
+          {/* 👇 แสดงบรรทัด items เฉพาะกรณีมี count */}
+          {item.count != null && (
+            <span className="dashboard-kpis__count">
+              {item.count} {itemCountLabel}
+            </span>
+          )}
         </div>
       </div>
     ))}
@@ -406,7 +417,7 @@ function CompanyDashboard() {
               axios.get(`${reportsBase}/receipts/summary`, { params, headers }),
             ]);
 
-            
+
 
             const qRows = [
               ...(Array.isArray(qNoInvRes.data) ? qNoInvRes.data : []),
@@ -984,6 +995,12 @@ function CompanyDashboard() {
     setDocCategory,
     panelItems
   ) => {
+    // ✅ ยอดคงเหลือ = ยอดใบแจ้งหนี้รวม - ยอดใบเสร็จรวม (ถ้าติดลบ บังคับเป็น 0)
+    const outstandingAmount = Math.max(
+      0,
+      Number(kpis.invoices_total || 0) - Number(kpis.receipts_total || 0)
+    );
+
     const kpiSummary = [
       {
         key: "quotations",
@@ -1006,16 +1023,30 @@ function CompanyDashboard() {
         amount: fmtMoney(kpis.receipts_total),
         icon: "bi bi-journal-check",
       },
+      // 🎯 Card ใหม่: ยอดคงเหลือ
+      {
+        key: "outstanding",
+        title: t("kpiOutstanding"),
+        // ไม่อยากโชว์จำนวนใบ → ไม่ส่ง count (DashboardKpis จะไม่ render "items")
+        count: null,
+        amount: fmtMoney(outstandingAmount),
+        icon: "bi bi-wallet2", // หรือไอคอนอื่นที่ชอบ
+      },
     ];
 
     const totalCount = panelItems.reduce((sum, item) => sum + (item.count || 0), 0);
-    const periodLabel = selectedMonth ? `${tMonth(selectedMonth)} ${selectedYear}` : `${t("yearWord")} ${selectedYear}`;
+    const periodLabel = selectedMonth
+      ? `${tMonth(selectedMonth)} ${selectedYear}`
+      : `${t("yearWord")} ${selectedYear}`;
 
     return (
       <section className="dashboard-section">
+        {/* เหลือส่วน header + grid ของเดิมไว้เหมือนเดิมทั้งหมด */}
         <div className="dashboard-section__header">
           <div>
-            <h2 className="dashboard-section__title">{isTeam ? t("teamOverview") : t("allOverview")}</h2>
+            <h2 className="dashboard-section__title">
+              {isTeam ? t("teamOverview") : t("allOverview")}
+            </h2>
             <p className="dashboard-section__subtitle">
               {isTeam ? t("teamOverviewSub") : t("allOverviewSub")}
             </p>
@@ -1064,7 +1095,11 @@ function CompanyDashboard() {
                 title={t("summaryTitle")}
                 subtitle={periodLabel}
               >
-                <DashboardKpis items={kpiSummary} currencyLabel={t("baht")} itemCountLabel={t("items")} />
+                <DashboardKpis
+                  items={kpiSummary}
+                  currencyLabel={t("baht")}
+                  itemCountLabel={t("items")}
+                />
                 <PChart
                   topProducts={tops.products}
                   topCustomers={tops.customers}
@@ -1078,6 +1113,8 @@ function CompanyDashboard() {
                   showPeriodSelect={false}
                 />
               </DashboardCard>
+
+              {/* ส่วน Debtors / Graph / Document panel ใช้ของเดิมทุกอย่าง */}
               <DashboardCard className="dashboard-card--debtors dashboard-card--compact">
                 <DebtorsTracked
                   companyId={companyId}
@@ -1093,7 +1130,7 @@ function CompanyDashboard() {
               >
                 <div className="dashboard-graph">
                   <Graph
-                    key={`${selectedYear}-${isTeam ? selectedTeamId : 'all'}`}
+                    key={`${selectedYear}-${isTeam ? selectedTeamId : "all"}`}
                     data={monthlyChartData}
                     receiptsData={receiptsMonthlyData}
                     loading={loadingDashboard}
@@ -1105,6 +1142,7 @@ function CompanyDashboard() {
                   />
                 </div>
               </DashboardCard>
+
               <DashboardCard
                 className="dashboard-card--panel dashboard-card--compact"
                 title={t("documentsTitle")}
@@ -1140,6 +1178,7 @@ function CompanyDashboard() {
       </section>
     );
   };
+
 
   return (
     <div className="company-dashboard">
