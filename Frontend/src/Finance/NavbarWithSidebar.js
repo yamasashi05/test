@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Navbar, Button, Dropdown, Spinner } from 'react-bootstrap';
-import axios from 'axios';
+import axios, { all } from 'axios';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import 'animate.css';
 import { useParams, useNavigate } from 'react-router-dom';
 import Sidebar from '../Components/Sidebar';
 import './NavbarWithSidebar.css';
+import { AiFillCode } from 'react-icons/ai';
 
 // Add simple i18n for EN/TH driven by Sidebar's language button via localStorage/events
 const translations = {
@@ -25,7 +26,11 @@ const translations = {
         user: 'User',
         selectCompany: 'Select company',
         noCompanies: 'No companies',
+<<<<<<< Updated upstream
         allCompanies: 'All Companies',
+=======
+        allCompanies: 'All Companies'
+>>>>>>> Stashed changes
     },
 };
 const getInitialLang = () => {
