@@ -371,18 +371,26 @@ function CompanyDashboard() {
       const perCompany = [];
 
       // 🔹 LOOP ทุกบริษัท
-      for (const company of companies) {
-        const cid = company.id;
-        try {
-          const params = { company_id: cid, limit: 500 };
+     for (const company of companies) {
+  const cid = company.id;
+  try {
+    const params = { company_id: cid, limit: 500 };
 
-          const [qNoInvRes, qInvRes, qExpiredRes, iSumRes, rSumRes] = await Promise.all([
-            axios.get(`${reportsBase}/quotations/no-invoice`, { params, headers }),
-            axios.get(`${reportsBase}/quotations/invoiced`, { params, headers }),
-            axios.get(`${reportsBase}/quotations/expired`, { params, headers }),
-            axios.get(`${reportsBase}/invoices/summary`, { params, headers }),
-            axios.get(`${reportsBase}/receipts/summary`, { params, headers }),
-          ]);
+    const [qNoInvRes, qInvRes, qExpiredRes, iSumRes, rSumRes] = await Promise.all([
+      axios.get(`${reportsBase}/quotations/no-invoice`, { params, headers }),
+      axios.get(`${reportsBase}/quotations/invoiced`, { params, headers }),
+      axios.get(`${reportsBase}/quotations/expired`, { params, headers }),
+      axios.get(`${reportsBase}/invoices/summary`, { params, headers }),
+      axios.get(`${reportsBase}/receipts/summary`, { params, headers }),
+    ]);
+
+    // ดูข้อมูลแต่ละ API
+    console.log(`Company ID: ${cid}`);
+    console.log('No Invoice Quotations:', qNoInvRes.data);
+    console.log('Invoiced Quotations:', qInvRes.data);
+    console.log('Expired Quotations:', qExpiredRes.data);
+    console.log('Invoice Summary:', iSumRes.data);
+    console.log('Receipt Summary:', rSumRes.data);
 
           const qRows = [
             ...(Array.isArray(qNoInvRes.data) ? qNoInvRes.data : []),

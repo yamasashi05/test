@@ -16,6 +16,7 @@ const translations = {
         user: 'ผู้ใช้งาน',
         selectCompany: 'เลือกบริษัท',
         noCompanies: 'ไม่มีบริษัท',
+        allCompanies: 'บริษัททั้งหมด',
     },
     en: {
         dashboardTitle: 'Sales Dashboard',
@@ -24,6 +25,7 @@ const translations = {
         user: 'User',
         selectCompany: 'Select company',
         noCompanies: 'No companies',
+        allCompanies: 'All Companies',
     },
 };
 const getInitialLang = () => {
@@ -87,6 +89,12 @@ function NavbarWithSidebar() {
         };
         fetchUser();
     }, [token]);
+
+    useEffect(() => {
+    if (companyId) {
+        navigate(`/all/sme-dashboard`, { replace: true });
+    }
+}, [companyId, navigate]);
 
     // Fetch company data
     useEffect(() => {

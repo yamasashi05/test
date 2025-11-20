@@ -108,29 +108,92 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId
   }, [token]);
 
   // Fetch credit notes
-  const fetchCreditNotes = async () => {
-    if (!teamId || !companyId) return;
-    setLoading(true);
-    try {
+ // ... (code ส่วนบนเหมือนเดิม)
+
+// Fetch credit notes
+const fetchCreditNotes = async () => {
+  if (!teamId || !companyId) return;
+  setLoading(true);
+
+  try {
+    const headers = { Authorization: `Bearer ${token}` };
+    let rawData = [];
+
+    // 🟦 MODE: ALL COMPANIES
+    if (companyId === "all") {
+      console.log("📌 Fetch ALL companies credit-notes");
+
+      // โหลดรายชื่อบริษัททั้งหมด
+      const listRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, { headers });
+      const companies = Array.isArray(listRes.data) ? listRes.data : [];
+
+      const results = await Promise.all(
+        companies.map(async (c) => {
+          try {
+            const res = await axios.get(
+              `${process.env.REACT_APP_API_URL}/api/credit-notes`,
+              {
+                params: { company_id: c.id, team_id: teamId, limit: 200 },
+                headers,
+              }
+            );
+            return res.data || [];
+          } catch (err) {
+            console.warn("⚠ Failed credit-note company:", c.id, err);
+            return [];
+          }
+        })
+      );
+
+      // รวมทั้งหมดเป็นข้อมูลก้อนเดียว
+      rawData = results.flat();
+    } 
+    // 🟩 MODE: SINGLE COMPANY
+    else {
+      console.log("📌 Fetch credit-notes single company:", companyId);
       const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/credit-notes`, {
         params: { company_id: companyId, team_id: teamId, limit: 100 },
-        headers: { Authorization: `Bearer ${token}` },
+        headers,
       });
-      console.log('[DEBUG] credit-notes res:', res.data);
-      setCreditNotes(res.data);
-      const withoutInvoiceRef = res.data.filter(cn => !cn.invoice_ref).length;
-      const withoutReceiptRef = res.data.filter(cn => !cn.receipt_ref).length;
-      setQuotationNoCount(prev => ({
-        ...prev,
-        invoiceWithout: withoutInvoiceRef,
-        receiptWithout: withoutReceiptRef,
-      }));
-    } catch (err) {
-      console.error('[ERROR] fetchCreditNotes:', err);
-    } finally {
-      setLoading(false);
+      rawData = res.data || [];
     }
-  };
+
+    // ============================================================
+    // 🛠️ เพิ่ม Logic กรองข้อมูลซ้ำ (Remove Duplicates)
+    // ============================================================
+    const seen = new Set();
+    const uniqueData = rawData.filter(item => {
+        // ถ้าไม่มีเลขที่ใบลดหนี้ (เช่น เป็น Draft ใหม่มากๆ) ให้เก็บไว้ก่อน
+        if (!item.credit_note_no) return true;
+        
+        const duplicate = seen.has(item.credit_note_no);
+        seen.add(item.credit_note_no);
+        return !duplicate; // ถ้าซ้ำ (duplicate = true) จะคืนค่า false เพื่อตัดออก
+    });
+
+    console.log(`📌 Original: ${rawData.length}, Unique: ${uniqueData.length}`);
+
+    setCreditNotes(uniqueData);
+
+    // Summary logic ใช้ข้อมูลที่ Unique แล้ว
+    const withoutInvoiceRef = uniqueData.filter(cn => !cn.invoice_ref).length;
+    const withoutReceiptRef = uniqueData.filter(cn => !cn.receipt_ref).length;
+
+    setQuotationNoCount(prev => ({
+      ...prev,
+      invoiceWithout: withoutInvoiceRef,
+      receiptWithout: withoutReceiptRef,
+    }));
+
+  } catch (err) {
+    console.error('[ERROR] fetchCreditNotes:', err);
+  } finally {
+    setLoading(false);
+  }
+};
+
+// ... (code ส่วนล่างเหมือนเดิม)
+
 
   // Fetch quotations
   const fetchQuotations = async () => {
