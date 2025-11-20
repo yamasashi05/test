@@ -170,56 +170,64 @@ function QuotationPage({
 
   // Fetch quotations (by selectedTeamId, companyId)
   const fetchQuotations = async () => {
-    if (!teamId || !companyId) return;
-    setLoading(true);
-    try {
-      let params = {
-        company_id: companyId,
-        team_id: teamId,
-        limit: 100,
-      };
-      const res = await axios.get(
-        `${process.env.REACT_APP_API_URL}/api/quotations`,
-        {
-          params,
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      let data = res.data?.data || [];
-      const uniqueData = Object.values(
-        data.reduce((acc, cur) => {
-          acc[cur.id] = cur;
-          return acc;
-        }, {})
-      );
-      setQuotations(applySort([...uniqueData], sortConfig.key, sortConfig.direction));
+  if (!teamId) return;
+  setLoading(true);
 
-      const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
-      const withoutQuotationNo = uniqueData.filter(
-        (q) => !q.quotation_no
-      ).length;
-      const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
-      const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
-      const withReceiptRef = uniqueData.filter((q) => q.receipt_ref).length;
-      const withoutReceiptRef = uniqueData.filter((q) => !q.receipt_ref).length;
-      setQuotationNoCount({
-        with: withQuotationNo,
-        without: withoutQuotationNo,
-        invoiceWith: withInvoiceRef,
-        invoiceWithout: withoutInvoiceRef,
-        receiptWith: withReceiptRef,
-        receiptWithout: withoutReceiptRef,
-      });
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
+  try {
+    const headers = { Authorization: `Bearer ${token}` };
+    let allData = [];
+
+    if (companyId === "all") {
+      // 🔹 ดึงรายการบริษัททั้งหมด
+      const listRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, { headers });
+      const companies = Array.isArray(listRes.data) ? listRes.data : [];
+
+      for (const company of companies) {
+        const params = { company_id: company.id, team_id: teamId, limit: 100 };
+        const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations`, { params, headers });
+        const data = res.data?.data || [];
+        allData.push(...data);
+      }
+    } else {
+      const params = { company_id: companyId, team_id: teamId, limit: 100 };
+      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations`, { params, headers });
+      allData = res.data?.data || [];
     }
-  };
+
+    // ❌ ลบ duplicate
+    const uniqueData = Object.values(allData.reduce((acc, cur) => {
+      acc[cur.id] = cur;
+      return acc;
+    }, {}));
+
+    // อัปเดต state
+    setQuotations(applySort([...uniqueData], sortConfig.key, sortConfig.direction));
+
+    const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
+    const withoutQuotationNo = uniqueData.filter((q) => !q.quotation_no).length;
+    const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
+    const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
+    const withReceiptRef = uniqueData.filter((q) => q.receipt_ref).length;
+    const withoutReceiptRef = uniqueData.filter((q) => !q.receipt_ref).length;
+
+    setQuotationNoCount({
+      with: withQuotationNo,
+      without: withoutQuotationNo,
+      invoiceWith: withInvoiceRef,
+      invoiceWithout: withoutInvoiceRef,
+      receiptWith: withReceiptRef,
+      receiptWithout: withoutReceiptRef,
+    });
+  } catch (err) {
+    console.error(err);
+  } finally {
+    setLoading(false);
+  }
+};
 
   useEffect(() => {
-    if (teamId && companyId) fetchQuotations();
-  }, [teamId, companyId]);
+  if (teamId && companyId) fetchQuotations();
+}, [teamId, companyId]);
 
   // Filter display
   useEffect(() => {

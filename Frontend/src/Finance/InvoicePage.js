@@ -165,88 +165,127 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
 
   // Fetch quotations (by teamId, companyId)
   const fetchQuotations = async () => {
-    if (!teamId || !companyId) return;
-    setLoading(true);
-    try {
-      const params = { company_id: companyId, team_id: teamId, limit: 100 };
-      const headers = { Authorization: `Bearer ${token}` };
+  if (!teamId || !companyId) return;
+  setLoading(true);
 
-      const activeRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/invoices`, {
-        params,
-        headers,
+  const headers = { Authorization: `Bearer ${token}` };
+  let allInvoices = [];
+
+  try {
+    if (companyId === "all") {
+      // 🔹 ดึงรายการบริษัททั้งหมด
+      const listRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, { headers });
+      const companies = Array.isArray(listRes.data) ? listRes.data : [];
+
+      // ดึงทุกบริษัทพร้อมกัน
+      const promises = companies.map(async (company) => {
+        const params = { company_id: company.id, team_id: teamId, limit: 100 };
+
+        // Active invoices
+        const activeRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/invoices`, { params, headers });
+        const activeRows = activeRes.data?.data || [];
+
+        // Cancelled invoices
+        let archivedData = [];
+        try {
+          const cancelledRes = await axios.get(
+            `${process.env.REACT_APP_API_URL}/api/cancelled-documents/invoices`,
+            { params, headers }
+          );
+          archivedData = (cancelledRes.data?.data || []).map((row) => ({
+            ...row,
+            id: `arch-${row.id}`,
+            quotation_no: row.quotation_no || row.ref || null,
+            quotation_status: row.quotation_status || "cancelled",
+            invoice_status: row.invoice_status || "cancelled",
+            _archived: true,
+            orig_invoice_id: row.orig_invoice_id,
+          }));
+        } catch (err) {
+          console.warn("Failed to fetch cancelled invoices", err);
+        }
+
+        const archivedOrigIds = new Set(
+          archivedData
+            .map((row) => row.orig_invoice_id)
+            .filter((id) => id != null)
+            .map((id) => String(id))
+        );
+
+        const activeWithoutDuplicates = activeRows.filter((row) => {
+          const currentStatus = (row.invoice_status || row.status || "").toLowerCase();
+          if (currentStatus !== "cancelled") return true;
+          return !archivedOrigIds.has(String(row.id));
+        });
+
+        return [...activeWithoutDuplicates, ...archivedData];
       });
+
+      const results = await Promise.all(promises);
+      allInvoices = results.flat();
+    } else {
+      // Company เดียว
+      const params = { company_id: companyId, team_id: teamId, limit: 100 };
+
+      const activeRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/invoices`, { params, headers });
       const activeRows = activeRes.data?.data || [];
-      const uniqueData = Object.values(
-        activeRows.reduce((acc, cur) => {
-          acc[cur.id] = cur;
-          return acc;
-        }, {})
-      );
 
       let archivedData = [];
       try {
-        const cancelledRes = await axios.get(
-          `${process.env.REACT_APP_API_URL}/api/cancelled-documents/invoices`,
-          {
-            params: { company_id: companyId, team_id: teamId, page: 1, limit: 100 },
-            headers,
-          }
-        );
+        const cancelledRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/cancelled-documents/invoices`, {
+          params,
+          headers,
+        });
         archivedData = (cancelledRes.data?.data || []).map((row) => ({
           ...row,
           id: `arch-${row.id}`,
-          invoice_ref: row.invoice_ref,
           quotation_no: row.quotation_no || row.ref || null,
-          quotation_status: row.quotation_status || 'cancelled',
-          invoice_status: row.invoice_status || 'cancelled',
-          customer_name: row.customer_name,
-          subtotal: row.subtotal,
-          total: row.total,
-          invoice_date: row.invoice_date,
-          due_date: row.due_date,
-          receipt_ref: row.receipt_refs,
+          quotation_status: row.quotation_status || "cancelled",
+          invoice_status: row.invoice_status || "cancelled",
           _archived: true,
           orig_invoice_id: row.orig_invoice_id,
-          cancelled_at: row.cancelled_at,
         }));
       } catch (err) {
-        console.warn('Failed to fetch cancelled invoices', err);
+        console.warn("Failed to fetch cancelled invoices", err);
       }
+
       const archivedOrigIds = new Set(
-        archivedData
-          .map((row) => row.orig_invoice_id)
-          .filter((id) => id !== undefined && id !== null)
-          .map((id) => String(id))
+        archivedData.map((row) => row.orig_invoice_id).filter((id) => id != null).map((id) => String(id))
       );
-      const activeWithoutDuplicates = uniqueData.filter((row) => {
-        const currentStatus = (row.invoice_status || row.status || '').toLowerCase();
-        if (currentStatus !== 'cancelled') return true;
+      const activeWithoutDuplicates = activeRows.filter((row) => {
+        const currentStatus = (row.invoice_status || row.status || "").toLowerCase();
+        if (currentStatus !== "cancelled") return true;
         return !archivedOrigIds.has(String(row.id));
       });
-      const combined = [...activeWithoutDuplicates, ...archivedData];
-      setQuotations(applySort([...combined], sortConfig.key, sortConfig.direction));
 
-      const withQuotationNo = combined.filter((q) => q.quotation_no).length;
-      const withoutQuotationNo = combined.filter((q) => !q.quotation_no).length;
-      const withInvoiceRef = combined.filter((q) => q.invoice_ref).length;
-      const withoutInvoiceRef = combined.filter((q) => !q.invoice_ref).length;
-      const withReceiptRef = combined.filter((q) => q.receipt_ref).length;
-      const withoutReceiptRef = combined.filter((q) => !q.receipt_ref).length;
-
-      setQuotationNoCount({
-        with: withQuotationNo,
-        without: withoutQuotationNo,
-        invoiceWith: withInvoiceRef,
-        invoiceWithout: withoutInvoiceRef,
-        receiptWith: withReceiptRef,
-        receiptWithout: withoutReceiptRef,
-      });
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
+      allInvoices = [...activeWithoutDuplicates, ...archivedData];
     }
-  };
+
+    setQuotations(applySort([...allInvoices], sortConfig.key, sortConfig.direction));
+
+    // นับ stat เหมือนเดิม
+    const withQuotationNo = allInvoices.filter((q) => q.quotation_no).length;
+    const withoutQuotationNo = allInvoices.filter((q) => !q.quotation_no).length;
+    const withInvoiceRef = allInvoices.filter((q) => q.invoice_ref).length;
+    const withoutInvoiceRef = allInvoices.filter((q) => !q.invoice_ref).length;
+    const withReceiptRef = allInvoices.filter((q) => q.receipt_ref).length;
+    const withoutReceiptRef = allInvoices.filter((q) => !q.receipt_ref).length;
+
+    setQuotationNoCount({
+      with: withQuotationNo,
+      without: withoutQuotationNo,
+      invoiceWith: withInvoiceRef,
+      invoiceWithout: withoutInvoiceRef,
+      receiptWith: withReceiptRef,
+      receiptWithout: withoutReceiptRef,
+    });
+  } catch (err) {
+    console.error(err);
+  } finally {
+    setLoading(false);
+  }
+};
+
   const handleApproveInvoice = async (id) => {
     try {
       await axios.put(

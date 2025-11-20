@@ -72,16 +72,21 @@ function CreditNotePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId
 
   // Fetch company info
   useEffect(() => {
-    if (!companyId) return;
-    axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${companyId}`, {
-      headers: { Authorization: `Bearer ${token}` },
+  if (!companyId) return;
+
+  const target = companyId === "all"
+    ? "all"
+    : companyId;
+
+  axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${target}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+    .then(res => {
+      console.log("Fetched company", res.data);
+      setCompany(res.data);
     })
-      .then(res => {
-        console.log("Fetched company", res.data);
-        setCompany(res.data || {});
-      })
-      .catch(() => setCompany({}));
-  }, [companyId, token]);
+    .catch(() => setCompany({}));
+}, [companyId, token]);
 
   // Fetch user + teams info
   useEffect(() => {

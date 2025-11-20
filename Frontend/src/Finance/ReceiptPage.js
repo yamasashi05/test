@@ -161,58 +161,82 @@ function ReceiptPage({ companyId: propCompanyId, hideNavbar, hideChart,teamId, o
   }, [token]);
 
   // Fetch quotations
-  const fetchQuotations = async () => {
-    if (!teamId || !companyId) return;
-    setLoading(true);
-    try {
-      const res = await axios.get(
-        `${process.env.REACT_APP_API_URL}/api/invoices`,
-        {
-          params: { company_id: companyId, team_id: teamId, limit: 100 },
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      let data = res.data?.data || [];
-      // Unique by id
-      const uniqueData = Object.values(
-        data.reduce((acc, cur) => {
-          acc[cur.id] = cur;
-          return acc;
-        }, {})
-      );
-      setQuotations(applySort([...uniqueData], sortConfig.key, sortConfig.direction));
-      // Stats
-      const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
-      const withoutQuotationNo = uniqueData.filter(
-        (q) => !q.quotation_no
-      ).length;
-      const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
-      const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
-  const withReceiptRef = uniqueData.filter((q) => (q.receipt_refs && q.receipt_refs.length) || (q.receipt_ref && q.receipt_ref.length)).length;
-  const withoutReceiptRef = uniqueData.filter((q) => !((q.receipt_refs && q.receipt_refs.length) || (q.receipt_ref && q.receipt_ref.length))).length;
-      setQuotationNoCount({
-        with: withQuotationNo,
-        without: withoutQuotationNo,
-        invoiceWith: withInvoiceRef,
-        invoiceWithout: withoutInvoiceRef,
-        receiptWith: withReceiptRef,
-        receiptWithout: withoutReceiptRef,
+ const fetchQuotations = async () => {
+  if (!teamId || !companyId) return;
+  setLoading(true);
+
+  try {
+    let allData = [];
+
+    if (companyId === "all") {
+      // ดึง list ของทุกบริษัท
+      const companiesRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, {
+        headers: { Authorization: `Bearer ${token}` },
       });
-      console.log(
-        `มี quotation_no: ${withQuotationNo} ไม่มี quotation_no: ${withoutQuotationNo}`
+      const companies = companiesRes.data || [];
+
+      // ดึงข้อมูลจากแต่ละบริษัทพร้อมกัน
+      const promises = companies.map((comp) =>
+        axios.get(`${process.env.REACT_APP_API_URL}/api/invoices`, {
+          params: { company_id: comp.id, team_id: teamId, limit: 100 },
+          headers: { Authorization: `Bearer ${token}` },
+        })
       );
-      console.log(
-        `มี invoice_ref: ${withInvoiceRef} ไม่มี invoice_ref: ${withoutInvoiceRef}`
-      );
-      console.log(
-        `มี receipt_ref: ${withReceiptRef} ไม่มี receipt_ref: ${withoutReceiptRef}`
-      );
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
+
+      const results = await Promise.all(promises);
+      results.forEach((res) => {
+        allData.push(...(res.data?.data || []));
+      });
+    } else {
+      // ดึงเฉพาะบริษัทปกติ
+      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/invoices`, {
+        params: { company_id: companyId, team_id: teamId, limit: 100 },
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      allData = res.data?.data || [];
     }
-  };
+
+    // Unique by id
+    const uniqueData = Object.values(
+      allData.reduce((acc, cur) => {
+        acc[cur.id] = cur;
+        return acc;
+      }, {})
+    );
+
+    setQuotations(applySort([...uniqueData], sortConfig.key, sortConfig.direction));
+
+    // Stats
+    const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
+    const withoutQuotationNo = uniqueData.filter((q) => !q.quotation_no).length;
+    const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
+    const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
+    const withReceiptRef = uniqueData.filter(
+      (q) =>
+        (Array.isArray(q.receipt_refs) && q.receipt_refs.length > 0) ||
+        (q.receipt_ref && q.receipt_ref.trim() !== "")
+    ).length;
+    const withoutReceiptRef = uniqueData.length - withReceiptRef;
+
+    setQuotationNoCount({
+      with: withQuotationNo,
+      without: withoutQuotationNo,
+      invoiceWith: withInvoiceRef,
+      invoiceWithout: withoutInvoiceRef,
+      receiptWith: withReceiptRef,
+      receiptWithout: withoutReceiptRef,
+    });
+
+    console.log(`มี quotation_no: ${withQuotationNo} ไม่มี quotation_no: ${withoutQuotationNo}`);
+    console.log(`มี invoice_ref: ${withInvoiceRef} ไม่มี invoice_ref: ${withoutInvoiceRef}`);
+    console.log(`มี receipt_ref: ${withReceiptRef} ไม่มี receipt_ref: ${withoutReceiptRef}`);
+  } catch (err) {
+    console.error(err);
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   // Fetch quotations when team or company changes
   useEffect(() => { if (teamId && companyId) fetchQuotations(); }, [teamId, companyId]);

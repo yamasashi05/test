@@ -184,7 +184,7 @@ function NavbarWithSidebar() {
                             active={!companyId || companyId === 'all'} // ตรวจสอบว่ากำลังเลือก All อยู่หรือไม่
                             onClick={() => navigate(`/all/sme-dashboard`)} // ⚠️ แก้ Path นี้ให้ตรงกับ Route ที่คุณใช้แสดงข้อมูลรวม
                         >
-                            🌍 {t('allCompanies') || 'บริษัททั้งหมด'}
+                            🏢 {t('allCompanies') || 'บริษัททั้งหมด'}
                         </Dropdown.Item>
 
                         {/* เส้นคั่นเพื่อความสวยงาม (ถ้ามีบริษัทให้เลือก) */}
