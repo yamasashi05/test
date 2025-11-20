@@ -31,7 +31,6 @@ const I18N = {
         pay_cash: 'เงินสด',
         pay_cheque: 'เช็ค',
         bankAccount: '🏦 เข้าบัญชี (ถ้ามี)',
-        bankAccountSelectPlaceholder: 'เลือกบัญชีธนาคาร',
         bankAccountNoData: 'ยังไม่มีบัญชีธนาคารของบริษัทนี้',
         bankAccountLoadError: 'ไม่สามารถโหลดบัญชีธนาคารได้',
         bankAccountLoading: 'กำลังโหลดบัญชีธนาคาร...',
@@ -87,7 +86,6 @@ const I18N = {
         pay_cash: 'Cash',
         pay_cheque: 'Cheque',
         bankAccount: '🏦 To Bank Account (optional)',
-        bankAccountSelectPlaceholder: 'Select bank account',
         bankAccountNoData: 'No bank accounts set for this company',
         bankAccountLoadError: 'Unable to load bank accounts',
         bankAccountLoading: 'Loading bank accounts...',
@@ -221,9 +219,28 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
             });
         }).filter(opt => opt.value || opt.label);
     }, [companyIdsForBank, companyBanks, language]);
+    const limitedBankOptions = useMemo(() => {
+        const base = bankOptions.slice(0, 2);
+        if (current?.bank_account) {
+            const existsInBase = base.some(opt => opt.value === current.bank_account);
+            if (!existsInBase) {
+                const match = bankOptions.find(opt => opt.value === current.bank_account);
+                if (match) base.push(match);
+            }
+        }
+        return base;
+    }, [bankOptions, current?.bank_account]);
     const bankSelectValue = (isTransferPayment && current?.bank_account && bankOptions.some(opt => opt.value === current.bank_account))
         ? current.bank_account
         : '';
+    useEffect(() => {
+        if (!isTransferPayment) return;
+        if (current?.bank_account) return;
+        const firstBankOption = limitedBankOptions.find(opt => opt.value && !String(opt.key || '').startsWith('custom-'));
+        if (firstBankOption) {
+            updateActiveReceipt('bank_account', firstBankOption.value);
+        }
+    }, [isTransferPayment, limitedBankOptions, current?.bank_account]);
 
     useEffect(() => {
         if (!propInvoiceId && companyId && teamId) {
@@ -748,12 +765,9 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                                             value={bankSelectValue}
                                             onChange={(e) => updateActiveReceipt('bank_account', e.target.value)}
                                             className="shadow-sm mb-2"
-                                            disabled={bankOptions.length === 0}
+                                            disabled={limitedBankOptions.length === 0}
                                         >
-                                            <option value="">
-                                                {bankOptionsLoading ? t('bankAccountLoading') : t('bankAccountSelectPlaceholder')}
-                                            </option>
-                                            {bankOptions.map(opt => (
+                                            {limitedBankOptions.map(opt => (
                                                 <option key={opt.key} value={opt.value}>
                                                     {opt.label}
                                                 </option>
