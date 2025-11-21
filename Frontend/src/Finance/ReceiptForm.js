@@ -31,6 +31,9 @@ const I18N = {
         pay_cash: 'เงินสด',
         pay_cheque: 'เช็ค',
         bankAccount: '🏦 เข้าบัญชี (ถ้ามี)',
+        bankAccountNoData: 'ยังไม่มีบัญชีธนาคารของบริษัทนี้',
+        bankAccountLoadError: 'ไม่สามารถโหลดบัญชีธนาคารได้',
+        bankAccountLoading: 'กำลังโหลดบัญชีธนาคาร...',
         invoiceItems: 'รายการสินค้า/บริการในใบแจ้งหนี้',
         th_index: '#',
         th_code: 'รหัสสินค้า',
@@ -46,6 +49,7 @@ const I18N = {
         attachProof: '📎 แนบหลักฐานการชำระเงิน',
         viewOldAttach: 'ดูไฟล์แนบเดิม',
         note: '📝 หมายเหตุเพิ่มเติม',
+        autoPaymentDetailHint: 'ข้อความจะแสดงใน Payment Detail อัตโนมัติ',
         btnDelete: 'ลบ',
         btnCancel: 'ยกเลิก',
         btnSave: 'บันทึกใบเสร็จ',
@@ -83,6 +87,9 @@ const I18N = {
         pay_cash: 'Cash',
         pay_cheque: 'Cheque',
         bankAccount: '🏦 To Bank Account (optional)',
+        bankAccountNoData: 'No bank accounts set for this company',
+        bankAccountLoadError: 'Unable to load bank accounts',
+        bankAccountLoading: 'Loading bank accounts...',
         invoiceItems: 'Invoice Items',
         th_index: '#',
         th_code: 'Product Code',
@@ -98,6 +105,7 @@ const I18N = {
         attachProof: '📎 Attach payment proof',
         viewOldAttach: 'View existing attachment',
         note: '📝 Additional note',
+        autoPaymentDetailHint: 'This message will appear in Payment Detail automatically',
         btnDelete: 'Delete',
         btnCancel: 'Cancel',
         btnSave: 'Save Receipt',
@@ -113,6 +121,34 @@ const I18N = {
         saveSuccessHtmlPrefix: 'Created receipts:',
         saveFail: 'Unable to save',
     }
+};
+
+const isTransferMethod = (method) => {
+    if (!method) return false;
+    const normalized = String(method).trim().toLowerCase();
+    return normalized === 'โอน'
+        || normalized === 'transfer'
+        || normalized.includes('โอน')
+        || normalized.includes('transfer');
+};
+
+const formatThaiDate = (isoDate) => {
+    if (!isoDate) return '';
+    const parsed = new Date(isoDate);
+    if (Number.isNaN(parsed.getTime())) return '';
+    const day = String(parsed.getDate()).padStart(2, '0');
+    const month = String(parsed.getMonth() + 1).padStart(2, '0');
+    const year = parsed.getFullYear() + 543;
+    return `${day}/${month}/${year}`;
+};
+
+const formatCurrencyTh = (value) => {
+    const numValue = Number(value);
+    if (!Number.isFinite(numValue)) return '';
+    return numValue.toLocaleString('th-TH', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
 };
 
 function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, teamId, initialReceiptRef = null }) {
@@ -136,6 +172,9 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const current = receipts[activeReceiptIndex];
+    const [companyBanks, setCompanyBanks] = useState({});
+    const [bankOptionsLoading, setBankOptionsLoading] = useState(false);
+    const [bankOptionsError, setBankOptionsError] = useState('');
     const token = localStorage.getItem('token');
     const transformReceipts = (list = []) => (list || []).map(r => ({
         ...r,
@@ -144,6 +183,118 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
         attachment: null,
         attachment_url: r.attachment ? `${process.env.REACT_APP_API_URL}/${r.attachment}` : null
     }));
+    const isTransferPayment = useMemo(() => isTransferMethod(current?.payment_method), [current?.payment_method]);
+    const companyIdsForBank = useMemo(() => {
+        const ids = new Set();
+        const pushId = (val) => {
+            if (val === null || typeof val === 'undefined') return;
+            const normalized = String(val).trim();
+            if (!normalized || normalized.toLowerCase() === 'null') return;
+            ids.add(normalized);
+        };
+        pushId(companyId);
+        if (invoice) {
+            pushId(invoice.company_id);
+            pushId(invoice.companyId);
+            if (Array.isArray(invoice.company_ids)) invoice.company_ids.forEach(pushId);
+            if (Array.isArray(invoice.companyIds)) invoice.companyIds.forEach(pushId);
+            if (invoice.company) {
+                pushId(invoice.company.id);
+                pushId(invoice.company.company_id);
+            }
+            if (Array.isArray(invoice.companies)) {
+                invoice.companies.forEach(comp => {
+                    pushId(comp?.id);
+                    pushId(comp?.company_id);
+                });
+            }
+        }
+        return Array.from(ids);
+    }, [companyId, invoice]);
+    const bankOptions = useMemo(() => {
+        return companyIdsForBank.flatMap(id => {
+            const list = companyBanks[id] || [];
+            return list.map((bank, idx) => {
+                if (bank == null) {
+                    return {
+                        key: `${id}-${idx}`,
+                        value: '',
+                        label: '',
+                    };
+                }
+                const isPrimitiveBank = typeof bank === 'string' || typeof bank === 'number';
+                const primitiveText = isPrimitiveBank ? String(bank) : '';
+                const bankName = bank.bank_name || bank.bank || bank.name || '';
+                const accountNo = bank.account_number || bank.accountNo || bank.account || bank.account_id || '';
+                const accountName = bank.account_name || bank.accountName || '';
+                const labelParts = [bankName, accountNo, accountName].filter(Boolean);
+                const label = labelParts.length > 0
+                    ? labelParts.join(' • ')
+                    : (primitiveText || (language === 'en' ? 'Bank account' : 'บัญชีธนาคาร'));
+                const compiledValue = [bankName, accountNo, accountName].filter(Boolean).join(' - ') || primitiveText || label;
+                const key = bank.id ?? bank.bank_id ?? `${id}-${idx}`;
+                return {
+                    key: `${id}-${key}`,
+                    value: compiledValue,
+                    label,
+                    meta: {
+                        bankName,
+                        accountNo,
+                        accountName,
+                        raw: !isPrimitiveBank ? bank : null
+                    },
+                };
+            });
+        }).filter(opt => opt.value || opt.label);
+    }, [companyIdsForBank, companyBanks, language]);
+    const limitedBankOptions = useMemo(() => {
+        const base = bankOptions.slice(0, 2);
+        if (current?.bank_account) {
+            const existsInBase = base.some(opt => opt.value === current.bank_account);
+            if (!existsInBase) {
+                const match = bankOptions.find(opt => opt.value === current.bank_account);
+                if (match) base.push(match);
+            }
+        }
+        return base;
+    }, [bankOptions, current?.bank_account]);
+    const bankSelectValue = (isTransferPayment && current?.bank_account && bankOptions.some(opt => opt.value === current.bank_account))
+        ? current.bank_account
+        : '';
+    const selectedBankOption = useMemo(
+        () => bankOptions.find(opt => opt.value === current?.bank_account),
+        [bankOptions, current?.bank_account]
+    );
+    const autoPaymentDetail = useMemo(() => {
+        if (!isTransferPayment || !selectedBankOption) return '';
+        const meta = selectedBankOption.meta || {};
+        const rawBank = (meta.raw && typeof meta.raw === 'object') ? meta.raw : {};
+        const bankLabelRaw = meta.bankName || rawBank.bank_name || rawBank.bank || selectedBankOption.label || '';
+        const hasBankPrefix = bankLabelRaw.startsWith('ธนาคาร');
+        const bankLabel = bankLabelRaw
+            ? (hasBankPrefix ? bankLabelRaw : `ธนาคาร${bankLabelRaw}`)
+            : '';
+        const accountNo = meta.accountNo || rawBank.account_number || rawBank.account_id || rawBank.account || '';
+        const accountName = meta.accountName || rawBank.account_name || '';
+        const dateText = formatThaiDate(current?.payment_date);
+        const amountText = formatCurrencyTh(current?.amount);
+        if (!bankLabel && !accountNo && !accountName && !dateText && !amountText) return '';
+        let detail = 'โอนเข้า';
+        if (bankLabel) detail += ` ${bankLabel}`;
+        if (accountNo) detail += ` ${accountNo}`;
+        if (accountName) detail += ` (${accountName})`;
+        if (dateText) detail += ` วันที่ ${dateText}`;
+        if (amountText) detail += ` จำนวน ${amountText} บาท`;
+        return detail;
+    }, [isTransferPayment, selectedBankOption, current?.payment_date, current?.amount]);
+    useEffect(() => {
+        if (!isTransferPayment) return;
+        if (current?.bank_account) return;
+        const firstBankOption = limitedBankOptions.find(opt => opt.value && !String(opt.key || '').startsWith('custom-'));
+        if (firstBankOption) {
+            updateActiveReceipt('bank_account', firstBankOption.value);
+        }
+    }, [isTransferPayment, limitedBankOptions, current?.bank_account]);
 
     useEffect(() => {
         if (!propInvoiceId && companyId && teamId) {
@@ -165,6 +316,28 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
     useEffect(() => {
         setInvoiceId(propInvoiceId);
     }, [propInvoiceId]);
+    useEffect(() => {
+        if (!isTransferPayment && current?.bank_account) {
+            updateActiveReceipt('bank_account', '');
+        }
+    }, [isTransferPayment, current?.bank_account]);
+    useEffect(() => {
+        if (!isTransferPayment) return;
+        if (!autoPaymentDetail) return;
+        if (current?.receipt_note === autoPaymentDetail) return;
+        updateActiveReceipt('receipt_note', autoPaymentDetail);
+    }, [isTransferPayment, autoPaymentDetail, current?.receipt_note]);
+    useEffect(() => {
+        if (isTransferPayment) return;
+        if (!current?.receipt_note) return;
+        updateActiveReceipt('receipt_note', '');
+    }, [isTransferPayment, current?.receipt_note]);
+    useEffect(() => {
+        if (!isTransferPayment) {
+            setBankOptionsError('');
+            setBankOptionsLoading(false);
+        }
+    }, [isTransferPayment]);
 
     const paidForCurrentType = receipts
         .filter(r => r.receipt_type === current?.receipt_type)
@@ -245,6 +418,50 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
         };
         if (invoiceId) fetchData();
     }, [invoiceId, token, initialReceiptRef]);
+    useEffect(() => {
+        if (!isTransferPayment || companyIdsForBank.length === 0 || !token) return;
+        const missing = companyIdsForBank.filter(id => !companyBanks[id]);
+        if (missing.length === 0) return;
+        let cancelled = false;
+        const fetchBanks = async () => {
+            setBankOptionsLoading(true);
+            setBankOptionsError('');
+            try {
+                const responses = await Promise.all(missing.map(id =>
+                    axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company/${id}/banks`, {
+                        headers: { Authorization: `Bearer ${token}` },
+                    })
+                ));
+                if (cancelled) return;
+                setCompanyBanks(prev => {
+                    const next = { ...prev };
+                    responses.forEach((res, idx) => {
+                        const companyKey = missing[idx];
+                        const payload = res?.data;
+                        const banks = Array.isArray(payload)
+                            ? payload
+                            : Array.isArray(payload?.banks)
+                                ? payload.banks
+                                : Array.isArray(payload?.data)
+                                    ? payload.data
+                                    : [];
+                        next[companyKey] = banks;
+                    });
+                    return next;
+                });
+            } catch (err) {
+                if (!cancelled) {
+                    console.error('Failed to fetch SME bank accounts', err);
+                    const fallback = (I18N[language] && I18N[language].bankAccountLoadError) || I18N.th.bankAccountLoadError;
+                    setBankOptionsError(fallback);
+                }
+            } finally {
+                if (!cancelled) setBankOptionsLoading(false);
+            }
+        };
+        fetchBanks();
+        return () => { cancelled = true; };
+    }, [isTransferPayment, companyIdsForBank, token, language, companyBanks]);
 
     const handleAddReceiptTab = () => {
         const remainingAmount = Math.max(parseFloat(remainingForCurrentType || 0), 0);
@@ -605,14 +822,47 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                             </FloatingLabel>
                         </Col>
                         <Col md={6}>
-                            <FloatingLabel label={t('bankAccount')}>
-                                <Form.Control
-                                    type="text"
-                                    value={current.bank_account || ''}
-                                    onChange={(e) => updateActiveReceipt('bank_account', e.target.value)}
-                                    className="shadow-sm"
-                                />
-                            </FloatingLabel>
+                            <Form.Group>
+                                <Form.Label>{t('bankAccount')}</Form.Label>
+                                {isTransferPayment ? (
+                                    <>
+                                        <Form.Select
+                                            value={bankSelectValue}
+                                            onChange={(e) => updateActiveReceipt('bank_account', e.target.value)}
+                                            className="shadow-sm mb-2"
+                                            disabled={limitedBankOptions.length === 0}
+                                        >
+                                            {limitedBankOptions.map(opt => (
+                                                <option key={opt.key} value={opt.value}>
+                                                    {opt.label}
+                                                </option>
+                                            ))}
+                                        </Form.Select>
+                                        {bankOptionsLoading && (
+                                            <Form.Text className="text-muted d-block mb-2">
+                                                {t('bankAccountLoading')}
+                                            </Form.Text>
+                                        )}
+                                        {!bankOptionsLoading && bankOptions.length === 0 && (
+                                            <Form.Text className="text-muted d-block mb-2">
+                                                {t('bankAccountNoData')}
+                                            </Form.Text>
+                                        )}
+                                        {bankOptionsError && (
+                                            <Form.Text className="text-danger d-block mb-2">
+                                                {bankOptionsError}
+                                            </Form.Text>
+                                        )}
+                                    </>
+                                ) : (
+                                    <Form.Control
+                                        type="text"
+                                        value={current.bank_account || ''}
+                                        onChange={(e) => updateActiveReceipt('bank_account', e.target.value)}
+                                        className="shadow-sm"
+                                    />
+                                )}
+                            </Form.Group>
                         </Col>
                     </Row>
                     {invoice && Array.isArray(invoice.items) && (
@@ -706,11 +956,16 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                         <Form.Control
                             as="textarea"
                             style={{ height: '100px' }}
-                            value={current.receipt_note || ''}
-                            onChange={(e) => updateActiveReceipt('receipt_note', e.target.value)}
+                            value={isTransferPayment ? (autoPaymentDetail || '') : ''}
                             placeholder="..."
                             className="shadow-sm"
+                            readOnly
                         />
+                        {isTransferPayment && autoPaymentDetail && (
+                            <Form.Text className="text-muted">
+                                {t('autoPaymentDetailHint')}
+                            </Form.Text>
+                        )}
                     </FloatingLabel>
 
                     <div className="d-flex justify-content-end gap-2 mt-4">

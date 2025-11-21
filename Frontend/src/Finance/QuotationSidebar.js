@@ -17,10 +17,6 @@ import CreditNoteFormEdit from './CreditNoteFormEdit'; // เพิ่มบร�
 import CreditNotePaper from './CreditNotePaper';
 import useSignatureImage from './useSignatureImage';
 
-const MIN_SIDEBAR_WIDTH = 480;
-// Match the Sales Dashboard container cap so the panel can stretch to a similar width
-const MAX_SIDEBAR_WIDTH = 1380;
-
 function QuotationSidebar({
   show,
   onHide,
@@ -43,16 +39,6 @@ function QuotationSidebar({
   const [creditNoteSendLoading, setCreditNoteSendLoading] = useState(false);
   const [creditNoteSendError, setCreditNoteSendError] = useState('');
   const signatureImage = useSignatureImage();
-  const [viewportWidth, setViewportWidth] = useState(
-    typeof window !== 'undefined' ? window.innerWidth : MAX_SIDEBAR_WIDTH
-  );
-  const [sidebarWidth, setSidebarWidth] = useState(() => {
-    if (typeof window === 'undefined') return 850;
-    const initial = Math.min(window.innerWidth * 0.9, MAX_SIDEBAR_WIDTH);
-    const maxAllowed = Math.min(MAX_SIDEBAR_WIDTH, window.innerWidth - 24);
-    return Math.max(MIN_SIDEBAR_WIDTH, Math.min(initial, maxAllowed));
-  });
-  const [isResizing, setIsResizing] = useState(false);
 
   function handleInvoiceCreated(invoice) {
     onHide();
@@ -133,37 +119,6 @@ function QuotationSidebar({
     }
   }, [activeTab, currentQuotation, token]);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    const handleResize = () => {
-      const vw = window.innerWidth;
-      setViewportWidth(vw);
-      setSidebarWidth(prev => {
-        const maxAllowed = Math.min(MAX_SIDEBAR_WIDTH, vw - 24);
-        return Math.min(Math.max(MIN_SIDEBAR_WIDTH, prev), maxAllowed);
-      });
-    };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  useEffect(() => {
-    if (!isResizing || typeof window === 'undefined') return undefined;
-    const handleMouseMove = (e) => {
-      const vw = window.innerWidth;
-      const maxAllowed = Math.min(MAX_SIDEBAR_WIDTH, vw - 24);
-      const newWidth = Math.min(Math.max(MIN_SIDEBAR_WIDTH, vw - e.clientX), maxAllowed);
-      setSidebarWidth(newWidth);
-    };
-    const handleMouseUp = () => setIsResizing(false);
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, [isResizing]);
 
   // Reset receipt index if it goes out of bounds
   useEffect(() => {
@@ -203,9 +158,6 @@ function QuotationSidebar({
     send: '📤 ส่ง',
   };
 
-  const maxAllowedWidth = Math.min(MAX_SIDEBAR_WIDTH, viewportWidth - 24);
-  const computedSidebarWidth = Math.min(Math.max(MIN_SIDEBAR_WIDTH, sidebarWidth), maxAllowedWidth);
-
   return (
     <Offcanvas
       show={show}
@@ -214,34 +166,13 @@ function QuotationSidebar({
       scroll
       backdrop={false}
       style={{
-        width: computedSidebarWidth,
+        width: 'min(100%, 850px)',
         borderTopLeftRadius: '1rem',
         borderBottomLeftRadius: '1rem',
         boxShadow: '0 0 24px rgba(0,0,0,0.12)'
       }}
       className="bg-light"
     >
-      <div
-        className="position-absolute top-0 start-0 h-100"
-        style={{
-          width: 10,
-          cursor: 'ew-resize',
-          transform: 'translateX(-4px)',
-          zIndex: 1060
-        }}
-        onMouseDown={(e) => {
-          e.preventDefault();
-          setIsResizing(true);
-        }}
-      >
-        <div
-          className="h-100 mx-auto"
-          style={{
-            width: 2,
-            backgroundColor: 'rgba(0,0,0,0.1)'
-          }}
-        />
-      </div>
       <Offcanvas.Header closeButton className="border-bottom shadow-sm">
         <Offcanvas.Title>
           <span className="fw-bold">{tabLabels[docType] || ''}</span>
