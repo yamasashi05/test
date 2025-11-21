@@ -830,6 +830,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                       <td className="text-primary text-decoration-underline" style={{ cursor: "pointer" }}
                         onClick={async (e) => {
                           e.stopPropagation();
+                          if (readOnly) return;
                           if (inv._archived) {
                             toast.error('Archived invoices cannot be opened');
                             return;

@@ -348,7 +348,7 @@ function CompanyDashboard() {
   const [allDocCategory, setAllDocCategory] = useState("quotation");
 
   // Detect when no real company is selected (e.g., path is '/:companyId/sme-dashboard')
-  const invalidCompanyParam = !companyId || String(companyId).includes(":");
+  const invalidCompanyParam = !companyId || String(companyId).includes(":") || isNaN(Number(companyId));
 
  const isAllMode = !companyId || companyId === 'all' || isNaN(Number(companyId));
 
@@ -381,11 +381,11 @@ function CompanyDashboard() {
 
   useEffect(() => {
     if (!token) return;
+    
     // ✅ รันเฉพาะตอนอยู่หน้า All (ไม่มี companyId จริง ๆ)
-    if (!invalidCompanyParam) return;
+    if (!invalidCompanyParam) return; 
 
     let active = true;
-
     const run = async () => {
 
 
