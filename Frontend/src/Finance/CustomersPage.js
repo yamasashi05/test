@@ -25,7 +25,7 @@ import { motion } from "framer-motion";
 import dayjs from "dayjs";
 import { Dropdown, ButtonGroup } from "react-bootstrap";
 
-function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
+function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart , readOnly}) {
   const params = useParams();
   const companyId = propCompanyId || params.companyId;
   const token = localStorage.getItem("token");
@@ -474,6 +474,7 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             <Button variant="secondary" onClick={fetchQuotations}>
               🔄 Refresh
             </Button>
+            {(!readOnly) && (
             <Button
               className="ms-2"
               variant="primary"
@@ -482,7 +483,7 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             >
               ➕ สร้าง
             </Button>
-            
+            )}
           </Col>
         </Row>
         {!user?.teams?.length && (
@@ -560,6 +561,7 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                       style={trStyle}
                       className="row-hover"
                       onDoubleClick={async () => {
+                          if (readOnly) return;
                         try {
                           const res = await axios.get(
                             `${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`,

@@ -25,7 +25,7 @@ import { motion } from "framer-motion";
 import dayjs from "dayjs";
 import { Dropdown, ButtonGroup } from "react-bootstrap";
 
-function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,onTeamChange }) {
+function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,onTeamChange, readOnly }) {
   const params = useParams();
   const companyId = propCompanyId || params.companyId;
   const token = localStorage.getItem("token");
@@ -62,6 +62,8 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
     receiptWithout: 0,
   });
   const [sortConfig, setSortConfig] = useState({ key: "id", direction: "asc" });
+
+
 
   const applySort = (data, key, direction) => {
     return data.sort((a, b) => {
@@ -490,6 +492,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
             <Button variant="secondary" onClick={fetchQuotations}>
               🔄 Refresh
             </Button>
+            {!readOnly && (
             <Button
               className="ms-2"
               variant="primary"
@@ -502,6 +505,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
             >
               ➕ สร้าง
             </Button>
+            )}
             <Button
               variant="success"
               disabled={selectedIds.length === 0}
@@ -743,6 +747,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                       style={trStyle}
                       className="row-hover"
                       onDoubleClick={async () => {
+                         if (readOnly) return;
                         if (inv._archived) {
                           Swal.fire("ใบแจ้งหนี้ยกเลิกแล้ว", "รายการนี้ถูกยกเลิกและเก็บในประวัติ ไม่สามารถเปิดแก้ไขได้", "info");
                           return;
@@ -759,7 +764,9 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                           Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดใบแจ้งหนี้ได้", "error");
                         }
                       }}
-                      title="ดับเบิ้ลคลิกเพื่อดูรายละเอียด/แก้ไข"
+                       title={
+                        readOnly ? "" : "ดับเบิ้ลคลิกเพื่อดูรายละเอียด/แก้ไข"
+                      }
                     >
                       <td className="text-center">
                         <Form.Check
@@ -779,6 +786,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                         <Dropdown>
                         <Dropdown.Toggle
                           size="sm"
+                          
                           variant={
                             getInvoiceStatus(inv) === 'issued'
                               ? 'success'
@@ -786,7 +794,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                                 ? 'secondary'
                                 : 'warning'
                           }
-                          disabled={inv._archived}
+                          disabled={readOnly || inv._archived}
                           id={`dropdown-${inv.id}`}
                         >
                           {getInvoiceStatus(inv) === 'cancelled' ? '🚫 Cancelled' : '✅ Approved'}

@@ -31,6 +31,7 @@ function ReceiptPage({
   hideChart,
   teamId,
   onTeamChange,
+  readOnly,
 }) {
   const { companyId } = useParams();
   const token = localStorage.getItem("token");
@@ -463,6 +464,7 @@ function ReceiptPage({
             <Button variant="secondary" onClick={() => fetchQuotations()}>
               🔄 Refresh
             </Button>
+             {!readOnly && (
             <Button
               className="ms-2"
               variant="primary"
@@ -474,7 +476,7 @@ function ReceiptPage({
             >
               ➕ สร้าง
             </Button>
-
+             )}
             <QuotationSidebar
               show={showSidebar}
               onHide={() => {
@@ -696,6 +698,7 @@ function ReceiptPage({
                         <Dropdown>
                           <Dropdown.Toggle
                             size="sm"
+                            disabled={readOnly}
                             variant={
                               getQStatus(q) === "approved"
                                 ? "success"
@@ -766,6 +769,7 @@ function ReceiptPage({
                                   fontSize: 16,
                                 }}
                                 onClick={async () => {
+                                  if (readOnly) return;
                                   try {
                                     const res = await axios.get(
                                       `${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`,
@@ -824,6 +828,7 @@ function ReceiptPage({
                             cursor: "pointer",
                           }}
                           onClick={async () => {
+                            if (readOnly) return;
                             try {
                               const res = await axios.get(
                                 `${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`,

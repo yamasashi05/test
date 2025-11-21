@@ -29,6 +29,7 @@ function QuotationPage({
   hideChart,
   teamId,
   onTeamChange,
+  readOnly,
 }) {
   const params = useParams();
   const companyId = propCompanyId || params.companyId;
@@ -502,14 +503,16 @@ function QuotationPage({
             <Button variant="secondary" onClick={fetchQuotations}>
               🔄 Refresh
             </Button>
-            <Button
-              className="ms-2"
-              variant="primary"
-              onClick={() => setShowSidebar(true)}
-              disabled={!teamId}
-            >
-              ➕ สร้าง
-            </Button>
+            {!readOnly && (
+              <Button
+                className="ms-2"
+                variant="primary"
+                onClick={() => setShowSidebar(true)}
+                disabled={!teamId}
+              >
+                ➕ สร้าง
+              </Button>
+            )}
             <Button
               variant="success"
               disabled={selectedIds.length === 0}
@@ -773,8 +776,13 @@ function QuotationPage({
                     <tr
                       key={q.id}
                       style={trStyle}
-                      className="row-hover"
+                      // 1. เอา class row-hover ออกถ้าเป็น readOnly (เพื่อไม่ให้เมาส์เปลี่ยนสี)
+                      className={readOnly ? "" : "row-hover"}
+                      // 2. แก้ไข onDoubleClick
                       onDoubleClick={async () => {
+                        // ✅ เพิ่มบรรทัดนี้: ถ้าเป็น readOnly ให้จบฟังก์ชันทันที ไม่ทำต่อ
+                        if (readOnly) return;
+
                         try {
                           const res = await axios.get(
                             `${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`,
@@ -790,7 +798,10 @@ function QuotationPage({
                           );
                         }
                       }}
-                      title="ดับเบิ้ลคลิกเพื่อดูรายละเอียด/แก้ไข"
+                      // 3. ซ่อน Title ถ้ากดไม่ได้
+                      title={
+                        readOnly ? "" : "ดับเบิ้ลคลิกเพื่อดูรายละเอียด/แก้ไข"
+                      }
                     >
                       <td className="text-center">
                         <Form.Check
@@ -807,8 +818,10 @@ function QuotationPage({
                       </td>
                       <td className="text-center">
                         <Dropdown>
+                          {/* [6] Disable dropdown toggle if readOnly */}
                           <Dropdown.Toggle
                             size="sm"
+                            disabled={readOnly} // <--- This prevents opening the dropdown
                             variant={
                               getQStatus(q) === "approved"
                                 ? "success"
@@ -817,6 +830,11 @@ function QuotationPage({
                                 : "warning"
                             }
                             id={`dropdown-${q.id}`}
+                            style={
+                              readOnly
+                                ? { cursor: "not-allowed", opacity: 0.65 }
+                                : {}
+                            }
                           >
                             {getQStatus(q) === "approved"
                               ? "✅ Approved"
@@ -858,10 +876,16 @@ function QuotationPage({
                         </Dropdown>
                       </td>
                       <td
-                        className="text-primary text-decoration-underline"
-                        style={{ cursor: "pointer" }}
+                        className={
+                          readOnly
+                            ? ""
+                            : "text-primary text-decoration-underline"
+                        } // Remove styling if readOnly
+                        style={{ cursor: readOnly ? "default" : "pointer" }} // Change cursor
                         onClick={async (e) => {
                           e.stopPropagation();
+                          if (readOnly) return; // [7] Stop click handler if readOnly
+
                           try {
                             const res = await axios.get(
                               `${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`,
@@ -1027,12 +1051,12 @@ function QuotationPage({
               setEditData(null);
               fetchQuotations();
             }}
-            // QuotationSidebar expects modes like 'qt-create' / 'qt-edit' (docType-mode)
             mode={editData ? "qt-edit" : "qt-create"}
             quotationData={editData}
             companyId={companyId}
             teamId={teamId}
             company={company}
+            readOnly={readOnly} // [8] Pass readOnly to Sidebar if needed inside
           />
         </motion.div>
       </Container>

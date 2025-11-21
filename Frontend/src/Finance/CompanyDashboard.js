@@ -153,6 +153,8 @@ const getInitialLang = () => {
   return "th";
 };
 
+
+
 // Adjusted components to accept localized labels
 const DashboardSummaryCard = ({ tone, icon, label, value, helper, currencyLabel }) => (
   <article className={`dashboard-summary__card dashboard-summary__card--${tone}`}>
@@ -348,7 +350,8 @@ function CompanyDashboard() {
   // Detect when no real company is selected (e.g., path is '/:companyId/sme-dashboard')
   const invalidCompanyParam = !companyId || String(companyId).includes(":");
 
-  const isAllMode = invalidCompanyParam; // ไม่มี companyId = หน้า All
+ const isAllMode = !companyId || companyId === 'all' || isNaN(Number(companyId));
+
   // All-companies lightweight overview (hooks must be before any early returns)
   const [allOverviewLoading, setAllOverviewLoading] = useState(false);
   const [allOverview, setAllOverview] = useState({
@@ -961,25 +964,37 @@ function CompanyDashboard() {
   ];
 
   const renderTabContent = () => {
-    const sharedProps = {
-      companyId,
-      hideNavbar: true,
-      hideChart: true,
+    // ✅ 2. Props สำหรับหน้าเอกสาร (Quotation, Invoice, Receipt, CreditNote)
+    const docProps = {
+      companyId: isAllMode ? null : companyId,
       teamId: selectedTeamId,
+      hideNavbar: true,
+      hideChart: true, // หน้าเอกสารมักจะซ่อนกราฟหลัก
       onTeamChange: setSelectedTeamId,
+      readOnly: isAllMode // ส่งสถานะห้ามแก้ไขไป
     };
 
     switch (activeTab) {
       case "quotation":
-        return <QuotationPage {...sharedProps} />;
+        return <QuotationPage {...docProps} />;
       case "Invoice":
-        return <InvoicePage {...sharedProps} />;
+        return <InvoicePage {...docProps} />;
       case "receipt":
-        return <ReceiptPage {...sharedProps} />;
+        return <ReceiptPage {...docProps} />;
       case "creditnote":
-        return <CreditNotePage {...sharedProps} />;
+        return <CreditNotePage {...docProps} />;
+      
       case "customer":
-        return <CustomersPage companyId={companyId} hideNavbar />;
+        // ✅ 3. หน้าลูกค้า (แยกออกมา ไม่ใช้ docProps)
+        // ส่งแค่ props ที่หน้าลูกค้าต้องการจริงๆ
+        return (
+          <CustomersPage 
+             companyId={isAllMode ? null : companyId} 
+             hideNavbar={true} 
+             readOnly={isAllMode} // ส่ง readOnly ไปด้วย
+          />
+        );
+        
       default:
         return null;
     }
