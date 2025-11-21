@@ -15,7 +15,6 @@ import axios from 'axios';
 
 const MAX_FILES = 100;
 const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB
-const STORAGE_KEY = 'oa-assistant-chat-state';
 
 const getAuthHeaders = () => ({
     headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
@@ -178,65 +177,6 @@ const formatConversationTime = (timestamp) => {
   });
 };
 
-const loadInitialState = () => {
-  const fallbackConversation = createConversation();
-  const fallbackState = {
-    conversations: [fallbackConversation],
-    activeId: fallbackConversation.id,
-  };
-
-  if (typeof window === 'undefined') {
-    return fallbackState;
-  }
-
-  try {
-    const storedRaw = window.localStorage.getItem(STORAGE_KEY);
-    if (!storedRaw) {
-      return fallbackState;
-    }
-
-    const parsed = JSON.parse(storedRaw);
-    if (!parsed || !Array.isArray(parsed.conversations)) {
-      return fallbackState;
-    }
-
-    const sanitizedConversations = parsed.conversations.map((conversation) => {
-      const ensuredMessages = Array.isArray(conversation.messages) && conversation.messages.length
-        ? conversation.messages
-        : [createAssistantIntroMessage()];
-
-      return {
-        ...createConversation({ messages: [] }),
-        ...conversation,
-        id:
-          conversation.id ||
-          `conversation-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
-        title: conversation.title || 'New conversation',
-        messages: ensuredMessages,
-        createdAt: conversation.createdAt || Date.now(),
-        updatedAt: conversation.updatedAt || conversation.createdAt || Date.now(),
-      };
-    });
-
-    const ordered = reorderByUpdatedAt(sanitizedConversations);
-    const requestedActiveId = parsed.activeId;
-    const activeId = ordered.some((conversation) => conversation.id === requestedActiveId)
-      ? requestedActiveId
-      : ordered[0]?.id;
-
-    if (!ordered.length) {
-      return fallbackState;
-    }
-
-    return {
-      conversations: ordered,
-      activeId: activeId || ordered[0].id,
-    };
-  } catch (error) {
-    return fallbackState;
-  }
-};
-
 const buildAttachmentPreview = (file) => ({
   name: file.name,
   size: file.size,
@@ -251,16 +191,13 @@ const extractErrorMessage = (error) => {
 };
 
 const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
-  const initialStateRef = useRef(null);
-  if (!initialStateRef.current) {
-    initialStateRef.current = loadInitialState();
-  }
+  const initialConversationRef = useRef(createConversation());
 
   const navigate = useNavigate();
   const isOverlay = variant !== 'page';
-  const [conversations, setConversations] = useState(() => initialStateRef.current.conversations);
+  const [conversations, setConversations] = useState(() => [initialConversationRef.current]);
   const [activeConversationId, setActiveConversationId] = useState(
-    () => initialStateRef.current.activeId,
+    () => initialConversationRef.current.id,
   );
   const [drafts, setDrafts] = useState({});
   const [pendingFilesByConversation, setPendingFilesByConversation] = useState({});
@@ -294,20 +231,6 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
   const isActiveConversationLoading = activeConversation
     ? loadingConversationId === activeConversation.id
     : false;
-
-  useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-
-    window.localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        conversations,
-        activeId: activeConversation?.id || null,
-      }),
-    );
-  }, [conversations, activeConversation]);
 
   useEffect(() => {
     let isCancelled = false;
