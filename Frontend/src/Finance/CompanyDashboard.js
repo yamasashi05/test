@@ -97,7 +97,7 @@ const translations = {
     teamOverview: "Team overview",
     teamOverviewSub: "Deep dive into team performance and follow-ups",
     viewDashboard: "Dashboard",
-    viewTable: "Revenue.",
+    viewTable: "Revenue",
     allOverview: "Overall overview",
     allOverviewSub: "See overall sales across teams with top lists",
     yearLabel: "Year",
@@ -282,10 +282,12 @@ function CompanyDashboard() {
       if (e.key === "language" || e.key === "lang" || e.key === "i18nextLng") onLanguageChange();
     };
     window.addEventListener("languageChange", onLanguageChange);
+    window.addEventListener("language-changed", onLanguageChange);
     window.addEventListener("app:languageChange", onLanguageChange);
-    window.addEventListener("languageChanged", onLanguageChange); // extra compatibility
+    window.addEventListener("languageChanged", onLanguageChange);
     window.addEventListener("storage", onStorage);
     return () => {
+      window.removeEventListener("language-changed", onLanguageChange);
       window.removeEventListener("languageChange", onLanguageChange);
       window.removeEventListener("app:languageChange", onLanguageChange);
       window.removeEventListener("languageChanged", onLanguageChange);
@@ -1101,6 +1103,8 @@ function CompanyDashboard() {
                   itemCountLabel={t("items")}
                 />
                 <PChart
+                  lang={lang}
+                  t={t}
                   topProducts={tops.products}
                   topCustomers={tops.customers}
                   topRevenue={tops.revenue}
@@ -1139,6 +1143,8 @@ function CompanyDashboard() {
                       setSelectedYear(year);
                       setSelectedMonth(0);
                     }}
+                    lang={lang}
+                    t={t}
                   />
                 </div>
               </DashboardCard>
