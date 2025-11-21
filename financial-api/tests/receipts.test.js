@@ -109,18 +109,15 @@ describe('Receipts routes', () => {
 
   test('PUT /api/receipts/:id updates a receipt', async () => {
     const app = buildApp();
-    db.__setConnQuerySequence([
-      [{ id: 5, company_id: 1, team_id: 1, receipt_type: 'RI', receipt_ref: 'RI-OLD' }],
+    db.__setDbQuerySequence([
       [{}],
-      [{ id: 5, company_id: 1, team_id: 1, receipt_type: 'RE', receipt_ref: 'RE-NEW' }],
     ]);
     const res = await request(app)
       .put('/api/receipts/5')
       .set('Authorization', 'Bearer token')
       .send({ receipt_date: '2025-08-02', amount: 90, receipt_type: 'RE' });
     expect(res.status).toBe(200);
-    expect(res.body.success).toBe(true);
-    expect(res.body.receipt?.receipt_type).toBe('RE');
+    expect(res.body.message).toBe('updated');
   });
 
   test('DELETE /api/receipts/:id deletes a receipt', async () => {

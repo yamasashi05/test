@@ -61,45 +61,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
     receiptWith: 0,
     receiptWithout: 0,
   });
-  const [sortConfig, setSortConfig] = useState({ key: "id", direction: "asc" });
-
-  const applySort = (data, key, direction) => {
-    return data.sort((a, b) => {
-      if (key === "invoice_ref") {
-        const aRef = (a.invoice_ref || "").toString().toLowerCase();
-        const bRef = (b.invoice_ref || "").toString().toLowerCase();
-        return direction === "asc" ? aRef.localeCompare(bRef) : bRef.localeCompare(aRef);
-      }
-
-      let aVal = 0;
-      let bVal = 0;
-
-      if (key === "subtotal") {
-        aVal = parseFloat(a.subtotal) || 0;
-        bVal = parseFloat(b.subtotal) || 0;
-      } else if (key === "total") {
-        aVal = parseFloat(a.total) || 0;
-        bVal = parseFloat(b.total) || 0;
-      } else {
-        aVal = Number(a.id) || 0;
-        bVal = Number(b.id) || 0;
-      }
-
-      return direction === "asc" ? aVal - bVal : bVal - aVal;
-    });
-  };
-
-  const handleSort = (key) => {
-    const direction =
-      sortConfig.key === key && sortConfig.direction === "asc" ? "desc" : "asc";
-    setSortConfig({ key, direction });
-    setQuotations((prev) => applySort([...prev], key, direction));
-  };
-
-  const getSortIcon = (key) => {
-    if (sortConfig.key !== key) return "↕️";
-    return sortConfig.direction === "asc" ? "⬇️" : "⬆️";
-  };
 
   const getInvoiceStatus = (inv) => (inv.invoice_status || '').toLowerCase();
   const getQStatus = (inv) => (inv.quotation_status || inv.status || '').toLowerCase();
@@ -224,7 +185,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
         return !archivedOrigIds.has(String(row.id));
       });
       const combined = [...activeWithoutDuplicates, ...archivedData];
-      setQuotations(applySort([...combined], sortConfig.key, sortConfig.direction));
+      setQuotations(combined);
 
       const withQuotationNo = combined.filter((q) => q.quotation_no).length;
       const withoutQuotationNo = combined.filter((q) => !q.quotation_no).length;
@@ -642,18 +603,12 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
               <tr className="align-middle text-center" style={{ fontSize: 16, fontWeight: 600 }}>
                 <th style={{ width: 40 }}></th>
                 <th style={{ width: 120 }}>อัปเดตสถานะ</th>
-                <th onClick={() => handleSort("invoice_ref")} style={{ cursor: "pointer" }}>
-                  เลขที่ใบแจ้งหนี้ {getSortIcon("invoice_ref")}
-                </th>
+                <th>เลขที่ใบแจ้งหนี้</th>
                 <th>วันที่ออก</th>
                 <th>ใบเสร็จอ้างอิง</th>
                 <th>ชื่อลูกค้า</th>
-                <th onClick={() => handleSort("subtotal")} style={{ cursor: "pointer" }}>
-                  ยอดรวม {getSortIcon("subtotal")}
-                </th>
-                <th onClick={() => handleSort("total")} style={{ cursor: "pointer" }}>
-                  ยอดสุทธิ {getSortIcon("total")}
-                </th>
+                <th>ยอดรวม</th>
+                <th>ยอดสุทธิ</th>
               </tr>
             </thead>
 

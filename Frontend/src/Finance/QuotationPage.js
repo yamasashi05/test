@@ -60,7 +60,6 @@ function QuotationPage({
     receiptWith: 0,
     receiptWithout: 0,
   });
-  const [sortConfig, setSortConfig] = useState({ key: "id", direction: "asc" });
 
   // ฟังก์ชันนับจำนวนแต่ละสถานะ
   const getQStatus = (q) =>
@@ -76,38 +75,6 @@ function QuotationPage({
   const countCancelled = quotations.filter(
     (q) => q.quotation_status === "cancelled"
   ).length;
-
-  const applySort = (data, key, direction) => {
-    return data.sort((a, b) => {
-      let aVal = 0;
-      let bVal = 0;
-
-      if (key === "subtotal") {
-        aVal = parseFloat(a.subtotal) || 0;
-        bVal = parseFloat(b.subtotal) || 0;
-      } else if (key === "total") {
-        aVal = parseFloat(a.total) || 0;
-        bVal = parseFloat(b.total) || 0;
-      } else {
-        aVal = Number(a.id) || 0;
-        bVal = Number(b.id) || 0;
-      }
-
-      return direction === "asc" ? aVal - bVal : bVal - aVal;
-    });
-  };
-
-  const handleSort = (key) => {
-    const direction =
-      sortConfig.key === key && sortConfig.direction === "asc" ? "desc" : "asc";
-    setSortConfig({ key, direction });
-    setQuotations((prev) => applySort([...prev], key, direction));
-  };
-
-  const getSortIcon = (key) => {
-    if (sortConfig.key !== key) return "↕️";
-    return sortConfig.direction === "asc" ? "⬇️" : "⬆️";
-  };
 
   // พ้นกำหนด: ถ้า expire_date < วันนี้ และสถานะไม่ใช่ cancelled
   const countExpired = quotations.filter(
@@ -192,7 +159,7 @@ function QuotationPage({
           return acc;
         }, {})
       );
-      setQuotations(applySort([...uniqueData], sortConfig.key, sortConfig.direction));
+      setQuotations(uniqueData);
 
       const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
       const withoutQuotationNo = uniqueData.filter(
@@ -326,14 +293,15 @@ function QuotationPage({
       const { invoice_ref } = res.data;
       toast.success(`สถานะใบเสนอราคาถูกเปลี่ยนเป็น ${statusText}`);
       setQuotations((prev) =>
-        applySort(
-          prev.map((q) =>
-            q.id === id
-              ? { ...q, status: targetStatus, quotation_status: targetStatus, invoice_ref: invoice_ref || q.invoice_ref }
-              : q
-          ),
-          sortConfig.key,
-          sortConfig.direction
+        prev.map((q) =>
+          q.id === id
+            ? {
+                ...q,
+                status: targetStatus,
+                quotation_status: targetStatus,
+                invoice_ref: invoice_ref || q.invoice_ref,
+              }
+            : q
         )
       );
       socket.emit("quotationStatusUpdated", { id, newStatus: targetStatus });
@@ -347,49 +315,34 @@ function QuotationPage({
       toast.success(`📄 เพิ่มใบเสนอราคาสำเร็จ: ${data.quotation_no}`);
       setQuotations((prev) => {
         if (prev.some((q) => q.id === data.id)) {
-          return applySort(
-            prev.map((q) => (q.id === data.id ? data : q)),
-            sortConfig.key,
-            sortConfig.direction
-          );
+          return prev.map((q) => (q.id === data.id ? data : q));
         }
-        return applySort(
-          [data, ...prev],
-          sortConfig.key,
-          sortConfig.direction
-        );
+        return [data, ...prev];
       });
     });
     socket.on("quotationUpdated", ({ id, ...rest }) => {
       toast(`✏️ แก้ไขใบเสนอราคาสำเร็จ (ID: ${id})`);
       setQuotations((prev) =>
-        applySort(
-          prev.map((q) => (q.id === id ? { ...q, ...rest } : q)),
-          sortConfig.key,
-          sortConfig.direction
-        )
+        prev.map((q) => (q.id === id ? { ...q, ...rest } : q))
       );
     });
     socket.on("quotationStatusUpdated", ({ id, newStatus, invoice_ref }) => {
       setQuotations((prev) =>
-        applySort(
-          prev.map((q) =>
-            q.id === id ? { ...q, status: newStatus, quotation_status: newStatus, invoice_ref } : q
-          ),
-          sortConfig.key,
-          sortConfig.direction
+        prev.map((q) =>
+          q.id === id
+            ? {
+                ...q,
+                status: newStatus,
+                quotation_status: newStatus,
+                invoice_ref,
+              }
+            : q
         )
       );
     });
     socket.on("quotationDeleted", ({ id }) => {
       toast(`🗑️ ลบใบเสนอราคาสำเร็จ (ID: ${id})`);
-      setQuotations((prev) =>
-        applySort(
-          prev.filter((q) => q.id !== id),
-          sortConfig.key,
-          sortConfig.direction
-        )
-      );
+      setQuotations((prev) => prev.filter((q) => q.id !== id));
     });
     return () => {
       socket.off("quotationStatusUpdated");
@@ -397,7 +350,7 @@ function QuotationPage({
       socket.off("quotationUpdated");
       socket.off("quotationDeleted");
     };
-  }, [teamId, companyId, sortConfig]);
+  }, [teamId, companyId]);
 
   const pageCount = Math.ceil(filtered.length / rowsPerPage);
   const displayed = filtered.slice(
@@ -654,21 +607,14 @@ function QuotationPage({
               >
                 <th style={{ width: 40 }}></th>
                 <th style={{ width: 100 }}>อัปเดตสถานะ</th>
-                
-                <th onClick={() => handleSort("id")} style={{ cursor: "pointer" }}>
-                  ใบเสนอราคา {getSortIcon("id")}
-                </th>
+                <th>ใบเสนอราคา</th>
                 <th>วันที่</th>
                 <th>เลขที่ใบแจ้งหนี้</th>
                 <th>ชื่อลูกค้า</th>
                 <th>รายละเอียด</th>
                 <th>รหัสสินค้า</th>
-                <th className="text-center" onClick={() => handleSort("subtotal")} style={{ cursor: "pointer" }}>
-                  ยอดรวม {getSortIcon("subtotal")}
-                </th>
-                <th className="text-center" onClick={() => handleSort("total")} style={{ cursor: "pointer" }}>
-                  ยอดสุทธิ {getSortIcon("total")}
-                </th>
+                <th>ยอดรวม</th>
+                <th>ยอดสุทธิ</th>
               </tr>
             </thead>
             <tbody>
