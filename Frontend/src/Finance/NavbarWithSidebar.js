@@ -67,11 +67,13 @@ function NavbarWithSidebar() {
         onLanguageChange();
     };
     window.addEventListener("languageChange", onLanguageChange);
+    window.addEventListener("language-changed", onLanguageChange);
     window.addEventListener("app:languageChange", onLanguageChange);
     window.addEventListener("languageChanged", onLanguageChange);
     window.addEventListener("storage", onStorage);
     return () => {
       window.removeEventListener("languageChange", onLanguageChange);
+      window.removeEventListener("language-changed", onLanguageChange);
       window.removeEventListener("app:languageChange", onLanguageChange);
       window.removeEventListener("languageChanged", onLanguageChange);
       window.removeEventListener("storage", onStorage);
