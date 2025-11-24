@@ -8,6 +8,7 @@ const authenticateToken = require('../middleware/authenticateToken');
 const { generateReceiptNo } = require('../utils/sequenceGenerator');
 const { ensureReceiptsForInvoice } = require('../services/receiptsService');
 const mailer = require('../utils/mailer');
+const { getCompanyWithDefaultBank } = require('../utils/companyBank');
 
 // 🔸 Multer สำหรับแนบไฟล์
 const storage = multer.diskStorage({
@@ -216,141 +217,51 @@ router.get('/invoice/:invoiceId', authenticateToken, async (req, res) => {
 });
 
 // module.exports = router;
-// ✏️ PUT: อัปเดตใบเสร็จ (รองรับ JSON หรือ multipart + แนบไฟล์)
+// ✏️ PUT: อัปเดต
 router.put('/:id', authenticateToken, upload.single('attachment'), async (req, res) => {
-  const { id } = req.params;
-  const {
-    receipt_date,
-    payment_method,
-    bank_account,
-    amount,
-    payment_date,
-    receipt_note,
-    receipt_type,
-    receipt_ref,
-    regenerate_ref,
-    regenerateRef,
-    remove_attachment,
-    removeAttachment
-  } = req.body || {};
+    const { id } = req.params;
+    const {
+        receipt_date,
+        payment_method,
+        bank_account,
+        amount,
+        payment_date,
+        receipt_note,
+        receipt_type = 'RE'
+    } = req.body;
 
-  const connection = await db.promise().getConnection();
-  const shouldRemoveAttachment =
-    String(remove_attachment ?? removeAttachment ?? '').toLowerCase() === 'true';
+    try {
+        const [rows] = await db.promise().query(
+            `UPDATE receipts SET receipt_date=?, payment_method=?, bank_account=?, amount=?, payment_date=?, receipt_note=?, receipt_type=?${req.file ? ', attachment=?' : ''} WHERE id=?`,
+            req.file
+                ? [
+                    toThaiDateOnly(receipt_date),
+                    payment_method,
+                    bank_account,
+                    amount,
+                    toThaiDateOnly(payment_date),
+                    receipt_note,
+                    receipt_type,
+                    req.file.path,
+                    id
+                ]
+                : [
+                    toThaiDateOnly(receipt_date),
+                    payment_method,
+                    bank_account,
+                    amount,
+                    toThaiDateOnly(payment_date),
+                    receipt_note,
+                    receipt_type,
+                    id
+                ]
+        );
 
-  try {
-    const [[existing]] = await connection.query('SELECT * FROM receipts WHERE id = ?', [id]);
-    if (!existing) {
-      return res.status(404).json({ error: 'Receipt not found' });
+        res.json({ message: 'updated' });
+    } catch (err) {
+        console.error('Update RE error:', err);
+        res.status(500).json({ error: 'Update failed' });
     }
-
-    const updates = [];
-    const params = [];
-    const attachmentCleanupTargets = [];
-
-    if (receipt_date !== undefined) {
-      updates.push('receipt_date = ?');
-      params.push(toThaiDateOnly(receipt_date));
-    }
-
-    if (payment_method !== undefined) {
-      updates.push('payment_method = ?');
-      params.push(payment_method || null);
-    }
-
-    if (bank_account !== undefined) {
-      updates.push('bank_account = ?');
-      params.push(bank_account || null);
-    }
-
-    if (amount !== undefined) {
-      const normalizedAmount =
-        amount === '' || amount === null || typeof amount === 'undefined'
-          ? null
-          : Number(amount);
-      if (normalizedAmount !== null && !Number.isFinite(normalizedAmount)) {
-        return res.status(400).json({ error: 'Amount must be a valid number' });
-      }
-      updates.push('amount = ?');
-      params.push(normalizedAmount);
-    }
-
-    if (payment_date !== undefined) {
-      updates.push('payment_date = ?');
-      params.push(toThaiDateOnly(payment_date));
-    }
-
-    if (receipt_note !== undefined) {
-      updates.push('receipt_note = ?');
-      params.push(receipt_note || null);
-    }
-
-    let nextReceiptType = existing.receipt_type;
-    if (receipt_type !== undefined) {
-      updates.push('receipt_type = ?');
-      params.push(receipt_type);
-      nextReceiptType = receipt_type;
-    }
-
-    const requestRef = receipt_ref !== undefined ? receipt_ref : undefined;
-    const wantsRegenerate =
-      String(regenerate_ref ?? regenerateRef ?? '').toLowerCase() === 'true';
-
-    if (requestRef !== undefined) {
-      updates.push('receipt_ref = ?');
-      params.push(requestRef || null);
-    } else if (wantsRegenerate && nextReceiptType && existing.company_id && existing.team_id) {
-      const newRef = await generateReceiptRef(nextReceiptType, existing.company_id, existing.team_id);
-      updates.push('receipt_ref = ?');
-      params.push(newRef);
-    }
-
-    if (req.file) {
-      updates.push('attachment = ?');
-      params.push(req.file.path);
-      if (existing.attachment) {
-        attachmentCleanupTargets.push(existing.attachment);
-      }
-    } else if (shouldRemoveAttachment) {
-      updates.push('attachment = ?');
-      params.push(null);
-      if (existing.attachment) {
-        attachmentCleanupTargets.push(existing.attachment);
-      }
-    }
-
-    if (!updates.length) {
-      return res.status(400).json({ error: 'No changes to apply' });
-    }
-
-    const sql = `UPDATE receipts SET ${updates.join(', ')} WHERE id = ?`;
-    params.push(id);
-    await connection.query(sql, params);
-
-    const [[updated]] = await connection.query('SELECT * FROM receipts WHERE id = ?', [id]);
-
-    res.json({ success: true, receipt: updated });
-
-    attachmentCleanupTargets.forEach((filePath) => {
-      fs.unlink(filePath, (err) => {
-        if (err && err.code !== 'ENOENT') {
-          console.warn('Attachment cleanup failed:', err.message);
-        }
-      });
-    });
-  } catch (err) {
-    console.error('Update receipt error:', err);
-    if (req.file?.path) {
-      fs.unlink(req.file.path, (unlinkErr) => {
-        if (unlinkErr && unlinkErr.code !== 'ENOENT') {
-          console.warn('Uploaded attachment cleanup failed:', unlinkErr.message);
-        }
-      });
-    }
-    res.status(500).json({ error: 'Update failed', details: err.message });
-  } finally {
-    connection.release();
-  }
 });
 
 
@@ -429,11 +340,7 @@ router.post('/:id/email-preview', authenticateToken, async (req, res) => {
     }
 
     // Load company
-    const [[companyRow]] = await connection.query(
-      'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
-       FROM sme_company WHERE id = ?',
-      [invoice.company_id]
-    );
+    const companyRow = await getCompanyWithDefaultBank(connection, invoice.company_id);
     if (!companyRow) {
       return res.status(404).json({ error: 'Company not found' });
     }
@@ -510,11 +417,7 @@ router.post(
       const customerEmail = customerRow.email ? String(customerRow.email).trim() : '';
 
       // Company
-      const [[companyRow]] = await connection.query(
-        'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
-         FROM sme_company WHERE id = ?',
-        [invoice.company_id]
-      );
+      const companyRow = await getCompanyWithDefaultBank(connection, invoice.company_id);
       if (!companyRow) {
         return res.status(404).json({ error: 'Company not found' });
       }

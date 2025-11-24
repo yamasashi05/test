@@ -1083,59 +1083,6 @@ async function handleCreateContractInvoice(req, res) {
       created_by: userId || null
     });
 
-    // บันทึกรายการสินค้า/บริการลง quotation_items เพื่อให้แก้ไขใน Finance ได้เหมือนใบแจ้งหนี้ปกติ
-    for (const item of invoiceItems) {
-      const {
-        product_code,
-        description,
-        quantity,
-        unit_price,
-        remark,
-        item_discount = 0,
-        item_wht_mode = 'none',
-        item_wht_value = 0,
-        item_vat_percent = 7
-      } = item;
-
-      const qty = Number(quantity || 0);
-      const price = Number(unit_price || 0);
-      const discountValue = Number(item_discount || 0);
-      const base = Math.max(0, (qty * price) - discountValue);
-      const vatAmount = base * (Number(item_vat_percent || 0) / 100);
-
-      await conn.query(
-        `
-        INSERT INTO quotation_items (
-          quotation_id,
-          product_code,
-          description,
-          quantity,
-          unit_price,
-          remark,
-          item_discount,
-          item_wht_mode,
-          item_wht_value,
-          item_vat_percent,
-          item_vat_amount
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `,
-        [
-          invoice_id,
-          product_code || '',
-          description || '',
-          qty || 0,
-          price || 0,
-          remark || '',
-          discountValue,
-          item_wht_mode,
-          Number(item_wht_value || 0),
-          Number(item_vat_percent || 0),
-          vatAmount
-        ]
-      );
-    }
-
     const effectiveYear = periodYear ?? head.year ?? null;
     const effectiveMonth = periodMonth ?? head.month ?? null;
     await conn.query(
