@@ -8,6 +8,7 @@ const { sendQuotationNotification } = require('../utils/lineNotifier');
 const ExcelJS = require('exceljs');
 // Email + upload (memory) for preview/send
 const mailer = require('../utils/mailer');
+const { getCompanyWithDefaultBank } = require('../utils/companyBank');
 const multer = require('multer');
 
 // Keep attachments in memory for emailing
@@ -831,6 +832,7 @@ router.post('/export-details', authenticateToken, async (req, res) => {
         q.quotation_status AS quotation_status,
         q.invoice_status AS invoice_status,
         q.invoice_ref,
+        r.receipt_refs,
         q.customer_name,
         q.customer_address,
         q.customer_tax_id,
@@ -864,6 +866,11 @@ router.post('/export-details', authenticateToken, async (req, res) => {
         qi.remark
 
       FROM quotations q
+      LEFT JOIN (
+        SELECT invoice_id, GROUP_CONCAT(receipt_ref ORDER BY receipt_date ASC SEPARATOR ', ') AS receipt_refs
+        FROM receipts
+        GROUP BY invoice_id
+      ) r ON r.invoice_id = q.id
       LEFT JOIN quotation_items qi ON q.id = qi.quotation_id
       WHERE q.id IN (${placeholders})
       ORDER BY q.id ASC
@@ -1235,11 +1242,7 @@ router.post('/:id/email-preview', authenticateToken, async (req, res) => {
     }
 
     // Load company
-    const [[companyRow]] = await connection.query(
-      'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
-       FROM sme_company WHERE id = ?',
-      [quotation.company_id]
-    );
+    const companyRow = await getCompanyWithDefaultBank(connection, quotation.company_id);
     if (!companyRow) {
       return res.status(404).json({ error: 'Company not found' });
     }
@@ -1308,11 +1311,7 @@ router.post(
       const customerEmail = customerRow.email ? String(customerRow.email).trim() : '';
 
       // Company info
-      const [[companyRow]] = await connection.query(
-        'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
-         FROM sme_company WHERE id = ?',
-        [quotation.company_id]
-      );
+      const companyRow = await getCompanyWithDefaultBank(connection, quotation.company_id);
       if (!companyRow) {
         return res.status(404).json({ error: 'Company not found' });
       }

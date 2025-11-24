@@ -12,9 +12,14 @@ import {
 } from "recharts";
 
 const TH_MONTHS = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const EN_MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-const toBaht = (num) =>
-  Number(num || 0).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const toBaht = (num, lang = "th") =>
+  Number(num || 0).toLocaleString(
+    lang === "en" ? "en-US" : "th-TH",
+    { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+  );
+
 
 /**
  * Props:
@@ -32,15 +37,21 @@ function DashboardGraph({
   availableYears,
   onFiltersChange,
   loading = false,
+  lang = "th",
+  t = (k) => k,
 }) {
   const currentYear = new Date().getFullYear();
   const [year, setYear] = useState(initialYear ?? currentYear);
 
   // map เดือน -> label ไทย
   const toLabel = (m) => {
-    if (typeof m === "number" && m >= 1 && m <= 12) return TH_MONTHS[m];
+    const idx = Number(m);
+    if (Number.isFinite(idx) && idx >= 1 && idx <= 12) {
+      return (lang === "en" ? EN_MONTHS[idx] : TH_MONTHS[idx]);
+    }
     return String(m ?? "");
-    };
+  };
+
 
   // เตรียมข้อมูลหลัก
   const normalizedBase = useMemo(() => {
@@ -52,10 +63,10 @@ function DashboardGraph({
       invoices_count: Number(d.invoices_count || 0),
     }));
 
-    // ถ้าไม่มีข้อมูลเลย ให้โชว์ 12 เดือนเป็นศูนย์
+    // ถ้าไม่มีข้อมูลเลย ให้โชว์ 12 เดือนเป็นศูนย์ (ตามภาษา)
     if (!rows.length) {
       return Array.from({ length: 12 }, (_, i) => ({
-        month: TH_MONTHS[i + 1],
+        month: lang === "en" ? EN_MONTHS[i + 1] : TH_MONTHS[i + 1],
         quotations_total: 0,
         invoices_total: 0,
         quotations_count: 0,
@@ -63,7 +74,7 @@ function DashboardGraph({
       }));
     }
     return rows;
-  }, [data]);
+  }, [data, lang]);
 
   // ผสานยอดใบเสร็จ (ถ้ามี)
   const normalized = useMemo(() => {
@@ -131,7 +142,9 @@ function DashboardGraph({
           flexWrap: "wrap",
         }}
       >
-        <label style={{ fontSize: 14, color: "#6b7280" }}>ปี</label>
+        <label style={{ fontSize: 14, color: "#6b7280" }}>
+          {t("yearLabel")}
+        </label>
         <select
           value={year}
           onChange={(e) => {
@@ -165,33 +178,56 @@ function DashboardGraph({
             <BarChart data={normalized} margin={{ top: 12, right: 24, left: 8, bottom: 48 }}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="month" tickLine={false} axisLine={false} />
-              <YAxis tickFormatter={(v) => Number(v).toLocaleString("th-TH")} width={90} />
+              <YAxis
+                tickFormatter={(v) =>
+                  Number(v).toLocaleString(lang === "en" ? "en-US" : "th-TH")
+                }
+                width={90}
+              />
               <Tooltip
-                formatter={(value) => toBaht(value)}
-                labelFormatter={(label) => `เดือน ${label} ${year}`}
+                formatter={(value) => toBaht(value, lang)}
+                labelFormatter={(label) =>
+                  lang === "en"
+                    ? `${label} ${year}`
+                    : `เดือน ${label} ${year}`
+                }
               />
               <Legend
-                formatter={(value) => {
-                  if (value === "quotations_total") return "ยอดใบเสนอราคา";
-                  if (value === "invoices_total") return "ยอดใบแจ้งหนี้";
-                  if (value === "receipts_total") return "ยอดใบเสร็จรับเงิน";
+                formatter={(value, entry) => {
+                  const key = entry.dataKey;
+                  if (key === "quotations_total") return t("kpiQuotation");
+                  if (key === "invoices_total") return t("kpiInvoice");
+                  if (key === "receipts_total") return t("kpiReceipt");
                   return value;
                 }}
                 verticalAlign="bottom"
-                wrapperStyle={{ marginBottom  : -20 }}
+                wrapperStyle={{ marginBottom: -20 }}
               />
-              <Bar dataKey="quotations_total" name="ยอดใบเสนอราคา " fill="#7be2ffa6" />
-              <Bar dataKey="invoices_total"   name="ยอดใบแจ้งหนี้ "  fill="#3ddad7a6" />
-              {/* แสดงแท่งใบเสร็จก็ต่อเมื่อมีค่า receipts_total อย่างน้อยบรรทัดหนึ่ง */}
+              <Bar
+                dataKey="quotations_total"
+                name={t("kpiQuotation")}
+                fill="#7be2ffa6"
+              />
+              <Bar
+                dataKey="invoices_total"
+                name={t("kpiInvoice")}
+                fill="#3ddad7a6"
+              />
               {totals.receipts_total > 0 && (
-                <Bar dataKey="receipts_total"  name="ยอดใบเสร็จรับเงิน" fill="#8fd17ea6" />
+                <Bar
+                  dataKey="receipts_total"
+                  name={t("kpiReceipt")}
+                  fill="#8fd17ea6"
+                />
               )}
             </BarChart>
           </ResponsiveContainer>
         )}
 
         {!loading && showNoData && (
-          <div style={{ marginTop: 1, color: "#6b7280", fontSize: 14 }}>ไม่มีข้อมูลสำหรับปี {year}</div>
+          <div style={{ marginTop: 1, color: "#6b7280", fontSize: 14 }}>
+            {t("noDataForPeriod")} {year}
+          </div>
         )}
       </div>
 
@@ -206,30 +242,36 @@ function DashboardGraph({
         }}
       >
         <div>
-          <div>ยอดใบเสนอราคารวมปี {year}</div>
-          <div style={{ fontWeight: "bold", fontSize: 20 }}>{toBaht(totals.quotations_total)} บาท</div>
+          <div>{t("kpiQuotation")} {t("yearWord")} {year}</div>
+          <div style={{ fontWeight: "bold", fontSize: 20 }}>
+            {toBaht(totals.quotations_total, lang)} {t("baht")}
+          </div>
           {totals.quotations_count > 0 && (
             <div style={{ color: "#6b7280", fontSize: 13 }}>
-              {totals.quotations_count.toLocaleString("th-TH")} รายการ
+              {totals.quotations_count.toLocaleString(lang === "en" ? "en-US" : "th-TH")} {t("items")}
             </div>
           )}
         </div>
         <div>
-          <div>ยอดใบแจ้งหนี้รวมปี {year}</div>
-          <div style={{ fontWeight: "bold", fontSize: 20 }}>{toBaht(totals.invoices_total)} บาท</div>
+          <div>{t("kpiInvoice")} {t("yearWord")} {year}</div>
+          <div style={{ fontWeight: "bold", fontSize: 20 }}>
+            {toBaht(totals.invoices_total, lang)} {t("baht")}
+          </div>
           {totals.invoices_count > 0 && (
             <div style={{ color: "#6b7280", fontSize: 13 }}>
-              {totals.invoices_count.toLocaleString("th-TH")} รายการ
+              {totals.invoices_count.toLocaleString(lang === "en" ? "en-US" : "th-TH")} {t("items")}
             </div>
           )}
         </div>
         {totals.receipts_total > 0 && (
           <div>
-            <div>ยอดใบเสร็จรวมปี {year}</div>
-            <div style={{ fontWeight: "bold", fontSize: 20 }}>{toBaht(totals.receipts_total)} บาท</div>
+            <div>{t("kpiReceipt")} {t("yearWord")} {year}</div>
+            <div style={{ fontWeight: "bold", fontSize: 20 }}>
+              {toBaht(totals.receipts_total, lang)} {t("baht")}
+            </div>
             {totals.receipts_count > 0 && (
               <div style={{ color: "#6b7280", fontSize: 13 }}>
-                {totals.receipts_count.toLocaleString("th-TH")} รายการ
+                {totals.receipts_count.toLocaleString(lang === "en" ? "en-US" : "th-TH")} {t("items")}
               </div>
             )}
           </div>
@@ -260,6 +302,8 @@ DashboardGraph.propTypes = {
   availableYears: PropTypes.arrayOf(PropTypes.number),
   onFiltersChange: PropTypes.func,
   loading: PropTypes.bool,
+  lang: PropTypes.string,
+  t: PropTypes.func,
 };
 
 export default DashboardGraph;
