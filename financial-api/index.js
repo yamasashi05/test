@@ -87,6 +87,8 @@ io.on("connection", (socket) => {
   });
 });
 
+
+
 // -------------------------------
 // Core middlewares (ก่อน routes)
 // -------------------------------
@@ -133,6 +135,43 @@ app.use(
 );
 
 app.use(express.urlencoded({ extended: true }));
+
+app.post('/api/intern-log', (req, res) => {
+  let { method, path, status, time } = req.body || {};
+
+  // ใช้ IP จริงจาก header → ถ้าไม่มี → ส่ง req.ip เป็น fallback
+  const ip = getClientIP(req);
+
+  const thTime = new Date(time).toLocaleString("th-TH", {
+    timeZone: "Asia/Bangkok",
+    hour12: false,
+  });
+
+  const C = {
+    reset: "\x1b[0m",
+    green: "\x1b[32m",
+    yellow: "\x1b[33m",
+    red: "\x1b[31m",
+    cyan: "\x1b[36m",
+    magenta: "\x1b[35m",
+  };
+
+  let statusColor = C.green;
+  if (status >= 400 && status < 500) statusColor = C.yellow;
+  if (status >= 500) statusColor = C.red;
+
+  console.log(
+    `${C.magenta}[💼INTERN]${C.reset} ` +
+    `📅 ${C.cyan}${thTime}${C.reset} ` +
+    `🌐 ${C.yellow}${ip}${C.reset} ` +
+    `"${method} ${path}" ` +
+    `${statusColor}(${status})${C.reset}`
+  );
+
+  res.sendStatus(204);
+});
+
+
 
 // Static uploads/media (เพิ่ม cache headers ให้ไฟล์รูปโหลดไวขึ้น)
 const uploadsDir = path.join(__dirname, "uploads");
@@ -527,6 +566,25 @@ function getLocalIPv4() {
   }
   return addrs;
 }
+
+// -------------------------------
+// Helper functions
+// -------------------------------
+function getClientIP(req) {
+  let ip =
+    req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
+    req.headers['x-real-ip'] ||
+    req.ip ||
+    req.connection?.remoteAddress ||
+    '';
+
+  // Normalize
+  if (ip === '::1') ip = '127.0.0.1';
+  if (ip.startsWith('::ffff:')) ip = ip.replace('::ffff:', '');
+
+  return ip;
+}
+
 
 function thaiNow() {
   return new Date().toLocaleString("th-TH", { timeZone: "Asia/Bangkok" });

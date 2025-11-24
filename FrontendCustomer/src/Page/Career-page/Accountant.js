@@ -84,7 +84,7 @@ function Accountant() {
                 ></button>
               </div>
               <div className="modal-body" style={{ padding: 0 }}>
-                <Form />
+                <Form defaultPosition="Accountant"/>
               </div>
             </div>
           </div>
