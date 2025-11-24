@@ -38,7 +38,7 @@ function InternDashboard() {
     return token ? { Authorization: `Bearer ${token}` } : {};
   };
 
-  const API_URL = process.env.REACT_APP_INTERNS_API_URL || "http://192.168.0.135:4000";
+  const API_URL = process.env.REACT_APP_INTERNS_API_URL;
 
 
 
