@@ -25,7 +25,7 @@ import { motion } from "framer-motion";
 import dayjs from "dayjs";
 import { Dropdown, ButtonGroup } from "react-bootstrap";
 
-function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
+function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart , readOnly}) {
   const params = useParams();
   const companyId = propCompanyId || params.companyId;
   const token = localStorage.getItem("token");
@@ -129,49 +129,121 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
 
   // Fetch quotations (by selectedTeamId, companyId)
   const fetchQuotations = async () => {
-    if (!selectedTeamId || !companyId) return;
-    setLoading(true);
-    try {
-      let params = { company_id: companyId, team_id: selectedTeamId, limit: 100 };
-      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/quotations`, {
-        params,
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      let data = res.data?.data || [];
-      console.log(res.data)
-      // กรองข้อมูลซ้ำด้วย id (unique by id)
-      // Unique by id
+  if (!selectedTeamId || !companyId) return;
+  setLoading(true);
+
+  try {
+    const headers = { Authorization: `Bearer ${token}` };
+
+    // ================================
+    // ⚡ MODE: ALL COMPANIES
+    // ================================
+    if (companyId === "all") {
+      console.log("📌 Fetching ALL companies quotations...");
+
+      // โหลดรายชื่อบริษัททั้งหมดที่ user มีสิทธิ์
+      const listRes = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/sme_company`,
+        { headers }
+      );
+
+      const companies = Array.isArray(listRes.data) ? listRes.data : [];
+
+      // ยิง API ของทุกบริษัทพร้อมกัน
+      const results = await Promise.all(
+        companies.map(async (c) => {
+          try {
+            const res = await axios.get(
+              `${process.env.REACT_APP_API_URL}/api/quotations`,
+              {
+                params: {
+                  company_id: c.id,
+                  team_id: selectedTeamId,
+                  limit: 300, // โหลดมากขึ้นหน่อย
+                },
+                headers,
+              }
+            );
+            return res.data?.data || [];
+          } catch (err) {
+            console.warn("⚠ Error fetching company:", c.id, err);
+            return [];
+          }
+        })
+      );
+
+      // รวม quotations ทั้งหมด
+      const merged = results.flat();
+
+      // Unique by ID
       const uniqueData = Object.values(
-        data.reduce((acc, cur) => {
+        merged.reduce((acc, cur) => {
           acc[cur.id] = cur;
           return acc;
         }, {})
       );
+
       setQuotations(uniqueData);
 
-      // Stats
-      const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
-      const withoutQuotationNo = uniqueData.filter((q) => !q.quotation_no).length;
-      const withInvoiceRef = uniqueData.filter((q) => q.invoice_ref).length;
-      const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
-      const withReceiptRef = uniqueData.filter((q) => q.receipt_ref).length;
-      const withoutReceiptRef = uniqueData.filter((q) => !q.receipt_ref).length;
+      // Update Counter
       setQuotationNoCount({
-        with: withQuotationNo,
-        without: withoutQuotationNo,
-        invoiceWith: withInvoiceRef,
-        invoiceWithout: withoutInvoiceRef,
-        receiptWith: withReceiptRef,
-        receiptWithout: withoutReceiptRef,
+        with: uniqueData.filter(q => q.quotation_no).length,
+        without: uniqueData.filter(q => !q.quotation_no).length,
+        invoiceWith: uniqueData.filter(q => q.invoice_ref).length,
+        invoiceWithout: uniqueData.filter(q => !q.invoice_ref).length,
+        receiptWith: uniqueData.filter(q => q.receipt_ref).length,
+        receiptWithout: uniqueData.filter(q => !q.receipt_ref).length,
       });
 
-    } catch (err) {
-      console.error(err);
-    } finally {
       setLoading(false);
+      return;
     }
-  };
 
+    // ================================
+    // 🟩 MODE: SINGLE COMPANY
+    // ================================
+    console.log("📌 Fetching quotations for company:", companyId);
+
+    const res = await axios.get(
+      `${process.env.REACT_APP_API_URL}/api/quotations`,
+      {
+        params: {
+          company_id: companyId,
+          team_id: selectedTeamId,
+          limit: 200,
+        },
+        headers,
+      }
+    );
+
+    let data = res.data?.data || [];
+
+    // Unique by ID
+    const uniqueData = Object.values(
+      data.reduce((acc, cur) => {
+        acc[cur.id] = cur;
+        return acc;
+      }, {})
+    );
+
+    setQuotations(uniqueData);
+
+    // Counter
+    setQuotationNoCount({
+      with: uniqueData.filter(q => q.quotation_no).length,
+      without: uniqueData.filter(q => !q.quotation_no).length,
+      invoiceWith: uniqueData.filter(q => q.invoice_ref).length,
+      invoiceWithout: uniqueData.filter(q => !q.invoice_ref).length,
+      receiptWith: uniqueData.filter(q => q.receipt_ref).length,
+      receiptWithout: uniqueData.filter(q => !q.receipt_ref).length,
+    });
+
+  } catch (err) {
+    console.error("[ERROR] fetchQuotations:", err);
+  } finally {
+    setLoading(false);
+  }
+};
   // refetch เมื่อเปลี่ยนทีม หรือบริษัท
   useEffect(() => {
     if (selectedTeamId && companyId) fetchQuotations();
@@ -402,6 +474,7 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             <Button variant="secondary" onClick={fetchQuotations}>
               🔄 Refresh
             </Button>
+            {(!readOnly) && (
             <Button
               className="ms-2"
               variant="primary"
@@ -410,7 +483,7 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
             >
               ➕ สร้าง
             </Button>
-            
+            )}
           </Col>
         </Row>
         {!user?.teams?.length && (
@@ -488,6 +561,7 @@ function CustomersPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
                       style={trStyle}
                       className="row-hover"
                       onDoubleClick={async () => {
+                          if (readOnly) return;
                         try {
                           const res = await axios.get(
                             `${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`,

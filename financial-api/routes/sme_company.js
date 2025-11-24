@@ -132,6 +132,19 @@ router.delete('/:id', authenticateToken, async (req, res) => {
 });
 
 // ────────────────────────────────────────────────────────────
+// GET: รายชื่อบริษัททั้งหมด (ไม่ต้องล็อกอิน)
+// ──────────────────────────────────────────────────────────── 
+router.get('/all', async (req, res) => {
+  try {
+    const [rows] = await db.promise().query('SELECT * FROM sme_company ORDER BY id ASC');
+    res.json(rows);
+  } catch (err) {
+    console.error('GET /sme_company/all error:', err);
+    res.status(500).json({ error: 'Database error' });
+  }
+});
+
+// ────────────────────────────────────────────────────────────
 // GET: บริษัทตาม id
 // ────────────────────────────────────────────────────────────
 router.get('/:id', async (req, res) => {

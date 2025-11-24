@@ -61,6 +61,8 @@ function PChart({
   topProducts = [],
   topCustomers = [],
   topRevenue = [],
+  lang = "th",
+  t = (k) => k,
   limit = 5,
   loading = false,
   onSliceClick,
@@ -134,23 +136,23 @@ function PChart({
 
   const innerWrapperStyle = isDashboard
     ? {
-        display: "flex",
-        gap: 20,
-        justifyContent: "flex-start",
-        flexWrap: wrapCharts ? "wrap" : "nowrap",
-        alignItems: "stretch",
-        overflowX: wrapCharts ? "visible" : "auto",
-        paddingBottom: wrapCharts ? 0 : 16,
-      }
+      display: "flex",
+      gap: 20,
+      justifyContent: "flex-start",
+      flexWrap: wrapCharts ? "wrap" : "nowrap",
+      alignItems: "stretch",
+      overflowX: wrapCharts ? "visible" : "auto",
+      paddingBottom: wrapCharts ? 0 : 16,
+    }
     : {
-        display: "flex",
-        gap: 32,
-        justifyContent: wrapCharts ? "center" : "space-between",
-        marginTop: 32,
-        flexWrap: wrapCharts ? "wrap" : "nowrap",
-        overflowX: wrapCharts ? "visible" : "auto",
-        paddingBottom: wrapCharts ? 0 : 16,
-      };
+      display: "flex",
+      gap: 32,
+      justifyContent: wrapCharts ? "center" : "space-between",
+      marginTop: 32,
+      flexWrap: wrapCharts ? "wrap" : "nowrap",
+      overflowX: wrapCharts ? "visible" : "auto",
+      paddingBottom: wrapCharts ? 0 : 16,
+    };
 
   const Card = ({
     type,
@@ -161,6 +163,7 @@ function PChart({
     isMoney = true,
     showPeriod = showPeriodSelect,
   }) => {
+    const currencyLabel = t ? t("baht") : (lang === "en" ? "Baht" : "บาท");
     const total = useMemo(
       () => data.reduce((s, d) => s + (Number.isFinite(d.value) ? d.value : 0), 0),
       [data]
@@ -210,57 +213,57 @@ function PChart({
 
     const contentWrapperStyle = isDashboard
       ? {
-          display: "flex",
-          flexWrap: "nowrap",
-          gap: 20,
-          alignItems: "center",
-          justifyContent: "space-between",
-        }
+        display: "flex",
+        flexWrap: "nowrap",
+        gap: 20,
+        alignItems: "center",
+        justifyContent: "space-between",
+      }
       : {
-          display: "flex",
-          flexWrap: shouldWrapContent ? "wrap" : "nowrap",
-          gap: 24,
-          alignItems: "center",
-          justifyContent: shouldWrapContent ? "space-between" : "flex-start",
-        };
+        display: "flex",
+        flexWrap: shouldWrapContent ? "wrap" : "nowrap",
+        gap: 24,
+        alignItems: "center",
+        justifyContent: shouldWrapContent ? "space-between" : "flex-start",
+      };
 
     const pieWrapperStyle = isDashboard
       ? {
-          flex: "0 0 180px",
-          width: 180,
-          height: 180,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }
+        flex: "0 0 180px",
+        width: 180,
+        height: 180,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }
       : {
-          flex: "0 0 200px",
-          width: 200,
-          height: 200,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        };
+        flex: "0 0 200px",
+        width: 200,
+        height: 200,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      };
 
     const summaryWrapperStyle = isDashboard
       ? {
-          flex: "1 1 0%",
-          minWidth: 240,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "flex-start",
-          justifyContent: "center",
-          gap: 16,
-        }
+        flex: "1 1 0%",
+        minWidth: 240,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-start",
+        justifyContent: "center",
+        gap: 16,
+      }
       : {
-          flex: 1,
-          minWidth: 220,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "flex-end",
-          justifyContent: "center",
-          gap: 16,
-        };
+        flex: 1,
+        minWidth: 220,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-end",
+        justifyContent: "center",
+        gap: 16,
+      };
 
     const totalBlockStyle = {
       display: "flex",
@@ -379,7 +382,7 @@ function PChart({
 
         {showPeriod && (
           <div style={selectWrapperStyle}>
-            <select style={selectStyle} onChange={() => {}} value="เดือนนี้">
+            <select style={selectStyle} onChange={() => { }} value="เดือนนี้">
               <option>เดือนนี้</option>
               <option>เดือนที่แล้ว</option>
               <option>ปีนี้</option>
@@ -415,12 +418,12 @@ function PChart({
                   formatter={(val) =>
                     isMoney
                       ? `${Number(val).toLocaleString("th-TH", {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })} บาท`
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })} ${currencyLabel}`
                       : `${Number(val).toLocaleString("th-TH")}`
                   }
-                  labelFormatter={(label) => label}
+
                 />
               </PieChart>
             </ResponsiveContainer>
@@ -429,14 +432,22 @@ function PChart({
           <div style={summaryWrapperStyle}>
             <div style={totalBlockStyle}>
               <span style={totalLabelStyle}>{totalLabel}</span>
-              <span style={totalValueStyle} title={isMoney ? `${fmtMoney(total)} บาท` : fmtInt(total)}>
+              <span
+                style={totalValueStyle}
+                title={isMoney ? `${fmtMoney(total)} ${currencyLabel}` : fmtInt(total)}
+              >
                 {isMoney ? fmtMoney(total) : fmtInt(total)}{" "}
-                <span style={{ fontSize: 12, color: "#9ca3af" }}>{isMoney ? "บาท" : ""}</span>
+                <span style={{ fontSize: 12, color: "#9ca3af" }}>
+                  {isMoney ? currencyLabel : ""}
+                </span>
               </span>
+
             </div>
 
             {withPct.length === 0 ? (
-              <div style={{ color: "#9ca3af", fontSize: 14 }}>ไม่มีข้อมูล</div>
+              <div style={{ color: "#9ca3af", fontSize: 14 }}>
+                {t ? t("noDataForPeriod") : (lang === "th" ? "ไม่มีข้อมูล" : "No data")}
+              </div>
             ) : (
               <div style={listWrapperStyle}>
                 {withPct.map((row, idx) => (
@@ -456,12 +467,14 @@ function PChart({
                       </span>
                       <span
                         style={getRowValueStyle(
-                          `${isMoney ? fmtMoney(row.value) : fmtInt(row.value)}${isMoney ? " บาท" : ""}`
+                          `${isMoney ? fmtMoney(row.value) : fmtInt(row.value)}${isMoney ? ` ${currencyLabel}` : ""}`
                         )}
-                        title={`${row.percent.toFixed(1)}%`}
+
                       >
                         {isMoney ? fmtMoney(row.value) : fmtInt(row.value)}{" "}
-                        <span style={{ fontSize: 12, color: "#9ca3af" }}>{isMoney ? "บาท" : ""}</span>
+                        <span style={{ fontSize: 12, color: "#9ca3af" }}>
+                          {isMoney ? currencyLabel : ""}
+                        </span>
                         <span style={percentStyle}>({row.percent.toFixed(1)}%)</span>
                       </span>
                     </div>
@@ -476,14 +489,20 @@ function PChart({
   };
 
   if (loading) {
+    const titles = lang === "th"
+      ? ["ขายอะไรดีที่สุด", "ขายใครได้มากที่สุด", "รายได้อะไรมากที่สุด"]
+      : ["Best selling products", "Top customers by sales", "Top revenue items"];
+
+    const loadingText = lang === "th" ? "กำลังโหลด" : "Loading";
+
     return (
       <div style={outerWrapperStyle}>
         <div style={innerWrapperStyle}>
-          {["ขายอะไรดีที่สุด", "ขายใครได้มากที่สุด", "รายได้อะไรมากที่สุด"].map((t) => {
+          {titles.map((title) => {
             const skeletonStyle = buildCardSurfaceStyle();
             return (
               <div
-                key={t}
+                key={title}
                 style={{
                   ...skeletonStyle,
                   alignItems: "center",
@@ -491,7 +510,7 @@ function PChart({
                   color: "#888",
                 }}
               >
-                กำลังโหลด {t}…
+                {loadingText} {title}…
               </div>
             );
           })}
@@ -504,27 +523,27 @@ function PChart({
     <div style={outerWrapperStyle}>
       <div style={innerWrapperStyle}>
         <Card
-          title="ขายอะไรดีที่สุด"
+          title={lang === "th" ? "ขายอะไรดีที่สุด" : "Best selling products"}
           type="products"
           data={pieDataProducts}
           colors={pieColors1}
-          totalLabel="ยอดรวม"
+          totalLabel={lang === "th" ? "ยอดรวม" : "Total"}
           isMoney={productsIsMoney}
         />
         <Card
-          title="ขายใครได้มากที่สุด"
+          title={lang === "th" ? "ขายใครได้มากที่สุด" : "Top customers by sales"}
           type="customers"
           data={pieDataCustomers}
           colors={pieColors2}
-          totalLabel="ยอดรวม"
+          totalLabel={lang === "th" ? "ยอดรวม" : "Total"}
           isMoney
         />
         <Card
-          title="รายได้อะไรมากที่สุด"
+          title={lang === "th" ? "รายได้อะไรมากที่สุด" : "Top revenue items"}
           type="revenue"
           data={pieDataRevenue}
           colors={pieColors3}
-          totalLabel="ยอดรวม"
+          totalLabel={lang === "th" ? "ยอดรวม" : "Total"}
           isMoney
         />
       </div>
@@ -536,6 +555,8 @@ PChart.propTypes = {
   topProducts: PropTypes.array,
   topCustomers: PropTypes.array,
   topRevenue: PropTypes.array,
+  lang: PropTypes.string,
+  t: PropTypes.func,
   limit: PropTypes.number,
   loading: PropTypes.bool,
   onSliceClick: PropTypes.func,

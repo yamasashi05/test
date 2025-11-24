@@ -44,7 +44,7 @@ const translations = {
     allOverview: "ภาพรวมทั้งหมด",
     allOverviewSub: "ดูภาพรวมการขายทุกทีมพร้อมรายการยอดนิยม",
     viewDashboard: "แดชบอร์ด",
-    viewTable: "ตาราง",
+    viewTable: "รายได้",
     yearLabel: "ปี",
     monthLabel: "เดือน",
     allYear: "ทั้งปี",
@@ -83,6 +83,8 @@ const translations = {
     panel_receipt_no: "ใบแจ้งหนี้ที่ยังไม่ออกใบเสร็จ",
     panel_receipt_all: "ใบเสร็จที่ออก",
     panel_credit_all: "ใบลดหนี้ทั้งหมด",
+    kpiOutstanding: "ยอดคงเหลือ",
+
   },
   en: {
     months: ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
@@ -136,6 +138,7 @@ const translations = {
     panel_receipt_no: "Invoices without receipt yet",
     panel_receipt_all: "Receipts issued",
     panel_credit_all: "All credit notes",
+    kpiOutstanding: "Outstanding",
   },
 };
 const getInitialLang = () => {
@@ -149,6 +152,8 @@ const getInitialLang = () => {
   if (v.startsWith("th")) return "th";
   return "th";
 };
+
+
 
 // Adjusted components to accept localized labels
 const DashboardSummaryCard = ({ tone, icon, label, value, helper, currencyLabel }) => (
@@ -183,9 +188,8 @@ const DashboardCard = ({ className = "", title, subtitle, actions, children }) =
   <div className={`dashboard-card ${className}`.trim()}>
     {(title || subtitle || actions) && (
       <div
-        className={`dashboard-card__header ${
-          actions ? "dashboard-card__header--with-actions" : ""
-        }`.trim()}
+        className={`dashboard-card__header ${actions ? "dashboard-card__header--with-actions" : ""
+          }`.trim()}
       >
         <div>
           {title && <h3 className="dashboard-card__title">{title}</h3>}
@@ -208,8 +212,16 @@ const DashboardKpis = ({ items, currencyLabel, itemCountLabel }) => (
         </div>
         <div className="dashboard-kpis__meta">
           <span className="dashboard-kpis__label">{item.title}</span>
-          <strong className="dashboard-kpis__value">{item.amount} {currencyLabel}</strong>
-          <span className="dashboard-kpis__count">{item.count} {itemCountLabel}</span>
+          <strong className="dashboard-kpis__value">
+            {item.amount} {currencyLabel}
+          </strong>
+
+          {/* 👇 แสดงบรรทัด items เฉพาะกรณีมี count */}
+          {item.count != null && (
+            <span className="dashboard-kpis__count">
+              {item.count} {itemCountLabel}
+            </span>
+          )}
         </div>
       </div>
     ))}
@@ -248,7 +260,7 @@ function CompanyDashboard() {
   const { companyId } = useParams();
 
   const [activeTab, setActiveTab] = useState("quotation");
-  const [activeView, setActiveView] = useState("dashboard"); // toggles dashboard vs. table view
+  const [activeView, setActiveView] = useState("table"); // toggles dashboard vs. table view
   const [loading, setLoading] = useState(true);
 
   // Team states
@@ -265,16 +277,19 @@ function CompanyDashboard() {
   const [lang, setLang] = useState(getInitialLang());
   const t = (key) => (translations[lang] || translations.th)[key] ?? key;
   const tMonth = (m) => (translations[lang]?.months?.[m] || translations.th.months[m] || m);
+
   useEffect(() => {
     const onLanguageChange = () => setLang(getInitialLang());
     const onStorage = (e) => {
       if (e.key === "language" || e.key === "lang" || e.key === "i18nextLng") onLanguageChange();
     };
     window.addEventListener("languageChange", onLanguageChange);
+    window.addEventListener("language-changed", onLanguageChange);
     window.addEventListener("app:languageChange", onLanguageChange);
-    window.addEventListener("languageChanged", onLanguageChange); // extra compatibility
+    window.addEventListener("languageChanged", onLanguageChange);
     window.addEventListener("storage", onStorage);
     return () => {
+      window.removeEventListener("language-changed", onLanguageChange);
       window.removeEventListener("languageChange", onLanguageChange);
       window.removeEventListener("app:languageChange", onLanguageChange);
       window.removeEventListener("languageChanged", onLanguageChange);
@@ -333,7 +348,9 @@ function CompanyDashboard() {
   const [allDocCategory, setAllDocCategory] = useState("quotation");
 
   // Detect when no real company is selected (e.g., path is '/:companyId/sme-dashboard')
-  const invalidCompanyParam = !companyId || String(companyId).includes(":");
+  const invalidCompanyParam = !companyId || String(companyId).includes(":") || isNaN(Number(companyId));
+
+ const isAllMode = !companyId || companyId === 'all' || isNaN(Number(companyId));
 
   // All-companies lightweight overview (hooks must be before any early returns)
   const [allOverviewLoading, setAllOverviewLoading] = useState(false);
@@ -345,73 +362,111 @@ function CompanyDashboard() {
   const [allCompaniesOverview, setAllCompaniesOverview] = useState([]); // per-company counts for no-selected view
   const [companyInvoiceSamples, setCompanyInvoiceSamples] = useState({});
 
+  // 🔁 แปลง allOverview -> รูปแบบ kpis ที่ renderDashboardSection ใช้
+  const allKpisFromOverview = useMemo(() => {
+    const q = allOverview.quotations || {};
+    const i = allOverview.invoices || {};
+    const r = allOverview.receipts || {};
+
+    return {
+      quotations_count: q.count || 0,
+      quotations_total: q.amount || 0,
+      invoices_count: i.count || 0,
+      invoices_total: i.amount || 0,
+      receipts_count: r.count || 0,
+      receipts_total: r.amount || 0,
+    };
+  }, [allOverview]);
+
+
   useEffect(() => {
+    if (!token) return;
+    
+    // ✅ รันเฉพาะตอนอยู่หน้า All (ไม่มี companyId จริง ๆ)
+    if (!invalidCompanyParam) return; 
+
+    let active = true;
     const run = async () => {
-      if (!token) return;
-      if (!invalidCompanyParam) return; // only when no company selected
+
+
       setAllOverviewLoading(true);
+
       try {
         const headers = { Authorization: `Bearer ${token}` };
-        const listRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, { headers });
+
+        // ดึงรายการบริษัททั้งหมด
+        const listRes = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/sme_company`,
+          { headers }
+        );
         const companies = Array.isArray(listRes.data) ? listRes.data : [];
-        let totalQCount = 0,
-          totalQAmount = 0,
-          totalICount = 0,
-          totalIAmount = 0,
-          totalRCount = 0,
-          totalRAmount = 0;
+
+
+        let totalQCount = 0, totalQAmount = 0;
+        let totalICount = 0, totalIAmount = 0;
+        let totalRCount = 0, totalRAmount = 0;
         const perCompany = [];
 
+
+        // 🔹 LOOP ทุกบริษัท
         for (const company of companies) {
           const cid = company.id;
           try {
-            const commonParams = { company_id: cid, limit: 500 };
+            const params = { company_id: cid, limit: 500 };
+
             const [qNoInvRes, qInvRes, qExpiredRes, iSumRes, rSumRes] = await Promise.all([
-              axios.get(`${reportsBase}/quotations/no-invoice`, { params: commonParams, headers }),
-              axios.get(`${reportsBase}/quotations/invoiced`, { params: commonParams, headers }),
-              axios.get(`${reportsBase}/quotations/expired`, { params: commonParams, headers }),
-              axios.get(`${reportsBase}/invoices/summary`, { params: { company_id: cid }, headers }),
-              axios.get(`${reportsBase}/receipts/summary`, { params: { company_id: cid }, headers }),
+              axios.get(`${reportsBase}/quotations/no-invoice`, { params, headers }),
+              axios.get(`${reportsBase}/quotations/invoiced`, { params, headers }),
+              axios.get(`${reportsBase}/quotations/expired`, { params, headers }),
+              axios.get(`${reportsBase}/invoices/summary`, { params, headers }),
+              axios.get(`${reportsBase}/receipts/summary`, { params, headers }),
             ]);
+
+
 
             const qRows = [
               ...(Array.isArray(qNoInvRes.data) ? qNoInvRes.data : []),
               ...(Array.isArray(qInvRes.data) ? qInvRes.data : []),
               ...(Array.isArray(qExpiredRes.data) ? qExpiredRes.data : []),
-            ];
-            const validQRows = qRows.filter((row) => row?.quotation_no);
-            const companyQCount = validQRows.length;
-            const companyQAmount = validQRows.reduce(
-              (sum, row) => sum + Number(row.total ?? row.total_amount ?? row.subtotal ?? 0),
+            ].filter((r) => r?.quotation_no);
+
+            const qCount = qRows.length;
+            const qAmount = qRows.reduce(
+              (sum, row) =>
+                sum + Number(row.total ?? row.total_amount ?? row.subtotal ?? 0),
               0
             );
 
-            const companyICount = Number(iSumRes.data?.count || 0);
-            const companyIAmount = Number(iSumRes.data?.total_amount || 0);
-            const companyRCount = Number(rSumRes.data?.count || 0);
-            const companyRAmount = Number(rSumRes.data?.total_amount || 0);
+            const iCount = Number(iSumRes.data?.count || 0);
+            const iAmount = Number(iSumRes.data?.total_amount || 0);
 
-            totalQCount += companyQCount;
-            totalQAmount += companyQAmount;
-            totalICount += companyICount;
-            totalIAmount += companyIAmount;
-            totalRCount += companyRCount;
-            totalRAmount += companyRAmount;
+            const rCount = Number(rSumRes.data?.count || 0);
+            const rAmount = Number(rSumRes.data?.total_amount || 0);
+
+            // รวมทั้งหมด
+            totalQCount += qCount;
+            totalQAmount += qAmount;
+            totalICount += iCount;
+            totalIAmount += iAmount;
+            totalRCount += rCount;
+            totalRAmount += rAmount;
 
             perCompany.push({
               id: cid,
-              name: company.company_name || `Company ${cid}`,
-              quotations_count: companyQCount,
-              quotations_total: companyQAmount,
-              invoices_count: companyICount,
-              invoices_total: companyIAmount,
-              receipts_count: companyRCount,
-              receipts_total: companyRAmount,
+              name: company.company_name,
+              quotations_count: qCount,
+              quotations_total: qAmount,
+              invoices_count: iCount,
+              invoices_total: iAmount,
+              receipts_count: rCount,
+              receipts_total: rAmount,
             });
           } catch (err) {
-            console.warn('Failed to load overview for company', cid, err);
+            console.warn(`⚠ โหลดข้อมูลบริษัทล้มเหลว (ID: ${cid})`, err);
           }
         }
+
+        if (!active) return;
 
         setAllOverview({
           quotations: { count: totalQCount, amount: totalQAmount },
@@ -419,27 +474,29 @@ function CompanyDashboard() {
           receipts: { count: totalRCount, amount: totalRAmount },
         });
         setAllCompaniesOverview(perCompany);
+
+
       } finally {
         setAllOverviewLoading(false);
       }
     };
-    run();
-  }, [invalidCompanyParam, token]);
 
+    run();
+    return () => { active = false; };
+  }, [invalidCompanyParam, token, selectedYear]);
+
+  // โหลดตัวอย่าง invoice ของแต่ละบริษัท (เช่น preview 6 บริษัทแรก)
   useEffect(() => {
-    if (!invalidCompanyParam) {
-      setCompanyInvoiceSamples({});
-      return;
-    }
-    if (!token) return;
-    if (!allCompaniesOverview.length) return;
-    setCompanyInvoiceSamples({});
+    if (!token || !allCompaniesOverview.length) return;
+
     let active = true;
+    setCompanyInvoiceSamples({});
 
     const fetchSamples = async () => {
       try {
         const headers = { Authorization: `Bearer ${token}` };
         const previewCompanies = allCompaniesOverview.slice(0, 6);
+
         const results = await Promise.all(
           previewCompanies.map(async (company) => {
             const params = { company_id: company.id, year: selectedYear };
@@ -447,6 +504,7 @@ function CompanyDashboard() {
               axios.get(`${reportsBase}/invoices/paid`, { params, headers }),
               axios.get(`${reportsBase}/invoices/unpaid`, { params, headers }),
             ]);
+
             return {
               id: company.id,
               paid: Array.isArray(paidRes.data) ? paidRes.data : [],
@@ -454,22 +512,23 @@ function CompanyDashboard() {
             };
           })
         );
+
         if (!active) return;
+
         const nextSamples = results.reduce((acc, item) => {
           acc[item.id] = { paid: item.paid, unpaid: item.unpaid };
           return acc;
         }, {});
+
         setCompanyInvoiceSamples(nextSamples);
       } catch (err) {
-        console.error("Failed to load invoice samples for overview", err);
+        console.error("❌ โหลด invoice samples ล้มเหลว", err);
       }
     };
 
     fetchSamples();
-    return () => {
-      active = false;
-    };
-  }, [invalidCompanyParam, allCompaniesOverview, reportsBase, selectedYear, token]);
+    return () => { active = false; };
+  }, [allCompaniesOverview, selectedYear, token]);
 
   // Removed per-company overview hooks to show only when no company selected
 
@@ -482,6 +541,7 @@ function CompanyDashboard() {
           if (res.data?.teams?.length > 0 && !selectedTeamId) {
             setSelectedTeamId(res.data.teams[0].team_id);
           }
+
         } catch (error) {
           console.error("Failed to fetch user:", error);
         }
@@ -745,12 +805,29 @@ function CompanyDashboard() {
     }
   };
 
-  const fetchDashboardData = async (yearArg = selectedYear, teamIdArg = null, isTeam = true) => {
-    if (!companyId) return;
+  const fetchDashboardData = async (
+    yearArg = selectedYear,
+    teamIdArg = null,
+    isTeam = true,
+    useGlobal = false // ✅ ถ้า true = ดึงแบบรวมทุกบริษัท (ไม่ส่ง company_id)
+  ) => {
+    // ถ้าไม่มี companyId และไม่ได้สั่งโหมด Global → ไม่ต้องยิง
+    if (!companyId && !useGlobal) return;
+
     setLoadingDashboard(true);
     try {
-      const params = { year: yearArg, company_id: companyId };
-      if (teamIdArg) params.team_id = teamIdArg;
+      // เริ่ม params จาก year ก่อน
+      const params = { year: yearArg };
+
+      // ถ้าไม่ใช่โหมด Global และมี companyId → ใส่ company_id
+      if (!useGlobal && companyId) {
+        params.company_id = companyId;
+      }
+
+      // ถ้ามี teamId → ใส่ team_id
+      if (teamIdArg) {
+        params.team_id = teamIdArg;
+      }
 
       const [
         qSum, iSum, rSum, monthlySum,
@@ -829,20 +906,25 @@ function CompanyDashboard() {
 
   useEffect(() => {
     const loadAll = async () => {
-      // If company param is invalid (placeholder or non-numeric), skip per-company fetches
-      const invalidParam = !companyId || String(companyId).includes(":") || !/^\d+$/.test(String(companyId));
+      const invalidParam =
+        !companyId || String(companyId).includes(":") || !/^\d+$/.test(String(companyId));
+
       if (invalidParam) {
         setSummary(createEmptySummary());
         setLoading(false);
-        setLoadingDashboard(false);
+
+        fetchDashboardData(selectedYear, null, false, true);
+
         return;
       }
+
       await fetchCompanyBox();
-      fetchDashboardData(selectedYear, null, false); // All first
+      fetchDashboardData(selectedYear, null, false);
       if (selectedTeamId) {
-        fetchDashboardData(selectedYear, selectedTeamId, true); // Then team
+        fetchDashboardData(selectedYear, selectedTeamId, true);
       }
     };
+
     loadAll();
 
     socket.on("companyDataUpdated", (data) => {
@@ -856,6 +938,7 @@ function CompanyDashboard() {
     });
     return () => socket.off("companyDataUpdated");
   }, [companyId, selectedTeamId, selectedYear]);
+
 
   if (loading) {
     return (
@@ -877,29 +960,41 @@ function CompanyDashboard() {
   const mainTabs = [
     { key: "table", label: t("viewTable") },
     { key: "dashboard", label: t("viewDashboard") },
-    
+
   ];
 
   const renderTabContent = () => {
-    const sharedProps = {
-      companyId,
-      hideNavbar: true,
-      hideChart: true,
+    // ✅ 2. Props สำหรับหน้าเอกสาร (Quotation, Invoice, Receipt, CreditNote)
+    const docProps = {
+      companyId: isAllMode ? null : companyId,
       teamId: selectedTeamId,
+      hideNavbar: true,
+      hideChart: true, // หน้าเอกสารมักจะซ่อนกราฟหลัก
       onTeamChange: setSelectedTeamId,
+      readOnly: isAllMode // ส่งสถานะห้ามแก้ไขไป
     };
 
     switch (activeTab) {
       case "quotation":
-        return <QuotationPage {...sharedProps} />;
+        return <QuotationPage {...docProps} />;
       case "Invoice":
-        return <InvoicePage {...sharedProps} />;
+        return <InvoicePage {...docProps} />;
       case "receipt":
-        return <ReceiptPage {...sharedProps} />;
+        return <ReceiptPage {...docProps} />;
       case "creditnote":
-        return <CreditNotePage {...sharedProps} />;
+        return <CreditNotePage {...docProps} />;
+      
       case "customer":
-        return <CustomersPage companyId={companyId} hideNavbar />;
+        // ✅ 3. หน้าลูกค้า (แยกออกมา ไม่ใช้ docProps)
+        // ส่งแค่ props ที่หน้าลูกค้าต้องการจริงๆ
+        return (
+          <CustomersPage 
+             companyId={isAllMode ? null : companyId} 
+             hideNavbar={true} 
+             readOnly={isAllMode} // ส่ง readOnly ไปด้วย
+          />
+        );
+        
       default:
         return null;
     }
@@ -917,6 +1012,12 @@ function CompanyDashboard() {
     setDocCategory,
     panelItems
   ) => {
+    // ✅ ยอดคงเหลือ = ยอดใบแจ้งหนี้รวม - ยอดใบเสร็จรวม (ถ้าติดลบ บังคับเป็น 0)
+    const outstandingAmount = Math.max(
+      0,
+      Number(kpis.invoices_total || 0) - Number(kpis.receipts_total || 0)
+    );
+
     const kpiSummary = [
       {
         key: "quotations",
@@ -939,16 +1040,30 @@ function CompanyDashboard() {
         amount: fmtMoney(kpis.receipts_total),
         icon: "bi bi-journal-check",
       },
+      // 🎯 Card ใหม่: ยอดคงเหลือ
+      {
+        key: "outstanding",
+        title: t("kpiOutstanding"),
+        // ไม่อยากโชว์จำนวนใบ → ไม่ส่ง count (DashboardKpis จะไม่ render "items")
+        count: null,
+        amount: fmtMoney(outstandingAmount),
+        icon: "bi bi-wallet2", // หรือไอคอนอื่นที่ชอบ
+      },
     ];
 
     const totalCount = panelItems.reduce((sum, item) => sum + (item.count || 0), 0);
-    const periodLabel = selectedMonth ? `${tMonth(selectedMonth)} ${selectedYear}` : `${t("yearWord")} ${selectedYear}`;
+    const periodLabel = selectedMonth
+      ? `${tMonth(selectedMonth)} ${selectedYear}`
+      : `${t("yearWord")} ${selectedYear}`;
 
     return (
       <section className="dashboard-section">
+        {/* เหลือส่วน header + grid ของเดิมไว้เหมือนเดิมทั้งหมด */}
         <div className="dashboard-section__header">
           <div>
-            <h2 className="dashboard-section__title">{isTeam ? t("teamOverview") : t("allOverview")}</h2>
+            <h2 className="dashboard-section__title">
+              {isTeam ? t("teamOverview") : t("allOverview")}
+            </h2>
             <p className="dashboard-section__subtitle">
               {isTeam ? t("teamOverviewSub") : t("allOverviewSub")}
             </p>
@@ -997,20 +1112,28 @@ function CompanyDashboard() {
                 title={t("summaryTitle")}
                 subtitle={periodLabel}
               >
-                <DashboardKpis items={kpiSummary} currencyLabel={t("baht")} itemCountLabel={t("items")} />
+                <DashboardKpis
+                  items={kpiSummary}
+                  currencyLabel={t("baht")}
+                  itemCountLabel={t("items")}
+                />
                 <PChart
+                  lang={lang}
+                  t={t}
                   topProducts={tops.products}
                   topCustomers={tops.customers}
                   topRevenue={tops.revenue}
                   limit={5}
                   loading={loadingDashboard}
-                  onSliceClick={() => {}}
+                  onSliceClick={() => { }}
                   cardWidth={320}
                   wrapCharts
                   variant="dashboard"
                   showPeriodSelect={false}
                 />
               </DashboardCard>
+
+              {/* ส่วน Debtors / Graph / Document panel ใช้ของเดิมทุกอย่าง */}
               <DashboardCard className="dashboard-card--debtors dashboard-card--compact">
                 <DebtorsTracked
                   companyId={companyId}
@@ -1026,7 +1149,7 @@ function CompanyDashboard() {
               >
                 <div className="dashboard-graph">
                   <Graph
-                    key={`${selectedYear}-${isTeam ? selectedTeamId : 'all'}`}
+                    key={`${selectedYear}-${isTeam ? selectedTeamId : "all"}`}
                     data={monthlyChartData}
                     receiptsData={receiptsMonthlyData}
                     loading={loadingDashboard}
@@ -1035,9 +1158,12 @@ function CompanyDashboard() {
                       setSelectedYear(year);
                       setSelectedMonth(0);
                     }}
+                    lang={lang}
+                    t={t}
                   />
                 </div>
               </DashboardCard>
+
               <DashboardCard
                 className="dashboard-card--panel dashboard-card--compact"
                 title={t("documentsTitle")}
@@ -1074,6 +1200,7 @@ function CompanyDashboard() {
     );
   };
 
+
   return (
     <div className="company-dashboard">
       <Container fluid className="company-dashboard__container">
@@ -1081,121 +1208,52 @@ function CompanyDashboard() {
 
         {/* If no company selected, show an overall overview for all companies */}
         {/* All-companies overview cards (only when no company is selected) */}
-        {!summary.company_name && (
-          <section className="dashboard-section">
-            <div className="dashboard-section__header">
-              <div>
-                <h2 className="dashboard-section__title">All Companies Overview</h2>
+        {/* 1. Header: เปลี่ยนให้เป็นชื่อรวม ไม่ผูกกับบริษัทเดียว */}
+        <header className="company-dashboard__header">
+        </header>
 
-              </div>
-            </div>
+        {/* 2. Main Tabs: เลือกดู Dashboard หรือ ตารางข้อมูล */}
+        <section className="dashboard-card dashboard-tabs">
+          <div className="dashboard-tabs__list">
+            {mainTabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveView(tab.key)}
+                className={`dashboard-tabs__button ${activeView === tab.key ? "dashboard-tabs__button--active" : ""}`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </section>
 
-            {allOverviewLoading ? (
-              <div className="dashboard-section__loader">
-                <Spinner animation="border" />
-                <p>{t('loading')}</p>
-              </div>
-            ) : (
-              <>
-                
-
-                {/* Per-company mini dashboard (first 6 companies) */}
-                {allCompaniesOverview.length > 0 ? (
-                  <div className="dashboard-section__grid dashboard-section__grid--three">
-                    {allCompaniesOverview.slice(0, 6).map((co) => {
-                      const receiptsCount = Number(co.receipts_count || 0);
-                      const invoicesCount = Number(co.invoices_count || 0);
-                      const invoicesWithoutReceipt = Math.max(invoicesCount - receiptsCount, 0);
-                      const invoiceSamples = companyInvoiceSamples[co.id] || {};
-                      const receiptsWithInvoice = invoiceSamples.paid || [];
-                      const receiptsWithoutInvoice = invoiceSamples.unpaid || [];
-
-                      console.log('Company overview for', co.name, { receiptsWithInvoice, receiptsWithoutInvoice });
-                      return (
-                        <div key={co.id} className="dashboard-card company-overview__card">
-                          <h3 className="dashboard-card__title" style={{ marginBottom: 6 }}>
-                            {co.name}
-                          </h3>
-                          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-                            <div style={{ minWidth: 120 }}>
-                              <div style={{ color: '#64748b' }}>{t('kpiQuotation')}</div>
-                              <div style={{ fontWeight: 700, color: 'var(--app-body-color)' }}>
-                               
-                                {fmtInt(co.quotations_count)} {t('items')}
-                              </div>
-                            </div>
-                            <div style={{ minWidth: 120 }}>
-                              <div style={{ color: '#64748b' }}>{t('kpiInvoice')}</div>
-                              <div style={{ fontWeight: 700,
-                                color: 'var(--app-body-color)'
-                               }}>
-                                {fmtInt(invoicesCount)} {t('items')}
-                              </div>
-                            </div>
-                            <div style={{ minWidth: 120 }}>
-                              <div style={{ color: '#64748b' }}>{t('kpiReceipt')}</div>
-                              <div style={{ fontWeight: 700,
-                                color: 'var(--app-body-color)' }}>
-                                {fmtInt(receiptsCount)} {t('items')}
-                              </div>
-                            </div>
-                          </div>
-                          <div className="company-overview__status">
-                            <div className="company-overview__status-item">
-                              <span>Invoice with {t('panel_receipt_all')}</span>
-                              <strong>{fmtInt(receiptsCount)}</strong>
-                            </div>
-                            <div className="company-overview__status-item">
-                              <span>{t('panel_receipt_no')}</span>
-                              <strong>{fmtInt(invoicesWithoutReceipt)}</strong>
-                            </div>
-                          </div>
-                          <div className="company-overview__invoice-list">
-                            <div className="company-overview__invoice-column">
-                              <p className="company-overview__invoice-column__title">
-                                <span>Invoice no.</span> {t('panel_receipt_all')}
-                              </p>
-                              {renderInvoiceList(receiptsWithInvoice)}
-                            </div>
-                            <div className="company-overview__invoice-column">
-                              <p className="company-overview__invoice-column__title">
-                                <span>Invoice no.</span> {t('panel_receipt_no')}
-                              </p>
-                              {renderInvoiceList(receiptsWithoutInvoice)}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="dashboard-card dashboard-card--compact">
-                    <p className="text-muted mb-0">{t('noCompanies')}</p>
-                  </div>
-                )}
-              </>
+        {/* 3. Content Area */}
+        {activeView === "dashboard" ? (
+          <>
+            {/* --- ส่วนที่ 2: Chart & KPI รวมทุกบริษัท (ใช้ตัวแปร 'all...') --- */}
+            {renderDashboardSection(
+              false, // false = น่าจะหมายถึงไม่ใช่ Team แต่เป็น All (ตามบริบทเดิม)
+              isAllMode ? allKpisFromOverview : allKpisDisplay,
+              allMonthlyChartData,
+              allReceiptsMonthly,
+              allTops,
+              allDocCategory,
+              setAllDocCategory,
+              allPanelItems
             )}
-          </section>
-        )}
-
-        {summary.company_name && (
-          <header className="company-dashboard__header">
-            <div>
-              <h1 className="company-dashboard__title">🏢 {summary.company_name}</h1>
-            </div>
-          </header>
-        )}
-
-        {summary.company_name && (
+          </>
+        ) : (
+          /* --- หน้าตารางข้อมูล (Quotations/Invoices/Receipts) --- */
           <>
             <section className="dashboard-card dashboard-tabs">
               <div className="dashboard-tabs__list">
-                {mainTabs.map((tab) => (
+                {tabs.map((tab) => (
                   <button
                     key={tab.key}
                     type="button"
-                    onClick={() => setActiveView(tab.key)}
-                    className={`dashboard-tabs__button ${activeView === tab.key ? "dashboard-tabs__button--active" : ""}`}
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`dashboard-tabs__button ${activeTab === tab.key ? "dashboard-tabs__button--active" : ""}`}
                   >
                     {tab.label}
                   </button>
@@ -1203,51 +1261,10 @@ function CompanyDashboard() {
               </div>
             </section>
 
-            {activeView === "dashboard" ? (
-              <>
-                {renderDashboardSection(
-                  true,
-                  teamKpisDisplay,
-                  teamMonthlyChartData,
-                  teamReceiptsMonthly,
-                  teamTops,
-                  teamDocCategory,
-                  setTeamDocCategory,
-                  teamPanelItems
-                )}
-                {renderDashboardSection(
-                  false,
-                  allKpisDisplay,
-                  allMonthlyChartData,
-                  allReceiptsMonthly,
-                  allTops,
-                  allDocCategory,
-                  setAllDocCategory,
-                  allPanelItems
-                )}
-              </>
-            ) : (
-              <>
-                <section className="dashboard-card dashboard-tabs">
-                  <div className="dashboard-tabs__list">
-                    {tabs.map((tab) => (
-                      <button
-                        key={tab.key}
-                        type="button"
-                        onClick={() => setActiveTab(tab.key)}
-                        className={`dashboard-tabs__button ${activeTab === tab.key ? "dashboard-tabs__button--active" : ""}`}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
-                </section>
-
-                <section className="dashboard-card dashboard-card--full dashboard-tabs__content">
-                  {renderTabContent()}
-                </section>
-              </>
-            )}
+            <section className="dashboard-card dashboard-card--full dashboard-tabs__content">
+              {/* ตรวจสอบว่า renderTabContent สามารถแสดงข้อมูลรวมทั้งหมดได้ */}
+              {renderTabContent()}
+            </section>
           </>
         )}
       </Container>
