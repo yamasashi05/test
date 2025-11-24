@@ -124,23 +124,6 @@ const lang = {
         ],
       },
       {
-        icon: <FaBug />,
-        label: "แจ้งปัญหา",
-        isDropdown: true,
-        subItems: [
-          {
-            icon: <GiBugleCall />,
-            label: "แจ้งปัญหาการใช้งาน",
-            path: "/reportbug",
-          },
-          {
-            icon: <FaScrewdriverWrench />,
-            label: "แดชบอร์ดระบบแจ้งปัญหา",
-            path: "/bugtracking",
-          },
-        ],
-      },
-      {
         icon: <GrSettingsOption />,
         label: "การตั้งค่า",
         isDropdown: true,
@@ -209,19 +192,6 @@ const lang = {
       { icon: <BsLine />, label: "Line", path: "/linegroup" },
       { icon: <FaRobot />, label: "AI Assistant", action: "open-ai" },
       { icon: <FaUserGraduate />, label: "Intern", path: "/intern-dashboard" },
-      {
-        icon: <FaBug />,
-        label: "Bug Tracking",
-        isDropdown: true,
-        subItems: [
-          { icon: <GiBugleCall />, label: "Report Bug", path: "/reportbug" },
-          {
-            icon: <FaScrewdriverWrench />,
-            label: "Bug Dashboard",
-            path: "/bugtracking",
-          },
-        ],
-      },
       {
         icon: <FaBug />,
         label: "Bug Tracking",
