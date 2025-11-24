@@ -9,6 +9,7 @@ const { formatCustomerName } = require('../utils/customerName');
 // ⬇️ เพิ่ม import และ config สำหรับอีเมล + multer
 const mailer = require('../utils/mailer'); // ปรับ path ให้ตรงโปรเจคคุณ
 const lineNotifier = require('../utils/lineNotifier');
+const { getCompanyWithDefaultBank } = require('../utils/companyBank');
 
 const multer = require('multer');
 
@@ -381,11 +382,7 @@ router.post('/:id/email-preview', authenticateToken, async (req, res) => {
     }
 
     // Load company
-    const [[companyRow]] = await connection.query(
-      'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
-       FROM sme_company WHERE id = ?',
-      [invoice.company_id]
-    );
+    const companyRow = await getCompanyWithDefaultBank(connection, invoice.company_id);
     if (!companyRow) {
       return res.status(404).json({ error: 'Company not found' });
     }
@@ -445,11 +442,7 @@ router.post('/:id/line-preview', authenticateToken, async (req, res) => {
       return res.status(404).json({ error: 'Customer not found' });
     }
 
-    const [[companyRow]] = await connection.query(
-      'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
-       FROM sme_company WHERE id = ?',
-      [invoice.company_id]
-    );
+    const companyRow = await getCompanyWithDefaultBank(connection, invoice.company_id);
     if (!companyRow) {
       return res.status(404).json({ error: 'Company not found' });
     }
@@ -526,11 +519,7 @@ router.post(
             const customerEmail = customerRow.email ? String(customerRow.email).trim() : '';
 
             // Get company info
-            const [[companyRow]] = await connection.query(
-                'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
-                 FROM sme_company WHERE id = ?',
-                [invoice.company_id]
-            );
+            const companyRow = await getCompanyWithDefaultBank(connection, invoice.company_id);
             if (!companyRow) {
                 return res.status(404).json({ error: 'Company not found' });
             }
@@ -688,11 +677,7 @@ router.post(
         return res.status(404).json({ error: 'Customer not found' });
       }
 
-      const [[companyRow]] = await connection.query(
-        'SELECT id, company_name, tax_id, email, address, tel, website, bank, account_name, account_id, qr_code \
-         FROM sme_company WHERE id = ?',
-        [invoice.company_id]
-      );
+      const companyRow = await getCompanyWithDefaultBank(connection, invoice.company_id);
       if (!companyRow) {
         return res.status(404).json({ error: 'Company not found' });
       }

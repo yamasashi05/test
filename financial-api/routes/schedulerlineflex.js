@@ -10,6 +10,7 @@ const cron = require('node-cron');
 const jwt = require('jsonwebtoken');
 const mailer = require('../utils/mailer');
 const lineNotifier = require('../utils/lineNotifier');
+const { getCompanyWithDefaultBank } = require('../utils/companyBank');
 const fs = require('fs');
 const path = require('path');
 const puppeteer = require('puppeteer');
@@ -429,14 +430,8 @@ async function generateInvoicePdfToUploads(invoiceRow, { connection, customer, c
     let companyData = company;
     if (!companyData || companyData.id !== invoiceFull.company_id || !companyData.company_name) {
       if (invoiceFull.company_id) {
-        const [[companyRow]] = await dbConnection.query(
-          `SELECT id, company_name, name_en, tax_id, email, address, tel, website, bank, account_name, account_id, qr_code
-             FROM sme_company WHERE id = ? LIMIT 1`,
-          [invoiceFull.company_id]
-        );
-        if (companyRow) {
-          companyData = companyRow;
-        }
+        const companyRow = await getCompanyWithDefaultBank(dbConnection, invoiceFull.company_id);
+        if (companyRow) companyData = companyRow;
       }
     }
 
@@ -1665,12 +1660,15 @@ async function fetchInvoicesForMonth(yearMonth, customerIds = [], { invoiceStatu
            sc.email AS issuer_email,
            sc.tel AS issuer_tel,
            sc.website AS issuer_website,
-           sc.bank AS issuer_bank,
-           sc.account_name AS issuer_account_name,
-           sc.account_id AS issuer_account_id
+           sb.bank AS issuer_bank,
+           sb.account_name AS issuer_account_name,
+           sb.account_id AS issuer_account_id
       FROM quotations q
       LEFT JOIN customers cust ON cust.id = q.customer_id
       LEFT JOIN sme_company sc ON sc.id = q.company_id
+      LEFT JOIN sme_banks sb
+             ON sb.sme_company_id = sc.id
+            AND sb.id = (SELECT MIN(id) FROM sme_banks WHERE sme_company_id = sc.id)
      WHERE ${where.join(' AND ')}
      ORDER BY q.customer_id, q.invoice_date, q.id
   `;
@@ -1919,10 +1917,7 @@ async function sendInvoicesToTargetsWithAttachments(targets, invoicesByCustomer,
   const loadCompany = async (companyId) => {
     if (!companyId) return null;
     if (companyCache.has(companyId)) return companyCache.get(companyId);
-    const [[row]] = await connection.query(
-      'SELECT id, company_name, tax_id, email, address, tel, website, bank, account_name, account_id, qr_code FROM sme_company WHERE id = ? LIMIT 1',
-      [companyId]
-    );
+    const row = await getCompanyWithDefaultBank(connection, companyId);
     companyCache.set(companyId, row || null);
     return row || null;
   };

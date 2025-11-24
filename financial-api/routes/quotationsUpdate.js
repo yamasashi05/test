@@ -8,6 +8,7 @@ const { sendQuotationNotification } = require('../utils/lineNotifier');
 const ExcelJS = require('exceljs');
 // Email + upload (memory) for preview/send
 const mailer = require('../utils/mailer');
+const { getCompanyWithDefaultBank } = require('../utils/companyBank');
 const multer = require('multer');
 
 // Keep attachments in memory for emailing
@@ -1241,11 +1242,7 @@ router.post('/:id/email-preview', authenticateToken, async (req, res) => {
     }
 
     // Load company
-    const [[companyRow]] = await connection.query(
-      'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
-       FROM sme_company WHERE id = ?',
-      [quotation.company_id]
-    );
+    const companyRow = await getCompanyWithDefaultBank(connection, quotation.company_id);
     if (!companyRow) {
       return res.status(404).json({ error: 'Company not found' });
     }
@@ -1314,11 +1311,7 @@ router.post(
       const customerEmail = customerRow.email ? String(customerRow.email).trim() : '';
 
       // Company info
-      const [[companyRow]] = await connection.query(
-        'SELECT company_name, email, address, tax_id, tel, website, bank, account_name, account_id, qr_code \
-         FROM sme_company WHERE id = ?',
-        [quotation.company_id]
-      );
+      const companyRow = await getCompanyWithDefaultBank(connection, quotation.company_id);
       if (!companyRow) {
         return res.status(404).json({ error: 'Company not found' });
       }
