@@ -61,5 +61,24 @@ services:
     build: ./FrontendThaiTax-Law
     ports:
       - "3003:80"
+  intern:
+    build:
+      context: ./Intern
+      dockerfile: Dockerfile
+    container_name: intern-service
+    ports:
+      - "4000:4000"
+    env_file:
+      - ./Intern/.env
+    environment:
+      TZ: Asia/Bangkok
+      PORT: 4000
+    volumes:
+      - ./Intern:/app
+      - /app/node_modules
+    command: npm run start
+    restart: always
+    depends_on:
+      - mysql
 volumes:
   mysql_data:

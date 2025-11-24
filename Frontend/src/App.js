@@ -41,6 +41,7 @@ import SidebarLayout from './Components/SidebarLayout';
 import { isPathAllowedForRole } from './Components/accessControl';
 import { syncInternAccessCache } from './Components/internAccessClient';
 
+
 // Sme Components
 import Dashboardsme from './Setting/Dashboardsme';
 import ChartOfAccounts from './Setting/ChartOfAccounts';
@@ -74,6 +75,8 @@ import LineGroup from "./Line/LineGroup"; // Assuming you have a LineGroup compo
 import AIAssistantPage from "./Ai/AIAssistantPage";
 import BugTracking from "./Tracking/BugTracking";
 import ReportBug from "./Tracking/ReportBug";
+import InternDashboard from './InternDashboard/InternDashboard';
+
 
 const HIDE_AI_AGENT_PATHS = [
   '/login',
@@ -187,7 +190,7 @@ function App() {
         />
         <Route
           path="/manage-users"
-          element={renderProtected((role === 'admin' ) ? <AdminUserPage /> : <Navigate to="/" replace />)}
+          element={renderProtected((role === 'admin') ? <AdminUserPage /> : <Navigate to="/" replace />)}
         />
         <Route
           path="/intern-access"
@@ -304,6 +307,12 @@ function App() {
           path="/teams/dashboardt"
           element={renderProtected(<TeamDashboard />)}
         />
+        {/* Intern Dashboard */}
+        <Route
+          path="/intern-dashboard"
+          element={renderProtected(<InternDashboard />)}
+        />
+
 
         {/* Bug Tracking */}
         <Route path="/bugtracking" element={renderProtected(<BugTracking />)} />

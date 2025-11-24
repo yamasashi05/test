@@ -10,6 +10,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { Collapse } from "react-bootstrap";
 import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
+import { FaUserGraduate } from "react-icons/fa";
 import axios from "axios";
 
 // --- Import Icons ---
@@ -104,6 +105,7 @@ const lang = {
       },
       { icon: <BsLine />, label: "ไลน์", path: "/linegroup" },
       { icon: <FaRobot />, label: "ผู้ช่วย AI", action: "open-ai" },
+      { icon: <FaUserGraduate />, label: "นักศึกษาฝึกงาน", path: "/intern-dashboard" },
       {
         icon: <FaBug />,
         label: "แจ้งปัญหา",
@@ -189,6 +191,7 @@ const lang = {
       },
       { icon: <BsLine />, label: "Line", path: "/linegroup" },
       { icon: <FaRobot />, label: "AI Assistant", action: "open-ai" },
+      { icon: <FaUserGraduate />, label: "Intern", path: "/intern-dashboard" },
       {
         icon: <FaBug />,
         label: "Bug Tracking",
@@ -250,9 +253,95 @@ export default function Sidebar() {
   const mobileToggleRef = useRef(null);
   const navId = "primary-sidebar-navigation";
   const [avatarUrl, setAvatarUrl] = useState(null);
+  const [pendingIntern, setPendingIntern] = useState(0);
 
   const navigate = useNavigate();
   const location = useLocation();
+
+
+  useEffect(() => {
+    const fetchPendingIntern = async () => {
+      try {
+        const token = localStorage.getItem("token");
+
+        const res = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/internship-applicants`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+          }
+        );
+
+        const data = res.data || [];
+
+        const pending = data.filter(i =>
+          !i.status ||
+          i.status === "pending" ||
+          i.status === "รอดำเนินการ"
+        ).length;
+
+        setPendingIntern(pending);
+
+      } catch (err) {
+        console.error("❌ Error fetching pending intern count:", err);
+      }
+    };
+
+    fetchPendingIntern(); // ดึงทันทีตอนโหลดหน้า
+
+    const interval = setInterval(fetchPendingIntern, 30000); // ดึงซ้ำทุก 30 วินาที
+    return () => clearInterval(interval);
+
+  }, []);
+
+  useEffect(() => {
+    // รับ event จากหน้าอื่น
+    const handleUpdate = () => {
+      const count = Number(localStorage.getItem("bugCount")) || 0;
+      setBugCount(count);
+    };
+
+    // โหลดค่าเริ่มต้นตอนเปิดหน้า
+    handleUpdate();
+
+    // ฟัง event bugCountUpdated
+    window.addEventListener("bugCountUpdated", handleUpdate);
+
+    return () => window.removeEventListener("bugCountUpdated", handleUpdate);
+  }, []);
+
+  useEffect(() => {
+    const fetchBugCount = async () => {
+      try {
+        const token = localStorage.getItem("token");
+        const res = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/bug-tracking/stats/summary`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+          }
+        );
+
+        const byProgress = res.data?.by_progress || {};
+        const open = Number(byProgress.open || 0);
+        const inProgress = Number(byProgress.in_progress || 0);
+
+        const totalUnresolved = open + inProgress;
+
+
+        localStorage.setItem("bugCount", totalUnresolved);
+
+        window.dispatchEvent(new Event("bugCountUpdated"));
+      } catch (err) {
+        console.error("❌ Error fetching bug count:", err);
+      }
+    };
+
+
+    fetchBugCount();
+
+    // ตั้ง interval ทุก 30 วินาที (อัปเดตอัตโนมัติ)
+    const interval = setInterval(fetchBugCount, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
   // รับ event จากหน้าอื่น
@@ -452,7 +541,7 @@ useEffect(() => {
     return () => window.removeEventListener("settings-nav-close", closeHandler);
   }, []);
 
-  
+
 
   useLayoutEffect(() => {
     if (isCollapsed) {
@@ -778,9 +867,8 @@ useEffect(() => {
       />
 
       <nav
-        className={`gemini-sidebar ${isCollapsed ? "collapsed" : ""} ${
-          isMobileOpen ? "open" : ""
-        }`}
+        className={`gemini-sidebar ${isCollapsed ? "collapsed" : ""} ${isMobileOpen ? "open" : ""
+          }`}
         ref={dropdownRef}
         id={navId}
       >
@@ -867,9 +955,8 @@ useEffect(() => {
                 <li key={idx} className="dropdown-item">
                   <button
                     type="button"
-                    className={`menu-item w-100 ${
-                      isDropdownActive(item.subItems) ? "active" : ""
-                    }`}
+                    className={`menu-item w-100 ${isDropdownActive(item.subItems) ? "active" : ""
+                      }`}
                     onClick={() => {
                       setSettingsNavOpen(false);
                       setOpenDropdown((prev) =>
@@ -899,9 +986,8 @@ useEffect(() => {
                     </span>
                     <span className="menu-label">{item.label}</span>
                     <span
-                      className={`menu-chevron ${
-                        openDropdown === item.label ? "open" : ""
-                      }`}
+                      className={`menu-chevron ${openDropdown === item.label ? "open" : ""
+                        }`}
                     >
                       <BsChevronDown />
                     </span>
@@ -914,9 +1000,8 @@ useEffect(() => {
                         <li key={subIdx}>
                           <button
                             type="button"
-                            className={`menu-item w-100 ${
-                              isActive(subItem.path) ? "active" : ""
-                            }`}
+                            className={`menu-item w-100 ${isActive(subItem.path) ? "active" : ""
+                              }`}
                             onClick={() =>
                               handleMenuItemClick(subItem, {
                                 shouldCloseDropdown:
@@ -941,10 +1026,10 @@ useEffect(() => {
                       style={
                         floatingMenuStyles
                           ? {
-                              top: floatingMenuStyles.top,
-                              left: floatingMenuStyles.left,
-                              maxHeight: floatingMenuStyles.maxHeight,
-                            }
+                            top: floatingMenuStyles.top,
+                            left: floatingMenuStyles.left,
+                            maxHeight: floatingMenuStyles.maxHeight,
+                          }
                           : undefined
                       }
                     >
@@ -952,9 +1037,8 @@ useEffect(() => {
                         <li key={subIdx}>
                           <button
                             type="button"
-                            className={`menu-item w-100 ${
-                              isActive(subItem.path) ? "active" : ""
-                            }`}
+                            className={`menu-item w-100 ${isActive(subItem.path) ? "active" : ""
+                              }`}
                             onClick={() =>
                               handleMenuItemClick(subItem, {
                                 shouldCloseDropdown:
@@ -980,7 +1064,15 @@ useEffect(() => {
                     onClick={() => handleMenuItemClick(item)}
                     title={isCollapsed ? item.label : undefined}
                   >
-                    <span className="menu-icon">{item.icon}</span>
+                    <span className="menu-icon position-relative">
+                      {item.icon}
+
+                      {(item.label.includes("นักศึกษาฝึกงาน") || item.label === "Intern") &&
+                        pendingIntern > 0 && (
+                          <span className="pending-badge">{pendingIntern}</span>
+                        )}
+                    </span>
+
                     <span className="menu-label">{item.label}</span>
                   </button>
                 </li>
