@@ -21,43 +21,40 @@ const promisePool =
 
 const WORKPLACE_PROCESS_GUIDE = {
   en: [
-    'OA Workplace process reference:',
+    'OA Workplace quick guide (no API URLs):',
     '',
     'Bank Statement OCR (KBank, BBL, UOB, Krungsri):',
-    '1) Navigate via Sidebar -> OCR -> Bank Statement and pick the panel that matches the bank you are processing.',
-    '2) Use Select Files to add JPG/PNG images (multiple allowed). The language toggle in the UI controls the ?lang=tha|eng parameter sent with each upload.',
-    '3) Press Upload to call /api/ocr<Bank>/insert with the user token; successful uploads return insertedIds and enable export actions.',
-    '4) Click Export Files to Excel to download the structured transactions via /api/ocr<Bank>/excel/export-by-ids; Data History links to /history/<bank> so you can review past batches.',
-    '5) The Tutorial link opens a step-by-step image walkthrough (Step1-10) whenever operators need a visual reminder.',
+    '1) Sidebar -> OCR -> Bank Statement, pick your bank panel.',
+    '2) Click Select Files to add JPG/PNG slips (multi-file); set the language toggle to match the slip.',
+    '3) Press Upload; the system reads slips and shows transactions when done.',
+    '4) Click Export Files to Excel to download the structured transactions; use Data History to review past batches.',
+    '5) Tutorial opens the Step1-10 image guide anytime.',
     '',
-    'Service Contract setup & monthly invoice workflow:',
-    '1) Open Settings -> Service Contract, then filter by year/month, search by company, or limit by selected COA codes from the picker (G1/G2 only).',
-    '2) Click Manage Contracts on the company row to open the modal and set Contract Date, Expire Date, Contract No., and optional Source URL.',
-    '3) Link the SME company via the dropdown (required before invoicing) and add contract items with the Add Services picker; only COA in groups G1/G2 are available and each must have a THB amount.',
-    '4) Save your changes. Status badges indicate whether the company has contracts, SME linkage, invoices, or receipts on file.',
-    '5) Use Create Invoice to generate the monthly invoice. The dialog lets you adjust send/created/due dates (defaults send on day 5, due +7). If the invoice is created from a service contract, it is automatically scheduled to send on the 5th of every month unless you override the date. The backend posts to /api/invoices/from-monthly-tax and auto-schedules LINE notifications with /api/scheduler/lineflex-service-contract-invoice/auto.',
-    '6) After an invoice exists, Receive Payment opens the receipt form, and Export Excel lets you download the contract dataset with the fields you selected.',
+    'Service Contract & monthly invoices:',
+    '1) Settings -> Service Contract; filter by year/month or search by company.',
+    '2) Manage Contracts: set dates/contract no./optional Source URL, link SME, add service items (THB).',
+    '3) Save and check status badges (SME linked, contract, invoice, receipt).',
+    '4) Create Invoice to schedule the monthly bill (default send day 5, due +7; editable) with LINE notifications auto-scheduled unless changed.',
+    '5) Receive Payment to record receipts; Export Excel to download the contract data you selected.',
   ].join('\n'),
   th: [
-    'คู่มือกระบวนการ OA Workplace:',
+    'คู่มือ OA Workplace (ไม่ต้องโชว์ API URL):',
     '',
-    'OCR ใบแจ้งยอดธนาคาร (กสิกร, กรุงเทพ, UOB, กรุงศรี):',
-    '1) เข้าเมนู Sidebar -> OCR -> Bank Statement แล้วเลือกพาเนลของธนาคารที่ต้องการประมวลผล.',
-    '2) ใช้ปุ่ม Select Files เลือกไฟล์ภาพ JPG/PNG ได้หลายไฟล์ ภาษาที่เลือกในแอปจะส่งพารามิเตอร์ ?lang=tha หรือ eng ไปยัง API.',
-    '3) กด Upload ระบบจะเรียก /api/ocr<Bank>/insert พร้อมโทเค็นของผู้ใช้ เมื่อสำเร็จระบบจะเก็บ insertedIds และเปิดให้ส่งออก.',
-    '4) ปุ่ม Export Files to Excel จะดึงข้อมูลผ่าน /api/ocr<Bank>/excel/export-by-ids ส่วนปุ่ม Data History เปิดหน้า /history/<bank> เพื่อตรวจสอบไฟล์เก่า.',
-    '5) ลิงก์ Tutorial จะเปิดสไลด์รูป Step1-10 เพื่อทบทวนขั้นตอนแบบภาพ.',
+    'OCR ใบแจ้งยอดธนาคาร (กสิกร, กรุงไทย, UOB, กรุงศรี):',
+    '1) เข้าเมนู Sidebar -> OCR -> Bank Statement แล้วเลือกพาเนลธนาคารที่ตรงกับงาน',
+    '2) กด Select Files เลือกไฟล์ JPG/PNG (หลายไฟล์ได้) ตั้งสวิตช์ภาษาให้ตรงกับสลิป',
+    '3) กด Upload ระบบจะอ่านสลิปและแสดงรายการธุรกรรม',
+    '4) กด Export Files to Excel เพื่อโหลดธุรกรรมที่แปลงแล้ว และใช้ Data History ตรวจสอบย้อนหลัง',
+    '5) กด Tutorial เพื่อเปิดคู่มือภาพ Step1-10 ได้ทุกเมื่อ',
     '',
-    'สัญญาบริการและการออกใบแจ้งหนี้รายเดือน:',
-    '1) ไปที่ Settings -> Service Contract เลือกปี/เดือน ค้นหาชื่อบริษัท หรือกรองด้วยรหัส COA (เฉพาะกลุ่ม G1/G2).',
-    '2) กดปุ่ม จัดการสัญญา ในแถวนั้นเพื่อเปิดหน้าต่าง ตั้งค่า Contract Date, Expire Date, Contract No. และ Source URL (ถ้ามี).',
-    '3) เชื่อมบริษัท SME ผ่าน dropdown (จำเป็นก่อนออกบิล) แล้วกด เพิ่มบริการ เพื่อเลือก COA (G1/G2 เท่านั้น) พร้อมกรอกจำนวนเงินต่อรายการ.',
-    '4) บันทึกข้อมูล สถานะทางขวาจะแจ้งว่ามีสัญญา เชื่อม SME แล้ว และมีใบแจ้งหนี้/ใบเสร็จหรือไม่.',
-    '5) ปุ่ม สร้างใบแจ้งหนี้ ให้กำหนด Invoice Sending Date, Invoice Date, Due Date (ค่าเริ่มต้นส่งวันที่ 5 ครบกำหนด +7 วัน) หากสร้างจากสัญญาบริการระบบจะตั้งรอบส่งอัตโนมัติเป็นวันที่ 5 ทุกเดือนจนกว่าจะปรับเอง แล้ว backend จะเรียก /api/invoices/from-monthly-tax และ /api/scheduler/lineflex-service-contract-invoice/auto เพื่อตั้งเตือน LINE อัตโนมัติ.',
-    '6) เมื่อมีใบแจ้งหนี้แล้ว สามารถกด รับชำระเงิน เพื่อเปิดฟอร์มใบเสร็จ และใช้ปุ่ม Export Excel สำหรับรายงานข้อมูลสัญญา.',
+    'Service Contract และใบแจ้งหนี้รายเดือน:',
+    '1) Settings -> Service Contract เลือกปี/เดือน หรือค้นหาชื่อบริษัท',
+    '2) เปิด Manage Contracts กรอกวันที่/เลขที่สัญญา/Source URL (ถ้ามี) ผูก SME และเพิ่มรายการบริการ (บาท)',
+    '3) บันทึกแล้วตรวจสอบ badge สถานะ (ผูก SME, สัญญา, ใบแจ้งหนี้, ใบเสร็จ)',
+    '4) กด Create Invoice ตั้งรอบบิล (ค่าเริ่มต้นส่งวันที่ 5 ครบกำหนด +7 ปรับได้) การแจ้งเตือน LINE จะถูกตั้งเวลาให้อัตโนมัติหากไม่เปลี่ยน',
+    '5) เมื่อรับเงินแล้วกด Receive Payment ถ้าต้องการไฟล์ให้กด Export Excel เพื่อดาวน์โหลดข้อมูลสัญญาที่เลือก',
   ].join('\n'),
 };
-
 function buildProcessGuide(lang) {
   if (lang === 'th') return WORKPLACE_PROCESS_GUIDE.th;
   return WORKPLACE_PROCESS_GUIDE.en;
@@ -167,7 +164,7 @@ function formatMessageRow(row) {
     content: row.content,
     attachments: parseDbJson(row.attachments, []),
     scopes: parseDbJson(row.scopes, null),
-    sources: parseDbJson(row.sources, []),
+    sources: [],
     meta: parseDbJson(row.meta, null),
     language: row.language || 'en',
     createdAt: toIso(row.created_at),
@@ -285,6 +282,11 @@ router.post('/query', authenticateToken, upload.array('files', 5), async (req, r
             : `Attached files: ${attachments.map((i) => `${i.file.originalname} (${i.file.mimetype}, ${Math.round(i.file.size / 1024)} KB)`).join(', ')}`);
 
     const instructions = [];
+    instructions.push(
+      detected === 'th'
+        ? 'ห้ามแสดงลิงก์ API หรือ endpoint และไม่ต้องแสดงรายการ Context sources ให้ตอบอธิบายให้ผู้ใช้ทั่วไปเข้าใจ'
+        : 'Do not include API endpoints/URLs or any "Context sources" list in the answer; explain in plain language for general users.'
+    );
     if (contextOptions.includeProcessGuide !== false) {
       const processGuide = buildProcessGuide(detected);
       if (processGuide) instructions.push(processGuide);
@@ -351,8 +353,7 @@ router.post('/query', authenticateToken, upload.array('files', 5), async (req, r
       );
       userMessageId = userMessageResult.insertId;
 
-      const sourcesJson =
-        Array.isArray(meta?.sources) && meta.sources.length ? JSON.stringify(meta.sources) : null;
+      const sourcesJson = null;
       const assistantMeta = context ? JSON.stringify({ context }) : null;
 
       const [assistantMessageResult] = await connection.query(
@@ -406,7 +407,7 @@ router.post('/query', authenticateToken, upload.array('files', 5), async (req, r
         answer,
         language: detected,
         context,
-        sources: meta?.sources || [],
+        sources: [],
         attachments: attachmentMetadata,
         conversation: conversationPayload,
         messages: {
@@ -561,3 +562,4 @@ router.post('/assistant/json', authenticateToken, async (req, res) => {
 });
 
 module.exports = router;
+
