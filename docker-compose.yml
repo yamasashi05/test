@@ -56,7 +56,7 @@ services:
   userfrontend:
     build: ./FrontendCustomer
     ports:
-      - "3101:80"
+      - "3002:80"
   ttlfrontend:
     build: ./FrontendThaiTax-Law
     ports:
