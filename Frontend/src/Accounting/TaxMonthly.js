@@ -49,6 +49,7 @@ import * as XLSX from "xlsx";
 
 // ✅ ใช้ ReceiptForm แบบ popup
 import ReceiptForm from "../Finance/ReceiptForm";
+import QuotationSidebar from "../Finance/QuotationSidebar";
 const BILLING_BASE =
   process.env.REACT_APP_BILLING_BASE_URL || window.location.origin;
 
@@ -69,6 +70,10 @@ export default function TaxMonthlyCards() {
   const [activeCompany, setActiveCompany] = useState(null); // บริษัทที่กำลังแก้ไขใน Modal
   // ใบเสร็จที่ผูกกับ IV ของแต่ละบริษัท: { [company_id]: { RI: rec|undefined, RE: rec|undefined, TAX: rec|undefined } }
   const [receiptsByCompany, setReceiptsByCompany] = useState({});
+   const [showSidebar, setShowSidebar] = useState(false);
+  const [sidebarMode, setSidebarMode] = useState("iv-create");
+  const [sidebarInvoice, setSidebarInvoice] = useState(null);
+  const [sidebarCompany, setSidebarCompany] = useState(null);
 
   // ✅ Modal ใบเสร็จ (ReceiptForm)
   const [showReceiptModal, setShowReceiptModal] = useState(false);
@@ -652,7 +657,7 @@ export default function TaxMonthlyCards() {
     [token]
   );
 
-  const openInvoicePrintByRef = async (ivRef) => {
+   const openInvoiceFormByRef = async (ivRef, company) => {
     if (!ivRef) return;
     try {
       const token = localStorage.getItem("token");
@@ -664,9 +669,26 @@ export default function TaxMonthlyCards() {
       );
       const id = res?.data?.id;
       if (!id) throw new Error("not_found");
-      // เปิดแท็บใหม่ไปหน้า print
-      const url = `${BILLING_BASE}/invoice/${id}/print`;
-      window.open(url, "_blank", "noopener,noreferrer");
+     const detailRes = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/invoices/${id}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+
+      setSidebarInvoice(detailRes.data || null);
+      setSidebarCompany(
+        company ||
+          companies.find(
+            (c) =>
+              String(c.id) ===
+              String(
+                detailRes.data?.company_id ||
+                  detailRes.data?.customer_company_id ||
+                  detailRes.data?.sme_company_id
+              )
+          ) || null
+      );
+      setSidebarMode("iv-edit");
+      setShowSidebar(true);
     } catch (e) {
       // เผื่อ BE ไม่มี by-ref หรือหาไม่เจอ
       Swal.fire(L.notFoundInvoice, ivRef, "info");
@@ -1178,6 +1200,15 @@ export default function TaxMonthlyCards() {
     },
     [headerData.year, headerData.month, token, loadContractSummary]
   );
+
+   const handleSidebarClose = () => {
+    setShowSidebar(false);
+    setSidebarMode("iv-create");
+    setSidebarInvoice(null);
+    setSidebarCompany(null);
+    fetchAll();
+  };
+
 
   useEffect(() => {
     fetchAll();
@@ -2968,7 +2999,7 @@ export default function TaxMonthlyCards() {
                           title={`เลขที่ใบแจ้งหนี้: ${hdr.invoice_ref}`}
                           onClick={(e) => {
                             e.stopPropagation();
-                            openInvoicePrintByRef(hdr.invoice_ref);
+                            openInvoiceFormByRef(hdr.invoice_ref);
                           }}
                           role="button"
                           aria-label={`เปิดใบแจ้งหนี้ ${hdr.invoice_ref}`}
@@ -3242,6 +3273,22 @@ export default function TaxMonthlyCards() {
             );
           })}
       </Row>
+
+      <QuotationSidebar
+        show={showSidebar}
+        onHide={handleSidebarClose}
+        mode={sidebarMode}
+        quotationData={sidebarInvoice}
+        companyId={
+          sidebarCompany?.id ||
+          sidebarInvoice?.company_id ||
+          sidebarInvoice?.customer_company_id ||
+          sidebarInvoice?.sme_company_id
+        }
+        teamId={localStorage.getItem("team_id") || undefined}
+        company={sidebarCompany || {}}
+      />
+
 
       {/* Modal กรอก/แก้ไข Checklist ต่อบริษัท */}
       <Modal show={showModal} onHide={() => setShowModal(false)} size="lg">
