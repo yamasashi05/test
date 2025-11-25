@@ -15,7 +15,6 @@ import axios from 'axios';
 
 const MAX_FILES = 100;
 const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB
-const STORAGE_KEY = 'oa-assistant-chat-state';
 
 const getAuthHeaders = () => ({
     headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
@@ -57,6 +56,74 @@ const buildConversationTitle = (text) => {
   return truncate(trimmed, 50);
 };
 
+const parseServerTimestamp = (value) => {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+  if (!value) {
+    return Date.now();
+  }
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? Date.now() : parsed;
+};
+
+const mapServerMessage = (message) => {
+  if (!message) {
+    return {
+      id: `message-${Date.now()}`,
+      role: 'assistant',
+      content: '',
+      attachments: [],
+      sources: [],
+      createdAt: Date.now(),
+    };
+  }
+  const createdAt = parseServerTimestamp(message.createdAt);
+  return {
+    id:
+      message.id !== undefined && message.id !== null
+        ? `server-message-${message.id}`
+        : `message-${Date.now()}`,
+    serverId: message.id ?? null,
+    role: message.role || 'assistant',
+    content: message.content || '',
+    attachments: Array.isArray(message.attachments) ? message.attachments : [],
+    scopes: message.scopes || undefined,
+    sources: Array.isArray(message.sources) ? message.sources : [],
+    context: message.meta?.context,
+    createdAt,
+    language: message.language || 'en',
+  };
+};
+
+const mapServerConversation = (conversation) => {
+  if (!conversation) {
+    return {
+      id: `conversation-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
+      serverId: null,
+      title: 'New conversation',
+      messages: [createAssistantIntroMessage()],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+  }
+
+  const createdAt = parseServerTimestamp(conversation.createdAt);
+  const updatedAt = parseServerTimestamp(conversation.updatedAt);
+  const messages = Array.isArray(conversation.messages)
+    ? conversation.messages.map(mapServerMessage)
+    : [];
+
+  return {
+    id: `server-conversation-${conversation.id}`,
+    serverId: conversation.id,
+    title: conversation.title || 'New conversation',
+    messages: messages.length ? messages : [createAssistantIntroMessage()],
+    createdAt,
+    updatedAt,
+  };
+};
+
 const reorderByUpdatedAt = (items) =>
   items
     .slice()
@@ -64,6 +131,7 @@ const reorderByUpdatedAt = (items) =>
 
 const createConversation = (overrides = {}) => ({
   id: `conversation-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
+  serverId: null,
   title: 'New conversation',
   messages: [createAssistantIntroMessage()],
   createdAt: Date.now(),
@@ -109,65 +177,6 @@ const formatConversationTime = (timestamp) => {
   });
 };
 
-const loadInitialState = () => {
-  const fallbackConversation = createConversation();
-  const fallbackState = {
-    conversations: [fallbackConversation],
-    activeId: fallbackConversation.id,
-  };
-
-  if (typeof window === 'undefined') {
-    return fallbackState;
-  }
-
-  try {
-    const storedRaw = window.localStorage.getItem(STORAGE_KEY);
-    if (!storedRaw) {
-      return fallbackState;
-    }
-
-    const parsed = JSON.parse(storedRaw);
-    if (!parsed || !Array.isArray(parsed.conversations)) {
-      return fallbackState;
-    }
-
-    const sanitizedConversations = parsed.conversations.map((conversation) => {
-      const ensuredMessages = Array.isArray(conversation.messages) && conversation.messages.length
-        ? conversation.messages
-        : [createAssistantIntroMessage()];
-
-      return {
-        ...createConversation({ messages: [] }),
-        ...conversation,
-        id:
-          conversation.id ||
-          `conversation-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
-        title: conversation.title || 'New conversation',
-        messages: ensuredMessages,
-        createdAt: conversation.createdAt || Date.now(),
-        updatedAt: conversation.updatedAt || conversation.createdAt || Date.now(),
-      };
-    });
-
-    const ordered = reorderByUpdatedAt(sanitizedConversations);
-    const requestedActiveId = parsed.activeId;
-    const activeId = ordered.some((conversation) => conversation.id === requestedActiveId)
-      ? requestedActiveId
-      : ordered[0]?.id;
-
-    if (!ordered.length) {
-      return fallbackState;
-    }
-
-    return {
-      conversations: ordered,
-      activeId: activeId || ordered[0].id,
-    };
-  } catch (error) {
-    return fallbackState;
-  }
-};
-
 const buildAttachmentPreview = (file) => ({
   name: file.name,
   size: file.size,
@@ -182,16 +191,13 @@ const extractErrorMessage = (error) => {
 };
 
 const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
-  const initialStateRef = useRef(null);
-  if (!initialStateRef.current) {
-    initialStateRef.current = loadInitialState();
-  }
+  const initialConversationRef = useRef(createConversation());
 
   const navigate = useNavigate();
   const isOverlay = variant !== 'page';
-  const [conversations, setConversations] = useState(() => initialStateRef.current.conversations);
+  const [conversations, setConversations] = useState(() => [initialConversationRef.current]);
   const [activeConversationId, setActiveConversationId] = useState(
-    () => initialStateRef.current.activeId,
+    () => initialConversationRef.current.id,
   );
   const [drafts, setDrafts] = useState({});
   const [pendingFilesByConversation, setPendingFilesByConversation] = useState({});
@@ -201,6 +207,8 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
   const [historySearch, setHistorySearch] = useState('');
   const [historyTab, setHistoryTab] = useState('chats');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [historyError, setHistoryError] = useState('');
+  const [isHistorySyncing, setIsHistorySyncing] = useState(false);
 
   const messageListRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -225,18 +233,56 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
     : false;
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
+    let isCancelled = false;
 
-    window.localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        conversations,
-        activeId: activeConversation?.id || null,
-      }),
-    );
-  }, [conversations, activeConversation]);
+    const loadHistory = async () => {
+      setIsHistorySyncing(true);
+      setHistoryError('');
+      try {
+        const response = await axios.get('/api/assistant/history', getAuthHeaders());
+        if (isCancelled) {
+          return;
+        }
+        const apiConversations = Array.isArray(response?.data?.conversations)
+          ? response.data.conversations.map(mapServerConversation)
+          : [];
+
+        if (apiConversations.length) {
+          const ordered = reorderByUpdatedAt(apiConversations);
+          setConversations(ordered);
+          setActiveConversationId((current) => {
+            if (current && ordered.some((conversation) => conversation.id === current)) {
+              return current;
+            }
+            return ordered[0]?.id || null;
+          });
+        } else {
+          setConversations((prev) => {
+            if (prev.length) {
+              return prev;
+            }
+            const fallbackConversation = createConversation();
+            setActiveConversationId(fallbackConversation.id);
+            return [fallbackConversation];
+          });
+        }
+      } catch (error) {
+        if (!isCancelled) {
+          setHistoryError(extractErrorMessage(error));
+        }
+      } finally {
+        if (!isCancelled) {
+          setIsHistorySyncing(false);
+        }
+      }
+    };
+
+    loadHistory();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!activeConversation && conversations.length) {
@@ -563,7 +609,17 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
   );
 
   const handleDeleteConversation = useCallback(
-    (conversationId) => {
+    async (conversationId) => {
+      const targetConversation = conversations.find((conversation) => conversation.id === conversationId);
+      if (targetConversation?.serverId) {
+        try {
+          await axios.delete(`/api/assistant/conversations/${targetConversation.serverId}`, getAuthHeaders());
+        } catch (error) {
+          setFormError(extractErrorMessage(error));
+          return;
+        }
+      }
+
       setConversations((prev) => {
         const filtered = prev.filter((conversation) => conversation.id !== conversationId);
         let nextConversations = filtered;
@@ -608,7 +664,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
         return nextConversations;
       });
     },
-    [activeConversationId],
+    [activeConversationId, conversations],
   );
 
   const handleSubmit = async (event) => {
@@ -624,11 +680,13 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
 
     setFormError('');
     const conversationId = activeConversation.id;
+    const serverConversationId = activeConversation.serverId;
     const question =
       inputValue.trim() || 'Analyze the uploaded files and summarize key findings.';
     const attachmentsMeta = pendingFiles.map(buildAttachmentPreview);
     const userMessage = {
       id: `user-${Date.now()}`,
+      serverId: null,
       role: 'user',
       content: question,
       attachments: attachmentsMeta,
@@ -640,6 +698,7 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
       const hasUserMessage = conversation.messages.some((message) => message.role === 'user');
       const nextTitle = hasUserMessage ? conversation.title : buildConversationTitle(question);
       return {
+        serverId: conversation.serverId || serverConversationId || null,
         messages: [...conversation.messages, userMessage],
         title: nextTitle,
       };
@@ -658,26 +717,63 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
       const formData = new FormData();
       formData.append('question', question);
       formData.append('contextOptions', JSON.stringify(scopes));
+      if (serverConversationId) {
+        formData.append('conversationId', serverConversationId);
+      }
       pendingFiles.forEach((file) => {
         formData.append('files', file);
       });
 
-       const response = await axios.post('/api/assistant/query', formData, getAuthHeaders());
+      const response = await axios.post('/api/assistant/query', formData, getAuthHeaders());
 
       const payload = response?.data?.data || {};
+      const conversationMeta = payload.conversation || {};
+      const userServerMessage = payload.messages?.user || null;
+      const assistantServerMessage = payload.messages?.assistant || null;
       const assistantMessage = {
-        id: `assistant-${Date.now()}`,
+        id:
+          assistantServerMessage?.id !== undefined && assistantServerMessage?.id !== null
+            ? `assistant-${assistantServerMessage.id}`
+            : `assistant-${Date.now()}`,
+        serverId: assistantServerMessage?.id ?? null,
         role: 'assistant',
         content: payload.answer || 'I was not able to generate an answer.',
         context: payload.context,
         sources: payload.sources || [],
         attachments: payload.attachments || [],
-        createdAt: Date.now(),
+        createdAt: assistantServerMessage?.createdAt
+          ? parseServerTimestamp(assistantServerMessage.createdAt)
+          : Date.now(),
       };
 
-      applyConversationUpdate(conversationId, (conversation) => ({
-        messages: [...conversation.messages, assistantMessage],
-      }));
+      applyConversationUpdate(conversationId, (conversation) => {
+        const hasUserMessage = conversation.messages.some((message) => message.role === 'user');
+        const fallbackTitle = hasUserMessage ? conversation.title : buildConversationTitle(question);
+        const mappedMessages = conversation.messages.map((message) => {
+          if (message.id !== userMessage.id) {
+            return message;
+          }
+          return {
+            ...message,
+            serverId: userServerMessage?.id ?? message.serverId ?? null,
+            createdAt: userServerMessage?.createdAt
+              ? parseServerTimestamp(userServerMessage.createdAt)
+              : message.createdAt,
+          };
+        });
+
+        return {
+          serverId: conversationMeta?.id ?? conversation.serverId ?? null,
+          title: conversationMeta?.title || fallbackTitle,
+          createdAt: conversationMeta?.createdAt
+            ? parseServerTimestamp(conversationMeta.createdAt)
+            : conversation.createdAt,
+          updatedAt: conversationMeta?.updatedAt
+            ? parseServerTimestamp(conversationMeta.updatedAt)
+            : Date.now(),
+          messages: [...mappedMessages, assistantMessage],
+        };
+      });
 
       // no-op: already cleared optimistically above
     } catch (error) {
@@ -836,6 +932,15 @@ const AIAssistantChat = ({ onClose, variant = 'overlay' }) => {
                   />
                 </label>
               </div>
+
+              {historyError && (
+                <p className="ai-assistant-error ai-assistant-history__error" role="alert">
+                  {historyError}
+                </p>
+              )}
+              {!historyError && isHistorySyncing && (
+                <p className="ai-assistant-history__status">Syncing chat history…</p>
+              )}
 
               <div className="ai-assistant-history-drawer__body">
                 <div
