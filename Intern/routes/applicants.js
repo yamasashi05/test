@@ -302,7 +302,7 @@ router.put("/:id", authenticateToken, (req, res) => {
 
 });
 
-// === ส่งอีเมลตอบรับนักศึกษาฝึกงาน (พร้อมโลโก้ + Template บริษัท) ===
+
 router.post("/:id/send-accept-email", authenticateToken, (req, res) => {
     const { id } = req.params;
     const { interviewDate, interviewTime, lineLink } = req.body || {};
@@ -312,6 +312,78 @@ router.post("/:id/send-accept-email", authenticateToken, (req, res) => {
       FROM internship_applicants
       WHERE id = ?
     `;
+
+    const formatDateRange = (start, finish) => {
+        if (!start && !finish) return "Not specified";
+
+        const fmt = (dStr) => {
+            if (!dStr) return "";
+            const d = new Date(dStr);
+            if (isNaN(d)) return dStr;
+            return d.toLocaleDateString("en-GB", {
+                day: "2-digit",
+                month: "long",
+                year: "numeric",
+            });
+        };
+
+        const s = fmt(start);
+        const f = fmt(finish);
+        if (s && f) return `${s} - ${f}`;
+        if (s && !f) return s;
+        if (!s && f) return f;
+        return "Not specified";
+    };
+
+    const getPreparationListHtml = (position) => {
+        const prepMap = {
+            "Accountant": [
+                "Review key Excel functions used in accounting (SUM, IF, VLOOKUP, PivotTable).",
+                "Refresh essential accounting principles, including double-entry bookkeeping.",
+                "Familiarize yourself with basic accounting software.",
+                "Study fundamental tax concepts such as withholding tax and VAT."
+            ],
+
+            "IT Support": [
+                "Understand basic programming concepts (JavaScript or Python).",
+                "Practice reading simple scripts (Batch, PowerShell, Shell, Node.js).",
+                "Learn basic REST API usage and JSON response interpretation.",
+                "Understand backend structure to support API or database troubleshooting.",
+                "Review common error logs to identify basic system issues."
+            ],
+
+            "Software Developer": [
+                "Review core programming concepts (variables, functions, loops, conditions).",
+                "Study Clean Code principles and proper naming conventions.",
+                "Practice using Git (commit, branch, merge, pull request).",
+                "Understand RESTful API fundamentals and HTTP status codes.",
+                "Use Postman or Thunder Client to test simple APIs."
+            ],
+
+            "Data Engineering": [
+                "Review SQL fundamentals, including JOINs and aggregate functions.",
+                "Understand basic data modeling (normalization, star schema).",
+                "Practice data cleaning using Excel or Google Sheets.",
+                "Use Python pandas for fundamental data processing tasks.",
+                "Understand basic ETL concepts and simple pipeline design."
+            ],
+        };
+
+        if (!prepMap[position]) {
+            return `<h3>Pre-Internship Preparation</h3><p>No preparation topics available for this position.</p>`;
+        }
+
+        const items = prepMap[position]
+            .map(item => `<li>${item}</li>`)
+            .join("");
+
+        return `
+    <h3 style="color:#c62828; margin-top:24px;">Pre-Internship Preparation for ${position}</h3>
+    <ol style="margin-top:8px; padding-left:20px; line-height:1.6;">
+      ${items}
+    </ol>
+  `;
+    };
 
     db.query(sql, [id], (err, rows) => {
         if (err) {
@@ -348,26 +420,35 @@ router.post("/:id/send-accept-email", authenticateToken, (req, res) => {
             }
 
             interviewBlock = `
-    <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+                <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
 
-    <h3 style="color: #c62828;">Interview Appointment</h3>
+                <h3 style="color: #c62828;">Interview Appointment</h3>
 
-    <p>
-      You are invited to attend an interview as part of the onboarding process.
-    </p>
+                <p>
+                  You are invited to attend an interview as part of the onboarding process.
+                </p>
 
-    <ul>
-      ${formattedDate ? `<li><b>Interview Date:</b> ${formattedDate}</li>` : ""}
-      ${interviewTime ? `<li><b>Interview Time:</b> ${interviewTime}</li>` : ""}
-      <li><b>Location:</b> Ladprao 48, Bangkok</li>
-      <li><b>Contact Person:</b> Noppamas (Director)</li>
-      ${lineLink
+                <ul>
+                  ${formattedDate ? `<li><b>Interview Date:</b> ${formattedDate}</li>` : ""}
+                  ${interviewTime ? `<li><b>Interview Time:</b> ${interviewTime}</li>` : ""}
+                  <li><b>Location:</b> Ladprao 48, Bangkok</li>
+                  <li><b>Contact Person:</b> Noppamas (Director)</li>
+                  ${lineLink
                     ? `<li><b>Line Contact:</b> <a href="${lineLink}" target="_blank" rel="noreferrer">${lineLink}</a></li>`
                     : ""
                 }
-    </ul>
-  `;
+                </ul>
+            `;
         }
+
+        // ✅ ใช้ช่วงเวลาฝึกงานจริงจาก DB
+        const internshipPeriodText = formatDateRange(
+            applicant.start_date,
+            applicant.finish_date
+        );
+
+        // ✅ ใช้ list เตรียมตัวตามตำแหน่ง
+        const preparationListHtml = getPreparationListHtml(applicant.position);
 
         // =============================
         //      HTML Email Template
@@ -377,110 +458,93 @@ router.post("/:id/send-accept-email", authenticateToken, (req, res) => {
         <div style="font-family: 'Segoe UI', Tahoma, sans-serif; background: #fafafa; padding: 25px;"> 
 
             <!-- Logo -->
-        <div style="text-align: center; margin-bottom: 20px;">
-            <img src="cid:CompanyLogo" 
-                alt="Company Logo" 
-                style="width: 120px; border-radius: 8px;" />
-        </div>
+            <div style="text-align: center; margin-bottom: 20px;">
+                <img
+                    src="cid:logo-oa@internship.orthai"
+                    alt="Company Logo"
+                    style="width: 120px; border-radius: 8px;"
+                />
+            </div>
 
             <!-- Content Box -->
-        <div style="
-                background: white; 
-                max-width: 700px; 
-                margin: auto; 
-                padding: 30px;
-                border-radius: 12px; 
-                border: 1px solid #e6e6e6; 
-                box-shadow: 0 4px 10px rgba(0,0,0,0.06);
-        ">
-  
-        <h2 style="color: #b71c1c; margin-top: 0; text-align: center;">
-            Internship Acceptance Confirmation
-        </h2>
+            <div style="
+                    background: white; 
+                    max-width: 700px; 
+                    margin: auto; 
+                    padding: 30px;
+                    border-radius: 12px; 
+                    border: 1px solid #e6e6e6; 
+                    box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+            ">
+        
+                <h2 style="color: #b71c1c; margin-top: 0; text-align: center;">
+                    Internship Acceptance Confirmation
+                </h2>
 
-        <p>Dear <b>${applicant.name} ${applicant.surname}</b>,</p>
+                <p>Dear <b>${applicant.name} ${applicant.surname}</b>,</p>
 
-        <p>
-            We are pleased to confirm your internship placement at our organization.  
-            Please review the following details carefully:
-        </p>
+                <p>
+                    We are pleased to confirm your internship placement at our organization.  
+                    Please review the following details carefully:
+                </p>
 
-        <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+                <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
 
-            <!-- Internship Details -->
-        <h3 style="color: #c62828;">Internship Details</h3>
+                <!-- Internship Details -->
+                <h3 style="color: #c62828;">Internship Details</h3>
 
-        <p><b>Position:</b> ${applicant.position}</p>
-        <p><b>Location:</b> Ladprao 48, Bangkok</p>
-        <p><b>Internship Period:</b> January to December 2025</p>
+                <p><b>Position:</b> ${applicant.position}</p>
+                <p><b>Location:</b> Ladprao 48, Bangkok</p>
+                <p><b>Internship Period:</b> ${internshipPeriodText}</p>
 
-        <ul>
-            <li><b>January - May:</b> Monday to Saturday</li>
-            <li>
-                <b>June - December:</b>
-        <ul>
-            <li>1st & 2nd weeks: Monday to Saturday</li>
-            <li>3rd & 4th weeks: Monday to Friday</li>
-        </ul>
-            </li>
-            <li><b>Working Hours:</b> 08:30 AM - 05:30 PM</li>
-        </ul>
+                <ul>
+                    <li><b>Standard Working Days:</b> Monday to Saturday (or as specified by the company policy)</li>
+                    <li><b>Working Hours:</b> 08:30 AM - 05:30 PM</li>
+                </ul>
 
-    ${interviewBlock}
+                ${interviewBlock}
 
-        <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+                <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
 
-            <!-- Compensation -->
-        <h3 style="color: #c62828;">Compensation</h3>
+                <!-- Compensation -->
+                <h3 style="color: #c62828;">Compensation</h3>
 
-        <ul>
-        <li>
-            <b>Daily Allowance:</b> 250 THB 
-            <span style="color: gray;">
-            (including performance bonus, subject to conditions)
-            </span>
-        </li>
-        </ul>
+                <ul>
+                    <li>
+                        <b>Daily Allowance:</b> 250 THB 
+                        <span style="color: gray;">
+                        (including performance bonus, subject to conditions)
+                        </span>
+                    </li>
+                </ul>
 
-        <p style="font-style: italic; color: #666;">
-        *Bonus applies only when there is no absence, no lateness and no leave during the month.*
-        </p>
+                <p style="font-style: italic; color: #666;">
+                    *Bonus applies only when there is no absence, no lateness and no leave during the month.*
+                </p>
 
-        <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+                <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
 
-        <!-- Dress Code -->
-        <h3 style="color: #c62828;">Dress Code</h3>
+                <!-- Dress Code -->
+                <h3 style="color: #c62828;">Dress Code</h3>
 
-        <ul>
-            <li>Proper attire: collared shirts & formal pants/skirts (no shorts)</li>
-            <li>No jeans or open-toe sandals</li>
-            <li>Bring indoor slippers</li>
-            <li>Bring reusable insulated water bottle</li>
-        </ul>
+                <ul>
+                    <li>Proper attire: collared shirts & formal pants/skirts (no shorts)</li>
+                    <li>No jeans or open-toe sandals</li>
+                    <li>Bring indoor slippers</li>
+                    <li>Bring reusable insulated water bottle</li>
+                </ul>
 
-        <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;" />
+                <!-- Preparation -->
+                ${preparationListHtml}
 
-            <!-- Preparation -->
-        <h3 style="color: #c62828;">Pre-Internship Preparation</h3>
-
-        <p>Please study the following topics beforehand:</p>
-
-        <ol>
-            <li>Backend</li>
-            <li>API (ESP service for OCR)</li>
-            <li>Database Design</li>
-            <li>Middleware, Authentication, Validation</li>
-        </ol>
-
-        <p style="margin-top: 20px;">
-            The company certification letter is attached for university submission.
-        </p>
-
-    <br/>
-        <p>Regards,<br/><b>Noppamas</b></p>
-    </div>
-</div>
-`;
+                <p style="margin-top: 20px;">
+                    The company certification letter is attached for university submission.
+                </p>
+                    <br/>
+                    <p>Regards,<br/><b>Noppamas</b></p>
+                </div>
+            </div>
+            `;
 
         // =============================
         //        Send Email
@@ -496,7 +560,9 @@ router.post("/:id/send-accept-email", authenticateToken, (req, res) => {
                     {
                         filename: "logo-oa.png",
                         path: path.join(__dirname, "..", "static", "logo-oa.png"),
-                        cid: "CompanyLogo"
+                        cid: "logo-oa@internship.orthai",
+                        contentType: "image/png",
+                        contentDisposition: "inline"
                     },
                     {
                         filename: "68.7.3 หนังสือรับรองบริษัท_บจ.อรไทย.pdf",
@@ -543,6 +609,11 @@ router.post("/:id/send-reject-email", authenticateToken, (req, res) => {
 
         const html = `
       <div style="font-family: 'Segoe UI', Tahoma, sans-serif; background: #fafafa; padding: 25px;">
+      <div style="text-align: center; margin-bottom: 20px;">
+            <img src="cid:logo-oa@internship.orthai"
+            alt="Company Logo" 
+            style="width: 120px; border-radius: 8px;" />
+        </div>
         <div style="max-width: 700px; margin: auto; background: white; padding: 30px; border-radius: 12px;">
           <h2 style="color: #b71c1c; text-align: center;">Internship Application Result</h2>
           <p>Dear <b>${applicant.name} ${applicant.surname}</b>,</p>
@@ -568,6 +639,15 @@ router.post("/:id/send-reject-email", authenticateToken, (req, res) => {
                 to: applicant.email,
                 subject: "Internship Application Result",
                 html,
+                attachments: [
+                    {
+                        filename: "logo-oa.png",
+                        path: path.join(__dirname, "..", "static", "logo-oa.png"),
+                        cid: "logo-oa@internship.orthai",
+                        contentType: "image/png",
+                        contentDisposition: "inline"
+                    }
+                ]
             },
             (mailErr, info) => {
                 if (mailErr) {
