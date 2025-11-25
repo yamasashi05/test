@@ -56,7 +56,7 @@ services:
   userfrontend:
     build: ./FrontendCustomer
     ports:
-      - "3101:80"
+      - "3002:80"
   ttlfrontend:
     build: ./FrontendThaiTax-Law
     ports:
@@ -67,16 +67,16 @@ services:
       dockerfile: Dockerfile
     container_name: intern-service
     ports:
-      - "3100:3100"
+      - "4000:4000"
     env_file:
       - ./Intern/.env
     environment:
       TZ: Asia/Bangkok
-      PORT: 3100
+      PORT: 4000
     volumes:
       - ./Intern:/app
       - /app/node_modules
-    command: npm run start
+    command: npm run dev
     restart: always
     depends_on:
       - mysql

@@ -166,4 +166,3 @@ function printBanner({ port }) {
 app.listen(PORT, () => {
   printBanner({ port: PORT });
 });
-
