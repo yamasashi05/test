@@ -67,12 +67,12 @@ services:
       dockerfile: Dockerfile
     container_name: intern-service
     ports:
-      - "3100:3100"
+      - "4000:4000"
     env_file:
       - ./Intern/.env
     environment:
       TZ: Asia/Bangkok
-      PORT: 3100
+      PORT: 4000
     volumes:
       - ./Intern:/app
       - /app/node_modules
