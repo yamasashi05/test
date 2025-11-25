@@ -31,6 +31,7 @@ function ReceiptPage({
   hideChart,
   teamId,
   onTeamChange,
+  readOnly,
 }) {
   const { companyId } = useParams();
   const token = localStorage.getItem("token");
@@ -60,6 +61,51 @@ function ReceiptPage({
     receiptWith: 0,
     receiptWithout: 0,
   });
+  const [sortConfig, setSortConfig] = useState({ key: "id", direction: "asc" });
+
+  const applySort = (data, key, direction) => {
+    return data.sort((a, b) => {
+      if (key === "receipt_ref") {
+        const aRef = (a.receipt_refs || a.receipt_ref || "")
+          .toString()
+          .toLowerCase();
+        const bRef = (b.receipt_refs || b.receipt_ref || "")
+          .toString()
+          .toLowerCase();
+        return direction === "asc"
+          ? aRef.localeCompare(bRef)
+          : bRef.localeCompare(aRef);
+      }
+
+      let aVal = 0;
+      let bVal = 0;
+
+      if (key === "subtotal") {
+        aVal = parseFloat(a.subtotal) || 0;
+        bVal = parseFloat(b.subtotal) || 0;
+      } else if (key === "total") {
+        aVal = parseFloat(a.total) || 0;
+        bVal = parseFloat(b.total) || 0;
+      } else {
+        aVal = Number(a.id) || 0;
+        bVal = Number(b.id) || 0;
+      }
+
+      return direction === "asc" ? aVal - bVal : bVal - aVal;
+    });
+  };
+
+  const handleSort = (key) => {
+    const direction =
+      sortConfig.key === key && sortConfig.direction === "asc" ? "desc" : "asc";
+    setSortConfig({ key, direction });
+    setQuotations((prev) => applySort([...prev], key, direction));
+  };
+
+  const getSortIcon = (key) => {
+    if (sortConfig.key !== key) return "↕️";
+    return sortConfig.direction === "asc" ? "⬇️" : "⬆️";
+  };
 
   const getQStatus = (q) =>
     (q.quotation_status || q.status || "").toLowerCase();
@@ -137,23 +183,56 @@ function ReceiptPage({
   const fetchQuotations = async () => {
     if (!teamId || !companyId) return;
     setLoading(true);
+
     try {
-      const res = await axios.get(
-        `${process.env.REACT_APP_API_URL}/api/invoices`,
-        {
-          params: { company_id: companyId, team_id: teamId, limit: 100 },
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      let data = res.data?.data || [];
+      let allData = [];
+
+      if (companyId === "all") {
+        // ดึง list ของทุกบริษัท
+        const companiesRes = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/sme_company`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+          }
+        );
+        const companies = companiesRes.data || [];
+
+        // ดึงข้อมูลจากแต่ละบริษัทพร้อมกัน
+        const promises = companies.map((comp) =>
+          axios.get(`${process.env.REACT_APP_API_URL}/api/invoices`, {
+            params: { company_id: comp.id, team_id: teamId, limit: 100 },
+            headers: { Authorization: `Bearer ${token}` },
+          })
+        );
+
+        const results = await Promise.all(promises);
+        results.forEach((res) => {
+          allData.push(...(res.data?.data || []));
+        });
+      } else {
+        // ดึงเฉพาะบริษัทปกติ
+        const res = await axios.get(
+          `${process.env.REACT_APP_API_URL}/api/invoices`,
+          {
+            params: { company_id: companyId, team_id: teamId, limit: 100 },
+            headers: { Authorization: `Bearer ${token}` },
+          }
+        );
+        allData = res.data?.data || [];
+      }
+
       // Unique by id
       const uniqueData = Object.values(
-        data.reduce((acc, cur) => {
+        allData.reduce((acc, cur) => {
           acc[cur.id] = cur;
           return acc;
         }, {})
       );
-      setQuotations(uniqueData);
+
+      setQuotations(
+        applySort([...uniqueData], sortConfig.key, sortConfig.direction)
+      );
+
       // Stats
       const withQuotationNo = uniqueData.filter((q) => q.quotation_no).length;
       const withoutQuotationNo = uniqueData.filter(
@@ -163,16 +242,11 @@ function ReceiptPage({
       const withoutInvoiceRef = uniqueData.filter((q) => !q.invoice_ref).length;
       const withReceiptRef = uniqueData.filter(
         (q) =>
-          (q.receipt_refs && q.receipt_refs.length) ||
-          (q.receipt_ref && q.receipt_ref.length)
+          (Array.isArray(q.receipt_refs) && q.receipt_refs.length > 0) ||
+          (q.receipt_ref && q.receipt_ref.trim() !== "")
       ).length;
-      const withoutReceiptRef = uniqueData.filter(
-        (q) =>
-          !(
-            (q.receipt_refs && q.receipt_refs.length) ||
-            (q.receipt_ref && q.receipt_ref.length)
-          )
-      ).length;
+      const withoutReceiptRef = uniqueData.length - withReceiptRef;
+
       setQuotationNoCount({
         with: withQuotationNo,
         without: withoutQuotationNo,
@@ -181,6 +255,7 @@ function ReceiptPage({
         receiptWith: withReceiptRef,
         receiptWithout: withoutReceiptRef,
       });
+
       console.log(
         `มี quotation_no: ${withQuotationNo} ไม่มี quotation_no: ${withoutQuotationNo}`
       );
@@ -285,14 +360,18 @@ function ReceiptPage({
       toast.success(`สถานะใบเสนอราคาถูกเปลี่ยนเป็น ${targetStatus}`);
 
       setQuotations((prev) =>
-        prev.map((q) =>
-          q.id === id
-            ? {
-                ...q,
-                quotation_status: targetStatus,
-                invoice_ref: invoice_ref || q.invoice_ref,
-              }
-            : q
+        applySort(
+          prev.map((q) =>
+            q.id === id
+              ? {
+                  ...q,
+                  quotation_status: targetStatus,
+                  invoice_ref: invoice_ref || q.invoice_ref,
+                }
+              : q
+          ),
+          sortConfig.key,
+          sortConfig.direction
         )
       );
 
@@ -385,6 +464,7 @@ function ReceiptPage({
             <Button variant="secondary" onClick={() => fetchQuotations()}>
               🔄 Refresh
             </Button>
+             {!readOnly && (
             <Button
               className="ms-2"
               variant="primary"
@@ -396,7 +476,7 @@ function ReceiptPage({
             >
               ➕ สร้าง
             </Button>
-
+             )}
             <QuotationSidebar
               show={showSidebar}
               onHide={() => {
@@ -431,7 +511,7 @@ function ReceiptPage({
             <div
               className="d-flex flex-wrap justify-content-center gap-2 py-2 mb-3 shadow-sm rounded-pill"
               style={{
-               
+                background: "#f6faff",
                 borderRadius: 32,
                 minWidth: 330,
                 boxShadow: "0 2px 12px #d3e0f6",
@@ -441,15 +521,7 @@ function ReceiptPage({
                 size="md"
                 className="px-4 fw-bold"
                 variant={tabFilter === "all" ? "primary" : "outline-primary"}
-                style={{
-                  borderRadius: 20,
-                  minWidth: 110,
-                  transition: "0.2s",
-                  background:
-                    tabFilter === "all"
-                      ? "var(--bs-primary)"
-                      : "var(--app-body-bg)",
-                }}
+                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
                 onClick={() => setTabFilter("all")}
               >
                 ทั้งหมด{" "}
@@ -461,15 +533,7 @@ function ReceiptPage({
                 size="md"
                 className="px-4 fw-bold"
                 variant={tabFilter === "draft" ? "warning" : "outline-warning"}
-                style={{
-                  borderRadius: 20,
-                  minWidth: 110,
-                  transition: "0.2s",
-                  background:
-                    tabFilter === "draft"
-                      ? "var(--bs-warning)"
-                      : "var(--app-body-bg)",
-                }}
+                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
                 onClick={() => setTabFilter("draft")}
               >
                 รอตอบรับ{" "}
@@ -481,15 +545,7 @@ function ReceiptPage({
                 size="md"
                 className="px-4 fw-bold"
                 variant={tabFilter === "expired" ? "danger" : "outline-danger"}
-                style={{
-                  borderRadius: 20,
-                  minWidth: 110,
-                  transition: "0.2s",
-                  background:
-                    tabFilter === "expired"
-                      ? "var(--bs-danger)"
-                      : "var(--app-body-bg)",
-                }}
+                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
                 onClick={() => setTabFilter("expired")}
               >
                 พ้นกำหนด{" "}
@@ -503,15 +559,7 @@ function ReceiptPage({
                 variant={
                   tabFilter === "approved" ? "success" : "outline-success"
                 }
-                style={{
-                  borderRadius: 20,
-                  minWidth: 110,
-                  transition: "0.2s",
-                  background:
-                    tabFilter === "approved"
-                      ? "var(--bs-success)"
-                      : "var(--app-body-bg)",
-                }}
+                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
                 onClick={() => setTabFilter("approved")}
               >
                 ยอมรับแล้ว{" "}
@@ -525,18 +573,10 @@ function ReceiptPage({
                 variant={
                   tabFilter === "cancelled" ? "secondary" : "outline-secondary"
                 }
-                style={{
-                  borderRadius: 20,
-                  minWidth: 110,
-                  transition: "0.2s",
-                  background:
-                    tabFilter === "cancelled"
-                      ? "var(--bs-secondary)"
-                      : "var(--app-body-bg)",
-                }}
+                style={{ borderRadius: 20, minWidth: 110, transition: "0.2s" }}
                 onClick={() => setTabFilter("cancelled")}
               >
-                ปฎิเสธแล้ว{" "}
+                ปฏิเสธแล้ว{" "}
                 <span className="badge bg-light text-dark ms-1">
                   {countCancelled}
                 </span>
@@ -545,7 +585,7 @@ function ReceiptPage({
             <div
               className="text-center shadow-sm"
               style={{
-                background: "var(--app-body-bg)",
+                background: "#fff",
                 border: "1px solid #012974ff",
                 borderRadius: 18,
                 padding: "12px 32px",
@@ -587,15 +627,30 @@ function ReceiptPage({
                     />
                   </th>
                   <th>อัปเดตสถานะ</th>
-                  <th>ใบเสร็จรับเงิน</th>
+                  <th
+                    onClick={() => handleSort("receipt_ref")}
+                    style={{ cursor: "pointer" }}
+                  >
+                    ใบเสร็จรับเงิน {getSortIcon("receipt_ref")}
+                  </th>
                   <th>สถานะ</th>
                   <th>วันที่</th>
                   <th>ใบแจ้งหนี้</th>
                   <th>ชื่อลูกค้า</th>
                   <th>รายละเอียดการชำระเงิน</th>
                   <th>สินค้า</th>
-                  <th>ยอดเงินรวม</th>
-                  <th>ยอดสุทธิ</th>
+                  <th
+                    onClick={() => handleSort("subtotal")}
+                    style={{ cursor: "pointer" }}
+                  >
+                    ยอดเงินรวม {getSortIcon("subtotal")}
+                  </th>
+                  <th
+                    onClick={() => handleSort("total")}
+                    style={{ cursor: "pointer" }}
+                  >
+                    ยอดสุทธิ {getSortIcon("total")}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -643,6 +698,7 @@ function ReceiptPage({
                         <Dropdown>
                           <Dropdown.Toggle
                             size="sm"
+                            disabled={readOnly}
                             variant={
                               getQStatus(q) === "approved"
                                 ? "success"
@@ -713,6 +769,7 @@ function ReceiptPage({
                                   fontSize: 16,
                                 }}
                                 onClick={async () => {
+                                  if (readOnly) return;
                                   try {
                                     const res = await axios.get(
                                       `${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`,
@@ -771,6 +828,7 @@ function ReceiptPage({
                             cursor: "pointer",
                           }}
                           onClick={async () => {
+                            if (readOnly) return;
                             try {
                               const res = await axios.get(
                                 `${process.env.REACT_APP_API_URL}/api/quotations/${q.id}`,
