@@ -340,6 +340,8 @@ const registrationChecklists = require("./routes/registrationChecklists");
 const schedulerLineflex = require("./routes/schedulerlineflex");
 const automationRoutes = require("./routes/serviceContractAutomation");
 const bugTrackingRoutes = require("./routes/bugtracking");
+const regisTypeRoutes = require("./routes/regisType");
+const regisRoutes = require("./routes/regis");
 
 // const customerEmailsRouter = require('./routes/customerEmails');
 // NEW: LINE Group Sender router (prefix /api/linegroup)
@@ -464,6 +466,8 @@ app.use("/api/notes", notesRoute);
 app.use("/api/excel-editor", excelEditorRoutes);
 app.use("/api/monthly-tax-checklists", monthlyTaxChecklists);
 app.use("/api/registration-checklists", registrationChecklists);
+app.use("/api/regis", regisRoutes);
+app.use("/api/regis-type", regisTypeRoutes);
 app.use("/api", require("./routes/chartOfAccounts"));
 app.use("/api", require("./routes/companyContracts"));
 
