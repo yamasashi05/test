@@ -28,6 +28,48 @@ const blankItem = {
     remark: ''
 };
 
+const isDescriptionRow = (item = {}) => {
+    const normalizeText = (val) =>
+        typeof val === 'string' ? val.trim().toLowerCase() : '';
+
+    const flag = item?.is_description_only;
+    const normalizedFlag = normalizeText(flag);
+    if (
+        flag === true ||
+        flag === 1 ||
+        normalizedFlag === '1' ||
+        normalizedFlag === 'true'
+    ) {
+        return true;
+    }
+
+    const typeFields = [
+        normalizeText(item?.item_type),
+        normalizeText(item?.type),
+        normalizeText(item?.line_type),
+        normalizeText(item?.lineType),
+    ];
+    if (typeFields.some((t) => ['description', 'description-only', 'description_only', 'desc'].includes(t))) {
+        return true;
+    }
+
+    const hasProductCode = Boolean(item?.product_code);
+    const qty = Number(item?.quantity) || 0;
+    const price = Number(item?.unit_price) || 0;
+    const amount = qty * price;
+    const hasVat = Number(item?.item_vat_percent) > 0;
+    const hasWht = Number(item?.item_wht_value) > 0;
+    const hasDiscount = Number(item?.item_discount) > 0;
+
+    return !hasProductCode && amount === 0 && !hasVat && !hasWht && !hasDiscount;
+};
+
+const normalizeItem = (item = {}) => ({
+    ...blankItem,
+    ...item,
+    is_description_only: isDescriptionRow(item),
+});
+
 // เพิ่มฟังก์ชันสำหรับ format ชื่อลูกค้า
 function formatCustomerName(customer) {
     if (!customer) return '';
@@ -199,7 +241,7 @@ export default function InvoiceFormCreate({
                 due_date: quotation.due_date ? dayjs(quotation.due_date).format('YYYY-MM-DD') : '',
                 customer_id: quotation.customer_id || null,
                 items: (quotation.items && quotation.items.length > 0)
-                    ? quotation.items.map(item => ({ ...blankItem, ...item }))
+                    ? quotation.items.map(normalizeItem)
                     : [{ ...blankItem }],
             }));
         }
@@ -383,6 +425,7 @@ export default function InvoiceFormCreate({
             total,
             items: form.items.map(it => ({
                 ...it,
+                is_description_only: it.is_description_only || false,
                 quantity: Number(it.quantity) || 1,
                 unit_price: Number(it.unit_price) || 0,
                 item_discount: Number(it.item_discount) || 0,
@@ -416,6 +459,30 @@ export default function InvoiceFormCreate({
             setLoading(false);
         }
     };
+
+    const handleAddDescriptionOnly = () => {
+        setForm(prev => ({
+            ...prev,
+            items: [
+                ...prev.items,
+                {
+                    is_description_only: true,   // ⭐ จุดสำคัญที่สุด
+                    product_code: "",
+                    description: "",
+                    quantity: 1,
+                    unit_price: 0,
+                    item_discount: 0,
+                    item_wht_mode: "none",
+                    item_wht_value: 0,
+                    item_vat_percent: 0,
+                    remark: ""
+                }
+            ]
+        }));
+    };
+
+
+
 
     return (
         <Card className="shadow-sm mb-3">
@@ -622,109 +689,168 @@ export default function InvoiceFormCreate({
                                 {form.items.map((it, idx) => (
                                     <tr key={idx}>
                                         <td className="text-center">{idx + 1}</td>
+
+                                        {/* ==== DESCRIPTION COLUMN ==== */}
                                         <td>
-                                            <div style={{ marginBottom: '4px' }}>
-                                                <Select
-                                                    options={accounts.map(a => ({
-                                                        value: a.product_code || a.account_code,
-                                                        label: `${a.product_code || a.account_code} - ${a.product_name || a.account_name_th}`
-                                                    }))}
-                                                    value={it.product_code ? {
-                                                        value: it.product_code,
-                                                        label: accounts.find(a => (a.product_code || a.account_code) === it.product_code)
-                                                            ? `${it.product_code} - ${(accounts.find(a => (a.product_code || a.account_code) === it.product_code)?.product_name || accounts.find(a => (a.product_code || a.account_code) === it.product_code)?.account_name_th)}`
-                                                            : it.product_code
-                                                    } : null}
-                                                    onChange={option => handleAccountSelect(idx, option)}
-                                                    placeholder="เลือก/ค้นหา..."
-                                                    menuPortalTarget={document.body}
-                                                    styles={{
-                                                        menuPortal: base => ({ ...base, zIndex: 9999 }),
-                                                        control: base => ({ ...base, minHeight: '30px' })
-                                                    }}
+                                            {/* ถ้าเป็น description-only → ให้โชว์เฉพาะ input description */}
+                                            {it.is_description_only ? (
+                                                <Form.Control
+                                                    type="text"
+                                                    size="sm"
+                                                    placeholder="รายละเอียด..."
+                                                    value={it.description || ''}
+                                                    onChange={e => handleItemChange(idx, 'description', e.target.value)}
                                                 />
-                                            </div>
-                                            <Form.Control
-                                                type="text" size="sm"
-                                                placeholder="รายละเอียด..."
-                                                value={it.description || ''}
-                                                onChange={e => handleItemChange(idx, 'description', e.target.value)}
-                                            />
+                                            ) : (
+                                                <>
+                                                    <div style={{ marginBottom: '4px' }}>
+                                                        <Select
+                                                            options={accounts.map(a => ({
+                                                                value: a.product_code || a.account_code,
+                                                                label: `${a.product_code || a.account_code} - ${a.product_name || a.account_name_th}`
+                                                            }))}
+                                                            value={it.product_code ? {
+                                                                value: it.product_code,
+                                                                label: accounts.find(a => (a.product_code || a.account_code) === it.product_code)
+                                                                    ? `${it.product_code} - ${(accounts.find(a => (a.product_code || a.account_code) === it.product_code)?.product_name ||
+                                                                        accounts.find(a => (a.product_code || a.account_code) === it.product_code)?.account_name_th)}`
+                                                                    : it.product_code
+                                                            } : null}
+                                                            onChange={option => handleAccountSelect(idx, option)}
+                                                            placeholder="เลือก/ค้นหา..."
+                                                            menuPortalTarget={document.body}
+                                                            styles={{
+                                                                menuPortal: base => ({ ...base, zIndex: 9999 }),
+                                                                control: base => ({ ...base, minHeight: '30px' })
+                                                            }}
+                                                        />
+                                                    </div>
+
+                                                    <Form.Control
+                                                        type="text"
+                                                        size="sm"
+                                                        placeholder="รายละเอียด..."
+                                                        value={it.description || ''}
+                                                        onChange={e => handleItemChange(idx, 'description', e.target.value)}
+                                                    />
+                                                </>
+                                            )}
                                         </td>
-                                        <td>
-                                            <Form.Control
-                                                type="number" size="sm" className="text-end" min="1"
-                                                value={it.quantity}
-                                                onChange={e => handleItemChange(idx, 'quantity', e.target.value)}
-                                            />
-                                        </td>
-                                        <td>
-                                            <Form.Control
-                                                type="number" size="sm" className="text-end" min="0" step="0.01"
-                                                value={it.unit_price}
-                                                onChange={e => handleItemChange(idx, 'unit_price', e.target.value)}
-                                            />
-                                        </td>
-                                        <td>
-                                            <Form.Control
-                                                type="number" size="sm" className="text-end" min="0" step="0.01"
-                                                value={it.item_discount}
-                                                onChange={e => handleItemChange(idx, 'item_discount', e.target.value)}
-                                            />
-                                        </td>
-                                        <td>
-                                            <Form.Select
-                                                size="sm"
-                                                value={it.item_wht_mode}
-                                                onChange={e => handleItemChange(idx, 'item_wht_mode', e.target.value)}
-                                            >
-                                                {whtModes.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
-                                            </Form.Select>
-                                        </td>
-                                        <td>
-                                            <Form.Control
-                                                type="number" size="sm" className="text-end" min="0"
-                                                value={it.item_wht_value}
-                                                onChange={e => handleItemChange(idx, 'item_wht_value', e.target.value)}
-                                                disabled={it.item_wht_mode === 'none'}
-                                            />
-                                        </td>
-                                        <td>
-                                            <Form.Select
-                                                size="sm"
-                                                value={it.item_vat_percent}
-                                                onChange={e => handleItemChange(idx, 'item_vat_percent', e.target.value)}
-                                            >
-                                                {vatRates.map(v => <option key={v.value} value={v.value}>{v.label}</option>)}
-                                            </Form.Select>
-                                        </td>
-                                        <td>
-                                            <Form.Control
-                                                type="text" size="sm"
-                                                value={it.remark || ''}
-                                                onChange={e => handleItemChange(idx, 'remark', e.target.value)}
-                                            />
-                                        </td>
+
+                                        {/* ==== OTHER COLUMNS ==== */}
+                                        {/* ถ้าเป็น description-only → render ช่องว่าง (ไม่แตะโครงสร้าง UI) */}
+                                        {it.is_description_only ? (
+                                            <>
+                                                <td></td>
+                                                <td></td>
+                                                <td></td>
+                                                <td></td>
+                                                <td></td>
+                                                <td></td>
+                                                <td></td>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <td>
+                                                    <Form.Control
+                                                        type="number" size="sm" className="text-end" min="1"
+                                                        value={it.quantity}
+                                                        onChange={e => handleItemChange(idx, 'quantity', e.target.value)}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <Form.Control
+                                                        type="number" size="sm" className="text-end" min="0" step="0.01"
+                                                        value={it.unit_price}
+                                                        onChange={e => handleItemChange(idx, 'unit_price', e.target.value)}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <Form.Control
+                                                        type="number" size="sm" className="text-end" min="0" step="0.01"
+                                                        value={it.item_discount}
+                                                        onChange={e => handleItemChange(idx, 'item_discount', e.target.value)}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <Form.Select
+                                                        size="sm"
+                                                        value={it.item_wht_mode}
+                                                        onChange={e => handleItemChange(idx, 'item_wht_mode', e.target.value)}
+                                                    >
+                                                        {whtModes.map(m => (
+                                                            <option key={m.value} value={m.value}>{m.label}</option>
+                                                        ))}
+                                                    </Form.Select>
+                                                </td>
+                                                <td>
+                                                    <Form.Control
+                                                        type="number" size="sm" className="text-end" min="0"
+                                                        value={it.item_wht_value}
+                                                        onChange={e => handleItemChange(idx, 'item_wht_value', e.target.value)}
+                                                        disabled={it.item_wht_mode === 'none'}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <Form.Select
+                                                        size="sm"
+                                                        value={it.item_vat_percent}
+                                                        onChange={e => handleItemChange(idx, 'item_vat_percent', e.target.value)}
+                                                    >
+                                                        {vatRates.map(v => (
+                                                            <option key={v.value} value={v.value}>{v.label}</option>
+                                                        ))}
+                                                    </Form.Select>
+                                                </td>
+                                                <td>
+                                                    <Form.Control
+                                                        type="text"
+                                                        size="sm"
+                                                        value={it.remark || ''}
+                                                        onChange={e => handleItemChange(idx, 'remark', e.target.value)}
+                                                    />
+                                                </td>
+                                            </>
+                                        )}
+
+                                        {/* Delete button (เหมือนเดิม) */}
                                         <td className="text-center">
                                             <Button
-                                                variant="outline-danger" size="sm"
+                                                variant="outline-danger"
+                                                size="sm"
                                                 className="rounded-circle"
                                                 onClick={() => handleRemoveItem(idx)}
-                                                disabled={form.items.length <= 1}
                                             >
                                                 <i className="bi bi-trash" />
                                             </Button>
                                         </td>
                                     </tr>
                                 ))}
+
+                                {/* ปุ่มเพิ่มรายการ */}
                                 <tr>
                                     <td colSpan={10} className="text-center bg-white">
-                                        <Button variant="outline-primary" size="sm" className="rounded-pill px-4" onClick={handleAddItem}>
+                                        <Button
+                                            variant="outline-primary"
+                                            size="sm"
+                                            className="rounded-pill px-4"
+                                            onClick={handleAddItem}
+                                        >
                                             <i className="bi bi-plus-circle me-1" /> เพิ่มรายการ
+                                        </Button>
+
+                                        <Button
+                                            variant="outline-secondary"
+                                            size="sm"
+                                            className="rounded-pill px-4"
+                                            onClick={handleAddDescriptionOnly}
+                                        >
+                                            <i className="bi bi-journal-text me-1" /> เพิ่มรายละเอียด
                                         </Button>
                                     </td>
                                 </tr>
                             </tbody>
+
                         </Table>
                     </Card.Body>
                 </Card>

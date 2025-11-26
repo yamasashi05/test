@@ -17,6 +17,55 @@ const buildInvoiceSubject = (shortName, identifier) => {
     return cleanIdentifier ? `Invoice - ${cleanIdentifier}` : 'Invoice -';
 };
 
+const isDescriptionRow = (item = {}) => {
+    const normalizeText = (val) =>
+        typeof val === 'string' ? val.trim().toLowerCase() : '';
+
+    const flag = item?.is_description_only;
+    const normalizedFlag = normalizeText(flag);
+    if (
+        flag === true ||
+        flag === 1 ||
+        normalizedFlag === '1' ||
+        normalizedFlag === 'true'
+    ) {
+        return true;
+    }
+
+    const typeFields = [
+        normalizeText(item?.item_type),
+        normalizeText(item?.type),
+        normalizeText(item?.line_type),
+        normalizeText(item?.lineType),
+    ];
+    if (typeFields.some((t) => ['description', 'description-only', 'description_only', 'desc'].includes(t))) {
+        return true;
+    }
+
+    const hasProductCode = Boolean(item?.product_code);
+    const qty = Number(item?.quantity) || 0;
+    const price = Number(item?.unit_price) || 0;
+    const amount = qty * price;
+    const hasVat = Number(item?.item_vat_percent) > 0;
+    const hasWht = Number(item?.item_wht_value) > 0;
+    const hasDiscount = Number(item?.item_discount) > 0;
+
+    // Treat rows with only description text and no monetary impact as description-only
+    if (!hasProductCode && amount === 0 && !hasVat && !hasWht && !hasDiscount) {
+        return true;
+    }
+
+    return false;
+};
+
+const normalizeItems = (items = []) =>
+    Array.isArray(items)
+        ? items.map((item) => ({
+            ...item,
+            is_description_only: isDescriptionRow(item),
+        }))
+        : [];
+
 export default function InvoicePaperPage() {
     const { id } = useParams();
     const [quotation, setQuotation] = useState(null);
@@ -57,7 +106,7 @@ export default function InvoicePaperPage() {
             headers: { Authorization: `Bearer ${token}` }
         })
         .then((res) => {
-            const q = { ...res.data, items: res.data.items || [] };
+            const q = { ...res.data, items: normalizeItems(res.data.items) };
             console.log('Quotation data:', q); // Log quotation data
             setQuotation(q);
             setLoading(false);
