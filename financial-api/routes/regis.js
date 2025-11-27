@@ -1,7 +1,7 @@
-// routes/regis.js
+
 const express = require("express");
 const router = express.Router();
-const db = require("../db"); // mysql2 pool/connection
+const db = require("../db");
 const authenticateToken = require("../middleware/authenticateToken");
 
 // -------------------------------
@@ -67,13 +67,19 @@ router.get("/", authenticateToken, (req, res) => {
 
 // -------------------------------
 // GET /api/regis/customers
-// ดึงรายชื่อลูกค้าแบบย่อ (id + name เท่านั้น)
+// ดึงรายชื่อลูกค้า + tax_id + ที่อยู่
 // -------------------------------
 router.get("/customers", authenticateToken, (req, res) => {
     const sql = `
     SELECT
       id,
-      name
+      name,
+      tax_id,
+      address,
+      subdistrict,
+      district,
+      province,
+      zipcode
     FROM customers
     ORDER BY name ASC
   `;
@@ -157,7 +163,7 @@ router.get("/:id", authenticateToken, (req, res) => {
 
 // -------------------------------
 // POST /api/regis
-// สร้าง regis ใหม่ + auto generate regis_order_id + created_by จาก JWT
+// regis_order_id มาจาก FE
 // -------------------------------
 router.post("/", authenticateToken, async (req, res) => {
     try {
@@ -171,15 +177,17 @@ router.post("/", authenticateToken, async (req, res) => {
             regis_type,
             customer_id,
             project_name,
+            regis_order_id, //  👈 มาจาก FE
             invoice_status,
             prepared_by,
             date_finish,
         } = req.body || {};
 
-        if (!sme_company_id || !regis_type || !customer_id) {
+        // === Validate field ที่จำเป็น ===
+        if (!sme_company_id || !regis_type || !customer_id || !regis_order_id) {
             return sendError(
                 res,
-                "กรุณาระบุ sme_company_id, regis_type และ customer_id ให้ครบถ้วน",
+                "กรุณาระบุ sme_company_id, regis_type, customer_id และ regis_order_id ให้ครบถ้วน",
                 400
             );
         }
@@ -190,45 +198,14 @@ router.post("/", authenticateToken, async (req, res) => {
                 ? invoice_status
                 : "no_invoice";
 
-        // 1) ดึงประเภทงานจาก regis_type เพื่อเอา prefix (เช่น RD)
-        const [typeRows] = await db
-            .promise()
-            .query("SELECT id, type_name, type_code FROM regis_type WHERE id = ?", [
-                regis_type,
-            ]);
-
-        if (!typeRows.length) {
-            return sendError(res, "regis_type ไม่ถูกต้อง", 400);
+        const [dup] = await db.promise().query(
+            "SELECT id FROM regis WHERE regis_order_id = ? LIMIT 1",
+            [regis_order_id]
+        );
+        if (dup.length) {
+            return sendError(res, "regis_order_id นี้ถูกใช้แล้ว", 400);
         }
 
-        const prefixName = typeRows[0].type_name;
-
-        // 2) สร้าง prefix YYMM
-        const now = new Date();
-        const yy = String(now.getFullYear()).slice(-2);
-        const mm = String(now.getMonth() + 1).padStart(2, "0");
-        const prefix = `${prefixName}-${yy}${mm}`;
-
-        // 3) หาเลขลำดับล่าสุดของ prefix นี้
-        const [seqRows] = await db
-            .promise()
-            .query(
-                `
-        SELECT
-          MAX(CAST(RIGHT(regis_order_id, 4) AS UNSIGNED)) AS last_seq
-        FROM regis
-        WHERE regis_order_id LIKE ?
-      `,
-                [`${prefix}%`]
-            );
-
-        const lastSeq = seqRows[0]?.last_seq || 0;
-        const nextSeq = lastSeq + 1;
-        const seqStr = String(nextSeq).padStart(4, "0");
-
-        const regisOrderId = `${prefix}${seqStr}`;
-
-        // 4) INSERT regis
         const [insertResult] = await db
             .promise()
             .query(
@@ -249,7 +226,7 @@ router.post("/", authenticateToken, async (req, res) => {
                 [
                     sme_company_id,
                     createdBy,
-                    regisOrderId,
+                    regis_order_id,       // 👈 ใช้ค่าจาก FE
                     regis_type,
                     customer_id,
                     project_name || null,
@@ -261,7 +238,7 @@ router.post("/", authenticateToken, async (req, res) => {
 
         const newId = insertResult.insertId;
 
-        // 5) ดึงข้อมูลกลับ (join ครบ) ส่งให้ FE ใช้ต่อ
+        // ดึงข้อมูลกลับ (join ครบ) ส่งให้ FE ใช้ต่อ
         const [rows] = await db
             .promise()
             .query(
@@ -306,8 +283,14 @@ router.post("/", authenticateToken, async (req, res) => {
         sendSuccess(res, rows[0], "เพิ่ม regis สำเร็จ");
     } catch (err) {
         console.error("Error creating regis:", err);
-        sendError(res, err);
+
+        if (err.code === "ER_DUP_ENTRY") {
+            return sendError(res, "regis_order_id นี้ถูกใช้แล้ว (DB กันซ้ำ)", 400);
+        }
+
+        return sendError(res, err);
     }
+
 });
 
 // -------------------------------
@@ -385,7 +368,7 @@ router.put("/:id", authenticateToken, (req, res) => {
             return sendError(res, "ไม่พบ regis ที่ต้องการแก้ไข", 404);
         }
 
-        // ดึงข้อมูลล่าสุดกลับ
+
         const selectSql = `
       SELECT
         r.id,
