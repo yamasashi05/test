@@ -1,131 +1,71 @@
-// RegistrationPaper.js
 import React from "react";
-import "./RegistrationPaper.css";
+import "./RegistrationPaper.css"; // สร้างไฟล์นี้ไว้ใส่สไตล์เหมือน A4
+import logo from "./favicon.jpg";
 
-
-export default function RegistrationPaper({ data = {}, items = [], company = {}, copyType = 'original' }) {
-
-    const fmt = n =>
-        (+n || 0).toLocaleString(undefined, { minimumFractionDigits: 2 });
-
-    const fmtDate = d =>
-        d ? new Date(d).toLocaleDateString("th-TH", {
-            year: "numeric", month: "short", day: "numeric"
-        }) : "-";
-
-    // แบ่งหน้าเหมือน invoice
-    const chunkSize = 10;
-    const pages = [];
-    for (let i = 0; i < items.length; i += chunkSize) {
-        pages.push(items.slice(i, i + chunkSize));
-    }
+export default function RegistrationPaper({ data = {} }) {
+    const fmtDate = (d) =>
+        d ? new Date(d).toLocaleDateString("th-TH") : "-";
 
     return (
-        <>
-            {pages.map((pageItems, pageIndex) => {
-                const emptyRowCount = Math.max(0, chunkSize - pageItems.length);
+        <div className="a4-paper" style={{ padding: "40px", fontFamily: "sans-serif" }}>
+            {/* Header */}
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <div>
+                    <img src={logo} alt="logo" style={{ height: 80 }} />
+                </div>
+                <div style={{ textAlign: "right" }}>
+                    <h2>Registration Document</h2>
+                    <div>เลขที่เอกสาร: <b>{data.orderNo || "-"}</b></div>
+                    <div>วันที่ออกเอกสาร: <b>{fmtDate(data.createdAt)}</b></div>
+                </div>
+            </div>
 
-                return (
-                    <div key={pageIndex} className="regpaper-a4" style={{ position: "relative" }}>
+            <hr style={{ margin: "20px 0" }} />
 
-                        {/* HEADER */}
-                        <div className="regpaper-header">
-                           <img src={process.env.PUBLIC_URL + "/favicon.jpg"} alt="logo" className="regpaper-logo" />
+            {/* Body */}
+            <h3>รายละเอียดการลงทะเบียน</h3>
 
+            <div style={{ marginTop: 10 }}>
+                <b>ลูกค้า:</b> {data.customerName || "-"}
+            </div>
+            <div>
+                <b>บริษัท:</b> {data.companyName || "-"}
+            </div>
+            <div>
+                <b>งานที่ทำ:</b> {data.purpose || "-"}
+            </div>
+            <div>
+                <b>จำนวนงาน:</b> {data.workCount || "-"}
+            </div>
+            <div>
+                <b>สถานะใบแจ้งหนี้:</b> {data.invoiceStatus || "-"}
+            </div>
+            <div>
+                <b>ผู้เตรียมข้อมูล:</b> {data.preparedBy || "-"}
+            </div>
 
-                            <div className="regpaper-head-right">
-                                <div className="regpaper-title">
-                                    ใบงานทะเบียน <span className="en">Registration Form</span> |
-                                    {copyType === "original" ? " ต้นฉบับ" : " สำเนา"}
-                                </div>
+            <div style={{ marginTop: 20 }}>
+                <b>นัดหมาย / วันที่ต้องส่งของ:</b> {fmtDate(data.dueDate)}
+            </div>
 
-                                <div>เลขที่เอกสาร: <b>{data.regis_no || "-"}</b></div>
-                                <div>วันที่สร้าง: <b>{fmtDate(data.created_at)}</b></div>
-                            </div>
-                        </div>
+            <div style={{ marginTop: 20 }}>
+                <b>หมายเหตุ:</b> <br />
+                {data.note || "-"}
+            </div>
 
-                        {/* COMPANY INFO */}
-                        <div className="regpaper-company">
-                            <div className="name">{company.company_name}</div>
-                            <div className="addr">{company.address}</div>
-                            <div className="tax">เลขที่ผู้เสียภาษี {company.tax_id}</div>
-                            <div className="contact">
-                                📞 {company.tel} ✉ {company.email}
-                            </div>
-                        </div>
-
-                        {/* USER INFO */}
-                        <div className="regpaper-meta">
-                            <div>
-                                <b>ชื่องานทะเบียน:</b> {data.title}
-                            </div>
-                            <div>
-                                <b>ประเภทงาน:</b> {data.type_name}
-                            </div>
-                            <div>
-                                <b>ผู้รับผิดชอบ:</b> {data.created_by_username}
-                            </div>
-                        </div>
-
-                        {/* TABLE */}
-                        <table className="regpaper-table">
-                            <thead>
-                                <tr>
-                                    <th style={{ width: 50 }}>ลำดับ</th>
-                                    <th>รายการ</th>
-                                    <th style={{ width: 80 }}>จำนวน</th>
-                                    <th style={{ width: 120 }}>หมายเหตุ</th>
-                                </tr>
-                            </thead>
-
-                            <tbody>
-                                {pageItems.map((it, idx) => (
-                                    <tr key={idx}>
-                                        <td>{(pageIndex * chunkSize) + idx + 1}</td>
-                                        <td>{it.name}</td>
-                                        <td className="text-center">{it.qty || "-"}</td>
-                                        <td>{it.remark || "-"}</td>
-                                    </tr>
-                                ))}
-
-                                {/* empty rows */}
-                                {Array.from({ length: emptyRowCount }).map((_, i) => (
-                                    <tr key={`empty-${i}`}>
-                                        <td>&nbsp;</td>
-                                        <td></td>
-                                        <td></td>
-                                        <td></td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-
-                        {/* FINAL PAGE ONLY */}
-                        {pageIndex === pages.length - 1 && (
-                            <>
-                                <div className="regpaper-sign">
-                                    <div>
-                                        <div className="sign-line"></div>
-                                        <div>ผู้จัดทำ / Prepared By</div>
-                                        <div>วันที่ __________________</div>
-                                    </div>
-
-                                    <div>
-                                        <div className="sign-line"></div>
-                                        <div>ผู้อนุมัติ / Approved By</div>
-                                        <div>วันที่ __________________</div>
-                                    </div>
-                                </div>
-                            </>
-                        )}
-
-                        {/* PAGE NUMBER */}
-                        <div className="regpaper-page">
-                            หน้า {pageIndex + 1} / {pages.length}
-                        </div>
+            {/* Signature */}
+            <div style={{ marginTop: 80, display: "flex", justifyContent: "space-between" }}>
+                <div style={{ width: "40%", textAlign: "center" }}>
+                    <div style={{ borderTop: "1px solid #000", paddingTop: 8 }}>
+                        ผู้บันทึกข้อมูล
                     </div>
-                );
-            })}
-        </>
+                </div>
+                <div style={{ width: "40%", textAlign: "center" }}>
+                    <div style={{ borderTop: "1px solid #000", paddingTop: 8 }}>
+                        ผู้อนุมัติ
+                    </div>
+                </div>
+            </div>
+        </div>
     );
 }
