@@ -1,237 +1,178 @@
 const express = require("express");
 const router = express.Router();
-const pool = require("../db");
+const db = require("../db");
 const authenticateToken = require("../middleware/authenticateToken");
 
 // -------------------------------
-// Helper: response format
+// Helper: Response format
 // -------------------------------
 function sendSuccess(res, data, message = "success") {
-  res.json({ success: true, message, data });
+    res.json({ success: true, message, data });
 }
 
 function sendError(res, error, status = 500) {
-  console.error("[regis error]:", error);
-  res.status(status).json({
-    success: false,
-    message:
-      typeof error === "string"
-        ? error
-        : error.message || "Internal Server Error",
-  });
+    console.error("[regis_items error]:", error);
+    res.status(status).json({
+        success: false,
+        message: typeof error === "string" ? error : error.message,
+    });
 }
 
 
-//-------------------------------
-//GET regis items
-//-------------------------------
-
+// -------------------------------
+// GET /api/regis-items?regis_id=1
+// ดึง regis_items ของเอกสาร regis เฉพาะชุด
+// -------------------------------
 router.get("/", authenticateToken, async (req, res) => {
-  try {
-    const { regis_id } = req.query; 
+    try {
+        const { regis_id } = req.query;
 
-    let sql = "SELECT * FROM regis_items";
-    const params = [];
-
-    if (regis_id) {
-      sql += " WHERE regis_id = ?";
-      params.push(regis_id);
-    }
-
-    sql += " ORDER BY id DESC";
-
-    const [rows] = await pool.promise().query(sql, params);
-
-    sendSuccess(res, rows);
-  } catch (error) {
-    sendError(res, error);
-  }
-});
-
-//-------------------------------
-// regis id
-//-------------------------------
-router.get("/regis", authenticateToken, async (req, res) => {
-  try {
-    const { id } = req.query;
-
-    let sql = `
-            SELECT r.*, ri.id AS regis_item_id, ri.product_code, ri.quantity, ri.amount
-            FROM regis r
-            LEFT JOIN regis_items ri ON ri.regis_id = r.id
+        let sql = `
+            SELECT 
+                i.*,
+                coa.product_name,
+                CONCAT(i.product_code, ' - ', coa.product_name) AS product_label
+            FROM regis_items i
+            LEFT JOIN chart_of_accounts_sub coa
+                ON i.product_code = coa.product_code
         `;
-    let params = [];
+        const params = [];
 
-    if (id) {
-      sql += " WHERE r.id = ?";
-      params.push(id);
+        if (regis_id) {
+            sql += " WHERE i.regis_id = ?";
+            params.push(regis_id);
+        }
+
+        sql += " ORDER BY i.id ASC";
+
+        const [rows] = await db.promise().query(sql, params);
+        return sendSuccess(res, rows);
+    } catch (error) {
+        return sendError(res, error);
     }
-
-    sql += " ORDER BY r.id, r.regis_order_id";
-
-    const [rows] = await pool.promise().query(sql, params);
-
-    sendSuccess(res, rows);
-  } catch (error) {
-    console.error("Error fetching regis:", error);
-    sendError(res, error);
-  }
 });
 
-//-------------------------------
-// regisitem+chartsofaccoutssub
-//-------------------------------
-
-router.get("/chart_of_accounts_sub", authenticateToken, async (req, res) => {
-  try {
-    const { sub_account_id } = req.query;
-
-    let sql = "SELECT * FROM chart_of_accounts_sub";
-    let params = [];
-
-    if (sub_account_id) {
-      sql += " WHERE sub_account_id = ?";
-      params.push(sub_account_id);
-    }
-
-    sql += " ORDER BY sub_account_id, product_code";
-
-    const [rows] = await pool.promise().query(sql, params);
-
-    sendSuccess(res, rows);
-  } catch (error) {
-    console.error("Error fetching sub accounts:", error);
-    sendError(res, error);
-  }
-});
-
-
-
-// GET /regis-items/:id (เฉพาะ id)
+// -------------------------------
+// GET /api/regis-items/:id
+// ดึง regis_item รายการเดียว
+// -------------------------------
 router.get("/:id", authenticateToken, async (req, res) => {
-  try {
-    const { id } = req.params;
-    const sql = "SELECT * FROM regis_items WHERE id = ?";
+    try {
+        const { id } = req.params;
 
-    const [rows] = await pool.promise().query(sql, [id]);
+        const sql = `
+            SELECT 
+                i.*,
+                coa.product_name,
+                CONCAT(i.product_code, ' - ', coa.product_name) AS product_label
+            FROM regis_items i
+            LEFT JOIN chart_of_accounts_sub coa
+                ON i.product_code = coa.product_code
+            WHERE i.id = ?
+            LIMIT 1
+        `;
 
-    if (rows.length === 0) {
-      return sendError(res, "Item not found", 404);
+        const [rows] = await db.promise().query(sql, [id]);
+
+        if (!rows.length) return sendError(res, "Item not found", 404);
+
+        return sendSuccess(res, rows[0]);
+    } catch (error) {
+        return sendError(res, error);
     }
-
-    sendSuccess(res, rows[0]);
-  } catch (error) {
-    sendError(res, error);
-  }
 });
 
 
 // -------------------------------
-// POST (เพิ่มข้อมูลใหม่) - รองรับ Promise/Async-Await
+// POST /api/regis-items
+// เพิ่มรายการสินค้าใหม่ใน regis
 // -------------------------------
 router.post("/", authenticateToken, async (req, res) => {
-  try {
-    const { regis_id, product_code, quantity, amount, description } = req.body;
+    try {
+        const { regis_id, product_code, quantity, amount, description } = req.body;
 
-    const created_by = req.user?.id || req.user?.user_id || 0;
+        if (!regis_id || !product_code)
+            return sendError(res, "กรุณาระบุ regis_id และ product_code", 400);
 
-    if (!regis_id || !product_code) {
-      return sendError(res, "กรุณาระบุ regis_id และ product_code", 400);
-    }
+        const created_by = req.user?.id;
 
-    const sql = `
+        const sql = `
             INSERT INTO regis_items 
-            (regis_id, product_code, quantity, amount, description, created_by, created_at, updated_at) 
+            (regis_id, product_code, quantity, amount, description, created_by, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())
         `;
 
-    const values = [
-      regis_id,
-      product_code,
-      quantity || 1,
-      amount || 0.0,
-      description || null,
-      created_by,
-    ];
+        const params = [
+            regis_id,
+            product_code,
+            quantity || 1,
+            amount || 0.0,
+            description || null,
+            created_by,
+        ];
 
-    const [result] = await pool.promise().query(sql, values);
+        const [result] = await db.promise().query(sql, params);
 
-    sendSuccess(res, {
-      id: result.insertId,
-      regis_id,
-      product_code,
-      message: "เพิ่มข้อมูลสำเร็จ",
-    });
-  } catch (error) {
-    console.error("Database Error:", error);
-    sendError(res, error);
-  }
+        return sendSuccess(res, {
+            id: result.insertId,
+            regis_id,
+            product_code,
+        }, "เพิ่มรายการสินค้าสำเร็จ");
+    } catch (error) {
+        return sendError(res, error);
+    }
 });
 
 // -------------------------------
-// PUT (แก้ไขข้อมูล) - รองรับ Promise/Async-Await
+// PUT /api/regis-items/:id
+// แก้ไขรายการสินค้า
 // -------------------------------
 router.put("/:id", authenticateToken, async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { regis_id, product_code, quantity, amount, description } = req.body;
+    try {
+        const { id } = req.params;
+        const { product_code, quantity, amount, description } = req.body;
 
-    if (!id) {
-      return sendError(res, "กรุณาระบุ id ของรายการที่ต้องการแก้ไข", 400);
+        const sql = `
+            UPDATE regis_items
+            SET 
+                product_code = ?,
+                quantity = ?,
+                amount = ?,
+                description = ?,
+                updated_at = NOW()
+            WHERE id = ?
+        `;
+
+        const params = [product_code, quantity, amount, description, id];
+
+        const [result] = await db.promise().query(sql, params);
+
+        if (result.affectedRows === 0)
+            return sendError(res, "ไม่พบข้อมูลสำหรับอัปเดต", 404);
+
+        return sendSuccess(res, { id }, "อัปเดตรายการสินค้าเรียบร้อย");
+    } catch (error) {
+        return sendError(res, error);
     }
-
-    const sql = `
-        UPDATE regis_items
-        SET regis_id = ?,
-            product_code = ?,
-            quantity = ?,
-            amount = ?,
-            description = ?,
-            updated_at = NOW()
-        WHERE id = ?`;
-
-    const values = [regis_id, product_code, quantity, amount, description, id];
-
-    const [result] = await pool.promise().query(sql, values);
-
-    if (result.affectedRows === 0) {
-      return sendError(res, "ไม่พบข้อมูลที่ต้องการแก้ไข", 404);
-    }
-
-    sendSuccess(
-      res,
-      { id, regis_id, product_code, quantity, amount, description },
-      "แก้ไขข้อมูลสำเร็จ"
-    );
-  } catch (error) {
-    console.error("Update Error:", error);
-    sendError(res, error);
-  }
 });
 
 // -------------------------------
-// DELETE (ลบข้อมูล) - รองรับ Promise/Async-Await
+// DELETE /api/regis-items/:id
 // -------------------------------
 router.delete("/:id", authenticateToken, async (req, res) => {
-  try {
-    const { id } = req.params;
+    try {
+        const { id } = req.params;
 
-    if (!id) {
-      return sendError(res, "กรุณาระบุ id ของรายการที่ต้องการลบ", 400);
+        const sql = "DELETE FROM regis_items WHERE id = ?";
+        const [result] = await db.promise().query(sql, [id]);
+
+        if (result.affectedRows === 0)
+            return sendError(res, "ไม่พบข้อมูลที่ต้องการลบ", 404);
+
+        return sendSuccess(res, { id }, "ลบรายการสินค้าเรียบร้อย");
+    } catch (error) {
+        return sendError(res, error);
     }
-
-    const sql = "DELETE FROM regis_items WHERE id = ?";
-    const [result] = await pool.promise().query(sql, [id]);
-
-    if (result.affectedRows === 0) {
-      return sendError(res, "ไม่พบข้อมูลที่ต้องการลบ", 404);
-    }
-
-    sendSuccess(res, { id, message: "ลบข้อมูลสำเร็จ" });
-  } catch (error) {
-    console.error("Delete Error:", error);
-    sendError(res, error);
-  }
 });
 
 module.exports = router;
