@@ -471,6 +471,7 @@ app.use("/api/registration-checklists", registrationChecklists);
 app.use("/api/regis", regisRoutes);
 app.use("/api/regis-type", regisTypeRoutes);
 app.use("/api/regis-items", regisItemsRoutes);
+app.use("/api/regis-items", require("./routes/regisItemsRoutes"));
 app.use("/api", require("./routes/chartOfAccounts"));
 app.use("/api", require("./routes/companyContracts"));
 
