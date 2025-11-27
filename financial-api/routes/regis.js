@@ -201,13 +201,13 @@ router.post("/", authenticateToken, async (req, res) => {
             return sendError(res, "regis_type ไม่ถูกต้อง", 400);
         }
 
-        const prefixName = typeRows[0].type_name; // เช่น "RD"
+        const prefixName = typeRows[0].type_name;
 
         // 2) สร้าง prefix YYMM
         const now = new Date();
         const yy = String(now.getFullYear()).slice(-2);
         const mm = String(now.getMonth() + 1).padStart(2, "0");
-        const prefix = `${prefixName}-${yy}${mm}`; // RD-2511
+        const prefix = `${prefixName}-${yy}${mm}`;
 
         // 3) หาเลขลำดับล่าสุดของ prefix นี้
         const [seqRows] = await db
@@ -224,9 +224,9 @@ router.post("/", authenticateToken, async (req, res) => {
 
         const lastSeq = seqRows[0]?.last_seq || 0;
         const nextSeq = lastSeq + 1;
-        const seqStr = String(nextSeq).padStart(4, "0"); // 1 -> "0001"
+        const seqStr = String(nextSeq).padStart(4, "0");
 
-        const regisOrderId = `${prefix}${seqStr}`; // RD-25110001
+        const regisOrderId = `${prefix}${seqStr}`;
 
         // 4) INSERT regis
         const [insertResult] = await db
