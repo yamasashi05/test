@@ -3,11 +3,12 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   AiOutlineTeam
 } from "react-icons/ai";
-import { FaRegBuilding, FaChartBar, FaUserFriends, FaClipboardList, FaUsersCog , FaUserPlus,FaUserEdit, FaUserShield } from "react-icons/fa";
-import { TbChartRadar,TbContract } from "react-icons/tb";
+import { FaRegBuilding, FaChartBar, FaUserFriends, FaClipboardList, FaUsersCog, FaUserPlus, FaUserEdit, FaUserShield } from "react-icons/fa";
+import { TbChartRadar, TbContract } from "react-icons/tb";
 import { BsChevronRight, BsChevronDown } from "react-icons/bs";
 import "../Setting/SettingsSideNav.css";
 import { isPathAllowedForRole } from "../Components/accessControl";
+import { FaFileSignature } from "react-icons/fa";
 
 export default function SettingsSideNav() {
   const navigate = useNavigate();
@@ -41,6 +42,7 @@ export default function SettingsSideNav() {
       role: "User Settings",
       manageUsers: "Manage Users",
       userProfile: "User Profile",
+      registrationWork: "Registration Works",
     },
     th: {
       header: "ตั้งค่า",
@@ -52,8 +54,9 @@ export default function SettingsSideNav() {
       customer: "ลูกค้า",
       logs: "บันทึกระบบ",
       role: "สิทธิ์การใช้งาน",
-      manageUsers : "จัดการผู้ใช้",
-      userProfile : "โปรไฟล์ผู้ใช้",
+      manageUsers: "จัดการผู้ใช้",
+      userProfile: "โปรไฟล์ผู้ใช้",
+      registrationWork: "จัดการงานทะเบียน",
     },
   }), []);
 
@@ -67,6 +70,12 @@ export default function SettingsSideNav() {
       { key: "coasub", label: STR[language]?.coasub || STR.en.coasub, icon: <FaChartBar />, path: "/ChartOfAccountSub" },
       { key: "customer", label: STR[language]?.customer || STR.en.customer, icon: <FaUserFriends />, path: "/CustomerCRUD" },
       { key: "logs", label: STR[language]?.logs || STR.en.logs, icon: <FaClipboardList />, path: "/logsviewer" },
+      {
+        key: "registration-work",
+        label: STR[language]?.registrationWork || STR.en.registrationWork,
+        icon: <FaFileSignature />,
+        path: "/registration-work"
+      },
     ].filter((it) => isPathAllowedForRole(roleLc, it.path));
 
     const roleChildrenAll = [

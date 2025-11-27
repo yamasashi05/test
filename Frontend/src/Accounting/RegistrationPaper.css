@@ -1,0 +1,77 @@
+.regpaper-a4 {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 18mm;
+  background: white;
+  box-shadow: 0 0 4px rgba(0,0,0,0.2);
+  page-break-after: always;
+}
+
+.regpaper-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.regpaper-logo {
+  width: 90px;
+}
+
+.regpaper-title {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.regpaper-company {
+  margin: 10px 0;
+}
+
+.regpaper-meta {
+  margin: 12px 0;
+  padding: 8px;
+  background: #f6f6f6;
+  border-radius: 6px;
+}
+
+.regpaper-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.regpaper-table th,
+.regpaper-table td {
+  border: 1px solid #ccc;
+  padding: 6px;
+}
+
+.regpaper-sign {
+  margin-top: 40px;
+  display: flex;
+  justify-content: space-around;
+}
+
+.sign-line {
+  border-bottom: 1px solid #000;
+  width: 200px;
+  height: 40px;
+}
+
+.regpaper-page {
+  position: absolute;
+  bottom: 10mm;
+  right: 15mm;
+  font-size: 12px;
+}
+.regpaper-wrapper * {
+  all: revert;     /* รีเซ็ต CSS ที่ตัวอื่น override */
+}
+.regpaper-wrapper * {
+  all: revert;     /* รีเซ็ต CSS ที่ตัวอื่น override */
+}
+@media print {
+  body * {
+    visibility: visible !important;
+  }
+}

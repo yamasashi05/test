@@ -1,0 +1,207 @@
+/* Add Button – Blue Shadow Glow */
+.regis-add-btn {
+    padding: 10px 22px;
+    border: none;
+    font-size: 14px;
+    color: #fff;
+    border-radius: 7px;
+    letter-spacing: 2px;
+    font-weight: 550;
+    text-transform: uppercase;
+    background: rgb(0, 140, 255);
+    box-shadow: 0 0 18px rgba(0, 140, 255, 0.8);
+    cursor: pointer;
+    transition: 0.4s;
+}
+
+.regis-add-btn:hover {
+    box-shadow:
+        0 0 6px rgba(0, 140, 255, 0.9),
+        0 0 20px rgba(0, 140, 255, 0.9),
+        0 0 40px rgba(0, 140, 255, 0.9),
+        0 0 80px rgba(0, 140, 255, 0.9);
+    transform: translateY(-2px);
+}
+
+
+/* ---- Header Container ---- */
+.regis-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+
+    animation: slideDown 0.5s ease forwards;
+    opacity: 0;
+}
+
+/* ---- Icon Style ---- */
+.regis-header-icon {
+    font-size: 34px;
+    background: linear-gradient(135deg, #ffcf33, #ff53c0);
+    -webkit-background-clip: text;
+    color: transparent;
+    filter: var(--icon-filter);
+
+    animation: iconPop 0.6s ease;
+}
+
+/* ---- Title ---- */
+.regis-header-title {
+    font-weight: 600;
+    font-size: 26px;
+    margin: 0;
+    color: var(--text-color);
+}
+
+/* ---- Subtitle ---- */
+.regis-header-sub {
+    margin: 0;
+    color: var(--muted-color);
+    font-size: 14px;
+}
+
+/* ---- Animations ---- */
+
+@keyframes slideDown {
+    0% {
+        transform: translateY(-10px);
+        opacity: 0;
+    }
+
+    100% {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+@keyframes iconPop {
+    0% {
+        transform: scale(0.4);
+        opacity: 0;
+    }
+
+    70% {
+        transform: scale(1.15);
+        opacity: 1;
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}
+
+/* EDIT BUTTON — 100% ORIGINAL UIVERSE */
+.regis-edit-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background-color: rgb(0, 140, 255);
+    border: none;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0px 0px 20px rgba(0, 0, 0, 0.164);
+    cursor: pointer;
+    transition-duration: 0.3s;
+    overflow: hidden;
+    position: relative;
+}
+
+.regis-edit-icon {
+    width: 17px;
+    transition-duration: 0.3s;
+}
+
+.regis-edit-icon path {
+    fill: white;
+}
+
+.regis-edit-btn:hover {
+    width: 120px;
+    border-radius: 50px;
+    transition-duration: 0.3s;
+    background-color: rgb(0, 140, 255);
+    /* สีฟ้าแทนสีแดง */
+    align-items: center;
+}
+
+.regis-edit-btn:hover .regis-edit-icon {
+    width: 20px;
+    transition-duration: 0.3s;
+    transform: rotate(360deg);
+}
+
+.regis-edit-btn::before {
+    display: none;
+    content: attr(data-label);
+    color: white;
+    transition-duration: 0.3s;
+    font-size: 2px;
+}
+
+.regis-edit-btn:hover::before {
+    display: block;
+    padding-right: 10px;
+    font-size: 13px;
+    opacity: 1;
+    transform: translateY(0px);
+}
+
+/* DELETE BUTTON — 100% ORIGINAL UIVERSE */
+.regis-delete-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background-color: rgb(255, 0, 0);
+    border: none;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0px 0px 20px rgba(0, 0, 0, 0.164);
+    cursor: pointer;
+    transition-duration: 0.3s;
+    overflow: hidden;
+    position: relative;
+}
+
+.regis-delete-icon {
+    width: 17px;
+    transition-duration: 0.3s;
+}
+
+.regis-delete-icon path {
+    fill: white;
+}
+
+.regis-delete-btn:hover {
+    width: 120px;
+    border-radius: 50px;
+    transition-duration: 0.3s;
+    background-color: rgb(255, 69, 69);
+    align-items: center;
+}
+
+.regis-delete-btn:hover .regis-delete-icon {
+    width: 20px;
+    transition-duration: 0.3s;
+    transform: translateY(20%) rotate(360deg);
+}
+
+.regis-delete-btn::before {
+    display: none;
+    content: attr(data-label);
+    color: white;
+    transition-duration: 0.3s;
+    font-size: 2px;
+}
+
+.regis-delete-btn:hover::before {
+    display: block;
+    padding-right: 10px;
+    font-size: 13px;
+    opacity: 1;
+    transform: translateY(0px);
+}

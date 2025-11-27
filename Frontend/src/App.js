@@ -40,6 +40,9 @@ import UserProfilePage from './Setting/UserProfilePage';
 import SidebarLayout from './Components/SidebarLayout';
 import { isPathAllowedForRole } from './Components/accessControl';
 import { syncInternAccessCache } from './Components/internAccessClient';
+import RegistrationWork from "./Setting/RegistrationWork";
+import RegistrationPaperPage from "./Accounting/RegistrationPaperPage";
+
 
 
 // Sme Components
@@ -171,6 +174,8 @@ function App() {
           path="/dashboard/:year"
           element={renderProtected((role === 'admin' || role === 'head') ? <Dashboard /> : <Employee />)}
         />
+        <Route path="/registration-paper/:id" element={<RegistrationPaperPage />} />
+
 
         {/* AI */}
         <Route
@@ -216,6 +221,10 @@ function App() {
         <Route
           path="/team-management"
           element={renderProtected(<Dashboardsme />)}
+        />
+        <Route
+          path="/registration-work"
+          element={renderProtected(<RegistrationWork />)}
         />
 
         {/* Report */}
