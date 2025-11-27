@@ -48,24 +48,6 @@ router.get("/", authenticateToken, async (req, res) => {
   }
 });
 
-// GET /regis-items/:id (เฉพาะ id)
-router.get("/:id", authenticateToken, async (req, res) => {
-  try {
-    const { id } = req.params;
-    const sql = "SELECT * FROM regis_items WHERE id = ?";
-
-    const [rows] = await pool.promise().query(sql, [id]);
-
-    if (rows.length === 0) {
-      return sendError(res, "Item not found", 404);
-    }
-
-    sendSuccess(res, rows[0]);
-  } catch (error) {
-    sendError(res, error);
-  }
-});
-
 //-------------------------------
 // regis id
 //-------------------------------
@@ -119,6 +101,26 @@ router.get("/chart_of_accounts_sub", authenticateToken, async (req, res) => {
     sendSuccess(res, rows);
   } catch (error) {
     console.error("Error fetching sub accounts:", error);
+    sendError(res, error);
+  }
+});
+
+
+
+// GET /regis-items/:id (เฉพาะ id)
+router.get("/:id", authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const sql = "SELECT * FROM regis_items WHERE id = ?";
+
+    const [rows] = await pool.promise().query(sql, [id]);
+
+    if (rows.length === 0) {
+      return sendError(res, "Item not found", 404);
+    }
+
+    sendSuccess(res, rows[0]);
+  } catch (error) {
     sendError(res, error);
   }
 });
