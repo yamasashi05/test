@@ -10,6 +10,7 @@ const morgan = require("morgan");
 const jwt = require("jsonwebtoken");
 const http = require("http");
 const { Server } = require("socket.io");
+const multer = require('multer');
 const fs = require("fs");
 const os = require("os");
 
@@ -342,6 +343,7 @@ const automationRoutes = require("./routes/serviceContractAutomation");
 const bugTrackingRoutes = require("./routes/bugtracking");
 const regisTypeRoutes = require("./routes/regisType");
 const regisRoutes = require("./routes/regis");
+const regisItemsRoutes = require("./routes/regisItems");
 
 // const customerEmailsRouter = require('./routes/customerEmails');
 // NEW: LINE Group Sender router (prefix /api/linegroup)
@@ -468,6 +470,7 @@ app.use("/api/monthly-tax-checklists", monthlyTaxChecklists);
 app.use("/api/registration-checklists", registrationChecklists);
 app.use("/api/regis", regisRoutes);
 app.use("/api/regis-type", regisTypeRoutes);
+app.use("/api/regis-items", regisItemsRoutes);
 app.use("/api", require("./routes/chartOfAccounts"));
 app.use("/api", require("./routes/companyContracts"));
 
