@@ -48,63 +48,6 @@ router.get("/", authenticateToken, async (req, res) => {
   }
 });
 
-//-------------------------------
-// regis id
-//-------------------------------
-router.get("/regis", authenticateToken, async (req, res) => {
-  try {
-    const { id } = req.query;
-
-    let sql = `
-            SELECT r.*, ri.id AS regis_item_id, ri.product_code, ri.quantity, ri.amount
-            FROM regis r
-            LEFT JOIN regis_items ri ON ri.regis_id = r.id
-        `;
-    let params = [];
-
-    if (id) {
-      sql += " WHERE r.id = ?";
-      params.push(id);
-    }
-
-    sql += " ORDER BY r.id, r.regis_order_id";
-
-    const [rows] = await pool.promise().query(sql, params);
-
-    sendSuccess(res, rows);
-  } catch (error) {
-    console.error("Error fetching regis:", error);
-    sendError(res, error);
-  }
-});
-
-//-------------------------------
-// regisitem+chartsofaccoutssub
-//-------------------------------
-
-router.get("/chart_of_accounts_sub", authenticateToken, async (req, res) => {
-  try {
-    const { sub_account_id } = req.query;
-
-    let sql = "SELECT * FROM chart_of_accounts_sub";
-    let params = [];
-
-    if (sub_account_id) {
-      sql += " WHERE sub_account_id = ?";
-      params.push(sub_account_id);
-    }
-
-    sql += " ORDER BY sub_account_id, product_code";
-
-    const [rows] = await pool.promise().query(sql, params);
-
-    sendSuccess(res, rows);
-  } catch (error) {
-    console.error("Error fetching sub accounts:", error);
-    sendError(res, error);
-  }
-});
-
 
 
 // GET /regis-items/:id (เฉพาะ id)
@@ -131,7 +74,7 @@ router.get("/:id", authenticateToken, async (req, res) => {
 // -------------------------------
 router.post("/", authenticateToken, async (req, res) => {
   try {
-    const { regis_id, product_code, quantity, amount, description } = req.body;
+    const { regis_id, product_code, quantity, amount, description } = req.body || {};
 
     const created_by = req.user?.id || req.user?.user_id || 0;
 
@@ -193,6 +136,10 @@ router.put("/:id", authenticateToken, async (req, res) => {
     const values = [regis_id, product_code, quantity, amount, description, id];
 
     const [result] = await pool.promise().query(sql, values);
+
+    if (!regis_id && !product_code && !quantity && !amount && !description) {
+    return sendError(res, "ไม่มีข้อมูลสำหรับอัปเดต", 400);
+}
 
     if (result.affectedRows === 0) {
       return sendError(res, "ไม่พบข้อมูลที่ต้องการแก้ไข", 404);
