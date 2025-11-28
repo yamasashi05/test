@@ -15,7 +15,10 @@ function sendError(res, error, status = 500) {
     console.error("[regis error]:", error);
     res.status(status).json({
         success: false,
-        message: typeof error === "string" ? error : error.message || "Internal Server Error",
+        message:
+            typeof error === "string"
+                ? error
+                : error?.message || "Internal Server Error",
     });
 }
 
@@ -110,8 +113,95 @@ router.get("/sme-companies", authenticateToken, (req, res) => {
 });
 
 // -------------------------------
+// GET /api/regis/:id/form
+// ดึงข้อมูลสำหรับหน้าแบบฟอร์ม (หัว + รายการสินค้า)
+// -------------------------------
+router.get("/:id/form", authenticateToken, async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        // header / order
+        const [headerRows] = await db.promise().query(
+            `
+      SELECT
+        r.id,
+        r.regis_order_id,                  -- Order No.
+        r.project_name,                    -- Purpose / งาน
+        r.invoice_status,
+        r.prepared_by,
+        r.date_finish,
+
+        r.regis_type,
+        rt.type_name      AS regis_type_name,
+
+        r.sme_company_id,
+        sc.company_name   AS sme_company_name,
+
+        r.customer_id,
+        c.name            AS customer_name,
+        c.tax_id          AS customer_tax_id,
+        c.address,
+        c.subdistrict,
+        c.district,
+        c.province,
+        c.zipcode
+      FROM regis r
+      JOIN sme_company sc ON r.sme_company_id = sc.id
+      JOIN regis_type rt  ON r.regis_type     = rt.id
+      JOIN customers c    ON r.customer_id    = c.id
+      WHERE r.id = ?
+      LIMIT 1
+      `,
+            [id]
+        );
+
+        if (!headerRows.length) {
+            return sendError(res, "ไม่พบ regis ที่ต้องการ", 404);
+        }
+
+        const header = headerRows[0];
+
+        // items
+        const [itemRows] = await db.promise().query(
+            `
+      SELECT
+        i.id,
+        i.regis_id,
+        i.product_code,
+        coa.product_name,
+        CONCAT(i.product_code, ' - ', coa.product_name) AS product_label,
+        i.quantity,
+        i.amount,
+        i.description,
+        i.created_by,
+        i.created_at,
+        i.updated_at
+      FROM regis_items i
+      LEFT JOIN chart_of_accounts_sub coa
+        ON i.product_code = coa.product_code
+      WHERE i.regis_id = ?
+      ORDER BY i.id ASC
+      `,
+            [id]
+        );
+
+        return sendSuccess(
+            res,
+            {
+                order: header,
+                items: itemRows,
+            },
+            "ดึงข้อมูลฟอร์ม regis สำเร็จ"
+        );
+    } catch (err) {
+        console.error("GET /api/regis/:id/form error:", err);
+        return sendError(res, err);
+    }
+});
+
+// -------------------------------
 // GET /api/regis/:id
-// ดึง regis 1 รายการ + join
+// ดึง regis 1 รายการ + join (เฉพาะหัวเอกสาร)
 // -------------------------------
 router.get("/:id", authenticateToken, (req, res) => {
     const { id } = req.params;
@@ -163,9 +253,11 @@ router.get("/:id", authenticateToken, (req, res) => {
 
 // -------------------------------
 // POST /api/regis
+// สร้าง regis + regis_items (หลายรายการ) ในครั้งเดียว
 // regis_order_id มาจาก FE
 // -------------------------------
 router.post("/", authenticateToken, async (req, res) => {
+    let conn;
     try {
         const createdBy = req.user?.id;
         if (!createdBy) {
@@ -177,10 +269,11 @@ router.post("/", authenticateToken, async (req, res) => {
             regis_type,
             customer_id,
             project_name,
-            regis_order_id, //  👈 มาจาก FE
+            regis_order_id, // มาจาก FE
             invoice_status,
             prepared_by,
             date_finish,
+            items, // array ของ regis_items
         } = req.body || {};
 
         // === Validate field ที่จำเป็น ===
@@ -198,91 +291,166 @@ router.post("/", authenticateToken, async (req, res) => {
                 ? invoice_status
                 : "no_invoice";
 
-        const [dup] = await db.promise().query(
+        // เริ่มใช้ transaction
+        conn = await db.promise().getConnection();
+        await conn.beginTransaction();
+
+        // 1) เช็กเลขซ้ำใน regis_order_id
+        const [dup] = await conn.query(
             "SELECT id FROM regis WHERE regis_order_id = ? LIMIT 1",
             [regis_order_id]
         );
         if (dup.length) {
+            await conn.rollback();
+            conn.release();
+            conn = null;
             return sendError(res, "regis_order_id นี้ถูกใช้แล้ว", 400);
         }
 
-        const [insertResult] = await db
-            .promise()
-            .query(
-                `
-        INSERT INTO regis (
-          sme_company_id,
-          created_by,
-          regis_order_id,
-          regis_type,
-          customer_id,
-          project_name,
-          invoice_status,
-          prepared_by,
-          date_finish
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        // 2) INSERT regis (หัวเอกสาร)
+        const [insertResult] = await conn.query(
+            `
+      INSERT INTO regis (
+        sme_company_id,
+        created_by,
+        regis_order_id,
+        regis_type,
+        customer_id,
+        project_name,
+        invoice_status,
+        prepared_by,
+        date_finish
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
-                [
-                    sme_company_id,
-                    createdBy,
-                    regis_order_id,       // 👈 ใช้ค่าจาก FE
-                    regis_type,
-                    customer_id,
-                    project_name || null,
-                    finalInvoiceStatus,
-                    prepared_by || null,
-                    date_finish || null,
-                ]
-            );
+            [
+                sme_company_id,
+                createdBy,
+                regis_order_id,
+                regis_type,
+                customer_id,
+                project_name || null,
+                finalInvoiceStatus,
+                prepared_by || null,
+                date_finish || null,
+            ]
+        );
 
-        const newId = insertResult.insertId;
+        const newRegisId = insertResult.insertId;
 
-        // ดึงข้อมูลกลับ (join ครบ) ส่งให้ FE ใช้ต่อ
-        const [rows] = await db
-            .promise()
-            .query(
-                `
-        SELECT
-          r.id,
-          r.regis_order_id,
-          r.sme_company_id,
-          sc.company_name              AS sme_company_name,
+        // 3) INSERT regis_items ถ้ามีส่งมา
+        if (Array.isArray(items) && items.length > 0) {
+            for (const rawItem of items) {
+                if (!rawItem) continue;
+                const { product_code, quantity, amount, description } = rawItem;
 
-          r.created_by,
-          u.username                   AS created_by_username,
-          u.name                       AS created_by_name,
+                if (!product_code) continue; // ข้ามรายการที่ไม่ระบุรหัส
 
-          r.regis_type,
-          rt.type_code                 AS regis_type_code,
-          rt.type_name                 AS regis_type_name,
+                const qty = Number(quantity) || 1;
+                const amt = Number(amount) || 0;
 
-          r.customer_id,
-          c.customer_code,
-          c.name                       AS customer_name,
-          c.surname                    AS customer_surname,
-          c.short_name                 AS customer_short_name,
+                await conn.query(
+                    `
+          INSERT INTO regis_items (
+            regis_id,
+            product_code,
+            quantity,
+            amount,
+            description,
+            created_by
+          )
+          VALUES (?, ?, ?, ?, ?, ?)
+          `,
+                    [newRegisId, product_code, qty, amt, description || null, createdBy]
+                );
+            }
+        }
 
-          r.project_name,
-          r.invoice_status,
-          r.prepared_by,
-          r.date_finish,
-          r.created_at,
-          r.updated_at
-        FROM regis r
-        JOIN sme_company sc ON r.sme_company_id = sc.id
-        JOIN regis_type rt  ON r.regis_type     = rt.id
-        JOIN customers c    ON r.customer_id    = c.id
-        JOIN users u        ON r.created_by     = u.id
-        WHERE r.id = ?
-        LIMIT 1
+        // 4) commit
+        await conn.commit();
+        conn.release();
+        conn = null;
+
+        // 5) ดึงข้อมูลหัว + items กลับไปให้ FE
+        const [headerRows] = await db.promise().query(
+            `
+      SELECT
+        r.id,
+        r.regis_order_id,
+        r.sme_company_id,
+        sc.company_name              AS sme_company_name,
+
+        r.created_by,
+        u.username                   AS created_by_username,
+        u.name                       AS created_by_name,
+
+        r.regis_type,
+        rt.type_code                 AS regis_type_code,
+        rt.type_name                 AS regis_type_name,
+
+        r.customer_id,
+        c.customer_code,
+        c.name                       AS customer_name,
+        c.surname                    AS customer_surname,
+        c.short_name                 AS customer_short_name,
+
+        r.project_name,
+        r.invoice_status,
+        r.prepared_by,
+        r.date_finish,
+        r.created_at,
+        r.updated_at
+      FROM regis r
+      JOIN sme_company sc ON r.sme_company_id = sc.id
+      JOIN regis_type rt  ON r.regis_type     = rt.id
+      JOIN customers c    ON r.customer_id    = c.id
+      JOIN users u        ON r.created_by     = u.id
+      WHERE r.id = ?
+      LIMIT 1
       `,
-                [newId]
-            );
+            [newRegisId]
+        );
 
-        sendSuccess(res, rows[0], "เพิ่ม regis สำเร็จ");
+        const [itemRows] = await db.promise().query(
+            `
+      SELECT
+        i.id,
+        i.regis_id,
+        i.product_code,
+        coa.product_name,
+        CONCAT(i.product_code, ' - ', coa.product_name) AS product_label,
+        i.quantity,
+        i.amount,
+        i.description,
+        i.created_by,
+        i.created_at,
+        i.updated_at
+      FROM regis_items i
+      LEFT JOIN chart_of_accounts_sub coa
+        ON i.product_code = coa.product_code
+      WHERE i.regis_id = ?
+      ORDER BY i.id ASC
+      `,
+            [newRegisId]
+        );
+
+        return sendSuccess(
+            res,
+            {
+                order: headerRows[0],
+                items: itemRows,
+            },
+            "เพิ่ม regis พร้อม items สำเร็จ"
+        );
     } catch (err) {
-        console.error("Error creating regis:", err);
+        if (conn) {
+            try {
+                await conn.rollback();
+            } catch (_) { }
+            conn.release();
+        }
+
+        console.error("Error creating regis with items:", err);
 
         if (err.code === "ER_DUP_ENTRY") {
             return sendError(res, "regis_order_id นี้ถูกใช้แล้ว (DB กันซ้ำ)", 400);
@@ -342,7 +510,7 @@ router.put("/:id", authenticateToken, (req, res) => {
         params.push(invoice_status);
     }
     if (prepared_by !== undefined) {
-        // เก็บเป็น string เฉย ๆ ตามที่ Fight บอก (ผู้อนุมัติ IV)
+
         fields.push("prepared_by = ?");
         params.push(prepared_by || null);
     }
