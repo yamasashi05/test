@@ -722,12 +722,41 @@ export default function Registration() {
         .regis-title { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
         .regis-subtitle { color: #4b5563; }
 
-        .regis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-        .regis-card { background: #ffffff; border-radius: 14px; padding: 16px; box-shadow: 0 10px 30px rgba(15,23,42,0.08); border: 1px solid #e5e7eb; transition: transform 0.15s ease, box-shadow 0.15s ease; cursor: pointer; }
-        .regis-card:hover { transform: translateY(-4px); box-shadow: 0 16px 40px rgba(15,23,42,0.12); }
-        .regis-card.selected { border-color: #4338ca; box-shadow: 0 18px 45px rgba(67,56,202,0.15); }
-        .regis-chip { display: inline-flex; align-items: center; gap: 6px; background: #eef2ff; color: #4338ca; border-radius: 999px; padding: 6px 10px; font-weight: 600; font-size: 13px; }
-        .regis-name { margin-top: 10px; font-size: 18px; font-weight: 700; color: #111827; }
+        .regis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+        .regis-card {
+          position: relative;
+          overflow: hidden;
+          background: linear-gradient(140deg, #ffffff 0%, #f7f8ff 60%, #f0f4ff 100%);
+          border-radius: 16px;
+          padding: 16px 18px;
+          min-height: 110px;
+          display: flex;
+          align-items: flex-end;
+          box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+          border: 1px solid rgba(79, 70, 229, 0.08);
+          transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+          cursor: pointer;
+        }
+        .regis-card::before {
+          content: "";
+          position: absolute;
+          inset: -40% auto auto -40%;
+          width: 90px;
+          height: 90px;
+          background: radial-gradient(circle, rgba(79, 70, 229, 0.08), transparent 60%);
+          transform: rotate(8deg);
+          pointer-events: none;
+        }
+        .regis-card:hover {
+          transform: translateY(-3px) scale(1.003);
+          box-shadow: 0 12px 30px rgba(79, 70, 229, 0.12);
+          border-color: rgba(99, 102, 241, 0.16);
+        }
+        .regis-card.selected {
+          border-color: #7c3aed;
+          box-shadow: 0 14px 40px rgba(124, 58, 237, 0.16);
+        }
+        .regis-name { margin-top: 4px; font-size: 18px; font-weight: 800; color: #0f172a; letter-spacing: -0.01em; }
         .regis-empty, .regis-error, .regis-loading { background: #fff; border: 1px dashed #d1d5db; padding: 24px; border-radius: 12px; text-align: center; color: #4b5563; }
         .regis-spinner { width: 28px; height: 28px; border: 3px solid #e5e7eb; border-top-color: #4f46e5; border-radius: 50%; margin: 0 auto 12px; animation: spin 0.8s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
@@ -892,10 +921,6 @@ export default function Registration() {
                 key={item.id || item.type_code}
                 onClick={() => handleSelectType(item)}
               >
-                <div className="regis-chip">
-                  <span>Code</span>
-                  <strong>{item.type_code || "-"}</strong>
-                </div>
                 <div className="regis-name">{item.type_name || "Untitled"}</div>
               </div>
             ))}
@@ -931,9 +956,7 @@ export default function Registration() {
                     style={{ display: "flex", alignItems: "center", gap: 8 }}
                   >
                     <span className="manual-chip">
-                      {selectedType
-                        ? `Code: ${selectedType.type_code || "-"}`
-                        : ""}
+                      {selectedType?.type_name || selectedType?.type_code || ""}
                     </span>
                     <button
                       type="button"
