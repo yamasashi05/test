@@ -532,49 +532,45 @@ export default function Registration() {
                     </tr>
                   </thead>
                   <tbody>
-                    {lineItems.map((row, idx) => (
-                      <tr key={row.id || idx}>
-                        <td>
-                          <select
-                            value={row.product_code}
-                            onChange={(e) => handleSelectCatalog(idx, e.target.value)}
-                          >
-                            <option value="">เลือกสินค้า/บริการ</option>
-                            {itemCatalog.map((it) => (
-                              <option key={it.code} value={it.code}>
-                                {it.code} {it.name ? `- ${it.name}` : ''}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td>
-                          <input
-                            type="number"
-                            step="1"
-                            min="0"
-                            value={row.quantity}
-                            onChange={(e) => handleLineChange(idx, 'quantity', Number(e.target.value))}
-                            placeholder="1"
-                          />
-                        </td>
-                        <td>
-                          <input
-                            type="number"
-                            step="0.01"
-                            value={row.unit_price}
-                            onChange={(e) => handleLineChange(idx, 'unit_price', Number(e.target.value))}
-                            placeholder="0.00"
-                          />
-                        </td>
-                      </tr>
-                    ))}
-                    {lineItems.length === 0 && (
-                      <tr>
-                        <td colSpan={3} style={{ textAlign: 'center', color: '#6b7280' }}>
-                          ไม่มีข้อมูลรายการ
-                        </td>
-                      </tr>
-                    )}
+                    {(() => {
+                      const row = lineItems[0] || { product_code: '', quantity: 1, unit_price: 0 };
+                      return (
+                        <tr>
+                          <td>
+                            <select
+                              value={row.product_code}
+                              onChange={(e) => handleSelectCatalog(0, e.target.value)}
+                            >
+                              <option value="">เลือกสินค้า/บริการ</option>
+                              {itemCatalog.map((it) => (
+                                <option key={it.code} value={it.code}>
+                                  {it.code} {it.name ? `- ${it.name}` : ''}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td>
+                            <input
+                              type="number"
+                              step="1"
+                              min="0"
+                              value={row.quantity}
+                              onChange={(e) => handleLineChange(0, 'quantity', Number(e.target.value))}
+                              placeholder="1"
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="number"
+                              step="0.01"
+                              value={row.unit_price}
+                              onChange={(e) => handleLineChange(0, 'unit_price', Number(e.target.value))}
+                              placeholder="0.00"
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })()}
                   </tbody>
                 </table>
               </div>
