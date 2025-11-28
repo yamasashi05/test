@@ -1,1097 +1,928 @@
-import React, { useCallback, useEffect, useState, useMemo} from 'react';
-import axios from 'axios';
-import { Card, Button, Form, Row, Col, Container, OverlayTrigger, Tooltip, Alert, ListGroup, Modal } from 'react-bootstrap';
-import io from 'socket.io-client';
-import Swal from 'sweetalert2';
-import withReactContent from 'sweetalert2-react-content';
-import 'bootstrap/dist/js/bootstrap.bundle.min.js';
-import LineChat from '../Line/LineChat';
-
-const MySwal = withReactContent(Swal);
-const socket = io(`${process.env.REACT_APP_API_URL}`);
-
-const registrationItems = [
-  { type: 'DBD', name: 'DBD' },
-  { type: 'RD', name: 'RD' },
-  { type: 'SSO', name: 'SSO' },
-  { type: 'VISAWORK', name: 'Visa+Work' },
-  { type: 'PERMIT', name: 'Permit' },
-];
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import axios from "axios";
 
 export default function Registration() {
-  // Language support synced with Sidebar profile
-  const [language, setLanguage] = useState(() => localStorage.getItem('language') || 'th');
+  const [types, setTypes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [selectedType, setSelectedType] = useState(null);
+  const [companies, setCompanies] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [orderSeq, setOrderSeq] = useState({});
+  const [lineItems, setLineItems] = useState([]);
+  const [itemCatalog, setItemCatalog] = useState([]);
+
+  // Drawer state
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [drawerWidth, setDrawerWidth] = useState(520); // ??????????? (??????????????????)
+  const isResizingRef = useRef(false);
+
+  const computeDrawerWidth = useCallback(() => {
+    if (typeof window == 'undefined') return 520;
+    if (window.innerWidth < 640) return window.innerWidth; // mobile ??????????
+    const target = window.innerWidth * 0.6; // ???????????? 60% ??? viewport
+    const maxAllowed = Math.min(window.innerWidth - 48, 1200); // ?????????
+    return Math.min(Math.max(target, 560), maxAllowed); // desktop/tablet ???????????????
+  }, []);
+
   useEffect(() => {
-    const onLangEvt = (e) => setLanguage(e.detail || localStorage.getItem('language') || 'th');
-    const onStorage = (e) => { if (e.key === 'language') setLanguage(e.newValue || 'th'); };
-    window.addEventListener('language-changed', onLangEvt);
-    window.addEventListener('storage', onStorage);
+    setDrawerWidth(computeDrawerWidth());
+  }, [computeDrawerWidth]);
+
+  useEffect(() => {
+    if (isDrawerOpen) {
+      setDrawerWidth(computeDrawerWidth()); // รีเซ็ตทุกครั้งที่เปิด
+    }
+  }, [isDrawerOpen, computeDrawerWidth]);
+
+  // NEW: handle drag-resize drawer
+  const handleResizeMouseDown = (e) => {
+    // ไม่ให้ resize บน mobile → ให้กินเต็มจอไปเลย
+    if (window.innerWidth < 640) return;
+    isResizingRef.current = true;
+    e.preventDefault();
+  };
+
+  useEffect(() => {
+    const handleMouseMove = (e) => {
+      if (!isResizingRef.current) return;
+
+      const viewportWidth = window.innerWidth;
+      // ความกว้าง drawer = ระยะจาก cursor ถึงขอบขวา
+      const newWidth = viewportWidth - e.clientX;
+
+      // กำหนด min / max
+      const clamped = Math.min(Math.max(newWidth, 360), 900); // min 360, max 900
+      setDrawerWidth(clamped);
+    };
+
+    const handleMouseUp = () => {
+      if (isResizingRef.current) {
+        isResizingRef.current = false;
+      }
+    };
+
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+
     return () => {
-      window.removeEventListener('language-changed', onLangEvt);
-      window.removeEventListener('storage', onStorage);
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
     };
   }, []);
 
-  const STR = useMemo(() => ({
-    en: {
-      exportExcel: 'Export to Excel',
-      finished: 'Finished',
-      unfinished: 'Unfinished',
-      searchPlaceholder: 'Search by Company name or ID...',
-      totalFees: 'Total Fees',
-      totalTime: 'Total Time',
-      itemName: 'Item Name',
-      invoiceBy: 'Invoice by',
-      preparedBy: 'Prepared by',
-      reviewedBy: 'Reviewed by',
-      selectUsername: 'Select Username',
-      remarks: 'Remarks',
-      invoiceFee: 'Invoice Fee',
-      invoiceService: 'Invoice Service',
-      startTime: 'Start Time',
-      endTime: 'End Time',
-      current: 'Current',
-      notSet: 'Not set',
-      startBtn: 'Start',
-      endBtn: 'End',
-      timeGap: 'Time Gap',
-      calculate: 'Calculate',
-      delete: 'Delete',
-      save: 'Save',
-      selectCompanyPrompt: 'Select a company to view details.',
-      modalTitle: 'Select fields to export.',
-      cancel: 'Cancel',
-      export: 'Export',
-    },
-    th: {
-      exportExcel: 'ส่งออก Excel',
-      finished: 'เสร็จสิ้น',
-      unfinished: 'ยังไม่เสร็จ',
-      searchPlaceholder: 'ค้นหาด้วยชื่อบริษัทหรือรหัส...',
-      totalFees: 'ค่าบริการรวม',
-      totalTime: 'เวลารวม',
-      itemName: 'ชื่อรายการ',
-      invoiceBy: 'ผู้ออกใบแจ้งหนี้',
-      preparedBy: 'ผู้จัดเตรียม',
-      reviewedBy: 'ผู้ตรวจสอบ',
-      selectUsername: 'เลือกผู้ใช้',
-      remarks: 'หมายเหตุ',
-      invoiceFee: 'ค่าบริการ',
-      invoiceService: 'บริการ',
-      startTime: 'เวลาเริ่ม',
-      endTime: 'เวลาสิ้นสุด',
-      current: 'ปัจจุบัน',
-      notSet: 'ยังไม่ได้ตั้งค่า',
-      startBtn: 'เริ่ม',
-      endBtn: 'สิ้นสุด',
-      timeGap: 'ช่วงเวลา',
-      calculate: 'คำนวณ',
-      delete: 'ลบ',
-      save: 'บันทึก',
-      selectCompanyPrompt: 'เลือกบริษัทเพื่อดูรายละเอียด',
-      modalTitle: 'เลือกฟิลด์ที่จะส่งออก',
-      cancel: 'ยกเลิก',
-      export: 'ส่งออก',
-    }
-  }), []);
-  const L = STR[language] || STR.en;
-  const [companies, setCompanies] = useState([]);
-  const [dataByCompany, setDataByCompany] = useState({});
-  const [activeCompany, setActiveCompany] = useState(null);
-  const [selectedItem, setSelectedItem] = useState(null);
-  const [editingForm, setEditingForm] = useState({});
-  
-  const [globalHeaderData, setGlobalHeaderData] = useState({
-    month: new Date().getMonth() + 1,
-    year: new Date().getFullYear()
-  });
-  const [searchTerm, setSearchTerm] = useState('');
-  const [itemTotals, setItemTotals] = useState({
-    DBD: 0,
-    RD: 0,
-    SSO: 0,
-    VISAWORK: 0,
-    PERMIT: 0,
-  });
-  const [selectedItemType, setSelectedItemType] = useState(null);
-  const [filterStatus, setFilterStatus] = useState(null);
-  const [companyCounts, setCompanyCounts] = useState({ finished: 0, unfinished: 0 });
-
-  const [showExportModal, setShowExportModal] = useState(false);
-  const [exportFields, setExportFields] = useState({
-    invoice_fee: true,
-    invoice_by: true,
-    prepared_by: true,
-    reviewed_by: true,
-    invoice_service: true,
-    time_gap: true,
+  const [manualForm, setManualForm] = useState({
+    orderNo: "",
+    customer: "",
+    purpose: "",
+    dueDate: "",
+    smeCompanyId: "",
+    customerId: "",
+    customerTaxId: "",
+    customerAddress: "",
   });
 
-  const token = localStorage.getItem('token');
+  const SELECTED_TYPE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  const apiBase = useMemo(
+    () => (process.env.REACT_APP_API_URL || "").replace(/\/$/, ""),
+    []
+  );
+  const token = localStorage.getItem("token") || "";
 
-  const [usernames, setUsernames] = useState([]);
-  const [savedItems, setSavedItems] = useState(() => {
-      const saved = localStorage.getItem('savedItems');
-      return saved ? JSON.parse(saved) : {};
-    });  
+  const mockPrefill = useMemo(
+    () => ({
+      orderNo: "RD-2406-001",
+      customer: "ACME Co., Ltd.",
+      purpose: "Renewal / Work",
+      dueDate: new Date().toISOString().slice(0, 10),
+      smeCompanyId: "4",
+      customerId: "297",
+      customerTaxId: "",
+      customerAddress: "",
+    }),
+    []
+  );
 
-  const getCompanyStatus = useCallback(
-  (companyId) => {
-    const itemTypes = registrationItems.map((item) => item.type);
-    const filledAndSavedCount = itemTypes.reduce((count, itemType) => {
-      const key = `${companyId}_${itemType}`;
-      const formData = editingForm[key] || {};
-      const isAllFilled =
-        formData.invoice_by &&
-        formData.prepared_by &&
-        formData.reviewed_by &&
-        formData.invoice_fee !== '' &&
-        formData.invoice_service;
-      const isSaved = savedItems[key] || false;
-      return count + (isAllFilled && isSaved ? 1 : 0);
-    }, 0);
+  const initializedTypeRef = useRef(false);
 
-    if (filledAndSavedCount === itemTypes.length) {
-      return 'success';
-    } else if (filledAndSavedCount > 0) {
-      return 'warning';
-    } else {
-      return 'outline-secondary';
-    }
-  },
-  [editingForm, savedItems]
-);
-
-  useEffect(() => {
-    const fetchUsernames = async () => {
+  const cacheHelpers = useMemo(() => {
+    const load = (key) => {
       try {
-        const response = await axios.get('/api/registration-checklists/usernames', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        setUsernames(response.data || []);
-      } catch (err) {
-        showToast({ icon: 'error', title: 'Error fetching usernames.' });
+        const raw = localStorage.getItem(key);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed?.expires || !parsed?.data) return null;
+        if (Date.now() > parsed.expires) return null;
+        return parsed.data;
+      } catch {
+        return null;
       }
     };
-    fetchUsernames();
-  }, [token]);
-
-  useEffect(() => {
-    localStorage.setItem('savedItems', JSON.stringify(savedItems));
-  }, [savedItems]);
-
-  const showToast = ({ icon = 'info', title = 'Notification', html = '', timer = 5000 }) => {
-    MySwal.fire({
-      toast: true,
-      icon,
-      position: 'top-end',
-      title,
-      html: `<div class="text-start">${html}</div>`,
-      showConfirmButton: false,
-      timer,
-      timerProgressBar: true
-    });
-  };
-
-const saveFormData = async (companyId, itemType, startTime = null, endTime = null, timeGap = null) => {
-  const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
-  const key = `${companyId}_${itemType}`;
-  const data = editingForm[key] || {};
-
-  try {
-    await axios.post('/api/registration-checklists/', {
-      company_id: companyId,
-      item_type: itemType,
-      month: monthStr,
-      invoice_by: data.invoice_by || '',
-      prepared_by: data.prepared_by || '',
-      reviewed_by: data.reviewed_by || '',
-      remarks: data.remarks || '',
-      invoice_fee: Number(data.invoice_fee || 0),  // Convert to number
-      invoice_service: data.invoice_service || '',
-      start_time: startTime || data.start_time || '',
-      end_time: endTime || data.end_time || '',
-      time_gap: timeGap || data.time_gap || ''
-    }, {
-      headers: { Authorization: `Bearer ${token}` }
-    });
-
-    setSavedItems((prev) => {
-      const newSavedItems = { ...prev, [key]: true };
-      localStorage.setItem('savedItems', JSON.stringify(newSavedItems));
-      return newSavedItems;
-    });
-
-    await fetchChecklists();
-    showToast({ icon: 'success', title: 'Time saved.' });
-    return true;
-  } catch (err) {
-    showToast({ icon: 'error', title: err.response?.data?.error || 'Error saving form data.' });
-    return false;
-  }
-};
-
-  const fetchChecklists = useCallback(async () => {
-  const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
-  try {
-    const checklistRes = await axios.get('/api/registration-checklists', {
-      params: { month: monthStr },
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const grouped = {};
-    const form = {};
-    const newSavedItems = {};
-
-    checklistRes.data.forEach((row) => {
-      if (!grouped[row.company_id]) {
-        grouped[row.company_id] = {
-          header: { year: row.year, month: row.month },
-          checklists: {},
-        };
-      }
-      if (!grouped[row.company_id].checklists[row.item_type]) {
-        grouped[row.company_id].checklists[row.item_type] = [];
-      }
-      const checklistData = {
-        invoice_by: row.invoice_by ?? '',
-        prepared_by: row.prepared_by ?? '',
-        reviewed_by: row.reviewed_by ?? '',
-        remarks: row.remarks ?? '',
-        invoice_fee: Number(row.invoice_fee ?? 0),  // Convert to number
-        invoice_service: row.invoice_service ?? '',
-        start_time: row.start_time ?? '',
-        end_time: row.end_time ?? '',
-        time_gap: row.time_gap ?? '',
-      };
-      grouped[row.company_id].checklists[row.item_type].push(checklistData);
-      const key = `${row.company_id}_${row.item_type}`;
-      form[key] = checklistData;
-      if (row.invoice_by || row.prepared_by || row.reviewed_by || row.invoice_fee || row.invoice_service) {
-        newSavedItems[key] = true;
-      }
-    });
-
-    setDataByCompany((prev) => ({ ...prev, ...grouped }));
-    setEditingForm((prev) => ({ ...prev, ...form }));
-    setSavedItems((prev) => {
-      const updatedSavedItems = { ...prev, ...newSavedItems };
-      localStorage.setItem('savedItems', JSON.stringify(updatedSavedItems));
-      return updatedSavedItems;
-    });
-  } catch (err) {
-    showToast({ icon: 'error', title: 'Error fetching checklists.' });
-    console.error('Checklist fetch error:', err);
-  }
-}, [globalHeaderData.year, globalHeaderData.month, token]);
-
-const fetchCompanies = useCallback(async () => {
-  const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
-  const headers = { Authorization: `Bearer ${token}` };
-
-  try {
-    const res = await axios.get('/api/registration-checklists/company-names', {
-      params: { search: searchTerm },
-      headers,
-    });
-
-    let companies = Array.isArray(res.data) ? res.data : [];
-
-    if (selectedItemType) {
+    const save = (key, data, ttlMs = 24 * 60 * 60 * 1000) => {
       try {
-        const totalsRes = await axios.get('/api/registration-checklists/item-types/companies', {
-          params: { item_type: selectedItemType, month: monthStr },
-          headers,
-        });
-        const totals = totalsRes.data?.companies ?? [];
-
-        companies = companies.map((company) => {
-          const t = totals.find((c) => c.company_id === company.id);
-          let totalTime = t?.total_time || company.total_time || '0h 0m 0s';
-
-          if (!totalTime || totalTime === '0h 0m 0s') {
-            const totalSeconds = totals.filter((r) => r.company_id === company.id).reduce((sum, row) => {
-              if (row.time_gap) {
-                const match = row.time_gap.match(/(\d+)h\s*(\d+)m\s*(\d+)s/);
-                if (match) {
-                  const [_, hours, minutes, seconds] = match.map(Number);
-                  return sum + hours * 3600 + minutes * 60 + seconds;
-                }
-              }
-              return sum;
-            }, 0);
-            const hours = Math.floor(totalSeconds / 3600);
-            const minutes = Math.floor((totalSeconds % 3600) / 60);
-            const seconds = totalSeconds % 60;
-            totalTime = totalSeconds > 0 ? `${hours}h ${minutes}m ${seconds}s` : '0h 0m 0s';
-          }
-
-          return {
-            ...company,
-            total_invoice_fee: Number(t?.total_invoice_fee ?? 0),  // Convert to number
-            total_time: totalTime,
-          };
-        }).filter((c) => c.total_invoice_fee > 0);
-      } catch (err) {
-        companies = companies.map((company) => ({
-          ...company,
-          total_invoice_fee: 0,
-          total_time: '0h 0m 0s',
-        }));
+        localStorage.setItem(
+          key,
+          JSON.stringify({ data, expires: Date.now() + ttlMs })
+        );
+      } catch {
+        // ignore quota/serialize errors
       }
-    } else {
-      try {
-        const totalsRes = await axios.get('/api/registration-checklists', {
-          params: { month: monthStr },
-          headers,
-        });
-        const checklistData = totalsRes.data ?? [];
+    };
+    return { load, save };
+  }, []);
 
-        companies = companies.map((company) => {
-          const companyRows = checklistData.filter((r) => r.company_id === company.id);
-          let totalTime = companyRows[0]?.total_time || company.total_time || '0h 0m 0s';
+  const storedSelectedTypeRef = useRef(
+    cacheHelpers.load("regis_selected_type")
+  );
 
-          if (!totalTime || totalTime === '0h 0m 0s') {
-            const totalSeconds = companyRows.reduce((sum, row) => {
-              if (row.time_gap) {
-                const match = row.time_gap.match(/(\d+)h\s*(\d+)m\s*(\d+)s/);
-                if (match) {
-                  const [_, hours, minutes, seconds] = match.map(Number);
-                  return sum + hours * 3600 + minutes * 60 + seconds;
-                }
-              }
-              return sum;
-            }, 0);
-            const hours = Math.floor(totalSeconds / 3600);
-            const minutes = Math.floor((totalSeconds % 3600) / 60);
-            const seconds = totalSeconds % 60;
-            totalTime = totalSeconds > 0 ? `${hours}h ${minutes}m ${seconds}s` : '0h 0m 0s';
-          }
+  const formatOrderNo = useCallback((typeItem) => {
+    const prefix = (
+      typeItem?.type_name ||
+      typeItem?.type_code ||
+      "REG"
+    ).toUpperCase();
+    const now = new Date();
+    const yy = String(now.getFullYear()).slice(-2);
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const suffix = typeItem?.type_code
+      ? String(typeItem.type_code).padStart(4, "0")
+      : "0001";
+    return { value: `${prefix}-${yy}${mm}-${suffix}`, nextSeq: null };
+  }, []);
 
-          return {
-            ...company,
-            total_invoice_fee: companyRows.reduce((sum, row) => sum + Number(row.invoice_fee || 0), 0),  // Convert to number
-            total_time: totalTime,
-          };
-        });
-      } catch (err) {
-        companies = companies.map((company) => ({
-          ...company,
-          total_invoice_fee: 0,
-          total_time: '0h 0m 0s',
-        }));
+  const bootstrapTypeSelection = useCallback(
+    (list) => {
+      if (initializedTypeRef.current) return;
+      if (!Array.isArray(list) || list.length === 0) return;
+      const stored = storedSelectedTypeRef.current;
+      const matched = stored
+        ? list.find(
+            (t) =>
+              String(t.id || t.type_code) ===
+              String(stored.id || stored.type_code)
+          )
+        : null;
+      const chosen = matched || list[0];
+      const { value, nextSeq } = formatOrderNo(chosen);
+      const prefix = (
+        chosen?.type_name ||
+        chosen?.type_code ||
+        "REG"
+      ).toUpperCase();
+      if (nextSeq !== null) {
+        setOrderSeq((prev) => ({ ...prev, [prefix]: nextSeq }));
       }
-    }
+      setSelectedType(chosen);
+      setManualForm({ ...mockPrefill, orderNo: value });
+      storedSelectedTypeRef.current = chosen;
+      cacheHelpers.save("regis_selected_type", chosen, SELECTED_TYPE_TTL_MS);
+      setDrawerWidth(computeDrawerWidth()); // reset width when auto-opening
+      setIsDrawerOpen(true); // เปิด drawer ครั้งแรกเลย
+      initializedTypeRef.current = true;
+    },
+    [cacheHelpers, formatOrderNo, mockPrefill]
+  );
 
-    setCompanies(companies);
-  } catch (err) {
-    showToast({ icon: 'error', title: 'Error fetching companies.' });
-  }
-}, [selectedItemType, globalHeaderData.year, globalHeaderData.month, searchTerm, token]);
-
-const fetchItemTotals = useCallback(async () => {
-  const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
-  try {
-
-    const response = await axios.get('/api/registration-checklists/item-types', {
-      params: { month: monthStr },
-      headers: { Authorization: `Bearer ${token}` },
-    });
-
-    let totals = { DBD: 0, RD: 0, SSO: 0, VISAWORK: 0, PERMIT: 0 };
-    if (Array.isArray(response.data)) {
-      totals = response.data.reduce((acc, item) => {
-        acc[item.item_type] = item.grand_total_invoice_fee || 0;
-        return acc;
-      }, totals);
-    } else if (response.data && typeof response.data === 'object' && response.data !== null) {
-      totals = { ...totals, ...response.data }; // Fallback if API changes to return an object
-    }
-    setItemTotals(totals);
-  } catch (err) {
-    showToast({ icon: 'error', title: 'Error fetching item totals.' });
-    setItemTotals({ DBD: 0, RD: 0, SSO: 0, VISAWORK: 0, PERMIT: 0 });
-  }
-}, [globalHeaderData.year, globalHeaderData.month, token]);
-
+  // --- fetch types ---
   useEffect(() => {
-  const resetAndFetch = async () => {
-    setEditingForm({});
-    setSelectedItem(null);
-    setSavedItems({});
-    localStorage.removeItem('savedItems');
-    await fetchCompanies();
-    await fetchChecklists();
-    await fetchItemTotals();
-  };
-  resetAndFetch();
-}, [globalHeaderData.year, globalHeaderData.month]);
-
-useEffect(() => {
-  fetchCompanies();
-}, [fetchCompanies]);
-
-
-  useEffect(() => {
-  const handler = async (data) => {
-    const { company_id, item_type } = data;
-
-    if (activeCompany && company_id === activeCompany.id) {
-      const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
-
-      try {
-        const response = await axios.get('/api/registration-checklists/summary', {
-          params: { company_id, item_type, month: monthStr },
-          headers: { Authorization: `Bearer ${token} `},
-        });
-
-        const summaryData = Array.isArray(response.data) ? response.data[0] || {} : response.data || {};
-        const key = `${company_id}_${item_type}`;
-
-        setEditingForm(prev => ({
-          ...prev,
-          [key]: {
-            ...prev[key],
-            invoice_by: summaryData.invoice_by || prev[key]?.invoice_by || '',
-            prepared_by: summaryData.prepared_by || prev[key]?.prepared_by || '',
-            reviewed_by: summaryData.reviewed_by || prev[key]?.reviewed_by || '',
-            remarks: summaryData.remarks || prev[key]?.remarks || '',
-            invoice_fee: summaryData.invoice_fee ?? prev[key]?.invoice_fee ?? 0,
-            invoice_service: summaryData.invoice_service || prev[key]?.invoice_service || '',
-            start_time: summaryData.start_time || prev[key]?.start_time || '',
-            end_time: summaryData.end_time || prev[key]?.end_time || '',
-            time_gap: summaryData.time_gap || prev[key]?.time_gap || '',
-          },
-        }));
-
-        await fetchChecklists();
-      } catch (err) {
-        console.error('Error refreshing checklist item:', err);
+    const fetchTypes = async () => {
+      if (!apiBase) {
+        setError("API URL is missing. Please set REACT_APP_API_URL.");
+        setLoading(false);
+        return;
       }
+
+      const cached = cacheHelpers.load("regis_types_cache");
+      const hasCached = Array.isArray(cached) && cached.length > 0;
+      if (hasCached) {
+        setTypes(cached);
+        bootstrapTypeSelection(cached);
+      }
+
+      setLoading(!hasCached);
+      setError("");
+      try {
+        const res = await axios.get(`${apiBase}/api/regis-type`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        const payload = res.data;
+        const list = Array.isArray(payload?.data)
+          ? payload.data
+          : Array.isArray(payload)
+          ? payload
+          : [];
+        setTypes(list);
+        cacheHelpers.save("regis_types_cache", list);
+        bootstrapTypeSelection(list);
+      } catch (err) {
+        const message =
+          err.response?.data?.message ||
+          err.response?.data?.error ||
+          err.message ||
+          "Failed to load registration types.";
+        setError(message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTypes();
+  }, [apiBase, token, cacheHelpers, bootstrapTypeSelection]);
+
+  // --- fetch companies ---
+  useEffect(() => {
+    const fetchCompanies = async () => {
+      if (!apiBase) return;
+      const cached = cacheHelpers.load("regis_companies_cache");
+      if (cached) setCompanies(cached);
+      try {
+        const res = await axios.get(`${apiBase}/api/regis/sme-companies`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        const payload = res.data;
+        const list = Array.isArray(payload?.data)
+          ? payload.data
+          : Array.isArray(payload)
+          ? payload
+          : [];
+        setCompanies(list);
+        cacheHelpers.save("regis_companies_cache", list);
+      } catch (err) {
+        console.error("Failed to load companies", err);
+      }
+    };
+    fetchCompanies();
+  }, [apiBase, token, cacheHelpers]);
+
+  // --- fetch customers ---
+  useEffect(() => {
+    const fetchCustomers = async () => {
+      if (!apiBase) return;
+      const cached = cacheHelpers.load("regis_customers_cache");
+      if (cached) setCustomers(cached);
+      try {
+        const res = await axios.get(`${apiBase}/api/regis/customers`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        const payload = res.data;
+        const list = Array.isArray(payload?.data)
+          ? payload.data
+          : Array.isArray(payload)
+          ? payload
+          : [];
+        setCustomers(list);
+        cacheHelpers.save("regis_customers_cache", list);
+      } catch (err) {
+        console.error("Failed to load customers", err);
+      }
+    };
+    fetchCustomers();
+  }, [apiBase, token, cacheHelpers]);
+
+  // --- fetch item catalog (chart-of-accounts-sub) ---
+  useEffect(() => {
+    const fetchItemCatalog = async () => {
+      if (!apiBase) return;
+      try {
+        const res = await axios.get(`${apiBase}/api/chart-of-accounts-sub`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        const list = Array.isArray(res.data?.data)
+          ? res.data.data
+          : Array.isArray(res.data)
+          ? res.data
+          : [];
+        const normalized = list
+          .map((row) => ({
+            code:
+              row.product_code ||
+              row.code ||
+              row.sub_account_id ||
+              row.sub_account_code ||
+              "",
+            name:
+              row.description ||
+              row.product_name ||
+              row.product_label ||
+              row.name ||
+              "",
+            default_price:
+              Number(
+                row.amount || row.unit_price || row.price || row.default_price || 0
+              ) || 0,
+          }))
+          .filter((r) => r.code || r.name);
+        setItemCatalog(normalized);
+      } catch (err) {
+        console.error("Failed to load item catalog", err);
+      }
+    };
+    fetchItemCatalog();
+  }, [apiBase, token]);
+
+  // --- fetch regis items (line items) ---
+  useEffect(() => {
+    const fetchItems = async () => {
+      if (!apiBase) return;
+      try {
+        const res = await axios.get(`${apiBase}/api/regis-items`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        const payload = res.data;
+        const list = Array.isArray(payload?.data)
+          ? payload.data
+          : Array.isArray(payload)
+          ? payload
+          : [];
+        const normalized = list.map((row) => ({
+          id: row.id,
+          product_code: row.product_code || "",
+          description: row.description || "",
+          unit_price: Number(row.amount || row.unit_price || 0) || 0,
+          quantity: Number(row.quantity || 1) || 1,
+        }));
+        setLineItems(normalized);
+        setItemCatalog((prev) => {
+          if (prev.length > 0) return prev;
+          const fallbackCatalog = normalized
+            .filter((r) => r.product_code || r.description)
+            .map((r) => ({
+              code: r.product_code,
+              name: r.description,
+              default_price: r.unit_price || 0,
+            }));
+          return fallbackCatalog.length > 0 ? fallbackCatalog : prev;
+        });
+      } catch (err) {
+        console.error("Failed to load regis items", err);
+        setLineItems([]);
+      }
+    };
+    fetchItems();
+  }, [apiBase, token]);
+
+  // --- handlers ---
+  const handleSelectType = (item) => {
+    setSelectedType(item);
+    const { value, nextSeq } = formatOrderNo(item);
+    const prefix = (item?.type_name || item?.type_code || "REG").toUpperCase();
+    if (nextSeq !== null) {
+      setOrderSeq((prev) => ({ ...prev, [prefix]: nextSeq }));
     }
+    setManualForm((prev) => ({
+      ...mockPrefill,
+      orderNo: value,
+      smeCompanyId: prev.smeCompanyId,
+      customerId: prev.customerId,
+      customerTaxId: prev.customerTaxId,
+      customerAddress: prev.customerAddress,
+    }));
+    storedSelectedTypeRef.current = item;
+    cacheHelpers.save("regis_selected_type", item, SELECTED_TYPE_TTL_MS);
+    setDrawerWidth(computeDrawerWidth()); // reset width so drawer slides fully into view
+    setIsDrawerOpen(true); // เปิด popup เมื่อกด card
   };
 
-  socket.on('checklistUpdated', handler);
-  return () => socket.off('checklistUpdated', handler);
-}, [activeCompany, token, globalHeaderData, fetchChecklists]);
-
-const handleEditInputChange = (itemType, field, value) => {
-  if (!activeCompany || !itemType) return;
-
-  const key = `${activeCompany.id}_${itemType}`;
-  const updatedValue = field === 'invoice_fee' ? Number(value) : value;
-  setEditingForm((prev) => ({
-    ...prev,
-    [key]: { ...prev[key] || {}, [field]: updatedValue },
-  }));
-};
-
-
-const handleSelectItem = async (item) => {
-  if (!activeCompany) return;
-
-  const key = `${activeCompany.id}_${item.type}`;
-  setSelectedItem(item);
-
-  // If item was deleted, initialize blank
-  const existingData = editingForm[key] || {
-    invoice_by: '',
-    prepared_by: '',
-    reviewed_by: '',
-    remarks: '',
-    invoice_fee: 0,
-    invoice_service: '',
-    start_time: '',
-    end_time: '',
-    time_gap: ''
+  const handleFormChange = (field, value) => {
+    setManualForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  setEditingForm(prev => ({
-    ...prev,
-    [key]: existingData,
-  }));
+  const buildCustomerAddress = (cust) =>
+    [
+      cust?.address || "",
+      cust?.subdistrict ? `แขวง/ตำบล ${cust.subdistrict}` : "",
+      cust?.district ? `เขต/อำเภอ ${cust.district}` : "",
+      cust?.province ? `จังหวัด ${cust.province}` : "",
+      cust?.zipcode || "",
+    ]
+      .filter(Boolean)
+      .join(" ");
 
-  try {
-    const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
-    const response = await axios.get('/api/registration-checklists/summary', {
-      params: { company_id: activeCompany.id, item_type: item.type, month: monthStr },
-      headers: { Authorization: `Bearer ${token}` }
-    });
-
-    if (response.data) {
-      setEditingForm(prev => ({
+  const handleCustomerSelect = (customerId) => {
+    const selected = customers.find((c) => String(c.id) === String(customerId));
+    if (!selected) {
+      setManualForm((prev) => ({
         ...prev,
-        [key]: { ...prev[key], ...response.data }
+        customerId: "",
+        customerTaxId: "",
+        customerAddress: "",
+        customer: "",
       }));
+      return;
     }
-  } catch (err) {
-    // API might not have data yet — keep the blank form
-    console.warn('No data for selected item:', key);
-  }
-};
+    const fullAddress = buildCustomerAddress(selected);
 
-  const handleStartTimeLocal = async (itemType) => {
-  if (selectedItem && activeCompany) {
-    const key = `${activeCompany.id}_${itemType}`;
-    const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
+    setManualForm((prev) => ({
+      ...prev,
+      customerId: selected.id,
+      customer: selected.name || "",
+      customerTaxId: selected.tax_id || "",
+      customerAddress: fullAddress,
+    }));
+  };
 
-    try {
-      const response = await axios.post(
-        '/api/registration-checklists/start',
-        {
-          company_id: activeCompany.id,
-          item_type: itemType,
-          month: monthStr,
-        },
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      if (response.data.success) {
-        const rawTimeStr = response.data.start_time || '';
-        // Update editingForm immediately
-        setEditingForm((prev) => {
-          const updatedForm = {
-            ...prev,
-            [key]: { ...prev[key], start_time: rawTimeStr, end_time: '', time_gap: '' },
-          };
-          return updatedForm;
-        });
-        await saveFormData(activeCompany.id, itemType, rawTimeStr);
-        fetchItemTotals(); // Refresh totals
-      } else {
-        showToast({ icon: 'error', title: response.data.error || 'Failed to start timer.' });
-      }
-    } catch (err) {
-      showToast({ icon: 'error', title: err.response?.data?.error || 'Error starting timer.' });
-    }
-  }
-};
-
-  const handleEndTimeLocal = async (itemType) => {
-  if (selectedItem && activeCompany) {
-    const key = `${activeCompany.id}_${itemType}`;
-    const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
-    const startTime = editingForm[key]?.start_time || '';
-
-    try {
-      const response = await axios.post(
-        '/api/registration-checklists/finish', // Changed from /end to /stop
-        {
-          company_id: activeCompany.id,
-          item_type: itemType,
-          month: monthStr,
-          start_time: startTime,
-        },
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      if (response.data.success) {
-          const endTimeStr = response.data.end_time || '';
-          const timeGap = response.data.time_gap || '';
-        // Update editingForm immediately
-        setEditingForm((prev) => {
-          const updatedForm = {
-            ...prev,
-            [key]: { ...prev[key], end_time: endTimeStr, time_gap: timeGap },
-          };
-          return updatedForm;
-        });
-        // Pass formatted time to saveFormData to ensure consistency
-        await saveFormData(activeCompany.id, itemType, null, endTimeStr, timeGap);
-        fetchItemTotals(); // Refresh totals
-      } else {
-        showToast({ icon: 'error', title: response.data.error || 'Failed to stop timer.' });
-      }
-    } catch (err) {
-      console.error('Error in handleEndTimeLocal:', err.response?.data || err);
-      showToast({ icon: 'error', title: err.response?.data?.error || 'Error stopping timer. Endpoint may be incorrect.' });
-    }
-  }
-};
-
-  const handleCalculate = async (itemType) => {
-  if (selectedItem && activeCompany) {
-    const key = `${activeCompany.id}_${itemType}`;
-    const data = editingForm[key] || {};
-
-    if (data.start_time && data.end_time) {
-      try {
-        const start = new Date(`2000-01-01T${data.start_time}`);
-        const end = new Date(`2000-01-01T${data.end_time}`);
-        if (isNaN(start) || isNaN(end)) {
-          throw new Error('Invalid start or end time format');
-        }
-        let diff = end - start;
-        if (diff < 0) diff += 24 * 60 * 60 * 1000; // Handle overnight times
-        const hours = Math.floor(diff / (1000 * 60 * 60));
-        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-        const timeGap = `${hours}h ${minutes}m`;
-
-        // Update editingForm immediately
-        setEditingForm((prev) => {
-          const updatedForm = {
-            ...prev,
-            [key]: { ...prev[key], time_gap: timeGap },
-          };
-          return updatedForm;
-        });
-        // Pass timeGap to saveFormData to ensure consistency
-        await saveFormData(activeCompany.id, itemType, null, null, timeGap);
-        fetchItemTotals(); // Refresh totals
-      } catch (e) {
-        console.error('Error calculating time gap:', e);
-        showToast({ icon: 'error', title: 'Error calculating time gap.' });
-      }
-    } else {
-      showToast({ icon: 'error', title: 'Start and end time required to calculate.' });
-    }
-  }
-};
-
-const handleSaveAll = async () => {
-  if (!activeCompany || !selectedItem) return;
-  const key = `${activeCompany.id}_${selectedItem.type}`;
-  const saved = await saveFormData(activeCompany.id, selectedItem.type);
-  if (saved) {
-    showToast({ icon: 'success', title: 'Form data successfully saved.' });
-    await fetchChecklists();
-    await fetchItemTotals();
-  }
-};
-
-  const handleDelete = async () => {
-  if (!activeCompany || !selectedItem) return;
-  const companyId = activeCompany.id;
-  const key = `${companyId}_${selectedItem.type}`;
-
-  const result = await MySwal.fire({
-    title: 'Are you sure?',
-    text: 'The whole data will be deleted...',
-    icon: 'warning',
-    showCancelButton: true,
-    confirmButtonColor: '#d33',
-    cancelButtonColor: '#3085d6',
-    confirmButtonText: 'Yes, delete it!',
-    cancelButtonText: 'No, keep it'
-  });
-
-  if (result.isConfirmed) {
-    try {
-      await axios.post(
-        '/api/registration-checklists/delete',
-        {
-          company_id: companyId,
-          item_type: selectedItem.type,
-          month: `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`,
-        },
-        { headers: { Authorization: `Bearer ${token} ` } }
-      );
-
-      showToast({ icon: 'success', title: 'Deleted successfully.' });
-
-      // Clear UI immediately
-      setSelectedItem(null);
-      setEditingForm(prev => {
-        const newForm = { ...prev };
-        delete newForm[key];
-        return newForm;
-      });
-      setSavedItems(prev => {
-        const newSaved = { ...prev };
-        delete newSaved[key];
-        localStorage.setItem('savedItems', JSON.stringify(newSaved));
-        return newSaved;
-      });
-
-      // Refresh only totals & company list, NOT full checklist
-      fetchItemTotals();
-      fetchCompanies();
-
-    } catch (err) {
-      showToast({ icon: 'error', title: err.response?.data?.error || 'Error deleting item.' });
-    }
-  }
-};
-
-const handleFieldToggle = (field) => {
-  setExportFields((prev) => ({ ...prev, [field]: !prev[field] }));
-};
-
-const handleExport = async () => {
-  const monthStr = `${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`;
-  try {
-    const response = await axios.get('/api/registration-checklists/excel/export', {
-      params: {
-        month: monthStr,
-        fields: Object.keys(exportFields).filter((key) => exportFields[key]).join(','),
-      },
-      headers: { Authorization: `Bearer ${token}` },
-      responseType: 'blob',
-    });
-
-    const url = window.URL.createObjectURL(new Blob([response.data]));
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `registration_checklist_${monthStr}_${Date.now()}.xlsx`);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    setShowExportModal(false);
-    showToast({ icon: 'success', title: 'Export completed.' });
-  } catch (err) {
-    showToast({ icon: 'error', title: 'Error exporting to Excel.' });
-  }
-};
-
-
-const filteredCompanies = useMemo(() => {
-  return companies.filter((c) => {
-    const status = getCompanyStatus(c.id);
-    const companyName = (c.company_name || '').toLowerCase().replace(/\s/g, '');
-    const search = searchTerm.toLowerCase().replace(/\s/g, '');
-    return (
-      (companyName.includes(search) || c.id.toString().toLowerCase().includes(search)) &&
-      (filterStatus === null ||
-        (filterStatus === 'finished' && status === 'success') ||
-        (filterStatus === 'unfinished' && status === 'warning'))
+  useEffect(() => {
+    if (!manualForm.customerId || customers.length === 0) return;
+    const selected = customers.find(
+      (c) => String(c.id) === String(manualForm.customerId)
     );
-  });
-}, [companies, searchTerm, filterStatus, getCompanyStatus]);
+    if (!selected) return;
+    const fullAddress = buildCustomerAddress(selected);
+    const nextTax = selected.tax_id || "";
+    const nextName = selected.name || "";
+    if (
+      manualForm.customer === nextName &&
+      manualForm.customerTaxId === nextTax &&
+      manualForm.customerAddress === fullAddress
+    )
+      return;
+    setManualForm((prev) => ({
+      ...prev,
+      customer: nextName,
+      customerTaxId: nextTax,
+      customerAddress: fullAddress,
+    }));
+  }, [manualForm.customerId, customers]);
 
-useEffect(() => {
-  const finished = companies.filter(c => getCompanyStatus(c.id) === 'success').length;
-  const unfinished = companies.filter(c => getCompanyStatus(c.id) === 'warning').length;
-  setCompanyCounts({ finished, unfinished });
-}, [companies, getCompanyStatus]);
+  const handleLineChange = (idx, field, value) => {
+    setLineItems((prev) => {
+      // ถ้ายังไม่มีแถว ให้สร้างแถวแรกก่อน
+      if (!prev || prev.length === 0) {
+        const base = {
+          id: null,
+          product_code: "",
+          description: "",
+          unit_price: 0,
+          quantity: 1,
+        };
+        return [{ ...base, [field]: value }];
+      }
+      return prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row));
+    });
+  };
 
-return (
-  <Container className="mt-4">
-    
-    <Row className="g-3" xs={1} sm={2} md={3} lg={4} >
-  {registrationItems.map((item) => (
-    <Col key={item.type}>
-      <Card
-        className={`mb-3 
-          ${selectedItemType === item.type 
-            ? 'bg-success text-dark'   // Green when selected
-            : itemTotals[item.type] > 0 
-              ? 'bg-info text-white' // Blue when has totals
-              : ''
-          }`}
-        style={{ cursor: 'pointer' }}
-        onClick={() => setSelectedItemType(prev => prev === item.type ? null : item.type)}
-      >
-        <Card.Body>
-          <Card.Title>{item.name}</Card.Title>
-          <Card.Text>{itemTotals[item.type]} ฿</Card.Text>
-        </Card.Body>
-      </Card>
-    </Col>
-  ))}
-</Row>
+  const handleSelectCatalog = (idx, code) => {
+    const catalogItem = itemCatalog.find((it) => it.code === code);
+    setLineItems((prev) => {
+      // ถ้ายังไม่มีแถว ให้สร้างใหม่ด้วย code ที่เลือก
+      if (!prev || prev.length === 0) {
+        if (!catalogItem) {
+          return [
+            { id: null, product_code: code, description: "", unit_price: 0, quantity: 1 },
+          ];
+        }
+        return [
+          {
+            id: null,
+            product_code: catalogItem.code,
+            description: catalogItem.name,
+            unit_price: catalogItem.default_price || 0,
+            quantity: 1,
+          },
+        ];
+      }
 
-<Row className="mb-3">
-  <Col md={{ span: 8, offset: 4 }} className="text-end">
-    <Button variant="success" onClick={() => setShowExportModal(true)}>
-  📤 Export to Excel
-</Button>
-  </Col>
-</Row>
+      return prev.map((row, i) => {
+        if (i !== idx) return row;
+        if (!catalogItem) return { ...row, product_code: code };
+        return {
+          ...row,
+          product_code: catalogItem.code,
+          description: catalogItem.name,
+          unit_price: row.unit_price || catalogItem.default_price || 0,
+        };
+      });
+    });
+  };
 
-    <Row className="mb-3">
-      <Col xs={12} md={6} className="d-flex gap-2 mb-2 mb-md-0">
-        <Button
-          variant="success"
-          style={{ width: '100px', height: '60px' }}
-          onClick={() => setFilterStatus(filterStatus === 'finished' ? null : 'finished')}
-        >
-          {L.finished} ({companyCounts.finished})
-        </Button>
-        <Button
-          variant="warning"
-          style={{ width: '120px', height: '60px' }}
-          onClick={() => setFilterStatus(filterStatus === 'unfinished' ? null : 'unfinished')}
-        >
-          {L.unfinished} ({companyCounts.unfinished})
-        </Button>
-      </Col>
-      
-      <Col xs={12} md={6} className="d-flex justify-content-end gap-2">
-        <Form.Control
-          type="text"
-          placeholder={L.searchPlaceholder}
-          className="flex-grow-1"
-          style={{  width: '800px', height: '50px'}}
-          value={searchTerm}
-          onChange={e => setSearchTerm(e.target.value)}
-        />
-        <Form.Control
-          type="month"
-          className="text-center fw-bold"
-          style={{ width: '250px', height: '50px', }}
-          value={`${globalHeaderData.year}-${String(globalHeaderData.month).padStart(2, '0')}`}
-          onChange={e => {
-            const [year, month] = e.target.value.split('-');
-            setGlobalHeaderData({ year: parseInt(year), month: parseInt(month) });
-          }}
-        />
-      </Col>
-    </Row>
+  const handleFormClear = () => {
+    setManualForm({
+      orderNo: "",
+      customer: "",
+      purpose: "",
+      dueDate: "",
+      smeCompanyId: "",
+      customerId: "",
+      customerTaxId: "",
+      customerAddress: "",
+    });
+  };
 
-    <Row>
-      <Col md={4}>
-        <div className="mb-4 p-3 border rounded shadow-sm" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
-          {filteredCompanies.map(comp => (
-            <Card
-              key={comp.id}
-              className={`mb-3 ${activeCompany?.id === comp.id ? 'border-primary' : ''} ${
-                getCompanyStatus(comp.id) === 'success' ? 'bg-success text-white' :
-                getCompanyStatus(comp.id) === 'warning' ? 'bg-warning text-dark' : ''
-              }`}
-              onClick={() => setActiveCompany(comp)}
-              style={{ cursor: 'pointer' }}
-            >
-              <Card.Body>
-                <Card.Title>{comp.company_name}</Card.Title>
-                <Card.Text>
-                  {comp.id} | Total Fees: {comp.total_invoice_fee} ฿ | Total Time: {comp.total_time}
-                </Card.Text>
-              </Card.Body>
-            </Card>
-          ))}
-        </div>
-      </Col>
+  const handleFormSave = () => {
+    console.log("Manual form (mock submit):", { selectedType, manualForm });
+    alert("บันทึกตัวอย่าง (mock) แล้ว — รอเชื่อม API จริง");
+  };
 
-      <Col md={8}>
-  {activeCompany ? (
-    <>
-      <h4>{activeCompany.company_name}</h4>
-      <div className="d-flex flex-wrap gap-2 mb-3">
-        {registrationItems.map(item => {
-          const key = `${activeCompany.id}_${item.type}`;
-          const formData = editingForm[key] || {};
-          const isAllFilled =
-            formData.invoice_by &&
-            formData.prepared_by &&
-            formData.reviewed_by &&
-            formData.invoice_fee !== '' &&
-            formData.invoice_service &&
-            formData.start_time &&
-            formData.end_time &&
-            formData.time_gap;
-          const isSaved = savedItems[key] || false;
+  const handleCloseDrawer = () => {
+    setIsDrawerOpen(false);
+  };
 
-          return (
-            <Button
-              key={item.type}
-              variant={
-                isAllFilled && isSaved
-                  ? 'success' // Green for completed and saved
-                  : selectedItem?.type === item.type
-                  ? 'warning' // Yellow for selected item
-                  : 'outline-secondary' // White/not started
-              }
-              onClick={() => handleSelectItem(item)}
-            >
-              {item.name}
-            </Button>
-          );
-        })}
-      </div>
+  return (
+    <div
+      style={{
+        minHeight: "100vh",
+        background: "linear-gradient(135deg, #f9fafb 0%, #eef2ff 100%)",
+        padding: "24px",
+      }}
+    >
+      <style>{`
+        .regis-container { max-width: 1080px; margin: 0 auto; }
+        .regis-header { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; color: #111827; }
+        .regis-title { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+        .regis-subtitle { color: #4b5563; }
 
-      {selectedItem && (
-        <div className="border rounded p-3">
-          <Card>
-            <Card.Header style={{ backgroundColor: '#a5d8ff' }}>
-              <Row>
-                <Col>
-                  <strong>{L.itemName}</strong>
-                  <div>{selectedItem.name}</div>
-                </Col>
-                <Col>
-                  <Form.Label>{L.invoiceBy}</Form.Label>
-                  <Form.Select
-                    value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.invoice_by || ''}
-                    onChange={e => handleEditInputChange(selectedItem.type, 'invoice_by', e.target.value)}
-                  >
-                    <option value="">{L.selectUsername}</option>
-                    {usernames.map(user => (
-                      <option
-                        key={user.id || user.username}
-                        value={user.username || user.name || user}
-                      >
-                        {user.username || user.name || user.toString()}
-                      </option>
-                    ))}
-                  </Form.Select>
-                    </Col>
-                  </Row>
-                </Card.Header>
-                <Card.Body>
-                  <Form.Group className="mb-3">
-                    <Row>
-                      <Col md={6}>
-                        <Form.Label>{L.preparedBy}</Form.Label>
-                        <Form.Select
-                          value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.prepared_by || ''}
-                          onChange={e => handleEditInputChange(selectedItem.type, 'prepared_by', e.target.value)}
-                        >
-                          <option value="">{L.selectUsername}</option>
-                          {usernames.map(user => (
-                            <option key={user.id || user.username} value={user.username || user.name || user}>
-                              {user.username || user.name || user.toString()}
-                            </option>
-                          ))}
-                        </Form.Select>
-                      </Col>
-                      <Col md={6}>
-                        <Form.Label>{L.reviewedBy}</Form.Label>
-                        <Form.Select
-                          value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.reviewed_by || ''}
-                          onChange={e => handleEditInputChange(selectedItem.type, 'reviewed_by', e.target.value)}
-                        >
-                          <option value="">{L.selectUsername}</option>
-                          {usernames.map(user => (
-                            <option key={user.id || user.username} value={user.username || user.name || user}>
-                              {user.username || user.name || user.toString()}
-                            </option>
-                          ))}
-                        </Form.Select>
-                      </Col>
-                    </Row>
-                  </Form.Group>
-                    <Form.Group className="mb-3">
-                       <Form.Label>{L.remarks}</Form.Label>
-                      <Form.Control
-                        as="textarea"
-                        rows={3}
-                        value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.remarks || ''}
-                        onChange={e => handleEditInputChange(selectedItem.type, 'remarks', e.target.value)}
-                      />
-                    </Form.Group>
-                    <Row className="mb-3">
-                      <Col md={6}>
-                        <Form.Label>{L.invoiceFee}</Form.Label>
-                        <Form.Control
-                          type="number"
-                          value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.invoice_fee || ''}
-                          onChange={e => handleEditInputChange(selectedItem.type, 'invoice_fee', e.target.value)}
-                        />
-                      </Col>
-                      <Col md={6}>
-                        <Form.Label>{L.invoiceService}</Form.Label>
-                        <Form.Control
-                          type="text"
-                          value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.invoice_service || ''}
-                          onChange={e => handleEditInputChange(selectedItem.type, 'invoice_service', e.target.value)}
-                        />
-                      </Col>
-                    </Row>
-                    <Row className="mb-3">
-                      <Col xs={12} md={6}>
-                        <Form.Label>{L.startTime}</Form.Label>
-                        <Col xs={12} md={9} className="mb-2 mb-md-0">
-                          <Form.Control
-                            type="time"
-                            value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.start_time?.slice(0, 5) || ''}
-                            onChange={e => handleEditInputChange(selectedItem.type, 'start_time', `${e.target.value}:00`)}
-                            style={{ width: '100%' }}
-                          />
-                          <Form.Text className="text-muted">
-                            {L.current}: {editingForm[`${activeCompany.id}_${selectedItem.type}`]?.start_time || L.notSet}
-                          </Form.Text>
-                        </Col>
-                        <Col xs={12} md={3}>
-                          <Button variant="warning" onClick={() => handleStartTimeLocal(selectedItem.type)} className="w-150">
-                            {L.startBtn}
-                          </Button>
-                        </Col>
-                      </Col>
-                      <Col xs={12} md={6}>
-                        <Form.Label>{L.timeGap}</Form.Label>
-                        <Form.Control
-                          plaintext
-                          readOnly
-                          value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.time_gap || '-'}
-                        />
-                        <Button variant="info" onClick={() => handleCalculate(selectedItem.type)} className="mt-2 w-100">
-                          {L.calculate}
-                        </Button>
-                      </Col>
-                    </Row>
-                    <Row className="mb-3">
-                      <Col xs={12} md={6}>
-                        <Form.Label>{L.endTime}</Form.Label>
-                        <Col xs={12} md={9} className="mb-2 mb-md-0">
-                          <Form.Control
-                            type="time"
-                            value={editingForm[`${activeCompany.id}_${selectedItem.type}`]?.end_time?.slice(0, 5) || ''}
-                            onChange={e => handleEditInputChange(selectedItem.type, 'end_time', `${e.target.value}:00`)}
-                            style={{ width: '100%' }}
-                          />
-                          <Form.Text className="text-muted">
-                            {L.current}: {editingForm[`${activeCompany.id}_${selectedItem.type}`]?.end_time || L.notSet}
-                          </Form.Text>
-                        </Col>
-                        <Col xs={12} md={3}>
-                          <Button variant="warning" onClick={() => handleEndTimeLocal(selectedItem.type)} className="w-150">
-                            {L.endBtn}
-                          </Button>
-                        </Col>
-                      </Col>
-                    </Row>
+        .regis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+        .regis-card { background: #ffffff; border-radius: 14px; padding: 16px; box-shadow: 0 10px 30px rgba(15,23,42,0.08); border: 1px solid #e5e7eb; transition: transform 0.15s ease, box-shadow 0.15s ease; cursor: pointer; }
+        .regis-card:hover { transform: translateY(-4px); box-shadow: 0 16px 40px rgba(15,23,42,0.12); }
+        .regis-card.selected { border-color: #4338ca; box-shadow: 0 18px 45px rgba(67,56,202,0.15); }
+        .regis-chip { display: inline-flex; align-items: center; gap: 6px; background: #eef2ff; color: #4338ca; border-radius: 999px; padding: 6px 10px; font-weight: 600; font-size: 13px; }
+        .regis-name { margin-top: 10px; font-size: 18px; font-weight: 700; color: #111827; }
+        .regis-empty, .regis-error, .regis-loading { background: #fff; border: 1px dashed #d1d5db; padding: 24px; border-radius: 12px; text-align: center; color: #4b5563; }
+        .regis-spinner { width: 28px; height: 28px; border: 3px solid #e5e7eb; border-top-color: #4f46e5; border-radius: 50%; margin: 0 auto 12px; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
 
-                    <div className="mt-3 d-flex justify-content-end">
-                      <Button variant="danger" onClick={handleDelete} className="me-2">
-                        {L.delete}
-                      </Button>
-                      <Button variant="primary" onClick={handleSaveAll}>
-                        {L.save}
-                      </Button>             
-                    </div>
-                  </Card.Body>
-                </Card>
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="text-center text-muted">
-            <i className="bi bi-journal-x display-1" />
-            <p>{L.selectCompanyPrompt}</p>
+        /* Drawer backdrop */
+        .regis-drawer-backdrop {
+          position: fixed;
+          inset: 0;
+          background: rgba(15,23,42,0.35);
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity 0.2s ease;
+          z-index: 40;
+        }
+        .regis-drawer-backdrop.open {
+          opacity: 1;
+          pointer-events: auto;
+        }
+
+        /* Drawer panel */
+        .regis-drawer {
+          position: fixed;
+          top: 0;
+          right: 0;
+          height: 100vh;
+          width: 100%;
+          max-width: 1200px; /* ??? fallback; ?????????? style ??? state */
+          background: #f9fafb;
+          box-shadow: -12px 0 40px rgba(15,23,42,0.20);
+          transform: translateX(100%);
+          transition: transform 0.25s ease-out;
+          z-index: 50;
+          display: flex;
+          flex-direction: column;
+          padding: 20px;
+          box-sizing: border-box;
+        }
+        .regis-drawer.open {
+          transform: translateX(0);
+        }
+
+        /* แถบจับ resize */
+        .regis-drawer-resizer {
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          left: -6px;
+          width: 12px;
+          cursor: ew-resize;
+          z-index: 60;
+        }
+
+        @media (max-width: 640px) {
+          .regis-drawer {
+            max-width: 100%;\n            height: 100vh;
+          }
+        }
+
+        .manual-panel { background: #ffffff; border-radius: 16px; padding: 18px; border: 1px solid #e5e7eb; box-shadow: 0 10px 30px rgba(15,23,42,0.08); height: 100%; overflow-y: auto; }
+        .manual-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+        .manual-title { font-weight: 700; font-size: 18px; color: #111827; }
+
+        .manual-chip { padding: 6px 12px; border-radius: 999px; background: #eef2ff; color: #4338ca; font-weight: 700; }
+        .manual-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+
+        .manual-grid.three-cols { grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 16px; }
+        .manual-grid.tax-row { grid-template-columns: 1fr 2fr; gap: 16px; align-items: start; }
+        .manual-row { margin-bottom: 12px; }
+        .manual-field { display: flex; flex-direction: column; gap: 6px; }
+        .manual-label { font-weight: 600; color: #374151; }
+        .manual-input { padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 10px; background: #f9fafb; transition: border-color 0.2s ease, background 0.2s ease; }
+        .manual-input:focus { outline: none; border-color: #4338ca; background: #ffffff; box-shadow: 0 0 0 3px rgba(99,102,241,0.15); }
+        .manual-select { padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 10px; background: #ffffff; }
+        .manual-actions { margin-top: 14px; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+        .btn-primary { background: #4338ca; color: #ffffff; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.2s ease; }
+        .btn-primary:hover { background: #3730a3; transform: translateY(-1px); box-shadow: 0 10px 20px rgba(55,48,163,0.18); }
+        .btn-secondary { background: #e5e7eb; color: #111827; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.2s ease; }
+        .btn-secondary:hover { background: #d1d5db; transform: translateY(-1px); box-shadow: 0 8px 18px rgba(15,23,42,0.12); }
+
+        .items-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        .items-table th, .items-table td { border: 1px solid #e5e7eb; padding: 10px; }
+        .items-table th { background: #f3f4f6; text-align: left; font-weight: 700; }
+
+        .drawer-close-btn {
+          border: none;
+          background: transparent;
+          cursor: pointer;
+          font-size: 18px;
+          padding: 4px 8px;
+          border-radius: 999px;
+        }
+
+        @media (max-width: 600px) { .regis-title { font-size: 24px; } }
+      `}</style>
+
+      <div className="regis-container">
+        <header className="regis-header">
+          <div className="regis-title">งานทะเบียน</div>
+          <div className="regis-subtitle">เลือกหมวดหมู่งานทะเบียน</div>
+        </header>
+
+        {loading && (
+          <div className="regis-loading">
+            <div className="regis-spinner" />
+            กำลังโหลดข้อมูล...
           </div>
         )}
-      </Col>
-    </Row>
 
-    <Modal show={showExportModal} onHide={() => setShowExportModal(false)} centered>
-    <Modal.Header closeButton>
-      <Modal.Title>{L.modalTitle}</Modal.Title>
-    </Modal.Header>
-    <Modal.Body>
-      {Object.keys(exportFields).map((field) => (
-        <Form.Check
-          key={field}
-          type="checkbox"
-          label={field}
-          checked={exportFields[field]}
-          onChange={() => handleFieldToggle(field)}
-        />
-      ))}
-    </Modal.Body>
-    <Modal.Footer>
-      <Button variant="secondary" onClick={() => setShowExportModal(false)}>
-        {L.cancel}
-      </Button>
-      <Button variant="primary" onClick={handleExport}>
-        {L.export}
-      </Button>
-    </Modal.Footer>
-  </Modal>
-  <LineChat />
+        {!loading && error && (
+          <div className="regis-error">ไม่สามารถโหลดข้อมูลได้: {error}</div>
+        )}
 
-  </Container>
-      
-);
+        {!loading && !error && types.length === 0 && (
+          <div className="regis-empty">ไม่พบข้อมูลประเภทรายการ</div>
+        )}
+
+        {!loading && !error && types.length > 0 && (
+          <div className="regis-grid">
+            {types.map((item) => (
+              <div
+                className={`regis-card ${
+                  selectedType?.id === item.id ? "selected" : ""
+                }`}
+                key={item.id || item.type_code}
+                onClick={() => handleSelectType(item)}
+              >
+                <div className="regis-chip">
+                  <span>Code</span>
+                  <strong>{item.type_code || "-"}</strong>
+                </div>
+                <div className="regis-name">{item.type_name || "Untitled"}</div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Drawer / popup form */}
+        {selectedType && (
+          <>
+            <div
+              className={`regis-drawer-backdrop ${isDrawerOpen ? "open" : ""}`}
+              onClick={handleCloseDrawer}
+            />
+            <aside
+              className={`regis-drawer ${isDrawerOpen ? "open" : ""}`}
+              style={{ maxWidth: `${drawerWidth}px` }}
+            >
+              {/* ตัวจับ drag สำหรับ resize */}
+              <div
+                className="regis-drawer-resizer"
+                onMouseDown={handleResizeMouseDown}
+              />
+
+              <div className="manual-panel">
+                <div className="manual-header">
+                  <div>
+                    <div className="manual-title">กรอกข้อมูลงานทะเบียน</div>
+                    <div
+                      style={{ fontSize: 13, color: "#6b7280", marginTop: 2 }}
+                    >
+                      เลือก: {selectedType.type_name || selectedType.type_code}
+                    </div>
+                  </div>
+                  <div
+                    style={{ display: "flex", alignItems: "center", gap: 8 }}
+                  >
+                    <span className="manual-chip">
+                      {selectedType
+                        ? `Code: ${selectedType.type_code || "-"}`
+                        : ""}
+                    </span>
+                    <button
+                      type="button"
+                      className="drawer-close-btn"
+                      onClick={handleCloseDrawer}
+                      aria-label="Close"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+
+                {/* Row 1 */}
+                <div className="manual-grid manual-row">
+                  <label className="manual-field">
+                    <span className="manual-label">Order No.</span>
+                    <input
+                      className="manual-input"
+                      value={manualForm.orderNo}
+                      onChange={(e) =>
+                        handleFormChange("orderNo", e.target.value)
+                      }
+                      placeholder="RD-YYMM-xxx"
+                    />
+                  </label>
+                  <label className="manual-field">
+                    <span className="manual-label">บริษัท (เจ้าของงาน)</span>
+                    <select
+                      className="manual-select"
+                      value={manualForm.smeCompanyId}
+                      onChange={(e) =>
+                        handleFormChange("smeCompanyId", e.target.value)
+                      }
+                    >
+                      <option value="">เลือกบริษัท</option>
+                      {companies.map((c) => {
+                        const label = [
+                          c.name || c.company_name || c.sme_company_name || "-",
+                          c.taxId || c.tax_id ? `| ${c.taxId || c.tax_id}` : "",
+                          c.branch ? `(${c.branch})` : "",
+                        ]
+                          .join(" ")
+                          .trim();
+                        return (
+                          <option
+                            key={c.id || c.company_id}
+                            value={`${c.id || c.company_id || ""}`}
+                          >
+                            {label}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </label>
+                  <label className="manual-field">
+                    <span className="manual-label">Purpose / งาน</span>
+                    <input
+                      className="manual-input"
+                      value={manualForm.purpose}
+                      onChange={(e) =>
+                        handleFormChange("purpose", e.target.value)
+                      }
+                      placeholder="เช่น ต่ออายุ / ยื่นขอใหม่"
+                    />
+                  </label>
+                </div>
+
+                {/* Row 2 */}
+                <div className="manual-grid three-cols manual-row">
+                  <label className="manual-field">
+                    <span className="manual-label">Customer</span>
+                    <select
+                      className="manual-select"
+                      value={manualForm.customerId}
+                      onChange={(e) => handleCustomerSelect(e.target.value)}
+                    >
+                      <option value="">เลือกจากรายชื่อลูกค้า</option>
+                      {customers.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} {c.code ? `(${c.code})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div />
+                  <div />
+                </div>
+
+                {/* Row 3 */}
+                <div className="manual-grid tax-row manual-row">
+                  <label className="manual-field">
+                    <span className="manual-label">เลขผู้เสียภาษี</span>
+                    <input
+                      className="manual-input"
+                      value={manualForm.customerTaxId}
+                      onChange={(e) =>
+                        handleFormChange("customerTaxId", e.target.value)
+                      }
+                      placeholder="เช่น 0105556789012"
+                    />
+                  </label>
+                  <label className="manual-field">
+                    <span className="manual-label">ที่อยู่ลูกค้า</span>
+                    <textarea
+                      rows={2}
+                      className="manual-input"
+                      value={manualForm.customerAddress}
+                      onChange={(e) =>
+                        handleFormChange("customerAddress", e.target.value)
+                      }
+                      placeholder="เช่น เลขที่... แขวง/ตำบล... เขต/อำเภอ... จังหวัด... รหัสไปรษณีย์..."
+                    />
+                  </label>
+                </div>
+
+                {/* Items */}
+                <div style={{ marginTop: "8px" }}>
+                  <div className="manual-title" style={{ fontSize: "16px" }}>
+                    รายการสินค้า/บริการ
+                  </div>
+                  <table className="items-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: "35%" }}>รหัสสินค้า/บัญชี</th>
+                        <th style={{ width: "12%" }}>จำนวน</th>
+                        <th style={{ width: "15%" }}>ราคา/หน่วย</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(() => {
+                        const row = lineItems[0] || {
+                          product_code: "",
+                          quantity: 1,
+                          unit_price: 0,
+                        };
+                        return (
+                          <tr>
+                            <td>
+                              <select
+                                value={row.product_code}
+                                onChange={(e) =>
+                                  handleSelectCatalog(0, e.target.value)
+                                }
+                              >
+                                <option value="">เลือกสินค้า/บริการ</option>
+                                {itemCatalog.map((it) => (
+                                  <option key={it.code} value={it.code}>
+                                    {it.code} {it.name ? `- ${it.name}` : ""}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                            <td>
+                              <input
+                                type="number"
+                                step="1"
+                                min="0"
+                                value={row.quantity}
+                                onChange={(e) =>
+                                  handleLineChange(
+                                    0,
+                                    "quantity",
+                                    Number(e.target.value)
+                                  )
+                                }
+                                placeholder="1"
+                              />
+                            </td>
+                            <td>
+                              <input
+                                type="number"
+                                step="0.01"
+                                value={row.unit_price}
+                                onChange={(e) =>
+                                  handleLineChange(
+                                    0,
+                                    "unit_price",
+                                    Number(e.target.value)
+                                  )
+                                }
+                                placeholder="0.00"
+                              />
+                            </td>
+                          </tr>
+                        );
+                      })()}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="manual-actions">
+                  <button
+                    className="btn-secondary"
+                    type="button"
+                    onClick={handleFormClear}
+                  >
+                    เคลียร์ฟอร์ม
+                  </button>
+                  <button
+                    className="btn-primary"
+                    type="button"
+                    onClick={handleFormSave}
+                  >
+                    บันทึก
+                  </button>
+                </div>
+              </div>
+            </aside>
+          </>
+        )}
+      </div>
+    </div>
+  );
 }
+
+
+
+
+
