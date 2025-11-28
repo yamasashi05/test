@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 
 export default function Registration() {
@@ -11,6 +11,48 @@ export default function Registration() {
   const [orderSeq, setOrderSeq] = useState({});
   const [lineItems, setLineItems] = useState([]);
   const [itemCatalog, setItemCatalog] = useState([]);
+
+  // Drawer state
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [drawerWidth, setDrawerWidth] = useState(520); // เริ่มต้น 520px
+  const isResizingRef = useRef(false);
+
+  // NEW: handle drag-resize drawer
+  const handleResizeMouseDown = (e) => {
+    // ไม่ให้ resize บน mobile → ให้กินเต็มจอไปเลย
+    if (window.innerWidth < 640) return;
+    isResizingRef.current = true;
+    e.preventDefault();
+  };
+
+  useEffect(() => {
+    const handleMouseMove = (e) => {
+      if (!isResizingRef.current) return;
+
+      const viewportWidth = window.innerWidth;
+      // ความกว้าง drawer = ระยะจาก cursor ถึงขอบขวา
+      const newWidth = viewportWidth - e.clientX;
+
+      // กำหนด min / max
+      const clamped = Math.min(Math.max(newWidth, 360), 900); // min 360, max 900
+      setDrawerWidth(clamped);
+    };
+
+    const handleMouseUp = () => {
+      if (isResizingRef.current) {
+        isResizingRef.current = false;
+      }
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, []);
+
   const [manualForm, setManualForm] = useState({
     orderNo: '',
     customer: '',
@@ -93,8 +135,11 @@ export default function Registration() {
     setManualForm({ ...mockPrefill, orderNo: value });
     storedSelectedTypeRef.current = chosen;
     cacheHelpers.save('regis_selected_type', chosen, SELECTED_TYPE_TTL_MS);
+    setIsDrawerOpen(true); // เปิด drawer ครั้งแรกเลย
+    initializedTypeRef.current = true;
   }, [cacheHelpers, formatOrderNo, mockPrefill]);
 
+  // --- fetch types ---
   useEffect(() => {
     const fetchTypes = async () => {
       if (!apiBase) {
@@ -140,6 +185,7 @@ export default function Registration() {
     fetchTypes();
   }, [apiBase, token, cacheHelpers, bootstrapTypeSelection]);
 
+  // --- fetch companies ---
   useEffect(() => {
     const fetchCompanies = async () => {
       if (!apiBase) return;
@@ -164,6 +210,7 @@ export default function Registration() {
     fetchCompanies();
   }, [apiBase, token, cacheHelpers]);
 
+  // --- fetch customers ---
   useEffect(() => {
     const fetchCustomers = async () => {
       if (!apiBase) return;
@@ -188,6 +235,7 @@ export default function Registration() {
     fetchCustomers();
   }, [apiBase, token, cacheHelpers]);
 
+  // --- fetch item catalog ---
   useEffect(() => {
     const fetchItemCatalog = async () => {
       if (!apiBase) return;
@@ -209,6 +257,7 @@ export default function Registration() {
     fetchItemCatalog();
   }, [apiBase, token]);
 
+  // --- fetch regis items (line items) ---
   useEffect(() => {
     const fetchItems = async () => {
       if (!apiBase) return;
@@ -238,6 +287,7 @@ export default function Registration() {
     fetchItems();
   }, [apiBase, token]);
 
+  // --- handlers ---
   const handleSelectType = (item) => {
     setSelectedType(item);
     const { value, nextSeq } = formatOrderNo(item);
@@ -255,6 +305,7 @@ export default function Registration() {
     }));
     storedSelectedTypeRef.current = item;
     cacheHelpers.save('regis_selected_type', item, SELECTED_TYPE_TTL_MS);
+    setIsDrawerOpen(true); // เปิด popup เมื่อกด card
   };
 
   const handleFormChange = (field, value) => {
@@ -316,13 +367,7 @@ export default function Registration() {
     setLineItems((prev) => prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row)));
   };
 
-  const handleAddLine = () => {
-    setLineItems((prev) => [...prev, { id: null, product_code: '', description: '', unit_price: 0, quantity: 1 }]);
-  };
-
-  const handleRemoveLine = (idx) => {
-    setLineItems((prev) => prev.filter((_, i) => i !== idx));
-  };
+  
 
   const handleSelectCatalog = (idx, code) => {
     const catalogItem = itemCatalog.find((it) => it.code === code);
@@ -356,6 +401,10 @@ export default function Registration() {
     alert('บันทึกตัวอย่าง (mock) แล้ว — รอเชื่อม API จริง');
   };
 
+  const handleCloseDrawer = () => {
+    setIsDrawerOpen(false);
+  };
+
   return (
     <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #f9fafb 0%, #eef2ff 100%)', padding: '24px' }}>
       <style>{`
@@ -363,8 +412,7 @@ export default function Registration() {
         .regis-header { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; color: #111827; }
         .regis-title { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
         .regis-subtitle { color: #4b5563; }
-        .regis-note-input { margin-top: 4px; max-width: 520px; }
-        .regis-note-input input { width: 100%; padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 10px; }
+
         .regis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
         .regis-card { background: #ffffff; border-radius: 14px; padding: 16px; box-shadow: 0 10px 30px rgba(15,23,42,0.08); border: 1px solid #e5e7eb; transition: transform 0.15s ease, box-shadow 0.15s ease; cursor: pointer; }
         .regis-card:hover { transform: translateY(-4px); box-shadow: 0 16px 40px rgba(15,23,42,0.12); }
@@ -374,13 +422,69 @@ export default function Registration() {
         .regis-empty, .regis-error, .regis-loading { background: #fff; border: 1px dashed #d1d5db; padding: 24px; border-radius: 12px; text-align: center; color: #4b5563; }
         .regis-spinner { width: 28px; height: 28px; border: 3px solid #e5e7eb; border-top-color: #4f46e5; border-radius: 50%; margin: 0 auto 12px; animation: spin 0.8s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
-        .manual-panel { margin-top: 20px; background: #ffffff; border-radius: 16px; padding: 18px; border: 1px solid #e5e7eb; box-shadow: 0 10px 30px rgba(15,23,42,0.08); }
+
+        /* Drawer backdrop */
+        .regis-drawer-backdrop {
+          position: fixed;
+          inset: 0;
+          background: rgba(15,23,42,0.35);
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity 0.2s ease;
+          z-index: 40;
+        }
+        .regis-drawer-backdrop.open {
+          opacity: 1;
+          pointer-events: auto;
+        }
+
+        /* Drawer panel */
+        .regis-drawer {
+          position: fixed;
+          top: 0;
+          right: 0;
+          height: 100vh;
+          width: 100%;
+          max-width: 520px; /* ถูก override ด้วย style={{ maxWidth: drawerWidth }} */
+          background: #f9fafb;
+          box-shadow: -12px 0 40px rgba(15,23,42,0.20);
+          transform: translateX(100%);
+          transition: transform 0.25s ease-out;
+          z-index: 50;
+          display: flex;
+          flex-direction: column;
+          padding: 20px;
+          box-sizing: border-box;
+        }
+        .regis-drawer.open {
+          transform: translateX(0);
+        }
+
+        /* แถบจับ resize */
+        .regis-drawer-resizer {
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          left: -6px;
+          width: 12px;
+          cursor: ew-resize;
+          z-index: 60;
+        }
+
+        @media (max-width: 640px) {
+          .regis-drawer {
+            max-width: 100%;
+            height: 100vh;
+          }
+        }
+
+        .manual-panel { background: #ffffff; border-radius: 16px; padding: 18px; border: 1px solid #e5e7eb; box-shadow: 0 10px 30px rgba(15,23,42,0.08); height: 100%; overflow-y: auto; }
         .manual-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
         .manual-title { font-weight: 700; font-size: 18px; color: #111827; }
-        .manual-subtitle { color: #6b7280; }
+
         .manual-chip { padding: 6px 12px; border-radius: 999px; background: #eef2ff; color: #4338ca; font-weight: 700; }
         .manual-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-        .manual-grid.single { grid-template-columns: 1fr; gap: 16px; }
+
         .manual-grid.three-cols { grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 16px; }
         .manual-grid.tax-row { grid-template-columns: 1fr 2fr; gap: 16px; align-items: start; }
         .manual-row { margin-bottom: 12px; }
@@ -394,11 +498,20 @@ export default function Registration() {
         .btn-primary:hover { background: #3730a3; transform: translateY(-1px); box-shadow: 0 10px 20px rgba(55,48,163,0.18); }
         .btn-secondary { background: #e5e7eb; color: #111827; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.2s ease; }
         .btn-secondary:hover { background: #d1d5db; transform: translateY(-1px); box-shadow: 0 8px 18px rgba(15,23,42,0.12); }
-        .manual-placeholder { padding: 16px; border: 1px dashed #d1d5db; border-radius: 12px; color: #6b7280; background: #f8fafc; text-align: center; }
+
         .items-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
         .items-table th, .items-table td { border: 1px solid #e5e7eb; padding: 10px; }
         .items-table th { background: #f3f4f6; text-align: left; font-weight: 700; }
-        .items-table input, .items-table select { width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; }
+
+        .drawer-close-btn {
+          border: none;
+          background: transparent;
+          cursor: pointer;
+          font-size: 18px;
+          padding: 4px 8px;
+          border-radius: 999px;
+        }
+
         @media (max-width: 600px) { .regis-title { font-size: 24px; } }
       `}</style>
 
@@ -445,168 +558,197 @@ export default function Registration() {
           </div>
         )}
 
-        <div className="manual-panel">
-          <div className="manual-header">
-            <div>
-              <div className="manual-title">กรอกข้อมูลงานทะเบียน</div>
-            </div>
-            <div className="manual-chip">
-              {selectedType ? `เลือก: ${selectedType.type_name || selectedType.type_code}` : 'ยังไม่ได้เลือกประเภท'}
-            </div>
-          </div>
+        {/* Drawer / popup form */}
+        {selectedType && (
+          <>
+            <div
+              className={`regis-drawer-backdrop ${isDrawerOpen ? 'open' : ''}`}
+              onClick={handleCloseDrawer}
+            />
+            <aside
+              className={`regis-drawer ${isDrawerOpen ? 'open' : ''}`}
+              style={{ maxWidth: `${drawerWidth}px` }}
+            >
+              {/* ตัวจับ drag สำหรับ resize */}
+              <div
+                className="regis-drawer-resizer"
+                onMouseDown={handleResizeMouseDown}
+              />
 
-          {selectedType ? (
-            <>
-              {/* Row 1: Order + Company + Purpose */}
-              <div className="manual-grid manual-row">
-                <label className="manual-field">
-                  <span className="manual-label">Ordัer No.</span>
-                  <input
-                    className="manual-input"
-                    value={manualForm.orderNo}
-                    onChange={(e) => handleFormChange('orderNo', e.target.value)}
-                    placeholder="RD-YYMM-xxx"
-                  />
-                </label>
-                <label className="manual-field">
-                  <span className="manual-label">บริษัท (เจ้าของงาน)</span>
-                  <select
-                    className="manual-select"
-                    value={manualForm.smeCompanyId}
-                    onChange={(e) => handleFormChange('smeCompanyId', e.target.value)}
-                  >
-                    <option value="">เลือกบริษัท</option>
-                    {companies.map((c) => {
-                      const label = [
-                        c.name || c.company_name || c.sme_company_name || '-',
-                        c.taxId || c.tax_id ? `| ${c.taxId || c.tax_id}` : '',
-                        c.branch ? `(${c.branch})` : ''
-                      ].join(' ').trim();
-                      return (
-                        <option key={c.id || c.company_id} value={`${c.id || c.company_id || ''}`}>
-                          {label}
+              <div className="manual-panel">
+                <div className="manual-header">
+                  <div>
+                    <div className="manual-title">กรอกข้อมูลงานทะเบียน</div>
+                    <div style={{ fontSize: 13, color: '#6b7280', marginTop: 2 }}>
+                      เลือก: {selectedType.type_name || selectedType.type_code}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span className="manual-chip">
+                      {selectedType ? `Code: ${selectedType.type_code || '-'}` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      className="drawer-close-btn"
+                      onClick={handleCloseDrawer}
+                      aria-label="Close"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+
+                {/* Row 1 */}
+                <div className="manual-grid manual-row">
+                  <label className="manual-field">
+                    <span className="manual-label">Order No.</span>
+                    <input
+                      className="manual-input"
+                      value={manualForm.orderNo}
+                      onChange={(e) => handleFormChange('orderNo', e.target.value)}
+                      placeholder="RD-YYMM-xxx"
+                    />
+                  </label>
+                  <label className="manual-field">
+                    <span className="manual-label">บริษัท (เจ้าของงาน)</span>
+                    <select
+                      className="manual-select"
+                      value={manualForm.smeCompanyId}
+                      onChange={(e) => handleFormChange('smeCompanyId', e.target.value)}
+                    >
+                      <option value="">เลือกบริษัท</option>
+                      {companies.map((c) => {
+                        const label = [
+                          c.name || c.company_name || c.sme_company_name || '-',
+                          c.taxId || c.tax_id ? `| ${c.taxId || c.tax_id}` : '',
+                          c.branch ? `(${c.branch})` : ''
+                        ].join(' ').trim();
+                        return (
+                          <option key={c.id || c.company_id} value={`${c.id || c.company_id || ''}`}>
+                            {label}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </label>
+                  <label className="manual-field">
+                    <span className="manual-label">Purpose / งาน</span>
+                    <input
+                      className="manual-input"
+                      value={manualForm.purpose}
+                      onChange={(e) => handleFormChange('purpose', e.target.value)}
+                      placeholder="เช่น ต่ออายุ / ยื่นขอใหม่"
+                    />
+                  </label>
+                </div>
+
+                {/* Row 2 */}
+                <div className="manual-grid three-cols manual-row">
+                  <label className="manual-field">
+                    <span className="manual-label">Customer</span>
+                    <select
+                      className="manual-select"
+                      value={manualForm.customerId}
+                      onChange={(e) => handleCustomerSelect(e.target.value)}
+                    >
+                      <option value="">เลือกจากรายชื่อลูกค้า</option>
+                      {customers.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} {c.code ? `(${c.code})` : ''}
                         </option>
-                      );
-                    })}
-                  </select>
-                </label>
-                <label className="manual-field">
-                  <span className="manual-label">Purpose / งาน</span>
-                  <input
-                    className="manual-input"
-                    value={manualForm.purpose}
-                    onChange={(e) => handleFormChange('purpose', e.target.value)}
-                    placeholder="เช่น ต่ออายุ / ยื่นขอใหม่"
-                  />
-                </label>
-              </div>
+                      ))}
+                    </select>
+                  </label>
+                  <div />
+                  <div />
+                </div>
 
-              {/* Row 2: Customer (keep similar width to other fields) */}
-              <div className="manual-grid three-cols manual-row">
-                <label className="manual-field">
-                  <span className="manual-label">Customer</span>
-                  <select
-                    className="manual-select"
-                    value={manualForm.customerId}
-                    onChange={(e) => handleCustomerSelect(e.target.value)}
-                  >
-                    <option value="">เลือกจากรายชื่อลูกค้า</option>
-                    {customers.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} {c.code ? `(${c.code})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div />
-                <div />
-              </div>
+                {/* Row 3 */}
+                <div className="manual-grid tax-row manual-row">
+                  <label className="manual-field">
+                    <span className="manual-label">เลขผู้เสียภาษี</span>
+                    <input
+                      className="manual-input"
+                      value={manualForm.customerTaxId}
+                      onChange={(e) => handleFormChange('customerTaxId', e.target.value)}
+                      placeholder="เช่น 0105556789012"
+                    />
+                  </label>
+                  <label className="manual-field">
+                    <span className="manual-label">ที่อยู่ลูกค้า</span>
+                    <textarea
+                      rows={2}
+                      className="manual-input"
+                      value={manualForm.customerAddress}
+                      onChange={(e) => handleFormChange('customerAddress', e.target.value)}
+                      placeholder="เช่น เลขที่... แขวง/ตำบล... เขต/อำเภอ... จังหวัด... รหัสไปรษณีย์..."
+                    />
+                  </label>
+                </div>
 
-              {/* Row 3: Tax + Address */}
-              <div className="manual-grid tax-row manual-row">
-                <label className="manual-field">
-                  <span className="manual-label">เลขผู้เสียภาษี</span>
-                  <input
-                    className="manual-input"
-                    value={manualForm.customerTaxId}
-                    onChange={(e) => handleFormChange('customerTaxId', e.target.value)}
-                    placeholder="เช่น 0105556789012"
-                  />
-                </label>
-                <label className="manual-field">
-                  <span className="manual-label">ที่อยู่ลูกค้า</span>
-                  <textarea
-                    rows={2}
-                    className="manual-input"
-                    value={manualForm.customerAddress}
-                    onChange={(e) => handleFormChange('customerAddress', e.target.value)}
-                    placeholder="เช่น เลขที่... แขวง/ตำบล... เขต/อำเภอ... จังหวัด... รหัสไปรษณีย์..."
-                  />
-                </label>
-              </div>
+                {/* Items */}
+                <div style={{ marginTop: '8px' }}>
+                  <div className="manual-title" style={{ fontSize: '16px' }}>รายการสินค้า/บริการ</div>
+                  <table className="items-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: '35%' }}>รหัสสินค้า/บัญชี</th>
+                        <th style={{ width: '12%' }}>จำนวน</th>
+                        <th style={{ width: '15%' }}>ราคา/หน่วย</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(() => {
+                        const row = lineItems[0] || { product_code: '', quantity: 1, unit_price: 0 };
+                        return (
+                          <tr>
+                            <td>
+                              <select
+                                value={row.product_code}
+                                onChange={(e) => handleSelectCatalog(0, e.target.value)}
+                              >
+                                <option value="">เลือกสินค้า/บริการ</option>
+                                {itemCatalog.map((it) => (
+                                  <option key={it.code} value={it.code}>
+                                    {it.code} {it.name ? `- ${it.name}` : ''}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                            <td>
+                              <input
+                                type="number"
+                                step="1"
+                                min="0"
+                                value={row.quantity}
+                                onChange={(e) => handleLineChange(0, 'quantity', Number(e.target.value))}
+                                placeholder="1"
+                              />
+                            </td>
+                            <td>
+                              <input
+                                type="number"
+                                step="0.01"
+                                value={row.unit_price}
+                                onChange={(e) => handleLineChange(0, 'unit_price', Number(e.target.value))}
+                                placeholder="0.00"
+                              />
+                            </td>
+                          </tr>
+                        );
+                      })()}
+                    </tbody>
+                  </table>
+                </div>
 
-              <div style={{ marginTop: '8px' }}>
-                <div className="manual-title" style={{ fontSize: '16px' }}>รายการสินค้า/บริการ</div>
-                <table className="items-table">
-                  <thead>
-                    <tr>
-                      <th style={{ width: '35%' }}>รหัสสินค้า/บัญชี</th>
-                      <th style={{ width: '12%' }}>จำนวน</th>
-                      <th style={{ width: '15%' }}>ราคา/หน่วย</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(() => {
-                      const row = lineItems[0] || { product_code: '', quantity: 1, unit_price: 0 };
-                      return (
-                        <tr>
-                          <td>
-                            <select
-                              value={row.product_code}
-                              onChange={(e) => handleSelectCatalog(0, e.target.value)}
-                            >
-                              <option value="">เลือกสินค้า/บริการ</option>
-                              {itemCatalog.map((it) => (
-                                <option key={it.code} value={it.code}>
-                                  {it.code} {it.name ? `- ${it.name}` : ''}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                          <td>
-                            <input
-                              type="number"
-                              step="1"
-                              min="0"
-                              value={row.quantity}
-                              onChange={(e) => handleLineChange(0, 'quantity', Number(e.target.value))}
-                              placeholder="1"
-                            />
-                          </td>
-                          <td>
-                            <input
-                              type="number"
-                              step="0.01"
-                              value={row.unit_price}
-                              onChange={(e) => handleLineChange(0, 'unit_price', Number(e.target.value))}
-                              placeholder="0.00"
-                            />
-                          </td>
-                        </tr>
-                      );
-                    })()}
-                  </tbody>
-                </table>
+                <div className="manual-actions">
+                  <button className="btn-secondary" type="button" onClick={handleFormClear}>เคลียร์ฟอร์ม</button>
+                  <button className="btn-primary" type="button" onClick={handleFormSave}>บันทึก</button>
+                </div>
               </div>
-              <div className="manual-actions">
-                <button className="btn-secondary" type="button" onClick={handleFormClear}>เคลียร์ฟอร์ม</button>
-                <button className="btn-primary" type="button" onClick={handleFormSave}>บันทึก</button>
-              </div>
-            </>
-          ) : (
-            <div className="manual-placeholder">กรุณาเลือก “ประเภทรายการ” ก่อน เพื่อกรอกฟอร์มตัวอย่าง</div>
-          )}
-        </div>
+            </aside>
+          </>
+        )}
       </div>
     </div>
   );
