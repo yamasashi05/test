@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 
 export default function Registration() {
@@ -22,6 +22,7 @@ export default function Registration() {
     customerAddress: '',
   });
 
+  const SELECTED_TYPE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   const apiBase = useMemo(() => (process.env.REACT_APP_API_URL || '').replace(/\/$/, ''), []);
   const token = localStorage.getItem('token') || '';
 
@@ -64,14 +65,35 @@ export default function Registration() {
     return { load, save };
   }, []);
 
-  const formatOrderNo = (typeItem) => {
+  const storedSelectedTypeRef = useRef(cacheHelpers.load('regis_selected_type'));
+
+  const formatOrderNo = useCallback((typeItem) => {
     const prefix = (typeItem?.type_name || typeItem?.type_code || 'REG').toUpperCase();
     const now = new Date();
     const yy = String(now.getFullYear()).slice(-2);
     const mm = String(now.getMonth() + 1).padStart(2, '0');
     const suffix = typeItem?.type_code ? String(typeItem.type_code).padStart(4, '0') : '0001';
     return { value: `${prefix}-${yy}${mm}-${suffix}`, nextSeq: null };
-  };
+  }, []);
+
+  const bootstrapTypeSelection = useCallback((list) => {
+    if (initializedTypeRef.current) return;
+    if (!Array.isArray(list) || list.length === 0) return;
+    const stored = storedSelectedTypeRef.current;
+    const matched = stored
+      ? list.find((t) => String(t.id || t.type_code) === String(stored.id || stored.type_code))
+      : null;
+    const chosen = matched || list[0];
+    const { value, nextSeq } = formatOrderNo(chosen);
+    const prefix = (chosen?.type_name || chosen?.type_code || 'REG').toUpperCase();
+    if (nextSeq !== null) {
+      setOrderSeq((prev) => ({ ...prev, [prefix]: nextSeq }));
+    }
+    setSelectedType(chosen);
+    setManualForm({ ...mockPrefill, orderNo: value });
+    storedSelectedTypeRef.current = chosen;
+    cacheHelpers.save('regis_selected_type', chosen, SELECTED_TYPE_TTL_MS);
+  }, [cacheHelpers, formatOrderNo, mockPrefill]);
 
   useEffect(() => {
     const fetchTypes = async () => {
@@ -80,7 +102,15 @@ export default function Registration() {
         setLoading(false);
         return;
       }
-      setLoading(true);
+
+      const cached = cacheHelpers.load('regis_types_cache');
+      const hasCached = Array.isArray(cached) && cached.length > 0;
+      if (hasCached) {
+        setTypes(cached);
+        bootstrapTypeSelection(cached);
+      }
+
+      setLoading(!hasCached);
       setError('');
       try {
         const res = await axios.get(`${apiBase}/api/regis-type`, {
@@ -93,16 +123,8 @@ export default function Registration() {
             ? payload
             : [];
         setTypes(list);
-        if (!initializedTypeRef.current && list.length > 0) {
-          initializedTypeRef.current = true;
-          const first = list[0];
-          const { value, nextSeq } = formatOrderNo(first);
-          if (nextSeq !== null) {
-            setOrderSeq((prev) => ({ ...prev, [(first?.type_name || first?.type_code || 'REG').toUpperCase()]: nextSeq }));
-          }
-          setSelectedType(first);
-          setManualForm({ ...mockPrefill, orderNo: value });
-        }
+        cacheHelpers.save('regis_types_cache', list);
+        bootstrapTypeSelection(list);
       } catch (err) {
         const message =
           err.response?.data?.message ||
@@ -116,7 +138,7 @@ export default function Registration() {
     };
 
     fetchTypes();
-  }, [apiBase, token, mockPrefill]);
+  }, [apiBase, token, cacheHelpers, bootstrapTypeSelection]);
 
   useEffect(() => {
     const fetchCompanies = async () => {
@@ -231,6 +253,8 @@ export default function Registration() {
       customerTaxId: prev.customerTaxId,
       customerAddress: prev.customerAddress,
     }));
+    storedSelectedTypeRef.current = item;
+    cacheHelpers.save('regis_selected_type', item, SELECTED_TYPE_TTL_MS);
   };
 
   const handleFormChange = (field, value) => {
@@ -576,7 +600,7 @@ export default function Registration() {
               </div>
               <div className="manual-actions">
                 <button className="btn-secondary" type="button" onClick={handleFormClear}>เคลียร์ฟอร์ม</button>
-                <button className="btn-primary" type="button" onClick={handleFormSave}>บันทึก (mock)</button>
+                <button className="btn-primary" type="button" onClick={handleFormSave}>บันทึก</button>
               </div>
             </>
           ) : (
