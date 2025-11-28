@@ -1,74 +1,82 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 
+// ---- ค่าเริ่มต้น / ค่าคงที่ ----
+const SELECTED_TYPE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const LINE_ITEMS_CACHE_KEY = "regis_lineitems_draft";
+
+// โหมด WHT (เหมือน Invoice)
+const whtModes = [
+  { value: "none", label: "ไม่มี" },
+  { value: "percent", label: "%" },
+  { value: "amount", label: "จำนวนเงิน" },
+];
+
+// VAT ที่ใช้บ่อย
+const baseVatRates = ["0", "7"];
+
+// line item เปล่า (แบบเดียวกับ Invoice)
+const BLANK_LINE_ITEM = {
+  id: null,
+  product_code: "",
+  description: "",
+  quantity: 1,
+  unit_price: 0,
+  item_discount: 0,
+  item_wht_mode: "none",
+  item_wht_value: 0,
+  item_vat_percent: 7,
+  remark: "",
+};
+
+// helper แปลง item ให้มีทุก field ครบเสมอ (กันของเก่า / draft เก่า)
+const normalizeLineItem = (item = {}) => {
+  const qty = Number(item.quantity ?? 1) || 1;
+  const unit = Number(item.unit_price ?? item.amount ?? 0) || 0;
+  const disc = Number(item.item_discount ?? 0) || 0;
+  const whtVal = Number(item.item_wht_value ?? 0) || 0;
+  const vatPercent =
+    item.item_vat_percent !== undefined && item.item_vat_percent !== null
+      ? Number(item.item_vat_percent)
+      : 7;
+
+  return {
+    ...BLANK_LINE_ITEM,
+    ...item,
+    quantity: qty,
+    unit_price: unit,
+    item_discount: disc,
+    item_wht_value: whtVal,
+    item_vat_percent: vatPercent,
+  };
+};
+
 export default function Registration() {
   const [types, setTypes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedType, setSelectedType] = useState(null);
+
   const [companies, setCompanies] = useState([]);
   const [customers, setCustomers] = useState([]);
-  const [lineItems, setLineItems] = useState([]);
   const [itemCatalog, setItemCatalog] = useState([]);
 
-  // Drawer state
+  // line items (โครงสร้างเหมือน Invoice)
+  const [lineItems, setLineItems] = useState([]);
+
+  // ส่วนลดทั้งบิล & สรุปยอด
+  const [billDiscount, setBillDiscount] = useState(0);
+
+  // Drawer
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerWidth, setDrawerWidth] = useState(520);
   const isResizingRef = useRef(false);
 
-  // Save / validate state
+  // Save / validate
   const [saving, setSaving] = useState(false);
   const [formErrors, setFormErrors] = useState([]);
 
-  const computeDrawerWidth = useCallback(() => {
-    if (typeof window === "undefined") return 520;
-    if (window.innerWidth < 640) return window.innerWidth; // mobile เต็มจอ
-    const target = window.innerWidth * 0.6;
-    const maxAllowed = Math.min(window.innerWidth - 48, 1200);
-    return Math.min(Math.max(target, 560), maxAllowed);
-  }, []);
-
-  useEffect(() => {
-    setDrawerWidth(computeDrawerWidth());
-  }, [computeDrawerWidth]);
-
-  useEffect(() => {
-    if (isDrawerOpen) {
-      setDrawerWidth(computeDrawerWidth());
-    }
-  }, [isDrawerOpen, computeDrawerWidth]);
-
-  const handleResizeMouseDown = (e) => {
-    if (window.innerWidth < 640) return;
-    isResizingRef.current = true;
-    e.preventDefault();
-  };
-
-  useEffect(() => {
-    const handleMouseMove = (e) => {
-      if (!isResizingRef.current) return;
-
-      const viewportWidth = window.innerWidth;
-      const newWidth = viewportWidth - e.clientX;
-      const clamped = Math.min(Math.max(newWidth, 360), 900);
-      setDrawerWidth(clamped);
-    };
-
-    const handleMouseUp = () => {
-      if (isResizingRef.current) {
-        isResizingRef.current = false;
-      }
-    };
-
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
-
-    return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
-    };
-  }, []);
-
+  // ฟอร์มหัวเอกสาร
   const [manualForm, setManualForm] = useState({
     orderNo: "",
     customer: "",
@@ -80,8 +88,6 @@ export default function Registration() {
     customerAddress: "",
   });
 
-  const SELECTED_TYPE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-  const LINE_ITEMS_CACHE_KEY = "regis_lineitems_draft";
   const apiBase = useMemo(
     () => (process.env.REACT_APP_API_URL || "").replace(/\/$/, ""),
     []
@@ -104,6 +110,7 @@ export default function Registration() {
 
   const initializedTypeRef = useRef(false);
 
+  // ---- localStorage helpers ----
   const cacheHelpers = useMemo(() => {
     const load = (key) => {
       try {
@@ -134,7 +141,55 @@ export default function Registration() {
     cacheHelpers.load("regis_selected_type")
   );
 
-  // แค่ placeholder ถ้า preview จาก backend ใช้ไม่ได้
+  // ---- Drawer width logic ----
+  const computeDrawerWidth = useCallback(() => {
+    if (typeof window === "undefined") return 520;
+    if (window.innerWidth < 640) return window.innerWidth;
+    const target = window.innerWidth * 0.6;
+    const maxAllowed = Math.min(window.innerWidth - 48, 1200);
+    return Math.min(Math.max(target, 560), maxAllowed);
+  }, []);
+
+  useEffect(() => {
+    setDrawerWidth(computeDrawerWidth());
+  }, [computeDrawerWidth]);
+
+  useEffect(() => {
+    if (isDrawerOpen) {
+      setDrawerWidth(computeDrawerWidth());
+    }
+  }, [isDrawerOpen, computeDrawerWidth]);
+
+  const handleResizeMouseDown = (e) => {
+    if (window.innerWidth < 640) return;
+    isResizingRef.current = true;
+    e.preventDefault();
+  };
+
+  useEffect(() => {
+    const handleMouseMove = (e) => {
+      if (!isResizingRef.current) return;
+      const viewportWidth = window.innerWidth;
+      const newWidth = viewportWidth - e.clientX;
+      const clamped = Math.min(Math.max(newWidth, 360), 900);
+      setDrawerWidth(clamped);
+    };
+
+    const handleMouseUp = () => {
+      if (isResizingRef.current) {
+        isResizingRef.current = false;
+      }
+    };
+
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+    return () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+    };
+  }, []);
+
+  // ---- สร้างเลข Order placeholder ----
   const formatOrderNo = useCallback((typeItem) => {
     const prefix = (
       typeItem?.type_name ||
@@ -148,32 +203,29 @@ export default function Registration() {
     return `${prefix}-${yy}${mm}-${suffix}`;
   }, []);
 
-  // เรียก backend ไปดูเลขถัดไป เช่น VISA-2511-0006
+  // เรียก backend เอาเลขจริง
   const fetchOrderPreview = useCallback(
     async (typeItem) => {
       if (!apiBase || !typeItem?.id) return;
-
       try {
         const res = await axios.get(`${apiBase}/api/regis/next-order-id`, {
           params: { regis_type: typeItem.id },
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
-
         const nextId =
           res.data?.data?.regis_order_id || res.data?.regis_order_id || "";
-
         setManualForm((prev) => ({
           ...prev,
           orderNo: nextId || prev.orderNo,
         }));
       } catch (err) {
         console.error("Failed to fetch regis_order_id preview:", err);
-        // ถ้า error ก็ปล่อยใช้ placeholder ต่อไป
       }
     },
     [apiBase, token]
   );
 
+  // ---- bootstrap เลือกประเภท ----
   const bootstrapTypeSelection = useCallback(
     (list) => {
       if (initializedTypeRef.current) return;
@@ -204,7 +256,6 @@ export default function Registration() {
       setIsDrawerOpen(true);
       initializedTypeRef.current = true;
 
-      // ดึงเลขจริงจาก backend
       fetchOrderPreview(chosen);
     },
     [
@@ -216,7 +267,7 @@ export default function Registration() {
     ]
   );
 
-  // --- fetch types ---
+  // ---- fetch ประเภทงาน ----
   useEffect(() => {
     const fetchTypes = async () => {
       if (!apiBase) {
@@ -258,11 +309,10 @@ export default function Registration() {
         setLoading(false);
       }
     };
-
     fetchTypes();
   }, [apiBase, token, cacheHelpers, bootstrapTypeSelection]);
 
-  // --- fetch companies ---
+  // ---- fetch companies ----
   useEffect(() => {
     const fetchCompanies = async () => {
       if (!apiBase) return;
@@ -287,7 +337,7 @@ export default function Registration() {
     fetchCompanies();
   }, [apiBase, token, cacheHelpers]);
 
-  // --- fetch customers ---
+  // ---- fetch customers ----
   useEffect(() => {
     const fetchCustomers = async () => {
       if (!apiBase) return;
@@ -312,7 +362,7 @@ export default function Registration() {
     fetchCustomers();
   }, [apiBase, token, cacheHelpers]);
 
-  // --- fetch item catalog (chart-of-accounts-sub) ---
+  // ---- fetch chart-of-accounts-sub (catalog) ----
   useEffect(() => {
     const fetchItemCatalog = async () => {
       if (!apiBase) return;
@@ -341,7 +391,11 @@ export default function Registration() {
               "",
             default_price:
               Number(
-                row.amount || row.unit_price || row.price || row.default_price || 0
+                row.amount ||
+                row.unit_price ||
+                row.price ||
+                row.default_price ||
+                0
               ) || 0,
           }))
           .filter((r) => r.code || r.name);
@@ -353,14 +407,14 @@ export default function Registration() {
     fetchItemCatalog();
   }, [apiBase, token]);
 
-  // --- fetch regis items (fallback catalog / initial) ---
+  // ---- fetch regis items (ใช้เป็น template/draft) ----
   useEffect(() => {
     const fetchItems = async () => {
       if (!apiBase) return;
       const draft = cacheHelpers.load(LINE_ITEMS_CACHE_KEY);
       const hasDraft = Array.isArray(draft) && draft.length > 0;
       if (hasDraft) {
-        setLineItems(draft);
+        setLineItems(draft.map((it) => normalizeLineItem(it)));
       }
       try {
         const res = await axios.get(`${apiBase}/api/regis-items`, {
@@ -372,19 +426,23 @@ export default function Registration() {
           : Array.isArray(payload)
             ? payload
             : [];
-        const normalized = list.map((row) => ({
-          id: row.id,
-          product_code: row.product_code || "",
-          description: row.description || "",
-          unit_price: Number(row.amount || row.unit_price || 0) || 0,
-          quantity: Number(row.quantity || 1) || 1,
-        }));
+        const normalizedItems = list.map((row) =>
+          normalizeLineItem({
+            id: row.id,
+            product_code: row.product_code || "",
+            description: row.description || "",
+            unit_price: Number(row.amount || row.unit_price || 0) || 0,
+            quantity: Number(row.quantity || 1) || 1,
+          })
+        );
+
         if (!hasDraft) {
-          setLineItems(normalized);
+          setLineItems(normalizedItems);
         }
+
         setItemCatalog((prev) => {
           if (prev.length > 0) return prev;
-          const fallbackCatalog = normalized
+          const fallbackCatalog = normalizedItems
             .filter((r) => r.product_code || r.description)
             .map((r) => ({
               code: r.product_code,
@@ -395,16 +453,15 @@ export default function Registration() {
         });
       } catch (err) {
         console.error("Failed to load regis items", err);
-        setLineItems([]);
+        if (!hasDraft) setLineItems([]);
       }
     };
     fetchItems();
-  }, [apiBase, token]);
+  }, [apiBase, token, cacheHelpers]);
 
-  // --- handlers ---
+  // ---- handlers ----
   const handleSelectType = (item) => {
     setSelectedType(item);
-
     const placeholder = formatOrderNo(item);
 
     setManualForm((prev) => ({
@@ -421,8 +478,6 @@ export default function Registration() {
     cacheHelpers.save("regis_selected_type", item, SELECTED_TYPE_TTL_MS);
     setDrawerWidth(computeDrawerWidth());
     setIsDrawerOpen(true);
-
-    // ดึงเลขจริงจาก backend
     fetchOrderPreview(item);
   };
 
@@ -454,7 +509,6 @@ export default function Registration() {
       return;
     }
     const fullAddress = buildCustomerAddress(selected);
-
     setManualForm((prev) => ({
       ...prev,
       customerId: selected.id,
@@ -464,6 +518,7 @@ export default function Registration() {
     }));
   };
 
+  // sync address/tax จาก customerId ถ้า user ยังไม่แก้เอง
   useEffect(() => {
     if (!manualForm.customerId || customers.length === 0) return;
     const selected = customers.find(
@@ -474,7 +529,6 @@ export default function Registration() {
     const nextTax = selected.tax_id || "";
     const nextName = selected.name || "";
 
-    // เติมอัตโนมัติเฉพาะตอนช่องยังว่าง ไม่ทับค่าที่ผู้ใช้แก้เองแล้ว
     const shouldFillName = !manualForm.customer;
     const shouldFillTax = !manualForm.customerTaxId;
     const shouldFillAddr = !manualForm.customerAddress;
@@ -494,17 +548,14 @@ export default function Registration() {
     customers,
   ]);
 
+  // เปลี่ยนค่าของแต่ละคอลัมน์ใน row
   const handleLineChange = (idx, field, value) => {
     setLineItems((prev) => {
-      const baseRow = {
-        id: null,
-        product_code: "",
-        description: "",
-        unit_price: 0,
-        quantity: 1,
-      };
-      const list = prev && prev.length > 0 ? [...prev] : [baseRow];
-      list[idx] = { ...list[idx], [field]: value };
+      const list =
+        prev && prev.length > 0
+          ? prev.map((it) => normalizeLineItem(it))
+          : [normalizeLineItem()];
+      list[idx] = normalizeLineItem({ ...list[idx], [field]: value });
       cacheHelpers.save(LINE_ITEMS_CACHE_KEY, list);
       return list;
     });
@@ -513,22 +564,18 @@ export default function Registration() {
   const handleSelectCatalog = (idx, code) => {
     const catalogItem = itemCatalog.find((it) => it.code === code);
     setLineItems((prev) => {
-      const baseRow = {
-        id: null,
-        product_code: "",
-        description: "",
-        unit_price: 0,
-        quantity: 1,
-      };
-      const list = prev && prev.length > 0 ? [...prev] : [baseRow];
+      const list =
+        prev && prev.length > 0
+          ? prev.map((it) => normalizeLineItem(it))
+          : [normalizeLineItem()];
 
       if (!catalogItem) {
-        list[idx] = { ...list[idx], product_code: code };
+        list[idx] = normalizeLineItem({ ...list[idx], product_code: code });
         cacheHelpers.save(LINE_ITEMS_CACHE_KEY, list);
         return list;
       }
 
-      list[idx] = {
+      list[idx] = normalizeLineItem({
         ...list[idx],
         product_code: catalogItem.code,
         description: catalogItem.name,
@@ -536,7 +583,8 @@ export default function Registration() {
           list[idx].unit_price && list[idx].unit_price > 0
             ? list[idx].unit_price
             : catalogItem.default_price || 0,
-      };
+      });
+
       cacheHelpers.save(LINE_ITEMS_CACHE_KEY, list);
       return list;
     });
@@ -544,16 +592,7 @@ export default function Registration() {
 
   const handleAddRow = () => {
     setLineItems((prev) => {
-      const next = [
-        ...(prev || []),
-        {
-          id: null,
-          product_code: "",
-          description: "",
-          unit_price: 0,
-          quantity: 1,
-        },
-      ];
+      const next = [...(prev || []), normalizeLineItem()];
       cacheHelpers.save(LINE_ITEMS_CACHE_KEY, next);
       return next;
     });
@@ -598,6 +637,7 @@ export default function Registration() {
       customerAddress: "",
     });
     setLineItems([]);
+    setBillDiscount(0);
     setFormErrors([]);
   };
 
@@ -605,7 +645,7 @@ export default function Registration() {
     setIsDrawerOpen(false);
   };
 
-  // --- Validation ---
+  // ---- Validation ----
   const validateForm = () => {
     const errors = [];
     if (!selectedType) {
@@ -621,11 +661,7 @@ export default function Registration() {
       errors.push("กรุณากรอก Purpose / งาน");
     }
 
-    const rawItems = (lineItems || []).map((it) => ({
-      ...it,
-      quantity: Number(it.quantity || 0),
-      unit_price: Number(it.unit_price || 0),
-    }));
+    const rawItems = (lineItems || []).map((it) => normalizeLineItem(it));
 
     const cleanedItems = rawItems.filter(
       (it) =>
@@ -651,7 +687,50 @@ export default function Registration() {
     return { errors, cleanedItems };
   };
 
-  // --- Save จริงไป backend ---
+  // ---- สรุปยอด (เหมือน calculate() ใน Invoice) ----
+  const summary = useMemo(() => {
+    const items = (lineItems || []).map((it) => normalizeLineItem(it));
+
+    let subtotal = 0;
+    let vat = 0;
+    let wht = 0;
+
+    for (const it of items) {
+      const qty = Number(it.quantity) || 0;
+      const price = Number(it.unit_price) || 0;
+      const disc = Number(it.item_discount) || 0;
+
+      const base = qty * price - disc;
+      subtotal += base;
+
+      const vatPct = Number(it.item_vat_percent || 0);
+      vat += base * (vatPct / 100);
+
+      if (it.item_wht_mode === "percent") {
+        wht += base * (Number(it.item_wht_value || 0) / 100);
+      }
+      if (it.item_wht_mode === "amount") {
+        wht += Number(it.item_wht_value || 0);
+      }
+    }
+
+    subtotal = subtotal || 0;
+    vat = vat || 0;
+    wht = wht || 0;
+    const billDisc = Number(billDiscount || 0);
+    const afterDiscount = subtotal - billDisc;
+    const total = afterDiscount + vat - wht;
+
+    return {
+      subtotal,
+      vat,
+      wht,
+      billDiscount: billDisc,
+      total,
+    };
+  }, [lineItems, billDiscount]);
+
+  // ---- Save ไป backend (ตอนนี้ส่ง summary + item tax ไป DB ด้วย) ----
   const handleFormSave = async () => {
     try {
       const { errors, cleanedItems } = validateForm();
@@ -672,11 +751,25 @@ export default function Registration() {
         invoice_status: "no_invoice",
         prepared_by: null,
         date_finish: manualForm.dueDate || null,
+
+        // ⭐ NEW: ส่งยอดรวมไปเก็บในตาราง regis
+        subtotal: Number(summary.subtotal.toFixed(2)),
+        discount: Number(summary.billDiscount.toFixed(2)),
+        vat: Number(summary.vat.toFixed(2)),
+        wht: Number(summary.wht.toFixed(2)),
+        total: Number(summary.total.toFixed(2)),
+
+        // ⭐ NEW: ส่ง field รายการให้ตรงกับ regis_items ใหม่
         items: cleanedItems.map((it) => ({
           product_code: it.product_code,
           quantity: Number(it.quantity) || 1,
           amount: Number(it.unit_price) || 0,
           description: it.description || "",
+          item_discount: Number(it.item_discount) || 0,
+          item_wht_mode: it.item_wht_mode || "none",
+          item_wht_value: Number(it.item_wht_value) || 0,
+          item_vat_percent: Number(it.item_vat_percent) || 0,
+          remark: it.remark || "",
         })),
       };
 
@@ -693,6 +786,7 @@ export default function Registration() {
         dueDate: "",
       }));
       setLineItems([]);
+      setBillDiscount(0);
       setIsDrawerOpen(false);
     } catch (err) {
       console.error("Save error:", err);
@@ -708,6 +802,22 @@ export default function Registration() {
     }
   };
 
+  // ---- VAT options ----
+  const vatRateOptions = useMemo(() => {
+    const set = new Set(baseVatRates);
+    (lineItems || []).forEach((it) => {
+      if (
+        it &&
+        it.item_vat_percent !== undefined &&
+        it.item_vat_percent !== null
+      ) {
+        set.add(String(it.item_vat_percent));
+      }
+    });
+    return Array.from(set);
+  }, [lineItems]);
+
+  // ---- styles + UI ----
   return (
     <div
       style={{
@@ -737,16 +847,6 @@ export default function Registration() {
           transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
           cursor: pointer;
         }
-        .regis-card::before {
-          content: "";
-          position: absolute;
-          inset: -40% auto auto -40%;
-          width: 90px;
-          height: 90px;
-          background: radial-gradient(circle, rgba(79, 70, 229, 0.08), transparent 60%);
-          transform: rotate(8deg);
-          pointer-events: none;
-        }
         .regis-card:hover {
           transform: translateY(-3px) scale(1.003);
           box-shadow: 0 12px 30px rgba(79, 70, 229, 0.12);
@@ -767,13 +867,10 @@ export default function Registration() {
           background: rgba(15,23,42,0.35);
           opacity: 0;
           pointer-events: none;
-          transition: opacity 0.2s ease;
+          transition: opacity 0.2s.ease;
           z-index: 40;
         }
-        .regis-drawer-backdrop.open {
-          opacity: 1;
-          pointer-events: auto;
-        }
+        .regis-drawer-backdrop.open { opacity: 1; pointer-events: auto; }
 
         .regis-drawer {
           position: fixed;
@@ -792,9 +889,7 @@ export default function Registration() {
           padding: 20px;
           box-sizing: border-box;
         }
-        .regis-drawer.open {
-          transform: translateX(0);
-        }
+        .regis-drawer.open { transform: translateX(0); }
 
         .regis-drawer-resizer {
           position: absolute;
@@ -816,10 +911,8 @@ export default function Registration() {
         .manual-panel { background: #ffffff; border-radius: 16px; padding: 18px; border: 1px solid #e5e7eb; box-shadow: 0 10px 30px rgba(15,23,42,0.08); height: 100%; overflow-y: auto; }
         .manual-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
         .manual-title { font-weight: 700; font-size: 18px; color: #111827; }
-
         .manual-chip { padding: 6px 12px; border-radius: 999px; background: #eef2ff; color: #4338ca; font-weight: 700; }
         .manual-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-
         .manual-grid.three-cols { grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 16px; }
         .manual-grid.tax-row { grid-template-columns: 1fr 2fr; gap: 16px; align-items: start; }
         .manual-row { margin-bottom: 12px; }
@@ -829,15 +922,21 @@ export default function Registration() {
         .manual-input:focus { outline: none; border-color: #4338ca; background: #ffffff; box-shadow: 0 0 0 3px rgba(99,102,241,0.15); }
         .manual-select { padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 10px; background: #ffffff; }
         .manual-actions { margin-top: 14px; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
-        .btn-primary { background: #4338ca; color: #ffffff; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.2s ease; }
+        .btn-primary { background: #4338ca; color: #ffffff; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; transition: transform 0.15s.ease, box-shadow 0.15s.ease, background 0.2s.ease; }
         .btn-primary:hover { background: #3730a3; transform: translateY(-1px); box-shadow: 0 10px 20px rgba(55,48,163,0.18); }
         .btn-primary:disabled { opacity: 0.6; cursor: default; box-shadow: none; transform: none; }
-        .btn-secondary { background: #e5e7eb; color: #111827; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.2s ease; }
+        .btn-secondary { background: #e5e7eb; color: #111827; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; transition: transform 0.15s.ease, box-shadow 0.15s.ease, background 0.2s.ease; }
         .btn-secondary:hover { background: #d1d5db; transform: translateY(-1px); box-shadow: 0 8px 18px rgba(15,23,42,0.12); }
 
         .items-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-        .items-table th, .items-table td { border: 1px solid #e5e7eb; padding: 10px; }
+        .items-table th, .items-table td { border: 1px solid #e5e7eb; padding: 8px; font-size: 13px; }
         .items-table th { background: #f3f4f6; text-align: left; font-weight: 700; }
+        .items-table input, .items-table select, .items-table textarea {
+          width: 100%;
+          box-sizing: border-box;
+          font-size: 13px;
+          padding: 6px 8px;
+        }
 
         .drawer-close-btn {
           border: none;
@@ -882,11 +981,35 @@ export default function Registration() {
         .btn-link .icon-trash {
           width: 22px;
           height: 22px;
-          stroke: #dc2626; /* red */
+          stroke: #dc2626;
           stroke-width: 2;
           fill: none;
         }
         .btn-link:hover .icon-trash { stroke: #b91c1c; }
+
+        .summary-row {
+          margin-top: 16px;
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+          gap: 12px;
+        }
+        .summary-box {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 8px 10px;
+          border-radius: 10px;
+          background: #f9fafb;
+          border: 1px solid #e5e7eb;
+          font-size: 14px;
+        }
+        .summary-label { color: #4b5563; }
+        .summary-value { font-weight: 700; text-align: right; }
+        .summary-highlight {
+          background: #eef2ff;
+          border-color: #c7d2fe;
+          color: #4338ca;
+        }
 
         @media (max-width: 600px) { .regis-title { font-size: 24px; } }
       `}</style>
@@ -930,7 +1053,8 @@ export default function Registration() {
         {selectedType && (
           <>
             <div
-              className={`regis-drawer-backdrop ${isDrawerOpen ? "open" : ""}`}
+              className={`regis-drawer-backdrop ${isDrawerOpen ? "open" : ""
+                }`}
               onClick={handleCloseDrawer}
             />
             <aside
@@ -943,24 +1067,21 @@ export default function Registration() {
               />
 
               <div className="manual-panel">
-                <div className="manual-header">
+                {/* Header ด้านบน */}
+                <div className="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
                   <div>
-                    <div className="manual-title">กรอกข้อมูลงานทะเบียน</div>
-                    <div
-                      style={{ fontSize: 13, color: "#6b7280", marginTop: 2 }}
-                    >
+                    <h5 className="mb-1 fw-bold">กรอกข้อมูลงานทะเบียน</h5>
+                    <small className="text-muted">
                       เลือก: {selectedType.type_name || selectedType.type_code}
-                    </div>
+                    </small>
                   </div>
-                  <div
-                    style={{ display: "flex", alignItems: "center", gap: 8 }}
-                  >
-                    <span className="manual-chip">
+                  <div className="d-flex align-items-center gap-2">
+                    <span className="badge rounded-pill text-bg-primary-subtle text-primary fw-semibold px-3 py-2">
                       {selectedType?.type_name || selectedType?.type_code || ""}
                     </span>
                     <button
                       type="button"
-                      className="drawer-close-btn"
+                      className="btn btn-light btn-sm rounded-circle border"
                       onClick={handleCloseDrawer}
                       aria-label="Close"
                     >
@@ -969,250 +1090,408 @@ export default function Registration() {
                   </div>
                 </div>
 
+                {/* Error list */}
                 {formErrors.length > 0 && (
-                  <div className="error-list">
-                    <div>กรุณาตรวจสอบข้อมูลต่อไปนี้:</div>
-                    <ul>
+                  <div className="alert alert-danger small" role="alert">
+                    <div className="fw-semibold mb-1">กรุณาตรวจสอบข้อมูลต่อไปนี้:</div>
+                    <ul className="mb-0 ps-3">
                       {formErrors.slice(0, 5).map((msg, idx) => (
                         <li key={idx}>{msg}</li>
                       ))}
-                      {formErrors.length > 5 && (
-                        <li>...และข้อผิดพลาดอื่นๆ อีก</li>
-                      )}
+                      {formErrors.length > 5 && <li>...และข้อผิดพลาดอื่นๆ อีก</li>}
                     </ul>
                   </div>
                 )}
 
-                {/* Row 1 */}
-                <div className="manual-grid manual-row">
-                  <label className="manual-field">
-                    <span className="manual-label">Order No.</span>
-                    <input
-                      className="manual-input"
-                      value={manualForm.orderNo}
-                      onChange={(e) =>
-                        handleFormChange("orderNo", e.target.value)
-                      }
-                      placeholder="RD-YYMM-xxxx (ระบบจริง gen อัตโนมัติ)"
-                      disabled
-                    />
-                  </label>
-                  <label className="manual-field">
-                    <span className="manual-label">บริษัท SME</span>
-                    <select
-                      className="manual-select"
-                      value={manualForm.smeCompanyId}
-                      onChange={(e) =>
-                        handleFormChange("smeCompanyId", e.target.value)
-                      }
-                    >
-                      <option value="">เลือกบริษัท</option>
-                      {companies.map((c) => {
-                        const label = [
-                          c.name || c.company_name || c.sme_company_name || "-",
-                          c.taxId || c.tax_id ? `| ${c.taxId || c.tax_id}` : "",
-                          c.branch ? `(${c.branch})` : "",
-                        ]
-                          .join(" ")
-                          .trim();
-                        return (
-                          <option
-                            key={c.id || c.company_id}
-                            value={`${c.id || c.company_id || ""}`}
-                          >
-                            {label}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </label>
-                  <label className="manual-field">
-                    <span className="manual-label">ชื่อโปรเจ็ค</span>
-                    <input
-                      className="manual-input"
-                      value={manualForm.purpose}
-                      onChange={(e) =>
-                        handleFormChange("purpose", e.target.value)
-                      }
-                      placeholder="เช่น ต่ออายุ / ยื่นขอใหม่"
-                    />
-                  </label>
-                </div>
-
-                {/* Row 2 */}
-                <div className="manual-grid three-cols manual-row">
-                  <label className="manual-field">
-                    <span className="manual-label">ลูกค้า</span>
-                    <select
-                      className="manual-select"
-                      value={manualForm.customerId}
-                      onChange={(e) => handleCustomerSelect(e.target.value)}
-                    >
-                      <option value="">เลือกจากรายชื่อลูกค้า</option>
-                      {customers.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name} {c.code ? `(${c.code})` : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="manual-field">
-                    <span className="manual-label">ระหว่างวัน</span>
-                    <input
-                      type="date"
-                      className="manual-input"
-                      value={manualForm.dueDate}
-                      onChange={(e) =>
-                        handleFormChange("dueDate", e.target.value)
-                      }
-                    />
-                  </label>
-                  <div />
-                </div>
-
-                {/* Row 3 */}
-                <div className="manual-grid tax-row manual-row">
-                  <label className="manual-field">
-                    <span className="manual-label">เลขผู้เสียภาษี</span>
-                    <input
-                      className="manual-input"
-                      value={manualForm.customerTaxId}
-                      onChange={(e) =>
-                        handleFormChange("customerTaxId", e.target.value)
-                      }
-                      placeholder="เช่น 0105556789012"
-                    />
-                  </label>
-                  <label className="manual-field">
-                    <span className="manual-label">ที่อยู่ลูกค้า</span>
-                    <textarea
-                      rows={2}
-                      className="manual-input"
-                      value={manualForm.customerAddress}
-                      onChange={(e) =>
-                        handleFormChange("customerAddress", e.target.value)
-                      }
-                      placeholder="เลขที่... แขวง/ตำบล... เขต/อำเภอ... จังหวัด... รหัสไปรษณีย์..."
-                    />
-                  </label>
-                </div>
-
-                {/* Items */}
-                <div style={{ marginTop: "8px" }}>
-                  <div className="manual-title" style={{ fontSize: "16px" }}>
-                    รายการสินค้า/บริการ
+                {/* ข้อมูลคำขอ */}
+                <div className="card shadow-sm border-0 mb-3">
+                  <div className="card-header bg-light d-flex align-items-center py-2">
+                    <span className="fw-semibold small text-secondary">
+                      ข้อมูลคำขอ / โปรเจ็ค
+                    </span>
                   </div>
-                  <table className="items-table">
-                    <thead>
-                      <tr>
-                        <th style={{ width: "40%" }}>รหัสสินค้า/บัญชี</th>
-                        <th style={{ width: "15%" }}>จำนวน</th>
-                        <th style={{ width: "20%" }}>ราคา/หน่วย</th>
-                        <th style={{ width: "10%" }}>ลบ</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(lineItems.length > 0
-                        ? lineItems
-                        : [
-                          {
-                            id: null,
-                            product_code: "",
-                            description: "",
-                            unit_price: 0,
-                            quantity: 1,
-                          },
-                        ]
-                      ).map((row, idx, arr) => (
-                        <tr key={idx}>
-                          <td>
-                            <select
-                              value={row.product_code}
-                              onChange={(e) =>
-                                handleSelectCatalog(idx, e.target.value)
-                              }
-                            >
-                              <option value="">เลือกสินค้า/บริการ</option>
-                              {itemCatalog.map((it) => (
-                                <option key={it.code} value={it.code}>
-                                  {it.code} {it.name ? `- ${it.name}` : ""}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                          <td>
-                            <input
-                              type="number"
-                              step="1"
-                              min="0"
-                              value={row.quantity}
-                              onChange={(e) =>
-                                handleLineChange(
-                                  idx,
-                                  "quantity",
-                                  Number(e.target.value)
-                                )
-                              }
-                              placeholder="1"
-                            />
-                          </td>
-                          <td>
-                            <input
-                              type="number"
-                              step="0.01"
-                              value={row.unit_price}
-                              onChange={(e) =>
-                                handleLineChange(
-                                  idx,
-                                  "unit_price",
-                                  Number(e.target.value)
-                                )
-                              }
-                              placeholder="0.00"
-                            />
-                          </td>
-                          <td style={{ textAlign: "center" }}>
-                            {arr.length > 1 && (
-                              <button
-                                type="button"
-                                className="btn-link"
-                                onClick={() => confirmDelete().then((ok) => ok && handleRemoveRow(idx))}
-                                aria-label="ลบรายการ"
+                  <div className="card-body">
+                    <div className="row g-3">
+                      <div className="col-md-4">
+                        <label className="form-label fw-semibold small">
+                          Order No.
+                        </label>
+                        <input
+                          className="form-control form-control-sm"
+                          value={manualForm.orderNo}
+                          onChange={(e) => handleFormChange("orderNo", e.target.value)}
+                          placeholder="RD-YYMM-xxxx (ระบบจริง gen อัตโนมัติ)"
+                          disabled
+                        />
+                      </div>
+                      <div className="col-md-4">
+                        <label className="form-label fw-semibold small">
+                          บริษัท SME
+                        </label>
+                        <select
+                          className="form-select form-select-sm"
+                          value={manualForm.smeCompanyId}
+                          onChange={(e) => handleFormChange("smeCompanyId", e.target.value)}
+                        >
+                          <option value="">เลือกบริษัท</option>
+                          {companies.map((c) => {
+                            const label = [
+                              c.name || c.company_name || c.sme_company_name || "-",
+                              c.taxId || c.tax_id ? `| ${c.taxId || c.tax_id}` : "",
+                              c.branch ? `(${c.branch})` : "",
+                            ]
+                              .join(" ")
+                              .trim();
+                            return (
+                              <option
+                                key={c.id || c.company_id}
+                                value={`${c.id || c.company_id || ""}`}
                               >
-                                <svg
-                                  className="icon-trash"
-                                  viewBox="0 0 24 24"
-                                  aria-hidden="true"
-                                >
-                                  <path d="M4 7h16" />
-                                  <path d="M10 11v6" />
-                                  <path d="M14 11v6" />
-                                  <path d="M6 7l1 13h10l1-13" />
-                                  <path d="M9 4h6l1 3H8l1-3z" />
-                                </svg>
-                              </button>
-                            )}
-                      </td>
-                    </tr>
-                  ))}
-                    </tbody>
-                  </table>
+                                {label}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                      <div className="col-md-4">
+                        <label className="form-label fw-semibold small">
+                          ชื่อโปรเจ็ค / งาน
+                        </label>
+                        <input
+                          className="form-control form-control-sm"
+                          value={manualForm.purpose}
+                          onChange={(e) => handleFormChange("purpose", e.target.value)}
+                          placeholder="เช่น ต่ออายุ / ยื่นขอใหม่"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
 
-                  <div className="items-actions-row">
+                {/* ข้อมูลลูกค้า */}
+                <div className="card shadow-sm border-0 mb-3">
+                  <div className="card-header bg-light d-flex align-items-center py-2">
+                    <span className="fw-semibold small text-secondary">ข้อมูลลูกค้า</span>
+                  </div>
+                  <div className="card-body">
+                    <div className="row g-3">
+                      <div className="col-md-5">
+                        <label className="form-label fw-semibold small">ลูกค้า</label>
+                        <select
+                          className="form-select form-select-sm"
+                          value={manualForm.customerId}
+                          onChange={(e) => handleCustomerSelect(e.target.value)}
+                        >
+                          <option value="">เลือกจากรายชื่อลูกค้า</option>
+                          {customers.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name} {c.code ? `(${c.code})` : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="col-md-3">
+                        <label className="form-label fw-semibold small">
+                          ระหว่างวัน
+                        </label>
+                        <input
+                          type="date"
+                          className="form-control form-control-sm"
+                          value={manualForm.dueDate}
+                          onChange={(e) => handleFormChange("dueDate", e.target.value)}
+                        />
+                      </div>
+                      <div className="col-md-4">
+                        <label className="form-label fw-semibold small">
+                          เลขผู้เสียภาษี
+                        </label>
+                        <input
+                          className="form-control form-control-sm"
+                          value={manualForm.customerTaxId}
+                          onChange={(e) =>
+                            handleFormChange("customerTaxId", e.target.value)
+                          }
+                          placeholder="เช่น 0105556789012"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="mt-3">
+                      <label className="form-label fw-semibold small">ที่อยู่ลูกค้า</label>
+                      <textarea
+                        rows={2}
+                        className="form-control form-control-sm"
+                        value={manualForm.customerAddress}
+                        onChange={(e) =>
+                          handleFormChange("customerAddress", e.target.value)
+                        }
+                        placeholder="เลขที่... แขวง/ตำบล... เขต/อำเภอ... จังหวัด... รหัสไปรษณีย์..."
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* รายการสินค้า/บริการ */}
+                <div className="card shadow-sm border-0 mb-3">
+                  <div className="card-header bg-light d-flex justify-content-between align-items-center py-2">
+                    <span className="fw-semibold small text-secondary">
+                      รายการสินค้า/บริการ
+                    </span>
                     <button
                       type="button"
-                      className="btn-link"
+                      className="btn btn-link btn-sm p-0"
                       onClick={handleAddRow}
                     >
                       + เพิ่มแถวสินค้า/บริการ
                     </button>
-                    <div />
+                  </div>
+                  <div className="card-body p-2 p-md-3">
+                    <div className="table-responsive">
+                      <table className="table table-sm table-bordered align-middle mb-2">
+                        <thead className="table-light text-center align-middle">
+                          <tr>
+                            <th style={{ width: "40px" }}>#</th>
+                            <th style={{ width: "30%" }}>รหัสสินค้า/บัญชี</th>
+                            <th style={{ width: "10%" }}>จำนวน</th>
+                            <th style={{ width: "12%" }}>ราคา/หน่วย</th>
+                            <th style={{ width: "12%" }}>ส่วนลด</th>
+                            <th style={{ width: "8%" }}>WHT</th>
+                            <th style={{ width: "10%" }}>WHT ค่า</th>
+                            <th style={{ width: "8%" }}>VAT (%)</th>
+                            <th style={{ width: "15%" }}>หมายเหตุ</th>
+                            <th style={{ width: "40px" }}>ลบ</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(lineItems.length > 0 ? lineItems : [normalizeLineItem()]).map(
+                            (row, idx, arr) => (
+                              <tr key={idx}>
+                                <td className="text-center small">{idx + 1}</td>
+                                <td>
+                                  <select
+                                    className="form-select form-select-sm mb-1"
+                                    value={row.product_code}
+                                    onChange={(e) =>
+                                      handleSelectCatalog(idx, e.target.value)
+                                    }
+                                  >
+                                    <option value="">เลือกสินค้า/บริการ</option>
+                                    {itemCatalog.map((it) => (
+                                      <option key={it.code} value={it.code}>
+                                        {it.code} {it.name ? `- ${it.name}` : ""}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <textarea
+                                    rows={2}
+                                    className="form-control form-control-sm"
+                                    value={row.description || ""}
+                                    onChange={(e) =>
+                                      handleLineChange(idx, "description", e.target.value)
+                                    }
+                                    placeholder="รายละเอียด..."
+                                  />
+                                </td>
+                                <td>
+                                  <input
+                                    type="number"
+                                    step="1"
+                                    min="0"
+                                    className="form-control form-control-sm text-end"
+                                    value={row.quantity}
+                                    onChange={(e) =>
+                                      handleLineChange(
+                                        idx,
+                                        "quantity",
+                                        Number(e.target.value)
+                                      )
+                                    }
+                                    placeholder="1"
+                                  />
+                                </td>
+                                <td>
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    className="form-control form-control-sm text-end"
+                                    value={row.unit_price}
+                                    onChange={(e) =>
+                                      handleLineChange(
+                                        idx,
+                                        "unit_price",
+                                        Number(e.target.value)
+                                      )
+                                    }
+                                    placeholder="0.00"
+                                  />
+                                </td>
+                                <td>
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    className="form-control form-control-sm text-end"
+                                    value={row.item_discount}
+                                    onChange={(e) =>
+                                      handleLineChange(
+                                        idx,
+                                        "item_discount",
+                                        Number(e.target.value)
+                                      )
+                                    }
+                                    placeholder="0.00"
+                                  />
+                                </td>
+                                <td>
+                                  <select
+                                    className="form-select form-select-sm"
+                                    value={row.item_wht_mode}
+                                    onChange={(e) =>
+                                      handleLineChange(
+                                        idx,
+                                        "item_wht_mode",
+                                        e.target.value
+                                      )
+                                    }
+                                  >
+                                    {whtModes.map((m) => (
+                                      <option key={m.value} value={m.value}>
+                                        {m.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </td>
+                                <td>
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    className="form-control form-control-sm text-end"
+                                    value={row.item_wht_value}
+                                    onChange={(e) =>
+                                      handleLineChange(
+                                        idx,
+                                        "item_wht_value",
+                                        Number(e.target.value)
+                                      )
+                                    }
+                                    disabled={row.item_wht_mode === "none"}
+                                    placeholder="0.00"
+                                  />
+                                </td>
+                                <td>
+                                  <select
+                                    className="form-select form-select-sm"
+                                    value={row.item_vat_percent}
+                                    onChange={(e) =>
+                                      handleLineChange(
+                                        idx,
+                                        "item_vat_percent",
+                                        Number(e.target.value)
+                                      )
+                                    }
+                                  >
+                                    {vatRateOptions.map((v) => (
+                                      <option key={v} value={v}>
+                                        {v}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </td>
+                                <td>
+                                  <input
+                                    type="text"
+                                    className="form-control form-control-sm"
+                                    value={row.remark || ""}
+                                    onChange={(e) =>
+                                      handleLineChange(idx, "remark", e.target.value)
+                                    }
+                                    placeholder="หมายเหตุ"
+                                  />
+                                </td>
+                                <td className="text-center">
+                                  {arr.length > 1 && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-outline-danger btn-sm"
+                                      onClick={() =>
+                                        confirmDelete().then(
+                                          (ok) => ok && handleRemoveRow(idx)
+                                        )
+                                      }
+                                      aria-label="ลบรายการ"
+                                    >
+                                      <i className="bi bi-trash" />
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            )
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Summary เหมือน Invoice แต่ใช้ Bootstrap */}
+                    <div className="row g-2 mt-2">
+                      <div className="col-md-3">
+                        <div className="input-group input-group-sm">
+                          <span className="input-group-text">ส่วนลดทั้งบิล</span>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            className="form-control text-end"
+                            value={billDiscount}
+                            onChange={(e) =>
+                              setBillDiscount(Number(e.target.value) || 0)
+                            }
+                          />
+                        </div>
+                      </div>
+                      <div className="col-md-2">
+                        <div className="border rounded-3 px-2 py-1 small bg-light d-flex justify-content-between">
+                          <span className="text-muted">รวมเงิน</span>
+                          <span className="fw-semibold">
+                            {summary.subtotal.toFixed(2)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="col-md-2">
+                        <div className="border rounded-3 px-2 py-1 small bg-light d-flex justify-content-between">
+                          <span className="text-muted">VAT</span>
+                          <span className="fw-semibold">
+                            {summary.vat.toFixed(2)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="col-md-2">
+                        <div className="border rounded-3 px-2 py-1 small bg-light d-flex justify-content-between">
+                          <span className="text-muted">หัก WHT</span>
+                          <span className="fw-semibold">
+                            {summary.wht.toFixed(2)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="col-md-3">
+                        <div className="border rounded-3 px-2 py-1 small bg-primary-subtle d-flex justify-content-between">
+                          <span className="fw-semibold text-primary">
+                            ยอดสุทธิ
+                          </span>
+                          <span className="fw-bold text-primary">
+                            {summary.total.toFixed(2)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                <div className="manual-actions">
+                {/* ปุ่ม action */}
+                <div className="d-flex justify-content-end gap-2 mt-3">
                   <button
-                    className="btn-secondary"
+                    className="btn btn-outline-secondary btn-sm"
                     type="button"
                     onClick={handleFormClear}
                     disabled={saving}
@@ -1220,7 +1499,7 @@ export default function Registration() {
                     เคลียร์ฟอร์ม
                   </button>
                   <button
-                    className="btn-primary"
+                    className="btn btn-primary btn-sm"
                     type="button"
                     onClick={handleFormSave}
                     disabled={saving}
@@ -1229,6 +1508,7 @@ export default function Registration() {
                   </button>
                 </div>
               </div>
+
             </aside>
           </>
         )}
@@ -1236,7 +1516,3 @@ export default function Registration() {
     </div>
   );
 }
-
-
-
-
