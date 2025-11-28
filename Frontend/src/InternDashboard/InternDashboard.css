@@ -120,15 +120,15 @@
   min-height: var(--filter-control-height);
 }
 
-.intern-dashboard.intern-filter-row.intern-filter-row .btn {
+.intern-dashboard .intern-filter-row.intern-filter-row .btn {
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 600;
 }
 
-.filter-input,
-.filter-select {
+.intern-dashboard .filter-input,
+.intern-dashboard .filter-select {
   border-radius: 14px;
   border: 1px solid #dfe4f2;
   background: #fbfcff;
@@ -138,17 +138,17 @@
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.filter-input:focus,
-.filter-select:focus {
+.intern-dashboard .filter-input:focus,
+.intern-dashboard .filter-select:focus {
   border-color: #7c9bff;
   box-shadow: 0 0 0 3px rgba(98, 125, 255, 0.15);
 }
 
-.filter-input::placeholder {
+.intern-dashboard .filter-input::placeholder {
   color: #94a3b8;
 }
 
-.filter-select {
+.intern-dashboard .filter-select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23677789' d='M6 8 0 0h12z'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: calc(100% - 16px) 50%;
@@ -157,7 +157,7 @@
   appearance: none;
 }
 
-.filter-reset-btn {
+.intern-dashboard .filter-reset-btn {
   border-radius: 14px;
   background: linear-gradient(135deg, #5f6a7d, #434c5d);
   border: none;
@@ -166,31 +166,31 @@
   transition: transform 0.15s ease, box-shadow 0.2s ease;
 }
 
-.filter-reset-btn:hover {
+.intern-dashboard .filter-reset-btn:hover {
   transform: translateY(-1px);
   box-shadow: 0 8px 16px rgba(67, 76, 93, 0.25);
 }
 
-.filter-reset-btn:active {
+.intern-dashboard .filter-reset-btn:active {
   transform: translateY(0);
   box-shadow: none;
 }
 
-@media (max-width: 767.98px) {
+@media (max-width: 767.98px) {.intern-dashboard 
   .intern-filter-row>div {
     margin-top: 4px;
   }
 }
 
 /* 🔸 ปุ่มสถานะ (ดีไซน์หรูแนว Uiverse.io) */
-.status-buttons {
+.intern-dashboard .status-buttons {
   display: flex;
   gap: 12px;
   /* 🔹 เว้นระยะระหว่างปุ่มให้เหมาะสม */
   justify-content: flex-start;
 }
 
-.status-btn {
+.intern-dashboard .status-btn {
   cursor: pointer;
   position: relative;
   padding: 8px 18px;
@@ -205,7 +205,7 @@
 }
 
 /* เอฟเฟกต์พื้นหลัง */
-.status-btn::before {
+.intern-dashboard .status-btn::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -218,107 +218,107 @@
   transition: all 0.55s cubic-bezier(0.23, 1, 0.320, 1);
 }
 
-.status-btn:hover::before {
+.intern-dashboard .status-btn:hover::before {
   scale: 3;
 }
 
-.status-btn:hover {
+.intern-dashboard .status-btn:hover {
   color: #212121;
   transform: scale(1.05);
   box-shadow: 0 0 18px rgba(0, 0, 0, 0.15);
 }
 
 /* 🔹 ปุ่ม "ตอบรับ" - สีเขียวทอง */
-.status-btn.accept {
+.intern-dashboard .status-btn.accept {
   color: rgb(0, 170, 110);
   border-color: rgb(0, 170, 110);
 }
 
-.status-btn.accept::before {
+.intern-dashboard .status-btn.accept::before {
   background-color: rgb(0, 170, 110);
 }
 
 /* 🔹 ปุ่ม "ไม่ตอบรับ" - สีแดงทอง */
-.status-btn.reject {
+.intern-dashboard .status-btn.reject {
   color: rgb(220, 80, 80);
   border-color: rgb(220, 80, 80);
 }
 
-.status-btn.reject::before {
+.intern-dashboard .status-btn.reject::before {
   background-color: rgb(220, 80, 80);
 }
 
 /* 🔹 ปุ่ม "รอดำเนินการ" - สีทอง */
-.status-btn.pending {
+.intern-dashboard .status-btn.pending {
   color: rgb(193, 163, 98);
   border-color: rgb(193, 163, 98);
 }
 
-.status-btn.pending::before {
+.intern-dashboard .status-btn.pending::before {
   background-color: rgb(193, 163, 98);
 }
 
 /* เปลี่ยนสีตัวหนังสือเวลาชี้ */
-.status-btn.accept:hover {
+.intern-dashboard .status-btn.accept:hover {
   color: #fff;
   /* เขียวพื้นหลัง → ตัวหนังสือขาว */
 }
 
-.status-btn.reject:hover {
+.intern-dashboard .status-btn.reject:hover {
   color: #fff;
   /* แดงพื้นหลัง → ตัวหนังสือขาว */
 }
 
-.status-btn.pending:hover {
+.intern-dashboard .status-btn.pending:hover {
   color: #212121;
   /* ทองพื้นหลัง → ตัวหนังสือดำ */
 }
 
-.status-btn:active {
+.intern-dashboard .status-btn:active {
   transform: scale(0.98);
   transition: 0.15s;
 }
 
 
-.status-dot:active {
+.intern-dashboard .status-dot:active {
   transform: scale(1.4);
 }
 
-.intern-table td {
+.intern-dashboard .intern-table td {
   padding: 12px 10px;
   border-bottom: 1px solid #eee;
   vertical-align: middle;
 }
 
-.dashboard-container {
+.intern-dashboard .dashboard-container {
   font-family: "Prompt", sans-serif;
   background-color: #f9fafc;
   min-height: 100vh;
 }
 
-.status-dot {
+.intern-dashboard .status-dot {
   display: inline-block;
   width: 10px;
   height: 10px;
   border-radius: 50%;
 }
 
-.inline-card-wrapper {
+.intern-dashboard .inline-card-wrapper {
   display: block !important;
   /* กันไม่ให้ติด table-cell */
   width: 100%;
 }
 
 /* ปิดการโดนสไตล์จาก table / global */
-.inline-card-container.clean,
-.inline-card-container.clean * {
+.intern-dashboard .inline-card-container.clean,
+.intern-dashboard .inline-card-container.clean * {
   text-align: left !important;
   color: var(--text-color) !important;
   font-weight: normal !important;
 }
 
 /* โครงสร้างการ์ด */
-.inline-card-container.clean {
+.intern-dashboard .inline-card-container.clean {
   background: var(--card-bg);
   padding: 16px;
   border-radius: 12px;
@@ -329,7 +329,7 @@
 }
 
 /* หัวข้อ (label) */
-.item-block label {
+.intern-dashboard .item-block label {
   font-size: 18px !important;
   opacity: 0.6;
   margin-bottom: 2px;
@@ -337,55 +337,55 @@
 }
 
 /* ค่าของข้อมูล */
-.item-block p {
+.intern-dashboard .item-block p {
   margin: 0;
   font-size: 16px !important;
   font-weight: 500 !important;
 }
 
 /* เฉพาะชื่อให้เด่นขึ้น */
-.item-block p.name-value {
+.intern-dashboard .item-block p.name-value {
   font-size: 16px !important;
   font-weight: 600 !important;
 }
 
-.two-col-layout {
+.intern-dashboard .two-col-layout {
   display: flex;
   gap: 30px;
   width: 100%;
 }
 
-.left-col,
-.right-col {
+.intern-dashboard .left-col,
+.intern-dashboard .right-col {
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-.item-block label {
+.intern-dashboard .item-block label {
   font-size: 16px !important;
 }
 
-.item-block p {
+.intern-dashboard .item-block p {
   margin: 0;
   font-size: 16px !important;
   font-weight: 400 !important;
 }
 
-.name-value {
+.intern-dashboard .name-value {
   font-size: 16px !important;
   font-weight: 600 !important;
 }
 
 /* กล่องรวมไฟล์ (ทั้ง extraFiles / Resume / Transcript) */
-.item-block.full {
+.intern-dashboard .item-block.full {
   margin-top: 6px;
   margin-bottom: 4px;
 }
 
 /* กล่องไฟล์ */
-.file-preview-box.clean {
+.intern-dashboard .file-preview-box.clean {
   border: 1px solid rgba(0, 0, 0, 0.25);
   /* เพิ่มความเข้มของขอบ */
   background: var(--card-bg);
@@ -399,24 +399,24 @@
   transition: 0.15s ease;
 }
 
-.file-preview-box.clean:hover {
+.intern-dashboard .file-preview-box.clean:hover {
   border-color: rgb(1, 98, 254);
   box-shadow: 0 0 5px rgba(0, 92, 251, 0.99);
 }
 
 /* ปรับกลุ่มข้อมูลไฟล์ */
-.file-info {
+.intern-dashboard .file-info {
   display: flex;
   gap: 8px;
   align-items: center;
 }
 
-.file-info span {
+.intern-dashboard .file-info span {
   font-size: 14px !important;
 }
 
 /* ปุ่มเปิดไฟล์แบบพรีเมียม */
-.file-open-btn {
+.intern-dashboard .file-open-btn {
   position: relative;
   font-size: 13px;
   text-transform: uppercase;
@@ -435,17 +435,17 @@
   z-index: 1;
 }
 
-.file-open-btn:hover {
+.intern-dashboard .file-open-btn:hover {
   transform: translateY(-2px);
   box-shadow: 0 10px 20px rgba(0, 0, 0, 0.18);
 }
 
-.file-open-btn:active {
+.intern-dashboard .file-open-btn:active {
   transform: translateY(-1px);
   box-shadow: 0 5px 10px rgba(0, 0, 0, 0.15);
 }
 
-.file-open-btn::after {
+.intern-dashboard .file-open-btn::after {
   content: "";
   display: inline-block;
   height: 100%;
@@ -460,21 +460,21 @@
   /* สีพื้นหลังเอฟเฟกต์ */
 }
 
-.file-open-btn:hover::after {
+.intern-dashboard .file-open-btn:hover::after {
   transform: scaleX(1.4) scaleY(1.6);
   opacity: 0;
 }
 
 
 @media (max-width: 768px) {
-  .two-col-layout {
+  .intern-dashboard .two-col-layout {
     flex-direction: column;
     gap: 20px;
   }
 }
 
 /* 🟢 Toggle แนบลิงก์ไลน์ – ใช้เฉพาะในหน้า Intern Dashboard */
-.intern-line-toggle-row {
+.intern-dashboard .intern-line-toggle-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -482,38 +482,38 @@
   margin-top: 6px;
 }
 
-.intern-line-toggle-text {
+.intern-dashboard .intern-line-toggle-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.intern-line-toggle-title {
+.intern-dashboard .intern-line-toggle-title {
   font-size: 14px;
   font-weight: 600;
   color: #111827;
 }
 
-.intern-line-toggle-subtitle {
+.intern-dashboard .intern-line-toggle-subtitle {
   font-size: 12px;
   color: #6b7280;
 }
 
 /* ตัวสวิตช์ */
-.intern-line-toggle {
+.intern-dashboard .intern-line-toggle {
   position: relative;
   display: inline-block;
   width: 46px;
   height: 24px;
 }
 
-.intern-line-toggle input {
+.intern-dashboard .intern-line-toggle input {
   opacity: 0;
   width: 0;
   height: 0;
 }
 
-.intern-line-toggle-slider {
+.intern-dashboard .intern-line-toggle-slider {
   position: absolute;
   cursor: pointer;
   inset: 0;
@@ -523,7 +523,7 @@
   box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.25);
 }
 
-.intern-line-toggle-slider::before {
+.intern-dashboard .intern-line-toggle-slider::before {
   content: "";
   position: absolute;
   height: 18px;
@@ -537,62 +537,62 @@
 }
 
 /* เปิดสวิตช์ */
-.intern-line-toggle input:checked+.intern-line-toggle-slider {
+.intern-dashboard .intern-line-toggle input:checked+.intern-line-toggle-slider {
   background: linear-gradient(135deg, #22c55e, #16a34a);
 }
 
-.intern-line-toggle input:checked+.intern-line-toggle-slider::before {
+.intern-dashboard .intern-line-toggle input:checked+.intern-line-toggle-slider::before {
   transform: translateX(22px);
 }
 
 /* ช่องแสดงลิงก์ไลน์ (readonly) */
-.intern-line-link-label {
+.intern-dashboard .intern-line-link-label {
   font-size: 13px;
   margin-top: 6px;
   color: #4b5563;
 }
 
-.intern-line-link-input {
+.intern-dashboard .intern-line-link-input {
   background: #f3f4ff !important;
   cursor: not-allowed !important;
   font-size: 13px !important;
 }
 
-.intern-table td {
+.intern-dashboard .intern-table td {
   padding: 12px 10px;
   border-bottom: 1px solid #eee;
   vertical-align: middle;
 }
 
-.dashboard-container {
+.intern-dashboard .dashboard-container {
   font-family: "Prompt", sans-serif;
   background-color: #f9fafc;
   min-height: 100vh;
 }
 
-.status-dot {
+.intern-dashboard .status-dot {
   display: inline-block;
   width: 10px;
   height: 10px;
   border-radius: 50%;
 }
 
-.inline-card-wrapper {
+.intern-dashboard .inline-card-wrapper {
   display: block !important;
   /* กันไม่ให้ติด table-cell */
   width: 100%;
 }
 
 /* ปิดการโดนสไตล์จาก table / global */
-.inline-card-container.clean,
-.inline-card-container.clean * {
+.intern-dashboard .inline-card-container.clean,
+.intern-dashboard .inline-card-container.clean * {
   text-align: left !important;
   color: var(--text-color) !important;
   font-weight: normal !important;
 }
 
 /* โครงสร้างการ์ด */
-.inline-card-container.clean {
+.intern-dashboard .inline-card-container.clean {
   background: var(--card-bg);
   padding: 16px;
   border-radius: 12px;
@@ -603,7 +603,7 @@
 }
 
 /* หัวข้อ (label) */
-.item-block label {
+.intern-dashboard .item-block label {
   font-size: 18px !important;
   opacity: 0.6;
   margin-bottom: 2px;
@@ -611,55 +611,55 @@
 }
 
 /* ค่าของข้อมูล */
-.item-block p {
+.intern-dashboard .item-block p {
   margin: 0;
   font-size: 16px !important;
   font-weight: 500 !important;
 }
 
 /* เฉพาะชื่อให้เด่นขึ้น */
-.item-block p.name-value {
+.intern-dashboard .item-block p.name-value {
   font-size: 16px !important;
   font-weight: 600 !important;
 }
 
-.two-col-layout {
+.intern-dashboard .two-col-layout {
   display: flex;
   gap: 30px;
   width: 100%;
 }
 
-.left-col,
-.right-col {
+.intern-dashboard .left-col,
+.intern-dashboard .right-col {
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-.item-block label {
+.intern-dashboard .item-block label {
   font-size: 16px !important;
 }
 
-.item-block p {
+.intern-dashboard .item-block p {
   margin: 0;
   font-size: 16px !important;
   font-weight: 400 !important;
 }
 
-.name-value {
+.intern-dashboard .name-value {
   font-size: 16px !important;
   font-weight: 600 !important;
 }
 
 /* กล่องรวมไฟล์ (ทั้ง extraFiles / Resume / Transcript) */
-.item-block.full {
+.intern-dashboard .item-block.full {
   margin-top: 6px;
   margin-bottom: 4px;
 }
 
 /* กล่องไฟล์ */
-.file-preview-box.clean {
+.intern-dashboard .file-preview-box.clean {
   border: 1px solid rgba(0, 0, 0, 0.25);
   /* เพิ่มความเข้มของขอบ */
   background: var(--card-bg);
@@ -673,24 +673,24 @@
   transition: 0.15s ease;
 }
 
-.file-preview-box.clean:hover {
+.intern-dashboard .file-preview-box.clean:hover {
   border-color: rgb(1, 98, 254);
   box-shadow: 0 0 5px rgba(0, 92, 251, 0.99);
 }
 
 /* ปรับกลุ่มข้อมูลไฟล์ */
-.file-info {
+.intern-dashboard .file-info {
   display: flex;
   gap: 8px;
   align-items: center;
 }
 
-.file-info span {
+.intern-dashboard .file-info span {
   font-size: 14px !important;
 }
 
 @media (max-width: 768px) {
-  .two-col-layout {
+  .intern-dashboard .two-col-layout {
     flex-direction: column;
     gap: 20px;
   }
@@ -699,17 +699,17 @@
 /* ===== MOBILE CARD VIEW ===== */
 @media (max-width: 768px) {
 
-  table {
+  .intern-dashboard table {
     border-collapse: separate;
     border-spacing: 0 15px;
   }
 
-  table thead {
+  .intern-dashboard table thead {
     display: none;
     /* ซ่อนหัวตาราง */
   }
 
-  table tr {
+  .intern-dashboard table tr {
     display: block;
     background: var(--card-bg);
     border-radius: 14px;
@@ -718,7 +718,7 @@
     margin-bottom: 12px;
   }
 
-  table td {
+  .intern-dashboard table td {
     display: block;
     width: 100%;
     text-align: left !important;
@@ -726,7 +726,7 @@
     padding: 4px 0;
   }
 
-  table td[data-label]::before {
+  .intern-dashboard table td[data-label]::before {
     content: attr(data-label);
     font-weight: 600;
     color: var(--text-muted);
@@ -735,7 +735,7 @@
   }
 
   /* กรอบ Checkbox ด้านบน */
-  .mobile-checkbox {
+  .intern-dashboard .mobile-checkbox {
     position: absolute;
     top: 8px;
     right: 12px;
@@ -743,7 +743,7 @@
   }
 
   /* ปุ่มจัดการให้มาอยู่กลาง */
-  .mobile-action-row {
+  .intern-dashboard .mobile-action-row {
     margin-top: 12px;
     display: flex;
     gap: 10px;
@@ -811,43 +811,43 @@
   text-overflow: ellipsis;
 }
 
-.status-btn:disabled {
+.intern-dashboard .status-btn:disabled {
   cursor: not-allowed;
   opacity: 0.7;
   box-shadow: none;
   transform: none;
 }
 
-.status-btn.accept.status-selected-accept {
+.intern-dashboard .status-btn.accept.status-selected-accept {
   background-color: rgb(0, 140, 90);
   color: #ffffff;
   border-color: rgb(0, 120, 80);
   box-shadow: 0 0 12px rgba(0, 140, 90, 0.35);
 }
 
-.status-btn.accept.status-selected-accept::before {
+.intern-dashboard .status-btn.accept.status-selected-accept::before {
   display: none;
 }
 
-.status-btn.reject.status-selected-reject {
+.intern-dashboard .status-btn.reject.status-selected-reject {
   background-color: rgb(190, 40, 40);
   color: #ffffff;
   border-color: rgb(160, 30, 30);
   box-shadow: 0 0 12px rgba(200, 60, 60, 0.35);
 }
 
-.status-btn.reject.status-selected-reject::before {
+.intern-dashboard .status-btn.reject.status-selected-reject::before {
   display: none;
 }
 
-.intern-select-col {
+.intern-dashboard .intern-select-col {
   width: 44px;
   text-align: center;
   padding-left: 6px;
   padding-right: 6px;
 }
 
-.intern-select-dot {
+.intern-dashboard .intern-select-dot {
   width: 22px;
   height: 22px;
   border-radius: 999px;
@@ -866,7 +866,7 @@
     box-shadow 0.16s ease;
 }
 
-.intern-select-dot::before {
+.intern-dashboard .intern-select-dot::before {
   content: "";
   width: 10px;
   height: 10px;
@@ -876,23 +876,23 @@
   transition: opacity 0.16s ease;
 }
 
-.intern-select-dot:hover {
+.intern-dashboard .intern-select-dot:hover {
   border-color: #64748b;
   box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.35);
   transform: translateY(-1px);
 }
 
-.intern-select-dot:hover::before {
+.intern-dashboard .intern-select-dot:hover::before {
   opacity: 0.5;
 }
 
-.intern-select-dot.intern-select-dot--active {
+.intern-dashboard .intern-select-dot.intern-select-dot--active {
   background: #2563eb;
   border-color: #2563eb;
   box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.45);
 }
 
-.intern-select-dot.intern-select-dot--active::before {
+.intern-dashboard .intern-select-dot.intern-select-dot--active::before {
   content: "✓";
   width: auto;
   height: auto;
@@ -903,26 +903,26 @@
   opacity: 1;
 }
 
-.intern-select-row-active {
+.intern-dashboard .intern-select-row-active {
   background: #f3f4ff !important;
 }
 
-.intern-select-row-active:hover {
+.intern-dashboard .intern-select-row-active:hover {
   background: #e5e7ff !important;
 }
 
-.pagination .page-link {
+.intern-dashboard .pagination .page-link {
   color: #2d7df4;
   border-radius: 8px;
   margin: 0 2px;
   border-color: #d0d7ee;
 }
 
-.pagination .page-link:hover {
+.intern-dashboard .pagination .page-link:hover {
   background-color: #e4ecff;
 }
 
-.pagination .active .page-link {
+.intern-dashboard .pagination .active .page-link {
   background-color: #2d7df4;
   border-color: #2d7df4;
   color: #ffffff;

@@ -140,20 +140,13 @@ export default function RegistrationWork() {
                 headers: { Authorization: `Bearer ${token}` },
             });
 
-            console.log("🔥 API DATA =", res.data);
-
-            // API ส่งแบบ {success, message, data:[...]}
             const sortedList = [...(res.data?.data || [])].sort(
                 (a, b) => a.id - b.id
             );
 
             setTypes(sortedList);
         } catch (err) {
-            console.log("❌ ERROR FETCH:", err);
-            Swal.fire({
-                icon: "error",
-                title: L.loadFailed,
-            });
+            Swal.fire({ icon: "error", title: L.loadFailed });
         } finally {
             setLoading(false);
         }
@@ -184,6 +177,7 @@ export default function RegistrationWork() {
 
             setShowEdit(false);
             fetchTypes();
+
             Swal.fire({
                 icon: "success",
                 title: L.saveSuccess,
@@ -191,7 +185,6 @@ export default function RegistrationWork() {
                 showConfirmButton: false,
             });
         } catch (err) {
-            console.log("❌ ERROR SAVE:", err);
             Swal.fire({ icon: "error", title: L.saveFailed });
         }
     };
@@ -221,7 +214,6 @@ export default function RegistrationWork() {
                 showConfirmButton: false,
             });
         } catch (err) {
-            console.log("❌ ERROR ADD:", err);
             Swal.fire({ icon: "error", title: L.addFailed });
         }
     };
@@ -237,9 +229,7 @@ export default function RegistrationWork() {
             confirmButtonColor: "#d33",
         });
 
-        if (result.isConfirmed) {
-            handleDelete(id);
-        }
+        if (result.isConfirmed) handleDelete(id);
     };
 
     const handleDelete = async (id) => {
@@ -257,24 +247,20 @@ export default function RegistrationWork() {
                 showConfirmButton: false,
             });
         } catch (err) {
-            console.log("❌ ERROR DELETE:", err);
             Swal.fire({ icon: "error", title: L.deleteFailed });
         }
     };
 
     // ---------------- UI ----------------
     return (
-        <div className="container p-3">
+        <div className="regis-work-page container p-3">
             <div className="regis-header">
-                <div className="regis-header-icon">
-                    📝
-                </div>
+                <div className="regis-header-icon">📝</div>
                 <div>
                     <h3 className="regis-header-title">{L.title}</h3>
                     <p className="regis-header-sub">{L.subtitle}</p>
                 </div>
             </div>
-
 
             {/* ADD BUTTON */}
             <div className="d-flex justify-content-end mb-3">
@@ -283,7 +269,7 @@ export default function RegistrationWork() {
                 </button>
             </div>
 
-            {/* CARD GRID - 3 per row */}
+            {/* LIST */}
             {loading ? (
                 <div className="text-center py-5">
                     <Spinner animation="border" />
@@ -327,26 +313,36 @@ export default function RegistrationWork() {
                                         onClick={() => openEditModal(row)}
                                     >
                                         <svg className="regis-edit-icon" viewBox="0 0 24 24">
-                                            <path fill="white" d="M3 17.25V21h3.75L17.81 
-  9.94l-3.75-3.75L3 17.25zM20.71 
-  7.04a1.003 1.003 0 0 0 0-1.42L18.37 
-  3.29c-.39-.39-1.02-.39-1.41 
-  0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                                            <path
+                                                fill="white"
+                                                d="M3 17.25V21h3.75L17.81 
+                                            9.94l-3.75-3.75L3 17.25zM20.71 
+                                            7.04a1.003 1.003 0 0 0 0-1.42L18.37 
+                                            3.29c-.39-.39-1.02-.39-1.41 
+                                            0l-1.83 1.83 3.75 3.75 1.83-1.83z"
+                                            />
                                         </svg>
                                     </button>
-
 
                                     <button
                                         className="regis-delete-btn"
                                         data-label={L.btnDelete}
                                         onClick={() => confirmDelete(row.id)}
                                     >
-                                        <svg className="regis-delete-icon" viewBox="0 0 448 512">
-                                            <path d="M135.2 17.7c3.5-10.7 13.6-17.7 24.8-17.7h128c11.2 0 21.2 7 24.8 17.7L328 32H432c8.8 0 16 7.2 
-    16 16s-7.2 16-16 16h-16l-21.2 
-    339c-1.6 26.4-23.6 47-50 47H103.2c-26.4 
-    0-48.4-20.6-50-47L32 64H16C7.2 64 0 56.8 
-    0 48s7.2-16 16-16H120l15.2-14.3z"/>
+                                        <svg
+                                            className="regis-delete-icon"
+                                            viewBox="0 0 448 512"
+                                        >
+                                            <path
+                                                d="M135.2 17.7c3.5-10.7 13.6-17.7 
+                                        24.8-17.7h128c11.2 0 21.2 7 24.8 
+                                        17.7L328 32H432c8.8 0 16 7.2 
+                                        16 16s-7.2 16-16 16h-16l-21.2 
+                                        339c-1.6 26.4-23.6 47-50 
+                                        47H103.2c-26.4 0-48.4-20.6-50-47L32 
+                                        64H16C7.2 64 0 56.8 0 
+                                        48s7.2-16 16-16H120l15.2-14.3z"
+                                            />
                                         </svg>
                                     </button>
                                 </div>
@@ -369,7 +365,10 @@ export default function RegistrationWork() {
                             <Form.Control
                                 value={addData.type_name}
                                 onChange={(e) =>
-                                    setAddData({ ...addData, type_name: e.target.value })
+                                    setAddData({
+                                        ...addData,
+                                        type_name: e.target.value,
+                                    })
                                 }
                                 placeholder={L.placeholderName}
                             />
@@ -380,7 +379,10 @@ export default function RegistrationWork() {
                             <Form.Control
                                 value={addData.type_code}
                                 onChange={(e) =>
-                                    setAddData({ ...addData, type_code: e.target.value })
+                                    setAddData({
+                                        ...addData,
+                                        type_code: e.target.value,
+                                    })
                                 }
                                 placeholder={L.placeholderCode}
                             />
@@ -416,7 +418,10 @@ export default function RegistrationWork() {
                             <Form.Control
                                 value={editData.type_name}
                                 onChange={(e) =>
-                                    setEditData({ ...editData, type_name: e.target.value })
+                                    setEditData({
+                                        ...editData,
+                                        type_name: e.target.value,
+                                    })
                                 }
                                 placeholder={L.placeholderName}
                             />
@@ -427,7 +432,10 @@ export default function RegistrationWork() {
                             <Form.Control
                                 value={editData.type_code}
                                 onChange={(e) =>
-                                    setEditData({ ...editData, type_code: e.target.value })
+                                    setEditData({
+                                        ...editData,
+                                        type_code: e.target.value,
+                                    })
                                 }
                                 placeholder={L.placeholderCode}
                             />

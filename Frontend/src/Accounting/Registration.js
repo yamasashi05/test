@@ -460,7 +460,7 @@ export default function Registration() {
               {/* Row 1: Order + Company + Purpose */}
               <div className="manual-grid manual-row">
                 <label className="manual-field">
-                  <span className="manual-label">Ordัer No.</span>
+                  <span className="manual-label">Order No.</span>
                   <input
                     className="manual-input"
                     value={manualForm.orderNo}
@@ -601,6 +601,18 @@ export default function Registration() {
               <div className="manual-actions">
                 <button className="btn-secondary" type="button" onClick={handleFormClear}>เคลียร์ฟอร์ม</button>
                 <button className="btn-primary" type="button" onClick={handleFormSave}>บันทึก</button>
+                <button
+                  className="btn-secondary"
+                  type="button"
+                  onClick={() => {
+                    // ชั่วคราวใช้ mock id = 1 
+                    // เดี๋ยวพอ backend ส่งกลับ id จริง จะเปลี่ยนเป็น manualForm.id
+                    window.open(`/registration-paper/1`, "_blank");
+                  }}
+                >
+                  ดูตัวอย่างเอกสาร
+                </button>
+
               </div>
             </>
           ) : (

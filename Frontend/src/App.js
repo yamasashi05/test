@@ -174,7 +174,11 @@ function App() {
           path="/dashboard/:year"
           element={renderProtected((role === 'admin' || role === 'head') ? <Dashboard /> : <Employee />)}
         />
-        <Route path="/registration-view/:id" element={<RegistrationPaperPage />} />
+        <Route
+          path="/registration-paper/:id"
+          element={<RegistrationPaperPage />}
+        />
+
 
 
         {/* AI */}

@@ -1,77 +1,290 @@
-.regpaper-a4 {
-  width: 210mm;
-  min-height: 297mm;
-  padding: 18mm;
-  background: white;
-  box-shadow: 0 0 4px rgba(0,0,0,0.2);
-  page-break-after: always;
+/* A4 PAPER */
+/* ========================
+   A4 PAPER — PERFECT 210×297mm
+   ======================== */
+.rdoc-a4-paper {
+    width: 210mm;
+    /* A4 width */
+    min-height: 297mm;
+    /* A4 height */
+    height: auto;
+    /* allow content grow */
+    padding: 12mm 10mm;
+    /* safe margins */
+
+    margin: 0 auto;
+    background: #ffffff;
+
+    box-sizing: border-box;
+    overflow: hidden;
+
+    /* make screen preview closer to printed A4 */
+    box-shadow: 0 0 2mm rgba(0, 0, 0, 0.1);
+    border: 1px solid #eee;
+    position: relative;
+    padding-bottom: 20mm;
 }
 
-.regpaper-header {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 10px;
+/* Вhen exporting PDF (html2pdf) */
+.pdf-export .rdoc-a4-paper {
+    box-shadow: none !important;
+    border: none !important;
+    width: 210mm !important;
+    min-height: 297mm !important;
+    padding: 10mm !important;
 }
 
-.regpaper-logo {
-  width: 90px;
+
+/* HEADER WRAPPER */
+.rdoc-header {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    align-items: flex-start;
+    position: relative;
 }
 
-.regpaper-title {
-  font-size: 20px;
-  font-weight: 700;
+/* LEFT BLOCK */
+.rdoc-left-block {
+    display: flex;
+    flex-direction: column;
 }
 
-.regpaper-company {
-  margin: 10px 0;
+/* TOP ROW */
+.rdoc-header-top {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    /* EN NAME aligns mid logo */
+    gap: 14px;
 }
 
-.regpaper-meta {
-  margin: 12px 0;
-  padding: 8px;
-  background: #f6f6f6;
-  border-radius: 6px;
+/* LOGO */
+.rdoc-logo {
+    width: 80px;
+    height: 80px;
+    object-fit: contain;
 }
 
-.regpaper-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 10px;
-  font-size: 14px;
+/* ENGLISH NAME */
+.rdoc-company-en {
+    font-size: 22px;
+    font-weight: 800;
+    width: 300px;
+    color: #173b7b;
 }
 
-.regpaper-table th,
-.regpaper-table td {
-  border: 1px solid #ccc;
-  padding: 6px;
+/* BOTTOM ROW */
+.rdoc-header-bottom-left {
+    margin-left: 0px;
+    /* ← ชิดซ้ายสุด */
+    margin-top: 6px;
+    /* เว้นนิดหน่อยใต้ EN NAME */
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
 }
 
-.regpaper-sign {
-  margin-top: 40px;
-  display: flex;
-  justify-content: space-around;
+.rdoc-company-th {
+    font-size: 13px;
+    font-weight: 600;
+    color: #4468a2;
 }
 
-.sign-line {
-  border-bottom: 1px solid #000;
-  width: 200px;
-  height: 40px;
+.rdoc-address,
+.rdoc-tax {
+    font-size: 12px;
+    color: #555;
 }
 
-.regpaper-page {
-  position: absolute;
-  bottom: 10mm;
-  right: 15mm;
-  font-size: 12px;
+.rdoc-contact {
+    font-size: 12px;
+    color: #444;
+    margin-top: 2px;
 }
-.regpaper-wrapper * {
-  all: revert;     /* รีเซ็ต CSS ที่ตัวอื่น override */
+
+.rdoc-icon {
+    font-size: 14px;
+    vertical-align: middle;
 }
-.regpaper-wrapper * {
-  all: revert;     /* รีเซ็ต CSS ที่ตัวอื่น override */
+
+/* RIGHT SIDE */
+.rdoc-right {
+    position: absolute;
+    right: 0;
+    /* ⭐ ชิดขวาสุดจริง ๆ */
+    top: 0;
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
 }
-@media print {
-  body * {
-    visibility: visible !important;
-  }
+
+.rdoc-right-title {
+    font-size: 28px;
+    font-weight: 800;
+    color: #2d57c7;
+    margin-bottom: 2px;
+}
+
+.rdoc-right-title-gray {
+    font-weight: 400;
+    color: #999;
+    margin-left: 6px;
+    font-size: 12px;
+}
+
+/* DETAIL RIGHT UNDER TITLE */
+.rdoc-right-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    /* ⭐ ชิดขวาเหมือนของบริษัท */
+    gap: 2px;
+    font-size: 13px;
+}
+
+.rdoc-title {
+    font-size: 24px;
+    font-weight: 800;
+    color: #2d57c7;
+}
+
+/* SECTION TITLE */
+.rdoc-section-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 14px 0 6px 0;
+}
+
+/* META INFO */
+.rdoc-meta {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    gap: 60px;
+}
+
+.rdoc-meta-col {
+    width: 50%;
+}
+
+.rdoc-info-block {
+    margin-bottom: 4px;
+    font-size: 13px;
+}
+
+.rdoc-info-block b {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.rdoc-meta-en {
+    font-size: 10px;
+    /* ตัวเล็กลงแต่ยังชัด */
+    color: #9aa0a6;
+    /* สีจางแบบเอกสารบริษัท */
+    margin-top: 1px;
+}
+
+.rdoc-meta-col:last-child {
+    padding-left: 40px;
+    /* ขยับคอลัมน์ขวาออกไป */
+}
+
+
+/* TABLE */
+.rdoc-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 6px;
+}
+
+.rdoc-table th {
+    background: #f3f6fb;
+    border: 1px solid #ddd;
+    padding: 8px;
+    font-weight: 600;
+}
+
+.rdoc-table td {
+    border: 1px solid #ddd;
+    padding: 6px;
+}
+
+.rdoc-td-center {
+    text-align: center;
+}
+
+.rdoc-td-right {
+    text-align: right;
+}
+
+/* DESCRIPTION */
+.rdoc-td-desc {
+    white-space: pre-line;
+}
+
+/* SUMMARY */
+.rdoc-summary {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
+}
+
+.rdoc-summary-box {
+    width: 240px;
+    background: #f8fafc;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid #e6e6e6;
+}
+
+.rdoc-summary-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+
+.rdoc-summary-net {
+    font-weight: 700;
+    color: #1c944b;
+}
+
+/* SIGNATURE */
+.rdoc-signature {
+    display: flex;
+    justify-content: space-around;
+    margin-top: 26px;
+}
+
+.rdoc-sign-line {
+    width: 120px;
+    border-bottom: 1px solid #888;
+    margin-bottom: 4px;
+}
+
+/* FOOTER */
+.rdoc-footer {
+    font-size: 12px;
+    color: #777;
+
+    /* ⭐ เอาไปติดมุมขวาล่างของ A4 */
+    position: absolute;
+    right: 10mm;
+    /* ระยะจากขอบขวา */
+    bottom: 8mm;
+    /* ระยะจากขอบล่าง */
+
+    text-align: right;
+    margin-top: 0;
+    /* ไม่ต้องใช้แล้ว */
+}
+
+/* THIN DIVIDER LINE (like quotation) */
+.rdoc-divider {
+    width: 100%;
+    height: 1px;
+    background-color: #e5e5e5;
+    margin: 0;
 }
