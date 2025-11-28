@@ -445,25 +445,54 @@ export default function Registration() {
   }, [manualForm.customerId, customers]);
 
   const handleLineChange = (idx, field, value) => {
-    setLineItems((prev) =>
-      prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row))
-    );
+    setLineItems((prev) => {
+      // ถ้ายังไม่มีแถว ให้สร้างแถวแรกก่อน
+      if (!prev || prev.length === 0) {
+        const base = {
+          id: null,
+          product_code: "",
+          description: "",
+          unit_price: 0,
+          quantity: 1,
+        };
+        return [{ ...base, [field]: value }];
+      }
+      return prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row));
+    });
   };
 
   const handleSelectCatalog = (idx, code) => {
     const catalogItem = itemCatalog.find((it) => it.code === code);
-    setLineItems((prev) =>
-      prev.map((row, i) => {
+    setLineItems((prev) => {
+      // ถ้ายังไม่มีแถว ให้สร้างใหม่ด้วย code ที่เลือก
+      if (!prev || prev.length === 0) {
+        if (!catalogItem) {
+          return [
+            { id: null, product_code: code, description: "", unit_price: 0, quantity: 1 },
+          ];
+        }
+        return [
+          {
+            id: null,
+            product_code: catalogItem.code,
+            description: catalogItem.name,
+            unit_price: catalogItem.default_price || 0,
+            quantity: 1,
+          },
+        ];
+      }
+
+      return prev.map((row, i) => {
         if (i !== idx) return row;
         if (!catalogItem) return { ...row, product_code: code };
         return {
           ...row,
           product_code: catalogItem.code,
           description: catalogItem.name,
-          unit_price: row.unit_price || 0,
+          unit_price: row.unit_price || catalogItem.default_price || 0,
         };
-      })
-    );
+      });
+    });
   };
 
   const handleFormClear = () => {
