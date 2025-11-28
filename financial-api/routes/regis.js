@@ -23,6 +23,59 @@ function sendError(res, error, status = 500) {
 }
 
 // -------------------------------
+// Helper: generate regis_order_id
+// รูปแบบ: {type_name}-{YY}{MM}{NNNN}
+// เช่น RD-25110001
+// -------------------------------
+async function generateRegisOrderId(conn, regisTypeId) {
+    // 1) ดึง type_name จาก regis_type
+    const [typeRows] = await conn.query(
+        "SELECT type_name FROM regis_type WHERE id = ? LIMIT 1",
+        [regisTypeId]
+    );
+
+    if (!typeRows.length) {
+        throw new Error("ไม่พบ regis_type ที่ระบุ (generateRegisOrderId)");
+    }
+
+    const typeName = typeRows[0].type_name;
+
+    const now = new Date();
+    const year = now.getFullYear() % 100;
+    const month = now.getMonth() + 1;
+
+    const yy = String(year).padStart(2, "0");
+    const mm = String(month).padStart(2, "0");
+
+    const prefix = `${typeName}-${yy}${mm}`;
+
+    const [rows] = await conn.query(
+        `
+        SELECT regis_order_id
+        FROM regis
+        WHERE regis_order_id LIKE ?
+        ORDER BY regis_order_id DESC
+        LIMIT 1
+        FOR UPDATE
+        `,
+        [prefix + "%"]
+    );
+
+    let nextSeq = 1;
+
+    if (rows.length) {
+        const lastId = rows[0].regis_order_id; // เช่น 'RD-25110007'
+        const match = lastId.match(/(\d+)$/);
+        if (match) {
+            nextSeq = parseInt(match[1], 10) + 1; // 7 -> 8
+        }
+    }
+
+    const seqStr = String(nextSeq).padStart(4, "0"); // '0001', '0008'
+    return prefix + seqStr; // 'RD-25110001'
+}
+
+// -------------------------------
 // GET /api/regis
 // ดึงรายการ regis ทั้งหมด + join
 // -------------------------------
@@ -254,7 +307,7 @@ router.get("/:id", authenticateToken, (req, res) => {
 // -------------------------------
 // POST /api/regis
 // สร้าง regis + regis_items (หลายรายการ) ในครั้งเดียว
-// regis_order_id มาจาก FE
+// regis_order_id ให้ backend gen เอง (ไม่ต้องส่งจาก FE)
 // -------------------------------
 router.post("/", authenticateToken, async (req, res) => {
     let conn;
@@ -269,7 +322,7 @@ router.post("/", authenticateToken, async (req, res) => {
             regis_type,
             customer_id,
             project_name,
-            regis_order_id, // มาจาก FE
+            // regis_order_id, // ไม่รับจาก FE แล้ว ให้ backend gen เอง
             invoice_status,
             prepared_by,
             date_finish,
@@ -277,10 +330,10 @@ router.post("/", authenticateToken, async (req, res) => {
         } = req.body || {};
 
         // === Validate field ที่จำเป็น ===
-        if (!sme_company_id || !regis_type || !customer_id || !regis_order_id) {
+        if (!sme_company_id || !regis_type || !customer_id) {
             return sendError(
                 res,
-                "กรุณาระบุ sme_company_id, regis_type, customer_id และ regis_order_id ให้ครบถ้วน",
+                "กรุณาระบุ sme_company_id, regis_type และ customer_id ให้ครบถ้วน",
                 400
             );
         }
@@ -295,7 +348,10 @@ router.post("/", authenticateToken, async (req, res) => {
         conn = await db.promise().getConnection();
         await conn.beginTransaction();
 
+        // 1) backend generate regis_order_id ตาม type + ปี + เดือน
+        const regis_order_id = await generateRegisOrderId(conn, regis_type);
 
+        // 2) กันซ้ำเผื่อเคสแปลก ๆ (มี UNIQUE อยู่แล้ว)
         const [dup] = await conn.query(
             "SELECT id FROM regis WHERE regis_order_id = ? LIMIT 1",
             [regis_order_id]
@@ -304,10 +360,14 @@ router.post("/", authenticateToken, async (req, res) => {
             await conn.rollback();
             conn.release();
             conn = null;
-            return sendError(res, "regis_order_id นี้ถูกใช้แล้ว", 400);
+            return sendError(
+                res,
+                `regis_order_id ซ้ำโดยไม่คาดคิด (${regis_order_id})`,
+                400
+            );
         }
 
-        // 2) INSERT regis (หัวเอกสาร)
+        // 3) INSERT regis (หัวเอกสาร)
         const [insertResult] = await conn.query(
             `
       INSERT INTO regis (
@@ -338,7 +398,7 @@ router.post("/", authenticateToken, async (req, res) => {
 
         const newRegisId = insertResult.insertId;
 
-
+        // 4) INSERT regis_items (ถ้ามี)
         if (Array.isArray(items) && items.length > 0) {
             for (const rawItem of items) {
                 if (!rawItem) continue;
@@ -371,7 +431,7 @@ router.post("/", authenticateToken, async (req, res) => {
         conn.release();
         conn = null;
 
-
+        // 5) ดึงข้อมูลหัว + items ที่สร้างเสร็จแล้วกลับไปให้ FE
         const [headerRows] = await db.promise().query(
             `
       SELECT
@@ -453,7 +513,11 @@ router.post("/", authenticateToken, async (req, res) => {
         console.error("Error creating regis with items:", err);
 
         if (err.code === "ER_DUP_ENTRY") {
-            return sendError(res, "regis_order_id นี้ถูกใช้แล้ว (DB กันซ้ำ)", 400);
+            return sendError(
+                res,
+                "regis_order_id นี้ถูกใช้แล้ว (DB กันซ้ำ)",
+                400
+            );
         }
 
         return sendError(res, err);
