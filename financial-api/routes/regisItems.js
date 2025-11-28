@@ -88,8 +88,8 @@ router.get("/:id", authenticateToken, async (req, res) => {
 // เพิ่มรายการสินค้าใหม่ใน regis
 // -------------------------------
 router.post("/", authenticateToken, async (req, res) => {
-    try {
-        const { regis_id, product_code, quantity, amount, description } = req.body;
+  try {
+    const { regis_id, product_code, quantity, amount, description } = req.body || {};
 
         if (!regis_id || !product_code)
             return sendError(res, "กรุณาระบุ regis_id และ product_code", 400);
@@ -154,7 +154,41 @@ router.put("/:id", authenticateToken, async (req, res) => {
     } catch (error) {
         return sendError(res, error);
     }
-});
+  })
+
+//     const sql = `
+//         UPDATE regis_items
+//         SET regis_id = ?,
+//             product_code = ?,
+//             quantity = ?,
+//             amount = ?,
+//             description = ?,
+//             updated_at = NOW()
+//         WHERE id = ?`;
+
+//     const values = [regis_id, product_code, quantity, amount, description, id];
+
+//     const [result] = await pool.promise().query(sql, values);
+
+//     if (!regis_id && !product_code && !quantity && !amount && !description) {
+//     return sendError(res, "ไม่มีข้อมูลสำหรับอัปเดต", 400);
+// }
+
+//     if (result.affectedRows === 0) {
+//       return sendError(res, "ไม่พบข้อมูลที่ต้องการแก้ไข", 404);
+//     }
+
+//     sendSuccess(
+//       res,
+//       { id, regis_id, product_code, quantity, amount, description },
+//       "แก้ไขข้อมูลสำเร็จ"
+//     );
+//   } catch (error) {
+//     console.error("Update Error:", error);
+//     sendError(res, error);
+//   }
+
+// });
 
 // -------------------------------
 // DELETE /api/regis-items/:id
