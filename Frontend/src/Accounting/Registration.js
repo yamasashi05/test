@@ -80,6 +80,61 @@ export default function Registration() {
     customerAddress: "",
   });
 
+  // ---- โครงสร้างรายการแบบเดียวกับ Invoice (แบบย่อ) ----
+  const regisBlankItem = {
+    product_code: "",
+    description: "",
+    quantity: 1,
+    unit_price: 0,
+    item_discount: 0,
+    item_wht_mode: "none", // 'none' | 'percent' | 'amount'
+    item_wht_value: 0,
+    item_vat_percent: 7,
+    remark: "",
+  };
+
+  // ---- ฟังก์ชันคำนวณ Subtotal / VAT / WHT / Total ----
+  const calcSummary = (items) => {
+    let subtotal = 0;
+    let vat = 0;
+    let wht = 0;
+
+    for (const it of items || []) {
+      const qty = Number(it.quantity) || 0;
+      const price = Number(it.unit_price) || 0;
+      const discount = Number(it.item_discount) || 0;
+
+      const base = qty * price - discount; // ยอดหลังหักส่วนลดของแถว
+      if (!base || base <= 0) continue;
+
+      subtotal += base;
+
+      // VAT
+      const vatPercent = Number(it.item_vat_percent || 0) / 100;
+      if (vatPercent > 0) {
+        vat += base * vatPercent;
+      }
+
+      // WHT
+      const mode = it.item_wht_mode || "none";
+      const whtVal = Number(it.item_wht_value || 0);
+      if (mode === "percent" && whtVal > 0) {
+        wht += base * (whtVal / 100);
+      } else if (mode === "amount" && whtVal > 0) {
+        wht += whtVal;
+      }
+    }
+
+    const total = subtotal + vat - wht;
+
+    return {
+      subtotal,
+      vat,
+      wht,
+      total,
+    };
+  };
+
   const SELECTED_TYPE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   const LINE_ITEMS_CACHE_KEY = "regis_lineitems_draft";
   const apiBase = useMemo(
@@ -378,7 +433,15 @@ export default function Registration() {
           description: row.description || "",
           unit_price: Number(row.amount || row.unit_price || 0) || 0,
           quantity: Number(row.quantity || 1) || 1,
+
+          // ฟิลด์ใหม่ (ถ้า backend ยังไม่มี ก็จะเป็น 0/none)
+          item_discount: Number(row.item_discount || 0) || 0,
+          item_wht_mode: row.item_wht_mode || "none",
+          item_wht_value: Number(row.item_wht_value || 0) || 0,
+          item_vat_percent: Number(row.item_vat_percent || 7) || 7,
+          remark: row.remark || "",
         }));
+
         if (!hasDraft) {
           setLineItems(normalized);
         }
@@ -399,7 +462,7 @@ export default function Registration() {
       }
     };
     fetchItems();
-  }, [apiBase, token]);
+  }, [apiBase, token, cacheHelpers]);
 
   // --- handlers ---
   const handleSelectType = (item) => {
@@ -496,14 +559,8 @@ export default function Registration() {
 
   const handleLineChange = (idx, field, value) => {
     setLineItems((prev) => {
-      const baseRow = {
-        id: null,
-        product_code: "",
-        description: "",
-        unit_price: 0,
-        quantity: 1,
-      };
-      const list = prev && prev.length > 0 ? [...prev] : [baseRow];
+      const list =
+        prev && prev.length > 0 ? [...prev] : [{ ...regisBlankItem }];
       list[idx] = { ...list[idx], [field]: value };
       cacheHelpers.save(LINE_ITEMS_CACHE_KEY, list);
       return list;
@@ -513,14 +570,8 @@ export default function Registration() {
   const handleSelectCatalog = (idx, code) => {
     const catalogItem = itemCatalog.find((it) => it.code === code);
     setLineItems((prev) => {
-      const baseRow = {
-        id: null,
-        product_code: "",
-        description: "",
-        unit_price: 0,
-        quantity: 1,
-      };
-      const list = prev && prev.length > 0 ? [...prev] : [baseRow];
+      const list =
+        prev && prev.length > 0 ? [...prev] : [{ ...regisBlankItem }];
 
       if (!catalogItem) {
         list[idx] = { ...list[idx], product_code: code };
@@ -544,16 +595,7 @@ export default function Registration() {
 
   const handleAddRow = () => {
     setLineItems((prev) => {
-      const next = [
-        ...(prev || []),
-        {
-          id: null,
-          product_code: "",
-          description: "",
-          unit_price: 0,
-          quantity: 1,
-        },
-      ];
+      const next = [...(prev || []), { ...regisBlankItem }];
       cacheHelpers.save(LINE_ITEMS_CACHE_KEY, next);
       return next;
     });
@@ -664,6 +706,7 @@ export default function Registration() {
       setFormErrors([]);
       setSaving(true);
 
+      // NOTE: payload ยังส่งเหมือนเดิม (ไม่ส่ง VAT/WHT ออกไป)
       const payload = {
         sme_company_id: Number(manualForm.smeCompanyId),
         regis_type: selectedType.id,
@@ -677,6 +720,7 @@ export default function Registration() {
           quantity: Number(it.quantity) || 1,
           amount: Number(it.unit_price) || 0,
           description: it.description || "",
+          // ถ้า backend รองรับในอนาคต ค่อยเพิ่ม field VAT/WHT/discount ตรงนี้ได้
         })),
       };
 
@@ -707,6 +751,9 @@ export default function Registration() {
       setSaving(false);
     }
   };
+
+  // สรุปยอดจาก lineItems ใช้ใน UI
+  const summary = useMemo(() => calcSummary(lineItems || []), [lineItems]);
 
   return (
     <div
@@ -839,6 +886,40 @@ export default function Registration() {
         .items-table th, .items-table td { border: 1px solid #e5e7eb; padding: 10px; }
         .items-table th { background: #f3f4f6; text-align: left; font-weight: 700; }
 
+        /* กล่องสรุปยอดรวมใต้ตาราง (เหมือน style Invoice) */
+        .items-summary {
+          margin-top: 10px;
+          display: flex;
+          justify-content: flex-end;
+        }
+        .items-summary-box {
+          min-width: 260px;
+          max-width: 320px;
+          background: #f9fafb;
+          border-radius: 12px;
+          border: 1px solid #e5e7eb;
+          padding: 10px 14px;
+          font-size: 13px;
+          color: #111827;
+          box-shadow: 0 6px 18px rgba(15,23,42,0.04);
+        }
+        .items-summary-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 4px;
+        }
+        .items-summary-row span:last-child {
+          font-variant-numeric: tabular-nums;
+        }
+        .items-summary-row.net {
+          margin-top: 4px;
+          padding-top: 4px;
+          border-top: 1px dashed #e5e7eb;
+          font-weight: 700;
+          color: #047857;
+        }
+
         .drawer-close-btn {
           border: none;
           background: transparent;
@@ -930,7 +1011,8 @@ export default function Registration() {
         {selectedType && (
           <>
             <div
-              className={`regis-drawer-backdrop ${isDrawerOpen ? "open" : ""}`}
+              className={`regis-drawer-backdrop ${isDrawerOpen ? "open" : ""
+                }`}
               onClick={handleCloseDrawer}
             />
             <aside
@@ -949,14 +1031,17 @@ export default function Registration() {
                     <div
                       style={{ fontSize: 13, color: "#6b7280", marginTop: 2 }}
                     >
-                      เลือก: {selectedType.type_name || selectedType.type_code}
+                      เลือก:{" "}
+                      {selectedType.type_name || selectedType.type_code}
                     </div>
                   </div>
                   <div
                     style={{ display: "flex", alignItems: "center", gap: 8 }}
                   >
                     <span className="manual-chip">
-                      {selectedType?.type_name || selectedType?.type_code || ""}
+                      {selectedType?.type_name ||
+                        selectedType?.type_code ||
+                        ""}
                     </span>
                     <button
                       type="button"
@@ -1105,26 +1190,28 @@ export default function Registration() {
                   <table className="items-table">
                     <thead>
                       <tr>
-                        <th style={{ width: "40%" }}>รหัสสินค้า/บัญชี</th>
-                        <th style={{ width: "15%" }}>จำนวน</th>
-                        <th style={{ width: "20%" }}>ราคา/หน่วย</th>
-                        <th style={{ width: "10%" }}>ลบ</th>
+                        <th style={{ width: "4rem" }}>#</th>
+                        <th style={{ width: "26%" }}>สินค้า/บัญชี</th>
+                        <th style={{ width: "10%" }}>จำนวน</th>
+                        <th style={{ width: "12%" }}>ราคา/หน่วย</th>
+                        <th style={{ width: "10%" }}>ส่วนลด</th>
+                        <th style={{ width: "10%" }}>WHT</th>
+                        <th style={{ width: "10%" }}>WHT ค่า</th>
+                        <th style={{ width: "10%" }}>VAT (%)</th>
+                        <th style={{ width: "18%" }}>หมายเหตุ</th>
+                        <th style={{ width: "8%" }}>ลบ</th>
                       </tr>
                     </thead>
                     <tbody>
                       {(lineItems.length > 0
                         ? lineItems
-                        : [
-                          {
-                            id: null,
-                            product_code: "",
-                            description: "",
-                            unit_price: 0,
-                            quantity: 1,
-                          },
-                        ]
+                        : [{ ...regisBlankItem }]
                       ).map((row, idx, arr) => (
                         <tr key={idx}>
+                          {/* ลำดับ */}
+                          <td style={{ textAlign: "center" }}>{idx + 1}</td>
+
+                          {/* สินค้า/บัญชี + รายละเอียด */}
                           <td>
                             <select
                               value={row.product_code}
@@ -1139,64 +1226,203 @@ export default function Registration() {
                                 </option>
                               ))}
                             </select>
+
+                            <input
+                              type="text"
+                              style={{ marginTop: 4, width: "100%" }}
+                              placeholder="รายละเอียด..."
+                              value={row.description || ""}
+                              onChange={(e) =>
+                                handleLineChange(
+                                  idx,
+                                  "description",
+                                  e.target.value
+                                )
+                              }
+                            />
                           </td>
+
+                          {/* จำนวน */}
                           <td>
                             <input
                               type="number"
-                              step="1"
                               min="0"
                               value={row.quantity}
                               onChange={(e) =>
                                 handleLineChange(
                                   idx,
                                   "quantity",
-                                  Number(e.target.value)
+                                  Number(e.target.value) || 0
                                 )
                               }
-                              placeholder="1"
                             />
                           </td>
+
+                          {/* ราคา/หน่วย */}
                           <td>
                             <input
                               type="number"
                               step="0.01"
+                              min="0"
                               value={row.unit_price}
                               onChange={(e) =>
                                 handleLineChange(
                                   idx,
                                   "unit_price",
-                                  Number(e.target.value)
+                                  Number(e.target.value) || 0
                                 )
                               }
-                              placeholder="0.00"
                             />
                           </td>
+
+                          {/* ส่วนลด */}
+                          <td>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={row.item_discount}
+                              onChange={(e) =>
+                                handleLineChange(
+                                  idx,
+                                  "item_discount",
+                                  Number(e.target.value) || 0
+                                )
+                              }
+                            />
+                          </td>
+
+                          {/* WHT mode */}
+                          <td>
+                            <select
+                              value={row.item_wht_mode}
+                              onChange={(e) =>
+                                handleLineChange(
+                                  idx,
+                                  "item_wht_mode",
+                                  e.target.value
+                                )
+                              }
+                            >
+                              <option value="none">ไม่มี</option>
+                              <option value="percent">%</option>
+                              <option value="amount">จำนวนเงิน</option>
+                            </select>
+                          </td>
+
+                          {/* WHT value */}
+                          <td>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={row.item_wht_value}
+                              onChange={(e) =>
+                                handleLineChange(
+                                  idx,
+                                  "item_wht_value",
+                                  Number(e.target.value) || 0
+                                )
+                              }
+                              disabled={row.item_wht_mode === "none"}
+                            />
+                          </td>
+
+                          {/* VAT percent */}
+                          <td>
+                            <select
+                              value={row.item_vat_percent}
+                              onChange={(e) =>
+                                handleLineChange(
+                                  idx,
+                                  "item_vat_percent",
+                                  Number(e.target.value) || 0
+                                )
+                              }
+                            >
+                              <option value={0}>0</option>
+                              <option value={7}>7</option>
+                              {/* ถ้ามี rate อื่นก็เพิ่มได้ */}
+                            </select>
+                          </td>
+
+                          {/* หมายเหตุ */}
+                          <td>
+                            <input
+                              type="text"
+                              value={row.remark || ""}
+                              onChange={(e) =>
+                                handleLineChange(
+                                  idx,
+                                  "remark",
+                                  e.target.value
+                                )
+                              }
+                            />
+                          </td>
+
+                          {/* ปุ่มลบ */}
                           <td style={{ textAlign: "center" }}>
                             {arr.length > 1 && (
                               <button
                                 type="button"
                                 className="btn-link"
-                                onClick={() => confirmDelete().then((ok) => ok && handleRemoveRow(idx))}
-                                aria-label="ลบรายการ"
+                                onClick={() =>
+                                  confirmDelete().then(
+                                    (ok) => ok && handleRemoveRow(idx)
+                                  )
+                                }
                               >
-                                <svg
-                                  className="icon-trash"
-                                  viewBox="0 0 24 24"
-                                  aria-hidden="true"
-                                >
-                                  <path d="M4 7h16" />
-                                  <path d="M10 11v6" />
-                                  <path d="M14 11v6" />
-                                  <path d="M6 7l1 13h10l1-13" />
-                                  <path d="M9 4h6l1 3H8l1-3z" />
-                                </svg>
+                                ลบ
                               </button>
                             )}
-                      </td>
-                    </tr>
-                  ))}
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
+
+                  {/* กล่องสรุปยอดรวมเหมือน Invoice */}
+                  <div className="items-summary">
+                    <div className="items-summary-box">
+                      <div className="items-summary-row">
+                        <span>รวมเป็นเงิน</span>
+                        <span>
+                          {summary.subtotal.toLocaleString(undefined, {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </span>
+                      </div>
+                      <div className="items-summary-row">
+                        <span>VAT</span>
+                        <span>
+                          {summary.vat.toLocaleString(undefined, {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </span>
+                      </div>
+                      <div className="items-summary-row">
+                        <span>หัก ณ ที่จ่าย</span>
+                        <span>
+                          {summary.wht.toLocaleString(undefined, {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </span>
+                      </div>
+                      <div className="items-summary-row net">
+                        <span>ยอดสุทธิ</span>
+                        <span>
+                          {summary.total.toLocaleString(undefined, {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
 
                   <div className="items-actions-row">
                     <button
@@ -1236,7 +1462,3 @@ export default function Registration() {
     </div>
   );
 }
-
-
-
-
