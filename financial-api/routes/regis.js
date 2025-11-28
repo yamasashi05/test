@@ -23,12 +23,17 @@ function sendError(res, error, status = 500) {
 }
 
 // -------------------------------
-// Helper: generate regis_order_id
-// รูปแบบ: {type_name}-{YY}{MM}{NNNN}
-// เช่น RD-25110001
+// Helper: generate regis_order_id (ใช้ตอน INSERT จริง)
+// Format: <type_name>-<YY><MM><running 4 digits>
+// Example: VISA-2511-0005
+// - type_name จาก regis_type.id
+// - YY ปีคริสต์ศักราช 2 หลัก
+// - MM เดือน 2 หลัก
+// - running number รีเซ็ตเมื่อ YY+MM เปลี่ยน
+// ใช้ conn (transaction) + FOR UPDATE กัน race condition
 // -------------------------------
 async function generateRegisOrderId(conn, regisTypeId) {
-    // 1) ดึง type_name จาก regis_type
+    // 1) ดึง type_name
     const [typeRows] = await conn.query(
         "SELECT type_name FROM regis_type WHERE id = ? LIMIT 1",
         [regisTypeId]
@@ -38,41 +43,93 @@ async function generateRegisOrderId(conn, regisTypeId) {
         throw new Error("ไม่พบ regis_type ที่ระบุ (generateRegisOrderId)");
     }
 
+    const typeName = typeRows[0].type_name; // เช่น 'RD', 'VISA'
+
+    // 2) ปี / เดือน ปัจจุบัน
+    const now = new Date();
+    const year = now.getFullYear() % 100; // 2025 -> 25
+    const month = now.getMonth() + 1; // 0-based -> +1
+
+    const yy = String(year).padStart(2, "0");
+    const mm = String(month).padStart(2, "0");
+
+    const prefix = `${typeName}-${yy}${mm}`; // VISA-2511
+
+    // 3) หาเลขล่าสุดของ prefix นี้ (lock แถวด้วย FOR UPDATE)
+    const [rows] = await conn.query(
+        `
+      SELECT regis_order_id
+      FROM regis
+      WHERE regis_order_id LIKE ?
+      ORDER BY regis_order_id DESC
+      LIMIT 1
+      FOR UPDATE
+    `,
+        [prefix + "%"]
+    );
+
+    let nextSeq = 1;
+    if (rows.length) {
+        const lastId = rows[0].regis_order_id; // เช่น VISA-2511-0005
+        const match = lastId.match(/(\d+)$/);
+        if (match) {
+            nextSeq = parseInt(match[1], 10) + 1; // 5 -> 6
+        }
+    }
+
+    const seqStr = String(nextSeq).padStart(4, "0"); // 0006
+    return `${prefix}-${seqStr}`;
+}
+
+// -------------------------------
+// Helper: preview next regis_order_id (ใช้ให้ FE ดูเฉยๆ)
+// ไม่ใช้ transaction / FOR UPDATE / INSERT
+// -------------------------------
+async function previewNextRegisOrderId(regisTypeId) {
+    const [typeRows] = await db
+        .promise()
+        .query("SELECT type_name FROM regis_type WHERE id = ? LIMIT 1", [
+            regisTypeId,
+        ]);
+
+    if (!typeRows.length) {
+        throw new Error("ไม่พบ regis_type ที่ระบุ (previewNextRegisOrderId)");
+    }
+
     const typeName = typeRows[0].type_name;
 
     const now = new Date();
     const year = now.getFullYear() % 100;
     const month = now.getMonth() + 1;
-
     const yy = String(year).padStart(2, "0");
     const mm = String(month).padStart(2, "0");
 
-    const prefix = `${typeName}-${yy}${mm}`;
+    const prefix = `${typeName}-${yy}${mm}`; // VISA-2511
 
-    const [rows] = await conn.query(
-        `
-        SELECT regis_order_id
-        FROM regis
-        WHERE regis_order_id LIKE ?
-        ORDER BY regis_order_id DESC
-        LIMIT 1
-        FOR UPDATE
-        `,
-        [prefix + "%"]
-    );
+    const [rows] = await db
+        .promise()
+        .query(
+            `
+      SELECT regis_order_id
+      FROM regis
+      WHERE regis_order_id LIKE ?
+      ORDER BY regis_order_id DESC
+      LIMIT 1
+    `,
+            [prefix + "%"]
+        );
 
     let nextSeq = 1;
-
     if (rows.length) {
-        const lastId = rows[0].regis_order_id; // เช่น 'RD-25110007'
+        const lastId = rows[0].regis_order_id;
         const match = lastId.match(/(\d+)$/);
         if (match) {
-            nextSeq = parseInt(match[1], 10) + 1; // 7 -> 8
+            nextSeq = parseInt(match[1], 10) + 1;
         }
     }
 
-    const seqStr = String(nextSeq).padStart(4, "0"); // '0001', '0008'
-    return prefix + seqStr; // 'RD-25110001'
+    const seqStr = String(nextSeq).padStart(4, "0");
+    return `${prefix}-${seqStr}`;
 }
 
 // -------------------------------
@@ -166,6 +223,29 @@ router.get("/sme-companies", authenticateToken, (req, res) => {
 });
 
 // -------------------------------
+// GET /api/regis/next-order-id?regis_type=ID
+// preview เลขถัดไปสำหรับประเภทนั้น ๆ
+// -------------------------------
+router.get("/next-order-id", authenticateToken, async (req, res) => {
+    try {
+        const { regis_type } = req.query;
+        if (!regis_type) {
+            return sendError(res, "กรุณาระบุ regis_type (query string)", 400);
+        }
+
+        const nextId = await previewNextRegisOrderId(regis_type);
+        return sendSuccess(
+            res,
+            { regis_order_id: nextId },
+            "preview next regis_order_id สำเร็จ"
+        );
+    } catch (err) {
+        console.error("GET /api/regis/next-order-id error:", err);
+        return sendError(res, err);
+    }
+});
+
+// -------------------------------
 // GET /api/regis/:id/form
 // ดึงข้อมูลสำหรับหน้าแบบฟอร์ม (หัว + รายการสินค้า)
 // -------------------------------
@@ -173,13 +253,13 @@ router.get("/:id/form", authenticateToken, async (req, res) => {
     try {
         const { id } = req.params;
 
-        // header / order
+
         const [headerRows] = await db.promise().query(
             `
       SELECT
         r.id,
-        r.regis_order_id,                  -- Order No.
-        r.project_name,                    -- Purpose / งาน
+        r.regis_order_id,
+        r.project_name,
         r.invoice_status,
         r.prepared_by,
         r.date_finish,
@@ -214,7 +294,7 @@ router.get("/:id/form", authenticateToken, async (req, res) => {
 
         const header = headerRows[0];
 
-        // items
+
         const [itemRows] = await db.promise().query(
             `
       SELECT
@@ -306,8 +386,8 @@ router.get("/:id", authenticateToken, (req, res) => {
 
 // -------------------------------
 // POST /api/regis
-// สร้าง regis + regis_items (หลายรายการ) ในครั้งเดียว
-// regis_order_id ให้ backend gen เอง (ไม่ต้องส่งจาก FE)
+// สร้าง regis + regis_items (หลายรายการ)
+// regis_order_id ให้ backend gen เอง
 // -------------------------------
 router.post("/", authenticateToken, async (req, res) => {
     let conn;
@@ -322,14 +402,14 @@ router.post("/", authenticateToken, async (req, res) => {
             regis_type,
             customer_id,
             project_name,
-            // regis_order_id, // ไม่รับจาก FE แล้ว ให้ backend gen เอง
+
             invoice_status,
             prepared_by,
             date_finish,
-            items, // array ของ regis_items
+            items,
         } = req.body || {};
 
-        // === Validate field ที่จำเป็น ===
+
         if (!sme_company_id || !regis_type || !customer_id) {
             return sendError(
                 res,
@@ -348,10 +428,10 @@ router.post("/", authenticateToken, async (req, res) => {
         conn = await db.promise().getConnection();
         await conn.beginTransaction();
 
-        // 1) backend generate regis_order_id ตาม type + ปี + เดือน
+        // 1) gen regis_order_id ตาม type + ปี + เดือน (lock ด้วย FOR UPDATE)
         const regis_order_id = await generateRegisOrderId(conn, regis_type);
 
-        // 2) กันซ้ำเผื่อเคสแปลก ๆ (มี UNIQUE อยู่แล้ว)
+        // 2) กันซ้ำเผื่อ case แปลก ๆ (จริง ๆ FOR UPDATE + UNIQUE ก็น่าจะพอ)
         const [dup] = await conn.query(
             "SELECT id FROM regis WHERE regis_order_id = ? LIMIT 1",
             [regis_order_id]
@@ -367,21 +447,21 @@ router.post("/", authenticateToken, async (req, res) => {
             );
         }
 
-        // 3) INSERT regis (หัวเอกสาร)
+        // 3) INSERT หัว regis
         const [insertResult] = await conn.query(
             `
-      INSERT INTO regis (
-        sme_company_id,
-        created_by,
-        regis_order_id,
-        regis_type,
-        customer_id,
-        project_name,
-        invoice_status,
-        prepared_by,
-        date_finish
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO regis (
+          sme_company_id,
+          created_by,
+          regis_order_id,
+          regis_type,
+          customer_id,
+          project_name,
+          invoice_status,
+          prepared_by,
+          date_finish
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
             [
                 sme_company_id,
@@ -398,7 +478,7 @@ router.post("/", authenticateToken, async (req, res) => {
 
         const newRegisId = insertResult.insertId;
 
-        // 4) INSERT regis_items (ถ้ามี)
+        // 4) INSERT items
         if (Array.isArray(items) && items.length > 0) {
             for (const rawItem of items) {
                 if (!rawItem) continue;
@@ -411,15 +491,15 @@ router.post("/", authenticateToken, async (req, res) => {
 
                 await conn.query(
                     `
-          INSERT INTO regis_items (
-            regis_id,
-            product_code,
-            quantity,
-            amount,
-            description,
-            created_by
-          )
-          VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO regis_items (
+              regis_id,
+              product_code,
+              quantity,
+              amount,
+              description,
+              created_by
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
           `,
                     [newRegisId, product_code, qty, amt, description || null, createdBy]
                 );
@@ -431,65 +511,65 @@ router.post("/", authenticateToken, async (req, res) => {
         conn.release();
         conn = null;
 
-        // 5) ดึงข้อมูลหัว + items ที่สร้างเสร็จแล้วกลับไปให้ FE
+        // 5) ดึงข้อมูลที่สร้างแล้วกลับไปให้ FE
         const [headerRows] = await db.promise().query(
             `
-      SELECT
-        r.id,
-        r.regis_order_id,
-        r.sme_company_id,
-        sc.company_name              AS sme_company_name,
+        SELECT
+          r.id,
+          r.regis_order_id,
+          r.sme_company_id,
+          sc.company_name              AS sme_company_name,
 
-        r.created_by,
-        u.username                   AS created_by_username,
-        u.name                       AS created_by_name,
+          r.created_by,
+          u.username                   AS created_by_username,
+          u.name                       AS created_by_name,
 
-        r.regis_type,
-        rt.type_code                 AS regis_type_code,
-        rt.type_name                 AS regis_type_name,
+          r.regis_type,
+          rt.type_code                 AS regis_type_code,
+          rt.type_name                 AS regis_type_name,
 
-        r.customer_id,
-        c.customer_code,
-        c.name                       AS customer_name,
-        c.surname                    AS customer_surname,
-        c.short_name                 AS customer_short_name,
+          r.customer_id,
+          c.customer_code,
+          c.name                       AS customer_name,
+          c.surname                    AS customer_surname,
+          c.short_name                 AS customer_short_name,
 
-        r.project_name,
-        r.invoice_status,
-        r.prepared_by,
-        r.date_finish,
-        r.created_at,
-        r.updated_at
-      FROM regis r
-      JOIN sme_company sc ON r.sme_company_id = sc.id
-      JOIN regis_type rt  ON r.regis_type     = rt.id
-      JOIN customers c    ON r.customer_id    = c.id
-      JOIN users u        ON r.created_by     = u.id
-      WHERE r.id = ?
-      LIMIT 1
+          r.project_name,
+          r.invoice_status,
+          r.prepared_by,
+          r.date_finish,
+          r.created_at,
+          r.updated_at
+        FROM regis r
+        JOIN sme_company sc ON r.sme_company_id = sc.id
+        JOIN regis_type rt  ON r.regis_type     = rt.id
+        JOIN customers c    ON r.customer_id    = c.id
+        JOIN users u        ON r.created_by     = u.id
+        WHERE r.id = ?
+        LIMIT 1
       `,
             [newRegisId]
         );
 
         const [itemRows] = await db.promise().query(
             `
-      SELECT
-        i.id,
-        i.regis_id,
-        i.product_code,
-        coa.product_name,
-        CONCAT(i.product_code, ' - ', coa.product_name) AS product_label,
-        i.quantity,
-        i.amount,
-        i.description,
-        i.created_by,
-        i.created_at,
-        i.updated_at
-      FROM regis_items i
-      LEFT JOIN chart_of_accounts_sub coa
-        ON i.product_code = coa.product_code
-      WHERE i.regis_id = ?
-      ORDER BY i.id ASC
+        SELECT
+          i.id,
+          i.regis_id,
+          i.product_code,
+          coa.product_name,
+          CONCAT(i.product_code, ' - ', coa.product_name) AS product_label,
+          i.quantity,
+          i.amount,
+          i.description,
+          i.created_by,
+          i.created_at,
+          i.updated_at
+        FROM regis_items i
+        LEFT JOIN chart_of_accounts_sub coa
+          ON i.product_code = coa.product_code
+        WHERE i.regis_id = ?
+        ORDER BY i.id ASC
       `,
             [newRegisId]
         );
@@ -527,8 +607,7 @@ router.post("/", authenticateToken, async (req, res) => {
 
 // -------------------------------
 // PUT /api/regis/:id
-// แก้ไข regis (partial update)
-// ❗ regis_order_id / created_by ไม่ให้แก้จากภายนอก
+// partial update (ไม่ให้แก้ regis_order_id / created_by)
 // -------------------------------
 router.put("/:id", authenticateToken, (req, res) => {
     const { id } = req.params;

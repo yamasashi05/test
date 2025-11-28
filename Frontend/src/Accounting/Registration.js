@@ -8,21 +8,24 @@ export default function Registration() {
   const [selectedType, setSelectedType] = useState(null);
   const [companies, setCompanies] = useState([]);
   const [customers, setCustomers] = useState([]);
-  const [orderSeq, setOrderSeq] = useState({});
   const [lineItems, setLineItems] = useState([]);
   const [itemCatalog, setItemCatalog] = useState([]);
 
   // Drawer state
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [drawerWidth, setDrawerWidth] = useState(520); // ??????????? (??????????????????)
+  const [drawerWidth, setDrawerWidth] = useState(520);
   const isResizingRef = useRef(false);
 
+  // Save / validate state
+  const [saving, setSaving] = useState(false);
+  const [formErrors, setFormErrors] = useState([]);
+
   const computeDrawerWidth = useCallback(() => {
-    if (typeof window == 'undefined') return 520;
-    if (window.innerWidth < 640) return window.innerWidth; // mobile ??????????
-    const target = window.innerWidth * 0.6; // ???????????? 60% ??? viewport
-    const maxAllowed = Math.min(window.innerWidth - 48, 1200); // ?????????
-    return Math.min(Math.max(target, 560), maxAllowed); // desktop/tablet ???????????????
+    if (typeof window === "undefined") return 520;
+    if (window.innerWidth < 640) return window.innerWidth; // mobile เต็มจอ
+    const target = window.innerWidth * 0.6;
+    const maxAllowed = Math.min(window.innerWidth - 48, 1200);
+    return Math.min(Math.max(target, 560), maxAllowed);
   }, []);
 
   useEffect(() => {
@@ -31,13 +34,11 @@ export default function Registration() {
 
   useEffect(() => {
     if (isDrawerOpen) {
-      setDrawerWidth(computeDrawerWidth()); // รีเซ็ตทุกครั้งที่เปิด
+      setDrawerWidth(computeDrawerWidth());
     }
   }, [isDrawerOpen, computeDrawerWidth]);
 
-  // NEW: handle drag-resize drawer
   const handleResizeMouseDown = (e) => {
-    // ไม่ให้ resize บน mobile → ให้กินเต็มจอไปเลย
     if (window.innerWidth < 640) return;
     isResizingRef.current = true;
     e.preventDefault();
@@ -48,11 +49,8 @@ export default function Registration() {
       if (!isResizingRef.current) return;
 
       const viewportWidth = window.innerWidth;
-      // ความกว้าง drawer = ระยะจาก cursor ถึงขอบขวา
       const newWidth = viewportWidth - e.clientX;
-
-      // กำหนด min / max
-      const clamped = Math.min(Math.max(newWidth, 360), 900); // min 360, max 900
+      const clamped = Math.min(Math.max(newWidth, 360), 900);
       setDrawerWidth(clamped);
     };
 
@@ -91,12 +89,12 @@ export default function Registration() {
 
   const mockPrefill = useMemo(
     () => ({
-      orderNo: "RD-2406-001",
-      customer: "ACME Co., Ltd.",
-      purpose: "Renewal / Work",
+      orderNo: "",
+      customer: "",
+      purpose: "",
       dueDate: new Date().toISOString().slice(0, 10),
-      smeCompanyId: "4",
-      customerId: "297",
+      smeCompanyId: "",
+      customerId: "",
       customerTaxId: "",
       customerAddress: "",
     }),
@@ -125,7 +123,7 @@ export default function Registration() {
           JSON.stringify({ data, expires: Date.now() + ttlMs })
         );
       } catch {
-        // ignore quota/serialize errors
+        /* ignore */
       }
     };
     return { load, save };
@@ -135,6 +133,7 @@ export default function Registration() {
     cacheHelpers.load("regis_selected_type")
   );
 
+  // แค่ placeholder ถ้า preview จาก backend ใช้ไม่ได้
   const formatOrderNo = useCallback((typeItem) => {
     const prefix = (
       typeItem?.type_name ||
@@ -144,43 +143,76 @@ export default function Registration() {
     const now = new Date();
     const yy = String(now.getFullYear()).slice(-2);
     const mm = String(now.getMonth() + 1).padStart(2, "0");
-    const suffix = typeItem?.type_code
-      ? String(typeItem.type_code).padStart(4, "0")
-      : "0001";
-    return { value: `${prefix}-${yy}${mm}-${suffix}`, nextSeq: null };
+    const suffix = "0001";
+    return `${prefix}-${yy}${mm}-${suffix}`;
   }, []);
+
+  // เรียก backend ไปดูเลขถัดไป เช่น VISA-2511-0006
+  const fetchOrderPreview = useCallback(
+    async (typeItem) => {
+      if (!apiBase || !typeItem?.id) return;
+
+      try {
+        const res = await axios.get(`${apiBase}/api/regis/next-order-id`, {
+          params: { regis_type: typeItem.id },
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+
+        const nextId =
+          res.data?.data?.regis_order_id || res.data?.regis_order_id || "";
+
+        setManualForm((prev) => ({
+          ...prev,
+          orderNo: nextId || prev.orderNo,
+        }));
+      } catch (err) {
+        console.error("Failed to fetch regis_order_id preview:", err);
+        // ถ้า error ก็ปล่อยใช้ placeholder ต่อไป
+      }
+    },
+    [apiBase, token]
+  );
 
   const bootstrapTypeSelection = useCallback(
     (list) => {
       if (initializedTypeRef.current) return;
       if (!Array.isArray(list) || list.length === 0) return;
+
       const stored = storedSelectedTypeRef.current;
       const matched = stored
         ? list.find(
-            (t) =>
-              String(t.id || t.type_code) ===
-              String(stored.id || stored.type_code)
-          )
+          (t) =>
+            String(t.id || t.type_code) ===
+            String(stored.id || stored.type_code)
+        )
         : null;
       const chosen = matched || list[0];
-      const { value, nextSeq } = formatOrderNo(chosen);
-      const prefix = (
-        chosen?.type_name ||
-        chosen?.type_code ||
-        "REG"
-      ).toUpperCase();
-      if (nextSeq !== null) {
-        setOrderSeq((prev) => ({ ...prev, [prefix]: nextSeq }));
-      }
+
+      const placeholder = formatOrderNo(chosen);
+
       setSelectedType(chosen);
-      setManualForm({ ...mockPrefill, orderNo: value });
+      setManualForm((prev) => ({
+        ...prev,
+        ...mockPrefill,
+        orderNo: placeholder,
+      }));
+
       storedSelectedTypeRef.current = chosen;
       cacheHelpers.save("regis_selected_type", chosen, SELECTED_TYPE_TTL_MS);
-      setDrawerWidth(computeDrawerWidth()); // reset width when auto-opening
-      setIsDrawerOpen(true); // เปิด drawer ครั้งแรกเลย
+      setDrawerWidth(computeDrawerWidth());
+      setIsDrawerOpen(true);
       initializedTypeRef.current = true;
+
+      // ดึงเลขจริงจาก backend
+      fetchOrderPreview(chosen);
     },
-    [cacheHelpers, formatOrderNo, mockPrefill]
+    [
+      cacheHelpers,
+      computeDrawerWidth,
+      formatOrderNo,
+      mockPrefill,
+      fetchOrderPreview,
+    ]
   );
 
   // --- fetch types ---
@@ -209,8 +241,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-          ? payload
-          : [];
+            ? payload
+            : [];
         setTypes(list);
         cacheHelpers.save("regis_types_cache", list);
         bootstrapTypeSelection(list);
@@ -243,8 +275,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-          ? payload
-          : [];
+            ? payload
+            : [];
         setCompanies(list);
         cacheHelpers.save("regis_companies_cache", list);
       } catch (err) {
@@ -268,8 +300,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-          ? payload
-          : [];
+            ? payload
+            : [];
         setCustomers(list);
         cacheHelpers.save("regis_customers_cache", list);
       } catch (err) {
@@ -290,8 +322,8 @@ export default function Registration() {
         const list = Array.isArray(res.data?.data)
           ? res.data.data
           : Array.isArray(res.data)
-          ? res.data
-          : [];
+            ? res.data
+            : [];
         const normalized = list
           .map((row) => ({
             code:
@@ -320,7 +352,7 @@ export default function Registration() {
     fetchItemCatalog();
   }, [apiBase, token]);
 
-  // --- fetch regis items (line items) ---
+  // --- fetch regis items (ใช้เป็น fallback catalog / initial) ---
   useEffect(() => {
     const fetchItems = async () => {
       if (!apiBase) return;
@@ -332,8 +364,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-          ? payload
-          : [];
+            ? payload
+            : [];
         const normalized = list.map((row) => ({
           id: row.id,
           product_code: row.product_code || "",
@@ -364,23 +396,26 @@ export default function Registration() {
   // --- handlers ---
   const handleSelectType = (item) => {
     setSelectedType(item);
-    const { value, nextSeq } = formatOrderNo(item);
-    const prefix = (item?.type_name || item?.type_code || "REG").toUpperCase();
-    if (nextSeq !== null) {
-      setOrderSeq((prev) => ({ ...prev, [prefix]: nextSeq }));
-    }
+
+    const placeholder = formatOrderNo(item);
+
     setManualForm((prev) => ({
+      ...prev,
       ...mockPrefill,
-      orderNo: value,
+      orderNo: placeholder,
       smeCompanyId: prev.smeCompanyId,
       customerId: prev.customerId,
       customerTaxId: prev.customerTaxId,
       customerAddress: prev.customerAddress,
     }));
+
     storedSelectedTypeRef.current = item;
     cacheHelpers.save("regis_selected_type", item, SELECTED_TYPE_TTL_MS);
-    setDrawerWidth(computeDrawerWidth()); // reset width so drawer slides fully into view
-    setIsDrawerOpen(true); // เปิด popup เมื่อกด card
+    setDrawerWidth(computeDrawerWidth());
+    setIsDrawerOpen(true);
+
+    // ดึงเลขจริงจาก backend
+    fetchOrderPreview(item);
   };
 
   const handleFormChange = (field, value) => {
@@ -442,56 +477,76 @@ export default function Registration() {
       customerTaxId: nextTax,
       customerAddress: fullAddress,
     }));
-  }, [manualForm.customerId, customers]);
+  }, [
+    manualForm.customerId,
+    manualForm.customer,
+    manualForm.customerTaxId,
+    manualForm.customerAddress,
+    customers,
+  ]);
 
   const handleLineChange = (idx, field, value) => {
     setLineItems((prev) => {
-      // ถ้ายังไม่มีแถว ให้สร้างแถวแรกก่อน
-      if (!prev || prev.length === 0) {
-        const base = {
-          id: null,
-          product_code: "",
-          description: "",
-          unit_price: 0,
-          quantity: 1,
-        };
-        return [{ ...base, [field]: value }];
-      }
-      return prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row));
+      const baseRow = {
+        id: null,
+        product_code: "",
+        description: "",
+        unit_price: 0,
+        quantity: 1,
+      };
+      const list = prev && prev.length > 0 ? [...prev] : [baseRow];
+      list[idx] = { ...list[idx], [field]: value };
+      return list;
     });
   };
 
   const handleSelectCatalog = (idx, code) => {
     const catalogItem = itemCatalog.find((it) => it.code === code);
     setLineItems((prev) => {
-      // ถ้ายังไม่มีแถว ให้สร้างใหม่ด้วย code ที่เลือก
-      if (!prev || prev.length === 0) {
-        if (!catalogItem) {
-          return [
-            { id: null, product_code: code, description: "", unit_price: 0, quantity: 1 },
-          ];
-        }
-        return [
-          {
-            id: null,
-            product_code: catalogItem.code,
-            description: catalogItem.name,
-            unit_price: catalogItem.default_price || 0,
-            quantity: 1,
-          },
-        ];
+      const baseRow = {
+        id: null,
+        product_code: "",
+        description: "",
+        unit_price: 0,
+        quantity: 1,
+      };
+      const list = prev && prev.length > 0 ? [...prev] : [baseRow];
+
+      if (!catalogItem) {
+        list[idx] = { ...list[idx], product_code: code };
+        return list;
       }
 
-      return prev.map((row, i) => {
-        if (i !== idx) return row;
-        if (!catalogItem) return { ...row, product_code: code };
-        return {
-          ...row,
-          product_code: catalogItem.code,
-          description: catalogItem.name,
-          unit_price: row.unit_price || catalogItem.default_price || 0,
-        };
-      });
+      list[idx] = {
+        ...list[idx],
+        product_code: catalogItem.code,
+        description: catalogItem.name,
+        unit_price:
+          list[idx].unit_price && list[idx].unit_price > 0
+            ? list[idx].unit_price
+            : catalogItem.default_price || 0,
+      };
+      return list;
+    });
+  };
+
+  const handleAddRow = () => {
+    setLineItems((prev) => [
+      ...(prev || []),
+      {
+        id: null,
+        product_code: "",
+        description: "",
+        unit_price: 0,
+        quantity: 1,
+      },
+    ]);
+  };
+
+  const handleRemoveRow = (idx) => {
+    setLineItems((prev) => {
+      if (!prev || prev.length <= 1) return prev;
+      return prev.filter((_, i) => i !== idx);
     });
   };
 
@@ -506,15 +561,115 @@ export default function Registration() {
       customerTaxId: "",
       customerAddress: "",
     });
-  };
-
-  const handleFormSave = () => {
-    console.log("Manual form (mock submit):", { selectedType, manualForm });
-    alert("บันทึกตัวอย่าง (mock) แล้ว — รอเชื่อม API จริง");
+    setLineItems([]);
+    setFormErrors([]);
   };
 
   const handleCloseDrawer = () => {
     setIsDrawerOpen(false);
+  };
+
+  // --- Validation ---
+  const validateForm = () => {
+    const errors = [];
+    if (!selectedType) {
+      errors.push("กรุณาเลือกประเภทงานทะเบียน");
+    }
+    if (!manualForm.smeCompanyId) {
+      errors.push("กรุณาเลือกบริษัทเจ้าของงาน");
+    }
+    if (!manualForm.customerId) {
+      errors.push("กรุณาเลือกลูกค้า");
+    }
+    if (!manualForm.purpose) {
+      errors.push("กรุณากรอก Purpose / งาน");
+    }
+
+    const rawItems = (lineItems || []).map((it) => ({
+      ...it,
+      quantity: Number(it.quantity || 0),
+      unit_price: Number(it.unit_price || 0),
+    }));
+
+    const cleanedItems = rawItems.filter(
+      (it) =>
+        it &&
+        (it.product_code ||
+          (it.quantity && it.quantity > 0) ||
+          (it.unit_price && it.unit_price > 0))
+    );
+
+    if (cleanedItems.length === 0) {
+      errors.push("กรุณาเลือกรายการสินค้า/บริการอย่างน้อย 1 รายการ");
+    } else {
+      cleanedItems.forEach((it, idx) => {
+        if (!it.product_code) {
+          errors.push(`แถวที่ ${idx + 1}: กรุณาเลือกรหัสสินค้า/บัญชี`);
+        }
+        if (!it.quantity || it.quantity <= 0) {
+          errors.push(`แถวที่ ${idx + 1}: จำนวนต้องมากกว่า 0`);
+        }
+      });
+    }
+
+    return { errors, cleanedItems };
+  };
+
+  // --- Save จริงไป backend ---
+  const handleFormSave = async () => {
+    try {
+      const { errors, cleanedItems } = validateForm();
+      if (errors.length > 0) {
+        setFormErrors(errors);
+        alert(errors[0]);
+        return;
+      }
+
+      setFormErrors([]);
+      setSaving(true);
+
+      const payload = {
+        sme_company_id: Number(manualForm.smeCompanyId),
+        regis_type: selectedType.id,
+        customer_id: Number(manualForm.customerId),
+        project_name: manualForm.purpose || null,
+        invoice_status: "no_invoice",
+        prepared_by: null,
+        date_finish: manualForm.dueDate || null,
+        items: cleanedItems.map((it) => ({
+          product_code: it.product_code,
+          quantity: Number(it.quantity) || 1,
+          amount: Number(it.unit_price) || 0,
+          description: it.description || "",
+        })),
+      };
+
+      const res = await axios.post(`${apiBase}/api/regis`, payload, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+
+      console.log("SAVE RESULT =>", res.data);
+      alert("บันทึกงานทะเบียนสำเร็จ");
+
+      setManualForm((prev) => ({
+        ...prev,
+        purpose: "",
+        dueDate: "",
+      }));
+      setLineItems([]);
+      setIsDrawerOpen(false);
+    } catch (err) {
+      console.error("Save error:", err);
+      const msg =
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        err.message ||
+        "เกิดข้อผิดพลาดระหว่างบันทึก";
+      alert(msg);
+      setFormErrors([msg]);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -541,7 +696,6 @@ export default function Registration() {
         .regis-spinner { width: 28px; height: 28px; border: 3px solid #e5e7eb; border-top-color: #4f46e5; border-radius: 50%; margin: 0 auto 12px; animation: spin 0.8s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
 
-        /* Drawer backdrop */
         .regis-drawer-backdrop {
           position: fixed;
           inset: 0;
@@ -556,14 +710,13 @@ export default function Registration() {
           pointer-events: auto;
         }
 
-        /* Drawer panel */
         .regis-drawer {
           position: fixed;
           top: 0;
           right: 0;
           height: 100vh;
           width: 100%;
-          max-width: 1200px; /* ??? fallback; ?????????? style ??? state */
+          max-width: 1200px;
           background: #f9fafb;
           box-shadow: -12px 0 40px rgba(15,23,42,0.20);
           transform: translateX(100%);
@@ -578,7 +731,6 @@ export default function Registration() {
           transform: translateX(0);
         }
 
-        /* แถบจับ resize */
         .regis-drawer-resizer {
           position: absolute;
           top: 0;
@@ -591,7 +743,8 @@ export default function Registration() {
 
         @media (max-width: 640px) {
           .regis-drawer {
-            max-width: 100%;\n            height: 100vh;
+            max-width: 100%;
+            height: 100vh;
           }
         }
 
@@ -613,6 +766,7 @@ export default function Registration() {
         .manual-actions { margin-top: 14px; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
         .btn-primary { background: #4338ca; color: #ffffff; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.2s ease; }
         .btn-primary:hover { background: #3730a3; transform: translateY(-1px); box-shadow: 0 10px 20px rgba(55,48,163,0.18); }
+        .btn-primary:disabled { opacity: 0.6; cursor: default; box-shadow: none; transform: none; }
         .btn-secondary { background: #e5e7eb; color: #111827; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.2s ease; }
         .btn-secondary:hover { background: #d1d5db; transform: translateY(-1px); box-shadow: 0 8px 18px rgba(15,23,42,0.12); }
 
@@ -627,6 +781,35 @@ export default function Registration() {
           font-size: 18px;
           padding: 4px 8px;
           border-radius: 999px;
+        }
+
+        .error-list {
+          background: #fef2f2;
+          border: 1px solid #fecaca;
+          color: #b91c1c;
+          padding: 10px 12px;
+          border-radius: 10px;
+          margin-bottom: 10px;
+          font-size: 13px;
+        }
+        .error-list ul { padding-left: 18px; margin: 4px 0 0; }
+        .error-list li { margin-bottom: 2px; }
+
+        .items-actions-row {
+          margin-top: 8px;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .btn-link {
+          border: none;
+          background: transparent;
+          color: #4f46e5;
+          padding: 4px 0;
+          cursor: pointer;
+          font-size: 13px;
         }
 
         @media (max-width: 600px) { .regis-title { font-size: 24px; } }
@@ -657,9 +840,8 @@ export default function Registration() {
           <div className="regis-grid">
             {types.map((item) => (
               <div
-                className={`regis-card ${
-                  selectedType?.id === item.id ? "selected" : ""
-                }`}
+                className={`regis-card ${selectedType?.id === item.id ? "selected" : ""
+                  }`}
                 key={item.id || item.type_code}
                 onClick={() => handleSelectType(item)}
               >
@@ -673,7 +855,6 @@ export default function Registration() {
           </div>
         )}
 
-        {/* Drawer / popup form */}
         {selectedType && (
           <>
             <div
@@ -684,7 +865,6 @@ export default function Registration() {
               className={`regis-drawer ${isDrawerOpen ? "open" : ""}`}
               style={{ maxWidth: `${drawerWidth}px` }}
             >
-              {/* ตัวจับ drag สำหรับ resize */}
               <div
                 className="regis-drawer-resizer"
                 onMouseDown={handleResizeMouseDown}
@@ -719,17 +899,32 @@ export default function Registration() {
                   </div>
                 </div>
 
+                {formErrors.length > 0 && (
+                  <div className="error-list">
+                    <div>กรุณาตรวจสอบข้อมูลต่อไปนี้:</div>
+                    <ul>
+                      {formErrors.slice(0, 5).map((msg, idx) => (
+                        <li key={idx}>{msg}</li>
+                      ))}
+                      {formErrors.length > 5 && (
+                        <li>...และข้อผิดพลาดอื่นๆ อีก</li>
+                      )}
+                    </ul>
+                  </div>
+                )}
+
                 {/* Row 1 */}
                 <div className="manual-grid manual-row">
                   <label className="manual-field">
-                    <span className="manual-label">Order No.</span>
+                    <span className="manual-label">Order No. (ตัวอย่าง)</span>
                     <input
                       className="manual-input"
                       value={manualForm.orderNo}
                       onChange={(e) =>
                         handleFormChange("orderNo", e.target.value)
                       }
-                      placeholder="RD-YYMM-xxx"
+                      placeholder="RD-YYMM-xxxx (ระบบจริง gen อัตโนมัติ)"
+                      disabled
                     />
                   </label>
                   <label className="manual-field">
@@ -791,7 +986,17 @@ export default function Registration() {
                       ))}
                     </select>
                   </label>
-                  <div />
+                  <label className="manual-field">
+                    <span className="manual-label">Due Date</span>
+                    <input
+                      type="date"
+                      className="manual-input"
+                      value={manualForm.dueDate}
+                      onChange={(e) =>
+                        handleFormChange("dueDate", e.target.value)
+                      }
+                    />
+                  </label>
                   <div />
                 </div>
 
@@ -817,7 +1022,7 @@ export default function Registration() {
                       onChange={(e) =>
                         handleFormChange("customerAddress", e.target.value)
                       }
-                      placeholder="เช่น เลขที่... แขวง/ตำบล... เขต/อำเภอ... จังหวัด... รหัสไปรษณีย์..."
+                      placeholder="เลขที่... แขวง/ตำบล... เขต/อำเภอ... จังหวัด... รหัสไปรษณีย์..."
                     />
                   </label>
                 </div>
@@ -830,71 +1035,98 @@ export default function Registration() {
                   <table className="items-table">
                     <thead>
                       <tr>
-                        <th style={{ width: "35%" }}>รหัสสินค้า/บัญชี</th>
-                        <th style={{ width: "12%" }}>จำนวน</th>
-                        <th style={{ width: "15%" }}>ราคา/หน่วย</th>
+                        <th style={{ width: "40%" }}>รหัสสินค้า/บัญชี</th>
+                        <th style={{ width: "15%" }}>จำนวน</th>
+                        <th style={{ width: "20%" }}>ราคา/หน่วย</th>
+                        <th style={{ width: "10%" }}>ลบ</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {(() => {
-                        const row = lineItems[0] || {
-                          product_code: "",
-                          quantity: 1,
-                          unit_price: 0,
-                        };
-                        return (
-                          <tr>
-                            <td>
-                              <select
-                                value={row.product_code}
-                                onChange={(e) =>
-                                  handleSelectCatalog(0, e.target.value)
-                                }
+                      {(lineItems.length > 0
+                        ? lineItems
+                        : [
+                          {
+                            id: null,
+                            product_code: "",
+                            description: "",
+                            unit_price: 0,
+                            quantity: 1,
+                          },
+                        ]
+                      ).map((row, idx, arr) => (
+                        <tr key={idx}>
+                          <td>
+                            <select
+                              value={row.product_code}
+                              onChange={(e) =>
+                                handleSelectCatalog(idx, e.target.value)
+                              }
+                            >
+                              <option value="">เลือกสินค้า/บริการ</option>
+                              {itemCatalog.map((it) => (
+                                <option key={it.code} value={it.code}>
+                                  {it.code} {it.name ? `- ${it.name}` : ""}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td>
+                            <input
+                              type="number"
+                              step="1"
+                              min="0"
+                              value={row.quantity}
+                              onChange={(e) =>
+                                handleLineChange(
+                                  idx,
+                                  "quantity",
+                                  Number(e.target.value)
+                                )
+                              }
+                              placeholder="1"
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="number"
+                              step="0.01"
+                              value={row.unit_price}
+                              onChange={(e) =>
+                                handleLineChange(
+                                  idx,
+                                  "unit_price",
+                                  Number(e.target.value)
+                                )
+                              }
+                              placeholder="0.00"
+                            />
+                          </td>
+                          <td style={{ textAlign: "center" }}>
+                            {arr.length > 1 && (
+                              <button
+                                type="button"
+                                className="btn-link"
+                                onClick={() => handleRemoveRow(idx)}
                               >
-                                <option value="">เลือกสินค้า/บริการ</option>
-                                {itemCatalog.map((it) => (
-                                  <option key={it.code} value={it.code}>
-                                    {it.code} {it.name ? `- ${it.name}` : ""}
-                                  </option>
-                                ))}
-                              </select>
-                            </td>
-                            <td>
-                              <input
-                                type="number"
-                                step="1"
-                                min="0"
-                                value={row.quantity}
-                                onChange={(e) =>
-                                  handleLineChange(
-                                    0,
-                                    "quantity",
-                                    Number(e.target.value)
-                                  )
-                                }
-                                placeholder="1"
-                              />
-                            </td>
-                            <td>
-                              <input
-                                type="number"
-                                step="0.01"
-                                value={row.unit_price}
-                                onChange={(e) =>
-                                  handleLineChange(
-                                    0,
-                                    "unit_price",
-                                    Number(e.target.value)
-                                  )
-                                }
-                                placeholder="0.00"
-                              />
-                            </td>
-                          </tr>
-                        );
-                      })()}
+                                🗑
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
+
+                  <div className="items-actions-row">
+                    <button
+                      type="button"
+                      className="btn-link"
+                      onClick={handleAddRow}
+                    >
+                      + เพิ่มแถวสินค้า/บริการ
+                    </button>
+                    <div />
+                  </div>
                 </div>
 
                 <div className="manual-actions">
@@ -902,6 +1134,7 @@ export default function Registration() {
                     className="btn-secondary"
                     type="button"
                     onClick={handleFormClear}
+                    disabled={saving}
                   >
                     เคลียร์ฟอร์ม
                   </button>
@@ -909,8 +1142,9 @@ export default function Registration() {
                     className="btn-primary"
                     type="button"
                     onClick={handleFormSave}
+                    disabled={saving}
                   >
-                    บันทึก
+                    {saving ? "กำลังบันทึก..." : "บันทึก"}
                   </button>
                 </div>
               </div>
@@ -921,8 +1155,4 @@ export default function Registration() {
     </div>
   );
 }
-
-
-
-
 
