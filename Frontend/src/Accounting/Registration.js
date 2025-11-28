@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import axios from 'axios';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import axios from "axios";
 
 export default function Registration() {
   const [types, setTypes] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [selectedType, setSelectedType] = useState(null);
   const [companies, setCompanies] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -14,8 +14,26 @@ export default function Registration() {
 
   // Drawer state
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [drawerWidth, setDrawerWidth] = useState(520); // เริ่มต้น 520px
+  const [drawerWidth, setDrawerWidth] = useState(520); // ??????????? (??????????????????)
   const isResizingRef = useRef(false);
+
+  const computeDrawerWidth = useCallback(() => {
+    if (typeof window == 'undefined') return 520;
+    if (window.innerWidth < 640) return window.innerWidth; // mobile ??????????
+    const target = window.innerWidth * 0.6; // ???????????? 60% ??? viewport
+    const maxAllowed = Math.min(window.innerWidth - 48, 1200); // ?????????
+    return Math.min(Math.max(target, 560), maxAllowed); // desktop/tablet ???????????????
+  }, []);
+
+  useEffect(() => {
+    setDrawerWidth(computeDrawerWidth());
+  }, [computeDrawerWidth]);
+
+  useEffect(() => {
+    if (isDrawerOpen) {
+      setDrawerWidth(computeDrawerWidth()); // รีเซ็ตทุกครั้งที่เปิด
+    }
+  }, [isDrawerOpen, computeDrawerWidth]);
 
   // NEW: handle drag-resize drawer
   const handleResizeMouseDown = (e) => {
@@ -44,40 +62,46 @@ export default function Registration() {
       }
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
 
     return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
     };
   }, []);
 
   const [manualForm, setManualForm] = useState({
-    orderNo: '',
-    customer: '',
-    purpose: '',
-    dueDate: '',
-    smeCompanyId: '',
-    customerId: '',
-    customerTaxId: '',
-    customerAddress: '',
+    orderNo: "",
+    customer: "",
+    purpose: "",
+    dueDate: "",
+    smeCompanyId: "",
+    customerId: "",
+    customerTaxId: "",
+    customerAddress: "",
   });
 
   const SELECTED_TYPE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-  const apiBase = useMemo(() => (process.env.REACT_APP_API_URL || '').replace(/\/$/, ''), []);
-  const token = localStorage.getItem('token') || '';
+  const apiBase = useMemo(
+    () => (process.env.REACT_APP_API_URL || "").replace(/\/$/, ""),
+    []
+  );
+  const token = localStorage.getItem("token") || "";
 
-  const mockPrefill = useMemo(() => ({
-    orderNo: 'RD-2406-001',
-    customer: 'ACME Co., Ltd.',
-    purpose: 'Renewal / Work',
-    dueDate: new Date().toISOString().slice(0, 10),
-    smeCompanyId: '4',
-    customerId: '297',
-    customerTaxId: '',
-    customerAddress: '',
-  }), []);
+  const mockPrefill = useMemo(
+    () => ({
+      orderNo: "RD-2406-001",
+      customer: "ACME Co., Ltd.",
+      purpose: "Renewal / Work",
+      dueDate: new Date().toISOString().slice(0, 10),
+      smeCompanyId: "4",
+      customerId: "297",
+      customerTaxId: "",
+      customerAddress: "",
+    }),
+    []
+  );
 
   const initializedTypeRef = useRef(false);
 
@@ -107,48 +131,68 @@ export default function Registration() {
     return { load, save };
   }, []);
 
-  const storedSelectedTypeRef = useRef(cacheHelpers.load('regis_selected_type'));
+  const storedSelectedTypeRef = useRef(
+    cacheHelpers.load("regis_selected_type")
+  );
 
   const formatOrderNo = useCallback((typeItem) => {
-    const prefix = (typeItem?.type_name || typeItem?.type_code || 'REG').toUpperCase();
+    const prefix = (
+      typeItem?.type_name ||
+      typeItem?.type_code ||
+      "REG"
+    ).toUpperCase();
     const now = new Date();
     const yy = String(now.getFullYear()).slice(-2);
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const suffix = typeItem?.type_code ? String(typeItem.type_code).padStart(4, '0') : '0001';
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const suffix = typeItem?.type_code
+      ? String(typeItem.type_code).padStart(4, "0")
+      : "0001";
     return { value: `${prefix}-${yy}${mm}-${suffix}`, nextSeq: null };
   }, []);
 
-  const bootstrapTypeSelection = useCallback((list) => {
-    if (initializedTypeRef.current) return;
-    if (!Array.isArray(list) || list.length === 0) return;
-    const stored = storedSelectedTypeRef.current;
-    const matched = stored
-      ? list.find((t) => String(t.id || t.type_code) === String(stored.id || stored.type_code))
-      : null;
-    const chosen = matched || list[0];
-    const { value, nextSeq } = formatOrderNo(chosen);
-    const prefix = (chosen?.type_name || chosen?.type_code || 'REG').toUpperCase();
-    if (nextSeq !== null) {
-      setOrderSeq((prev) => ({ ...prev, [prefix]: nextSeq }));
-    }
-    setSelectedType(chosen);
-    setManualForm({ ...mockPrefill, orderNo: value });
-    storedSelectedTypeRef.current = chosen;
-    cacheHelpers.save('regis_selected_type', chosen, SELECTED_TYPE_TTL_MS);
-    setIsDrawerOpen(true); // เปิด drawer ครั้งแรกเลย
-    initializedTypeRef.current = true;
-  }, [cacheHelpers, formatOrderNo, mockPrefill]);
+  const bootstrapTypeSelection = useCallback(
+    (list) => {
+      if (initializedTypeRef.current) return;
+      if (!Array.isArray(list) || list.length === 0) return;
+      const stored = storedSelectedTypeRef.current;
+      const matched = stored
+        ? list.find(
+            (t) =>
+              String(t.id || t.type_code) ===
+              String(stored.id || stored.type_code)
+          )
+        : null;
+      const chosen = matched || list[0];
+      const { value, nextSeq } = formatOrderNo(chosen);
+      const prefix = (
+        chosen?.type_name ||
+        chosen?.type_code ||
+        "REG"
+      ).toUpperCase();
+      if (nextSeq !== null) {
+        setOrderSeq((prev) => ({ ...prev, [prefix]: nextSeq }));
+      }
+      setSelectedType(chosen);
+      setManualForm({ ...mockPrefill, orderNo: value });
+      storedSelectedTypeRef.current = chosen;
+      cacheHelpers.save("regis_selected_type", chosen, SELECTED_TYPE_TTL_MS);
+      setDrawerWidth(computeDrawerWidth()); // reset width when auto-opening
+      setIsDrawerOpen(true); // เปิด drawer ครั้งแรกเลย
+      initializedTypeRef.current = true;
+    },
+    [cacheHelpers, formatOrderNo, mockPrefill]
+  );
 
   // --- fetch types ---
   useEffect(() => {
     const fetchTypes = async () => {
       if (!apiBase) {
-        setError('API URL is missing. Please set REACT_APP_API_URL.');
+        setError("API URL is missing. Please set REACT_APP_API_URL.");
         setLoading(false);
         return;
       }
 
-      const cached = cacheHelpers.load('regis_types_cache');
+      const cached = cacheHelpers.load("regis_types_cache");
       const hasCached = Array.isArray(cached) && cached.length > 0;
       if (hasCached) {
         setTypes(cached);
@@ -156,7 +200,7 @@ export default function Registration() {
       }
 
       setLoading(!hasCached);
-      setError('');
+      setError("");
       try {
         const res = await axios.get(`${apiBase}/api/regis-type`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -165,17 +209,17 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-            ? payload
-            : [];
+          ? payload
+          : [];
         setTypes(list);
-        cacheHelpers.save('regis_types_cache', list);
+        cacheHelpers.save("regis_types_cache", list);
         bootstrapTypeSelection(list);
       } catch (err) {
         const message =
           err.response?.data?.message ||
           err.response?.data?.error ||
           err.message ||
-          'Failed to load registration types.';
+          "Failed to load registration types.";
         setError(message);
       } finally {
         setLoading(false);
@@ -189,7 +233,7 @@ export default function Registration() {
   useEffect(() => {
     const fetchCompanies = async () => {
       if (!apiBase) return;
-      const cached = cacheHelpers.load('regis_companies_cache');
+      const cached = cacheHelpers.load("regis_companies_cache");
       if (cached) setCompanies(cached);
       try {
         const res = await axios.get(`${apiBase}/api/regis/sme-companies`, {
@@ -199,12 +243,12 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-            ? payload
-            : [];
+          ? payload
+          : [];
         setCompanies(list);
-        cacheHelpers.save('regis_companies_cache', list);
+        cacheHelpers.save("regis_companies_cache", list);
       } catch (err) {
-        console.error('Failed to load companies', err);
+        console.error("Failed to load companies", err);
       }
     };
     fetchCompanies();
@@ -214,7 +258,7 @@ export default function Registration() {
   useEffect(() => {
     const fetchCustomers = async () => {
       if (!apiBase) return;
-      const cached = cacheHelpers.load('regis_customers_cache');
+      const cached = cacheHelpers.load("regis_customers_cache");
       if (cached) setCustomers(cached);
       try {
         const res = await axios.get(`${apiBase}/api/regis/customers`, {
@@ -224,34 +268,53 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-            ? payload
-            : [];
+          ? payload
+          : [];
         setCustomers(list);
-        cacheHelpers.save('regis_customers_cache', list);
+        cacheHelpers.save("regis_customers_cache", list);
       } catch (err) {
-        console.error('Failed to load customers', err);
+        console.error("Failed to load customers", err);
       }
     };
     fetchCustomers();
   }, [apiBase, token, cacheHelpers]);
 
-  // --- fetch item catalog ---
+  // --- fetch item catalog (chart-of-accounts-sub) ---
   useEffect(() => {
     const fetchItemCatalog = async () => {
       if (!apiBase) return;
       try {
-        const res = await axios.get(`${apiBase}/api/regis-items/chart_of_accounts_sub`, {
+        const res = await axios.get(`${apiBase}/api/chart-of-accounts-sub`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
-        const list = Array.isArray(res.data) ? res.data : Array.isArray(res.data?.data) ? res.data.data : [];
-        const normalized = list.map((row) => ({
-          code: row.product_code || row.code || row.sub_account_id || '',
-          name: row.product_name || row.name || row.description || '',
-          default_price: 0,
-        })).filter((r) => r.code || r.name);
+        const list = Array.isArray(res.data?.data)
+          ? res.data.data
+          : Array.isArray(res.data)
+          ? res.data
+          : [];
+        const normalized = list
+          .map((row) => ({
+            code:
+              row.product_code ||
+              row.code ||
+              row.sub_account_id ||
+              row.sub_account_code ||
+              "",
+            name:
+              row.description ||
+              row.product_name ||
+              row.product_label ||
+              row.name ||
+              "",
+            default_price:
+              Number(
+                row.amount || row.unit_price || row.price || row.default_price || 0
+              ) || 0,
+          }))
+          .filter((r) => r.code || r.name);
         setItemCatalog(normalized);
       } catch (err) {
-        console.error('Failed to load item catalog', err);
+        console.error("Failed to load item catalog", err);
       }
     };
     fetchItemCatalog();
@@ -269,18 +332,29 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-            ? payload
-            : [];
+          ? payload
+          : [];
         const normalized = list.map((row) => ({
           id: row.id,
-          product_code: row.product_code || '',
-          description: row.description || '',
+          product_code: row.product_code || "",
+          description: row.description || "",
           unit_price: Number(row.amount || row.unit_price || 0) || 0,
           quantity: Number(row.quantity || 1) || 1,
         }));
         setLineItems(normalized);
+        setItemCatalog((prev) => {
+          if (prev.length > 0) return prev;
+          const fallbackCatalog = normalized
+            .filter((r) => r.product_code || r.description)
+            .map((r) => ({
+              code: r.product_code,
+              name: r.description,
+              default_price: r.unit_price || 0,
+            }));
+          return fallbackCatalog.length > 0 ? fallbackCatalog : prev;
+        });
       } catch (err) {
-        console.error('Failed to load regis items', err);
+        console.error("Failed to load regis items", err);
         setLineItems([]);
       }
     };
@@ -291,7 +365,7 @@ export default function Registration() {
   const handleSelectType = (item) => {
     setSelectedType(item);
     const { value, nextSeq } = formatOrderNo(item);
-    const prefix = (item?.type_name || item?.type_code || 'REG').toUpperCase();
+    const prefix = (item?.type_name || item?.type_code || "REG").toUpperCase();
     if (nextSeq !== null) {
       setOrderSeq((prev) => ({ ...prev, [prefix]: nextSeq }));
     }
@@ -304,7 +378,8 @@ export default function Registration() {
       customerAddress: prev.customerAddress,
     }));
     storedSelectedTypeRef.current = item;
-    cacheHelpers.save('regis_selected_type', item, SELECTED_TYPE_TTL_MS);
+    cacheHelpers.save("regis_selected_type", item, SELECTED_TYPE_TTL_MS);
+    setDrawerWidth(computeDrawerWidth()); // reset width so drawer slides fully into view
     setIsDrawerOpen(true); // เปิด popup เมื่อกด card
   };
 
@@ -312,23 +387,26 @@ export default function Registration() {
     setManualForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const buildCustomerAddress = (cust) => [
-    cust?.address || '',
-    cust?.subdistrict ? `แขวง/ตำบล ${cust.subdistrict}` : '',
-    cust?.district ? `เขต/อำเภอ ${cust.district}` : '',
-    cust?.province ? `จังหวัด ${cust.province}` : '',
-    cust?.zipcode || '',
-  ].filter(Boolean).join(' ');
+  const buildCustomerAddress = (cust) =>
+    [
+      cust?.address || "",
+      cust?.subdistrict ? `แขวง/ตำบล ${cust.subdistrict}` : "",
+      cust?.district ? `เขต/อำเภอ ${cust.district}` : "",
+      cust?.province ? `จังหวัด ${cust.province}` : "",
+      cust?.zipcode || "",
+    ]
+      .filter(Boolean)
+      .join(" ");
 
   const handleCustomerSelect = (customerId) => {
     const selected = customers.find((c) => String(c.id) === String(customerId));
     if (!selected) {
       setManualForm((prev) => ({
         ...prev,
-        customerId: '',
-        customerTaxId: '',
-        customerAddress: '',
-        customer: '',
+        customerId: "",
+        customerTaxId: "",
+        customerAddress: "",
+        customer: "",
       }));
       return;
     }
@@ -337,24 +415,27 @@ export default function Registration() {
     setManualForm((prev) => ({
       ...prev,
       customerId: selected.id,
-      customer: selected.name || '',
-      customerTaxId: selected.tax_id || '',
+      customer: selected.name || "",
+      customerTaxId: selected.tax_id || "",
       customerAddress: fullAddress,
     }));
   };
 
   useEffect(() => {
     if (!manualForm.customerId || customers.length === 0) return;
-    const selected = customers.find((c) => String(c.id) === String(manualForm.customerId));
+    const selected = customers.find(
+      (c) => String(c.id) === String(manualForm.customerId)
+    );
     if (!selected) return;
     const fullAddress = buildCustomerAddress(selected);
-    const nextTax = selected.tax_id || '';
-    const nextName = selected.name || '';
+    const nextTax = selected.tax_id || "";
+    const nextName = selected.name || "";
     if (
       manualForm.customer === nextName &&
       manualForm.customerTaxId === nextTax &&
       manualForm.customerAddress === fullAddress
-    ) return;
+    )
+      return;
     setManualForm((prev) => ({
       ...prev,
       customer: nextName,
@@ -364,41 +445,43 @@ export default function Registration() {
   }, [manualForm.customerId, customers]);
 
   const handleLineChange = (idx, field, value) => {
-    setLineItems((prev) => prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row)));
+    setLineItems((prev) =>
+      prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row))
+    );
   };
-
-  
 
   const handleSelectCatalog = (idx, code) => {
     const catalogItem = itemCatalog.find((it) => it.code === code);
-    setLineItems((prev) => prev.map((row, i) => {
-      if (i !== idx) return row;
-      if (!catalogItem) return { ...row, product_code: code };
-      return {
-        ...row,
-        product_code: catalogItem.code,
-        description: catalogItem.name,
-        unit_price: row.unit_price || 0,
-      };
-    }));
+    setLineItems((prev) =>
+      prev.map((row, i) => {
+        if (i !== idx) return row;
+        if (!catalogItem) return { ...row, product_code: code };
+        return {
+          ...row,
+          product_code: catalogItem.code,
+          description: catalogItem.name,
+          unit_price: row.unit_price || 0,
+        };
+      })
+    );
   };
 
   const handleFormClear = () => {
     setManualForm({
-      orderNo: '',
-      customer: '',
-      purpose: '',
-      dueDate: '',
-      smeCompanyId: '',
-      customerId: '',
-      customerTaxId: '',
-      customerAddress: '',
+      orderNo: "",
+      customer: "",
+      purpose: "",
+      dueDate: "",
+      smeCompanyId: "",
+      customerId: "",
+      customerTaxId: "",
+      customerAddress: "",
     });
   };
 
   const handleFormSave = () => {
-    console.log('Manual form (mock submit):', { selectedType, manualForm });
-    alert('บันทึกตัวอย่าง (mock) แล้ว — รอเชื่อม API จริง');
+    console.log("Manual form (mock submit):", { selectedType, manualForm });
+    alert("บันทึกตัวอย่าง (mock) แล้ว — รอเชื่อม API จริง");
   };
 
   const handleCloseDrawer = () => {
@@ -406,7 +489,13 @@ export default function Registration() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #f9fafb 0%, #eef2ff 100%)', padding: '24px' }}>
+    <div
+      style={{
+        minHeight: "100vh",
+        background: "linear-gradient(135deg, #f9fafb 0%, #eef2ff 100%)",
+        padding: "24px",
+      }}
+    >
       <style>{`
         .regis-container { max-width: 1080px; margin: 0 auto; }
         .regis-header { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; color: #111827; }
@@ -445,7 +534,7 @@ export default function Registration() {
           right: 0;
           height: 100vh;
           width: 100%;
-          max-width: 520px; /* ถูก override ด้วย style={{ maxWidth: drawerWidth }} */
+          max-width: 1200px; /* ??? fallback; ?????????? style ??? state */
           background: #f9fafb;
           box-shadow: -12px 0 40px rgba(15,23,42,0.20);
           transform: translateX(100%);
@@ -473,8 +562,7 @@ export default function Registration() {
 
         @media (max-width: 640px) {
           .regis-drawer {
-            max-width: 100%;
-            height: 100vh;
+            max-width: 100%;\n            height: 100vh;
           }
         }
 
@@ -529,30 +617,28 @@ export default function Registration() {
         )}
 
         {!loading && error && (
-          <div className="regis-error">
-            ไม่สามารถโหลดข้อมูลได้: {error}
-          </div>
+          <div className="regis-error">ไม่สามารถโหลดข้อมูลได้: {error}</div>
         )}
 
         {!loading && !error && types.length === 0 && (
-          <div className="regis-empty">
-            ไม่พบข้อมูลประเภทรายการ
-          </div>
+          <div className="regis-empty">ไม่พบข้อมูลประเภทรายการ</div>
         )}
 
         {!loading && !error && types.length > 0 && (
           <div className="regis-grid">
             {types.map((item) => (
               <div
-                className={`regis-card ${selectedType?.id === item.id ? 'selected' : ''}`}
+                className={`regis-card ${
+                  selectedType?.id === item.id ? "selected" : ""
+                }`}
                 key={item.id || item.type_code}
                 onClick={() => handleSelectType(item)}
               >
                 <div className="regis-chip">
                   <span>Code</span>
-                  <strong>{item.type_code || '-'}</strong>
+                  <strong>{item.type_code || "-"}</strong>
                 </div>
-                <div className="regis-name">{item.type_name || 'Untitled'}</div>
+                <div className="regis-name">{item.type_name || "Untitled"}</div>
               </div>
             ))}
           </div>
@@ -562,11 +648,11 @@ export default function Registration() {
         {selectedType && (
           <>
             <div
-              className={`regis-drawer-backdrop ${isDrawerOpen ? 'open' : ''}`}
+              className={`regis-drawer-backdrop ${isDrawerOpen ? "open" : ""}`}
               onClick={handleCloseDrawer}
             />
             <aside
-              className={`regis-drawer ${isDrawerOpen ? 'open' : ''}`}
+              className={`regis-drawer ${isDrawerOpen ? "open" : ""}`}
               style={{ maxWidth: `${drawerWidth}px` }}
             >
               {/* ตัวจับ drag สำหรับ resize */}
@@ -579,13 +665,19 @@ export default function Registration() {
                 <div className="manual-header">
                   <div>
                     <div className="manual-title">กรอกข้อมูลงานทะเบียน</div>
-                    <div style={{ fontSize: 13, color: '#6b7280', marginTop: 2 }}>
+                    <div
+                      style={{ fontSize: 13, color: "#6b7280", marginTop: 2 }}
+                    >
                       เลือก: {selectedType.type_name || selectedType.type_code}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div
+                    style={{ display: "flex", alignItems: "center", gap: 8 }}
+                  >
                     <span className="manual-chip">
-                      {selectedType ? `Code: ${selectedType.type_code || '-'}` : ''}
+                      {selectedType
+                        ? `Code: ${selectedType.type_code || "-"}`
+                        : ""}
                     </span>
                     <button
                       type="button"
@@ -605,7 +697,9 @@ export default function Registration() {
                     <input
                       className="manual-input"
                       value={manualForm.orderNo}
-                      onChange={(e) => handleFormChange('orderNo', e.target.value)}
+                      onChange={(e) =>
+                        handleFormChange("orderNo", e.target.value)
+                      }
                       placeholder="RD-YYMM-xxx"
                     />
                   </label>
@@ -614,17 +708,24 @@ export default function Registration() {
                     <select
                       className="manual-select"
                       value={manualForm.smeCompanyId}
-                      onChange={(e) => handleFormChange('smeCompanyId', e.target.value)}
+                      onChange={(e) =>
+                        handleFormChange("smeCompanyId", e.target.value)
+                      }
                     >
                       <option value="">เลือกบริษัท</option>
                       {companies.map((c) => {
                         const label = [
-                          c.name || c.company_name || c.sme_company_name || '-',
-                          c.taxId || c.tax_id ? `| ${c.taxId || c.tax_id}` : '',
-                          c.branch ? `(${c.branch})` : ''
-                        ].join(' ').trim();
+                          c.name || c.company_name || c.sme_company_name || "-",
+                          c.taxId || c.tax_id ? `| ${c.taxId || c.tax_id}` : "",
+                          c.branch ? `(${c.branch})` : "",
+                        ]
+                          .join(" ")
+                          .trim();
                         return (
-                          <option key={c.id || c.company_id} value={`${c.id || c.company_id || ''}`}>
+                          <option
+                            key={c.id || c.company_id}
+                            value={`${c.id || c.company_id || ""}`}
+                          >
                             {label}
                           </option>
                         );
@@ -636,7 +737,9 @@ export default function Registration() {
                     <input
                       className="manual-input"
                       value={manualForm.purpose}
-                      onChange={(e) => handleFormChange('purpose', e.target.value)}
+                      onChange={(e) =>
+                        handleFormChange("purpose", e.target.value)
+                      }
                       placeholder="เช่น ต่ออายุ / ยื่นขอใหม่"
                     />
                   </label>
@@ -654,7 +757,7 @@ export default function Registration() {
                       <option value="">เลือกจากรายชื่อลูกค้า</option>
                       {customers.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name} {c.code ? `(${c.code})` : ''}
+                          {c.name} {c.code ? `(${c.code})` : ""}
                         </option>
                       ))}
                     </select>
@@ -670,7 +773,9 @@ export default function Registration() {
                     <input
                       className="manual-input"
                       value={manualForm.customerTaxId}
-                      onChange={(e) => handleFormChange('customerTaxId', e.target.value)}
+                      onChange={(e) =>
+                        handleFormChange("customerTaxId", e.target.value)
+                      }
                       placeholder="เช่น 0105556789012"
                     />
                   </label>
@@ -680,37 +785,47 @@ export default function Registration() {
                       rows={2}
                       className="manual-input"
                       value={manualForm.customerAddress}
-                      onChange={(e) => handleFormChange('customerAddress', e.target.value)}
+                      onChange={(e) =>
+                        handleFormChange("customerAddress", e.target.value)
+                      }
                       placeholder="เช่น เลขที่... แขวง/ตำบล... เขต/อำเภอ... จังหวัด... รหัสไปรษณีย์..."
                     />
                   </label>
                 </div>
 
                 {/* Items */}
-                <div style={{ marginTop: '8px' }}>
-                  <div className="manual-title" style={{ fontSize: '16px' }}>รายการสินค้า/บริการ</div>
+                <div style={{ marginTop: "8px" }}>
+                  <div className="manual-title" style={{ fontSize: "16px" }}>
+                    รายการสินค้า/บริการ
+                  </div>
                   <table className="items-table">
                     <thead>
                       <tr>
-                        <th style={{ width: '35%' }}>รหัสสินค้า/บัญชี</th>
-                        <th style={{ width: '12%' }}>จำนวน</th>
-                        <th style={{ width: '15%' }}>ราคา/หน่วย</th>
+                        <th style={{ width: "35%" }}>รหัสสินค้า/บัญชี</th>
+                        <th style={{ width: "12%" }}>จำนวน</th>
+                        <th style={{ width: "15%" }}>ราคา/หน่วย</th>
                       </tr>
                     </thead>
                     <tbody>
                       {(() => {
-                        const row = lineItems[0] || { product_code: '', quantity: 1, unit_price: 0 };
+                        const row = lineItems[0] || {
+                          product_code: "",
+                          quantity: 1,
+                          unit_price: 0,
+                        };
                         return (
                           <tr>
                             <td>
                               <select
                                 value={row.product_code}
-                                onChange={(e) => handleSelectCatalog(0, e.target.value)}
+                                onChange={(e) =>
+                                  handleSelectCatalog(0, e.target.value)
+                                }
                               >
                                 <option value="">เลือกสินค้า/บริการ</option>
                                 {itemCatalog.map((it) => (
                                   <option key={it.code} value={it.code}>
-                                    {it.code} {it.name ? `- ${it.name}` : ''}
+                                    {it.code} {it.name ? `- ${it.name}` : ""}
                                   </option>
                                 ))}
                               </select>
@@ -721,7 +836,13 @@ export default function Registration() {
                                 step="1"
                                 min="0"
                                 value={row.quantity}
-                                onChange={(e) => handleLineChange(0, 'quantity', Number(e.target.value))}
+                                onChange={(e) =>
+                                  handleLineChange(
+                                    0,
+                                    "quantity",
+                                    Number(e.target.value)
+                                  )
+                                }
                                 placeholder="1"
                               />
                             </td>
@@ -730,7 +851,13 @@ export default function Registration() {
                                 type="number"
                                 step="0.01"
                                 value={row.unit_price}
-                                onChange={(e) => handleLineChange(0, 'unit_price', Number(e.target.value))}
+                                onChange={(e) =>
+                                  handleLineChange(
+                                    0,
+                                    "unit_price",
+                                    Number(e.target.value)
+                                  )
+                                }
                                 placeholder="0.00"
                               />
                             </td>
@@ -742,8 +869,20 @@ export default function Registration() {
                 </div>
 
                 <div className="manual-actions">
-                  <button className="btn-secondary" type="button" onClick={handleFormClear}>เคลียร์ฟอร์ม</button>
-                  <button className="btn-primary" type="button" onClick={handleFormSave}>บันทึก</button>
+                  <button
+                    className="btn-secondary"
+                    type="button"
+                    onClick={handleFormClear}
+                  >
+                    เคลียร์ฟอร์ม
+                  </button>
+                  <button
+                    className="btn-primary"
+                    type="button"
+                    onClick={handleFormSave}
+                  >
+                    บันทึก
+                  </button>
                 </div>
               </div>
             </aside>
@@ -753,3 +892,8 @@ export default function Registration() {
     </div>
   );
 }
+
+
+
+
+
