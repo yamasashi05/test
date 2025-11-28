@@ -10,6 +10,7 @@ const morgan = require("morgan");
 const jwt = require("jsonwebtoken");
 const http = require("http");
 const { Server } = require("socket.io");
+const multer = require('multer');
 const fs = require("fs");
 const os = require("os");
 
@@ -340,6 +341,9 @@ const registrationChecklists = require("./routes/registrationChecklists");
 const schedulerLineflex = require("./routes/schedulerlineflex");
 const automationRoutes = require("./routes/serviceContractAutomation");
 const bugTrackingRoutes = require("./routes/bugtracking");
+const regisTypeRoutes = require("./routes/regisType");
+const regisRoutes = require("./routes/regis");
+const regisItemsRoutes = require("./routes/regisItems");
 
 // const customerEmailsRouter = require('./routes/customerEmails');
 // NEW: LINE Group Sender router (prefix /api/linegroup)
@@ -464,6 +468,10 @@ app.use("/api/notes", notesRoute);
 app.use("/api/excel-editor", excelEditorRoutes);
 app.use("/api/monthly-tax-checklists", monthlyTaxChecklists);
 app.use("/api/registration-checklists", registrationChecklists);
+app.use("/api/regis", regisRoutes);
+app.use("/api/regis-type", regisTypeRoutes);
+app.use("/api/regis-items", regisItemsRoutes);
+
 app.use("/api", require("./routes/chartOfAccounts"));
 app.use("/api", require("./routes/companyContracts"));
 
@@ -625,8 +633,7 @@ function printBanner({ port, allowOrigins, hasSocket = true }) {
   row(`${clr.fg.cyan}Time${clr.reset}: ${thaiNow()}`);
   row(`${clr.fg.cyan}CORS${clr.reset}: ${origins}`);
   row(
-    `${clr.fg.cyan}Socket.IO${clr.reset}: ${
-      hasSocket ? clr.fg.green + "enabled (JWT-aware)" + clr.reset : "disabled"
+    `${clr.fg.cyan}Socket.IO${clr.reset}: ${hasSocket ? clr.fg.green + "enabled (JWT-aware)" + clr.reset : "disabled"
     }`
   );
   console.log(`┣${"━".repeat(w - 2)}┫`);
@@ -635,16 +642,14 @@ function printBanner({ port, allowOrigins, hasSocket = true }) {
   row(`${clr.fg.green}Local${clr.reset}:   http://localhost:${port}`);
   getLocalIPv4().forEach((ip, i) =>
     row(
-      `${
-        i === 0 ? clr.fg.green + "Network" + clr.reset + ":" : "         "
+      `${i === 0 ? clr.fg.green + "Network" + clr.reset + ":" : "         "
       } http://${ip}:${port}`
     )
   );
 
   console.log(`┣${"━".repeat(w - 2)}┫`);
   row(
-    `${clr.fg.gray}PID${clr.reset}: ${process.pid}   ${clr.fg.gray}Workdir${
-      clr.reset
+    `${clr.fg.gray}PID${clr.reset}: ${process.pid}   ${clr.fg.gray}Workdir${clr.reset
     }: ${process.cwd()}`
   );
   console.log(`${clr.fg.magenta}┗${line}┛${clr.reset}`);

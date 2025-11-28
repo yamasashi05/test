@@ -1,41 +1,106 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import axios from 'axios';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import axios from "axios";
 
 export default function Registration() {
   const [types, setTypes] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [selectedType, setSelectedType] = useState(null);
   const [companies, setCompanies] = useState([]);
   const [customers, setCustomers] = useState([]);
-  const [orderSeq, setOrderSeq] = useState({});
   const [lineItems, setLineItems] = useState([]);
   const [itemCatalog, setItemCatalog] = useState([]);
+
+  // Drawer state
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [drawerWidth, setDrawerWidth] = useState(520);
+  const isResizingRef = useRef(false);
+
+  // Save / validate state
+  const [saving, setSaving] = useState(false);
+  const [formErrors, setFormErrors] = useState([]);
+
+  const computeDrawerWidth = useCallback(() => {
+    if (typeof window === "undefined") return 520;
+    if (window.innerWidth < 640) return window.innerWidth; // mobile เต็มจอ
+    const target = window.innerWidth * 0.6;
+    const maxAllowed = Math.min(window.innerWidth - 48, 1200);
+    return Math.min(Math.max(target, 560), maxAllowed);
+  }, []);
+
+  useEffect(() => {
+    setDrawerWidth(computeDrawerWidth());
+  }, [computeDrawerWidth]);
+
+  useEffect(() => {
+    if (isDrawerOpen) {
+      setDrawerWidth(computeDrawerWidth());
+    }
+  }, [isDrawerOpen, computeDrawerWidth]);
+
+  const handleResizeMouseDown = (e) => {
+    if (window.innerWidth < 640) return;
+    isResizingRef.current = true;
+    e.preventDefault();
+  };
+
+  useEffect(() => {
+    const handleMouseMove = (e) => {
+      if (!isResizingRef.current) return;
+
+      const viewportWidth = window.innerWidth;
+      const newWidth = viewportWidth - e.clientX;
+      const clamped = Math.min(Math.max(newWidth, 360), 900);
+      setDrawerWidth(clamped);
+    };
+
+    const handleMouseUp = () => {
+      if (isResizingRef.current) {
+        isResizingRef.current = false;
+      }
+    };
+
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+
+    return () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+    };
+  }, []);
+
   const [manualForm, setManualForm] = useState({
-    orderNo: '',
-    customer: '',
-    purpose: '',
-    dueDate: '',
-    smeCompanyId: '',
-    customerId: '',
-    customerTaxId: '',
-    customerAddress: '',
+    orderNo: "",
+    customer: "",
+    purpose: "",
+    dueDate: "",
+    smeCompanyId: "",
+    customerId: "",
+    customerTaxId: "",
+    customerAddress: "",
   });
 
   const SELECTED_TYPE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-  const apiBase = useMemo(() => (process.env.REACT_APP_API_URL || '').replace(/\/$/, ''), []);
-  const token = localStorage.getItem('token') || '';
+  const LINE_ITEMS_CACHE_KEY = "regis_lineitems_draft";
+  const apiBase = useMemo(
+    () => (process.env.REACT_APP_API_URL || "").replace(/\/$/, ""),
+    []
+  );
+  const token = localStorage.getItem("token") || "";
 
-  const mockPrefill = useMemo(() => ({
-    orderNo: 'RD-2406-001',
-    customer: 'ACME Co., Ltd.',
-    purpose: 'Renewal / Work',
-    dueDate: new Date().toISOString().slice(0, 10),
-    smeCompanyId: '4',
-    customerId: '297',
-    customerTaxId: '',
-    customerAddress: '',
-  }), []);
+  const mockPrefill = useMemo(
+    () => ({
+      orderNo: "",
+      customer: "",
+      purpose: "",
+      dueDate: new Date().toISOString().slice(0, 10),
+      smeCompanyId: "",
+      customerId: "",
+      customerTaxId: "",
+      customerAddress: "",
+    }),
+    []
+  );
 
   const initializedTypeRef = useRef(false);
 
@@ -59,51 +124,108 @@ export default function Registration() {
           JSON.stringify({ data, expires: Date.now() + ttlMs })
         );
       } catch {
-        // ignore quota/serialize errors
+        /* ignore */
       }
     };
     return { load, save };
   }, []);
 
-  const storedSelectedTypeRef = useRef(cacheHelpers.load('regis_selected_type'));
+  const storedSelectedTypeRef = useRef(
+    cacheHelpers.load("regis_selected_type")
+  );
 
+  // แค่ placeholder ถ้า preview จาก backend ใช้ไม่ได้
   const formatOrderNo = useCallback((typeItem) => {
-    const prefix = (typeItem?.type_name || typeItem?.type_code || 'REG').toUpperCase();
+    const prefix = (
+      typeItem?.type_name ||
+      typeItem?.type_code ||
+      "REG"
+    ).toUpperCase();
     const now = new Date();
     const yy = String(now.getFullYear()).slice(-2);
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const suffix = typeItem?.type_code ? String(typeItem.type_code).padStart(4, '0') : '0001';
-    return { value: `${prefix}-${yy}${mm}-${suffix}`, nextSeq: null };
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const suffix = "0001";
+    return `${prefix}-${yy}${mm}-${suffix}`;
   }, []);
 
-  const bootstrapTypeSelection = useCallback((list) => {
-    if (initializedTypeRef.current) return;
-    if (!Array.isArray(list) || list.length === 0) return;
-    const stored = storedSelectedTypeRef.current;
-    const matched = stored
-      ? list.find((t) => String(t.id || t.type_code) === String(stored.id || stored.type_code))
-      : null;
-    const chosen = matched || list[0];
-    const { value, nextSeq } = formatOrderNo(chosen);
-    const prefix = (chosen?.type_name || chosen?.type_code || 'REG').toUpperCase();
-    if (nextSeq !== null) {
-      setOrderSeq((prev) => ({ ...prev, [prefix]: nextSeq }));
-    }
-    setSelectedType(chosen);
-    setManualForm({ ...mockPrefill, orderNo: value });
-    storedSelectedTypeRef.current = chosen;
-    cacheHelpers.save('regis_selected_type', chosen, SELECTED_TYPE_TTL_MS);
-  }, [cacheHelpers, formatOrderNo, mockPrefill]);
+  // เรียก backend ไปดูเลขถัดไป เช่น VISA-2511-0006
+  const fetchOrderPreview = useCallback(
+    async (typeItem) => {
+      if (!apiBase || !typeItem?.id) return;
 
+      try {
+        const res = await axios.get(`${apiBase}/api/regis/next-order-id`, {
+          params: { regis_type: typeItem.id },
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+
+        const nextId =
+          res.data?.data?.regis_order_id || res.data?.regis_order_id || "";
+
+        setManualForm((prev) => ({
+          ...prev,
+          orderNo: nextId || prev.orderNo,
+        }));
+      } catch (err) {
+        console.error("Failed to fetch regis_order_id preview:", err);
+        // ถ้า error ก็ปล่อยใช้ placeholder ต่อไป
+      }
+    },
+    [apiBase, token]
+  );
+
+  const bootstrapTypeSelection = useCallback(
+    (list) => {
+      if (initializedTypeRef.current) return;
+      if (!Array.isArray(list) || list.length === 0) return;
+
+      const stored = storedSelectedTypeRef.current;
+      const matched = stored
+        ? list.find(
+          (t) =>
+            String(t.id || t.type_code) ===
+            String(stored.id || stored.type_code)
+        )
+        : null;
+      const chosen = matched || list[0];
+
+      const placeholder = formatOrderNo(chosen);
+
+      setSelectedType(chosen);
+      setManualForm((prev) => ({
+        ...prev,
+        ...mockPrefill,
+        orderNo: placeholder,
+      }));
+
+      storedSelectedTypeRef.current = chosen;
+      cacheHelpers.save("regis_selected_type", chosen, SELECTED_TYPE_TTL_MS);
+      setDrawerWidth(computeDrawerWidth());
+      setIsDrawerOpen(true);
+      initializedTypeRef.current = true;
+
+      // ดึงเลขจริงจาก backend
+      fetchOrderPreview(chosen);
+    },
+    [
+      cacheHelpers,
+      computeDrawerWidth,
+      formatOrderNo,
+      mockPrefill,
+      fetchOrderPreview,
+    ]
+  );
+
+  // --- fetch types ---
   useEffect(() => {
     const fetchTypes = async () => {
       if (!apiBase) {
-        setError('API URL is missing. Please set REACT_APP_API_URL.');
+        setError("API URL is missing. Please set REACT_APP_API_URL.");
         setLoading(false);
         return;
       }
 
-      const cached = cacheHelpers.load('regis_types_cache');
+      const cached = cacheHelpers.load("regis_types_cache");
       const hasCached = Array.isArray(cached) && cached.length > 0;
       if (hasCached) {
         setTypes(cached);
@@ -111,7 +233,7 @@ export default function Registration() {
       }
 
       setLoading(!hasCached);
-      setError('');
+      setError("");
       try {
         const res = await axios.get(`${apiBase}/api/regis-type`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -123,14 +245,14 @@ export default function Registration() {
             ? payload
             : [];
         setTypes(list);
-        cacheHelpers.save('regis_types_cache', list);
+        cacheHelpers.save("regis_types_cache", list);
         bootstrapTypeSelection(list);
       } catch (err) {
         const message =
           err.response?.data?.message ||
           err.response?.data?.error ||
           err.message ||
-          'Failed to load registration types.';
+          "Failed to load registration types.";
         setError(message);
       } finally {
         setLoading(false);
@@ -140,10 +262,11 @@ export default function Registration() {
     fetchTypes();
   }, [apiBase, token, cacheHelpers, bootstrapTypeSelection]);
 
+  // --- fetch companies ---
   useEffect(() => {
     const fetchCompanies = async () => {
       if (!apiBase) return;
-      const cached = cacheHelpers.load('regis_companies_cache');
+      const cached = cacheHelpers.load("regis_companies_cache");
       if (cached) setCompanies(cached);
       try {
         const res = await axios.get(`${apiBase}/api/regis/sme-companies`, {
@@ -156,18 +279,19 @@ export default function Registration() {
             ? payload
             : [];
         setCompanies(list);
-        cacheHelpers.save('regis_companies_cache', list);
+        cacheHelpers.save("regis_companies_cache", list);
       } catch (err) {
-        console.error('Failed to load companies', err);
+        console.error("Failed to load companies", err);
       }
     };
     fetchCompanies();
   }, [apiBase, token, cacheHelpers]);
 
+  // --- fetch customers ---
   useEffect(() => {
     const fetchCustomers = async () => {
       if (!apiBase) return;
-      const cached = cacheHelpers.load('regis_customers_cache');
+      const cached = cacheHelpers.load("regis_customers_cache");
       if (cached) setCustomers(cached);
       try {
         const res = await axios.get(`${apiBase}/api/regis/customers`, {
@@ -180,38 +304,64 @@ export default function Registration() {
             ? payload
             : [];
         setCustomers(list);
-        cacheHelpers.save('regis_customers_cache', list);
+        cacheHelpers.save("regis_customers_cache", list);
       } catch (err) {
-        console.error('Failed to load customers', err);
+        console.error("Failed to load customers", err);
       }
     };
     fetchCustomers();
   }, [apiBase, token, cacheHelpers]);
 
+  // --- fetch item catalog (chart-of-accounts-sub) ---
   useEffect(() => {
     const fetchItemCatalog = async () => {
       if (!apiBase) return;
       try {
-        const res = await axios.get(`${apiBase}/api/regis-items/chart_of_accounts_sub`, {
+        const res = await axios.get(`${apiBase}/api/chart-of-accounts-sub`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
-        const list = Array.isArray(res.data) ? res.data : Array.isArray(res.data?.data) ? res.data.data : [];
-        const normalized = list.map((row) => ({
-          code: row.product_code || row.code || row.sub_account_id || '',
-          name: row.product_name || row.name || row.description || '',
-          default_price: 0,
-        })).filter((r) => r.code || r.name);
+        const list = Array.isArray(res.data?.data)
+          ? res.data.data
+          : Array.isArray(res.data)
+            ? res.data
+            : [];
+        const normalized = list
+          .map((row) => ({
+            code:
+              row.product_code ||
+              row.code ||
+              row.sub_account_id ||
+              row.sub_account_code ||
+              "",
+            name:
+              row.description ||
+              row.product_name ||
+              row.product_label ||
+              row.name ||
+              "",
+            default_price:
+              Number(
+                row.amount || row.unit_price || row.price || row.default_price || 0
+              ) || 0,
+          }))
+          .filter((r) => r.code || r.name);
         setItemCatalog(normalized);
       } catch (err) {
-        console.error('Failed to load item catalog', err);
+        console.error("Failed to load item catalog", err);
       }
     };
     fetchItemCatalog();
   }, [apiBase, token]);
 
+  // --- fetch regis items (fallback catalog / initial) ---
   useEffect(() => {
     const fetchItems = async () => {
       if (!apiBase) return;
+      const draft = cacheHelpers.load(LINE_ITEMS_CACHE_KEY);
+      const hasDraft = Array.isArray(draft) && draft.length > 0;
+      if (hasDraft) {
+        setLineItems(draft);
+      }
       try {
         const res = await axios.get(`${apiBase}/api/regis-items`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -224,60 +374,82 @@ export default function Registration() {
             : [];
         const normalized = list.map((row) => ({
           id: row.id,
-          product_code: row.product_code || '',
-          description: row.description || '',
+          product_code: row.product_code || "",
+          description: row.description || "",
           unit_price: Number(row.amount || row.unit_price || 0) || 0,
           quantity: Number(row.quantity || 1) || 1,
         }));
-        setLineItems(normalized);
+        if (!hasDraft) {
+          setLineItems(normalized);
+        }
+        setItemCatalog((prev) => {
+          if (prev.length > 0) return prev;
+          const fallbackCatalog = normalized
+            .filter((r) => r.product_code || r.description)
+            .map((r) => ({
+              code: r.product_code,
+              name: r.description,
+              default_price: r.unit_price || 0,
+            }));
+          return fallbackCatalog.length > 0 ? fallbackCatalog : prev;
+        });
       } catch (err) {
-        console.error('Failed to load regis items', err);
+        console.error("Failed to load regis items", err);
         setLineItems([]);
       }
     };
     fetchItems();
   }, [apiBase, token]);
 
+  // --- handlers ---
   const handleSelectType = (item) => {
     setSelectedType(item);
-    const { value, nextSeq } = formatOrderNo(item);
-    const prefix = (item?.type_name || item?.type_code || 'REG').toUpperCase();
-    if (nextSeq !== null) {
-      setOrderSeq((prev) => ({ ...prev, [prefix]: nextSeq }));
-    }
+
+    const placeholder = formatOrderNo(item);
+
     setManualForm((prev) => ({
+      ...prev,
       ...mockPrefill,
-      orderNo: value,
+      orderNo: placeholder,
       smeCompanyId: prev.smeCompanyId,
       customerId: prev.customerId,
       customerTaxId: prev.customerTaxId,
       customerAddress: prev.customerAddress,
     }));
+
     storedSelectedTypeRef.current = item;
-    cacheHelpers.save('regis_selected_type', item, SELECTED_TYPE_TTL_MS);
+    cacheHelpers.save("regis_selected_type", item, SELECTED_TYPE_TTL_MS);
+    setDrawerWidth(computeDrawerWidth());
+    setIsDrawerOpen(true);
+
+    // ดึงเลขจริงจาก backend
+    fetchOrderPreview(item);
   };
 
   const handleFormChange = (field, value) => {
     setManualForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const buildCustomerAddress = (cust) => [
-    cust?.address || '',
-    cust?.subdistrict ? `แขวง/ตำบล ${cust.subdistrict}` : '',
-    cust?.district ? `เขต/อำเภอ ${cust.district}` : '',
-    cust?.province ? `จังหวัด ${cust.province}` : '',
-    cust?.zipcode || '',
-  ].filter(Boolean).join(' ');
+  const buildCustomerAddress = (cust) =>
+    [
+      cust?.address || "",
+      cust?.subdistrict ? `แขวง/ตำบล ${cust.subdistrict}` : "",
+      cust?.district ? `เขต/อำเภอ ${cust.district}` : "",
+      cust?.province ? `จังหวัด ${cust.province}` : "",
+      cust?.zipcode || "",
+    ]
+      .filter(Boolean)
+      .join(" ");
 
   const handleCustomerSelect = (customerId) => {
     const selected = customers.find((c) => String(c.id) === String(customerId));
     if (!selected) {
       setManualForm((prev) => ({
         ...prev,
-        customerId: '',
-        customerTaxId: '',
-        customerAddress: '',
-        customer: '',
+        customerId: "",
+        customerTaxId: "",
+        customerAddress: "",
+        customer: "",
       }));
       return;
     }
@@ -286,101 +458,368 @@ export default function Registration() {
     setManualForm((prev) => ({
       ...prev,
       customerId: selected.id,
-      customer: selected.name || '',
-      customerTaxId: selected.tax_id || '',
+      customer: selected.name || "",
+      customerTaxId: selected.tax_id || "",
       customerAddress: fullAddress,
     }));
   };
 
   useEffect(() => {
     if (!manualForm.customerId || customers.length === 0) return;
-    const selected = customers.find((c) => String(c.id) === String(manualForm.customerId));
+    const selected = customers.find(
+      (c) => String(c.id) === String(manualForm.customerId)
+    );
     if (!selected) return;
     const fullAddress = buildCustomerAddress(selected);
-    const nextTax = selected.tax_id || '';
-    const nextName = selected.name || '';
-    if (
-      manualForm.customer === nextName &&
-      manualForm.customerTaxId === nextTax &&
-      manualForm.customerAddress === fullAddress
-    ) return;
+    const nextTax = selected.tax_id || "";
+    const nextName = selected.name || "";
+
+    // เติมอัตโนมัติเฉพาะตอนช่องยังว่าง ไม่ทับค่าที่ผู้ใช้แก้เองแล้ว
+    const shouldFillName = !manualForm.customer;
+    const shouldFillTax = !manualForm.customerTaxId;
+    const shouldFillAddr = !manualForm.customerAddress;
+    if (!shouldFillName && !shouldFillTax && !shouldFillAddr) return;
+
     setManualForm((prev) => ({
       ...prev,
-      customer: nextName,
-      customerTaxId: nextTax,
-      customerAddress: fullAddress,
+      customer: shouldFillName ? nextName : prev.customer,
+      customerTaxId: shouldFillTax ? nextTax : prev.customerTaxId,
+      customerAddress: shouldFillAddr ? fullAddress : prev.customerAddress,
     }));
-  }, [manualForm.customerId, customers]);
+  }, [
+    manualForm.customerId,
+    manualForm.customer,
+    manualForm.customerTaxId,
+    manualForm.customerAddress,
+    customers,
+  ]);
 
   const handleLineChange = (idx, field, value) => {
-    setLineItems((prev) => prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row)));
-  };
-
-  const handleAddLine = () => {
-    setLineItems((prev) => [...prev, { id: null, product_code: '', description: '', unit_price: 0, quantity: 1 }]);
-  };
-
-  const handleRemoveLine = (idx) => {
-    setLineItems((prev) => prev.filter((_, i) => i !== idx));
+    setLineItems((prev) => {
+      const baseRow = {
+        id: null,
+        product_code: "",
+        description: "",
+        unit_price: 0,
+        quantity: 1,
+      };
+      const list = prev && prev.length > 0 ? [...prev] : [baseRow];
+      list[idx] = { ...list[idx], [field]: value };
+      cacheHelpers.save(LINE_ITEMS_CACHE_KEY, list);
+      return list;
+    });
   };
 
   const handleSelectCatalog = (idx, code) => {
     const catalogItem = itemCatalog.find((it) => it.code === code);
-    setLineItems((prev) => prev.map((row, i) => {
-      if (i !== idx) return row;
-      if (!catalogItem) return { ...row, product_code: code };
-      return {
-        ...row,
+    setLineItems((prev) => {
+      const baseRow = {
+        id: null,
+        product_code: "",
+        description: "",
+        unit_price: 0,
+        quantity: 1,
+      };
+      const list = prev && prev.length > 0 ? [...prev] : [baseRow];
+
+      if (!catalogItem) {
+        list[idx] = { ...list[idx], product_code: code };
+        cacheHelpers.save(LINE_ITEMS_CACHE_KEY, list);
+        return list;
+      }
+
+      list[idx] = {
+        ...list[idx],
         product_code: catalogItem.code,
         description: catalogItem.name,
-        unit_price: row.unit_price || 0,
+        unit_price:
+          list[idx].unit_price && list[idx].unit_price > 0
+            ? list[idx].unit_price
+            : catalogItem.default_price || 0,
       };
-    }));
+      cacheHelpers.save(LINE_ITEMS_CACHE_KEY, list);
+      return list;
+    });
+  };
+
+  const handleAddRow = () => {
+    setLineItems((prev) => {
+      const next = [
+        ...(prev || []),
+        {
+          id: null,
+          product_code: "",
+          description: "",
+          unit_price: 0,
+          quantity: 1,
+        },
+      ];
+      cacheHelpers.save(LINE_ITEMS_CACHE_KEY, next);
+      return next;
+    });
+  };
+
+  const confirmDelete = async () => {
+    try {
+      const Swal = (await import("sweetalert2")).default;
+      const result = await Swal.fire({
+        title: "ลบรายการ?",
+        text: "ยืนยันลบรายการสินค้า/บริการนี้",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "ลบ",
+        cancelButtonText: "ยกเลิก",
+        confirmButtonColor: "#dc2626",
+      });
+      return result.isConfirmed;
+    } catch (e) {
+      return window.confirm("ยืนยันลบรายการนี้?");
+    }
+  };
+
+  const handleRemoveRow = (idx) => {
+    setLineItems((prev) => {
+      if (!prev || prev.length <= 1) return prev;
+      const next = prev.filter((_, i) => i !== idx);
+      cacheHelpers.save(LINE_ITEMS_CACHE_KEY, next);
+      return next;
+    });
   };
 
   const handleFormClear = () => {
     setManualForm({
-      orderNo: '',
-      customer: '',
-      purpose: '',
-      dueDate: '',
-      smeCompanyId: '',
-      customerId: '',
-      customerTaxId: '',
-      customerAddress: '',
+      orderNo: "",
+      customer: "",
+      purpose: "",
+      dueDate: "",
+      smeCompanyId: "",
+      customerId: "",
+      customerTaxId: "",
+      customerAddress: "",
     });
+    setLineItems([]);
+    setFormErrors([]);
   };
 
-  const handleFormSave = () => {
-    console.log('Manual form (mock submit):', { selectedType, manualForm });
-    alert('บันทึกตัวอย่าง (mock) แล้ว — รอเชื่อม API จริง');
+  const handleCloseDrawer = () => {
+    setIsDrawerOpen(false);
+  };
+
+  // --- Validation ---
+  const validateForm = () => {
+    const errors = [];
+    if (!selectedType) {
+      errors.push("กรุณาเลือกประเภทงานทะเบียน");
+    }
+    if (!manualForm.smeCompanyId) {
+      errors.push("กรุณาเลือกบริษัทเจ้าของงาน");
+    }
+    if (!manualForm.customerId) {
+      errors.push("กรุณาเลือกลูกค้า");
+    }
+    if (!manualForm.purpose) {
+      errors.push("กรุณากรอก Purpose / งาน");
+    }
+
+    const rawItems = (lineItems || []).map((it) => ({
+      ...it,
+      quantity: Number(it.quantity || 0),
+      unit_price: Number(it.unit_price || 0),
+    }));
+
+    const cleanedItems = rawItems.filter(
+      (it) =>
+        it &&
+        (it.product_code ||
+          (it.quantity && it.quantity > 0) ||
+          (it.unit_price && it.unit_price > 0))
+    );
+
+    if (cleanedItems.length === 0) {
+      errors.push("กรุณาเลือกรายการสินค้า/บริการอย่างน้อย 1 รายการ");
+    } else {
+      cleanedItems.forEach((it, idx) => {
+        if (!it.product_code) {
+          errors.push(`แถวที่ ${idx + 1}: กรุณาเลือกรหัสสินค้า/บัญชี`);
+        }
+        if (!it.quantity || it.quantity <= 0) {
+          errors.push(`แถวที่ ${idx + 1}: จำนวนต้องมากกว่า 0`);
+        }
+      });
+    }
+
+    return { errors, cleanedItems };
+  };
+
+  // --- Save จริงไป backend ---
+  const handleFormSave = async () => {
+    try {
+      const { errors, cleanedItems } = validateForm();
+      if (errors.length > 0) {
+        setFormErrors(errors);
+        alert(errors[0]);
+        return;
+      }
+
+      setFormErrors([]);
+      setSaving(true);
+
+      const payload = {
+        sme_company_id: Number(manualForm.smeCompanyId),
+        regis_type: selectedType.id,
+        customer_id: Number(manualForm.customerId),
+        project_name: manualForm.purpose || null,
+        invoice_status: "no_invoice",
+        prepared_by: null,
+        date_finish: manualForm.dueDate || null,
+        items: cleanedItems.map((it) => ({
+          product_code: it.product_code,
+          quantity: Number(it.quantity) || 1,
+          amount: Number(it.unit_price) || 0,
+          description: it.description || "",
+        })),
+      };
+
+      const res = await axios.post(`${apiBase}/api/regis`, payload, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+
+      console.log("SAVE RESULT =>", res.data);
+      alert("บันทึกงานทะเบียนสำเร็จ");
+
+      setManualForm((prev) => ({
+        ...prev,
+        purpose: "",
+        dueDate: "",
+      }));
+      setLineItems([]);
+      setIsDrawerOpen(false);
+    } catch (err) {
+      console.error("Save error:", err);
+      const msg =
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        err.message ||
+        "เกิดข้อผิดพลาดระหว่างบันทึก";
+      alert(msg);
+      setFormErrors([msg]);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'linear-gradient(135deg, #f9fafb 0%, #eef2ff 100%)', padding: '24px' }}>
+    <div
+      style={{
+        minHeight: "100vh",
+        background: "linear-gradient(135deg, #f9fafb 0%, #eef2ff 100%)",
+        padding: "24px",
+      }}
+    >
       <style>{`
         .regis-container { max-width: 1080px; margin: 0 auto; }
         .regis-header { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; color: #111827; }
         .regis-title { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
         .regis-subtitle { color: #4b5563; }
-        .regis-note-input { margin-top: 4px; max-width: 520px; }
-        .regis-note-input input { width: 100%; padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 10px; }
-        .regis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-        .regis-card { background: #ffffff; border-radius: 14px; padding: 16px; box-shadow: 0 10px 30px rgba(15,23,42,0.08); border: 1px solid #e5e7eb; transition: transform 0.15s ease, box-shadow 0.15s ease; cursor: pointer; }
-        .regis-card:hover { transform: translateY(-4px); box-shadow: 0 16px 40px rgba(15,23,42,0.12); }
-        .regis-card.selected { border-color: #4338ca; box-shadow: 0 18px 45px rgba(67,56,202,0.15); }
-        .regis-chip { display: inline-flex; align-items: center; gap: 6px; background: #eef2ff; color: #4338ca; border-radius: 999px; padding: 6px 10px; font-weight: 600; font-size: 13px; }
-        .regis-name { margin-top: 10px; font-size: 18px; font-weight: 700; color: #111827; }
+
+        .regis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+        .regis-card {
+          position: relative;
+          overflow: hidden;
+          background: linear-gradient(140deg, #ffffff 0%, #f7f8ff 60%, #f0f4ff 100%);
+          border-radius: 16px;
+          padding: 16px 18px;
+          min-height: 110px;
+          display: flex;
+          align-items: flex-end;
+          box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+          border: 1px solid rgba(79, 70, 229, 0.08);
+          transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+          cursor: pointer;
+        }
+        .regis-card::before {
+          content: "";
+          position: absolute;
+          inset: -40% auto auto -40%;
+          width: 90px;
+          height: 90px;
+          background: radial-gradient(circle, rgba(79, 70, 229, 0.08), transparent 60%);
+          transform: rotate(8deg);
+          pointer-events: none;
+        }
+        .regis-card:hover {
+          transform: translateY(-3px) scale(1.003);
+          box-shadow: 0 12px 30px rgba(79, 70, 229, 0.12);
+          border-color: rgba(99, 102, 241, 0.16);
+        }
+        .regis-card.selected {
+          border-color: #7c3aed;
+          box-shadow: 0 14px 40px rgba(124, 58, 237, 0.16);
+        }
+        .regis-name { margin-top: 4px; font-size: 18px; font-weight: 800; color: #0f172a; letter-spacing: -0.01em; }
         .regis-empty, .regis-error, .regis-loading { background: #fff; border: 1px dashed #d1d5db; padding: 24px; border-radius: 12px; text-align: center; color: #4b5563; }
         .regis-spinner { width: 28px; height: 28px; border: 3px solid #e5e7eb; border-top-color: #4f46e5; border-radius: 50%; margin: 0 auto 12px; animation: spin 0.8s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
-        .manual-panel { margin-top: 20px; background: #ffffff; border-radius: 16px; padding: 18px; border: 1px solid #e5e7eb; box-shadow: 0 10px 30px rgba(15,23,42,0.08); }
+
+        .regis-drawer-backdrop {
+          position: fixed;
+          inset: 0;
+          background: rgba(15,23,42,0.35);
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity 0.2s ease;
+          z-index: 40;
+        }
+        .regis-drawer-backdrop.open {
+          opacity: 1;
+          pointer-events: auto;
+        }
+
+        .regis-drawer {
+          position: fixed;
+          top: 0;
+          right: 0;
+          height: 100vh;
+          width: 100%;
+          max-width: 1200px;
+          background: #f9fafb;
+          box-shadow: -12px 0 40px rgba(15,23,42,0.20);
+          transform: translateX(100%);
+          transition: transform 0.25s ease-out;
+          z-index: 50;
+          display: flex;
+          flex-direction: column;
+          padding: 20px;
+          box-sizing: border-box;
+        }
+        .regis-drawer.open {
+          transform: translateX(0);
+        }
+
+        .regis-drawer-resizer {
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          left: -6px;
+          width: 12px;
+          cursor: ew-resize;
+          z-index: 60;
+        }
+
+        @media (max-width: 640px) {
+          .regis-drawer {
+            max-width: 100%;
+            height: 100vh;
+          }
+        }
+
+        .manual-panel { background: #ffffff; border-radius: 16px; padding: 18px; border: 1px solid #e5e7eb; box-shadow: 0 10px 30px rgba(15,23,42,0.08); height: 100%; overflow-y: auto; }
         .manual-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
         .manual-title { font-weight: 700; font-size: 18px; color: #111827; }
-        .manual-subtitle { color: #6b7280; }
+
         .manual-chip { padding: 6px 12px; border-radius: 999px; background: #eef2ff; color: #4338ca; font-weight: 700; }
         .manual-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-        .manual-grid.single { grid-template-columns: 1fr; gap: 16px; }
+
         .manual-grid.three-cols { grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 16px; }
         .manual-grid.tax-row { grid-template-columns: 1fr 2fr; gap: 16px; align-items: start; }
         .manual-row { margin-bottom: 12px; }
@@ -392,13 +831,63 @@ export default function Registration() {
         .manual-actions { margin-top: 14px; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
         .btn-primary { background: #4338ca; color: #ffffff; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.2s ease; }
         .btn-primary:hover { background: #3730a3; transform: translateY(-1px); box-shadow: 0 10px 20px rgba(55,48,163,0.18); }
+        .btn-primary:disabled { opacity: 0.6; cursor: default; box-shadow: none; transform: none; }
         .btn-secondary { background: #e5e7eb; color: #111827; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.2s ease; }
         .btn-secondary:hover { background: #d1d5db; transform: translateY(-1px); box-shadow: 0 8px 18px rgba(15,23,42,0.12); }
-        .manual-placeholder { padding: 16px; border: 1px dashed #d1d5db; border-radius: 12px; color: #6b7280; background: #f8fafc; text-align: center; }
+
         .items-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
         .items-table th, .items-table td { border: 1px solid #e5e7eb; padding: 10px; }
         .items-table th { background: #f3f4f6; text-align: left; font-weight: 700; }
-        .items-table input, .items-table select { width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; }
+
+        .drawer-close-btn {
+          border: none;
+          background: transparent;
+          cursor: pointer;
+          font-size: 18px;
+          padding: 4px 8px;
+          border-radius: 999px;
+        }
+
+        .error-list {
+          background: #fef2f2;
+          border: 1px solid #fecaca;
+          color: #b91c1c;
+          padding: 10px 12px;
+          border-radius: 10px;
+          margin-bottom: 10px;
+          font-size: 13px;
+        }
+        .error-list ul { padding-left: 18px; margin: 4px 0 0; }
+        .error-list li { margin-bottom: 2px; }
+
+        .items-actions-row {
+          margin-top: 8px;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .btn-link {
+          border: none;
+          background: transparent;
+          color: #4f46e5;
+          padding: 4px 0;
+          cursor: pointer;
+          font-size: 13px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .btn-link .icon-trash {
+          width: 22px;
+          height: 22px;
+          stroke: #dc2626; /* red */
+          stroke-width: 2;
+          fill: none;
+        }
+        .btn-link:hover .icon-trash { stroke: #b91c1c; }
+
         @media (max-width: 600px) { .regis-title { font-size: 24px; } }
       `}</style>
 
@@ -416,159 +905,237 @@ export default function Registration() {
         )}
 
         {!loading && error && (
-          <div className="regis-error">
-            ไม่สามารถโหลดข้อมูลได้: {error}
-          </div>
+          <div className="regis-error">ไม่สามารถโหลดข้อมูลได้: {error}</div>
         )}
 
         {!loading && !error && types.length === 0 && (
-          <div className="regis-empty">
-            ไม่พบข้อมูลประเภทรายการ
-          </div>
+          <div className="regis-empty">ไม่พบข้อมูลประเภทรายการ</div>
         )}
 
         {!loading && !error && types.length > 0 && (
           <div className="regis-grid">
             {types.map((item) => (
               <div
-                className={`regis-card ${selectedType?.id === item.id ? 'selected' : ''}`}
+                className={`regis-card ${selectedType?.id === item.id ? "selected" : ""
+                  }`}
                 key={item.id || item.type_code}
                 onClick={() => handleSelectType(item)}
               >
-                <div className="regis-chip">
-                  <span>Code</span>
-                  <strong>{item.type_code || '-'}</strong>
-                </div>
-                <div className="regis-name">{item.type_name || 'Untitled'}</div>
+                <div className="regis-name">{item.type_name || "Untitled"}</div>
               </div>
             ))}
           </div>
         )}
 
-        <div className="manual-panel">
-          <div className="manual-header">
-            <div>
-              <div className="manual-title">กรอกข้อมูลงานทะเบียน</div>
-            </div>
-            <div className="manual-chip">
-              {selectedType ? `เลือก: ${selectedType.type_name || selectedType.type_code}` : 'ยังไม่ได้เลือกประเภท'}
-            </div>
-          </div>
+        {selectedType && (
+          <>
+            <div
+              className={`regis-drawer-backdrop ${isDrawerOpen ? "open" : ""}`}
+              onClick={handleCloseDrawer}
+            />
+            <aside
+              className={`regis-drawer ${isDrawerOpen ? "open" : ""}`}
+              style={{ maxWidth: `${drawerWidth}px` }}
+            >
+              <div
+                className="regis-drawer-resizer"
+                onMouseDown={handleResizeMouseDown}
+              />
 
-          {selectedType ? (
-            <>
-              {/* Row 1: Order + Company + Purpose */}
-              <div className="manual-grid manual-row">
-                <label className="manual-field">
-                  <span className="manual-label">Order No.</span>
-                  <input
-                    className="manual-input"
-                    value={manualForm.orderNo}
-                    onChange={(e) => handleFormChange('orderNo', e.target.value)}
-                    placeholder="RD-YYMM-xxx"
-                  />
-                </label>
-                <label className="manual-field">
-                  <span className="manual-label">บริษัท (เจ้าของงาน)</span>
-                  <select
-                    className="manual-select"
-                    value={manualForm.smeCompanyId}
-                    onChange={(e) => handleFormChange('smeCompanyId', e.target.value)}
+              <div className="manual-panel">
+                <div className="manual-header">
+                  <div>
+                    <div className="manual-title">กรอกข้อมูลงานทะเบียน</div>
+                    <div
+                      style={{ fontSize: 13, color: "#6b7280", marginTop: 2 }}
+                    >
+                      เลือก: {selectedType.type_name || selectedType.type_code}
+                    </div>
+                  </div>
+                  <div
+                    style={{ display: "flex", alignItems: "center", gap: 8 }}
                   >
-                    <option value="">เลือกบริษัท</option>
-                    {companies.map((c) => {
-                      const label = [
-                        c.name || c.company_name || c.sme_company_name || '-',
-                        c.taxId || c.tax_id ? `| ${c.taxId || c.tax_id}` : '',
-                        c.branch ? `(${c.branch})` : ''
-                      ].join(' ').trim();
-                      return (
-                        <option key={c.id || c.company_id} value={`${c.id || c.company_id || ''}`}>
-                          {label}
+                    <span className="manual-chip">
+                      {selectedType?.type_name || selectedType?.type_code || ""}
+                    </span>
+                    <button
+                      type="button"
+                      className="drawer-close-btn"
+                      onClick={handleCloseDrawer}
+                      aria-label="Close"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+
+                {formErrors.length > 0 && (
+                  <div className="error-list">
+                    <div>กรุณาตรวจสอบข้อมูลต่อไปนี้:</div>
+                    <ul>
+                      {formErrors.slice(0, 5).map((msg, idx) => (
+                        <li key={idx}>{msg}</li>
+                      ))}
+                      {formErrors.length > 5 && (
+                        <li>...และข้อผิดพลาดอื่นๆ อีก</li>
+                      )}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Row 1 */}
+                <div className="manual-grid manual-row">
+                  <label className="manual-field">
+                    <span className="manual-label">Order No.</span>
+                    <input
+                      className="manual-input"
+                      value={manualForm.orderNo}
+                      onChange={(e) =>
+                        handleFormChange("orderNo", e.target.value)
+                      }
+                      placeholder="RD-YYMM-xxxx (ระบบจริง gen อัตโนมัติ)"
+                      disabled
+                    />
+                  </label>
+                  <label className="manual-field">
+                    <span className="manual-label">บริษัท SME</span>
+                    <select
+                      className="manual-select"
+                      value={manualForm.smeCompanyId}
+                      onChange={(e) =>
+                        handleFormChange("smeCompanyId", e.target.value)
+                      }
+                    >
+                      <option value="">เลือกบริษัท</option>
+                      {companies.map((c) => {
+                        const label = [
+                          c.name || c.company_name || c.sme_company_name || "-",
+                          c.taxId || c.tax_id ? `| ${c.taxId || c.tax_id}` : "",
+                          c.branch ? `(${c.branch})` : "",
+                        ]
+                          .join(" ")
+                          .trim();
+                        return (
+                          <option
+                            key={c.id || c.company_id}
+                            value={`${c.id || c.company_id || ""}`}
+                          >
+                            {label}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </label>
+                  <label className="manual-field">
+                    <span className="manual-label">ชื่อโปรเจ็ค</span>
+                    <input
+                      className="manual-input"
+                      value={manualForm.purpose}
+                      onChange={(e) =>
+                        handleFormChange("purpose", e.target.value)
+                      }
+                      placeholder="เช่น ต่ออายุ / ยื่นขอใหม่"
+                    />
+                  </label>
+                </div>
+
+                {/* Row 2 */}
+                <div className="manual-grid three-cols manual-row">
+                  <label className="manual-field">
+                    <span className="manual-label">ลูกค้า</span>
+                    <select
+                      className="manual-select"
+                      value={manualForm.customerId}
+                      onChange={(e) => handleCustomerSelect(e.target.value)}
+                    >
+                      <option value="">เลือกจากรายชื่อลูกค้า</option>
+                      {customers.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} {c.code ? `(${c.code})` : ""}
                         </option>
-                      );
-                    })}
-                  </select>
-                </label>
-                <label className="manual-field">
-                  <span className="manual-label">Purpose / งาน</span>
-                  <input
-                    className="manual-input"
-                    value={manualForm.purpose}
-                    onChange={(e) => handleFormChange('purpose', e.target.value)}
-                    placeholder="เช่น ต่ออายุ / ยื่นขอใหม่"
-                  />
-                </label>
-              </div>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="manual-field">
+                    <span className="manual-label">ระหว่างวัน</span>
+                    <input
+                      type="date"
+                      className="manual-input"
+                      value={manualForm.dueDate}
+                      onChange={(e) =>
+                        handleFormChange("dueDate", e.target.value)
+                      }
+                    />
+                  </label>
+                  <div />
+                </div>
 
-              {/* Row 2: Customer (keep similar width to other fields) */}
-              <div className="manual-grid three-cols manual-row">
-                <label className="manual-field">
-                  <span className="manual-label">Customer</span>
-                  <select
-                    className="manual-select"
-                    value={manualForm.customerId}
-                    onChange={(e) => handleCustomerSelect(e.target.value)}
-                  >
-                    <option value="">เลือกจากรายชื่อลูกค้า</option>
-                    {customers.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} {c.code ? `(${c.code})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div />
-                <div />
-              </div>
+                {/* Row 3 */}
+                <div className="manual-grid tax-row manual-row">
+                  <label className="manual-field">
+                    <span className="manual-label">เลขผู้เสียภาษี</span>
+                    <input
+                      className="manual-input"
+                      value={manualForm.customerTaxId}
+                      onChange={(e) =>
+                        handleFormChange("customerTaxId", e.target.value)
+                      }
+                      placeholder="เช่น 0105556789012"
+                    />
+                  </label>
+                  <label className="manual-field">
+                    <span className="manual-label">ที่อยู่ลูกค้า</span>
+                    <textarea
+                      rows={2}
+                      className="manual-input"
+                      value={manualForm.customerAddress}
+                      onChange={(e) =>
+                        handleFormChange("customerAddress", e.target.value)
+                      }
+                      placeholder="เลขที่... แขวง/ตำบล... เขต/อำเภอ... จังหวัด... รหัสไปรษณีย์..."
+                    />
+                  </label>
+                </div>
 
-              {/* Row 3: Tax + Address */}
-              <div className="manual-grid tax-row manual-row">
-                <label className="manual-field">
-                  <span className="manual-label">เลขผู้เสียภาษี</span>
-                  <input
-                    className="manual-input"
-                    value={manualForm.customerTaxId}
-                    onChange={(e) => handleFormChange('customerTaxId', e.target.value)}
-                    placeholder="เช่น 0105556789012"
-                  />
-                </label>
-                <label className="manual-field">
-                  <span className="manual-label">ที่อยู่ลูกค้า</span>
-                  <textarea
-                    rows={2}
-                    className="manual-input"
-                    value={manualForm.customerAddress}
-                    onChange={(e) => handleFormChange('customerAddress', e.target.value)}
-                    placeholder="เช่น เลขที่... แขวง/ตำบล... เขต/อำเภอ... จังหวัด... รหัสไปรษณีย์..."
-                  />
-                </label>
-              </div>
-
-              <div style={{ marginTop: '8px' }}>
-                <div className="manual-title" style={{ fontSize: '16px' }}>รายการสินค้า/บริการ</div>
-                <table className="items-table">
-                  <thead>
-                    <tr>
-                      <th style={{ width: '35%' }}>รหัสสินค้า/บัญชี</th>
-                      <th style={{ width: '12%' }}>จำนวน</th>
-                      <th style={{ width: '15%' }}>ราคา/หน่วย</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(() => {
-                      const row = lineItems[0] || { product_code: '', quantity: 1, unit_price: 0 };
-                      return (
-                        <tr>
+                {/* Items */}
+                <div style={{ marginTop: "8px" }}>
+                  <div className="manual-title" style={{ fontSize: "16px" }}>
+                    รายการสินค้า/บริการ
+                  </div>
+                  <table className="items-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: "40%" }}>รหัสสินค้า/บัญชี</th>
+                        <th style={{ width: "15%" }}>จำนวน</th>
+                        <th style={{ width: "20%" }}>ราคา/หน่วย</th>
+                        <th style={{ width: "10%" }}>ลบ</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(lineItems.length > 0
+                        ? lineItems
+                        : [
+                          {
+                            id: null,
+                            product_code: "",
+                            description: "",
+                            unit_price: 0,
+                            quantity: 1,
+                          },
+                        ]
+                      ).map((row, idx, arr) => (
+                        <tr key={idx}>
                           <td>
                             <select
                               value={row.product_code}
-                              onChange={(e) => handleSelectCatalog(0, e.target.value)}
+                              onChange={(e) =>
+                                handleSelectCatalog(idx, e.target.value)
+                              }
                             >
                               <option value="">เลือกสินค้า/บริการ</option>
                               {itemCatalog.map((it) => (
                                 <option key={it.code} value={it.code}>
-                                  {it.code} {it.name ? `- ${it.name}` : ''}
+                                  {it.code} {it.name ? `- ${it.name}` : ""}
                                 </option>
                               ))}
                             </select>
@@ -579,7 +1146,13 @@ export default function Registration() {
                               step="1"
                               min="0"
                               value={row.quantity}
-                              onChange={(e) => handleLineChange(0, 'quantity', Number(e.target.value))}
+                              onChange={(e) =>
+                                handleLineChange(
+                                  idx,
+                                  "quantity",
+                                  Number(e.target.value)
+                                )
+                              }
                               placeholder="1"
                             />
                           </td>
@@ -588,38 +1161,82 @@ export default function Registration() {
                               type="number"
                               step="0.01"
                               value={row.unit_price}
-                              onChange={(e) => handleLineChange(0, 'unit_price', Number(e.target.value))}
+                              onChange={(e) =>
+                                handleLineChange(
+                                  idx,
+                                  "unit_price",
+                                  Number(e.target.value)
+                                )
+                              }
                               placeholder="0.00"
                             />
                           </td>
-                        </tr>
-                      );
-                    })()}
-                  </tbody>
-                </table>
-              </div>
-              <div className="manual-actions">
-                <button className="btn-secondary" type="button" onClick={handleFormClear}>เคลียร์ฟอร์ม</button>
-                <button className="btn-primary" type="button" onClick={handleFormSave}>บันทึก</button>
-                <button
-                  className="btn-secondary"
-                  type="button"
-                  onClick={() => {
-                    // ชั่วคราวใช้ mock id = 1 
-                    // เดี๋ยวพอ backend ส่งกลับ id จริง จะเปลี่ยนเป็น manualForm.id
-                    window.open(`/registration-paper/1`, "_blank");
-                  }}
-                >
-                  ดูตัวอย่างเอกสาร
-                </button>
+                          <td style={{ textAlign: "center" }}>
+                            {arr.length > 1 && (
+                              <button
+                                type="button"
+                                className="btn-link"
+                                onClick={() => confirmDelete().then((ok) => ok && handleRemoveRow(idx))}
+                                aria-label="ลบรายการ"
+                              >
+                                <svg
+                                  className="icon-trash"
+                                  viewBox="0 0 24 24"
+                                  aria-hidden="true"
+                                >
+                                  <path d="M4 7h16" />
+                                  <path d="M10 11v6" />
+                                  <path d="M14 11v6" />
+                                  <path d="M6 7l1 13h10l1-13" />
+                                  <path d="M9 4h6l1 3H8l1-3z" />
+                                </svg>
+                              </button>
+                            )}
+                      </td>
+                    </tr>
+                  ))}
+                    </tbody>
+                  </table>
 
+                  <div className="items-actions-row">
+                    <button
+                      type="button"
+                      className="btn-link"
+                      onClick={handleAddRow}
+                    >
+                      + เพิ่มแถวสินค้า/บริการ
+                    </button>
+                    <div />
+                  </div>
+                </div>
+
+                <div className="manual-actions">
+                  <button
+                    className="btn-secondary"
+                    type="button"
+                    onClick={handleFormClear}
+                    disabled={saving}
+                  >
+                    เคลียร์ฟอร์ม
+                  </button>
+                  <button
+                    className="btn-primary"
+                    type="button"
+                    onClick={handleFormSave}
+                    disabled={saving}
+                  >
+                    {saving ? "กำลังบันทึก..." : "บันทึก"}
+                  </button>
+                </div>
               </div>
-            </>
-          ) : (
-            <div className="manual-placeholder">กรุณาเลือก “ประเภทรายการ” ก่อน เพื่อกรอกฟอร์มตัวอย่าง</div>
-          )}
-        </div>
+            </aside>
+          </>
+        )}
       </div>
     </div>
   );
 }
+
+
+
+
