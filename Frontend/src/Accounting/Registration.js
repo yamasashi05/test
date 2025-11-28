@@ -81,6 +81,7 @@ export default function Registration() {
   });
 
   const SELECTED_TYPE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  const LINE_ITEMS_CACHE_KEY = "regis_lineitems_draft";
   const apiBase = useMemo(
     () => (process.env.REACT_APP_API_URL || "").replace(/\/$/, ""),
     []
@@ -352,10 +353,15 @@ export default function Registration() {
     fetchItemCatalog();
   }, [apiBase, token]);
 
-  // --- fetch regis items (ใช้เป็น fallback catalog / initial) ---
+  // --- fetch regis items (fallback catalog / initial) ---
   useEffect(() => {
     const fetchItems = async () => {
       if (!apiBase) return;
+      const draft = cacheHelpers.load(LINE_ITEMS_CACHE_KEY);
+      const hasDraft = Array.isArray(draft) && draft.length > 0;
+      if (hasDraft) {
+        setLineItems(draft);
+      }
       try {
         const res = await axios.get(`${apiBase}/api/regis-items`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -373,7 +379,9 @@ export default function Registration() {
           unit_price: Number(row.amount || row.unit_price || 0) || 0,
           quantity: Number(row.quantity || 1) || 1,
         }));
-        setLineItems(normalized);
+        if (!hasDraft) {
+          setLineItems(normalized);
+        }
         setItemCatalog((prev) => {
           if (prev.length > 0) return prev;
           const fallbackCatalog = normalized
@@ -465,17 +473,18 @@ export default function Registration() {
     const fullAddress = buildCustomerAddress(selected);
     const nextTax = selected.tax_id || "";
     const nextName = selected.name || "";
-    if (
-      manualForm.customer === nextName &&
-      manualForm.customerTaxId === nextTax &&
-      manualForm.customerAddress === fullAddress
-    )
-      return;
+
+    // เติมอัตโนมัติเฉพาะตอนช่องยังว่าง ไม่ทับค่าที่ผู้ใช้แก้เองแล้ว
+    const shouldFillName = !manualForm.customer;
+    const shouldFillTax = !manualForm.customerTaxId;
+    const shouldFillAddr = !manualForm.customerAddress;
+    if (!shouldFillName && !shouldFillTax && !shouldFillAddr) return;
+
     setManualForm((prev) => ({
       ...prev,
-      customer: nextName,
-      customerTaxId: nextTax,
-      customerAddress: fullAddress,
+      customer: shouldFillName ? nextName : prev.customer,
+      customerTaxId: shouldFillTax ? nextTax : prev.customerTaxId,
+      customerAddress: shouldFillAddr ? fullAddress : prev.customerAddress,
     }));
   }, [
     manualForm.customerId,
@@ -496,6 +505,7 @@ export default function Registration() {
       };
       const list = prev && prev.length > 0 ? [...prev] : [baseRow];
       list[idx] = { ...list[idx], [field]: value };
+      cacheHelpers.save(LINE_ITEMS_CACHE_KEY, list);
       return list;
     });
   };
@@ -514,6 +524,7 @@ export default function Registration() {
 
       if (!catalogItem) {
         list[idx] = { ...list[idx], product_code: code };
+        cacheHelpers.save(LINE_ITEMS_CACHE_KEY, list);
         return list;
       }
 
@@ -526,27 +537,52 @@ export default function Registration() {
             ? list[idx].unit_price
             : catalogItem.default_price || 0,
       };
+      cacheHelpers.save(LINE_ITEMS_CACHE_KEY, list);
       return list;
     });
   };
 
   const handleAddRow = () => {
-    setLineItems((prev) => [
-      ...(prev || []),
-      {
-        id: null,
-        product_code: "",
-        description: "",
-        unit_price: 0,
-        quantity: 1,
-      },
-    ]);
+    setLineItems((prev) => {
+      const next = [
+        ...(prev || []),
+        {
+          id: null,
+          product_code: "",
+          description: "",
+          unit_price: 0,
+          quantity: 1,
+        },
+      ];
+      cacheHelpers.save(LINE_ITEMS_CACHE_KEY, next);
+      return next;
+    });
+  };
+
+  const confirmDelete = async () => {
+    try {
+      const Swal = (await import("sweetalert2")).default;
+      const result = await Swal.fire({
+        title: "ลบรายการ?",
+        text: "ยืนยันลบรายการสินค้า/บริการนี้",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "ลบ",
+        cancelButtonText: "ยกเลิก",
+        confirmButtonColor: "#dc2626",
+      });
+      return result.isConfirmed;
+    } catch (e) {
+      return window.confirm("ยืนยันลบรายการนี้?");
+    }
   };
 
   const handleRemoveRow = (idx) => {
     setLineItems((prev) => {
       if (!prev || prev.length <= 1) return prev;
-      return prev.filter((_, i) => i !== idx);
+      const next = prev.filter((_, i) => i !== idx);
+      cacheHelpers.save(LINE_ITEMS_CACHE_KEY, next);
+      return next;
     });
   };
 
@@ -810,7 +846,18 @@ export default function Registration() {
           padding: 4px 0;
           cursor: pointer;
           font-size: 13px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
         }
+        .btn-link .icon-trash {
+          width: 22px;
+          height: 22px;
+          stroke: #dc2626; /* red */
+          stroke-width: 2;
+          fill: none;
+        }
+        .btn-link:hover .icon-trash { stroke: #b91c1c; }
 
         @media (max-width: 600px) { .regis-title { font-size: 24px; } }
       `}</style>
@@ -916,7 +963,7 @@ export default function Registration() {
                 {/* Row 1 */}
                 <div className="manual-grid manual-row">
                   <label className="manual-field">
-                    <span className="manual-label">Order No. (ตัวอย่าง)</span>
+                    <span className="manual-label">Order No.</span>
                     <input
                       className="manual-input"
                       value={manualForm.orderNo}
@@ -928,7 +975,7 @@ export default function Registration() {
                     />
                   </label>
                   <label className="manual-field">
-                    <span className="manual-label">บริษัท (เจ้าของงาน)</span>
+                    <span className="manual-label">บริษัท SME</span>
                     <select
                       className="manual-select"
                       value={manualForm.smeCompanyId}
@@ -957,7 +1004,7 @@ export default function Registration() {
                     </select>
                   </label>
                   <label className="manual-field">
-                    <span className="manual-label">Purpose / งาน</span>
+                    <span className="manual-label">ชื่อโปรเจ็ค</span>
                     <input
                       className="manual-input"
                       value={manualForm.purpose}
@@ -972,7 +1019,7 @@ export default function Registration() {
                 {/* Row 2 */}
                 <div className="manual-grid three-cols manual-row">
                   <label className="manual-field">
-                    <span className="manual-label">Customer</span>
+                    <span className="manual-label">ลูกค้า</span>
                     <select
                       className="manual-select"
                       value={manualForm.customerId}
@@ -987,7 +1034,7 @@ export default function Registration() {
                     </select>
                   </label>
                   <label className="manual-field">
-                    <span className="manual-label">Due Date</span>
+                    <span className="manual-label">ระหว่างวัน</span>
                     <input
                       type="date"
                       className="manual-input"
@@ -1106,14 +1153,25 @@ export default function Registration() {
                               <button
                                 type="button"
                                 className="btn-link"
-                                onClick={() => handleRemoveRow(idx)}
+                                onClick={() => confirmDelete().then((ok) => ok && handleRemoveRow(idx))}
+                                aria-label="ลบรายการ"
                               >
-                                🗑
+                                <svg
+                                  className="icon-trash"
+                                  viewBox="0 0 24 24"
+                                  aria-hidden="true"
+                                >
+                                  <path d="M4 7h16" />
+                                  <path d="M10 11v6" />
+                                  <path d="M14 11v6" />
+                                  <path d="M6 7l1 13h10l1-13" />
+                                  <path d="M9 4h6l1 3H8l1-3z" />
+                                </svg>
                               </button>
                             )}
-                          </td>
-                        </tr>
-                      ))}
+                      </td>
+                    </tr>
+                  ))}
                     </tbody>
                   </table>
 
@@ -1155,4 +1213,7 @@ export default function Registration() {
     </div>
   );
 }
+
+
+
 
