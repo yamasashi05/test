@@ -291,11 +291,11 @@ router.post("/", authenticateToken, async (req, res) => {
                 ? invoice_status
                 : "no_invoice";
 
-        // เริ่มใช้ transaction
+
         conn = await db.promise().getConnection();
         await conn.beginTransaction();
 
-        // 1) เช็กเลขซ้ำใน regis_order_id
+
         const [dup] = await conn.query(
             "SELECT id FROM regis WHERE regis_order_id = ? LIMIT 1",
             [regis_order_id]
@@ -338,13 +338,13 @@ router.post("/", authenticateToken, async (req, res) => {
 
         const newRegisId = insertResult.insertId;
 
-        // 3) INSERT regis_items ถ้ามีส่งมา
+
         if (Array.isArray(items) && items.length > 0) {
             for (const rawItem of items) {
                 if (!rawItem) continue;
                 const { product_code, quantity, amount, description } = rawItem;
 
-                if (!product_code) continue; // ข้ามรายการที่ไม่ระบุรหัส
+                if (!product_code) continue;
 
                 const qty = Number(quantity) || 1;
                 const amt = Number(amount) || 0;
@@ -366,12 +366,12 @@ router.post("/", authenticateToken, async (req, res) => {
             }
         }
 
-        // 4) commit
+
         await conn.commit();
         conn.release();
         conn = null;
 
-        // 5) ดึงข้อมูลหัว + items กลับไปให้ FE
+
         const [headerRows] = await db.promise().query(
             `
       SELECT
