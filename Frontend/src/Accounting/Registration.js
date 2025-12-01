@@ -67,6 +67,10 @@ export default function Registration() {
   // ส่วนลดทั้งบิล & สรุปยอด
   const [billDiscount, setBillDiscount] = useState(0);
 
+  // modal preview items
+  const [isItemsModalOpen, setItemsModalOpen] = useState(false);
+  const [activePreviewIndex, setActivePreviewIndex] = useState(null);
+
   // Drawer
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerWidth, setDrawerWidth] = useState(520);
@@ -730,6 +734,25 @@ export default function Registration() {
     };
   }, [lineItems, billDiscount]);
 
+  // preview entries (รองรับหลายการ์ด)
+  const previewEntries = useMemo(() => {
+    if (!selectedType) return [];
+    return [
+      {
+        id: "current",
+        type: selectedType,
+        form: manualForm,
+        items: lineItems && lineItems.length > 0 ? lineItems : [normalizeLineItem()],
+        summary,
+      },
+    ];
+  }, [selectedType, manualForm, lineItems, summary]);
+
+  const modalEntry =
+    activePreviewIndex !== null && previewEntries[activePreviewIndex]
+      ? previewEntries[activePreviewIndex]
+      : null;
+
   // ---- Save ไป backend (ตอนนี้ส่ง summary + item tax ไป DB ด้วย) ----
   const handleFormSave = async () => {
     try {
@@ -1011,6 +1034,124 @@ export default function Registration() {
           color: #4338ca;
         }
 
+        /* Preview single card - 2 columns */
+        .regis-summary-section { margin-top: 28px; }
+        .regis-summary-title { font-weight: 800; color: #111827; font-size: 18px; margin-bottom: 10px; }
+        .regis-summary-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+          gap: 18px;
+          max-width: 1180px;
+          margin: 0 auto;
+          justify-items: start;
+          justify-content: start;
+        }
+        .regis-summary-card {
+          background: linear-gradient(135deg, #ffffff 0%, #eef2ff 60%, #e0e7ff 100%);
+          border: 1px solid #c7d2fe;
+          border-radius: 18px;
+          padding: 18px;
+          box-shadow: 0 18px 36px rgba(79, 70, 229, 0.18);
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          cursor: pointer;
+          transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+          width: 100%;
+          max-width: 680px;
+        }
+        .regis-summary-card:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 22px 44px rgba(79, 70, 229, 0.24);
+          border-color: #8b5cf6;
+        }
+        .regis-summary-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 12px; background: linear-gradient(135deg, #c7d2fe, #a5b4fc); color: #312e81; font-weight: 700; font-size: 12px; box-shadow: 0 6px 14px rgba(79,70,229,0.18); }
+        .regis-summary-block {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px 16px;
+          background: #f7f8ff;
+          border: 1px solid #e5e7eb;
+          border-radius: 12px;
+          padding: 12px;
+        }
+        @media (max-width: 640px) {
+          .regis-summary-block { grid-template-columns: 1fr; }
+          .regis-summary-grid { grid-template-columns: 1fr; }
+        }
+        .regis-summary-row { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+        .regis-summary-label { color: #6b7280; font-weight: 600; }
+        .regis-summary-value { color: #111827; font-weight: 700; }
+        .regis-summary-footer {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+          gap: 8px;
+        }
+        .regis-summary-chip {
+          border: 1px solid #e5e7eb;
+          border-radius: 10px;
+          padding: 8px 10px;
+          background: #f9fafb;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          font-size: 13px;
+        }
+        .regis-summary-chip strong { color: #111827; }
+        .regis-summary-chip.total {
+          background: #eef2ff;
+          border-color: #c7d2fe;
+          color: #4338ca;
+          font-weight: 800;
+        }
+
+        /* Modal */
+        .regis-modal-backdrop {
+          position: fixed;
+          inset: 0;
+          background: rgba(17, 24, 39, 0.55);
+          z-index: 999;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 16px;
+        }
+        .regis-modal {
+          width: min(1100px, 100%);
+          max-height: 90vh;
+          background: #ffffff;
+          border-radius: 16px;
+          box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+        }
+        .regis-modal-header {
+          padding: 14px 16px;
+          border-bottom: 1px solid #e5e7eb;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+        }
+        .regis-modal-body {
+          padding: 14px 16px;
+          overflow: auto;
+        }
+        .regis-modal-close {
+          border: none;
+          background: #f3f4f6;
+          border-radius: 999px;
+          padding: 6px 10px;
+          cursor: pointer;
+          font-weight: 700;
+          color: #111827;
+        }
+        .regis-modal-close:hover { background: #e5e7eb; }
+        .regis-summary-table { width: 100%; border-collapse: collapse; }
+        .regis-summary-table th,
+        .regis-summary-table td { border: 1px solid #e5e7eb; padding: 6px 8px; font-size: 12px; }
+        .regis-summary-table th { background: #f3f4f6; font-weight: 700; color: #374151; }
+
         @media (max-width: 600px) { .regis-title { font-size: 24px; } }
       `}</style>
 
@@ -1047,6 +1188,203 @@ export default function Registration() {
                 <div className="regis-name">{item.type_name || "Untitled"}</div>
               </div>
             ))}
+          </div>
+        )}
+
+        {selectedType && (
+          <section className="regis-summary-section">
+            <h6 className="regis-summary-title">Preview จากข้อมูลที่กรอก</h6>
+            <div className="regis-summary-grid">
+              {previewEntries.map((entry, idx) => (
+                <div
+                  className="regis-summary-card"
+                  role="button"
+                  key={entry.id || idx}
+                  onClick={() => {
+                    setActivePreviewIndex(idx);
+                    setItemsModalOpen(true);
+                  }}
+                >
+                  <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span className="regis-summary-badge">คลิกเพื่อดูรายการสินค้า/บริการ</span>
+                    <span className="badge text-bg-light">
+                      {entry.items.length || 1} รายการ
+                    </span>
+                  </div>
+                  <div className="regis-summary-block">
+                    <div className="regis-summary-row">
+                      <span className="regis-summary-label">ประเภทงาน</span>
+                      <span className="regis-summary-value">
+                        {entry.type?.type_name || entry.type?.type_code || "-"}
+                      </span>
+                    </div>
+                    <div className="regis-summary-row">
+                      <span className="regis-summary-label">Order No.</span>
+                      <span className="regis-summary-value">{entry.form.orderNo || "-"}</span>
+                    </div>
+                    <div className="regis-summary-row">
+                      <span className="regis-summary-label">บริษัท SME</span>
+                      <span className="regis-summary-value">
+                        {companies.find((c) => String(c.id) === String(entry.form.smeCompanyId))?.name ||
+                          companies.find((c) => String(c.company_id) === String(entry.form.smeCompanyId))?.name ||
+                          entry.form.smeCompanyId ||
+                          "-"}
+                      </span>
+                    </div>
+                    <div className="regis-summary-row">
+                      <span className="regis-summary-label">ชื่อลูกค้า</span>
+                      <span className="regis-summary-value">
+                        {entry.form.customer ||
+                          customers.find((c) => String(c.id) === String(entry.form.customerId))?.name ||
+                          "-"}
+                      </span>
+                    </div>
+                    <div className="regis-summary-row">
+                      <span className="regis-summary-label">กำหนดวัน</span>
+                      <span className="regis-summary-value">{entry.form.dueDate || "-"}</span>
+                    </div>
+                    <div className="regis-summary-row">
+                      <span className="regis-summary-label">เลขผู้เสียภาษี</span>
+                      <span className="regis-summary-value">
+                        {entry.form.customerTaxId || "ไม่ระบุ"}
+                      </span>
+                    </div>
+                    <div className="regis-summary-row">
+                      <span className="regis-summary-label">ที่อยู่ลูกค้า</span>
+                      <span className="regis-summary-value">
+                        {entry.form.customerAddress || "ไม่ระบุ"}
+                      </span>
+                    </div>
+                    <div className="regis-summary-row">
+                      <span className="regis-summary-label">ชื่อโปรเจ็กต์ / งาน</span>
+                      <span className="regis-summary-value">{entry.form.purpose || "-"}</span>
+                    </div>
+                  </div>
+                  <div className="regis-summary-footer">
+                    <div className="regis-summary-chip">
+                      <span>ยอดรวม</span>
+                      <strong>{entry.summary.subtotal.toFixed(2)}</strong>
+                    </div>
+                    <div className="regis-summary-chip">
+                      <span>ส่วนลดท้ายบิล</span>
+                      <strong>{entry.summary.billDiscount.toFixed(2)}</strong>
+                    </div>
+                    <div className="regis-summary-chip">
+                      <span>VAT</span>
+                      <strong>{entry.summary.vat.toFixed(2)}</strong>
+                    </div>
+                    <div className="regis-summary-chip">
+                      <span>หัก WHT</span>
+                      <strong>{entry.summary.wht.toFixed(2)}</strong>
+                    </div>
+                    <div className="regis-summary-chip total">
+                      <span>ยอดสุทธิ</span>
+                      <strong>{entry.summary.total.toFixed(2)}</strong>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {isItemsModalOpen && (
+          <div
+            className="regis-modal-backdrop"
+            onClick={() => setItemsModalOpen(false)}
+            role="presentation"
+          >
+            <div
+              className="regis-modal"
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+            >
+              <div className="regis-modal-header">
+                <div>
+                  <div className="fw-bold">รายละเอียดรายการสินค้า/บริการ</div>
+                  <div className="small text-muted">
+                    {modalEntry?.type?.type_name || modalEntry?.type?.type_code || "-"} •{" "}
+                    {(modalEntry?.items?.length || 1)} รายการ
+                  </div>
+                </div>
+                <button
+                  className="regis-modal-close"
+                  type="button"
+                  onClick={() => setItemsModalOpen(false)}
+                >
+                  ปิด
+                </button>
+              </div>
+              <div className="regis-modal-body">
+                <div className="table-responsive mb-3">
+                  <table className="regis-summary-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: "12%" }}>รหัส</th>
+                        <th>รายละเอียด</th>
+                        <th style={{ width: "9%" }} className="text-end">จำนวน</th>
+                        <th style={{ width: "12%" }} className="text-end">ราคา/หน่วย</th>
+                        <th style={{ width: "10%" }} className="text-end">ส่วนลด</th>
+                        <th style={{ width: "9%" }} className="text-end">WHT</th>
+                        <th style={{ width: "9%" }} className="text-end">VAT</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(modalEntry?.items?.length > 0 ? modalEntry.items : [normalizeLineItem()]).map(
+                        (item, idx) => (
+                          <tr key={idx}>
+                            <td>{item.product_code || "-"}</td>
+                            <td>{item.description || "ไม่ระบุ"}</td>
+                            <td className="text-end">{item.quantity || 0}</td>
+                            <td className="text-end">
+                              {Number(item.unit_price || 0).toFixed(2)}
+                            </td>
+                            <td className="text-end">
+                              {Number(item.item_discount || 0).toFixed(2)}
+                            </td>
+                            <td className="text-end">
+                              {item.item_wht_mode === "percent"
+                                ? `${item.item_wht_value || 0}%`
+                                : item.item_wht_mode === "amount"
+                                  ? Number(item.item_wht_value || 0).toFixed(2)
+                                  : "-"}
+                            </td>
+                            <td className="text-end">
+                              {item.item_vat_percent !== undefined && item.item_vat_percent !== null
+                                ? `${item.item_vat_percent}%`
+                                : "-"}
+                            </td>
+                          </tr>
+                        )
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="regis-summary-footer">
+                  <div className="regis-summary-chip">
+                    <span>ยอดรวม</span>
+                    <strong>{(modalEntry?.summary?.subtotal ?? summary.subtotal).toFixed(2)}</strong>
+                  </div>
+                  <div className="regis-summary-chip">
+                    <span>ส่วนลดท้ายบิล</span>
+                    <strong>{(modalEntry?.summary?.billDiscount ?? summary.billDiscount).toFixed(2)}</strong>
+                  </div>
+                  <div className="regis-summary-chip">
+                    <span>VAT</span>
+                    <strong>{(modalEntry?.summary?.vat ?? summary.vat).toFixed(2)}</strong>
+                  </div>
+                  <div className="regis-summary-chip">
+                    <span>หัก WHT</span>
+                    <strong>{(modalEntry?.summary?.wht ?? summary.wht).toFixed(2)}</strong>
+                  </div>
+                  <div className="regis-summary-chip total">
+                    <span>ยอดสุทธิ</span>
+                    <strong>{(modalEntry?.summary?.total ?? summary.total).toFixed(2)}</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
