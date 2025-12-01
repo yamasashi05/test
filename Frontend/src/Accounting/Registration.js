@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 
 // ---- ค่าเริ่มต้น / ค่าคงที่ ----
@@ -852,14 +852,8 @@ export default function Registration() {
   const previewEntries = useMemo(() => {
     if (!Array.isArray(allRegis) || allRegis.length === 0) return [];
 
-    // ถ้าเลือก type แล้วให้ filter ตาม type นั้น
-    const baseList = selectedType
-      ? allRegis.filter(
-        (row) =>
-          String(row.regis_type) === String(selectedType.id) ||   // ปรับ field ให้ตรงกับ DB จริง
-          String(row.regis_type_id) === String(selectedType.id)
-      )
-      : allRegis; // ถ้ายังไม่เลือก type แสดงทุกอัน
+    // แสดงทุกรายการทั้งหมด ไม่ filter ตาม type
+    const baseList = allRegis;
 
     return baseList.map((row) => {
       // หา object type จริงจาก list ของประเภทงาน
@@ -876,6 +870,7 @@ export default function Registration() {
         form: {
           orderNo: row.regis_order_id || row.order_no || "",
           smeCompanyId: String(row.sme_company_id || ""),
+          smeCompanyName: row.sme_company_name || "",
           customerId: String(row.customer_id || ""),
           customer: row.customer_name || "",
           customerTaxId: row.tax_id || row.customer_tax_id || "",
@@ -975,6 +970,25 @@ export default function Registration() {
       setLineItems([]);
       setBillDiscount(0);
       setIsDrawerOpen(false);
+
+      // ✅ Refresh ข้อมูล allRegis เพื่อให้ Card แสดงข้อมูลใหม่
+      try {
+        const refreshRes = await axios.get(`${apiBase}/api/regis`, {
+          params: { include_items: 1 },
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+
+        const refreshPayload = refreshRes.data;
+        const refreshList = Array.isArray(refreshPayload?.data)
+          ? refreshPayload.data
+          : Array.isArray(refreshPayload)
+            ? refreshPayload
+            : [];
+
+        setAllRegis(refreshList);
+      } catch (refreshErr) {
+        console.error("Failed to refresh regis list:", refreshErr);
+      }
     } catch (err) {
       console.error("Save error:", err);
       const msg =
@@ -1463,9 +1477,10 @@ export default function Registration() {
                         <div className="regis-summary-row">
                           <span className="regis-summary-label">บริษัท SME</span>
                           <span className="regis-summary-value">
-                            {companies.find(
-                              (c) => String(c.id) === String(entry.form.smeCompanyId)
-                            )?.name ||
+                            {entry.form.smeCompanyName ||
+                              companies.find(
+                                (c) => String(c.id) === String(entry.form.smeCompanyId)
+                              )?.company_name ||
                               entry.form.smeCompanyId ||
                               "-"}
                           </span>
@@ -1601,9 +1616,9 @@ export default function Registration() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(modalEntry?.items?.length > 0
-                        ? modalEntry.items
-                        : [normalizeLineItem()]
+                      {(lineItems?.length > 0
+                        ? lineItems
+                        : (modalEntry?.items?.length > 0 ? modalEntry.items : [normalizeLineItem()])
                       ).map((item, idx) => (
                         <tr key={idx}>
                           <td>{item.product_code || "-"}</td>
@@ -1641,8 +1656,8 @@ export default function Registration() {
                     <span>ยอดรวม</span>
                     <strong>
                       {(
-                        modalEntry?.summary?.subtotal ??
-                        summary.subtotal
+                        summary.subtotal ??
+                        modalEntry?.summary?.subtotal
                       ).toFixed(2)}
                     </strong>
                   </div>
@@ -1650,29 +1665,29 @@ export default function Registration() {
                     <span>ส่วนลดท้ายบิล</span>
                     <strong>
                       {(
-                        modalEntry?.summary?.billDiscount ??
-                        summary.billDiscount
+                        summary.billDiscount ??
+                        modalEntry?.summary?.billDiscount
                       ).toFixed(2)}
                     </strong>
                   </div>
                   <div className="regis-summary-chip">
                     <span>VAT</span>
                     <strong>
-                      {(modalEntry?.summary?.vat ?? summary.vat).toFixed(2)}
+                      {(summary.vat ?? modalEntry?.summary?.vat).toFixed(2)}
                     </strong>
                   </div>
                   <div className="regis-summary-chip">
                     <span>หัก WHT</span>
                     <strong>
-                      {(modalEntry?.summary?.wht ?? summary.wht).toFixed(2)}
+                      {(summary.wht ?? modalEntry?.summary?.wht).toFixed(2)}
                     </strong>
                   </div>
                   <div className="regis-summary-chip total">
                     <span>ยอดสุทธิ</span>
                     <strong>
-                      {(modalEntry?.summary?.total ?? summary.total).toFixed(
-                        2
-                      )}
+                      {(summary.total ??
+                        modalEntry?.summary?.total
+                      ).toFixed(2)}
                     </strong>
                   </div>
                 </div>
