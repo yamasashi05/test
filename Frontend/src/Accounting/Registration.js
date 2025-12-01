@@ -766,6 +766,7 @@ export default function Registration() {
       setFormErrors([]);
       setSaving(true);
 
+      // NOTE: payload ยังส่งเหมือนเดิม (ไม่ส่ง VAT/WHT ออกไป)
       const payload = {
         sme_company_id: Number(manualForm.smeCompanyId),
         regis_type: selectedType.id,
@@ -959,6 +960,40 @@ export default function Registration() {
           box-sizing: border-box;
           font-size: 13px;
           padding: 6px 8px;
+        }
+
+        /* กล่องสรุปยอดรวมใต้ตาราง (เหมือน style Invoice) */
+        .items-summary {
+          margin-top: 10px;
+          display: flex;
+          justify-content: flex-end;
+        }
+        .items-summary-box {
+          min-width: 260px;
+          max-width: 320px;
+          background: #f9fafb;
+          border-radius: 12px;
+          border: 1px solid #e5e7eb;
+          padding: 10px 14px;
+          font-size: 13px;
+          color: #111827;
+          box-shadow: 0 6px 18px rgba(15,23,42,0.04);
+        }
+        .items-summary-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 4px;
+        }
+        .items-summary-row span:last-child {
+          font-variant-numeric: tabular-nums;
+        }
+        .items-summary-row.net {
+          margin-top: 4px;
+          padding-top: 4px;
+          border-top: 1px dashed #e5e7eb;
+          font-weight: 700;
+          color: #047857;
         }
 
         .drawer-close-btn {
@@ -1190,6 +1225,16 @@ export default function Registration() {
             ))}
           </div>
         )}
+        <div className="mt-2 d-flex justify-content-end">
+          <a
+            href={`/registration-paper/1`}   // ⭐ เปลี่ยนเป็น id ที่ต้องการดู
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-success btn-sm"
+          >
+            ดูเอกสาร (Paper)
+          </a>
+        </div>
 
         {selectedType && (
           <section className="regis-summary-section">
@@ -1844,6 +1889,7 @@ export default function Registration() {
                   >
                     {saving ? "กำลังบันทึก..." : "บันทึก"}
                   </button>
+
                 </div>
               </div>
 
