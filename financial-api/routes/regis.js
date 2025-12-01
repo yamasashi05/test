@@ -1,4 +1,3 @@
-
 const express = require("express");
 const router = express.Router();
 const db = require("../db");
@@ -23,17 +22,9 @@ function sendError(res, error, status = 500) {
 }
 
 // -------------------------------
-// Helper: generate regis_order_id (ใช้ตอน INSERT จริง)
-// Format: <type_name>-<YY><MM><running 4 digits>
-// Example: VISA-2511-0005
-// - type_name จาก regis_type.id
-// - YY ปีคริสต์ศักราช 2 หลัก
-// - MM เดือน 2 หลัก
-// - running number รีเซ็ตเมื่อ YY+MM เปลี่ยน
-// ใช้ conn (transaction) + FOR UPDATE กัน race condition
+// Helper: generate regis_order_id
 // -------------------------------
 async function generateRegisOrderId(conn, regisTypeId) {
-    // 1) ดึง type_name
     const [typeRows] = await conn.query(
         "SELECT type_name FROM regis_type WHERE id = ? LIMIT 1",
         [regisTypeId]
@@ -43,19 +34,17 @@ async function generateRegisOrderId(conn, regisTypeId) {
         throw new Error("ไม่พบ regis_type ที่ระบุ (generateRegisOrderId)");
     }
 
-    const typeName = typeRows[0].type_name; // เช่น 'RD', 'VISA'
+    const typeName = typeRows[0].type_name;
 
-    // 2) ปี / เดือน ปัจจุบัน
     const now = new Date();
-    const year = now.getFullYear() % 100; // 2025 -> 25
-    const month = now.getMonth() + 1; // 0-based -> +1
+    const year = now.getFullYear() % 100;
+    const month = now.getMonth() + 1;
 
     const yy = String(year).padStart(2, "0");
     const mm = String(month).padStart(2, "0");
 
-    const prefix = `${typeName}-${yy}${mm}`; // VISA-2511
+    const prefix = `${typeName}-${yy}${mm}`;
 
-    // 3) หาเลขล่าสุดของ prefix นี้ (lock แถวด้วย FOR UPDATE)
     const [rows] = await conn.query(
         `
       SELECT regis_order_id
@@ -70,20 +59,19 @@ async function generateRegisOrderId(conn, regisTypeId) {
 
     let nextSeq = 1;
     if (rows.length) {
-        const lastId = rows[0].regis_order_id; // เช่น VISA-2511-0005
+        const lastId = rows[0].regis_order_id;
         const match = lastId.match(/(\d+)$/);
         if (match) {
-            nextSeq = parseInt(match[1], 10) + 1; // 5 -> 6
+            nextSeq = parseInt(match[1], 10) + 1;
         }
     }
 
-    const seqStr = String(nextSeq).padStart(4, "0"); // 0006
+    const seqStr = String(nextSeq).padStart(4, "0");
     return `${prefix}-${seqStr}`;
 }
 
 // -------------------------------
-// Helper: preview next regis_order_id (ใช้ให้ FE ดูเฉยๆ)
-// ไม่ใช้ transaction / FOR UPDATE / INSERT
+// Helper: preview next regis_order_id
 // -------------------------------
 async function previewNextRegisOrderId(regisTypeId) {
     const [typeRows] = await db
@@ -104,7 +92,7 @@ async function previewNextRegisOrderId(regisTypeId) {
     const yy = String(year).padStart(2, "0");
     const mm = String(month).padStart(2, "0");
 
-    const prefix = `${typeName}-${yy}${mm}`; // VISA-2511
+    const prefix = `${typeName}-${yy}${mm}`;
 
     const [rows] = await db
         .promise()
@@ -134,7 +122,6 @@ async function previewNextRegisOrderId(regisTypeId) {
 
 // -------------------------------
 // GET /api/regis
-// ดึงรายการ regis ทั้งหมด + join
 // -------------------------------
 router.get("/", authenticateToken, (req, res) => {
     const sql = `
@@ -162,6 +149,14 @@ router.get("/", authenticateToken, (req, res) => {
       r.invoice_status,
       r.prepared_by,
       r.date_finish,
+
+      -- ⭐ NEW: summary fields
+      r.subtotal,
+      r.discount,
+      r.vat,
+      r.wht,
+      r.total,
+
       r.created_at,
       r.updated_at
     FROM regis r
@@ -180,7 +175,6 @@ router.get("/", authenticateToken, (req, res) => {
 
 // -------------------------------
 // GET /api/regis/customers
-// ดึงรายชื่อลูกค้า + tax_id + ที่อยู่
 // -------------------------------
 router.get("/customers", authenticateToken, (req, res) => {
     const sql = `
@@ -205,7 +199,6 @@ router.get("/customers", authenticateToken, (req, res) => {
 
 // -------------------------------
 // GET /api/regis/sme-companies
-// ดึงรายชื่อบริษัทแบบย่อ (id + company_name เท่านั้น)
 // -------------------------------
 router.get("/sme-companies", authenticateToken, (req, res) => {
     const sql = `
@@ -223,8 +216,7 @@ router.get("/sme-companies", authenticateToken, (req, res) => {
 });
 
 // -------------------------------
-// GET /api/regis/next-order-id?regis_type=ID
-// preview เลขถัดไปสำหรับประเภทนั้น ๆ
+// GET /api/regis/next-order-id
 // -------------------------------
 router.get("/next-order-id", authenticateToken, async (req, res) => {
     try {
@@ -247,12 +239,10 @@ router.get("/next-order-id", authenticateToken, async (req, res) => {
 
 // -------------------------------
 // GET /api/regis/:id/form
-// ดึงข้อมูลสำหรับหน้าแบบฟอร์ม (หัว + รายการสินค้า)
 // -------------------------------
 router.get("/:id/form", authenticateToken, async (req, res) => {
     try {
         const { id } = req.params;
-
 
         const [headerRows] = await db.promise().query(
             `
@@ -277,7 +267,15 @@ router.get("/:id/form", authenticateToken, async (req, res) => {
         c.subdistrict,
         c.district,
         c.province,
-        c.zipcode
+        c.zipcode,
+
+        -- ⭐ NEW
+        r.subtotal,
+        r.discount,
+        r.vat,
+        r.wht,
+        r.total
+
       FROM regis r
       JOIN sme_company sc ON r.sme_company_id = sc.id
       JOIN regis_type rt  ON r.regis_type     = rt.id
@@ -294,7 +292,6 @@ router.get("/:id/form", authenticateToken, async (req, res) => {
 
         const header = headerRows[0];
 
-
         const [itemRows] = await db.promise().query(
             `
       SELECT
@@ -306,6 +303,14 @@ router.get("/:id/form", authenticateToken, async (req, res) => {
         i.quantity,
         i.amount,
         i.description,
+
+        -- ⭐ NEW: item tax/discount fields
+        i.item_discount,
+        i.item_wht_mode,
+        i.item_wht_value,
+        i.item_vat_percent,
+        i.remark,
+
         i.created_by,
         i.created_at,
         i.updated_at
@@ -333,8 +338,7 @@ router.get("/:id/form", authenticateToken, async (req, res) => {
 });
 
 // -------------------------------
-// GET /api/regis/:id
-// ดึง regis 1 รายการ + join (เฉพาะหัวเอกสาร)
+// GET /api/regis/:id (เฉพาะหัวเอกสาร)
 // -------------------------------
 router.get("/:id", authenticateToken, (req, res) => {
     const { id } = req.params;
@@ -364,6 +368,14 @@ router.get("/:id", authenticateToken, (req, res) => {
       r.invoice_status,
       r.prepared_by,
       r.date_finish,
+
+      -- ⭐ NEW summary fields
+      r.subtotal,
+      r.discount,
+      r.vat,
+      r.wht,
+      r.total,
+
       r.created_at,
       r.updated_at
     FROM regis r
@@ -386,8 +398,6 @@ router.get("/:id", authenticateToken, (req, res) => {
 
 // -------------------------------
 // POST /api/regis
-// สร้าง regis + regis_items (หลายรายการ)
-// regis_order_id ให้ backend gen เอง
 // -------------------------------
 router.post("/", authenticateToken, async (req, res) => {
     let conn;
@@ -407,8 +417,14 @@ router.post("/", authenticateToken, async (req, res) => {
             prepared_by,
             date_finish,
             items,
-        } = req.body || {};
 
+            // ⭐ NEW: summary fields จาก FE
+            subtotal,
+            discount,
+            vat,
+            wht,
+            total,
+        } = req.body || {};
 
         if (!sme_company_id || !regis_type || !customer_id) {
             return sendError(
@@ -424,14 +440,20 @@ router.post("/", authenticateToken, async (req, res) => {
                 ? invoice_status
                 : "no_invoice";
 
+        // normalise number fields (กัน undefined)
+        const safeSubtotal = Number(subtotal) || 0;
+        const safeDiscount = Number(discount) || 0;
+        const safeVat = Number(vat) || 0;
+        const safeWht = Number(wht) || 0;
+        const safeTotal = Number(total) || 0;
 
         conn = await db.promise().getConnection();
         await conn.beginTransaction();
 
-        // 1) gen regis_order_id ตาม type + ปี + เดือน (lock ด้วย FOR UPDATE)
+        // 1) gen regis_order_id
         const regis_order_id = await generateRegisOrderId(conn, regis_type);
 
-        // 2) กันซ้ำเผื่อ case แปลก ๆ (จริง ๆ FOR UPDATE + UNIQUE ก็น่าจะพอ)
+        // 2) กันซ้ำ
         const [dup] = await conn.query(
             "SELECT id FROM regis WHERE regis_order_id = ? LIMIT 1",
             [regis_order_id]
@@ -447,7 +469,7 @@ router.post("/", authenticateToken, async (req, res) => {
             );
         }
 
-        // 3) INSERT หัว regis
+        // 3) INSERT หัว regis (เพิ่ม summary fields)
         const [insertResult] = await conn.query(
             `
         INSERT INTO regis (
@@ -459,9 +481,14 @@ router.post("/", authenticateToken, async (req, res) => {
           project_name,
           invoice_status,
           prepared_by,
-          date_finish
+          date_finish,
+          subtotal,
+          discount,
+          vat,
+          wht,
+          total
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
             [
                 sme_company_id,
@@ -473,21 +500,44 @@ router.post("/", authenticateToken, async (req, res) => {
                 finalInvoiceStatus,
                 prepared_by || null,
                 date_finish || null,
+                safeSubtotal,
+                safeDiscount,
+                safeVat,
+                safeWht,
+                safeTotal,
             ]
         );
 
         const newRegisId = insertResult.insertId;
 
-        // 4) INSERT items
+        // 4) INSERT items (เพิ่ม tax/discount fields)
         if (Array.isArray(items) && items.length > 0) {
             for (const rawItem of items) {
                 if (!rawItem) continue;
-                const { product_code, quantity, amount, description } = rawItem;
+                const {
+                    product_code,
+                    quantity,
+                    amount,
+                    description,
+
+                    item_discount,
+                    item_wht_mode,
+                    item_wht_value,
+                    item_vat_percent,
+                    remark,
+                } = rawItem;
 
                 if (!product_code) continue;
 
                 const qty = Number(quantity) || 1;
                 const amt = Number(amount) || 0;
+                const disc = Number(item_discount) || 0;
+                const whtMode =
+                    item_wht_mode === "percent" || item_wht_mode === "amount"
+                        ? item_wht_mode
+                        : "none";
+                const whtVal = Number(item_wht_value) || 0;
+                const vatPct = Number(item_vat_percent) || 0;
 
                 await conn.query(
                     `
@@ -497,21 +547,37 @@ router.post("/", authenticateToken, async (req, res) => {
               quantity,
               amount,
               description,
+              item_discount,
+              item_wht_mode,
+              item_wht_value,
+              item_vat_percent,
+              remark,
               created_by
             )
-            VALUES (?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `,
-                    [newRegisId, product_code, qty, amt, description || null, createdBy]
+                    [
+                        newRegisId,
+                        product_code,
+                        qty,
+                        amt,
+                        description || null,
+                        disc,
+                        whtMode,
+                        whtVal,
+                        vatPct,
+                        remark || null,
+                        createdBy,
+                    ]
                 );
             }
         }
-
 
         await conn.commit();
         conn.release();
         conn = null;
 
-        // 5) ดึงข้อมูลที่สร้างแล้วกลับไปให้ FE
+        // 5) ดึงข้อมูลที่สร้างแล้วกลับให้ FE
         const [headerRows] = await db.promise().query(
             `
         SELECT
@@ -538,6 +604,13 @@ router.post("/", authenticateToken, async (req, res) => {
           r.invoice_status,
           r.prepared_by,
           r.date_finish,
+
+          r.subtotal,
+          r.discount,
+          r.vat,
+          r.wht,
+          r.total,
+
           r.created_at,
           r.updated_at
         FROM regis r
@@ -562,6 +635,11 @@ router.post("/", authenticateToken, async (req, res) => {
           i.quantity,
           i.amount,
           i.description,
+          i.item_discount,
+          i.item_wht_mode,
+          i.item_wht_value,
+          i.item_vat_percent,
+          i.remark,
           i.created_by,
           i.created_at,
           i.updated_at
@@ -602,12 +680,10 @@ router.post("/", authenticateToken, async (req, res) => {
 
         return sendError(res, err);
     }
-
 });
 
 // -------------------------------
-// PUT /api/regis/:id
-// partial update (ไม่ให้แก้ regis_order_id / created_by)
+// PUT /api/regis/:id (ยังไม่ได้รองรับแก้ summary fields / items)
 // -------------------------------
 router.put("/:id", authenticateToken, (req, res) => {
     const { id } = req.params;
@@ -619,6 +695,8 @@ router.put("/:id", authenticateToken, (req, res) => {
         invoice_status,
         prepared_by,
         date_finish,
+        // NOTE: ถ้าจะให้แก้ subtotal/vat/wht/total ผ่าน PUT
+        // สามารถ destructure มาแล้วเติม logic ได้
     } = req.body || {};
 
     const fields = [];
@@ -653,7 +731,6 @@ router.put("/:id", authenticateToken, (req, res) => {
         params.push(invoice_status);
     }
     if (prepared_by !== undefined) {
-
         fields.push("prepared_by = ?");
         params.push(prepared_by || null);
     }
@@ -678,7 +755,6 @@ router.put("/:id", authenticateToken, (req, res) => {
         if (result.affectedRows === 0) {
             return sendError(res, "ไม่พบ regis ที่ต้องการแก้ไข", 404);
         }
-
 
         const selectSql = `
       SELECT
@@ -705,6 +781,13 @@ router.put("/:id", authenticateToken, (req, res) => {
         r.invoice_status,
         r.prepared_by,
         r.date_finish,
+
+        r.subtotal,
+        r.discount,
+        r.vat,
+        r.wht,
+        r.total,
+
         r.created_at,
         r.updated_at
       FROM regis r
