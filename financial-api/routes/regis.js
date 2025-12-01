@@ -122,9 +122,14 @@ async function previewNextRegisOrderId(regisTypeId) {
 
 // -------------------------------
 // GET /api/regis
+//   รองรับ query:
+//   - regis_type: id ของ regis_type  (เช่น VISA)
+//   - limit: จำนวนเอกสารที่ต้องการ (ใช้ 1 สำหรับ preview)
 // -------------------------------
 router.get("/", authenticateToken, (req, res) => {
-    const sql = `
+    const { regis_type, limit } = req.query;
+
+    let sql = `
     SELECT
       r.id,
       r.regis_order_id,
@@ -145,12 +150,20 @@ router.get("/", authenticateToken, (req, res) => {
       c.surname                    AS customer_surname,
       c.short_name                 AS customer_short_name,
 
+      -- ⭐ เพิ่ม field ลูกค้าไว้ใช้ใน preview ด้วย
+      c.tax_id                     AS customer_tax_id,
+      c.address,
+      c.subdistrict,
+      c.district,
+      c.province,
+      c.zipcode,
+
       r.project_name,
       r.invoice_status,
       r.prepared_by,
       r.date_finish,
 
-      -- ⭐ NEW: summary fields
+      -- summary fields
       r.subtotal,
       r.discount,
       r.vat,
@@ -164,14 +177,28 @@ router.get("/", authenticateToken, (req, res) => {
     JOIN regis_type rt  ON r.regis_type     = rt.id
     JOIN customers c    ON r.customer_id    = c.id
     JOIN users u        ON r.created_by     = u.id
-    ORDER BY r.created_at DESC, r.id DESC
   `;
 
-    db.query(sql, (err, results) => {
+    const params = [];
+
+    if (regis_type) {
+        sql += " WHERE r.regis_type = ? ";
+        params.push(regis_type);
+    }
+
+    sql += " ORDER BY r.created_at DESC, r.id DESC ";
+
+    if (limit) {
+        sql += " LIMIT ? ";
+        params.push(parseInt(limit, 10) || 1);
+    }
+
+    db.query(sql, params, (err, results) => {
         if (err) return sendError(res, err);
         sendSuccess(res, results, "ดึงรายการ regis สำเร็จ");
     });
 });
+
 
 // -------------------------------
 // GET /api/regis/customers
