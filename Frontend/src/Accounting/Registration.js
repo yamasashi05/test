@@ -1084,6 +1084,16 @@ export default function Registration() {
             ))}
           </div>
         )}
+        <div className="mt-2 d-flex justify-content-end">
+          <a
+            href={`/registration-paper/1`}   // ⭐ เปลี่ยนเป็น id ที่ต้องการดู
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-success btn-sm"
+          >
+            ดูเอกสาร (Paper)
+          </a>
+        </div>
 
         {selectedType && (
           <>
@@ -1541,6 +1551,7 @@ export default function Registration() {
                   >
                     {saving ? "กำลังบันทึก..." : "บันทึก"}
                   </button>
+
                 </div>
               </div>
 
