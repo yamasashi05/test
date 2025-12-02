@@ -1433,18 +1433,6 @@ export default function Registration() {
           </div>
         )}
 
-        <div className="mt-2 d-flex justify-content-end">
-          <a
-            href={`/registration-paper/1`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-success btn-sm"
-          >
-            {/* ⭐ เปลี่ยนเป็น id ที่ต้องการดู */}
-            ดูเอกสาร (Paper)
-          </a>
-        </div>
-
         {/* === สรุปงานทะเบียนทั้งหมด / ตามหมวดที่เลือก === */}
         {previewEntries.length > 0 && (
           <section className="regis-summary-section">
