@@ -202,12 +202,12 @@ router.get("/", authenticateToken, async (req, res) => {
 
         const [rows] = await db.promise().query(sql, params);
 
-        // ถ้าไม่ต้องการ items ก็ส่งแค่นี้พอ
+
         if (!withItems || rows.length === 0) {
             return sendSuccess(res, rows, "ดึงรายการ regis สำเร็จ");
         }
 
-        // ดึง regis_items ตาม id ทั้งหมด
+        
         const ids = rows.map((r) => r.id);
         const [itemRows] = await db.promise().query(
             `

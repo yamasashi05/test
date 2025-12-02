@@ -3,6 +3,52 @@ import "./RegistrationPaper.css";
 import logo from "./favicon.jpg";
 import axios from "axios";
 import { useParams } from "react-router-dom";
+// ===================================================
+// แปลงจำนวนเงินเป็นคำอ่านภาษาไทย
+// ===================================================
+function ThaiBahtText(num) {
+  num = Number(num);
+  if (isNaN(num)) return "";
+
+  const txtNumArr = ["ศูนย์", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"];
+  const txtDigitArr = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน", "ล้าน"];
+
+  let baht = Math.floor(num);
+  let satang = Math.round((num - baht) * 100);
+
+  function readNumber(n) {
+    let result = "";
+    let digit = 0;
+
+    while (n > 0) {
+      const d = n % 10;
+      const unit = txtDigitArr[digit];
+
+      if (d !== 0) {
+        let txt = txtNumArr[d];
+        if (digit === 1 && d === 1) txt = "เอ็ด";
+        if (digit === 1 && d === 2) txt = "ยี่";
+        if (digit === 0 && d === 1 && n > 10) txt = "เอ็ด";
+
+        result = txt + unit + result;
+      }
+      digit++;
+      n = Math.floor(n / 10);
+    }
+
+    return result || "ศูนย์";
+  }
+
+  let result = readNumber(baht) + "บาท";
+
+  if (satang === 0) {
+    result += "ถ้วน";
+  } else {
+    result += readNumber(satang) + "สตางค์";
+  }
+
+  return result;
+}
 
 export default function RegistrationPaper({ copyType = "ต้นฉบับ" }) {
   const { id } = useParams();
@@ -24,18 +70,50 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ" }
         headers: { Authorization: `Bearer ${token}` },
       })
       .then((res) => {
-        console.log("API RAW:", res.data);
-
-        // ดึง order กับ items ออกมาจาก res.data.data
-        const data = res.data.data || res.data || {};
-
-        // ถ้า backend ส่งแบบ: { order: {...}, items: [...] }
+        const data = res.data.data || {};
         const order = data.order || data.regis || data;
         const items = data.items || data.regis_items || [];
+
         console.log("ORDER:", order);
         console.log("ITEMS:", items);
 
-        // แปลงข้อมูลให้เป็นรูปแบบที่หน้า PDF ใช้
+        const mappedItems = items.map((i) => {
+          const price = Number(i.amount || 0);
+          const qty = Number(i.quantity || 0);
+          const lineTotal = qty * price;
+
+          // WHT -----------------------------------------
+          let wht = 0;
+          if (i.item_wht_mode === "percent") {
+            wht = lineTotal * (Number(i.item_wht_value || 0) / 100);
+          } else if (i.item_wht_mode === "amount") {
+            wht = Number(i.item_wht_value || 0);
+          }
+
+          // VAT -----------------------------------------
+          let vat = lineTotal * (Number(i.item_vat_percent || 0) / 100);
+
+          return {
+            desc: i.product_label,
+            remark: i.remark,
+            qty,
+            price,
+            vatText: i.item_vat_percent,
+            whtText: i.item_wht_value,
+            dcText: i.item_discount,
+            lineTotal,
+            wht,
+            vat,
+          };
+        });
+
+        // SUMMARY รวมทั้งใบ -----------------------------
+        const total = mappedItems.reduce((sum, i) => sum + i.lineTotal, 0);
+        const totalWht = mappedItems.reduce((sum, i) => sum + i.wht, 0);
+        const totalVat = mappedItems.reduce((sum, i) => sum + i.vat, 0);
+
+        const net = total + totalWht + totalVat;
+
         const mapped = {
           orderNo: order.regis_order_id,
           address: order.address,
@@ -45,48 +123,22 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ" }
           companyName: order.sme_company_name,
           zipcode: order.zipcode,
           purpose: order.project_name || "",
-          invoiceStatus:
-            order.invoice_status === "invoice_issued"
-              ? "ออกใบแจ้งหนี้แล้ว"
-              : "ยังไม่ออกใบแจ้งหนี้",
           preparedBy: order.prepared_by || "",
           createdAt: order.created_at,
           dueDate: order.date_finish,
-       
-
-          // รายการในตาราง
-          items: items.map((i) => {
-            const price = Number(i.amount || 0);
-            const qty = Number(i.quantity || 0);
-            const lineTotal = qty * price; // ยอดรวมต่อแถว
-
-            return {
-              desc: i.product_label,
-              qty,
-              price,
-              vatText: i.item_vat_percent,
-              whtText: i.item_wht_value,
-              dcText: i.item_discount,
-              lineTotal,
-            };
-          }),
+          items: mappedItems,
+          total,
+          wht: totalWht,
+          vat: totalVat,
+          net,
         };
-
-        // รวมยอดจากทุกไอเท็ม (ใช้ lineTotal)
-        const total = mapped.items.reduce((sum, i) => sum + i.lineTotal, 0);
-        const wht = total * 0.03; // สมมติหัก ณ ที่จ่าย 3%
-        const net = total - wht;
-
-        mapped.total = total;
-        mapped.wht = wht;
-        mapped.net = net;
 
         setRegis(mapped);
       })
       .catch((err) => {
         console.warn("ใช้ Mock Data เนื่องจาก API มีปัญหา", err);
 
-        
+
       })
       .finally(() => setLoading(false));
   }, [id, apiBase, token]);
@@ -124,7 +176,8 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ" }
         {/* RIGHT SIDE */}
         <div className="rdoc-right">
           <div className="rdoc-right-title">
-            งานทะเบียน <span className="rdoc-right-title-gray">Registration</span> 
+            งานทะเบียน
+            <span className="rdoc-right-title-gray">Registration</span>
             <span style={{
               color: "#6b7280",        // text-gray-500
               fontWeight: "400",
@@ -143,7 +196,8 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ" }
               <b>เลขที่เอกสาร:</b> {regis.orderNo || "-"}
             </div>
             <div>
-              <b>วันที่ออกเอกสาร:</b> {fmt(regis.createdAt)}
+              <b>วันที่ออกเอกสาร:</b> {fmt(regis.dueDate)}
+              {/* {fmt(regis.createdAt)} */}
             </div>
           </div>
         </div>
@@ -181,7 +235,8 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ" }
           </div>
 
           <div className="rdoc-info-block">
-            <b>วันที่นัดหมาย:</b> {fmt(regis.dueDate)}
+            <b>วันที่นัดหมาย:</b>
+            {/* {fmt(regis.dueDate)} */}
             <div className="rdoc-meta-en">Appointment Date</div>
           </div>
 
@@ -191,60 +246,110 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ" }
       {/* ================= TABLE ================= */}
       <table className="rdoc-table">
         <thead>
-                <tr>
-                  <th style={{ width: 43 }}>เลขที่<br /><span className="qdoc-th-en">NO</span></th>
-                  <th style={{ width: "30%" }}>รายการ<br /><span className="qdoc-th-en">Description</span></th>
-                  <th style={{ width: 70 }}>จำนวน<br /><span className="qdoc-th-en">Quantity</span></th>
-                  <th style={{ width: 94 }}>ราคา/หน่วย<br /><span className="qdoc-th-en">Unit Price</span></th>
-                  <th style={{ width: 60 }}>ส่วนลด<br /><span className="qdoc-th-en">Discount</span></th>
-                  <th style={{ width: 60 }}>หัก ณ ที่จ่าย<br /><span className="qdoc-th-en">WHT</span></th>
-                  <th style={{ width: 60 }}>VAT<br /><span className="qdoc-th-en">VAT</span></th>
-                  <th style={{ width: 110 }}>จำนวนเงิน (THB)<br /><span className="qdoc-th-en">Amount</span></th>
-                </tr>
-              </thead>
+          <tr>
+            <th style={{ width: 43 }}>เลขที่<br /><span className="qdoc-th-en">NO</span></th>
+            <th style={{ width: "30%" }}>รายการ<br /><span className="qdoc-th-en">Description</span></th>
+            <th style={{ width: 70 }}>จำนวน<br /><span className="qdoc-th-en">Quantity</span></th>
+            <th style={{ width: 94 }}>ราคา/หน่วย<br /><span className="qdoc-th-en">Unit Price</span></th>
+            <th style={{ width: 60 }}>ส่วนลด<br /><span className="qdoc-th-en">Discount</span></th>
+            <th style={{ width: 60 }}>หัก ณ ที่จ่าย<br /><span className="qdoc-th-en">WHT</span></th>
+            <th style={{ width: 60 }}>VAT<br /><span className="qdoc-th-en">VAT</span></th>
+            <th style={{ width: 110 }}>จำนวนเงิน (THB)<br /><span className="qdoc-th-en">Amount</span></th>
+          </tr>
+        </thead>
 
         <tbody>
           {(regis.items || []).map((item, idx) => (
             <tr key={idx}>
               <td className="rdoc-td-center">{idx + 1}</td>
-              <td className="rdoc-td-desc">{item.desc}</td>
+              <td className="rdoc-td-desc">
+                <div className="rdoc-bold">{item.desc}</div>
+                {item.remark && (
+                  <div className="rdoc-details">: {item.remark}</div>
+                )}
+              </td>
               <td className="rdoc-td-center">{item.qty}</td>
               <td className="rdoc-td-right">
                 {item.price?.toLocaleString()}
               </td>
-             <td className="qdoc-text-right">
-  {Number(item.dcText) === 0 ? "-" : item.dcText}
-</td>
-             <td className="qdoc-text-right">
-  {Number(item.whtText) === 0 ? "-" : item.whtText}
-</td>
+              <td className="qdoc-text-right">
+                {Number(item.dcText) === 0 ? "-" : item.dcText}
+              </td>
+              <td className="qdoc-text-right">
+                {Number(item.whtText) === 0 ? "-" : item.whtText}
+              </td>
 
-<td className="qdoc-text-right">
-  {Number(item.vatText) === 0 ? "-" : item.vatText}
-</td>
-<td className="rdoc-td-right">
+              <td className="qdoc-text-right">
+                {Number(item.vatText) === 0 ? "-" : item.vatText}
+              </td>
+              <td className="rdoc-td-right">
                 {item.lineTotal?.toLocaleString()}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+      {/* ================= AMOUNT IN WORDS (OUTSIDE TABLE) ================= */}
 
-      {/* ================= SUMMARY ================= */}
-      <div className="rdoc-summary">
-        <div className="rdoc-summary-box">
-          <div className="rdoc-summary-row">
-            <span>รวมเป็นเงิน</span>
-            {/* ใช้ total ที่รวมทุกแถวแล้ว */}
-            <span>{regis.total?.toLocaleString() || "0"}</span>
-          </div>
-          <div className="rdoc-summary-row">
-            <span>ค่าหัก ณ ที่จ่าย</span>
-            <span>{regis.wht?.toLocaleString() || "0"}</span>
-          </div>
-          <div className="rdoc-summary-row rdoc-summary-net">
-            <span>ยอดชำระ</span>
-            <span>{regis.net?.toLocaleString() || "0"}</span>
+
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          marginTop: "16px",
+          gap: "20px",
+        }}
+      >
+        {/* LEFT — จำนวนเงินเป็นข้อความ */}
+        <div
+          style={{
+            marginTop: "px",
+            border: "1px solid #e5e7eb",
+            padding: "12px 16px",
+            borderRadius: "8px",
+            fontSize: "14px",
+            color: "#374151",
+            background: "#f9fafb",
+            width: "fit-content",
+            minWidth: "300px",
+            flex: "1",
+          }}
+        >
+          <b>จำนวนเงิน:</b> {ThaiBahtText(regis.net)}
+        </div>
+
+        {/* RIGHT — SUMMARY BOX */}
+        <div className="rdoc-summary"
+          style={{
+            flex: "1",
+            display: "flex",
+            justifyContent: "flex-end"
+          }}>
+          <div className="rdoc-summary-box">
+            <div className="rdoc-summary-row">
+              <span>รวมเป็นเงิน</span>
+              <span>{regis.total?.toLocaleString() || "0"}</span>
+            </div>
+
+            {regis.wht > 0 && (
+              <div className="rdoc-summary-row">
+                <span>ค่าหัก ณ ที่จ่าย</span>
+                <span>{regis.wht.toLocaleString()}</span>
+              </div>
+            )}
+
+            {regis.vat > 0 && (
+              <div className="rdoc-summary-row">
+                <span>จำนวนภาษีมูลค่าเพิ่ม7%</span>
+                <span>{regis.vat.toLocaleString()}</span>
+              </div>
+            )}
+
+            <div className="rdoc-summary-row rdoc-summary-net">
+              <span>ยอดชำระ</span>
+              <span>{regis.net.toLocaleString()}</span>
+            </div>
           </div>
         </div>
       </div>
