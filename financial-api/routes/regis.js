@@ -126,78 +126,134 @@ async function previewNextRegisOrderId(regisTypeId) {
 //   - regis_type: id ของ regis_type  (เช่น VISA)
 //   - limit: จำนวนเอกสารที่ต้องการ (ใช้ 1 สำหรับ preview)
 // -------------------------------
-router.get("/", authenticateToken, (req, res) => {
-    const { regis_type, limit } = req.query;
+// -------------------------------
+// GET /api/regis
+//   query:
+//   - regis_type: id ของ regis_type
+//   - limit: จำนวนเอกสาร
+//   - include_items: "1" ถ้าต้องการดึง regis_items มาด้วย
+// -------------------------------
+router.get("/", authenticateToken, async (req, res) => {
+    try {
+        const { regis_type, limit, include_items } = req.query;
+        const withItems = include_items === "1";
 
-    let sql = `
-    SELECT
-      r.id,
-      r.regis_order_id,
-      r.sme_company_id,
-      sc.company_name              AS sme_company_name,
+        let sql = `
+      SELECT
+        r.id,
+        r.regis_order_id,
+        r.sme_company_id,
+        sc.company_name              AS sme_company_name,
 
-      r.created_by,
-      u.username                   AS created_by_username,
-      u.name                       AS created_by_name,
+        r.created_by,
+        u.username                   AS created_by_username,
+        u.name                       AS created_by_name,
 
-      r.regis_type,
-      rt.type_code                 AS regis_type_code,
-      rt.type_name                 AS regis_type_name,
+        r.regis_type,
+        rt.type_code                 AS regis_type_code,
+        rt.type_name                 AS regis_type_name,
 
-      r.customer_id,
-      c.customer_code,
-      c.name                       AS customer_name,
-      c.surname                    AS customer_surname,
-      c.short_name                 AS customer_short_name,
+        r.customer_id,
+        c.customer_code,
+        c.name                       AS customer_name,
+        c.surname                    AS customer_surname,
+        c.short_name                 AS customer_short_name,
 
-      -- ⭐ เพิ่ม field ลูกค้าไว้ใช้ใน preview ด้วย
-      c.tax_id                     AS customer_tax_id,
-      c.address,
-      c.subdistrict,
-      c.district,
-      c.province,
-      c.zipcode,
+        c.tax_id                     AS customer_tax_id,
+        c.address,
+        c.subdistrict,
+        c.district,
+        c.province,
+        c.zipcode,
 
-      r.project_name,
-      r.invoice_status,
-      r.prepared_by,
-      r.date_finish,
+        r.project_name,
+        r.invoice_status,
+        r.prepared_by,
+        r.date_finish,
 
-      -- summary fields
-      r.subtotal,
-      r.discount,
-      r.vat,
-      r.wht,
-      r.total,
+        r.subtotal,
+        r.discount,
+        r.vat,
+        r.wht,
+        r.total,
 
-      r.created_at,
-      r.updated_at
-    FROM regis r
-    JOIN sme_company sc ON r.sme_company_id = sc.id
-    JOIN regis_type rt  ON r.regis_type     = rt.id
-    JOIN customers c    ON r.customer_id    = c.id
-    JOIN users u        ON r.created_by     = u.id
-  `;
+        r.created_at,
+        r.updated_at
+      FROM regis r
+      JOIN sme_company sc ON r.sme_company_id = sc.id
+      JOIN regis_type rt  ON r.regis_type     = rt.id
+      JOIN customers c    ON r.customer_id    = c.id
+      JOIN users u        ON r.created_by     = u.id
+    `;
 
-    const params = [];
+        const params = [];
 
-    if (regis_type) {
-        sql += " WHERE r.regis_type = ? ";
-        params.push(regis_type);
+        if (regis_type) {
+            sql += " WHERE r.regis_type = ? ";
+            params.push(regis_type);
+        }
+
+        sql += " ORDER BY r.created_at DESC, r.id DESC ";
+
+        if (limit) {
+            sql += " LIMIT ? ";
+            params.push(parseInt(limit, 10) || 1);
+        }
+
+        const [rows] = await db.promise().query(sql, params);
+
+        // ถ้าไม่ต้องการ items ก็ส่งแค่นี้พอ
+        if (!withItems || rows.length === 0) {
+            return sendSuccess(res, rows, "ดึงรายการ regis สำเร็จ");
+        }
+
+        // ดึง regis_items ตาม id ทั้งหมด
+        const ids = rows.map((r) => r.id);
+        const [itemRows] = await db.promise().query(
+            `
+        SELECT
+          i.id,
+          i.regis_id,
+          i.product_code,
+          coa.product_name,
+          i.quantity,
+          i.amount,
+          i.description,
+          i.item_discount,
+          i.item_wht_mode,
+          i.item_wht_value,
+          i.item_vat_percent,
+          i.remark,
+          i.created_by,
+          i.created_at,
+          i.updated_at
+        FROM regis_items i
+        LEFT JOIN chart_of_accounts_sub coa
+          ON i.product_code = coa.product_code
+        WHERE i.regis_id IN (?)
+        ORDER BY i.regis_id, i.id
+      `,
+            [ids]
+        );
+
+        const grouped = {};
+        itemRows.forEach((it) => {
+            if (!grouped[it.regis_id]) grouped[it.regis_id] = [];
+            grouped[it.regis_id].push(it);
+        });
+
+        const resultWithItems = rows.map((r) => ({
+            ...r,
+            items: grouped[r.id] || [],
+        }));
+
+        return sendSuccess(res, resultWithItems, "ดึงรายการ regis + items สำเร็จ");
+    } catch (err) {
+        console.error("GET /api/regis error:", err);
+        return sendError(res, err);
     }
-
-    sql += " ORDER BY r.created_at DESC, r.id DESC ";
-
-    if (limit) {
-        sql += " LIMIT ? ";
-        params.push(parseInt(limit, 10) || 1);
-    }
-
-    db.query(sql, params, (err, results) => {
-        if (err) return sendError(res, err);
-        sendSuccess(res, results, "ดึงรายการ regis สำเร็จ");
-    });
 });
+
 
 
 // -------------------------------

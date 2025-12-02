@@ -1,21 +1,17 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 
-// ---- ค่าเริ่มต้น / ค่าคงที่ ----
 const SELECTED_TYPE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const LINE_ITEMS_CACHE_KEY = "regis_lineitems_draft";
 
-// โหมด WHT (เหมือน Invoice)
 const whtModes = [
   { value: "none", label: "ไม่มี" },
   { value: "percent", label: "%" },
   { value: "amount", label: "จำนวนเงิน" },
 ];
 
-// VAT ที่ใช้บ่อย
 const baseVatRates = ["0", "7"];
 
-// line item เปล่า (แบบเดียวกับ Invoice)
 const BLANK_LINE_ITEM = {
   id: null,
   product_code: "",
@@ -29,7 +25,6 @@ const BLANK_LINE_ITEM = {
   remark: "",
 };
 
-// helper แปลง item ให้มีทุก field ครบเสมอ (กันของเก่า / draft เก่า)
 const normalizeLineItem = (item = {}) => {
   const qty = Number(item.quantity ?? 1) || 1;
   const unit = Number(item.unit_price ?? item.amount ?? 0) || 0;
@@ -51,7 +46,6 @@ const normalizeLineItem = (item = {}) => {
   };
 };
 
-// helper สร้างที่อยู่ลูกค้าจาก object customer
 const buildCustomerAddress = (cust) =>
   [
     cust?.address || "",
@@ -63,7 +57,6 @@ const buildCustomerAddress = (cust) =>
     .filter(Boolean)
     .join(" ");
 
-// helper สร้างที่อยู่จากแถว regis (ข้อมูลจาก DB)
 const buildAddressFromRegisRow = (row) =>
   [
     row.address || "",
@@ -80,39 +73,23 @@ export default function Registration() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedType, setSelectedType] = useState(null);
-
   const [companies, setCompanies] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [itemCatalog, setItemCatalog] = useState([]);
-
-  // line items (โครงสร้างเหมือน Invoice)
   const [lineItems, setLineItems] = useState([]);
-
-  // ส่วนลดทั้งบิล & สรุปยอด
   const [billDiscount, setBillDiscount] = useState(0);
-
-  // modal preview items
   const [isItemsModalOpen, setItemsModalOpen] = useState(false);
   const [activePreviewIndex, setActivePreviewIndex] = useState(null);
-
-  // Drawer
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerWidth, setDrawerWidth] = useState(520);
   const isResizingRef = useRef(false);
-
-  // Preview loading state (ตอนนี้ใช้แค่ setter)
   const [, setLoadingPreview] = useState(false);
-
-  // Regis list (สำหรับเลือก template) — ตอนนี้ใช้แค่ setter
   const [, setSelectedRegisId] = useState(null);
   const [regisList, setRegisList] = useState([]);
   const [allRegis, setAllRegis] = useState([]);
-
-  // Save / validate
   const [saving, setSaving] = useState(false);
   const [formErrors, setFormErrors] = useState([]);
 
-  // ฟอร์มหัวเอกสาร
   const [manualForm, setManualForm] = useState({
     orderNo: "",
     customer: "",
@@ -146,7 +123,6 @@ export default function Registration() {
 
   const initializedTypeRef = useRef(false);
 
-  // ---- localStorage helpers ----
   const cacheHelpers = useMemo(() => {
     const load = (key) => {
       try {
@@ -167,7 +143,7 @@ export default function Registration() {
           JSON.stringify({ data, expires: Date.now() + ttlMs })
         );
       } catch {
-        /* ignore */
+        // ignore
       }
     };
     return { load, save };
@@ -177,7 +153,6 @@ export default function Registration() {
     cacheHelpers.load("regis_selected_type")
   );
 
-  // ---- Drawer width logic ----
   const computeDrawerWidth = useCallback(() => {
     if (typeof window === "undefined") return 520;
     if (window.innerWidth < 640) return window.innerWidth;
@@ -225,7 +200,6 @@ export default function Registration() {
     };
   }, []);
 
-  // ---- สร้างเลข Order placeholder ----
   const formatOrderNo = useCallback((typeItem) => {
     const prefix = (
       typeItem?.type_name ||
@@ -239,7 +213,6 @@ export default function Registration() {
     return `${prefix}-${yy}${mm}-${suffix}`;
   }, []);
 
-  // เรียก backend เอาเลขจริง
   const fetchOrderPreview = useCallback(
     async (typeItem) => {
       if (!apiBase || !typeItem?.id) return;
@@ -261,97 +234,6 @@ export default function Registration() {
     [apiBase, token]
   );
 
-  // โหลด "งานทะเบียนทั้งหมดของประเภทนี้" จาก backend
-  const loadLatestRegisByType = useCallback(
-    async (regisTypeId) => {
-      if (!apiBase || !regisTypeId) return;
-      setLoadingPreview(true);
-
-      try {
-        const res = await axios.get(`${apiBase}/api/regis`, {
-          params: {
-            regis_type: regisTypeId,
-            include_items: 1,
-          },
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-
-        const payload = res.data;
-        const list = Array.isArray(payload?.data)
-          ? payload.data
-          : Array.isArray(payload)
-            ? payload
-            : [];
-
-        setRegisList(list || []);
-
-        if (list && list.length > 0) {
-          const latest = list[0];
-          setSelectedRegisId(latest.regis_id || latest.id || null);
-
-          const itemRows = Array.isArray(latest.items || latest.regis_items)
-            ? latest.items || latest.regis_items
-            : [];
-
-          setManualForm((prev) => ({
-            ...prev,
-            orderNo: latest.regis_order_id || latest.order_no || prev.orderNo,
-            smeCompanyId: String(
-              latest.sme_company_id || prev.smeCompanyId || ""
-            ),
-            customerId: String(latest.customer_id || prev.customerId || ""),
-            customer: latest.customer_name || prev.customer || "",
-            customerTaxId:
-              latest.tax_id ||
-              latest.customer_tax_id ||
-              prev.customerTaxId ||
-              "",
-            customerAddress:
-              buildAddressFromRegisRow(latest) || prev.customerAddress || "",
-            purpose:
-              latest.project_name || latest.project || prev.purpose || "",
-            dueDate:
-              (latest.date_finish ||
-                latest.due_date ||
-                prev.dueDate ||
-                ""
-              ).slice(0, 10),
-          }));
-
-          if (itemRows.length > 0) {
-            setLineItems(
-              itemRows.map((row) =>
-                normalizeLineItem({
-                  id: row.id,
-                  product_code: row.product_code || "",
-                  description: row.description || "",
-                  unit_price: Number(row.amount || row.unit_price || 0) || 0,
-                  quantity: Number(row.quantity || 1) || 1,
-                  item_discount: Number(row.item_discount || 0) || 0,
-                  item_wht_mode: row.item_wht_mode || "none",
-                  item_wht_value: Number(row.item_wht_value || 0) || 0,
-                  item_vat_percent: Number(row.item_vat_percent ?? 7),
-                  remark: row.remark || "",
-                })
-              )
-            );
-          }
-        } else {
-          setSelectedRegisId(null);
-          setLineItems([]);
-        }
-      } catch (err) {
-        console.error("Failed to load regis list:", err);
-        setRegisList([]);
-        setSelectedRegisId(null);
-      } finally {
-        setLoadingPreview(false);
-      }
-    },
-    [apiBase, token]
-  );
-
-  // ---- fetch ประเภทงาน ----
   useEffect(() => {
     const fetchTypes = async () => {
       if (!apiBase) {
@@ -364,7 +246,6 @@ export default function Registration() {
       const hasCached = Array.isArray(cached) && cached.length > 0;
       if (hasCached) {
         setTypes(cached);
-
       }
 
       setLoading(!hasCached);
@@ -381,7 +262,6 @@ export default function Registration() {
             : [];
         setTypes(list);
         cacheHelpers.save("regis_types_cache", list);
-
       } catch (err) {
         const message =
           err.response?.data?.message ||
@@ -396,7 +276,6 @@ export default function Registration() {
     fetchTypes();
   }, [apiBase, token, cacheHelpers]);
 
-  // ---- fetch companies ----
   useEffect(() => {
     const fetchCompanies = async () => {
       if (!apiBase) return;
@@ -421,7 +300,6 @@ export default function Registration() {
     fetchCompanies();
   }, [apiBase, token, cacheHelpers]);
 
-  // ---- fetch customers ----
   useEffect(() => {
     const fetchCustomers = async () => {
       if (!apiBase) return;
@@ -446,7 +324,6 @@ export default function Registration() {
     fetchCustomers();
   }, [apiBase, token, cacheHelpers]);
 
-  // ---- fetch chart-of-accounts-sub (catalog) ----
   useEffect(() => {
     const fetchItemCatalog = async () => {
       if (!apiBase) return;
@@ -491,7 +368,6 @@ export default function Registration() {
     fetchItemCatalog();
   }, [apiBase, token]);
 
-  // ---- fetch regis items (ใช้เป็น template/draft) ----
   useEffect(() => {
     const fetchItems = async () => {
       if (!apiBase) return;
@@ -543,31 +419,40 @@ export default function Registration() {
     fetchItems();
   }, [apiBase, token, cacheHelpers]);
 
-  // ---- handlers ----
   const handleSelectType = (item) => {
     setSelectedType(item);
-    const placeholder = formatOrderNo(item);
 
-    setManualForm((prev) => ({
-      ...prev,
-      ...mockPrefill,
+    const placeholder = formatOrderNo(item);
+    const nextForm = {
+
       orderNo: placeholder,
-      smeCompanyId: prev.smeCompanyId,
-      customerId: prev.customerId,
-      customerTaxId: prev.customerTaxId,
-      customerAddress: prev.customerAddress,
-    }));
+      customer: "",
+      purpose: "",
+      dueDate: "",
+      smeCompanyId: "",
+      customerId: "",
+      customerTaxId: "",
+      customerAddress: "",
+    };
+
+    setManualForm(nextForm);
+
+    const freshItems = [normalizeLineItem()];
+    setLineItems(freshItems);
+    cacheHelpers.save(LINE_ITEMS_CACHE_KEY, freshItems);
+
+    setBillDiscount(0);
+    setFormErrors([]);
 
     storedSelectedTypeRef.current = item;
     cacheHelpers.save("regis_selected_type", item, SELECTED_TYPE_TTL_MS);
+
     setDrawerWidth(computeDrawerWidth());
     setIsDrawerOpen(true);
-
     fetchOrderPreview(item);
-    loadLatestRegisByType(item.id);
   };
 
-  // เลือกงานทะเบียนจาก preview
+
   const handlePickRegisFromPreview = (entry) => {
     setSelectedRegisId(entry.id || null);
 
@@ -584,8 +469,6 @@ export default function Registration() {
   const handleFormChange = (field, value) => {
     setManualForm((prev) => ({ ...prev, [field]: value }));
   };
-
-
 
   const handleCustomerSelect = (customerId) => {
     const selected = customers.find((c) => String(c.id) === String(customerId));
@@ -609,7 +492,6 @@ export default function Registration() {
     }));
   };
 
-  // sync address/tax จาก customerId ถ้า user ยังไม่แก้เอง
   useEffect(() => {
     if (!manualForm.customerId || customers.length === 0) return;
     const selected = customers.find(
@@ -644,7 +526,7 @@ export default function Registration() {
       if (!apiBase) return;
       try {
         const res = await axios.get(`${apiBase}/api/regis`, {
-          params: { include_items: 1 }, // ถ้าไม่ต้องใช้ items ก็ลบได้
+          params: { include_items: 1 },
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
 
@@ -655,7 +537,7 @@ export default function Registration() {
             ? payload
             : [];
 
-        setAllRegis(list);          // เก็บงานทะเบียนทั้งหมด
+        setAllRegis(list);
       } catch (err) {
         console.error("Failed to load all regis:", err);
         setAllRegis([]);
@@ -665,8 +547,6 @@ export default function Registration() {
     fetchAllRegis();
   }, [apiBase, token]);
 
-
-  // เปลี่ยนค่าของแต่ละคอลัมน์ใน row
   const handleLineChange = (idx, field, value) => {
     setLineItems((prev) => {
       const list =
@@ -763,7 +643,6 @@ export default function Registration() {
     setIsDrawerOpen(false);
   };
 
-  // ---- Validation ----
   const validateForm = () => {
     const errors = [];
     if (!selectedType) {
@@ -805,7 +684,6 @@ export default function Registration() {
     return { errors, cleanedItems };
   };
 
-  // ---- สรุปยอด (เหมือน calculate() ใน Invoice) ----
   const summary = useMemo(() => {
     const items = (lineItems || []).map((it) => normalizeLineItem(it));
 
@@ -848,15 +726,12 @@ export default function Registration() {
     };
   }, [lineItems, billDiscount]);
 
-  // preview entries (รองรับหลายการ์ด) จาก regisList
   const previewEntries = useMemo(() => {
     if (!Array.isArray(allRegis) || allRegis.length === 0) return [];
 
-    // แสดงทุกรายการทั้งหมด ไม่ filter ตาม type
     const baseList = allRegis;
 
     return baseList.map((row) => {
-      // หา object type จริงจาก list ของประเภทงาน
       const typeObj =
         types.find(
           (t) =>
@@ -905,13 +780,13 @@ export default function Registration() {
     });
   }, [allRegis, selectedType, types]);
 
-
   const modalEntry =
     activePreviewIndex !== null && previewEntries[activePreviewIndex]
       ? previewEntries[activePreviewIndex]
       : null;
 
-  // ---- Save ไป backend ----
+  const modalSummary = modalEntry?.summary || summary;
+
   const handleFormSave = async () => {
     try {
       const { errors, cleanedItems } = validateForm();
@@ -924,7 +799,6 @@ export default function Registration() {
       setFormErrors([]);
       setSaving(true);
 
-
       const payload = {
         sme_company_id: Number(manualForm.smeCompanyId),
         regis_type: selectedType.id,
@@ -934,13 +808,11 @@ export default function Registration() {
         prepared_by: null,
         date_finish: manualForm.dueDate || null,
 
-
         subtotal: Number(summary.subtotal.toFixed(2)),
         discount: Number(summary.billDiscount.toFixed(2)),
         vat: Number(summary.vat.toFixed(2)),
         wht: Number(summary.wht.toFixed(2)),
         total: Number(summary.total.toFixed(2)),
-
 
         items: cleanedItems.map((it) => ({
           product_code: it.product_code,
@@ -971,7 +843,6 @@ export default function Registration() {
       setBillDiscount(0);
       setIsDrawerOpen(false);
 
-      // ✅ Refresh ข้อมูล allRegis เพื่อให้ Card แสดงข้อมูลใหม่
       try {
         const refreshRes = await axios.get(`${apiBase}/api/regis`, {
           params: { include_items: 1 },
@@ -1003,7 +874,6 @@ export default function Registration() {
     }
   };
 
-  // ---- VAT options ----
   const vatRateOptions = useMemo(() => {
     const set = new Set(baseVatRates);
     (lineItems || []).forEach((it) => {
@@ -1018,7 +888,6 @@ export default function Registration() {
     return Array.from(set);
   }, [lineItems]);
 
-  // ---- styles + UI ----
   return (
     <div
       style={{
@@ -1139,7 +1008,6 @@ export default function Registration() {
           padding: 6px 8px;
         }
 
-
         .items-summary {
           margin-top: 10px;
           display: flex;
@@ -1246,7 +1114,6 @@ export default function Registration() {
           color: #4338ca;
         }
 
-
         .regis-summary-section { margin-top: 28px; }
         .regis-summary-title { font-weight: 800; color: #111827; font-size: 18px; margin-bottom: 10px; }
         .regis-summary-grid {
@@ -1268,7 +1135,7 @@ export default function Registration() {
           flex-direction: column;
           gap: 12px;
           cursor: pointer;
-          transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+          transition: transform 0.15s.ease, box-shadow 0.15s.ease, border-color 0.15s.ease;
           width: 100%;
           max-width: 680px;
         }
@@ -1327,7 +1194,6 @@ export default function Registration() {
           color: #4338ca;
           font-weight: 800;
         }
-
 
         .regis-modal-backdrop {
           position: fixed;
@@ -1426,140 +1292,161 @@ export default function Registration() {
           </a>
         </div>
 
-          <div className="regis-summary-grid">
-            {/* === สรุปงานทะเบียนทั้งหมด / ตามหมวดที่เลือก === */}
-            {previewEntries.length > 0 && (
-              <section className="regis-summary-section">
-                <h6 className="regis-summary-title">
-                  {selectedType
-                    ? "งานทะเบียนของหมวดนี้"
-                    : "งานทะเบียนทั้งหมดในระบบ"}
-                </h6>
+        <div className="regis-summary-grid">
+          {/* === สรุปงานทะเบียนทั้งหมด / ตามหมวดที่เลือก === */}
+          {previewEntries.length > 0 && (
+            <section className="regis-summary-section">
+              <h6 className="regis-summary-title">
+                {selectedType
+                  ? "งานทะเบียนของหมวดนี้"
+                  : "งานทะเบียนทั้งหมดในระบบ"}
+              </h6>
 
-                <div className="regis-summary-grid">
-                  {previewEntries.map((entry, idx) => (
-                    <div
-                      className="regis-summary-card"
-                      role="button"
-                      key={entry.id || idx}
-                      onClick={() => {
-                        handlePickRegisFromPreview(entry);
-                        setActivePreviewIndex(idx);
-                        setItemsModalOpen(true);
-                      }}
-                    >
-                      {/* === Badge + จำนวนรายการ === */}
-                      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                        <span className="regis-summary-badge">
-                          คลิกเพื่อดูรายการสินค้า/บริการ
-                        </span>
-                        <span className="badge text-bg-light">
-                          {entry.items.length || 1} รายการ
+              <div className="regis-summary-grid">
+                {previewEntries.map((entry, idx) => (
+                  <div
+                    className="regis-summary-card"
+                    role="button"
+                    key={entry.id || idx}
+                    onClick={() => {
+                      handlePickRegisFromPreview(entry);
+                      setActivePreviewIndex(idx);
+                      setItemsModalOpen(true);
+                    }}
+                  >
+                    {/* === Badge + จำนวนรายการ === */}
+                    <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                      <span className="regis-summary-badge">
+                        คลิกเพื่อดูรายการสินค้า/บริการ
+                      </span>
+                      <span className="badge text-bg-light">
+                        {entry.items.length || 1} รายการ
+                      </span>
+                    </div>
+
+                    {/* === Block รายละเอียดเอกสาร === */}
+                    <div className="regis-summary-block">
+                      <div className="regis-summary-row">
+                        <span className="regis-summary-label">ประเภทงาน</span>
+                        <span className="regis-summary-value">
+                          {entry.type?.type_name ||
+                            entry.type?.type_code ||
+                            "-"}
                         </span>
                       </div>
 
-                      {/* === Block รายละเอียดเอกสาร === */}
-                      <div className="regis-summary-block">
-                        <div className="regis-summary-row">
-                          <span className="regis-summary-label">ประเภทงาน</span>
-                          <span className="regis-summary-value">
-                            {entry.type?.type_name || entry.type?.type_code || "-"}
-                          </span>
-                        </div>
-
-                        <div className="regis-summary-row">
-                          <span className="regis-summary-label">Order No.</span>
-                          <span className="regis-summary-value">
-                            {entry.form.orderNo || "-"}
-                          </span>
-                        </div>
-
-                        <div className="regis-summary-row">
-                          <span className="regis-summary-label">บริษัท SME</span>
-                          <span className="regis-summary-value">
-                            {entry.form.smeCompanyName ||
-                              companies.find(
-                                (c) => String(c.id) === String(entry.form.smeCompanyId)
-                              )?.company_name ||
-                              entry.form.smeCompanyId ||
-                              "-"}
-                          </span>
-                        </div>
-
-                        <div className="regis-summary-row">
-                          <span className="regis-summary-label">ชื่อลูกค้า</span>
-                          <span className="regis-summary-value">
-                            {entry.form.customer ||
-                              customers.find(
-                                (c) => String(c.id) === String(entry.form.customerId)
-                              )?.name ||
-                              "-"}
-                          </span>
-                        </div>
-
-                        <div className="regis-summary-row">
-                          <span className="regis-summary-label">กำหนดวัน</span>
-                          <span className="regis-summary-value">
-                            {entry.form.dueDate || "-"}
-                          </span>
-                        </div>
-
-                        <div className="regis-summary-row">
-                          <span className="regis-summary-label">เลขผู้เสียภาษี</span>
-                          <span className="regis-summary-value">
-                            {entry.form.customerTaxId || "ไม่ระบุ"}
-                          </span>
-                        </div>
-
-                        <div className="regis-summary-row">
-                          <span className="regis-summary-label">ที่อยู่ลูกค้า</span>
-                          <span className="regis-summary-value">
-                            {entry.form.customerAddress || "ไม่ระบุ"}
-                          </span>
-                        </div>
-
-                        <div className="regis-summary-row">
-                          <span className="regis-summary-label">ชื่อโปรเจ็กต์ / งาน</span>
-                          <span className="regis-summary-value">
-                            {entry.form.purpose || "-"}
-                          </span>
-                        </div>
+                      <div className="regis-summary-row">
+                        <span className="regis-summary-label">Order No.</span>
+                        <span className="regis-summary-value">
+                          {entry.form.orderNo || "-"}
+                        </span>
                       </div>
 
-                      {/* === Footer Summary === */}
-                      <div className="regis-summary-footer">
-                        <div className="regis-summary-chip">
-                          <span>ยอดรวม</span>
-                          <strong>{entry.summary.subtotal.toFixed(2)}</strong>
-                        </div>
+                      <div className="regis-summary-row">
+                        <span className="regis-summary-label">บริษัท SME</span>
+                        <span className="regis-summary-value">
+                          {entry.form.smeCompanyName ||
+                            companies.find(
+                              (c) =>
+                                String(c.id) === String(entry.form.smeCompanyId)
+                            )?.company_name ||
+                            entry.form.smeCompanyId ||
+                            "-"}
+                        </span>
+                      </div>
 
-                        <div className="regis-summary-chip">
-                          <span>ส่วนลดท้ายบิล</span>
-                          <strong>{entry.summary.billDiscount.toFixed(2)}</strong>
-                        </div>
+                      <div className="regis-summary-row">
+                        <span className="regis-summary-label">ชื่อลูกค้า</span>
+                        <span className="regis-summary-value">
+                          {entry.form.customer ||
+                            customers.find(
+                              (c) =>
+                                String(c.id) === String(entry.form.customerId)
+                            )?.name ||
+                            "-"}
+                        </span>
+                      </div>
 
-                        <div className="regis-summary-chip">
-                          <span>VAT</span>
-                          <strong>{entry.summary.vat.toFixed(2)}</strong>
-                        </div>
+                      <div className="regis-summary-row">
+                        <span className="regis-summary-label">กำหนดวัน</span>
+                        <span className="regis-summary-value">
+                          {entry.form.dueDate || "-"}
+                        </span>
+                      </div>
 
-                        <div className="regis-summary-chip">
-                          <span>หัก WHT</span>
-                          <strong>{entry.summary.wht.toFixed(2)}</strong>
-                        </div>
+                      <div className="regis-summary-row">
+                        <span className="regis-summary-label">
+                          เลขผู้เสียภาษี
+                        </span>
+                        <span className="regis-summary-value">
+                          {entry.form.customerTaxId || "ไม่ระบุ"}
+                        </span>
+                      </div>
 
-                        <div className="regis-summary-chip total">
-                          <span>ยอดสุทธิ</span>
-                          <strong>{entry.summary.total.toFixed(2)}</strong>
-                        </div>
+                      <div className="regis-summary-row">
+                        <span className="regis-summary-label">
+                          ที่อยู่ลูกค้า
+                        </span>
+                        <span className="regis-summary-value">
+                          {entry.form.customerAddress || "ไม่ระบุ"}
+                        </span>
+                      </div>
+
+                      <div className="regis-summary-row">
+                        <span className="regis-summary-label">
+                          ชื่อโปรเจ็กต์ / งาน
+                        </span>
+                        <span className="regis-summary-value">
+                          {entry.form.purpose || "-"}
+                        </span>
                       </div>
                     </div>
-                  ))}
-                </div>
-              </section>
-            )}
-          </div>
 
+                    {/* === Footer Summary ใช้ entry.summary ของแต่ละเอกสาร === */}
+                    <div className="regis-summary-footer">
+                      {(() => {
+                        const s = entry.summary || {
+                          subtotal: 0,
+                          billDiscount: 0,
+                          vat: 0,
+                          wht: 0,
+                          total: 0,
+                        };
+
+                        return (
+                          <>
+                            <div className="regis-summary-chip">
+                              <span>ยอดรวม</span>
+                              <strong>{s.subtotal.toFixed(2)}</strong>
+                            </div>
+                            <div className="regis-summary-chip">
+                              <span>ส่วนลดท้ายบิล</span>
+                              <strong>{s.billDiscount.toFixed(2)}</strong>
+                            </div>
+                            <div className="regis-summary-chip">
+                              <span>VAT</span>
+                              <strong>{s.vat.toFixed(2)}</strong>
+                            </div>
+                            <div className="regis-summary-chip">
+                              <span>หัก WHT</span>
+                              <strong>{s.wht.toFixed(2)}</strong>
+                            </div>
+                            <div className="regis-summary-chip total">
+                              <span>ยอดสุทธิ</span>
+                              <strong>{s.total.toFixed(2)}</strong>
+                            </div>
+                          </>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* === Modal แสดงรายละเอียดรายการสินค้า/บริการ === */}
         {isItemsModalOpen && (
           <div
             className="regis-modal-backdrop"
@@ -1573,9 +1460,7 @@ export default function Registration() {
             >
               <div className="regis-modal-header">
                 <div>
-                  <div className="fw-bold">
-                    รายละเอียดรายการสินค้า/บริการ
-                  </div>
+                  <div className="fw-bold">รายละเอียดรายการสินค้า/บริการ</div>
                   <div className="small text-muted">
                     {modalEntry?.type?.type_name ||
                       modalEntry?.type?.type_code ||
@@ -1592,6 +1477,7 @@ export default function Registration() {
                 </button>
               </div>
               <div className="regis-modal-body">
+                {/* ตารางรายการสินค้าใน Modal */}
                 <div className="table-responsive mb-3">
                   <table className="regis-summary-table">
                     <thead>
@@ -1616,16 +1502,18 @@ export default function Registration() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(lineItems?.length > 0
-                        ? lineItems
-                        : (modalEntry?.items?.length > 0 ? modalEntry.items : [normalizeLineItem()])
+                      {(modalEntry?.items && modalEntry.items.length > 0
+                        ? modalEntry.items
+                        : [normalizeLineItem()]
                       ).map((item, idx) => (
                         <tr key={idx}>
                           <td>{item.product_code || "-"}</td>
                           <td>{item.description || "ไม่ระบุ"}</td>
                           <td className="text-end">{item.quantity || 0}</td>
                           <td className="text-end">
-                            {Number(item.unit_price || 0).toFixed(2)}
+                            {Number(
+                              item.unit_price ?? item.amount ?? 0
+                            ).toFixed(2)}
                           </td>
                           <td className="text-end">
                             {Number(item.item_discount || 0).toFixed(2)}
@@ -1634,9 +1522,7 @@ export default function Registration() {
                             {item.item_wht_mode === "percent"
                               ? `${item.item_wht_value || 0}%`
                               : item.item_wht_mode === "amount"
-                                ? Number(
-                                  item.item_wht_value || 0
-                                ).toFixed(2)
+                                ? Number(item.item_wht_value || 0).toFixed(2)
                                 : "-"}
                           </td>
                           <td className="text-end">
@@ -1651,44 +1537,27 @@ export default function Registration() {
                   </table>
                 </div>
 
+                {/* Summary ยอดท้ายบิลใน Modal ใช้ modalSummary */}
                 <div className="regis-summary-footer">
                   <div className="regis-summary-chip">
                     <span>ยอดรวม</span>
-                    <strong>
-                      {(
-                        summary.subtotal ??
-                        modalEntry?.summary?.subtotal
-                      ).toFixed(2)}
-                    </strong>
+                    <strong>{modalSummary.subtotal.toFixed(2)}</strong>
                   </div>
                   <div className="regis-summary-chip">
                     <span>ส่วนลดท้ายบิล</span>
-                    <strong>
-                      {(
-                        summary.billDiscount ??
-                        modalEntry?.summary?.billDiscount
-                      ).toFixed(2)}
-                    </strong>
+                    <strong>{modalSummary.billDiscount.toFixed(2)}</strong>
                   </div>
                   <div className="regis-summary-chip">
                     <span>VAT</span>
-                    <strong>
-                      {(summary.vat ?? modalEntry?.summary?.vat).toFixed(2)}
-                    </strong>
+                    <strong>{modalSummary.vat.toFixed(2)}</strong>
                   </div>
                   <div className="regis-summary-chip">
                     <span>หัก WHT</span>
-                    <strong>
-                      {(summary.wht ?? modalEntry?.summary?.wht).toFixed(2)}
-                    </strong>
+                    <strong>{modalSummary.wht.toFixed(2)}</strong>
                   </div>
                   <div className="regis-summary-chip total">
                     <span>ยอดสุทธิ</span>
-                    <strong>
-                      {(summary.total ??
-                        modalEntry?.summary?.total
-                      ).toFixed(2)}
-                    </strong>
+                    <strong>{modalSummary.total.toFixed(2)}</strong>
                   </div>
                 </div>
               </div>
@@ -2218,10 +2087,8 @@ export default function Registration() {
                   >
                     {saving ? "กำลังบันทึก..." : "บันทึก"}
                   </button>
-
                 </div>
               </div>
-
             </aside>
           </>
         )}
