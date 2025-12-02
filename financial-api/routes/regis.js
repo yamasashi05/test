@@ -3,9 +3,6 @@ const router = express.Router();
 const db = require("../db");
 const authenticateToken = require("../middleware/authenticateToken");
 
-// -------------------------------
-// Helper: response format
-// -------------------------------
 function sendSuccess(res, data, message = "success") {
     res.json({ success: true, message, data });
 }
@@ -21,9 +18,6 @@ function sendError(res, error, status = 500) {
     });
 }
 
-// -------------------------------
-// Helper: generate regis_order_id
-// -------------------------------
 async function generateRegisOrderId(conn, regisTypeId) {
     const [typeRows] = await conn.query(
         "SELECT type_name FROM regis_type WHERE id = ? LIMIT 1",
@@ -70,9 +64,6 @@ async function generateRegisOrderId(conn, regisTypeId) {
     return `${prefix}-${seqStr}`;
 }
 
-// -------------------------------
-// Helper: preview next regis_order_id
-// -------------------------------
 async function previewNextRegisOrderId(regisTypeId) {
     const [typeRows] = await db
         .promise()
@@ -120,19 +111,6 @@ async function previewNextRegisOrderId(regisTypeId) {
     return `${prefix}-${seqStr}`;
 }
 
-// -------------------------------
-// GET /api/regis
-//   รองรับ query:
-//   - regis_type: id ของ regis_type  (เช่น VISA)
-//   - limit: จำนวนเอกสารที่ต้องการ (ใช้ 1 สำหรับ preview)
-// -------------------------------
-// -------------------------------
-// GET /api/regis
-//   query:
-//   - regis_type: id ของ regis_type
-//   - limit: จำนวนเอกสาร
-//   - include_items: "1" ถ้าต้องการดึง regis_items มาด้วย
-// -------------------------------
 router.get("/", authenticateToken, async (req, res) => {
     try {
         const { regis_type, limit, include_items } = req.query;
@@ -180,7 +158,7 @@ router.get("/", authenticateToken, async (req, res) => {
         r.created_at,
         r.updated_at
       FROM regis r
-      JOIN sme_company sc ON r.sme_company_id = sc.id
+      LEFT JOIN sme_company sc ON r.sme_company_id = sc.id
       JOIN regis_type rt  ON r.regis_type     = rt.id
       JOIN customers c    ON r.customer_id    = c.id
       JOIN users u        ON r.created_by     = u.id
@@ -202,12 +180,10 @@ router.get("/", authenticateToken, async (req, res) => {
 
         const [rows] = await db.promise().query(sql, params);
 
-
         if (!withItems || rows.length === 0) {
             return sendSuccess(res, rows, "ดึงรายการ regis สำเร็จ");
         }
 
-        
         const ids = rows.map((r) => r.id);
         const [itemRows] = await db.promise().query(
             `
@@ -254,11 +230,6 @@ router.get("/", authenticateToken, async (req, res) => {
     }
 });
 
-
-
-// -------------------------------
-// GET /api/regis/customers
-// -------------------------------
 router.get("/customers", authenticateToken, (req, res) => {
     const sql = `
     SELECT
@@ -280,9 +251,6 @@ router.get("/customers", authenticateToken, (req, res) => {
     });
 });
 
-// -------------------------------
-// GET /api/regis/sme-companies
-// -------------------------------
 router.get("/sme-companies", authenticateToken, (req, res) => {
     const sql = `
     SELECT
@@ -298,9 +266,6 @@ router.get("/sme-companies", authenticateToken, (req, res) => {
     });
 });
 
-// -------------------------------
-// GET /api/regis/next-order-id
-// -------------------------------
 router.get("/next-order-id", authenticateToken, async (req, res) => {
     try {
         const { regis_type } = req.query;
@@ -320,9 +285,6 @@ router.get("/next-order-id", authenticateToken, async (req, res) => {
     }
 });
 
-// -------------------------------
-// GET /api/regis/:id/form
-// -------------------------------
 router.get("/:id/form", authenticateToken, async (req, res) => {
     try {
         const { id } = req.params;
@@ -352,7 +314,6 @@ router.get("/:id/form", authenticateToken, async (req, res) => {
         c.province,
         c.zipcode,
 
-        -- ⭐ NEW
         r.subtotal,
         r.discount,
         r.vat,
@@ -360,7 +321,7 @@ router.get("/:id/form", authenticateToken, async (req, res) => {
         r.total
 
       FROM regis r
-      JOIN sme_company sc ON r.sme_company_id = sc.id
+      LEFT JOIN sme_company sc ON r.sme_company_id = sc.id
       JOIN regis_type rt  ON r.regis_type     = rt.id
       JOIN customers c    ON r.customer_id    = c.id
       WHERE r.id = ?
@@ -387,7 +348,6 @@ router.get("/:id/form", authenticateToken, async (req, res) => {
         i.amount,
         i.description,
 
-        -- ⭐ NEW: item tax/discount fields
         i.item_discount,
         i.item_wht_mode,
         i.item_wht_value,
@@ -420,9 +380,6 @@ router.get("/:id/form", authenticateToken, async (req, res) => {
     }
 });
 
-// -------------------------------
-// GET /api/regis/:id (เฉพาะหัวเอกสาร)
-// -------------------------------
 router.get("/:id", authenticateToken, (req, res) => {
     const { id } = req.params;
 
@@ -452,7 +409,6 @@ router.get("/:id", authenticateToken, (req, res) => {
       r.prepared_by,
       r.date_finish,
 
-      -- ⭐ NEW summary fields
       r.subtotal,
       r.discount,
       r.vat,
@@ -462,7 +418,7 @@ router.get("/:id", authenticateToken, (req, res) => {
       r.created_at,
       r.updated_at
     FROM regis r
-    JOIN sme_company sc ON r.sme_company_id = sc.id
+    LEFT JOIN sme_company sc ON r.sme_company_id = sc.id
     JOIN regis_type rt  ON r.regis_type     = rt.id
     JOIN customers c    ON r.customer_id    = c.id
     JOIN users u        ON r.created_by     = u.id
@@ -479,9 +435,6 @@ router.get("/:id", authenticateToken, (req, res) => {
     });
 });
 
-// -------------------------------
-// POST /api/regis
-// -------------------------------
 router.post("/", authenticateToken, async (req, res) => {
     let conn;
     try {
@@ -501,7 +454,6 @@ router.post("/", authenticateToken, async (req, res) => {
             date_finish,
             items,
 
-            // ⭐ NEW: summary fields จาก FE
             subtotal,
             discount,
             vat,
@@ -509,13 +461,15 @@ router.post("/", authenticateToken, async (req, res) => {
             total,
         } = req.body || {};
 
-        if (!sme_company_id || !regis_type || !customer_id) {
+        if (!regis_type || !customer_id) {
             return sendError(
                 res,
-                "กรุณาระบุ sme_company_id, regis_type และ customer_id ให้ครบถ้วน",
+                "กรุณาระบุ regis_type และ customer_id ให้ครบถ้วน",
                 400
             );
         }
+
+        const safeSmeCompanyId = sme_company_id ? Number(sme_company_id) : null;
 
         const allowedInvoiceStatus = ["invoice_issued", "no_invoice"];
         const finalInvoiceStatus =
@@ -523,7 +477,6 @@ router.post("/", authenticateToken, async (req, res) => {
                 ? invoice_status
                 : "no_invoice";
 
-        // normalise number fields (กัน undefined)
         const safeSubtotal = Number(subtotal) || 0;
         const safeDiscount = Number(discount) || 0;
         const safeVat = Number(vat) || 0;
@@ -533,10 +486,8 @@ router.post("/", authenticateToken, async (req, res) => {
         conn = await db.promise().getConnection();
         await conn.beginTransaction();
 
-        // 1) gen regis_order_id
         const regis_order_id = await generateRegisOrderId(conn, regis_type);
 
-        // 2) กันซ้ำ
         const [dup] = await conn.query(
             "SELECT id FROM regis WHERE regis_order_id = ? LIMIT 1",
             [regis_order_id]
@@ -552,7 +503,6 @@ router.post("/", authenticateToken, async (req, res) => {
             );
         }
 
-        // 3) INSERT หัว regis (เพิ่ม summary fields)
         const [insertResult] = await conn.query(
             `
         INSERT INTO regis (
@@ -574,7 +524,7 @@ router.post("/", authenticateToken, async (req, res) => {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
             [
-                sme_company_id,
+                safeSmeCompanyId,
                 createdBy,
                 regis_order_id,
                 regis_type,
@@ -593,7 +543,6 @@ router.post("/", authenticateToken, async (req, res) => {
 
         const newRegisId = insertResult.insertId;
 
-        // 4) INSERT items (เพิ่ม tax/discount fields)
         if (Array.isArray(items) && items.length > 0) {
             for (const rawItem of items) {
                 if (!rawItem) continue;
@@ -660,7 +609,6 @@ router.post("/", authenticateToken, async (req, res) => {
         conn.release();
         conn = null;
 
-        // 5) ดึงข้อมูลที่สร้างแล้วกลับให้ FE
         const [headerRows] = await db.promise().query(
             `
         SELECT
@@ -697,7 +645,7 @@ router.post("/", authenticateToken, async (req, res) => {
           r.created_at,
           r.updated_at
         FROM regis r
-        JOIN sme_company sc ON r.sme_company_id = sc.id
+        LEFT JOIN sme_company sc ON r.sme_company_id = sc.id
         JOIN regis_type rt  ON r.regis_type     = rt.id
         JOIN customers c    ON r.customer_id    = c.id
         JOIN users u        ON r.created_by     = u.id
@@ -765,9 +713,6 @@ router.post("/", authenticateToken, async (req, res) => {
     }
 });
 
-// -------------------------------
-// PUT /api/regis/:id (ยังไม่ได้รองรับแก้ summary fields / items)
-// -------------------------------
 router.put("/:id", authenticateToken, (req, res) => {
     const { id } = req.params;
     const {
@@ -778,16 +723,15 @@ router.put("/:id", authenticateToken, (req, res) => {
         invoice_status,
         prepared_by,
         date_finish,
-        // NOTE: ถ้าจะให้แก้ subtotal/vat/wht/total ผ่าน PUT
-        // สามารถ destructure มาแล้วเติม logic ได้
     } = req.body || {};
 
     const fields = [];
     const params = [];
 
     if (sme_company_id !== undefined) {
+        const safeSmeCompanyId = sme_company_id ? Number(sme_company_id) : null;
         fields.push("sme_company_id = ?");
-        params.push(sme_company_id);
+        params.push(safeSmeCompanyId);
     }
     if (regis_type !== undefined) {
         fields.push("regis_type = ?");
@@ -874,7 +818,7 @@ router.put("/:id", authenticateToken, (req, res) => {
         r.created_at,
         r.updated_at
       FROM regis r
-      JOIN sme_company sc ON r.sme_company_id = sc.id
+      LEFT JOIN sme_company sc ON r.sme_company_id = sc.id
       JOIN regis_type rt  ON r.regis_type     = rt.id
       JOIN customers c    ON r.customer_id    = c.id
       JOIN users u        ON r.created_by     = u.id
@@ -889,21 +833,49 @@ router.put("/:id", authenticateToken, (req, res) => {
     });
 });
 
-// -------------------------------
-// DELETE /api/regis/:id
-// -------------------------------
-router.delete("/:id", authenticateToken, (req, res) => {
+router.delete("/:id", authenticateToken, async (req, res) => {
     const { id } = req.params;
+    let conn;
 
-    const sql = "DELETE FROM regis WHERE id = ?";
+    try {
+        conn = await db.promise().getConnection();
+        await conn.beginTransaction();
 
-    db.query(sql, [id], (err, result) => {
-        if (err) return sendError(res, err);
+        await conn.query(
+            "DELETE FROM regis_items WHERE regis_id = ?",
+            [id]
+        );
+
+        const [result] = await conn.query(
+            "DELETE FROM regis WHERE id = ?",
+            [id]
+        );
+
         if (result.affectedRows === 0) {
+            await conn.rollback();
+            conn.release();
             return sendError(res, "ไม่พบ regis ที่ต้องการลบ", 404);
         }
-        sendSuccess(res, { id: Number(id) }, "ลบ regis สำเร็จ");
-    });
+
+        await conn.commit();
+        conn.release();
+
+        return sendSuccess(
+            res,
+            { id: Number(id) },
+            "ลบ regis และรายการ regis_items สำเร็จ"
+        );
+    } catch (err) {
+        if (conn) {
+            try {
+                await conn.rollback();
+            } catch (_) { }
+            conn.release();
+        }
+        console.error("DELETE /api/regis/:id error:", err);
+        return sendError(res, err);
+    }
 });
+
 
 module.exports = router;

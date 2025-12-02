@@ -3,15 +3,13 @@ import "./RegistrationPaper.css";
 import logo from "./favicon.jpg";
 import axios from "axios";
 import { useParams } from "react-router-dom";
-// ===================================================
-// แปลงจำนวนเงินเป็นคำอ่านภาษาไทย
-// ===================================================
+
 function ThaiBahtText(num) {
   num = Number(num);
   if (isNaN(num)) return "";
 
   const txtNumArr = ["ศูนย์", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"];
-  const txtDigitArr = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน", "ล้าน"];
+  const txtDigitArr = ["", "", "ร้อย", "พัน", "หมื่น", "แสน", "ล้าน"];
 
   let baht = Math.floor(num);
   let satang = Math.round((num - baht) * 100);
@@ -22,36 +20,41 @@ function ThaiBahtText(num) {
 
     while (n > 0) {
       const d = n % 10;
-      const unit = txtDigitArr[digit];
 
       if (d !== 0) {
         let txt = txtNumArr[d];
-        if (digit === 1 && d === 1) txt = "เอ็ด";
-        if (digit === 1 && d === 2) txt = "ยี่";
-        if (digit === 0 && d === 1 && n > 10) txt = "เอ็ด";
 
-        result = txt + unit + result;
+        if (digit === 1) {
+          // หลักสิบ
+          if (d === 1) txt = "สิบ";
+          else if (d === 2) txt = "ยี่สิบ";
+          else txt = txtNumArr[d] + "สิบ";
+        } else if (digit === 0 && d === 1 && n > 10) {
+          // หน่วย: 21 → ยี่สิบเอ็ด (ใช้ "เอ็ด")
+          txt = "เอ็ด";
+        }
+
+        result = txt + txtDigitArr[digit] + result;
       }
+
       digit++;
       n = Math.floor(n / 10);
     }
-
     return result || "ศูนย์";
   }
 
   let result = readNumber(baht) + "บาท";
 
-  if (satang === 0) {
-    result += "ถ้วน";
-  } else {
-    result += readNumber(satang) + "สตางค์";
-  }
+  if (satang === 0) result += "ถ้วน";
+  else result += readNumber(satang) + "สตางค์";
 
   return result;
 }
 
-export default function RegistrationPaper({ copyType = "ต้นฉบับ" }) {
-  const { id } = useParams();
+
+export default function RegistrationPaper({ copyType = "ต้นฉบับ", propId = null }) {
+  const { id: paramId } = useParams();
+  const id = propId || paramId;
   const [regis, setRegis] = useState({});
   const [loading, setLoading] = useState(true);
 
@@ -65,6 +68,7 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ" }
   const totalPages = 1;
 
   useEffect(() => {
+    if (!id) return;
     axios
       .get(`${apiBase}/api/regis/${id}/form`, {
         headers: { Authorization: `Bearer ${token}` },

@@ -1,5 +1,7 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
+import RegistrationSidebar from "./RegistrationSidebar";
+import "./Registration.css";
 
 const SELECTED_TYPE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const LINE_ITEMS_CACHE_KEY = "regis_lineitems_draft";
@@ -78,37 +80,44 @@ export default function Registration() {
   const [itemCatalog, setItemCatalog] = useState([]);
   const [lineItems, setLineItems] = useState([]);
   const [billDiscount, setBillDiscount] = useState(0);
-  const [isItemsModalOpen, setItemsModalOpen] = useState(false);
-  const [activePreviewIndex, setActivePreviewIndex] = useState(null);
+
+  // State ควบคุม Sidebar (Drawer) สำหรับกรอกข้อมูล/แก้ไข
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [drawerWidth, setDrawerWidth] = useState(520);
+  const [drawerWidth, setDrawerWidth] = useState(0);
   const isResizingRef = useRef(false);
-  const [, setLoadingPreview] = useState(false);
-  const [, setSelectedRegisId] = useState(null);
-  const [regisList, setRegisList] = useState([]);
+  const resizeStartRef = useRef({ x: 0, width: 640 });
+
   const [allRegis, setAllRegis] = useState([]);
   const [saving, setSaving] = useState(false);
   const [formErrors, setFormErrors] = useState([]);
+
+  // State สำหรับ Paper Sidebar (Preview)
+  const [modalCompanyId, setModalCompanyId] = useState("");
+  const [selectedRegisId, setSelectedRegisId] = useState(null);
+  const [showSidebar, setShowSidebar] = useState(false);
+  const [linkCompanyError, setLinkCompanyError] = useState(false)
+  const [linkingCompany, setLinkingCompany] = useState(false)
+
   // ✅ Filter state
-  const [filterType, setFilterType] = useState(""); // เลือกประเภทงาน
-  const [filterCustomer, setFilterCustomer] = useState(""); // ค้นหาชื่อลูกค้า
-  const [filterOrderNo, setFilterOrderNo] = useState(""); // ค้นหา Order No.
-  const [filterCompany, setFilterCompany] = useState(""); // ค้นหา SME Company
+  const [filterType, setFilterType] = useState("");
+  const [filterCustomer, setFilterCustomer] = useState("");
+  const [filterOrderNo, setFilterOrderNo] = useState("");
+  const [filterCompany, setFilterCompany] = useState("");
   const [showCustomerList, setShowCustomerList] = useState(false);
   const [showCompanyList, setShowCompanyList] = useState(false);
-  const [filterPurpose, setFilterPurpose] = useState(""); // ค้นหาโปรเจ็กต์/งาน
-  const [filterDateFrom, setFilterDateFrom] = useState(""); // วันที่เริ่มต้น
-  const [filterDateTo, setFilterDateTo] = useState(""); // วันที่สิ้นสุด
+  const [filterPurpose, setFilterPurpose] = useState("");
+  const [filterDateFrom, setFilterDateFrom] = useState("");
+  const [filterDateTo, setFilterDateTo] = useState("");
 
   const [manualForm, setManualForm] = useState({
     orderNo: "",
     customer: "",
     purpose: "",
     dueDate: "",
-    smeCompanyId: "",
     customerId: "",
     customerTaxId: "",
     customerAddress: "",
+    smeCompanyId: "", // เพิ่ม field นี้เพื่อให้ handleFormChange ทำงานได้ครบ
   });
 
   const apiBase = useMemo(
@@ -116,22 +125,6 @@ export default function Registration() {
     []
   );
   const token = localStorage.getItem("token") || "";
-
-  const mockPrefill = useMemo(
-    () => ({
-      orderNo: "",
-      customer: "",
-      purpose: "",
-      dueDate: new Date().toISOString().slice(0, 10),
-      smeCompanyId: "",
-      customerId: "",
-      customerTaxId: "",
-      customerAddress: "",
-    }),
-    []
-  );
-
-  const initializedTypeRef = useRef(false);
 
   const cacheHelpers = useMemo(() => {
     const load = (key) => {
@@ -159,16 +152,12 @@ export default function Registration() {
     return { load, save };
   }, []);
 
-  const storedSelectedTypeRef = useRef(
-    cacheHelpers.load("regis_selected_type")
-  );
-
   const computeDrawerWidth = useCallback(() => {
-    if (typeof window === "undefined") return 520;
+    if (typeof window === "undefined") return 640;
     if (window.innerWidth < 640) return window.innerWidth;
     const target = window.innerWidth * 0.6;
-    const maxAllowed = Math.min(window.innerWidth - 48, 1200);
-    return Math.min(Math.max(target, 560), maxAllowed);
+    const maxAllowed = Math.min(window.innerWidth, 1000);
+    return Math.min(Math.max(target, 640), maxAllowed);
   }, []);
 
   useEffect(() => {
@@ -183,18 +172,38 @@ export default function Registration() {
 
   const handleResizeMouseDown = (e) => {
     if (window.innerWidth < 640) return;
+
     isResizingRef.current = true;
+
+    // ขอบซ้ายของ drawer = ความกว้างหน้าจอ - drawerWidth
+    const drawerLeft = window.innerWidth - drawerWidth;
+
+    resizeStartRef.current = {
+      startX: e.clientX,           // จุดเริ่มลาก
+      startWidth: drawerWidth,     // กว้างปัจจุบัน
+      drawerLeft                  // เก็บไว้กันพลาด
+    };
+
     e.preventDefault();
   };
+
 
   useEffect(() => {
     const handleMouseMove = (e) => {
       if (!isResizingRef.current) return;
-      const viewportWidth = window.innerWidth;
-      const newWidth = viewportWidth - e.clientX;
-      const clamped = Math.min(Math.max(newWidth, 360), 900);
-      setDrawerWidth(clamped);
+
+      const { startX, startWidth } = resizeStartRef.current;
+
+      const delta = startX - e.clientX;   // เมาส์ไปซ้าย = drawer กว้างขึ้น
+      let newWidth = startWidth + delta;
+
+      // จำกัดขนาด
+      newWidth = Math.min(Math.max(newWidth, 360), 1000);
+
+      setDrawerWidth(newWidth);
     };
+
+
 
     const handleMouseUp = () => {
       if (isResizingRef.current) {
@@ -268,8 +277,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-          ? payload
-          : [];
+            ? payload
+            : [];
         setTypes(list);
         cacheHelpers.save("regis_types_cache", list);
       } catch (err) {
@@ -299,8 +308,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-          ? payload
-          : [];
+            ? payload
+            : [];
         setCompanies(list);
         cacheHelpers.save("regis_companies_cache", list);
       } catch (err) {
@@ -323,8 +332,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-          ? payload
-          : [];
+            ? payload
+            : [];
         setCustomers(list);
         cacheHelpers.save("regis_customers_cache", list);
       } catch (err) {
@@ -344,8 +353,8 @@ export default function Registration() {
         const list = Array.isArray(res.data?.data)
           ? res.data.data
           : Array.isArray(res.data)
-          ? res.data
-          : [];
+            ? res.data
+            : [];
         const normalized = list
           .map((row) => ({
             code:
@@ -363,10 +372,10 @@ export default function Registration() {
             default_price:
               Number(
                 row.amount ||
-                  row.unit_price ||
-                  row.price ||
-                  row.default_price ||
-                  0
+                row.unit_price ||
+                row.price ||
+                row.default_price ||
+                0
               ) || 0,
           }))
           .filter((r) => r.code || r.name);
@@ -386,6 +395,7 @@ export default function Registration() {
       if (hasDraft) {
         setLineItems(draft.map((it) => normalizeLineItem(it)));
       }
+
       try {
         const res = await axios.get(`${apiBase}/api/regis-items`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -394,8 +404,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-          ? payload
-          : [];
+            ? payload
+            : [];
         const normalizedItems = list.map((row) =>
           normalizeLineItem({
             id: row.id,
@@ -438,7 +448,6 @@ export default function Registration() {
       customer: "",
       purpose: "",
       dueDate: "",
-      smeCompanyId: "",
       customerId: "",
       customerTaxId: "",
       customerAddress: "",
@@ -453,7 +462,6 @@ export default function Registration() {
     setBillDiscount(0);
     setFormErrors([]);
 
-    storedSelectedTypeRef.current = item;
     cacheHelpers.save("regis_selected_type", item, SELECTED_TYPE_TTL_MS);
 
     setDrawerWidth(computeDrawerWidth());
@@ -462,8 +470,6 @@ export default function Registration() {
   };
 
   const handlePickRegisFromPreview = (entry) => {
-    setSelectedRegisId(entry.id || null);
-
     setManualForm((prev) => ({
       ...prev,
       ...entry.form,
@@ -542,8 +548,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-          ? payload
-          : [];
+            ? payload
+            : [];
 
         setAllRegis(list);
       } catch (err) {
@@ -637,14 +643,16 @@ export default function Registration() {
       customer: "",
       purpose: "",
       dueDate: "",
-      smeCompanyId: "",
       customerId: "",
       customerTaxId: "",
       customerAddress: "",
+      smeCompanyId: "",
     });
     setLineItems([]);
     setBillDiscount(0);
     setFormErrors([]);
+    // เคลียร์ draft line items ใน localStorage ด้วย
+    cacheHelpers.save(LINE_ITEMS_CACHE_KEY, []);
   };
 
   const handleCloseDrawer = () => {
@@ -655,9 +663,6 @@ export default function Registration() {
     const errors = [];
     if (!selectedType) {
       errors.push("กรุณาเลือกประเภทงานทะเบียน");
-    }
-    if (!manualForm.smeCompanyId) {
-      errors.push("กรุณาเลือกบริษัทเจ้าของงาน");
     }
     if (!manualForm.customerId) {
       errors.push("กรุณาเลือกลูกค้า");
@@ -772,19 +777,19 @@ export default function Registration() {
         },
         items: Array.isArray(row.items || row.regis_items)
           ? (row.items || row.regis_items).map((it) =>
-              normalizeLineItem({
-                id: it.id,
-                product_code: it.product_code || "",
-                description: it.description || "",
-                unit_price: Number(it.amount || it.unit_price || 0) || 0,
-                quantity: Number(it.quantity || 1) || 1,
-                item_discount: Number(it.item_discount || 0) || 0,
-                item_wht_mode: it.item_wht_mode || "none",
-                item_wht_value: Number(it.item_wht_value || 0) || 0,
-                item_vat_percent: Number(it.item_vat_percent ?? 7),
-                remark: it.remark || "",
-              })
-            )
+            normalizeLineItem({
+              id: it.id,
+              product_code: it.product_code || "",
+              description: it.description || "",
+              unit_price: Number(it.amount || it.unit_price || 0) || 0,
+              quantity: Number(it.quantity || 1) || 1,
+              item_discount: Number(it.item_discount || 0) || 0,
+              item_wht_mode: it.item_wht_mode || "none",
+              item_wht_value: Number(it.item_wht_value || 0) || 0,
+              item_vat_percent: Number(it.item_vat_percent ?? 7),
+              remark: it.remark || "",
+            })
+          )
           : [],
       };
     });
@@ -861,12 +866,65 @@ export default function Registration() {
     filterDateTo,
   ]);
 
-  const modalEntry =
-    activePreviewIndex !== null && previewEntries[activePreviewIndex]
-      ? previewEntries[activePreviewIndex]
-      : null;
+  const modalEntry = useMemo(() => {
+    if (!selectedRegisId) return null;
+    return previewEntries.find(
+      (e) => String(e.id) === String(selectedRegisId)
+    );
+  }, [selectedRegisId, previewEntries]);
 
-  const modalSummary = modalEntry?.summary || summary;
+  const handleLinkCompany = async () => {
+    // แก้ไข 1: เพิ่ม ||
+    if (!modalEntry || !modalEntry.id) return;
+
+    if (!modalCompanyId) {
+      setLinkCompanyError("กรุณาเลือกบริษัท SME ก่อน");
+      return;
+    }
+
+    try {
+      setLinkCompanyError("");
+      setLinkingCompany(true);
+
+      // แก้ไข 2: ใส่ Backticks (`) ครอบ URL และ Bearer Token
+      await axios.put(
+        `${apiBase}/api/regis/${modalEntry.id}`,
+        { sme_company_id: Number(modalCompanyId) },
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+      );
+
+      // อัปเดต allRegis ใน state ให้ข้อมูลหน้าจอ sync กับ DB
+      setAllRegis((prev) =>
+        // แก้ไข 3: เพิ่ม || หน้า []
+        (prev || []).map((row) =>
+          String(row.id) === String(modalEntry.id)
+            ? {
+              ...row,
+              sme_company_id: Number(modalCompanyId),
+              sme_company_name:
+                companies.find(
+                  (c) => String(c.id) === String(modalCompanyId)
+                )?.company_name || row.sme_company_name, // แก้ไข 4: เพิ่ม ||
+            }
+            : row
+        )
+      );
+
+      alert("เชื่อมบริษัทสำเร็จ (อัปเดต sme_company_id แล้ว)");
+    } catch (err) {
+      console.error("link company error:", err);
+      // แก้ไข 5: เพิ่ม || เชื่อมแต่ละเงื่อนไข error
+      const msg =
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        err.message ||
+        "ไม่สามารถเชื่อมบริษัทได้";
+      setLinkCompanyError(msg);
+      alert(msg);
+    } finally {
+      setLinkingCompany(false);
+    }
+  };
 
   const handleFormSave = async () => {
     try {
@@ -881,7 +939,9 @@ export default function Registration() {
       setSaving(true);
 
       const payload = {
-        sme_company_id: Number(manualForm.smeCompanyId),
+        sme_company_id: manualForm.smeCompanyId
+          ? Number(manualForm.smeCompanyId)
+          : null,
         regis_type: selectedType.id,
         customer_id: Number(manualForm.customerId),
         project_name: manualForm.purpose || null,
@@ -934,8 +994,8 @@ export default function Registration() {
         const refreshList = Array.isArray(refreshPayload?.data)
           ? refreshPayload.data
           : Array.isArray(refreshPayload)
-          ? refreshPayload
-          : [];
+            ? refreshPayload
+            : [];
 
         setAllRegis(refreshList);
       } catch (refreshErr) {
@@ -1009,393 +1069,7 @@ export default function Registration() {
         padding: "24px",
       }}
     >
-      <style>{`
-        .regis-container { max-width: 1080px; margin: 0 auto; }
-        .regis-header { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; color: #111827; }
-        .regis-title { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
-        .regis-subtitle { color: #4b5563; }
-
-        .regis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
-        .regis-card {
-          position: relative;
-          overflow: hidden;
-          background: linear-gradient(140deg, #ffffff 0%, #f7f8ff 60%, #f0f4ff 100%);
-          border-radius: 16px;
-          padding: 16px 18px;
-          min-height: 110px;
-          display: flex;
-          align-items: flex-end;
-          box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
-          border: 1px solid rgba(79, 70, 229, 0.08);
-          transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s.ease;
-          cursor: pointer;
-        }
-        .regis-card:hover {
-          transform: translateY(-3px) scale(1.003);
-          box-shadow: 0 12px 30px rgba(79, 70, 241, 0.12);
-          border-color: rgba(99, 102, 241, 0.16);
-        }
-        .regis-card.selected {
-          border-color: #7c3aed;
-          box-shadow: 0 14px 40px rgba(124, 58, 237, 0.16);
-        }
-        .regis-name { margin-top: 4px; font-size: 18px; font-weight: 800; color: #0f172a; letter-spacing: -0.01em; }
-        .regis-empty, .regis-error, .regis-loading { background: #fff; border: 1px dashed #d1d5db; padding: 24px; border-radius: 12px; text-align: center; color: #4b5563; }
-        .regis-spinner { width: 28px; height: 28px; border: 3px solid #e5e7eb; border-top-color: #4f46e5; border-radius: 50%; margin: 0 auto 12px; animation: spin 0.8s linear infinite; }
-        @keyframes spin { to { transform: rotate(360deg); } }
-
-        .regis-drawer-backdrop {
-          position: fixed;
-          inset: 0;
-          background: rgba(15,23,42,0.35);
-          opacity: 0;
-          pointer-events: none;
-          transition: opacity 0.2s.ease;
-          z-index: 40;
-        }
-        .regis-drawer-backdrop.open { opacity: 1; pointer-events: auto; }
-
-        .regis-drawer {
-          position: fixed;
-          top: 0;
-          right: 0;
-          height: 100vh;
-          width: 100%;
-          max-width: 1200px;
-          background: #f9fafb;
-          box-shadow: -12px 0 40px rgba(15,23,42,0.20);
-          transform: translateX(100%);
-          transition: transform 0.25s ease-out;
-          z-index: 50;
-          display: flex;
-          flex-direction: column;
-          padding: 20px;
-          box-sizing: border-box;
-        }
-        .regis-drawer.open { transform: translateX(0); }
-
-        .regis-drawer-resizer {
-          position: absolute;
-          top: 0;
-          bottom: 0;
-          left: -6px;
-          width: 12px;
-          cursor: ew-resize;
-          z-index: 60;
-        }
-
-        @media (max-width: 640px) {
-          .regis-drawer {
-            max-width: 100%;
-            height: 100vh;
-          }
-        }
-
-        .manual-panel { background: #ffffff; border-radius: 16px; padding: 18px; border: 1px solid #e5e7eb; box-shadow: 0 10px 30px rgba(15,23,42,0.08); height: 100%; overflow-y: auto; }
-        .manual-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-        .manual-title { font-weight: 700; font-size: 18px; color: #111827; }
-        .manual-chip { padding: 6px 12px; border-radius: 999px; background: #eef2ff; color: #4338ca; font-weight: 700; }
-        .manual-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-        .manual-grid.three-cols { grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 16px; }
-        .manual-grid.tax-row { grid-template-columns: 1fr 2fr; gap: 16px; align-items: start; }
-        .manual-row { margin-bottom: 12px; }
-        .manual-field { display: flex; flex-direction: column; gap: 6px; }
-        .manual-label { font-weight: 600; color: #374151; }
-        .manual-input { padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 10px; background: #f9fafb; transition: border-color 0.2s ease, background 0.2s ease; }
-        .manual-input:focus { outline: none; border-color: #4338ca; background: #ffffff; box-shadow: 0 0 0 3px rgba(99,102,241,0.15); }
-        .manual-select { padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 10px; background: #ffffff; }
-        .manual-actions { margin-top: 14px; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
-        .btn-primary { background: #4338ca; color: #ffffff; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; transition: transform 0.15s.ease, box-shadow 0.15s.ease, background 0.2s.ease; }
-        .btn-primary:hover { background: #3730a3; transform: translateY(-1px); box-shadow: 0 10px 20px rgba(55,48,163,0.18); }
-        .btn-primary:disabled { opacity: 0.6; cursor: default; box-shadow: none; transform: none; }
-        .btn-secondary { background: #e5e7eb; color: #111827; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; transition: transform 0.15s.ease, box-shadow 0.15s.ease, background 0.2s.ease; }
-        .btn-secondary:hover { background: #d1d5db; transform: translateY(-1px); box-shadow: 0 8px 18px rgba(15,23,42,0.12); }
-
-        .items-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-        .items-table th, .items-table td { border: 1px solid #e5e7eb; padding: 8px; font-size: 13px; }
-        .items-table th { background: #f3f4f6; text-align: left; font-weight: 700; }
-        .items-table input, .items-table select, .items-table textarea {
-          width: 100%;
-          box-sizing: border-box;
-          font-size: 13px;
-          padding: 6px 8px;
-        }
-
-        .items-summary {
-          margin-top: 10px;
-          display: flex;
-          justify-content: flex-end;
-        }
-        .items-summary-box {
-          min-width: 260px;
-          max-width: 320px;
-          background: #f9fafb;
-          border-radius: 12px;
-          border: 1px solid #e5e7eb;
-          padding: 10px 14px;
-          font-size: 13px;
-          color: #111827;
-          box-shadow: 0 6px 18px rgba(15,23,42,0.04);
-        }
-
-        /* Autocomplete dropdowns */
-        .regis-autocomplete { position: relative; display: block; }
-        .regis-autocomplete-menu {
-          position: absolute;
-          top: calc(100% + 6px);
-          left: 0;
-          right: 0;
-          width: 100%;
-          max-width: 480px;
-          min-width: 240px;
-          max-width: min(480px, calc(100vw - 48px));
-          z-index: 15;
-          background: #0f172a;
-          color: #f8fafc;
-          border-radius: 12px;
-          box-shadow: 0 18px 30px rgba(15, 23, 42, 0.28);
-          border: 1px solid rgba(255, 255, 255, 0.06);
-          padding: 8px;
-          max-height: 260px;
-          overflow-y: auto;
-        }
-        .regis-autocomplete-item {
-          width: 100%;
-          text-align: left;
-          background: transparent;
-          border: none;
-          color: inherit;
-          padding: 10px 12px;
-          border-radius: 8px;
-          cursor: pointer;
-          font-size: 13px;
-          transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
-        }
-        .regis-autocomplete-item:hover {
-          background: rgba(255, 255, 255, 0.08);
-          transform: translateX(2px);
-        }
-        .items-summary-row {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 4px;
-        }
-        .items-summary-row span:last-child {
-          font-variant-numeric: tabular-nums;
-        }
-        .items-summary-row.net {
-          margin-top: 4px;
-          padding-top: 4px;
-          border-top: 1px dashed #e5e7eb;
-          font-weight: 700;
-          color: #047857;
-        }
-
-        .drawer-close-btn {
-          border: none;
-          background: transparent;
-          cursor: pointer;
-          font-size: 18px;
-          padding: 4px 8px;
-          border-radius: 999px;
-        }
-
-        .error-list {
-          background: #fef2f2;
-          border: 1px solid #fecaca;
-          color: #b91c1c;
-          padding: 10px 12px;
-          border-radius: 10px;
-          margin-bottom: 10px;
-          font-size: 13px;
-        }
-        .error-list ul { padding-left: 18px; margin: 4px 0 0; }
-        .error-list li { margin-bottom: 2px; }
-
-        .items-actions-row {
-          margin-top: 8px;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 8px;
-          flex-wrap: wrap;
-        }
-        .btn-link {
-          border: none;
-          background: transparent;
-          color: #4f46e5;
-          padding: 4px 0;
-          cursor: pointer;
-          font-size: 13px;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .btn-link .icon-trash {
-          width: 22px;
-          height: 22px;
-          stroke: #dc2626;
-          stroke-width: 2;
-          fill: none;
-        }
-        .btn-link:hover .icon-trash { stroke: #b91c1c; }
-
-        .summary-row {
-          margin-top: 16px;
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-          gap: 12px;
-        }
-        .summary-box {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 8px 10px;
-          border-radius: 10px;
-          background: #f9fafb;
-          border: 1px solid #e5e7eb;
-          font-size: 14px;
-        }
-        .summary-label { color: #4b5563; }
-        .summary-value { font-weight: 700; text-align: right; }
-        .summary-highlight {
-          background: #eef2ff;
-          border-color: #c7d2fe;
-          color: #4338ca;
-        }
-
-        .regis-summary-section { margin-top: 28px; }
-        .regis-summary-title { font-weight: 800; color: #111827; font-size: 18px; margin-bottom: 10px; }
-        .regis-summary-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
-          gap: 18px;
-          width: 100%;
-          max-width: 100%;
-          margin: 0 auto;
-          justify-items: start;
-          justify-content: start;
-        }
-        .regis-summary-card {
-          background: linear-gradient(135deg, #ffffff 0%, #eef2ff 60%, #e0e7ff 100%);
-          border: 1px solid #c7d2fe;
-          border-radius: 18px;
-          padding: 18px;
-          box-shadow: 0 18px 36px rgba(79, 70, 229, 0.18);
-          display: flex;
-          flex-direction: column;
-          gap: 12px;
-          cursor: pointer;
-          transition: transform 0.15s.ease, box-shadow 0.15s.ease, border-color 0.15s.ease;
-          width: 100%;
-          max-width: 680px;
-        }
-        .regis-summary-card:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 22px 44px rgba(79, 70, 229, 0.24);
-          border-color: #8b5cf6;
-        }
-        .regis-summary-badge {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 6px 12px;
-          border-radius: 12px;
-          background: linear-gradient(135deg, #c7d2fe, #a5b4fc);
-          color: #312e81;
-          font-weight: 700;
-          font-size: 12px;
-          box-shadow: 0 6px 14px rgba(79,70,229,0.18);
-        }
-        .regis-summary-block {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 12px 16px;
-          background: #f7f8ff;
-          border: 1px solid #e5e7eb;
-          border-radius: 12px;
-          padding: 12px;
-        }
-        @media (max-width: 640px) {
-          .regis-summary-block { grid-template-columns: 1fr; }
-          .regis-summary-grid { grid-template-columns: 1fr; }
-        }
-        .regis-summary-row { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-        .regis-summary-label { color: #6b7280; font-weight: 600; }
-        .regis-summary-value { color: #111827; font-weight: 700; }
-        .regis-summary-footer {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-          gap: 8px;
-        }
-        .regis-summary-chip {
-          border: 1px solid #e5e7eb;
-          border-radius: 10px;
-          padding: 8px 10px;
-          background: #f9fafb;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          font-size: 13px;
-        }
-        .regis-summary-chip strong { color: #111827; }
-        .regis-summary-chip.total {
-          background: #eef2ff;
-          border-color: #c7d2fe;
-          color: #4338ca;
-          font-weight: 800;
-        }
-
-        .regis-modal-backdrop {
-          position: fixed;
-          inset: 0;
-          background: rgba(17, 24, 39, 0.55);
-          z-index: 999;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 16px;
-        }
-        .regis-modal {
-          width: min(1100px, 100%);
-          max-height: 90vh;
-          background: #ffffff;
-          border-radius: 16px;
-          box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
-          overflow: hidden;
-          display: flex;
-          flex-direction: column;
-        }
-        .regis-modal-header {
-          padding: 14px 16px;
-          border-bottom: 1px solid #e5e7eb;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-        }
-        .regis-modal-body {
-          padding: 14px 16px;
-          overflow: auto;
-        }
-        .regis-modal-close {
-          border: none;
-          background: #f3f4f6;
-          border-radius: 999px;
-          padding: 6px 10px;
-          cursor: pointer;
-          font-weight: 700;
-          color: #111827;
-        }
-        .regis-modal-close:hover { background: #e5e7eb; }
-        .regis-summary-table { width: 100%; border-collapse: collapse; }
-        .regis-summary-table th,
-        .regis-summary-table td { border: 1px solid #e5e7eb; padding: 6px 8px; font-size: 12px; }
-        .regis-summary-table th { background: #f3f4f6; font-weight: 700; color: #374151; }
-
-        @media (max-width: 600px) { .regis-title { font-size: 24px; } }
-      `}</style>
-
+      
       <div className="regis-container">
         <header className="regis-header">
           <div className="regis-title">งานทะเบียน</div>
@@ -1421,9 +1095,8 @@ export default function Registration() {
           <div className="regis-grid">
             {types.map((item) => (
               <div
-                className={`regis-card ${
-                  selectedType?.id === item.id ? "selected" : ""
-                }`}
+                className={`regis-card ${selectedType?.id === item.id ? "selected" : ""
+                  }`}
                 key={item.id || item.type_code}
                 onClick={() => handleSelectType(item)}
               >
@@ -1443,17 +1116,18 @@ export default function Registration() {
             </h6>
 
             {/* ✅ Filter Section - Advanced */}
-              <div
-                style={{
-                  width: "100%",
-                  marginBottom: "20px",
-                  padding: "20px",
-                  background: "linear-gradient(135deg, #eef2ff 0%, #e0e7ff 60%, #dbeafe 100%)",
-                  borderRadius: "14px",
-                  border: "1px solid #c7d2fe",
-                  boxShadow: "0 10px 30px rgba(79, 70, 229, 0.16)",
-                }}
-              >
+            <div
+              style={{
+                width: "100%",
+                marginBottom: "20px",
+                padding: "20px",
+                background:
+                  "linear-gradient(135deg, #eef2ff 0%, #e0e7ff 60%, #dbeafe 100%)",
+                borderRadius: "14px",
+                border: "1px solid #c7d2fe",
+                boxShadow: "0 10px 30px rgba(79, 70, 229, 0.16)",
+              }}
+            >
               {/* Row 1: Type + Customer + OrderNo */}
               <div
                 style={{
@@ -1517,7 +1191,9 @@ export default function Registration() {
                       setShowCustomerList(true);
                     }}
                     onFocus={() => setShowCustomerList(true)}
-                    onBlur={() => setTimeout(() => setShowCustomerList(false), 120)}
+                    onBlur={() =>
+                      setTimeout(() => setShowCustomerList(false), 120)
+                    }
                     style={{
                       padding: "10px 12px",
                       border: "1px solid #d1d5db",
@@ -1531,13 +1207,16 @@ export default function Registration() {
                   {showCustomerList && filteredCustomerOptions.length > 0 && (
                     <div className="regis-autocomplete-menu">
                       {filteredCustomerOptions.slice(0, 20).map((c) => {
-                        const label = `${c.name || ""}${c.code ? ` (${c.code})` : ""}`.trim();
+                        const label = `${c.name || ""}${c.code ? ` (${c.code})` : ""
+                          }`.trim();
                         return (
                           <button
                             type="button"
                             key={c.id || label}
                             className="regis-autocomplete-item"
-                            onMouseDown={() => handleCustomerSuggestPick(label || c.name || "")}
+                            onMouseDown={() =>
+                              handleCustomerSuggestPick(label || c.name || "")
+                            }
                           >
                             {label || c.name || "-"}
                           </button>
@@ -1605,7 +1284,9 @@ export default function Registration() {
                       setShowCompanyList(true);
                     }}
                     onFocus={() => setShowCompanyList(true)}
-                    onBlur={() => setTimeout(() => setShowCompanyList(false), 120)}
+                    onBlur={() =>
+                      setTimeout(() => setShowCompanyList(false), 120)
+                    }
                     style={{
                       padding: "10px 12px",
                       border: "1px solid #d1d5db",
@@ -1619,13 +1300,18 @@ export default function Registration() {
                   {showCompanyList && filteredCompanyOptions.length > 0 && (
                     <div className="regis-autocomplete-menu">
                       {filteredCompanyOptions.slice(0, 20).map((c) => {
-                        const label = `${c.company_name || c.name || ""}${c.code ? ` (${c.code})` : ""}`.trim();
+                        const label = `${c.company_name || c.name || ""}${c.code ? ` (${c.code})` : ""
+                          }`.trim();
                         return (
                           <button
                             type="button"
                             key={c.id || label}
                             className="regis-autocomplete-item"
-                            onMouseDown={() => handleCompanySuggestPick(label || c.company_name || c.name || "")}
+                            onMouseDown={() =>
+                              handleCompanySuggestPick(
+                                label || c.company_name || c.name || ""
+                              )
+                            }
                           >
                             {label || c.company_name || c.name || "-"}
                           </button>
@@ -1729,12 +1415,12 @@ export default function Registration() {
                     }}
                     disabled={
                       filterType ||
-                      filterCustomer ||
-                      filterOrderNo ||
-                      filterCompany ||
-                      filterPurpose ||
-                      filterDateFrom ||
-                      filterDateTo
+                        filterCustomer ||
+                        filterOrderNo ||
+                        filterCompany ||
+                        filterPurpose ||
+                        filterDateFrom ||
+                        filterDateTo
                         ? false
                         : true
                     }
@@ -1742,34 +1428,34 @@ export default function Registration() {
                       padding: "10px 14px",
                       background:
                         filterType ||
-                        filterCustomer ||
-                        filterOrderNo ||
-                        filterCompany ||
-                        filterPurpose ||
-                        filterDateFrom ||
-                        filterDateTo
+                          filterCustomer ||
+                          filterOrderNo ||
+                          filterCompany ||
+                          filterPurpose ||
+                          filterDateFrom ||
+                          filterDateTo
                           ? "linear-gradient(135deg, #ef4444 0%, #dc2626 100%)"
                           : "#e5e7eb",
                       color:
                         filterType ||
-                        filterCustomer ||
-                        filterOrderNo ||
-                        filterCompany ||
-                        filterPurpose ||
-                        filterDateFrom ||
-                        filterDateTo
+                          filterCustomer ||
+                          filterOrderNo ||
+                          filterCompany ||
+                          filterPurpose ||
+                          filterDateFrom ||
+                          filterDateTo
                           ? "#ffffff"
                           : "#9ca3af",
                       border: "none",
                       borderRadius: "8px",
                       cursor:
                         filterType ||
-                        filterCustomer ||
-                        filterOrderNo ||
-                        filterCompany ||
-                        filterPurpose ||
-                        filterDateFrom ||
-                        filterDateTo
+                          filterCustomer ||
+                          filterOrderNo ||
+                          filterCompany ||
+                          filterPurpose ||
+                          filterDateFrom ||
+                          filterDateTo
                           ? "pointer"
                           : "default",
                       fontSize: "13px",
@@ -1777,12 +1463,12 @@ export default function Registration() {
                       width: "100%",
                       boxShadow:
                         filterType ||
-                        filterCustomer ||
-                        filterOrderNo ||
-                        filterCompany ||
-                        filterPurpose ||
-                        filterDateFrom ||
-                        filterDateTo
+                          filterCustomer ||
+                          filterOrderNo ||
+                          filterCompany ||
+                          filterPurpose ||
+                          filterDateFrom ||
+                          filterDateTo
                           ? "0 2px 6px rgba(239, 68, 68, 0.2)"
                           : "none",
                       transition: "all 0.2s",
@@ -1815,15 +1501,15 @@ export default function Registration() {
                   role="button"
                   key={entry.id || idx}
                   onClick={() => {
-                    handlePickRegisFromPreview(entry);
-                    setActivePreviewIndex(idx);
-                    setItemsModalOpen(true);
+                    // ✅ เมื่อคลิก ให้ส่ง ID และสั่งเปิด Sidebar
+                    setSelectedRegisId(entry.id);
+                    setShowSidebar(true);
                   }}
                 >
                   {/* === Badge + จำนวนรายการ === */}
                   <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <span className="regis-summary-badge">
-                      คลิกเพื่อดูรายการสินค้า/บริการ
+                      คลิกเพื่อแก้ไขรายการ
                     </span>
                     <span className="badge text-bg-light">
                       {entry.items.length || 1} รายการ
@@ -1962,129 +1648,18 @@ export default function Registration() {
           </section>
         )}
 
-        {/* === Modal แสดงรายละเอียดรายการสินค้า/บริการ === */}
-        {isItemsModalOpen && (
-          <div
-            className="regis-modal-backdrop"
-            onClick={() => setItemsModalOpen(false)}
-            role="presentation"
-          >
-            <div
-              className="regis-modal"
-              onClick={(e) => e.stopPropagation()}
-              role="dialog"
-            >
-              <div className="regis-modal-header">
-                <div>
-                  <div className="fw-bold">รายละเอียดรายการสินค้า/บริการ</div>
-                  <div className="small text-muted">
-                    {modalEntry?.type?.type_name ||
-                      modalEntry?.type?.type_code ||
-                      "-"}{" "}
-                    • {modalEntry?.items?.length || 1} รายการ
-                  </div>
-                </div>
-                <button
-                  className="regis-modal-close"
-                  type="button"
-                  onClick={() => setItemsModalOpen(false)}
-                >
-                  ปิด
-                </button>
-              </div>
-              <div className="regis-modal-body">
-                {/* ตารางรายการสินค้าใน Modal */}
-                <div className="table-responsive mb-3">
-                  <table className="regis-summary-table">
-                    <thead>
-                      <tr>
-                        <th style={{ width: "12%" }}>รหัส</th>
-                        <th>รายละเอียด</th>
-                        <th style={{ width: "9%" }} className="text-end">
-                          จำนวน
-                        </th>
-                        <th style={{ width: "12%" }} className="text-end">
-                          ราคา/หน่วย
-                        </th>
-                        <th style={{ width: "10%" }} className="text-end">
-                          ส่วนลด
-                        </th>
-                        <th style={{ width: "9%" }} className="text-end">
-                          WHT
-                        </th>
-                        <th style={{ width: "9%" }} className="text-end">
-                          VAT
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(modalEntry?.items && modalEntry.items.length > 0
-                        ? modalEntry.items
-                        : [normalizeLineItem()]
-                      ).map((item, idx) => (
-                        <tr key={idx}>
-                          <td>{item.product_code || "-"}</td>
-                          <td>{item.description || "ไม่ระบุ"}</td>
-                          <td className="text-end">{item.quantity || 0}</td>
-                          <td className="text-end">
-                            {Number(
-                              item.unit_price ?? item.amount ?? 0
-                            ).toFixed(2)}
-                          </td>
-                          <td className="text-end">
-                            {Number(item.item_discount || 0).toFixed(2)}
-                          </td>
-                          <td className="text-end">
-                            {item.item_wht_mode === "percent"
-                              ? `${item.item_wht_value || 0}%`
-                              : item.item_wht_mode === "amount"
-                              ? Number(item.item_wht_value || 0).toFixed(2)
-                              : "-"}
-                          </td>
-                          <td className="text-end">
-                            {item.item_vat_percent !== undefined &&
-                            item.item_vat_percent !== null
-                              ? `${item.item_vat_percent}%`
-                              : "-"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Summary ยอดท้ายบิลใน Modal ใช้ modalSummary */}
-                <div className="regis-summary-footer">
-                  <div className="regis-summary-chip">
-                    <span>ยอดรวม</span>
-                    <strong>{modalSummary.subtotal.toFixed(2)}</strong>
-                  </div>
-                  <div className="regis-summary-chip">
-                    <span>ส่วนลดท้ายบิล</span>
-                    <strong>{modalSummary.billDiscount.toFixed(2)}</strong>
-                  </div>
-                  <div className="regis-summary-chip">
-                    <span>VAT</span>
-                    <strong>{modalSummary.vat.toFixed(2)}</strong>
-                  </div>
-                  <div className="regis-summary-chip">
-                    <span>หัก WHT</span>
-                    <strong>{modalSummary.wht.toFixed(2)}</strong>
-                  </div>
-                  <div className="regis-summary-chip total">
-                    <span>ยอดสุทธิ</span>
-                    <strong>{modalSummary.total.toFixed(2)}</strong>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        <RegistrationSidebar
+          show={showSidebar}
+          onHide={() => setShowSidebar(false)}
+          regisId={selectedRegisId}
+          defaultTab="edit" // ✅ แก้ตรงนี้: ให้เปิดมาเจอหน้า Preview เอกสารเลย
+        />
 
         {selectedType && (
           <>
             <div
-              className={`regis-drawer-backdrop ${isDrawerOpen ? "open" : ""}`}
+              className={`regis-drawer-backdrop ${isDrawerOpen ? "open" : ""
+                }`}
               onClick={handleCloseDrawer}
             />
             <aside
@@ -2102,12 +1677,16 @@ export default function Registration() {
                   <div>
                     <h5 className="mb-1 fw-bold">กรอกข้อมูลงานทะเบียน</h5>
                     <small className="text-muted">
-                      เลือก: {selectedType.type_name || selectedType.type_code}
+                      เลือก:{" "}
+                      {selectedType.type_name || selectedType.type_code}
                     </small>
                   </div>
                   <div className="d-flex align-items-center gap-2">
+                    
                     <span className="badge rounded-pill text-bg-primary-subtle text-primary fw-semibold px-3 py-2">
-                      {selectedType?.type_name || selectedType?.type_code || ""}
+                      {selectedType?.type_name ||
+                        selectedType?.type_code ||
+                        ""}
                     </span>
                     <button
                       type="button"
@@ -2146,6 +1725,44 @@ export default function Registration() {
                   </div>
                   <div className="card-body">
                     <div className="row g-3">
+                      <div className="mb-3">
+                        <label className="form-label fw-semibold small">
+                          บริษัท SME ที่เชื่อมกับงานนี้
+                        </label>
+                        <div className="d-flex gap-2">
+                          <select
+                            className="form-select form-select-sm"
+                            style={{ maxWidth: "260px" }}
+                            value={modalCompanyId}
+                            onChange={(e) => {
+                              setModalCompanyId(e.target.value);
+                              setLinkCompanyError("");
+                            }}
+                          >
+                            <option value="">-- เลือกบริษัท SME --</option>
+                            {companies.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.company_name}
+                              </option>
+                            ))}
+                          </select>
+
+                          <button
+                            type="button"
+                            className="btn btn-outline-primary btn-sm"
+                            onClick={handleLinkCompany}
+                            disabled={linkingCompany || !modalCompanyId}
+                          >
+                            {linkingCompany ? "กำลังเชื่อม..." : "เชื่อมบริษัท SME"}
+                          </button>
+                        </div>
+
+                        {linkCompanyError && (
+                          <div className="small text-danger mt-1">
+                            {linkCompanyError}
+                          </div>
+                        )}
+                      </div>
                       <div className="col-md-4">
                         <label className="form-label fw-semibold small">
                           Order No.
@@ -2160,42 +1777,7 @@ export default function Registration() {
                           disabled
                         />
                       </div>
-                      <div className="col-md-4">
-                        <label className="form-label fw-semibold small">
-                          บริษัท SME
-                        </label>
-                        <select
-                          className="form-select form-select-sm"
-                          value={manualForm.smeCompanyId}
-                          onChange={(e) =>
-                            handleFormChange("smeCompanyId", e.target.value)
-                          }
-                        >
-                          <option value="">เลือกบริษัท</option>
-                          {companies.map((c) => {
-                            const label = [
-                              c.name ||
-                                c.company_name ||
-                                c.sme_company_name ||
-                                "-",
-                              c.taxId || c.tax_id
-                                ? `| ${c.taxId || c.tax_id}`
-                                : "",
-                              c.branch ? `(${c.branch})` : "",
-                            ]
-                              .join(" ")
-                              .trim();
-                            return (
-                              <option
-                                key={c.id || c.company_id}
-                                value={`${c.id || c.company_id || ""}`}
-                              >
-                                {label}
-                              </option>
-                            );
-                          })}
-                        </select>
-                      </div>
+
                       <div className="col-md-4">
                         <label className="form-label fw-semibold small">
                           ชื่อโปรเจ็ค / งาน
@@ -2209,6 +1791,7 @@ export default function Registration() {
                           placeholder="เช่น ต่ออายุ / ยื่นขอใหม่"
                         />
                       </div>
+
                     </div>
                   </div>
                 </div>
@@ -2229,7 +1812,9 @@ export default function Registration() {
                         <select
                           className="form-select form-select-sm"
                           value={manualForm.customerId}
-                          onChange={(e) => handleCustomerSelect(e.target.value)}
+                          onChange={(e) =>
+                            handleCustomerSelect(e.target.value)
+                          }
                         >
                           <option value="">เลือกจากรายชื่อลูกค้า</option>
                           {customers.map((c) => (
@@ -2260,7 +1845,10 @@ export default function Registration() {
                           className="form-control form-control-sm"
                           value={manualForm.customerTaxId}
                           onChange={(e) =>
-                            handleFormChange("customerTaxId", e.target.value)
+                            handleFormChange(
+                              "customerTaxId",
+                              e.target.value
+                            )
                           }
                           placeholder="เช่น 0105556789012"
                         />
@@ -2276,7 +1864,10 @@ export default function Registration() {
                         className="form-control form-control-sm"
                         value={manualForm.customerAddress}
                         onChange={(e) =>
-                          handleFormChange("customerAddress", e.target.value)
+                          handleFormChange(
+                            "customerAddress",
+                            e.target.value
+                          )
                         }
                         placeholder="เลขที่... แขวง/ตำบล... เขต/อำเภอ... จังหวัด... รหัสไปรษณีย์..."
                       />
@@ -2304,7 +1895,9 @@ export default function Registration() {
                         <thead className="table-light text-center align-middle">
                           <tr>
                             <th style={{ width: "40px" }}>#</th>
-                            <th style={{ width: "30%" }}>รหัสสินค้า/บัญชี</th>
+                            <th style={{ width: "30%" }}>
+                              รหัสสินค้า/บัญชี
+                            </th>
                             <th style={{ width: "10%" }}>จำนวน</th>
                             <th style={{ width: "12%" }}>ราคา/หน่วย</th>
                             <th style={{ width: "12%" }}>ส่วนลด</th>
@@ -2321,19 +1914,30 @@ export default function Registration() {
                             : [normalizeLineItem()]
                           ).map((row, idx, arr) => (
                             <tr key={idx}>
-                              <td className="text-center small">{idx + 1}</td>
+                              <td className="text-center small">
+                                {idx + 1}
+                              </td>
                               <td>
                                 <select
                                   className="form-select form-select-sm mb-1"
                                   value={row.product_code}
                                   onChange={(e) =>
-                                    handleSelectCatalog(idx, e.target.value)
+                                    handleSelectCatalog(
+                                      idx,
+                                      e.target.value
+                                    )
                                   }
                                 >
-                                  <option value="">เลือกสินค้า/บริการ</option>
+                                  <option value="">
+                                    เลือกสินค้า/บริการ
+                                  </option>
                                   {itemCatalog.map((it) => (
-                                    <option key={it.code} value={it.code}>
-                                      {it.code} {it.name ? `- ${it.name}` : ""}
+                                    <option
+                                      key={it.code}
+                                      value={it.code}
+                                    >
+                                      {it.code}{" "}
+                                      {it.name ? `- ${it.name}` : ""}
                                     </option>
                                   ))}
                                 </select>
@@ -2415,7 +2019,10 @@ export default function Registration() {
                                   }
                                 >
                                   {whtModes.map((m) => (
-                                    <option key={m.value} value={m.value}>
+                                    <option
+                                      key={m.value}
+                                      value={m.value}
+                                    >
                                       {m.label}
                                     </option>
                                   ))}
@@ -2480,7 +2087,8 @@ export default function Registration() {
                                     className="btn btn-outline-danger btn-sm"
                                     onClick={() =>
                                       confirmDelete().then(
-                                        (ok) => ok && handleRemoveRow(idx)
+                                        (ok) =>
+                                          ok && handleRemoveRow(idx)
                                       )
                                     }
                                     aria-label="ลบรายการ"
