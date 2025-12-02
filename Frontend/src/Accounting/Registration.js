@@ -89,6 +89,16 @@ export default function Registration() {
   const [allRegis, setAllRegis] = useState([]);
   const [saving, setSaving] = useState(false);
   const [formErrors, setFormErrors] = useState([]);
+  // ✅ Filter state
+  const [filterType, setFilterType] = useState(""); // เลือกประเภทงาน
+  const [filterCustomer, setFilterCustomer] = useState(""); // ค้นหาชื่อลูกค้า
+  const [filterOrderNo, setFilterOrderNo] = useState(""); // ค้นหา Order No.
+  const [filterCompany, setFilterCompany] = useState(""); // ค้นหา SME Company
+  const [showCustomerList, setShowCustomerList] = useState(false);
+  const [showCompanyList, setShowCompanyList] = useState(false);
+  const [filterPurpose, setFilterPurpose] = useState(""); // ค้นหาโปรเจ็กต์/งาน
+  const [filterDateFrom, setFilterDateFrom] = useState(""); // วันที่เริ่มต้น
+  const [filterDateTo, setFilterDateTo] = useState(""); // วันที่สิ้นสุด
 
   const [manualForm, setManualForm] = useState({
     orderNo: "",
@@ -258,8 +268,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-            ? payload
-            : [];
+          ? payload
+          : [];
         setTypes(list);
         cacheHelpers.save("regis_types_cache", list);
       } catch (err) {
@@ -289,8 +299,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-            ? payload
-            : [];
+          ? payload
+          : [];
         setCompanies(list);
         cacheHelpers.save("regis_companies_cache", list);
       } catch (err) {
@@ -313,8 +323,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-            ? payload
-            : [];
+          ? payload
+          : [];
         setCustomers(list);
         cacheHelpers.save("regis_customers_cache", list);
       } catch (err) {
@@ -334,8 +344,8 @@ export default function Registration() {
         const list = Array.isArray(res.data?.data)
           ? res.data.data
           : Array.isArray(res.data)
-            ? res.data
-            : [];
+          ? res.data
+          : [];
         const normalized = list
           .map((row) => ({
             code:
@@ -353,10 +363,10 @@ export default function Registration() {
             default_price:
               Number(
                 row.amount ||
-                row.unit_price ||
-                row.price ||
-                row.default_price ||
-                0
+                  row.unit_price ||
+                  row.price ||
+                  row.default_price ||
+                  0
               ) || 0,
           }))
           .filter((r) => r.code || r.name);
@@ -384,8 +394,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-            ? payload
-            : [];
+          ? payload
+          : [];
         const normalizedItems = list.map((row) =>
           normalizeLineItem({
             id: row.id,
@@ -424,7 +434,6 @@ export default function Registration() {
 
     const placeholder = formatOrderNo(item);
     const nextForm = {
-
       orderNo: placeholder,
       customer: "",
       purpose: "",
@@ -451,7 +460,6 @@ export default function Registration() {
     setIsDrawerOpen(true);
     fetchOrderPreview(item);
   };
-
 
   const handlePickRegisFromPreview = (entry) => {
     setSelectedRegisId(entry.id || null);
@@ -534,8 +542,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-            ? payload
-            : [];
+          ? payload
+          : [];
 
         setAllRegis(list);
       } catch (err) {
@@ -737,7 +745,9 @@ export default function Registration() {
           (t) =>
             String(t.id) === String(row.regis_type) ||
             String(t.id) === String(row.regis_type_id)
-        ) || selectedType || null;
+        ) ||
+        selectedType ||
+        null;
 
       return {
         id: row.regis_id || row.id,
@@ -762,23 +772,94 @@ export default function Registration() {
         },
         items: Array.isArray(row.items || row.regis_items)
           ? (row.items || row.regis_items).map((it) =>
-            normalizeLineItem({
-              id: it.id,
-              product_code: it.product_code || "",
-              description: it.description || "",
-              unit_price: Number(it.amount || it.unit_price || 0) || 0,
-              quantity: Number(it.quantity || 1) || 1,
-              item_discount: Number(it.item_discount || 0) || 0,
-              item_wht_mode: it.item_wht_mode || "none",
-              item_wht_value: Number(it.item_wht_value || 0) || 0,
-              item_vat_percent: Number(it.item_vat_percent ?? 7),
-              remark: it.remark || "",
-            })
-          )
+              normalizeLineItem({
+                id: it.id,
+                product_code: it.product_code || "",
+                description: it.description || "",
+                unit_price: Number(it.amount || it.unit_price || 0) || 0,
+                quantity: Number(it.quantity || 1) || 1,
+                item_discount: Number(it.item_discount || 0) || 0,
+                item_wht_mode: it.item_wht_mode || "none",
+                item_wht_value: Number(it.item_wht_value || 0) || 0,
+                item_vat_percent: Number(it.item_vat_percent ?? 7),
+                remark: it.remark || "",
+              })
+            )
           : [],
       };
     });
   }, [allRegis, selectedType, types]);
+
+  // ✅ Filter entries ตามประเภท + ชื่อลูกค้า + ข้อมูลอื่นๆ
+  const filteredEntries = useMemo(() => {
+    return previewEntries.filter((entry) => {
+      // Filter ตามประเภท
+      if (filterType && String(entry.type?.id) !== String(filterType)) {
+        return false;
+      }
+
+      // Filter ตามชื่อลูกค้า (case-insensitive)
+      if (filterCustomer) {
+        const customerName = entry.form.customer || "";
+        if (
+          !customerName.toLowerCase().includes(filterCustomer.toLowerCase())
+        ) {
+          return false;
+        }
+      }
+
+      // Filter ตาม Order No.
+      if (filterOrderNo) {
+        const orderNo = entry.form.orderNo || "";
+        if (!orderNo.toLowerCase().includes(filterOrderNo.toLowerCase())) {
+          return false;
+        }
+      }
+
+      // Filter ตาม SME Company
+      if (filterCompany) {
+        const company = entry.form.smeCompanyName || "";
+        if (!company.toLowerCase().includes(filterCompany.toLowerCase())) {
+          return false;
+        }
+      }
+
+      // Filter ตาม Purpose/Project
+      if (filterPurpose) {
+        const purpose = entry.form.purpose || "";
+        if (!purpose.toLowerCase().includes(filterPurpose.toLowerCase())) {
+          return false;
+        }
+      }
+
+      // Filter ตามวันที่เริ่มต้น
+      if (filterDateFrom) {
+        const dueDate = entry.form.dueDate || "";
+        if (dueDate < filterDateFrom) {
+          return false;
+        }
+      }
+
+      // Filter ตามวันที่สิ้นสุด
+      if (filterDateTo) {
+        const dueDate = entry.form.dueDate || "";
+        if (dueDate > filterDateTo) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [
+    previewEntries,
+    filterType,
+    filterCustomer,
+    filterOrderNo,
+    filterCompany,
+    filterPurpose,
+    filterDateFrom,
+    filterDateTo,
+  ]);
 
   const modalEntry =
     activePreviewIndex !== null && previewEntries[activePreviewIndex]
@@ -853,8 +934,8 @@ export default function Registration() {
         const refreshList = Array.isArray(refreshPayload?.data)
           ? refreshPayload.data
           : Array.isArray(refreshPayload)
-            ? refreshPayload
-            : [];
+          ? refreshPayload
+          : [];
 
         setAllRegis(refreshList);
       } catch (refreshErr) {
@@ -888,6 +969,38 @@ export default function Registration() {
     return Array.from(set);
   }, [lineItems]);
 
+  const filteredCustomerOptions = useMemo(() => {
+    const keyword = (filterCustomer || "").toLowerCase().trim();
+    const list = customers || [];
+    if (!keyword) return list;
+    return list.filter(
+      (c) =>
+        (c.name || "").toLowerCase().includes(keyword) ||
+        (c.code || "").toLowerCase().includes(keyword)
+    );
+  }, [customers, filterCustomer]);
+
+  const filteredCompanyOptions = useMemo(() => {
+    const keyword = (filterCompany || "").toLowerCase().trim();
+    const list = companies || [];
+    if (!keyword) return list;
+    return list.filter(
+      (c) =>
+        (c.company_name || c.name || "").toLowerCase().includes(keyword) ||
+        (c.code || "").toLowerCase().includes(keyword)
+    );
+  }, [companies, filterCompany]);
+
+  const handleCustomerSuggestPick = (label) => {
+    setFilterCustomer(label);
+    setShowCustomerList(false);
+  };
+
+  const handleCompanySuggestPick = (label) => {
+    setFilterCompany(label);
+    setShowCompanyList(false);
+  };
+
   return (
     <div
       style={{
@@ -919,7 +1032,7 @@ export default function Registration() {
         }
         .regis-card:hover {
           transform: translateY(-3px) scale(1.003);
-          box-shadow: 0 12px 30px rgba(79, 70, 229, 0.12);
+          box-shadow: 0 12px 30px rgba(79, 70, 241, 0.12);
           border-color: rgba(99, 102, 241, 0.16);
         }
         .regis-card.selected {
@@ -1024,6 +1137,44 @@ export default function Registration() {
           color: #111827;
           box-shadow: 0 6px 18px rgba(15,23,42,0.04);
         }
+
+        /* Autocomplete dropdowns */
+        .regis-autocomplete { position: relative; display: block; }
+        .regis-autocomplete-menu {
+          position: absolute;
+          top: calc(100% + 6px);
+          left: 0;
+          right: 0;
+          width: 100%;
+          max-width: 480px;
+          min-width: 240px;
+          max-width: min(480px, calc(100vw - 48px));
+          z-index: 15;
+          background: #0f172a;
+          color: #f8fafc;
+          border-radius: 12px;
+          box-shadow: 0 18px 30px rgba(15, 23, 42, 0.28);
+          border: 1px solid rgba(255, 255, 255, 0.06);
+          padding: 8px;
+          max-height: 260px;
+          overflow-y: auto;
+        }
+        .regis-autocomplete-item {
+          width: 100%;
+          text-align: left;
+          background: transparent;
+          border: none;
+          color: inherit;
+          padding: 10px 12px;
+          border-radius: 8px;
+          cursor: pointer;
+          font-size: 13px;
+          transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+        }
+        .regis-autocomplete-item:hover {
+          background: rgba(255, 255, 255, 0.08);
+          transform: translateX(2px);
+        }
         .items-summary-row {
           display: flex;
           justify-content: space-between;
@@ -1120,7 +1271,8 @@ export default function Registration() {
           display: grid;
           grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
           gap: 18px;
-          max-width: 1180px;
+          width: 100%;
+          max-width: 100%;
           margin: 0 auto;
           justify-items: start;
           justify-content: start;
@@ -1269,8 +1421,9 @@ export default function Registration() {
           <div className="regis-grid">
             {types.map((item) => (
               <div
-                className={`regis-card ${selectedType?.id === item.id ? "selected" : ""
-                  }`}
+                className={`regis-card ${
+                  selectedType?.id === item.id ? "selected" : ""
+                }`}
                 key={item.id || item.type_code}
                 onClick={() => handleSelectType(item)}
               >
@@ -1292,159 +1445,534 @@ export default function Registration() {
           </a>
         </div>
 
-        <div className="regis-summary-grid">
-          {/* === สรุปงานทะเบียนทั้งหมด / ตามหมวดที่เลือก === */}
-          {previewEntries.length > 0 && (
-            <section className="regis-summary-section">
-              <h6 className="regis-summary-title">
-                {selectedType
-                  ? "งานทะเบียนของหมวดนี้"
-                  : "งานทะเบียนทั้งหมดในระบบ"}
-              </h6>
+        {/* === สรุปงานทะเบียนทั้งหมด / ตามหมวดที่เลือก === */}
+        {previewEntries.length > 0 && (
+          <section className="regis-summary-section">
+            <h6 className="regis-summary-title">
+              {selectedType
+                ? "งานทะเบียนของหมวดนี้"
+                : "งานทะเบียนทั้งหมดในระบบ"}
+            </h6>
 
-              <div className="regis-summary-grid">
-                {previewEntries.map((entry, idx) => (
-                  <div
-                    className="regis-summary-card"
-                    role="button"
-                    key={entry.id || idx}
-                    onClick={() => {
-                      handlePickRegisFromPreview(entry);
-                      setActivePreviewIndex(idx);
-                      setItemsModalOpen(true);
+            {/* ✅ Filter Section - Advanced */}
+              <div
+                style={{
+                  width: "100%",
+                  marginBottom: "20px",
+                  padding: "20px",
+                  background: "linear-gradient(135deg, #eef2ff 0%, #e0e7ff 60%, #dbeafe 100%)",
+                  borderRadius: "14px",
+                  border: "1px solid #c7d2fe",
+                  boxShadow: "0 10px 30px rgba(79, 70, 229, 0.16)",
+                }}
+              >
+              {/* Row 1: Type + Customer + OrderNo */}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1.5fr 1.5fr",
+                  gap: "14px",
+                  marginBottom: "14px",
+                }}
+              >
+                <div className="regis-autocomplete">
+                  <label
+                    style={{
+                      display: "block",
+                      marginBottom: "6px",
+                      fontWeight: 600,
+                      fontSize: "13px",
+                      color: "#374151",
                     }}
                   >
-                    {/* === Badge + จำนวนรายการ === */}
-                    <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                      <span className="regis-summary-badge">
-                        คลิกเพื่อดูรายการสินค้า/บริการ
-                      </span>
-                      <span className="badge text-bg-light">
-                        {entry.items.length || 1} รายการ
-                      </span>
-                    </div>
-
-                    {/* === Block รายละเอียดเอกสาร === */}
-                    <div className="regis-summary-block">
-                      <div className="regis-summary-row">
-                        <span className="regis-summary-label">ประเภทงาน</span>
-                        <span className="regis-summary-value">
-                          {entry.type?.type_name ||
-                            entry.type?.type_code ||
-                            "-"}
-                        </span>
-                      </div>
-
-                      <div className="regis-summary-row">
-                        <span className="regis-summary-label">Order No.</span>
-                        <span className="regis-summary-value">
-                          {entry.form.orderNo || "-"}
-                        </span>
-                      </div>
-
-                      <div className="regis-summary-row">
-                        <span className="regis-summary-label">บริษัท SME</span>
-                        <span className="regis-summary-value">
-                          {entry.form.smeCompanyName ||
-                            companies.find(
-                              (c) =>
-                                String(c.id) === String(entry.form.smeCompanyId)
-                            )?.company_name ||
-                            entry.form.smeCompanyId ||
-                            "-"}
-                        </span>
-                      </div>
-
-                      <div className="regis-summary-row">
-                        <span className="regis-summary-label">ชื่อลูกค้า</span>
-                        <span className="regis-summary-value">
-                          {entry.form.customer ||
-                            customers.find(
-                              (c) =>
-                                String(c.id) === String(entry.form.customerId)
-                            )?.name ||
-                            "-"}
-                        </span>
-                      </div>
-
-                      <div className="regis-summary-row">
-                        <span className="regis-summary-label">กำหนดวัน</span>
-                        <span className="regis-summary-value">
-                          {entry.form.dueDate || "-"}
-                        </span>
-                      </div>
-
-                      <div className="regis-summary-row">
-                        <span className="regis-summary-label">
-                          เลขผู้เสียภาษี
-                        </span>
-                        <span className="regis-summary-value">
-                          {entry.form.customerTaxId || "ไม่ระบุ"}
-                        </span>
-                      </div>
-
-                      <div className="regis-summary-row">
-                        <span className="regis-summary-label">
-                          ที่อยู่ลูกค้า
-                        </span>
-                        <span className="regis-summary-value">
-                          {entry.form.customerAddress || "ไม่ระบุ"}
-                        </span>
-                      </div>
-
-                      <div className="regis-summary-row">
-                        <span className="regis-summary-label">
-                          ชื่อโปรเจ็กต์ / งาน
-                        </span>
-                        <span className="regis-summary-value">
-                          {entry.form.purpose || "-"}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* === Footer Summary ใช้ entry.summary ของแต่ละเอกสาร === */}
-                    <div className="regis-summary-footer">
-                      {(() => {
-                        const s = entry.summary || {
-                          subtotal: 0,
-                          billDiscount: 0,
-                          vat: 0,
-                          wht: 0,
-                          total: 0,
-                        };
-
+                    ประเภทงาน
+                  </label>
+                  <select
+                    value={filterType}
+                    onChange={(e) => setFilterType(e.target.value)}
+                    style={{
+                      padding: "10px 12px",
+                      border: "1px solid #d1d5db",
+                      borderRadius: "8px",
+                      fontSize: "13px",
+                      width: "100%",
+                      backgroundColor: "#ffffff",
+                      boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
+                    }}
+                  >
+                    <option value="">-- ทั้งหมด --</option>
+                    {types.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.type_name || t.type_code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="regis-autocomplete">
+                  <label
+                    style={{
+                      display: "block",
+                      marginBottom: "6px",
+                      fontWeight: 600,
+                      fontSize: "13px",
+                      color: "#374151",
+                    }}
+                  >
+                    🔍 ชื่อลูกค้า
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="ค้นหาลูกค้า..."
+                    value={filterCustomer}
+                    onChange={(e) => {
+                      setFilterCustomer(e.target.value);
+                      setShowCustomerList(true);
+                    }}
+                    onFocus={() => setShowCustomerList(true)}
+                    onBlur={() => setTimeout(() => setShowCustomerList(false), 120)}
+                    style={{
+                      padding: "10px 12px",
+                      border: "1px solid #d1d5db",
+                      borderRadius: "8px",
+                      fontSize: "13px",
+                      width: "100%",
+                      backgroundColor: "#ffffff",
+                      boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
+                    }}
+                  />
+                  {showCustomerList && filteredCustomerOptions.length > 0 && (
+                    <div className="regis-autocomplete-menu">
+                      {filteredCustomerOptions.slice(0, 20).map((c) => {
+                        const label = `${c.name || ""}${c.code ? ` (${c.code})` : ""}`.trim();
                         return (
-                          <>
-                            <div className="regis-summary-chip">
-                              <span>ยอดรวม</span>
-                              <strong>{s.subtotal.toFixed(2)}</strong>
-                            </div>
-                            <div className="regis-summary-chip">
-                              <span>ส่วนลดท้ายบิล</span>
-                              <strong>{s.billDiscount.toFixed(2)}</strong>
-                            </div>
-                            <div className="regis-summary-chip">
-                              <span>VAT</span>
-                              <strong>{s.vat.toFixed(2)}</strong>
-                            </div>
-                            <div className="regis-summary-chip">
-                              <span>หัก WHT</span>
-                              <strong>{s.wht.toFixed(2)}</strong>
-                            </div>
-                            <div className="regis-summary-chip total">
-                              <span>ยอดสุทธิ</span>
-                              <strong>{s.total.toFixed(2)}</strong>
-                            </div>
-                          </>
+                          <button
+                            type="button"
+                            key={c.id || label}
+                            className="regis-autocomplete-item"
+                            onMouseDown={() => handleCustomerSuggestPick(label || c.name || "")}
+                          >
+                            {label || c.name || "-"}
+                          </button>
                         );
-                      })()}
+                      })}
+                    </div>
+                  )}
+                </div>
+                <div className="regis-autocomplete">
+                  <label
+                    style={{
+                      display: "block",
+                      marginBottom: "6px",
+                      fontWeight: 600,
+                      fontSize: "13px",
+                      color: "#374151",
+                    }}
+                  >
+                    🔍 Order No.
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="ค้นหา Order No..."
+                    value={filterOrderNo}
+                    onChange={(e) => setFilterOrderNo(e.target.value)}
+                    style={{
+                      padding: "10px 12px",
+                      border: "1px solid #d1d5db",
+                      borderRadius: "8px",
+                      fontSize: "13px",
+                      width: "100%",
+                      backgroundColor: "#ffffff",
+                      boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Row 2: Company + Purpose + Date Range */}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1.5fr 1.5fr 1fr 1fr 0.8fr",
+                  gap: "14px",
+                }}
+              >
+                <div className="regis-autocomplete">
+                  <label
+                    style={{
+                      display: "block",
+                      marginBottom: "6px",
+                      fontWeight: 600,
+                      fontSize: "13px",
+                      color: "#374151",
+                    }}
+                  >
+                    🔍 บริษัท SME
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="ค้นหาบริษัท..."
+                    value={filterCompany}
+                    onChange={(e) => {
+                      setFilterCompany(e.target.value);
+                      setShowCompanyList(true);
+                    }}
+                    onFocus={() => setShowCompanyList(true)}
+                    onBlur={() => setTimeout(() => setShowCompanyList(false), 120)}
+                    style={{
+                      padding: "10px 12px",
+                      border: "1px solid #d1d5db",
+                      borderRadius: "8px",
+                      fontSize: "13px",
+                      width: "100%",
+                      backgroundColor: "#ffffff",
+                      boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
+                    }}
+                  />
+                  {showCompanyList && filteredCompanyOptions.length > 0 && (
+                    <div className="regis-autocomplete-menu">
+                      {filteredCompanyOptions.slice(0, 20).map((c) => {
+                        const label = `${c.company_name || c.name || ""}${c.code ? ` (${c.code})` : ""}`.trim();
+                        return (
+                          <button
+                            type="button"
+                            key={c.id || label}
+                            className="regis-autocomplete-item"
+                            onMouseDown={() => handleCompanySuggestPick(label || c.company_name || c.name || "")}
+                          >
+                            {label || c.company_name || c.name || "-"}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <label
+                    style={{
+                      display: "block",
+                      marginBottom: "6px",
+                      fontWeight: 600,
+                      fontSize: "13px",
+                      color: "#374151",
+                    }}
+                  >
+                    🔍 โปรเจ็กต์/งาน
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="ค้นหาโปรเจ็กต์..."
+                    value={filterPurpose}
+                    onChange={(e) => setFilterPurpose(e.target.value)}
+                    style={{
+                      padding: "10px 12px",
+                      border: "1px solid #d1d5db",
+                      borderRadius: "8px",
+                      fontSize: "13px",
+                      width: "100%",
+                      backgroundColor: "#ffffff",
+                      boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
+                    }}
+                  />
+                </div>
+                <div>
+                  <label
+                    style={{
+                      display: "block",
+                      marginBottom: "6px",
+                      fontWeight: 600,
+                      fontSize: "13px",
+                      color: "#374151",
+                    }}
+                  >
+                    📅 ตั้งแต่
+                  </label>
+                  <input
+                    type="date"
+                    value={filterDateFrom}
+                    onChange={(e) => setFilterDateFrom(e.target.value)}
+                    style={{
+                      padding: "10px 12px",
+                      border: "1px solid #d1d5db",
+                      borderRadius: "8px",
+                      fontSize: "13px",
+                      width: "100%",
+                      backgroundColor: "#ffffff",
+                      boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
+                    }}
+                  />
+                </div>
+                <div>
+                  <label
+                    style={{
+                      display: "block",
+                      marginBottom: "6px",
+                      fontWeight: 600,
+                      fontSize: "13px",
+                      color: "#374151",
+                    }}
+                  >
+                    📅 ถึง
+                  </label>
+                  <input
+                    type="date"
+                    value={filterDateTo}
+                    onChange={(e) => setFilterDateTo(e.target.value)}
+                    style={{
+                      padding: "10px 12px",
+                      border: "1px solid #d1d5db",
+                      borderRadius: "8px",
+                      fontSize: "13px",
+                      width: "100%",
+                      backgroundColor: "#ffffff",
+                      boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
+                    }}
+                  />
+                </div>
+                <div style={{ display: "flex", alignItems: "center" }}>
+                  <button
+                    onClick={() => {
+                      setFilterType("");
+                      setFilterCustomer("");
+                      setFilterOrderNo("");
+                      setFilterCompany("");
+                      setFilterPurpose("");
+                      setFilterDateFrom("");
+                      setFilterDateTo("");
+                    }}
+                    disabled={
+                      filterType ||
+                      filterCustomer ||
+                      filterOrderNo ||
+                      filterCompany ||
+                      filterPurpose ||
+                      filterDateFrom ||
+                      filterDateTo
+                        ? false
+                        : true
+                    }
+                    style={{
+                      padding: "10px 14px",
+                      background:
+                        filterType ||
+                        filterCustomer ||
+                        filterOrderNo ||
+                        filterCompany ||
+                        filterPurpose ||
+                        filterDateFrom ||
+                        filterDateTo
+                          ? "linear-gradient(135deg, #ef4444 0%, #dc2626 100%)"
+                          : "#e5e7eb",
+                      color:
+                        filterType ||
+                        filterCustomer ||
+                        filterOrderNo ||
+                        filterCompany ||
+                        filterPurpose ||
+                        filterDateFrom ||
+                        filterDateTo
+                          ? "#ffffff"
+                          : "#9ca3af",
+                      border: "none",
+                      borderRadius: "8px",
+                      cursor:
+                        filterType ||
+                        filterCustomer ||
+                        filterOrderNo ||
+                        filterCompany ||
+                        filterPurpose ||
+                        filterDateFrom ||
+                        filterDateTo
+                          ? "pointer"
+                          : "default",
+                      fontSize: "13px",
+                      fontWeight: 600,
+                      width: "100%",
+                      boxShadow:
+                        filterType ||
+                        filterCustomer ||
+                        filterOrderNo ||
+                        filterCompany ||
+                        filterPurpose ||
+                        filterDateFrom ||
+                        filterDateTo
+                          ? "0 2px 6px rgba(239, 68, 68, 0.2)"
+                          : "none",
+                      transition: "all 0.2s",
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!e.target.disabled) {
+                        e.target.style.transform = "translateY(-2px)";
+                        e.target.style.boxShadow =
+                          "0 4px 12px rgba(239, 68, 68, 0.3)";
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      if (!e.target.disabled) {
+                        e.target.style.transform = "translateY(0)";
+                        e.target.style.boxShadow =
+                          "0 2px 6px rgba(239, 68, 68, 0.2)";
+                      }
+                    }}
+                  >
+                    🔄 ล้าง
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="regis-summary-grid">
+              {filteredEntries.map((entry, idx) => (
+                <div
+                  className="regis-summary-card"
+                  role="button"
+                  key={entry.id || idx}
+                  onClick={() => {
+                    handlePickRegisFromPreview(entry);
+                    setActivePreviewIndex(idx);
+                    setItemsModalOpen(true);
+                  }}
+                >
+                  {/* === Badge + จำนวนรายการ === */}
+                  <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span className="regis-summary-badge">
+                      คลิกเพื่อดูรายการสินค้า/บริการ
+                    </span>
+                    <span className="badge text-bg-light">
+                      {entry.items.length || 1} รายการ
+                    </span>
+                  </div>
+
+                  {/* === Block รายละเอียดเอกสาร === */}
+                  <div className="regis-summary-block">
+                    <div className="regis-summary-row">
+                      <span className="regis-summary-label">ประเภทงาน</span>
+                      <span className="regis-summary-value">
+                        {entry.type?.type_name || entry.type?.type_code || "-"}
+                      </span>
+                    </div>
+
+                    <div className="regis-summary-row">
+                      <span className="regis-summary-label">Order No.</span>
+                      <span className="regis-summary-value">
+                        {entry.form.orderNo || "-"}
+                      </span>
+                    </div>
+
+                    <div className="regis-summary-row">
+                      <span className="regis-summary-label">บริษัท SME</span>
+                      <span className="regis-summary-value">
+                        {entry.form.smeCompanyName ||
+                          companies.find(
+                            (c) =>
+                              String(c.id) === String(entry.form.smeCompanyId)
+                          )?.company_name ||
+                          entry.form.smeCompanyId ||
+                          "-"}
+                      </span>
+                    </div>
+
+                    <div className="regis-summary-row">
+                      <span className="regis-summary-label">ชื่อลูกค้า</span>
+                      <span className="regis-summary-value">
+                        {entry.form.customer ||
+                          customers.find(
+                            (c) =>
+                              String(c.id) === String(entry.form.customerId)
+                          )?.name ||
+                          "-"}
+                      </span>
+                    </div>
+
+                    <div className="regis-summary-row">
+                      <span className="regis-summary-label">กำหนดวัน</span>
+                      <span className="regis-summary-value">
+                        {entry.form.dueDate || "-"}
+                      </span>
+                    </div>
+
+                    <div className="regis-summary-row">
+                      <span className="regis-summary-label">
+                        เลขผู้เสียภาษี
+                      </span>
+                      <span className="regis-summary-value">
+                        {entry.form.customerTaxId || "ไม่ระบุ"}
+                      </span>
+                    </div>
+
+                    <div className="regis-summary-row">
+                      <span className="regis-summary-label">ที่อยู่ลูกค้า</span>
+                      <span className="regis-summary-value">
+                        {entry.form.customerAddress || "ไม่ระบุ"}
+                      </span>
+                    </div>
+
+                    <div className="regis-summary-row">
+                      <span className="regis-summary-label">
+                        ชื่อโปรเจ็กต์ / งาน
+                      </span>
+                      <span className="regis-summary-value">
+                        {entry.form.purpose || "-"}
+                      </span>
                     </div>
                   </div>
-                ))}
-              </div>
-            </section>
-          )}
-        </div>
+
+                  {/* === Footer Summary ใช้ entry.summary ของแต่ละเอกสาร === */}
+                  <div className="regis-summary-footer">
+                    {(() => {
+                      const s = entry.summary || {
+                        subtotal: 0,
+                        billDiscount: 0,
+                        vat: 0,
+                        wht: 0,
+                        total: 0,
+                      };
+
+                      return (
+                        <>
+                          <div className="regis-summary-chip">
+                            <span>ยอดรวม</span>
+                            <strong>{s.subtotal.toFixed(2)}</strong>
+                          </div>
+                          <div className="regis-summary-chip">
+                            <span>ส่วนลดท้ายบิล</span>
+                            <strong>{s.billDiscount.toFixed(2)}</strong>
+                          </div>
+                          <div className="regis-summary-chip">
+                            <span>VAT</span>
+                            <strong>{s.vat.toFixed(2)}</strong>
+                          </div>
+                          <div className="regis-summary-chip">
+                            <span>หัก WHT</span>
+                            <strong>{s.wht.toFixed(2)}</strong>
+                          </div>
+                          <div className="regis-summary-chip total">
+                            <span>ยอดสุทธิ</span>
+                            <strong>{s.total.toFixed(2)}</strong>
+                          </div>
+                        </>
+                      );
+                    })()}
+                  </div>
+                </div>
+              ))}
+
+              {/* ✅ แสดง "ไม่พบข้อมูล" เมื่อ filtered ว่าง */}
+              {filteredEntries.length === 0 && (
+                <div
+                  style={{
+                    gridColumn: "1 / -1",
+                    textAlign: "center",
+                    padding: "24px",
+                    color: "#9ca3af",
+                    fontSize: "14px",
+                  }}
+                >
+                  ไม่พบข้อมูลที่ตรงกับเงื่อนไขการค้นหา
+                </div>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* === Modal แสดงรายละเอียดรายการสินค้า/บริการ === */}
         {isItemsModalOpen && (
@@ -1465,7 +1993,7 @@ export default function Registration() {
                     {modalEntry?.type?.type_name ||
                       modalEntry?.type?.type_code ||
                       "-"}{" "}
-                    • {(modalEntry?.items?.length || 1)} รายการ
+                    • {modalEntry?.items?.length || 1} รายการ
                   </div>
                 </div>
                 <button
@@ -1522,12 +2050,12 @@ export default function Registration() {
                             {item.item_wht_mode === "percent"
                               ? `${item.item_wht_value || 0}%`
                               : item.item_wht_mode === "amount"
-                                ? Number(item.item_wht_value || 0).toFixed(2)
-                                : "-"}
+                              ? Number(item.item_wht_value || 0).toFixed(2)
+                              : "-"}
                           </td>
                           <td className="text-end">
                             {item.item_vat_percent !== undefined &&
-                              item.item_vat_percent !== null
+                            item.item_vat_percent !== null
                               ? `${item.item_vat_percent}%`
                               : "-"}
                           </td>
@@ -1568,8 +2096,7 @@ export default function Registration() {
         {selectedType && (
           <>
             <div
-              className={`regis-drawer-backdrop ${isDrawerOpen ? "open" : ""
-                }`}
+              className={`regis-drawer-backdrop ${isDrawerOpen ? "open" : ""}`}
               onClick={handleCloseDrawer}
             />
             <aside
@@ -1587,15 +2114,12 @@ export default function Registration() {
                   <div>
                     <h5 className="mb-1 fw-bold">กรอกข้อมูลงานทะเบียน</h5>
                     <small className="text-muted">
-                      เลือก:{" "}
-                      {selectedType.type_name || selectedType.type_code}
+                      เลือก: {selectedType.type_name || selectedType.type_code}
                     </small>
                   </div>
                   <div className="d-flex align-items-center gap-2">
                     <span className="badge rounded-pill text-bg-primary-subtle text-primary fw-semibold px-3 py-2">
-                      {selectedType?.type_name ||
-                        selectedType?.type_code ||
-                        ""}
+                      {selectedType?.type_name || selectedType?.type_code || ""}
                     </span>
                     <button
                       type="button"
@@ -1663,9 +2187,9 @@ export default function Registration() {
                           {companies.map((c) => {
                             const label = [
                               c.name ||
-                              c.company_name ||
-                              c.sme_company_name ||
-                              "-",
+                                c.company_name ||
+                                c.sme_company_name ||
+                                "-",
                               c.taxId || c.tax_id
                                 ? `| ${c.taxId || c.tax_id}`
                                 : "",
@@ -1717,9 +2241,7 @@ export default function Registration() {
                         <select
                           className="form-select form-select-sm"
                           value={manualForm.customerId}
-                          onChange={(e) =>
-                            handleCustomerSelect(e.target.value)
-                          }
+                          onChange={(e) => handleCustomerSelect(e.target.value)}
                         >
                           <option value="">เลือกจากรายชื่อลูกค้า</option>
                           {customers.map((c) => (
@@ -1750,10 +2272,7 @@ export default function Registration() {
                           className="form-control form-control-sm"
                           value={manualForm.customerTaxId}
                           onChange={(e) =>
-                            handleFormChange(
-                              "customerTaxId",
-                              e.target.value
-                            )
+                            handleFormChange("customerTaxId", e.target.value)
                           }
                           placeholder="เช่น 0105556789012"
                         />
@@ -1769,10 +2288,7 @@ export default function Registration() {
                         className="form-control form-control-sm"
                         value={manualForm.customerAddress}
                         onChange={(e) =>
-                          handleFormChange(
-                            "customerAddress",
-                            e.target.value
-                          )
+                          handleFormChange("customerAddress", e.target.value)
                         }
                         placeholder="เลขที่... แขวง/ตำบล... เขต/อำเภอ... จังหวัด... รหัสไปรษณีย์..."
                       />
@@ -1800,9 +2316,7 @@ export default function Registration() {
                         <thead className="table-light text-center align-middle">
                           <tr>
                             <th style={{ width: "40px" }}>#</th>
-                            <th style={{ width: "30%" }}>
-                              รหัสสินค้า/บัญชี
-                            </th>
+                            <th style={{ width: "30%" }}>รหัสสินค้า/บัญชี</th>
                             <th style={{ width: "10%" }}>จำนวน</th>
                             <th style={{ width: "12%" }}>ราคา/หน่วย</th>
                             <th style={{ width: "12%" }}>ส่วนลด</th>
@@ -1819,30 +2333,19 @@ export default function Registration() {
                             : [normalizeLineItem()]
                           ).map((row, idx, arr) => (
                             <tr key={idx}>
-                              <td className="text-center small">
-                                {idx + 1}
-                              </td>
+                              <td className="text-center small">{idx + 1}</td>
                               <td>
                                 <select
                                   className="form-select form-select-sm mb-1"
                                   value={row.product_code}
                                   onChange={(e) =>
-                                    handleSelectCatalog(
-                                      idx,
-                                      e.target.value
-                                    )
+                                    handleSelectCatalog(idx, e.target.value)
                                   }
                                 >
-                                  <option value="">
-                                    เลือกสินค้า/บริการ
-                                  </option>
+                                  <option value="">เลือกสินค้า/บริการ</option>
                                   {itemCatalog.map((it) => (
-                                    <option
-                                      key={it.code}
-                                      value={it.code}
-                                    >
-                                      {it.code}{" "}
-                                      {it.name ? `- ${it.name}` : ""}
+                                    <option key={it.code} value={it.code}>
+                                      {it.code} {it.name ? `- ${it.name}` : ""}
                                     </option>
                                   ))}
                                 </select>
@@ -1924,10 +2427,7 @@ export default function Registration() {
                                   }
                                 >
                                   {whtModes.map((m) => (
-                                    <option
-                                      key={m.value}
-                                      value={m.value}
-                                    >
+                                    <option key={m.value} value={m.value}>
                                       {m.label}
                                     </option>
                                   ))}
@@ -1947,9 +2447,7 @@ export default function Registration() {
                                       Number(e.target.value)
                                     )
                                   }
-                                  disabled={
-                                    row.item_wht_mode === "none"
-                                  }
+                                  disabled={row.item_wht_mode === "none"}
                                   placeholder="0.00"
                                 />
                               </td>
@@ -1994,8 +2492,7 @@ export default function Registration() {
                                     className="btn btn-outline-danger btn-sm"
                                     onClick={() =>
                                       confirmDelete().then(
-                                        (ok) =>
-                                          ok && handleRemoveRow(idx)
+                                        (ok) => ok && handleRemoveRow(idx)
                                       )
                                     }
                                     aria-label="ลบรายการ"
@@ -2024,9 +2521,7 @@ export default function Registration() {
                             className="form-control text-end"
                             value={billDiscount}
                             onChange={(e) =>
-                              setBillDiscount(
-                                Number(e.target.value) || 0
-                              )
+                              setBillDiscount(Number(e.target.value) || 0)
                             }
                           />
                         </div>
