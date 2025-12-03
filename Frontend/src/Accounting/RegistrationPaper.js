@@ -62,7 +62,24 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
   const token = localStorage.getItem("token");
   const apiBase = process.env.REACT_APP_API_URL;
 
-  const fmt = (d) => (d ? new Date(d).toLocaleDateString("th-TH") : "-");
+  function fmt(dateString) {
+  if (!dateString) return "-";
+
+  const months = [
+    "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
+    "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
+  ];
+
+  const d = new Date(dateString);
+  if (isNaN(d)) return "-";
+
+  const day = d.getDate();
+  const month = months[d.getMonth()];
+  const year = d.getFullYear() + 543; // พ.ศ.
+
+  return `${day} ${month} ${year}`;
+}
+
 
   const pageNumber = 1;
   const totalPages = 1;
@@ -119,8 +136,17 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
         const net = total + totalWht + totalVat;
 
         const mapped = {
+          // CustomerAddress:customerAddress,
           orderNo: order.regis_order_id,
+          smeaddress: order.sme_company_address,
+          smecompanyname: order.sme_company_name,
+          smecompanynameen: order.sme_company_name_en,
+          sme_tax_id: order.sme_company_tax_id,
+          sme_tel: order.sme_company_tel,
+          sme_email: order.sme_company_email,
+          sme_website: order.sme_company_website,
           address: order.address,
+          preparedBy: order.prepared_by,
           customerName: order.customer_name,
           customer_tax_id: order.customer_tax_id,
           district: order.district,
@@ -130,6 +156,7 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
           preparedBy: order.prepared_by || "",
           createdAt: order.created_at,
           dueDate: order.date_finish,
+
           items: mappedItems,
           total,
           wht: totalWht,
@@ -159,21 +186,21 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
         <div className="rdoc-left-block">
           <div className="rdoc-header-top">
             <img className="rdoc-logo" src={logo} alt="logo" />
-            {/* <div className="rdoc-company-en">{regis.companyName}</div> */}
+            <div className="rdoc-company-en">{regis.smecompanynameen}</div>
           </div>
 
           <div className="rdoc-header-bottom-left">
-            <div className="rdoc-company-th">{regis.companyName}</div>
+            <div className="rdoc-company-th">{regis.smecompanyname}</div>
             <div className="rdoc-address">
-              {regis.address} เขต {regis.district} กรุงเทพฯ {regis.zipcode}
+             {regis.smeaddress}
             </div>
             <div className="rdoc-tax">
-              เลขผู้เสียภาษี {regis.customer_tax_id} | สำนักงานใหญ่
+              เลขผู้เสียภาษี {regis.sme_tax_id} | สำนักงานใหญ่
             </div>
-            {/* <div className="rdoc-contact">
-              📞 022-769968 &nbsp;&nbsp; ✉️ oattoffice@gmail.com &nbsp;&nbsp; 🌐
-              ttthailaw.com
-            </div> */}
+            <div className="rdoc-contact">
+              📞 {regis.sme_tel} &nbsp;&nbsp; ✉️ {regis.sme_email} &nbsp;&nbsp; 🌐
+              {regis.sme_website}
+            </div>
           </div>
         </div>
 
@@ -200,8 +227,12 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
               <b>เลขที่เอกสาร:</b> {regis.orderNo || "-"}
             </div>
             <div>
-              <b>วันที่ออกเอกสาร:</b> {fmt(regis.dueDate)}
-              {/* {fmt(regis.createdAt)} */}
+              <b>วันที่ออกเอกสาร:</b> {fmt(regis.createdAt)}
+            </div>
+            <div >
+              <b>วันที่นัดหมาย:</b> {fmt(regis.dueDate)}
+
+
             </div>
           </div>
         </div>
@@ -216,20 +247,26 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
         {/* LEFT */}
         <div className="rdoc-meta-col">
           <div className="rdoc-info-block">
-            <b>ลูกค้า:</b> {regis.customerName}
+            <b>ชื่อลูกค้า:</b> {regis.customerName}
             <div className="rdoc-meta-en">Customer Name</div>
           </div>
 
           <div className="rdoc-info-block">
-            <b>บริษัท:</b> {regis.companyName}
-            <div className="rdoc-meta-en">Company</div>
+            <b>เลขที่ผู้เสียภาษี</b> {regis.customer_tax_id}
+            <div className="rdoc-meta-en">Tax ID</div>
           </div>
 
           <div className="rdoc-info-block">
+            <b>ที่อยู่ลูกค้า:</b> {regis.address} เขต {regis.district} กรุงเทพฯ {regis.zipcode}
+            <div className="rdoc-meta-en">Customer Address</div>
+          </div>
+
+          {/* <div className="rdoc-info-block">
             <b>งานที่ทำ:</b> {regis.purpose}
             <div className="rdoc-meta-en">Purpose</div>
-          </div>
+          </div> */}
         </div>
+
 
         {/* RIGHT */}
         <div className="rdoc-meta-col">
@@ -239,10 +276,16 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
           </div>
 
           <div className="rdoc-info-block">
-            <b>วันที่นัดหมาย:</b>
-            {/* {fmt(regis.dueDate)} */}
-            <div className="rdoc-meta-en">Appointment Date</div>
+            <b>ชื่อโปรเจ็ค</b> {regis.purpose}
+            <div className="rdoc-meta-en">Purpose</div>
           </div>
+
+          {/* <div className="rdoc-info-block">
+            <b>วันที่นัดหมาย:</b>
+          
+            <div className="rdoc-meta-en">Appointment Date</div>
+          </div> */}
+
 
         </div>
       </div>
@@ -360,15 +403,30 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
 
       {/* ================= SIGNATURE ================= */}
       <div className="rdoc-signature">
-        <div className="rdoc-sign">
+        {/* LEFT: Customer Signature */}
+        <div className="rdoc-sign-block">
           <div className="rdoc-sign-line"></div>
-          ผู้บันทึกข้อมูล
+          <div className="rdoc-sign-label">
+            ผู้บันทึกข้อมูล / Customer Signature
+          </div>
+          <div className="rdoc-sign-date">
+            วันที่ ______________________
+          </div>
         </div>
-        <div className="rdoc-sign">
+
+        {/* RIGHT: Authorized Signature */}
+        <div className="rdoc-sign-block">
           <div className="rdoc-sign-line"></div>
-          ผู้อนุมัติ
+          <div className="rdoc-sign-label">
+            ผู้อนุมัติ / Authorized Signature
+          </div>
+          <div className="rdoc-sign-date">
+            วันที่ ______________________
+          </div>
         </div>
       </div>
+
+
 
       {/* ================= FOOTER ================= */}
       <div className="rdoc-footer">

@@ -1,31 +1,18 @@
-/* A4 PAPER */
-/* ========================
-   A4 PAPER — PERFECT 210×297mm
-   ======================== */
 .rdoc-a4-paper {
     width: 210mm;
-    /* A4 width */
     min-height: 297mm;
-    /* A4 height */
     height: auto;
-    /* allow content grow */
     padding: 12mm 10mm;
-    /* safe margins */
-
     margin: 0 auto;
     background: #ffffff;
-
     box-sizing: border-box;
     overflow: hidden;
-
-    /* make screen preview closer to printed A4 */
     box-shadow: 0 0 2mm rgba(0, 0, 0, 0.1);
     border: 1px solid #eee;
     position: relative;
     padding-bottom: 20mm;
 }
 
-/* Вhen exporting PDF (html2pdf) */
 .pdf-export .rdoc-a4-paper {
     box-shadow: none !important;
     border: none !important;
@@ -35,7 +22,6 @@
 }
 
 
-/* HEADER WRAPPER */
 .rdoc-header {
     display: flex;
     justify-content: space-between;
@@ -44,29 +30,24 @@
     position: relative;
 }
 
-/* LEFT BLOCK */
 .rdoc-left-block {
     display: flex;
     flex-direction: column;
 }
 
-/* TOP ROW */
 .rdoc-header-top {
     display: flex;
     flex-direction: row;
     align-items: center;
-    /* EN NAME aligns mid logo */
     gap: 14px;
 }
 
-/* LOGO */
 .rdoc-logo {
     width: 80px;
     height: 80px;
     object-fit: contain;
 }
 
-/* ENGLISH NAME */
 .rdoc-company-en {
     font-size: 22px;
     font-weight: 800;
@@ -74,12 +55,9 @@
     color: #173b7b;
 }
 
-/* BOTTOM ROW */
 .rdoc-header-bottom-left {
     margin-left: 0px;
-    /* ← ชิดซ้ายสุด */
     margin-top: 6px;
-    /* เว้นนิดหน่อยใต้ EN NAME */
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -108,11 +86,9 @@
     vertical-align: middle;
 }
 
-/* RIGHT SIDE */
 .rdoc-right {
     position: absolute;
     right: 0;
-    /* ⭐ ชิดขวาสุดจริง ๆ */
     top: 0;
     text-align: right;
     display: flex;
@@ -134,12 +110,10 @@
     font-size: 12px;
 }
 
-/* DETAIL RIGHT UNDER TITLE */
 .rdoc-right-info {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    /* ⭐ ชิดขวาเหมือนของบริษัท */
     gap: 2px;
     font-size: 13px;
 }
@@ -150,14 +124,12 @@
     color: #2d57c7;
 }
 
-/* SECTION TITLE */
 .rdoc-section-title {
     font-size: 16px;
     font-weight: 700;
     margin: 14px 0 6px 0;
 }
 
-/* META INFO */
 .rdoc-meta {
     display: flex;
     justify-content: space-between;
@@ -181,19 +153,14 @@
 
 .rdoc-meta-en {
     font-size: 10px;
-    /* ตัวเล็กลงแต่ยังชัด */
     color: #9aa0a6;
-    /* สีจางแบบเอกสารบริษัท */
     margin-top: 1px;
 }
 
 .rdoc-meta-col:last-child {
     padding-left: 40px;
-    /* ขยับคอลัมน์ขวาออกไป */
 }
 
-
-/* TABLE */
 .rdoc-table {
     width: 100%;
     border-collapse: collapse;
@@ -220,12 +187,10 @@
     text-align: right;
 }
 
-/* DESCRIPTION */
 .rdoc-td-desc {
     white-space: pre-line;
 }
 
-/* SUMMARY */
 .rdoc-summary {
     display: flex;
     justify-content: flex-end;
@@ -251,37 +216,51 @@
     color: #1c944b;
 }
 
-/* SIGNATURE */
 .rdoc-signature {
+    width: 100%;
+    margin-top: 40px;
     display: flex;
-    justify-content: space-around;
-    margin-top: 26px;
+    justify-content: space-between;
+    padding: 0 20mm;
+}
+
+.rdoc-sign-block {
+    width: 40%;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
 }
 
 .rdoc-sign-line {
-    width: 120px;
-    border-bottom: 1px solid #888;
-    margin-bottom: 4px;
+    width: 100%;
+    border-bottom: 1px solid #333;
+    margin: 0 auto;
+    height: 18px;
 }
 
-/* FOOTER */
+.rdoc-sign-label {
+    font-size: 13px;
+    color: #222;
+    margin-top: -2px;
+}
+
+.rdoc-sign-date {
+    font-size: 13px;
+    color: #222;
+    margin-top: 4px;
+}
+
 .rdoc-footer {
     font-size: 12px;
     color: #777;
-
-    /* ⭐ เอาไปติดมุมขวาล่างของ A4 */
     position: absolute;
     right: 10mm;
-    /* ระยะจากขอบขวา */
     bottom: 8mm;
-    /* ระยะจากขอบล่าง */
-
     text-align: right;
     margin-top: 0;
-    /* ไม่ต้องใช้แล้ว */
 }
 
-/* THIN DIVIDER LINE (like quotation) */
 .rdoc-divider {
     width: 100%;
     height: 1px;

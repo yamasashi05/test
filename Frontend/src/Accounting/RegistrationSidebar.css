@@ -1,0 +1,30 @@
+.regis-sidebar-table-wrapper {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow: visible;
+  background-color: #ffffff;
+}
+
+.regis-sidebar-table-wrapper--scroll {
+  max-height: 420px;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+.regis-sidebar-table-wrapper--scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.regis-sidebar-table-wrapper--scroll::-webkit-scrollbar-track {
+  background: #f3f4f6;
+  border-radius: 999px;
+}
+
+.regis-sidebar-table-wrapper--scroll::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 999px;
+}
+
+.regis-sidebar-table-wrapper--scroll::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}

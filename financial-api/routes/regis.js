@@ -111,6 +111,10 @@ async function previewNextRegisOrderId(regisTypeId) {
     return `${prefix}-${seqStr}`;
 }
 
+/**
+ * GET /api/regis
+ * list regis (+ option include_items)
+ */
 router.get("/", authenticateToken, async (req, res) => {
     try {
         const { regis_type, limit, include_items } = req.query;
@@ -122,6 +126,13 @@ router.get("/", authenticateToken, async (req, res) => {
         r.regis_order_id,
         r.sme_company_id,
         sc.company_name              AS sme_company_name,
+        sc.tax_id                    AS sme_company_tax_id,
+        sc.name_en                   AS sme_company_name_en,
+        sc.address                   AS sme_company_address,
+        sc.branch                    AS sme_company_branch,
+        sc.tel                       AS sme_company_tel,
+        sc.email                     AS sme_company_email,
+        sc.website                   AS sme_company_website,
 
         r.created_by,
         u.username                   AS created_by_username,
@@ -230,6 +241,9 @@ router.get("/", authenticateToken, async (req, res) => {
     }
 });
 
+/**
+ * GET /api/regis/customers
+ */
 router.get("/customers", authenticateToken, (req, res) => {
     const sql = `
     SELECT
@@ -251,11 +265,22 @@ router.get("/customers", authenticateToken, (req, res) => {
     });
 });
 
+/**
+ * GET /api/regis/sme-companies
+ * ใช้ตอนเลือกบริษัท SME ในฟอร์ม
+ */
 router.get("/sme-companies", authenticateToken, (req, res) => {
     const sql = `
     SELECT
       id,
-      company_name
+      company_name,
+      tax_id,
+      name_en,
+      address,
+      branch,
+      tel,
+      email,
+      website
     FROM sme_company
     ORDER BY company_name ASC
   `;
@@ -266,6 +291,9 @@ router.get("/sme-companies", authenticateToken, (req, res) => {
     });
 });
 
+/**
+ * GET /api/regis/next-order-id?regis_type=...
+ */
 router.get("/next-order-id", authenticateToken, async (req, res) => {
     try {
         const { regis_type } = req.query;
@@ -285,6 +313,10 @@ router.get("/next-order-id", authenticateToken, async (req, res) => {
     }
 });
 
+/**
+ * GET /api/regis/:id/form
+ * ใช้สำหรับดึงข้อมูลไปแสดงในฟอร์ม (header + items)
+ */
 router.get("/:id/form", authenticateToken, async (req, res) => {
     try {
         const { id } = req.params;
@@ -304,6 +336,13 @@ router.get("/:id/form", authenticateToken, async (req, res) => {
 
         r.sme_company_id,
         sc.company_name   AS sme_company_name,
+        sc.tax_id         AS sme_company_tax_id,
+        sc.name_en        AS sme_company_name_en,
+        sc.address        AS sme_company_address,
+        sc.branch         AS sme_company_branch,
+        sc.tel            AS sme_company_tel,
+        sc.email          AS sme_company_email,
+        sc.website        AS sme_company_website,
 
         r.customer_id,
         c.name            AS customer_name,
@@ -318,7 +357,10 @@ router.get("/:id/form", authenticateToken, async (req, res) => {
         r.discount,
         r.vat,
         r.wht,
-        r.total
+        r.total,
+
+        r.created_at,
+        r.updated_at
 
       FROM regis r
       LEFT JOIN sme_company sc ON r.sme_company_id = sc.id
@@ -380,6 +422,10 @@ router.get("/:id/form", authenticateToken, async (req, res) => {
     }
 });
 
+/**
+ * GET /api/regis/:id
+ * ดึง header รายการเดียว
+ */
 router.get("/:id", authenticateToken, (req, res) => {
     const { id } = req.params;
 
@@ -389,6 +435,13 @@ router.get("/:id", authenticateToken, (req, res) => {
       r.regis_order_id,
       r.sme_company_id,
       sc.company_name              AS sme_company_name,
+      sc.tax_id                    AS sme_company_tax_id,
+      sc.name_en                   AS sme_company_name_en,
+      sc.address                   AS sme_company_address,
+      sc.branch                    AS sme_company_branch,
+      sc.tel                       AS sme_company_tel,
+      sc.email                     AS sme_company_email,
+      sc.website                   AS sme_company_website,
 
       r.created_by,
       u.username                   AS created_by_username,
@@ -435,6 +488,10 @@ router.get("/:id", authenticateToken, (req, res) => {
     });
 });
 
+/**
+ * POST /api/regis
+ * สร้าง regis + items
+ */
 router.post("/", authenticateToken, async (req, res) => {
     let conn;
     try {
@@ -616,6 +673,13 @@ router.post("/", authenticateToken, async (req, res) => {
           r.regis_order_id,
           r.sme_company_id,
           sc.company_name              AS sme_company_name,
+          sc.tax_id                    AS sme_company_tax_id,
+          sc.name_en                   AS sme_company_name_en,
+          sc.address                   AS sme_company_address,
+          sc.branch                    AS sme_company_branch,
+          sc.tel                       AS sme_company_tel,
+          sc.email                     AS sme_company_email,
+          sc.website                   AS sme_company_website,
 
           r.created_by,
           u.username                   AS created_by_username,
@@ -713,82 +777,231 @@ router.post("/", authenticateToken, async (req, res) => {
     }
 });
 
-router.put("/:id", authenticateToken, (req, res) => {
+/**
+ * PUT /api/regis/:id
+ * แก้ไข regis + items ทั้งชุด
+ */
+router.put("/:id", authenticateToken, async (req, res) => {
     const { id } = req.params;
-    const {
-        sme_company_id,
-        regis_type,
-        customer_id,
-        project_name,
-        invoice_status,
-        prepared_by,
-        date_finish,
-    } = req.body || {};
+    let conn;
 
-    const fields = [];
-    const params = [];
+    try {
+        const {
+            sme_company_id,
+            regis_type,
+            customer_id,
+            project_name,
+            invoice_status,
+            prepared_by,
+            date_finish,
 
-    if (sme_company_id !== undefined) {
-        const safeSmeCompanyId = sme_company_id ? Number(sme_company_id) : null;
-        fields.push("sme_company_id = ?");
-        params.push(safeSmeCompanyId);
-    }
-    if (regis_type !== undefined) {
-        fields.push("regis_type = ?");
-        params.push(regis_type);
-    }
-    if (customer_id !== undefined) {
-        fields.push("customer_id = ?");
-        params.push(customer_id);
-    }
-    if (project_name !== undefined) {
-        fields.push("project_name = ?");
-        params.push(project_name || null);
-    }
-    if (invoice_status !== undefined) {
-        const allowedInvoiceStatus = ["invoice_issued", "no_invoice"];
-        if (!allowedInvoiceStatus.includes(invoice_status)) {
-            return sendError(
-                res,
-                "ค่า invoice_status ไม่ถูกต้อง (ต้องเป็น 'invoice_issued' หรือ 'no_invoice')",
-                400
-            );
-        }
-        fields.push("invoice_status = ?");
-        params.push(invoice_status);
-    }
-    if (prepared_by !== undefined) {
-        fields.push("prepared_by = ?");
-        params.push(prepared_by || null);
-    }
-    if (date_finish !== undefined) {
-        fields.push("date_finish = ?");
-        params.push(date_finish || null);
-    }
+            // 💰 ตัวเลขสรุป
+            subtotal,
+            discount,
+            vat,
+            wht,
+            total,
 
-    if (!fields.length) {
-        return sendError(res, "ไม่มีข้อมูลสำหรับอัปเดต", 400);
-    }
+            // 🧾 รายการสินค้า/บริการ จาก frontend
+            items,
+        } = req.body || {};
 
-    const updateSql = `
-    UPDATE regis
-    SET ${fields.join(", ")}
-    WHERE id = ?
-  `;
-    params.push(id);
+        conn = await db.promise().getConnection();
+        await conn.beginTransaction();
 
-    db.query(updateSql, params, (err, result) => {
-        if (err) return sendError(res, err);
-        if (result.affectedRows === 0) {
+        // ---- เช็คว่ามี regis นี้จริงไหม ----
+        const [existRows] = await conn.query(
+            "SELECT id FROM regis WHERE id = ? LIMIT 1",
+            [id]
+        );
+        if (!existRows.length) {
+            await conn.rollback();
+            conn.release();
+            conn = null;
             return sendError(res, "ไม่พบ regis ที่ต้องการแก้ไข", 404);
         }
 
-        const selectSql = `
+        // ---- สร้างชุด field สำหรับ UPDATE ----
+        const fields = [];
+        const params = [];
+
+        if (sme_company_id !== undefined) {
+            const safeSmeCompanyId = sme_company_id ? Number(sme_company_id) : null;
+            fields.push("sme_company_id = ?");
+            params.push(safeSmeCompanyId);
+        }
+        if (regis_type !== undefined) {
+            fields.push("regis_type = ?");
+            params.push(regis_type);
+        }
+        if (customer_id !== undefined) {
+            fields.push("customer_id = ?");
+            params.push(customer_id);
+        }
+        if (project_name !== undefined) {
+            fields.push("project_name = ?");
+            params.push(project_name || null);
+        }
+        if (invoice_status !== undefined) {
+            const allowedInvoiceStatus = ["invoice_issued", "no_invoice"];
+            if (!allowedInvoiceStatus.includes(invoice_status)) {
+                await conn.rollback();
+                conn.release();
+                conn = null;
+                return sendError(
+                    res,
+                    "ค่า invoice_status ไม่ถูกต้อง (ต้องเป็น 'invoice_issued' หรือ 'no_invoice')",
+                    400
+                );
+            }
+            fields.push("invoice_status = ?");
+            params.push(invoice_status);
+        }
+        if (prepared_by !== undefined) {
+            fields.push("prepared_by = ?");
+            params.push(prepared_by || null);
+        }
+        if (date_finish !== undefined) {
+            fields.push("date_finish = ?");
+            params.push(date_finish || null);
+        }
+
+        // 💰 อัปเดตตัวเงิน
+        if (subtotal !== undefined) {
+            fields.push("subtotal = ?");
+            params.push(Number(subtotal) || 0);
+        }
+        if (discount !== undefined) {
+            fields.push("discount = ?");
+            params.push(Number(discount) || 0);
+        }
+        if (vat !== undefined) {
+            fields.push("vat = ?");
+            params.push(Number(vat) || 0);
+        }
+        if (wht !== undefined) {
+            fields.push("wht = ?");
+            params.push(Number(wht) || 0);
+        }
+        if (total !== undefined) {
+            fields.push("total = ?");
+            params.push(Number(total) || 0);
+        }
+
+        if (!fields.length) {
+            await conn.rollback();
+            conn.release();
+            conn = null;
+            return sendError(res, "ไม่มีข้อมูลสำหรับอัปเดต", 400);
+        }
+
+        // ใส่ updated_at ด้วย
+        fields.push("updated_at = NOW()");
+
+        const updateSql = `
+      UPDATE regis
+      SET ${fields.join(", ")}
+      WHERE id = ?
+    `;
+        params.push(id);
+
+        const [updateResult] = await conn.query(updateSql, params);
+        if (updateResult.affectedRows === 0) {
+            await conn.rollback();
+            conn.release();
+            conn = null;
+            return sendError(res, "ไม่พบ regis ที่ต้องการแก้ไข", 404);
+        }
+
+        // -----------------------------
+        // 🧾 จัดการ regis_items ใหม่
+        // -----------------------------
+        if (Array.isArray(items)) {
+            // ลบของเดิม
+            await conn.query("DELETE FROM regis_items WHERE regis_id = ?", [id]);
+
+            const createdBy = req.user?.id;
+
+            for (const rawItem of items) {
+                if (!rawItem) continue;
+
+                const {
+                    product_code,
+                    quantity,
+                    amount,
+                    description,
+                    item_discount,
+                    item_wht_mode,
+                    item_wht_value,
+                    item_vat_percent,
+                    remark,
+                } = rawItem;
+
+                if (!product_code) continue;
+
+                const qty = Number(quantity) || 1;
+                const amt = Number(amount) || 0;
+                const disc = Number(item_discount) || 0;
+                const whtMode =
+                    item_wht_mode === "percent" || item_wht_mode === "amount"
+                        ? item_wht_mode
+                        : "none";
+                const whtVal = Number(item_wht_value) || 0;
+                const vatPct = Number(item_vat_percent) || 0;
+
+                await conn.query(
+                    `
+          INSERT INTO regis_items (
+            regis_id,
+            product_code,
+            quantity,
+            amount,
+            description,
+            item_discount,
+            item_wht_mode,
+            item_wht_value,
+            item_vat_percent,
+            remark,
+            created_by
+          )
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `,
+                    [
+                        id,
+                        product_code,
+                        qty,
+                        amt,
+                        description || null,
+                        disc,
+                        whtMode,
+                        whtVal,
+                        vatPct,
+                        remark || null,
+                        createdBy,
+                    ]
+                );
+            }
+        }
+
+        await conn.commit();
+        conn.release();
+        conn = null;
+
+        // ดึงข้อมูลใหม่ส่งกลับ (จะใช้โชว์ต่อได้เลย)
+        const [headerRows] = await db.promise().query(
+            `
       SELECT
         r.id,
         r.regis_order_id,
         r.sme_company_id,
         sc.company_name              AS sme_company_name,
+        sc.tax_id                    AS sme_company_tax_id,
+        sc.name_en                   AS sme_company_name_en,
+        sc.address                   AS sme_company_address,
+        sc.branch                    AS sme_company_branch,
+        sc.tel                       AS sme_company_tel,
+        sc.email                     AS sme_company_email,
+        sc.website                   AS sme_company_website,
 
         r.created_by,
         u.username                   AS created_by_username,
@@ -824,15 +1037,59 @@ router.put("/:id", authenticateToken, (req, res) => {
       JOIN users u        ON r.created_by     = u.id
       WHERE r.id = ?
       LIMIT 1
-    `;
+    `,
+            [id]
+        );
 
-        db.query(selectSql, [id], (err2, rows2) => {
-            if (err2) return sendError(res, err2);
-            sendSuccess(res, rows2[0], "แก้ไข regis สำเร็จ");
-        });
-    });
+        const [itemRows] = await db.promise().query(
+            `
+      SELECT
+        i.id,
+        i.regis_id,
+        i.product_code,
+        coa.product_name,
+        CONCAT(i.product_code, ' - ', coa.product_name) AS product_label,
+        i.quantity,
+        i.amount,
+        i.description,
+        i.item_discount,
+        i.item_wht_mode,
+        i.item_wht_value,
+        i.item_vat_percent,
+        i.remark,
+        i.created_by,
+        i.created_at,
+        i.updated_at
+      FROM regis_items i
+      LEFT JOIN chart_of_accounts_sub coa
+        ON i.product_code = coa.product_code
+      WHERE i.regis_id = ?
+      ORDER BY i.id ASC
+    `,
+            [id]
+        );
+
+        return sendSuccess(
+            res,
+            {
+                order: headerRows[0],
+                items: itemRows,
+            },
+            "แก้ไข regis พร้อม items สำเร็จ"
+        );
+    } catch (err) {
+        if (conn) {
+            try { await conn.rollback(); } catch (_) { }
+            conn.release();
+        }
+        console.error("PUT /api/regis/:id error:", err);
+        return sendError(res, err);
+    }
 });
 
+/**
+ * DELETE /api/regis/:id
+ */
 router.delete("/:id", authenticateToken, async (req, res) => {
     const { id } = req.params;
     let conn;
@@ -876,6 +1133,5 @@ router.delete("/:id", authenticateToken, async (req, res) => {
         return sendError(res, err);
     }
 });
-
 
 module.exports = router;
