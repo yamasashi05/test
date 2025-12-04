@@ -45,12 +45,13 @@
 .regis-card:hover {
   transform: translateY(-3px) scale(1.003);
   box-shadow: 0 12px 30px rgba(79, 70, 241, 0.12);
-  border-color: rgba(99, 102, 241, 0.16);
+  border-color: #7c3aed;
 }
 
 .regis-card.selected {
   border-color: #7c3aed;
   box-shadow: 0 14px 40px rgba(124, 58, 237, 0.16);
+  
 }
 
 .regis-name {
@@ -87,6 +88,8 @@
     transform: rotate(360deg);
   }
 }
+
+
 
 .regis-drawer-backdrop {
   position: fixed;
@@ -251,6 +254,7 @@
 .btn-primary:hover {
   background: #3730a3;
   transform: translateY(-1px);
+  
   box-shadow: 0 10px 20px rgba(55, 48, 163, 0.18);
 }
 
