@@ -175,7 +175,6 @@ export default function Registration() {
             : [];
 
         setUsers(list);
-        console.log("users from api:", list);
       } catch (err) {
         console.error("Failed to load users", err);
         setUsers([]);
