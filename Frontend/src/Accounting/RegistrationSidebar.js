@@ -814,6 +814,7 @@ export default function RegistrationSidebar({
                                   handleItemChange(idx, "item_vat_percent", e.target.value)
                                 }
                               >
+                                <option value="">-</option>
                                 <option value="7">7%</option>
                                 <option value="0">0%</option>
                               </select>

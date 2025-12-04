@@ -2274,28 +2274,27 @@ export default function Registration() {
 
                                   {/* VAT */}
                                   <td>
-                                    <input
-                                      type="number"
-                                      className="form-control form-control-sm text-end"
-                                      value={displayValue(idx, "item_vat_percent", row.item_vat_percent)}
-                                      list="vat-options-list"
-                                      onChange={(e) =>
-                                        handleLineChange(
-                                          idx,
-                                          "item_vat_percent",
-                                          Number(e.target.value)
-                                        )
+                                    <select
+                                      className="form-select form-select-sm vat-select"
+                                      value={
+                                        row.item_vat_percent === null ||
+                                        row.item_vat_percent === undefined
+                                          ? ""
+                                          : String(row.item_vat_percent)
                                       }
-                                      onFocus={(e) =>
-                                        handleNumericFocus(
-                                          idx,
-                                          "item_vat_percent",
-                                          row.item_vat_percent,
-                                          e
-                                        )
-                                      }
-                                      onBlur={handleNumericBlur}
-                                    />
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        const next = val === "" ? 0 : Number(val);
+                                        handleLineChange(idx, "item_vat_percent", next);
+                                      }}
+                                    >
+                                      <option value="">-</option>
+                                      {vatInputOptions.map((v) => (
+                                        <option key={v} value={v}>
+                                          {v}
+                                        </option>
+                                      ))}
+                                    </select>
                                   </td>
 
                                   {/* REMARK */}
@@ -2330,6 +2329,7 @@ export default function Registration() {
                           </tbody>
                         </table>
                         <datalist id="vat-options-list">
+                          <option value="" label="-" />
                           {vatInputOptions.map((v) => (
                             <option key={v} value={v} />
                           ))}
