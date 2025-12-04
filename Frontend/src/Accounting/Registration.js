@@ -16,6 +16,9 @@ const whtModes = [
 
 const baseVatRates = ["0", "7"];
 
+const isVatLocked = (productCode = "") =>
+  String(productCode || "").toUpperCase().startsWith("G3");
+
 const BLANK_LINE_ITEM = {
   id: null,
   product_code: "",
@@ -34,10 +37,18 @@ const normalizeLineItem = (item = {}) => {
   const unit = Number(item.unit_price ?? item.amount ?? 0) || 0;
   const disc = Number(item.item_discount ?? 0) || 0;
   const whtVal = Number(item.item_wht_value ?? 0) || 0;
+  const rawVat = item.item_vat_percent;
+  const parsedVat = Number(rawVat);
+  const vatLocked = isVatLocked(item.product_code);
+  const defaultVat = vatLocked ? null : 7;
   const vatPercent =
-    item.item_vat_percent !== undefined && item.item_vat_percent !== null
-      ? Number(item.item_vat_percent)
-      : 7;
+    rawVat === null || rawVat === ""
+      ? null
+      : rawVat === undefined
+        ? defaultVat
+        : Number.isFinite(parsedVat)
+          ? parsedVat
+          : defaultVat;
 
   return {
     ...BLANK_LINE_ITEM,
@@ -84,6 +95,7 @@ export default function Registration() {
   const [billDiscount, setBillDiscount] = useState(0);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerWidth, setDrawerWidth] = useState(0);
+  const [focusedField, setFocusedField] = useState({ idx: null, field: "" });
   const isResizingRef = useRef(false);
   const resizeStartRef = useRef({ x: 0, width: 640 });
   const [allRegis, setAllRegis] = useState([]);
@@ -606,12 +618,29 @@ export default function Registration() {
     setLineItems((prev) => {
       const list =
         prev && prev.length > 0
-          ? prev.map((it) => normalizeLineItem(it))
+          ? prev.map((it) => ({ ...it }))
           : [normalizeLineItem()];
-      list[idx] = normalizeLineItem({ ...list[idx], [field]: value });
+      list[idx] = { ...list[idx], [field]: value };
       cacheHelpers.save(LINE_ITEMS_CACHE_KEY, list);
       return list;
     });
+  };
+
+  const handleNumericFocus = (idx, field, currentValue, e) => {
+    if (Number(currentValue) === 0 && e?.target?.select) {
+      e.target.select();
+    }
+    setFocusedField({ idx, field });
+  };
+
+  const handleNumericBlur = () => {
+    setFocusedField({ idx: null, field: "" });
+  };
+
+  const displayValue = (idx, field, value) => {
+    const isFocused =
+      focusedField.idx === idx && focusedField.field === field;
+    return isFocused && Number(value) === 0 ? "" : value;
   };
 
   const handleDeleteRegis = async (entry, e) => {
@@ -674,12 +703,16 @@ export default function Registration() {
           : [normalizeLineItem()];
 
       if (!catalogItem) {
-        list[idx] = normalizeLineItem({ ...list[idx], product_code: code });
+        const nextData = { ...list[idx], product_code: code };
+        if (isVatLocked(code)) {
+          nextData.item_vat_percent = null;
+        }
+        list[idx] = normalizeLineItem(nextData);
         cacheHelpers.save(LINE_ITEMS_CACHE_KEY, list);
         return list;
       }
 
-      list[idx] = normalizeLineItem({
+      const nextData = {
         ...list[idx],
         product_code: catalogItem.code,
         description: catalogItem.name,
@@ -687,7 +720,13 @@ export default function Registration() {
           list[idx].unit_price && list[idx].unit_price > 0
             ? list[idx].unit_price
             : catalogItem.default_price || 0,
-      });
+      };
+
+      if (isVatLocked(catalogItem.code)) {
+        nextData.item_vat_percent = null;
+      }
+
+      list[idx] = normalizeLineItem(nextData);
 
       cacheHelpers.save(LINE_ITEMS_CACHE_KEY, list);
       return list;
@@ -886,7 +925,7 @@ export default function Registration() {
               item_discount: Number(it.item_discount || 0) || 0,
               item_wht_mode: it.item_wht_mode || "none",
               item_wht_value: Number(it.item_wht_value || 0) || 0,
-              item_vat_percent: Number(it.item_vat_percent ?? 7),
+              item_vat_percent: it.item_vat_percent,
               remark: it.remark || "",
             })
           )
@@ -1081,7 +1120,10 @@ export default function Registration() {
           item_discount: Number(it.item_discount) || 0,
           item_wht_mode: it.item_wht_mode || "none",
           item_wht_value: Number(it.item_wht_value) || 0,
-          item_vat_percent: Number(it.item_vat_percent) || 0,
+          item_vat_percent:
+            it.item_vat_percent === null || it.item_vat_percent === ""
+              ? null
+              : Number(it.item_vat_percent) || 0,
           remark: it.remark || "",
         })),
       };
@@ -1128,6 +1170,12 @@ export default function Registration() {
     });
     return Array.from(set);
   }, [lineItems]);
+
+  const vatInputOptions = useMemo(() => {
+    const set = new Set(["0", "7"]);
+    vatRateOptions.forEach((v) => set.add(String(v)));
+    return Array.from(set).sort((a, b) => Number(a) - Number(b));
+  }, [vatRateOptions]);
 
   const filteredCustomerOptions = useMemo(() => {
     const keyword = (filterCustomer || "").toLowerCase().trim();
@@ -2161,10 +2209,14 @@ export default function Registration() {
                                     <input
                                       type="number"
                                       className="form-control form-control-sm text-end"
-                                      value={row.quantity}
+                                      value={displayValue(idx, "quantity", row.quantity)}
                                       onChange={(e) =>
                                         handleLineChange(idx, "quantity", Number(e.target.value))
                                       }
+                                      onFocus={(e) =>
+                                        handleNumericFocus(idx, "quantity", row.quantity, e)
+                                      }
+                                      onBlur={handleNumericBlur}
                                     />
                                   </td>
 
@@ -2173,10 +2225,14 @@ export default function Registration() {
                                     <input
                                       type="number"
                                       className="form-control form-control-sm text-end"
-                                      value={row.unit_price}
+                                      value={displayValue(idx, "unit_price", row.unit_price)}
                                       onChange={(e) =>
                                         handleLineChange(idx, "unit_price", Number(e.target.value))
                                       }
+                                      onFocus={(e) =>
+                                        handleNumericFocus(idx, "unit_price", row.unit_price, e)
+                                      }
+                                      onBlur={handleNumericBlur}
                                     />
                                   </td>
 
@@ -2185,7 +2241,7 @@ export default function Registration() {
                                     <input
                                       type="number"
                                       className="form-control form-control-sm text-end"
-                                      value={row.item_discount}
+                                      value={displayValue(idx, "item_discount", row.item_discount)}
                                       onChange={(e) =>
                                         handleLineChange(
                                           idx,
@@ -2193,6 +2249,15 @@ export default function Registration() {
                                           Number(e.target.value)
                                         )
                                       }
+                                      onFocus={(e) =>
+                                        handleNumericFocus(
+                                          idx,
+                                          "item_discount",
+                                          row.item_discount,
+                                          e
+                                        )
+                                      }
+                                      onBlur={handleNumericBlur}
                                     />
                                   </td>
 
@@ -2216,7 +2281,7 @@ export default function Registration() {
                                     <input
                                       type="number"
                                       className="form-control form-control-sm text-end"
-                                      value={row.item_wht_value}
+                                      value={displayValue(idx, "item_wht_value", row.item_wht_value)}
                                       onChange={(e) =>
                                         handleLineChange(
                                           idx,
@@ -2225,6 +2290,15 @@ export default function Registration() {
                                         )
                                       }
                                       disabled={row.item_wht_mode === "none"}
+                                      onFocus={(e) =>
+                                        handleNumericFocus(
+                                          idx,
+                                          "item_wht_value",
+                                          row.item_wht_value,
+                                          e
+                                        )
+                                      }
+                                      onBlur={handleNumericBlur}
                                     />
                                   </td>
 
@@ -2232,16 +2306,21 @@ export default function Registration() {
                                   <td>
                                     <select
                                       className="form-select form-select-sm vat-select"
-                                      value={row.item_vat_percent}
-                                      onChange={(e) =>
-                                        handleLineChange(
-                                          idx,
-                                          "item_vat_percent",
-                                          Number(e.target.value)
-                                        )
+                                      value={
+                                        row.item_vat_percent === null ||
+                                        row.item_vat_percent === undefined
+                                          ? ""
+                                          : String(row.item_vat_percent)
                                       }
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        const next =
+                                          val === "" ? null : Number(val);
+                                        handleLineChange(idx, "item_vat_percent", next);
+                                      }}
                                     >
-                                      {vatRateOptions.map((v) => (
+                                      <option value="">-</option>
+                                      {vatInputOptions.map((v) => (
                                         <option key={v} value={v}>
                                           {v}%
                                         </option>
@@ -2280,6 +2359,12 @@ export default function Registration() {
                             )}
                           </tbody>
                         </table>
+                        <datalist id="vat-options-list">
+                          <option value="" label="-" />
+                          {vatInputOptions.map((v) => (
+                            <option key={v} value={v} />
+                          ))}
+                        </datalist>
                       </div>
 
                       {/* SUMMARY */}

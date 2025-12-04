@@ -431,11 +431,14 @@
   background: transparent;
   color: #4f46e5;
   padding: 4px 0;
+  font-weight: 700;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 17px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  text-decoration: none;
+  margin: 1.3rem 1rem 0 0;
 }
 
 .btn-link .icon-trash {
@@ -787,7 +790,7 @@
   margin-bottom: 8px;
 }
 
-.regis-form-section-title {
+.regis-items-table {
   font-size: 14px;
   font-weight: 700;
   color: #111827;
@@ -996,8 +999,10 @@
 }
 
 .vat-select {
-  margin: 5px;
-  padding-right: 26px;
-  background-position: right px center;
+  margin: 0;
+  min-width: 80px;
+  padding: 4px 32px 4px 10px;
+  background-position: right 8px center;
+  text-align: center;
   text-align-last: center;
 }
