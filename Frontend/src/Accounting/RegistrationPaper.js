@@ -102,6 +102,9 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
           const price = Number(i.amount || 0);
           const qty = Number(i.quantity || 0);
           const lineTotal = qty * price;
+          const vatPercent = Number(i.item_vat_percent || 0);
+          const productCode = i.product_code || "";
+          const discountAmount = Number(i.item_discount || 0);
 
           // WHT -----------------------------------------
           let wht = 0;
@@ -112,16 +115,19 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
           }
 
           // VAT -----------------------------------------
-          let vat = lineTotal * (Number(i.item_vat_percent || 0) / 100);
+          let vat = lineTotal * (vatPercent / 100);
 
           return {
             desc: i.product_label,
             remark: i.remark,
             qty,
             price,
+            productCode,
+            vatPercent,
             vatText: i.item_vat_percent,
             whtText: i.item_wht_value,
             dcText: i.item_discount,
+            discountAmount,
             lineTotal,
             wht,
             vat,
@@ -132,8 +138,21 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
         const total = mappedItems.reduce((sum, i) => sum + i.lineTotal, 0);
         const totalWht = mappedItems.reduce((sum, i) => sum + i.wht, 0);
         const totalVat = mappedItems.reduce((sum, i) => sum + i.vat, 0);
+        const totalDiscount = mappedItems.reduce((sum, i) => sum + (i.discountAmount || 0), 0);
+        const taxExemptTotal = mappedItems.reduce((sum, i) => {
+          const code = (i.productCode || "").toUpperCase();
+          const isExempt = i.vatPercent === 0 || code.startsWith("G3");
+          return isExempt ? sum + i.lineTotal : sum;
+        }, 0);
+        const taxableTotal = mappedItems.reduce((sum, i) => {
+          const code = (i.productCode || "").toUpperCase();
+          const vat = i.vatPercent;
+          const isExempt = vat === 0 || code.startsWith("G3");
+          const isVat7 = vat === 7;
+          return !isExempt && isVat7 ? sum + i.lineTotal : sum;
+        }, 0);
 
-        const net = total + totalWht + totalVat;
+        const net = total + totalVat - totalWht - totalDiscount;
 
         const mapped = {
           // CustomerAddress:customerAddress,
@@ -159,6 +178,8 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
 
           items: mappedItems,
           total,
+          taxExemptTotal,
+          taxableTotal,
           wht: totalWht,
           vat: totalVat,
           net,
@@ -375,27 +396,33 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
           }}>
           <div className="rdoc-summary-box">
             <div className="rdoc-summary-row">
-              <span>รวมเป็นเงิน</span>
-              <span>{regis.total?.toLocaleString() || "0"}</span>
+              <span>รวมเงิน</span>
+              <span>{(regis.total ?? 0).toLocaleString()}</span>
             </div>
 
-            {regis.wht > 0 && (
-              <div className="rdoc-summary-row">
-                <span>ค่าหัก ณ ที่จ่าย</span>
-                <span>{regis.wht.toLocaleString()}</span>
-              </div>
-            )}
+            <div className="rdoc-summary-row">
+              <span>มูลค่ายกเว้นภาษี</span>
+              <span>{(regis.taxExemptTotal ?? 0).toLocaleString()}</span>
+            </div>
 
-            {regis.vat > 0 && (
-              <div className="rdoc-summary-row">
-                <span>จำนวนภาษีมูลค่าเพิ่ม7%</span>
-                <span>{regis.vat.toLocaleString()}</span>
-              </div>
-            )}
+            <div className="rdoc-summary-row">
+              <span>มูลค่าสินค้าที่ต้องเสียภาษี</span>
+              <span>{(regis.taxableTotal ?? 0).toLocaleString()}</span>
+            </div>
+
+            <div className="rdoc-summary-row">
+              <span>VAT</span>
+              <span>{(regis.vat ?? 0).toLocaleString()}</span>
+            </div>
+
+            <div className="rdoc-summary-row">
+              <span>WHT</span>
+              <span>{(regis.wht ?? 0).toLocaleString()}</span>
+            </div>
 
             <div className="rdoc-summary-row rdoc-summary-net">
-              <span>ยอดชำระ</span>
-              <span>{regis.net.toLocaleString()}</span>
+              <span>ยอดสุทธิ</span>
+              <span>{(regis.net ?? 0).toLocaleString()}</span>
             </div>
           </div>
         </div>
