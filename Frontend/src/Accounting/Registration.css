@@ -980,3 +980,20 @@
   font-size: 18px;
   color: #111827;
 }
+
+.regis-form-section.active {
+  border-radius: 14px;
+  box-shadow: 0 10px 25px rgba(79, 70, 229, 0.12);
+}
+
+.regis-form-section.inactive {
+  opacity: 0.75;
+  filter: grayscale(0.05);
+}
+
+.vat-select {
+  margin: 5px;
+  padding-right: 26px;
+  background-position: right px center;
+  text-align-last: center;
+}

@@ -82,26 +82,19 @@ export default function Registration() {
   const [itemCatalog, setItemCatalog] = useState([]);
   const [lineItems, setLineItems] = useState([]);
   const [billDiscount, setBillDiscount] = useState(0);
-
-  // State ควบคุม Sidebar (Drawer) สำหรับกรอกข้อมูล/แก้ไข
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerWidth, setDrawerWidth] = useState(0);
   const isResizingRef = useRef(false);
   const resizeStartRef = useRef({ x: 0, width: 640 });
-
   const [allRegis, setAllRegis] = useState([]);
   const [saving, setSaving] = useState(false);
   const [formErrors, setFormErrors] = useState([]);
   const [users, setUsers] = useState([]);
-
-  // State สำหรับ Paper Sidebar (Preview)
   const [modalCompanyId, setModalCompanyId] = useState("");
   const [selectedRegisId, setSelectedRegisId] = useState(null);
   const [showSidebar, setShowSidebar] = useState(false);
   const [linkCompanyError, setLinkCompanyError] = useState(false)
   const [linkingCompany, setLinkingCompany] = useState(false)
-
-  // ✅ Filter state
   const [filterType, setFilterType] = useState("");
   const [filterCustomer, setFilterCustomer] = useState("");
   const [filterOrderNo, setFilterOrderNo] = useState("");
@@ -111,8 +104,29 @@ export default function Registration() {
   const [filterPurpose, setFilterPurpose] = useState("");
   const [filterDateFrom, setFilterDateFrom] = useState("");
   const [filterDateTo, setFilterDateTo] = useState("");
-
   const [selectedEntry, setSelectedEntry] = useState(null);
+
+  const [currentStep, setCurrentStep] = useState(1);
+
+  const step1Ref = useRef(null);
+  const step2Ref = useRef(null);
+  const step3Ref = useRef(null);
+
+  const goToStep = (step) => {
+    setCurrentStep(step);
+
+    const targetRef =
+      step === 1 ? step1Ref.current :
+        step === 2 ? step2Ref.current :
+          step3Ref.current;
+
+    if (targetRef) {
+      targetRef.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }
+  };
 
   const [manualForm, setManualForm] = useState({
     orderNo: "",
@@ -122,7 +136,8 @@ export default function Registration() {
     customerId: "",
     customerTaxId: "",
     customerAddress: "",
-    smeCompanyId: "", // เพิ่ม field นี้เพื่อให้ handleFormChange ทำงานได้ครบ
+    smeCompanyId: "",
+    prepared: "",
   });
 
   const apiBase = useMemo(
@@ -132,32 +147,31 @@ export default function Registration() {
   const token = localStorage.getItem("token") || "";
 
   useEffect(() => {
-  const fetchUsers = async () => {
-    if (!apiBase) return;
+    const fetchUsers = async () => {
+      if (!apiBase) return;
 
-    try {
-      const res = await axios.get(`${apiBase}/api/users`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
+      try {
+        const res = await axios.get(`${apiBase}/api/users`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
 
-      // รองรับ 2 แบบ: [{...}] หรือ { data: [{...}] }
-      const payload = res.data;
-      const list = Array.isArray(payload?.data)
-        ? payload.data
-        : Array.isArray(payload)
-          ? payload
-          : [];
+        const payload = res.data;
+        const list = Array.isArray(payload?.data)
+          ? payload.data
+          : Array.isArray(payload)
+            ? payload
+            : [];
 
-      setUsers(list);
-      console.log("users from api:", list);
-    } catch (err) {
-      console.error("Failed to load users", err);
-      setUsers([]); // กันหน้าแตกเวลา error
-    }
-  };
+        setUsers(list);
+        console.log("users from api:", list);
+      } catch (err) {
+        console.error("Failed to load users", err);
+        setUsers([]);
+      }
+    };
 
-  fetchUsers();
-}, [apiBase, token]);
+    fetchUsers();
+  }, [apiBase, token]);
 
   const cacheHelpers = useMemo(() => {
     const load = (key) => {
@@ -178,8 +192,8 @@ export default function Registration() {
           key,
           JSON.stringify({ data, expires: Date.now() + ttlMs })
         );
-      } catch {
-        // ignore
+      } catch (err) {
+        //ignore
       }
     };
     return { load, save };
@@ -208,13 +222,12 @@ export default function Registration() {
 
     isResizingRef.current = true;
 
-    // ขอบซ้ายของ drawer = ความกว้างหน้าจอ - drawerWidth
     const drawerLeft = window.innerWidth - drawerWidth;
 
     resizeStartRef.current = {
-      startX: e.clientX,           // จุดเริ่มลาก
-      startWidth: drawerWidth,     // กว้างปัจจุบัน
-      drawerLeft                  // เก็บไว้กันพลาด
+      startX: e.clientX,
+      startWidth: drawerWidth,
+      drawerLeft
     };
 
     e.preventDefault();
@@ -227,16 +240,13 @@ export default function Registration() {
 
       const { startX, startWidth } = resizeStartRef.current;
 
-      const delta = startX - e.clientX;   // เมาส์ไปซ้าย = drawer กว้างขึ้น
+      const delta = startX - e.clientX;
       let newWidth = startWidth + delta;
 
-      // จำกัดขนาด
       newWidth = Math.min(Math.max(newWidth, 360), 1500);
 
       setDrawerWidth(newWidth);
     };
-
-
 
     const handleMouseUp = () => {
       if (isResizingRef.current) {
@@ -484,6 +494,8 @@ export default function Registration() {
       customerId: "",
       customerTaxId: "",
       customerAddress: "",
+      // smeCompanyId: "",
+      prepared: "",
     };
 
     setManualForm(nextForm);
@@ -628,7 +640,6 @@ export default function Registration() {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      // 🔥 Toast ขวาบน แจ้งว่า “ลบของบริษัท XX แล้ว”
       Swal.fire({
         toast: true,
         position: "top-end",
@@ -728,6 +739,7 @@ export default function Registration() {
       customerTaxId: "",
       customerAddress: "",
       smeCompanyId: "",
+      prepared: "",
     });
     setModalCompanyId("");
     setLineItems([]);
@@ -752,6 +764,9 @@ export default function Registration() {
     if (!manualForm.purpose) {
       errors.push("กรุณากรอก Purpose / งาน");
     }
+    // if (!manualForm.prepared) {
+    //   errors.push("กรุณาเลือกผู้จัดทำ (Prepared By)");
+    // }
 
     const rawItems = (lineItems || []).map((it) => normalizeLineItem(it));
 
@@ -879,15 +894,12 @@ export default function Registration() {
     });
   }, [allRegis, selectedType, types]);
 
-  // ✅ Filter entries ตามประเภท + ชื่อลูกค้า + ข้อมูลอื่นๆ
   const filteredEntries = useMemo(() => {
     return previewEntries.filter((entry) => {
-      // Filter ตามประเภท
       if (filterType && String(entry.type?.id) !== String(filterType)) {
         return false;
       }
 
-      // Filter ตามชื่อลูกค้า (case-insensitive)
       if (filterCustomer) {
         const customerName = entry.form.customer || "";
         if (
@@ -897,7 +909,6 @@ export default function Registration() {
         }
       }
 
-      // Filter ตาม Order No.
       if (filterOrderNo) {
         const orderNo = entry.form.orderNo || "";
         if (!orderNo.toLowerCase().includes(filterOrderNo.toLowerCase())) {
@@ -905,7 +916,6 @@ export default function Registration() {
         }
       }
 
-      // Filter ตาม SME Company
       if (filterCompany) {
         const company = entry.form.smeCompanyName || "";
         if (!company.toLowerCase().includes(filterCompany.toLowerCase())) {
@@ -913,7 +923,6 @@ export default function Registration() {
         }
       }
 
-      // Filter ตาม Purpose/Project
       if (filterPurpose) {
         const purpose = entry.form.purpose || "";
         if (!purpose.toLowerCase().includes(filterPurpose.toLowerCase())) {
@@ -921,7 +930,6 @@ export default function Registration() {
         }
       }
 
-      // Filter ตามวันที่เริ่มต้น
       if (filterDateFrom) {
         const dueDate = entry.form.dueDate || "";
         if (dueDate < filterDateFrom) {
@@ -929,7 +937,6 @@ export default function Registration() {
         }
       }
 
-      // Filter ตามวันที่สิ้นสุด
       if (filterDateTo) {
         const dueDate = entry.form.dueDate || "";
         if (dueDate > filterDateTo) {
@@ -958,14 +965,27 @@ export default function Registration() {
   }, [selectedRegisId, previewEntries]);
 
   const handleLinkCompany = async () => {
-    // แก้ไข 1: เพิ่ม ||
-    if (!modalEntry || !modalEntry.id) return;
+    const targetCompanyId = modalCompanyId || manualForm.smeCompanyId;
 
-    // ⛔ ถ้ายังไม่ได้เลือกบริษัท SME
-    if (!modalCompanyId) {
+    if (!targetCompanyId) {
       const msg = "กรุณาเลือกบริษัท SME ก่อน";
       setLinkCompanyError(msg);
-      alert(msg);   // <------ เพิ่ม alert ตรงนี้
+      await Swal.fire({
+        icon: "warning",
+        title: msg,
+      });
+      return;
+    }
+
+    if (!modalEntry || !modalEntry.id) {
+      setLinkCompanyError("");
+      await Swal.fire({
+        icon: "info",
+        title: "เลือกบริษัท SME ให้ฟอร์มนี้แล้ว",
+        text: "เมื่อบันทึกงานทะเบียน ระบบจะใช้บริษัท SME ที่เลือกกับเอกสารนี้",
+        showConfirmButton: false,
+        timer: 2000,
+      });
       return;
     }
 
@@ -975,7 +995,7 @@ export default function Registration() {
 
       await axios.put(
         `${apiBase}/api/regis/${modalEntry.id}`,
-        { sme_company_id: Number(modalCompanyId) },
+        { sme_company_id: Number(targetCompanyId) },
         { headers: token ? { Authorization: `Bearer ${token}` } : {} }
       );
 
@@ -984,23 +1004,22 @@ export default function Registration() {
           String(row.id) === String(modalEntry.id)
             ? {
               ...row,
-              sme_company_id: Number(modalCompanyId),
+              sme_company_id: Number(targetCompanyId),
               sme_company_name:
                 companies.find(
-                  (c) => String(c.id) === String(modalCompanyId)
+                  (c) => String(c.id) === String(targetCompanyId)
                 )?.company_name || row.sme_company_name,
             }
             : row
         )
       );
 
-      Swal.fire({
+      await Swal.fire({
         icon: "success",
         title: "เชื่อมสำเร็จ",
         showConfirmButton: false,
         timer: 1500,
       });
-
     } catch (err) {
       console.error("link company error:", err);
       const msg =
@@ -1009,7 +1028,12 @@ export default function Registration() {
         err.message ||
         "ไม่สามารถเชื่อมบริษัทได้";
       setLinkCompanyError(msg);
-      alert(msg);
+
+      await Swal.fire({
+        icon: "error",
+        title: "เกิดข้อผิดพลาด",
+        text: msg,
+      });
     } finally {
       setLinkingCompany(false);
     }
@@ -1598,7 +1622,6 @@ export default function Registration() {
                       </div>
                     </div>
 
-                    {/* ❌ แทนที่ span เดิมด้วยปุ่มนี้ */}
                     <button
                       type="button"
                       className="regis-card-close-btn"
@@ -1686,7 +1709,7 @@ export default function Registration() {
                   </div>
                   <div className="regis-summary-block">
                     {(() => {
-                      const item = entry.items?.[0]; // ไอเท็มตัวแรก
+                      const item = entry.items?.[0];
                       if (!item) {
                         return (
                           <div className="regis-summary-chip">
@@ -1716,8 +1739,6 @@ export default function Registration() {
                     })()}
                   </div>
 
-
-                  {/* === Footer Summary ใช้ entry.summary ของแต่ละเอกสาร === */}
                   <div className="regis-summary-footer">
                     {(() => {
                       const s = entry.summary || {
@@ -1757,7 +1778,7 @@ export default function Registration() {
                 </div>
               ))}
 
-              {/* ✅ แสดง "ไม่พบข้อมูล" เมื่อ filtered ว่าง */}
+              {/* แสดง "ไม่พบข้อมูล" เมื่อ filtered ว่าง */}
               {filteredEntries.length === 0 && (
                 <div
                   style={{
@@ -1802,7 +1823,7 @@ export default function Registration() {
               />
 
               <div className="manual-panel">
-                {/* ===== HEADER ===== */}
+                {/* HEADER */}
                 <div className="manual-header">
                   <div>
                     <h5 className="manual-title mb-1">กรอกข้อมูลงานทะเบียน</h5>
@@ -1829,23 +1850,34 @@ export default function Registration() {
                   </button>
                 </div>
 
-                {/* ===== STEP INDICATOR ===== */}
+                {/* STEP INDICATOR */}
                 <ol className="regis-steps">
-                  <li className="regis-step active">
+                  <li
+                    className={`regis-step ${currentStep === 1 ? "active" : ""}`}
+                    onClick={() => goToStep(1)}
+                  >
                     <span className="regis-step-index">1</span>
                     <div className="regis-step-text">
                       <div className="regis-step-title">เลือกบริษัท SME & โปรเจ็กต์</div>
                       <div className="regis-step-sub">ข้อมูลหัวเอกสาร</div>
                     </div>
                   </li>
-                  <li className="regis-step">
+
+                  <li
+                    className={`regis-step ${currentStep === 2 ? "active" : ""}`}
+                    onClick={() => goToStep(2)}
+                  >
                     <span className="regis-step-index">2</span>
                     <div className="regis-step-text">
                       <div className="regis-step-title">ข้อมูลลูกค้า</div>
                       <div className="regis-step-sub">ชื่อ / เลขผู้เสียภาษี / ที่อยู่</div>
                     </div>
                   </li>
-                  <li className="regis-step">
+
+                  <li
+                    className={`regis-step ${currentStep === 3 ? "active" : ""}`}
+                    onClick={() => goToStep(3)}
+                  >
                     <span className="regis-step-index">3</span>
                     <div className="regis-step-text">
                       <div className="regis-step-title">รายการสินค้า/บริการ</div>
@@ -1854,7 +1886,7 @@ export default function Registration() {
                   </li>
                 </ol>
 
-                {/* ===== ERROR LIST ===== */}
+                {/* ERROR LIST */}
                 {formErrors.length > 0 && (
                   <div className="error-list" role="alert">
                     <div className="fw-semibold mb-1">กรุณาตรวจสอบข้อมูลต่อไปนี้:</div>
@@ -1867,17 +1899,12 @@ export default function Registration() {
                   </div>
                 )}
 
-                {/* ======================================
-      STEP 1 — ข้อมูลคำขอ / โปรเจ็กต์
-  ====================================== */}
-                <section className="regis-form-section">
-                  <div className="col-md-8">
-                    <label className="form-label fw-semibold small regis-label-required">
-                      Prepared By
-                    </label>
-                  </div>
+                {/* ข้อมูลคำขอ / โปรเจ็กต์ */}
+                <section
+                  ref={step1Ref}
+                  className={`regis-form-section ${currentStep === 1 ? "active" : "inactive"}`}
+                >
                   <div className="regis-form-section-header">
-
                     <div>
                       <h6 className="regis-form-section-title">STEP 1 · ข้อมูลคำขอ / โปรเจ็กต์</h6>
                       <p className="regis-form-section-description">
@@ -1891,8 +1918,8 @@ export default function Registration() {
                       <div className="row g-3">
 
                         {/* บริษัท SME */}
-                        <div className="col-md-7">
-                          <label className="form-label fw-semibold small regis-label-required">
+                        <div className="col-md-5">
+                          <label className="form-label fw-semibold small regis-label">
                             บริษัท SME
                           </label>
 
@@ -1917,7 +1944,7 @@ export default function Registration() {
                               type="button"
                               className="btn btn-outline-primary btn-sm"
                               onClick={handleLinkCompany}
-                              disabled={linkingCompany || !modalCompanyId}
+                              disabled={linkingCompany}
                             >
                               {linkingCompany ? "กำลังเชื่อม..." : "เชื่อม"}
                             </button>
@@ -1929,7 +1956,7 @@ export default function Registration() {
                         </div>
 
                         {/* ORDER NO */}
-                        <div className="col-md-5">
+                        <div className="col-md-4">
                           <label className="form-label fw-semibold small">Order No.</label>
                           <input
                             className="form-control form-control-sm"
@@ -1938,7 +1965,26 @@ export default function Registration() {
                           />
                         </div>
 
-                        {/* ชื่อโปรเจ็กต์ */}
+                        {/* ✅ Prepared By (Dropdown) */}
+                        <div className="col-md-3">
+                          <label className="form-label fw-semibold small regis-label">
+                            Prepared By
+                          </label>
+                          <select
+                            className="form-select form-select-sm"
+                            value={manualForm.prepared}
+                            onChange={(e) => handleFormChange("prepared", e.target.value)}
+                          >
+                            <option value="">-- เลือกผู้จัดทำ --</option>
+                            {users.map((u) => (
+                              <option key={u.id} value={u.username}>
+                                {u.username}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {/* ชื่อโปรเจ็กต์ / งาน */}
                         <div className="col-md-8">
                           <label className="form-label fw-semibold small regis-label-required">
                             ชื่อโปรเจ็กต์ / งาน
@@ -1951,7 +1997,7 @@ export default function Registration() {
                           />
                         </div>
 
-                        {/* กำหนดวัน */}
+                        {/* กำหนดวันแล้วเสร็จ */}
                         <div className="col-md-4">
                           <label className="form-label fw-semibold small">
                             กำหนดวันแล้วเสร็จ
@@ -1968,10 +2014,11 @@ export default function Registration() {
                   </div>
                 </section>
 
-                {/* ======================================
-      STEP 2 — ข้อมูลลูกค้า
-  ====================================== */}
-                <section className="regis-form-section">
+                {/* ข้อมูลลูกค้า */}
+                <section
+                  ref={step2Ref}
+                  className={`regis-form-section ${currentStep === 2 ? "active" : "inactive"}`}
+                >
                   <div className="regis-form-section-header">
                     <div>
                       <h6 className="regis-form-section-title">STEP 2 · ข้อมูลลูกค้า</h6>
@@ -2030,10 +2077,11 @@ export default function Registration() {
                   </div>
                 </section>
 
-                {/* ======================================
-      STEP 3 — รายการสินค้า/บริการ
-  ====================================== */}
-                <section className="regis-form-section">
+                {/* รายการสินค้า/บริการ */}
+                <section
+                  ref={step3Ref}
+                  className={`regis-form-section ${currentStep === 3 ? "active" : "inactive"}`}
+                >
                   <div className="regis-form-section-header">
                     <div>
                       <h6 className="regis-form-section-title">STEP 3 · รายการสินค้า/บริการ</h6>
@@ -2177,7 +2225,7 @@ export default function Registration() {
                                   {/* VAT */}
                                   <td>
                                     <select
-                                      className="form-select form-select-sm"
+                                      className="form-select form-select-sm vat-select"
                                       value={row.item_vat_percent}
                                       onChange={(e) =>
                                         handleLineChange(
