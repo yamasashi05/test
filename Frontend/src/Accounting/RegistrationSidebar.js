@@ -10,7 +10,6 @@ import './RegistrationSidebar.css';
 const MIN_SIDEBAR_WIDTH = 480;
 const MAX_SIDEBAR_WIDTH = 1600;
 
-// ===== Helper ประกอบที่อยู่ลูกค้า ให้ครบทุกส่วน =====
 const buildCustomerAddress = (cust = {}) =>
   [
     cust.address || "",
@@ -60,11 +59,10 @@ export default function RegistrationSidebar({
   const [saving, setSaving] = useState(false);
   const [linkingCompany, setLinkingCompany] = useState(false);
 
-  // Dropdown Data
   const [companies, setCompanies] = useState([]);
   const [customers, setCustomers] = useState([]);
-  const [itemCatalog, setItemCatalog] = useState([]); // ✅ ใช้กับ fetchItemCatalog ตัวใหม่
-  const [users, setUsers] = useState([]);             // ✅ รายชื่อผู้ใช้สำหรับ Prepared By
+  const [itemCatalog, setItemCatalog] = useState([]);
+  const [users, setUsers] = useState([]);
 
   // ---------------- Form Data ----------------
   const [formData, setFormData] = useState({
@@ -77,7 +75,7 @@ export default function RegistrationSidebar({
     customerAddress: '',
     purpose: '',
     dueDate: '',
-    prepared: '',        // ✅ เก็บค่า Prepared By (username)
+    prepared: '',
   });
 
   const [lineItems, setLineItems] = useState([]);
@@ -86,9 +84,6 @@ export default function RegistrationSidebar({
   const apiBase = (process.env.REACT_APP_API_URL || '').replace(/\/$/, '');
   const token = localStorage.getItem('token') || '';
 
-  // =========================================================
-  // ⭐ โหลดรายชื่อ Users สำหรับ Prepared By
-  // =========================================================
   useEffect(() => {
     const fetchUsers = async () => {
       if (!apiBase) return;
@@ -115,9 +110,6 @@ export default function RegistrationSidebar({
     fetchUsers();
   }, [apiBase, token]);
 
-  // =========================================================
-  // ⭐ 1) LOAD DATA FROM CARD → FAST PRELOAD
-  // =========================================================
   const fillFormFromEntry = (e) => {
     if (!e || !e.form) return;
 
@@ -131,7 +123,6 @@ export default function RegistrationSidebar({
       customerAddress: e.form.customerAddress,
       purpose: e.form.purpose,
       dueDate: e.form.dueDate,
-      // ใช้ชื่อผู้สร้าง/ผู้จัดทำจากการ์ด ถ้ามี
       prepared: e.form.createdByName || "",
     });
 
@@ -167,7 +158,6 @@ export default function RegistrationSidebar({
     }
   };
 
-  // ✅ Fetch Item Catalog (Logic ใหม่ที่คุณให้มา)
   const fetchItemCatalog = async () => {
     if (!apiBase) return;
     try {
@@ -201,7 +191,6 @@ export default function RegistrationSidebar({
               row.default_price ||
               0
             ) || 0,
-          // เพิ่ม alias ให้ใช้กับโค้ดเก่าได้ง่าย (price)
           price: Number(
             row.amount ||
             row.unit_price ||
@@ -218,7 +207,6 @@ export default function RegistrationSidebar({
     }
   };
 
-  // ✅ Fetch Companies Only
   const fetchCompanies = async () => {
     try {
       const res = await axios.get(`${apiBase}/api/regis/sme-companies`, {
@@ -230,15 +218,11 @@ export default function RegistrationSidebar({
     }
   };
 
-  // =========================================================
-  // ⭐ 3) LOAD DATA ON SHOW (Updated useEffect)
-  // =========================================================
   useEffect(() => {
     if (show) {
-      // เรียก 3 ฟังก์ชันแยกกัน
       fetchCustomers();
       fetchCompanies();
-      fetchItemCatalog(); // ✅ เรียก Logic ใหม่
+      fetchItemCatalog();
     }
 
     if (show && entry) {
@@ -249,15 +233,12 @@ export default function RegistrationSidebar({
     if (show && regisId) {
       fetchRegisData(regisId);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show, regisId, entry, defaultTab]);
 
 
-  // ---------------- Fetch Single Regis Data ----------------
   const fetchRegisData = async (id) => {
     setLoading(true);
     try {
-      // ถ้า Dropdown ยังไม่มา ให้โหลดก่อน (กันพลาด)
       if (companies.length === 0) await fetchCompanies();
 
       const res = await axios.get(`${apiBase}/api/regis/${id}/form`, {
@@ -280,7 +261,7 @@ export default function RegistrationSidebar({
         customerAddress: fullAddress,
         purpose: order.project_name || order.purpose || '',
         dueDate: (order.date_finish || '').slice(0, 10),
-        prepared: order.prepared_by || order.prepared_by_name || '',   // ✅ เติมค่า Prepared By จาก backend
+        prepared: order.prepared_by || order.prepared_by_name || '',
       });
 
       setBillDiscount(Number(order.discount || 0));
@@ -311,9 +292,6 @@ export default function RegistrationSidebar({
     }
   };
 
-  // =========================================================
-  // ⭐ SUMMARY CALC
-  // =========================================================
   const summary = useMemo(() => {
     let subtotal = 0;
     let vatAmount = 0;
@@ -341,9 +319,6 @@ export default function RegistrationSidebar({
     return { subtotal, vatAmount, whtAmount, total, afterBillDisc };
   }, [lineItems, billDiscount]);
 
-  // =========================================================
-  // ⭐ Item Handlers
-  // =========================================================
   const handleItemChange = (index, field, value) => {
     const newItems = [...lineItems];
     newItems[index][field] = value;
@@ -352,7 +327,6 @@ export default function RegistrationSidebar({
       const product = itemCatalog.find((p) => p.code === value);
       if (product) {
         newItems[index].description = product.name;
-        // ใช้ default_price หรือ price ตามที่ map มา
         newItems[index].unit_price = product.default_price || product.price || 0;
       }
     }
@@ -382,9 +356,6 @@ export default function RegistrationSidebar({
     setLineItems(lineItems.filter((_, i) => i !== index));
   };
 
-  // =========================================================
-  // ⭐ SAVE DATA
-  // =========================================================
   const handleSave = async () => {
     setSaving(true);
 
@@ -394,7 +365,7 @@ export default function RegistrationSidebar({
         customer_id: formData.customerId ? Number(formData.customerId) : null,
         project_name: formData.purpose || null,
         date_finish: formData.dueDate || null,
-        prepared_by: formData.prepared || null,   // ✅ ส่ง prepared_by ไป backend
+        prepared_by: formData.prepared || null,
         subtotal: Number(summary.subtotal.toFixed(2)),
         discount: Number(billDiscount.toFixed(2)),
         vat: Number(summary.vatAmount.toFixed(2)),
@@ -442,7 +413,6 @@ export default function RegistrationSidebar({
     }
   };
 
-  // Sidebar Resize Logic
   useEffect(() => {
     if (!isResizing) return;
     const handleMouseMove = (e) => {

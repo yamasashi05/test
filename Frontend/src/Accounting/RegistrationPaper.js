@@ -25,12 +25,10 @@ function ThaiBahtText(num) {
         let txt = txtNumArr[d];
 
         if (digit === 1) {
-          // หลักสิบ
           if (d === 1) txt = "สิบ";
           else if (d === 2) txt = "ยี่สิบ";
           else txt = txtNumArr[d] + "สิบ";
         } else if (digit === 0 && d === 1 && n > 10) {
-          // หน่วย: 21 → ยี่สิบเอ็ด (ใช้ "เอ็ด")
           txt = "เอ็ด";
         }
 
@@ -63,22 +61,22 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
   const apiBase = process.env.REACT_APP_API_URL;
 
   function fmt(dateString) {
-  if (!dateString) return "-";
+    if (!dateString) return "-";
 
-  const months = [
-    "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
-    "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
-  ];
+    const months = [
+      "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
+      "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
+    ];
 
-  const d = new Date(dateString);
-  if (isNaN(d)) return "-";
+    const d = new Date(dateString);
+    if (isNaN(d)) return "-";
 
-  const day = d.getDate();
-  const month = months[d.getMonth()];
-  const year = d.getFullYear() + 543; // พ.ศ.
+    const day = d.getDate();
+    const month = months[d.getMonth()];
+    const year = d.getFullYear() + 543;
 
-  return `${day} ${month} ${year}`;
-}
+    return `${day} ${month} ${year}`;
+  }
 
 
   const pageNumber = 1;
@@ -136,7 +134,6 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
         const net = total + totalWht + totalVat;
 
         const mapped = {
-          // CustomerAddress:customerAddress,
           orderNo: order.regis_order_id,
           smeaddress: order.sme_company_address,
           smecompanyname: order.sme_company_name,
@@ -192,7 +189,7 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
           <div className="rdoc-header-bottom-left">
             <div className="rdoc-company-th">{regis.smecompanyname}</div>
             <div className="rdoc-address">
-             {regis.smeaddress}
+              {regis.smeaddress}
             </div>
             <div className="rdoc-tax">
               เลขผู้เสียภาษี {regis.sme_tax_id} | สำนักงานใหญ่
@@ -210,13 +207,13 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
             งานทะเบียน
             <span className="rdoc-right-title-gray">Registration</span>
             <span style={{
-              color: "#6b7280",        // text-gray-500
+              color: "#6b7280",
               fontWeight: "400",
               fontSize: "14px",
               margin: "0px 4px 0px 4px",
             }}>|</span>
             <span className="" style={{
-              color: "#6b7280",        // text-gray-500
+              color: "#6b7280",
               fontWeight: "600",
               fontSize: "12px",
             }}>{copyType}</span>
@@ -261,10 +258,6 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
             <div className="rdoc-meta-en">Customer Address</div>
           </div>
 
-          {/* <div className="rdoc-info-block">
-            <b>งานที่ทำ:</b> {regis.purpose}
-            <div className="rdoc-meta-en">Purpose</div>
-          </div> */}
         </div>
 
 
@@ -279,14 +272,6 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
             <b>ชื่อโปรเจ็ค</b> {regis.purpose}
             <div className="rdoc-meta-en">Purpose</div>
           </div>
-
-          {/* <div className="rdoc-info-block">
-            <b>วันที่นัดหมาย:</b>
-          
-            <div className="rdoc-meta-en">Appointment Date</div>
-          </div> */}
-
-
         </div>
       </div>
 
