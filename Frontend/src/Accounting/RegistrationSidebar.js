@@ -64,6 +64,7 @@ export default function RegistrationSidebar({
   const [companies, setCompanies] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [itemCatalog, setItemCatalog] = useState([]); // ✅ ใช้กับ fetchItemCatalog ตัวใหม่
+  const [users, setUsers] = useState([]);             // ✅ รายชื่อผู้ใช้สำหรับ Prepared By
 
   // ---------------- Form Data ----------------
   const [formData, setFormData] = useState({
@@ -76,6 +77,7 @@ export default function RegistrationSidebar({
     customerAddress: '',
     purpose: '',
     dueDate: '',
+    prepared: '',        // ✅ เก็บค่า Prepared By (username)
   });
 
   const [lineItems, setLineItems] = useState([]);
@@ -83,6 +85,35 @@ export default function RegistrationSidebar({
 
   const apiBase = (process.env.REACT_APP_API_URL || '').replace(/\/$/, '');
   const token = localStorage.getItem('token') || '';
+
+  // =========================================================
+  // ⭐ โหลดรายชื่อ Users สำหรับ Prepared By
+  // =========================================================
+  useEffect(() => {
+    const fetchUsers = async () => {
+      if (!apiBase) return;
+
+      try {
+        const res = await axios.get(`${apiBase}/api/users`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+
+        const payload = res.data;
+        const list = Array.isArray(payload?.data)
+          ? payload.data
+          : Array.isArray(payload)
+            ? payload
+            : [];
+
+        setUsers(list);
+      } catch (err) {
+        console.error("Failed to load users in sidebar", err);
+        setUsers([]);
+      }
+    };
+
+    fetchUsers();
+  }, [apiBase, token]);
 
   // =========================================================
   // ⭐ 1) LOAD DATA FROM CARD → FAST PRELOAD
@@ -100,6 +131,8 @@ export default function RegistrationSidebar({
       customerAddress: e.form.customerAddress,
       purpose: e.form.purpose,
       dueDate: e.form.dueDate,
+      // ใช้ชื่อผู้สร้าง/ผู้จัดทำจากการ์ด ถ้ามี
+      prepared: e.form.createdByName || "",
     });
 
     setBillDiscount(e.summary?.billDiscount || 0);
@@ -122,11 +155,6 @@ export default function RegistrationSidebar({
     }
   };
 
-  // =========================================================
-  // ⭐ 2) FETCH FUNCTIONS
-  // =========================================================
-
-  // ✅ Fetch Customers
   const fetchCustomers = async () => {
     try {
       const res = await axios.get(`${apiBase}/api/regis/customers`, {
@@ -183,7 +211,7 @@ export default function RegistrationSidebar({
           ) || 0
         }))
         .filter((r) => r.code || r.name);
-      
+
       setItemCatalog(normalized);
     } catch (err) {
       console.error("Failed to load item catalog", err);
@@ -231,7 +259,7 @@ export default function RegistrationSidebar({
     try {
       // ถ้า Dropdown ยังไม่มา ให้โหลดก่อน (กันพลาด)
       if (companies.length === 0) await fetchCompanies();
-      
+
       const res = await axios.get(`${apiBase}/api/regis/${id}/form`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
@@ -252,6 +280,7 @@ export default function RegistrationSidebar({
         customerAddress: fullAddress,
         purpose: order.project_name || order.purpose || '',
         dueDate: (order.date_finish || '').slice(0, 10),
+        prepared: order.prepared_by || order.prepared_by_name || '',   // ✅ เติมค่า Prepared By จาก backend
       });
 
       setBillDiscount(Number(order.discount || 0));
@@ -365,6 +394,7 @@ export default function RegistrationSidebar({
         customer_id: formData.customerId ? Number(formData.customerId) : null,
         project_name: formData.purpose || null,
         date_finish: formData.dueDate || null,
+        prepared_by: formData.prepared || null,   // ✅ ส่ง prepared_by ไป backend
         subtotal: Number(summary.subtotal.toFixed(2)),
         discount: Number(billDiscount.toFixed(2)),
         vat: Number(summary.vatAmount.toFixed(2)),
@@ -575,6 +605,25 @@ export default function RegistrationSidebar({
                         disabled
                         style={{ background: "#f3f4f6" }}
                       />
+                    </div>
+
+                    {/* Prepared By - Dropdown */}
+                    <div className="manual-field">
+                      <label className="manual-label">Prepared By</label>
+                      <select
+                        className="manual-select"
+                        value={formData.prepared}
+                        onChange={(e) =>
+                          setFormData({ ...formData, prepared: e.target.value })
+                        }
+                      >
+                        <option value="">-- เลือกผู้จัดทำ --</option>
+                        {users.map((u) => (
+                          <option key={u.id} value={u.username}>
+                            {u.username}
+                          </option>
+                        ))}
+                      </select>
                     </div>
 
                     {/* Project */}

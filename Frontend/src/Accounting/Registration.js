@@ -730,8 +730,8 @@ export default function Registration() {
   };
 
   const handleFormClear = () => {
-    setManualForm({
-      orderNo: "",
+    setManualForm(prev => ({
+      ...prev,
       customer: "",
       purpose: "",
       dueDate: "",
@@ -740,7 +740,7 @@ export default function Registration() {
       customerAddress: "",
       smeCompanyId: "",
       prepared: "",
-    });
+    }));
     setModalCompanyId("");
     setLineItems([]);
     setBillDiscount(0);
@@ -865,6 +865,7 @@ export default function Registration() {
           customerAddress: buildAddressFromRegisRow(row),
           purpose: row.project_name || row.project || "",
           dueDate: (row.date_finish || row.due_date || "").slice(0, 10),
+          prepare: row.prepared_by || "",
           createdByName: row.created_by_name || row.prepared_by_name || row.prepared_by || "",
         },
         summary: {
@@ -1615,12 +1616,17 @@ export default function Registration() {
 
                     <div className="regis-summary-orderbox">
                       <div className="regis-summary-orderbox-name">
-                        By: {entry.form.createdByName || "-"}
+                       ผู้สร้าง: {entry.form.createdByName || "-"}
+                      </div>
+                        <div className="regis-summary-orderbox-name">
+                       ผู้จัดทำ: {entry.form.prepare || "-"}
                       </div>
                       <div className="regis-summary-orderbox-number">
                         {entry.form.orderNo || "-"}
                       </div>
+                    
                     </div>
+                    
 
                     <button
                       type="button"
@@ -2112,7 +2118,7 @@ export default function Registration() {
                               <th>ส่วนลด</th>
                               <th>WHT</th>
                               <th>WHT ค่า</th>
-                              <th>VAT</th>
+                              <th style={{ minWidth: "80px" }}>VAT</th>
                               <th>หมายเหตุ</th>
                               <th>ลบ</th>
                             </tr>
@@ -2237,7 +2243,7 @@ export default function Registration() {
                                     >
                                       {vatRateOptions.map((v) => (
                                         <option key={v} value={v}>
-                                          {v}
+                                          {v}%
                                         </option>
                                       ))}
                                     </select>

@@ -917,7 +917,7 @@
 }
 
 .regis-actions-bar {
-  position: sticky;
+  position: static;
   bottom: 0;
   left: 0;
   right: 0;
