@@ -84,6 +84,7 @@ export default function Registration() {
   const [billDiscount, setBillDiscount] = useState(0);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerWidth, setDrawerWidth] = useState(0);
+  const [focusedField, setFocusedField] = useState({ idx: null, field: "" });
   const isResizingRef = useRef(false);
   const resizeStartRef = useRef({ x: 0, width: 640 });
   const [allRegis, setAllRegis] = useState([]);
@@ -614,6 +615,23 @@ export default function Registration() {
     });
   };
 
+  const handleNumericFocus = (idx, field, currentValue, e) => {
+    if (Number(currentValue) === 0 && e?.target?.select) {
+      e.target.select();
+    }
+    setFocusedField({ idx, field });
+  };
+
+  const handleNumericBlur = () => {
+    setFocusedField({ idx: null, field: "" });
+  };
+
+  const displayValue = (idx, field, value) => {
+    const isFocused =
+      focusedField.idx === idx && focusedField.field === field;
+    return isFocused && Number(value) === 0 ? "" : value;
+  };
+
   const handleDeleteRegis = async (entry, e) => {
     e.stopPropagation();
 
@@ -1127,6 +1145,12 @@ export default function Registration() {
     });
     return Array.from(set);
   }, [lineItems]);
+
+  const vatInputOptions = useMemo(() => {
+    const set = new Set(["0", "7"]);
+    vatRateOptions.forEach((v) => set.add(String(v)));
+    return Array.from(set).sort((a, b) => Number(a) - Number(b));
+  }, [vatRateOptions]);
 
   const filteredCustomerOptions = useMemo(() => {
     const keyword = (filterCustomer || "").toLowerCase().trim();
@@ -2155,10 +2179,14 @@ export default function Registration() {
                                     <input
                                       type="number"
                                       className="form-control form-control-sm text-end"
-                                      value={row.quantity}
+                                      value={displayValue(idx, "quantity", row.quantity)}
                                       onChange={(e) =>
                                         handleLineChange(idx, "quantity", Number(e.target.value))
                                       }
+                                      onFocus={(e) =>
+                                        handleNumericFocus(idx, "quantity", row.quantity, e)
+                                      }
+                                      onBlur={handleNumericBlur}
                                     />
                                   </td>
 
@@ -2167,10 +2195,14 @@ export default function Registration() {
                                     <input
                                       type="number"
                                       className="form-control form-control-sm text-end"
-                                      value={row.unit_price}
+                                      value={displayValue(idx, "unit_price", row.unit_price)}
                                       onChange={(e) =>
                                         handleLineChange(idx, "unit_price", Number(e.target.value))
                                       }
+                                      onFocus={(e) =>
+                                        handleNumericFocus(idx, "unit_price", row.unit_price, e)
+                                      }
+                                      onBlur={handleNumericBlur}
                                     />
                                   </td>
 
@@ -2179,7 +2211,7 @@ export default function Registration() {
                                     <input
                                       type="number"
                                       className="form-control form-control-sm text-end"
-                                      value={row.item_discount}
+                                      value={displayValue(idx, "item_discount", row.item_discount)}
                                       onChange={(e) =>
                                         handleLineChange(
                                           idx,
@@ -2187,6 +2219,15 @@ export default function Registration() {
                                           Number(e.target.value)
                                         )
                                       }
+                                      onFocus={(e) =>
+                                        handleNumericFocus(
+                                          idx,
+                                          "item_discount",
+                                          row.item_discount,
+                                          e
+                                        )
+                                      }
+                                      onBlur={handleNumericBlur}
                                     />
                                   </td>
 
@@ -2210,7 +2251,7 @@ export default function Registration() {
                                     <input
                                       type="number"
                                       className="form-control form-control-sm text-end"
-                                      value={row.item_wht_value}
+                                      value={displayValue(idx, "item_wht_value", row.item_wht_value)}
                                       onChange={(e) =>
                                         handleLineChange(
                                           idx,
@@ -2219,14 +2260,25 @@ export default function Registration() {
                                         )
                                       }
                                       disabled={row.item_wht_mode === "none"}
+                                      onFocus={(e) =>
+                                        handleNumericFocus(
+                                          idx,
+                                          "item_wht_value",
+                                          row.item_wht_value,
+                                          e
+                                        )
+                                      }
+                                      onBlur={handleNumericBlur}
                                     />
                                   </td>
 
                                   {/* VAT */}
                                   <td>
-                                    <select
-                                      className="form-select form-select-sm vat-select"
-                                      value={row.item_vat_percent}
+                                    <input
+                                      type="number"
+                                      className="form-control form-control-sm text-end"
+                                      value={displayValue(idx, "item_vat_percent", row.item_vat_percent)}
+                                      list="vat-options-list"
                                       onChange={(e) =>
                                         handleLineChange(
                                           idx,
@@ -2234,13 +2286,16 @@ export default function Registration() {
                                           Number(e.target.value)
                                         )
                                       }
-                                    >
-                                      {vatRateOptions.map((v) => (
-                                        <option key={v} value={v}>
-                                          {v}
-                                        </option>
-                                      ))}
-                                    </select>
+                                      onFocus={(e) =>
+                                        handleNumericFocus(
+                                          idx,
+                                          "item_vat_percent",
+                                          row.item_vat_percent,
+                                          e
+                                        )
+                                      }
+                                      onBlur={handleNumericBlur}
+                                    />
                                   </td>
 
                                   {/* REMARK */}
@@ -2274,6 +2329,11 @@ export default function Registration() {
                             )}
                           </tbody>
                         </table>
+                        <datalist id="vat-options-list">
+                          {vatInputOptions.map((v) => (
+                            <option key={v} value={v} />
+                          ))}
+                        </datalist>
                       </div>
 
                       {/* SUMMARY */}
