@@ -1172,3 +1172,13 @@
   word-break: break-word;
 }
 
+@media print {
+  .ai-agent-container,
+  .ai-agent-button,
+  .ai-assistant-overlay,
+  .ai-assistant-page-container {
+    display: none !important;
+  }
+}
+
+
