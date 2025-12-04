@@ -93,8 +93,7 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
         const order = data.order || data.regis || data;
         const items = data.items || data.regis_items || [];
 
-        console.log("ORDER:", order);
-        console.log("ITEMS:", items);
+     
 
         const mappedItems = items.map((i) => {
           const price = Number(i.amount || 0);

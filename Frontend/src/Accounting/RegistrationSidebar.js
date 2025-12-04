@@ -747,7 +747,7 @@ export default function RegistrationSidebar({
                     }
                   >
                     <table className="items-table" style={{ minWidth: "1300px" }}>
-                      <thead style={{ position: "sticky", top: 0, zIndex: 5 }}>
+                      <thead style={{ position: "sticky", top: 0, zIndex: 1 }}>
                         <tr className="text-center small">
                           <th style={{ width: "50px" }}>#</th>
                           <th style={{ minWidth: "250px" }}>รหัสสินค้า/บัญชี</th>
@@ -802,6 +802,7 @@ export default function RegistrationSidebar({
                                 type="number"
                                 className="manual-input text-center w-100"
                                 value={item.quantity}
+                                placeholder='0'
                                 onChange={(e) =>
                                   handleItemChange(idx, "quantity", e.target.value)
                                 }
@@ -815,6 +816,7 @@ export default function RegistrationSidebar({
                                 type="number"
                                 className="manual-input text-end w-100"
                                 value={item.unit_price}
+                                 placeholder='0'
                                 onChange={(e) =>
                                   handleItemChange(idx, "unit_price", e.target.value)
                                 }
@@ -834,6 +836,7 @@ export default function RegistrationSidebar({
                                 type="number"
                                 className="manual-input text-end w-100"
                                 value={item.item_discount}
+                                 placeholder='0'
                                 onChange={(e) =>
                                   handleItemChange(idx, "item_discount", e.target.value)
                                 }
@@ -869,6 +872,7 @@ export default function RegistrationSidebar({
                                 className="manual-input text-end w-100"
                                 value={item.item_wht_value}
                                 disabled={item.item_wht_mode === "none"}
+                                placeholder='0'
                                 onChange={(e) =>
                                   handleItemChange(idx, "item_wht_value", e.target.value)
                                 }
@@ -896,7 +900,7 @@ export default function RegistrationSidebar({
                                   handleItemChange(idx, "item_vat_percent", e.target.value)
                                 }
                               >
-                                <option value="">-</option>
+                                <option value="">ไม่มี</option>
                                 <option value="7">7%</option>
                                 <option value="0">0%</option>
                               </select>
