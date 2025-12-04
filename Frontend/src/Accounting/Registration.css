@@ -427,11 +427,14 @@
   background: transparent;
   color: #4f46e5;
   padding: 4px 0;
+  font-weight: 700;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 17px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  text-decoration: none;
+  margin: 1.3rem 1rem 0 0;
 }
 
 .btn-link .icon-trash {
@@ -783,7 +786,7 @@
   margin-bottom: 8px;
 }
 
-.regis-form-section-title {
+.regis-items-table {
   font-size: 14px;
   font-weight: 700;
   color: #111827;

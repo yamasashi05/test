@@ -607,9 +607,9 @@ export default function Registration() {
     setLineItems((prev) => {
       const list =
         prev && prev.length > 0
-          ? prev.map((it) => normalizeLineItem(it))
+          ? prev.map((it) => ({ ...it }))
           : [normalizeLineItem()];
-      list[idx] = normalizeLineItem({ ...list[idx], [field]: value });
+      list[idx] = { ...list[idx], [field]: value };
       cacheHelpers.save(LINE_ITEMS_CACHE_KEY, list);
       return list;
     });

@@ -750,6 +750,7 @@ export default function RegistrationSidebar({
                                 onChange={(e) =>
                                   handleItemChange(idx, "quantity", e.target.value)
                                 }
+                                onFocus={(e) => e.target.select()}
                               />
                             </td>
 
@@ -762,6 +763,7 @@ export default function RegistrationSidebar({
                                 onChange={(e) =>
                                   handleItemChange(idx, "unit_price", e.target.value)
                                 }
+                                onFocus={(e) => e.target.select()}
                               />
                             </td>
 
@@ -774,6 +776,7 @@ export default function RegistrationSidebar({
                                 onChange={(e) =>
                                   handleItemChange(idx, "item_discount", e.target.value)
                                 }
+                                onFocus={(e) => e.target.select()}
                               />
                             </td>
 
@@ -802,6 +805,7 @@ export default function RegistrationSidebar({
                                 onChange={(e) =>
                                   handleItemChange(idx, "item_wht_value", e.target.value)
                                 }
+                                onFocus={(e) => e.target.select()}
                               />
                             </td>
 
