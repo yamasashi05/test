@@ -1678,10 +1678,13 @@ export default function Registration() {
 
                     <button
                       type="button"
-                      className="regis-card-close-btn"
+                      className="regis-card-close-btn delete-btn"
                       onClick={(e) => handleDeleteRegis(entry, e)}
                     >
-                      <IoTrashBin />
+                      <span className="regis-card-close-icon" aria-hidden="true">
+                        <i className="bi bi-trash3-fill"></i>
+                      </span>
+                      <span className="regis-card-close-label">ลบงานทะเบียน</span>
                     </button>
 
                   </div>
