@@ -11,6 +11,7 @@
     border: 1px solid #eee;
     position: relative;
     padding-bottom: 20mm;
+    z-index: 999;   
 }
 
 .pdf-export .rdoc-a4-paper {

@@ -56,6 +56,7 @@ const BILLING_BASE =
 // ===== SweetAlert2 =====
 const MySwal = withReactContent(Swal);
 
+
 // ===== รายชื่อผู้จัดทำ/ผู้ตรวจทาน แบบเลือกหรือพิมพ์เพิ่มได้ (โหลดจาก API) =====
 
 // ทำให้ข้อมูลจาก BE อยู่ในรูปแบบเดียวกันเสมอ
@@ -70,7 +71,7 @@ export default function TaxMonthlyCards() {
   const [activeCompany, setActiveCompany] = useState(null); // บริษัทที่กำลังแก้ไขใน Modal
   // ใบเสร็จที่ผูกกับ IV ของแต่ละบริษัท: { [company_id]: { RI: rec|undefined, RE: rec|undefined, TAX: rec|undefined } }
   const [receiptsByCompany, setReceiptsByCompany] = useState({});
-   const [showSidebar, setShowSidebar] = useState(false);
+  const [showSidebar, setShowSidebar] = useState(false);
   const [sidebarMode, setSidebarMode] = useState("iv-create");
   const [sidebarInvoice, setSidebarInvoice] = useState(null);
   const [sidebarCompany, setSidebarCompany] = useState(null);
@@ -109,6 +110,8 @@ export default function TaxMonthlyCards() {
   // const init = new Date();
   // init.setMonth(init.getMonth() - 1);
   // const getMonthStr = (year, month) => `${year}-${String(month).padStart(2, "0")}`;
+
+
 
   const handleClearOne = (companyId, code) => {
     const key = `${companyId}_${code}`;
@@ -260,7 +263,7 @@ export default function TaxMonthlyCards() {
         reviewedDate: "วันที่ตรวจ",
         amount: "จำนวนเงิน",
         paymentType: "ประเภทการจ่ายเงิน",
-        clear : "ล้างรายการนี้",
+        clear: "ล้างรายการนี้",
         // การแสดงผลของประเภทการจ่ายเงิน (map จากค่า canonical → ป้ายแสดงผล)
         paymentTypeMap: {
           ลูกค้าจ่าย: "ลูกค้าจ่าย",
@@ -385,7 +388,7 @@ export default function TaxMonthlyCards() {
         reviewedDate: "Reviewed Date",
         amount: "Amount",
         paymentType: "Payment Type",
-        clear : "Clear Form",
+        clear: "Clear Form",
         // Display labels for canonical payment types (store canonical Thai values)
         paymentTypeMap: {
           ลูกค้าจ่าย: "Customer Pays",
@@ -659,7 +662,7 @@ export default function TaxMonthlyCards() {
     [token]
   );
 
-   const openInvoiceFormByRef = async (ivRef, company) => {
+  const openInvoiceFormByRef = async (ivRef, company) => {
     if (!ivRef) return;
     try {
       const token = localStorage.getItem("token");
@@ -670,7 +673,7 @@ export default function TaxMonthlyCards() {
       );
       const id = res?.data?.id;
       if (!id) throw new Error("not_found");
-     const detailRes = await axios.get(
+      const detailRes = await axios.get(
         `${process.env.REACT_APP_API_URL}/api/invoices/${id}`,
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -678,15 +681,15 @@ export default function TaxMonthlyCards() {
       setSidebarInvoice(detailRes.data || null);
       setSidebarCompany(
         company ||
-          companies.find(
-            (c) =>
-              String(c.id) ===
-              String(
-                detailRes.data?.company_id ||
-                  detailRes.data?.customer_company_id ||
-                  detailRes.data?.sme_company_id
-              )
-          ) || null
+        companies.find(
+          (c) =>
+            String(c.id) ===
+            String(
+              detailRes.data?.company_id ||
+              detailRes.data?.customer_company_id ||
+              detailRes.data?.sme_company_id
+            )
+        ) || null
       );
       setSidebarMode("iv-edit");
       setShowSidebar(true);
@@ -1198,7 +1201,7 @@ export default function TaxMonthlyCards() {
     [headerData.year, headerData.month, token, loadContractSummary]
   );
 
-   const handleSidebarClose = () => {
+  const handleSidebarClose = () => {
     setShowSidebar(false);
     setSidebarMode("iv-create");
     setSidebarInvoice(null);
@@ -2384,10 +2387,6 @@ export default function TaxMonthlyCards() {
     return total.toLocaleString();
   };
 
-  // ============================
-  // ========= Render ===========
-  // ============================
-  // Removed "Invoice By" field from Details modal (always hidden)
   return (
     <Container className="mt-4">
       {/* ปุ่มล้างฟิลเตอร์หัวข้อเดิม (single filter) */}
@@ -2426,28 +2425,35 @@ export default function TaxMonthlyCards() {
           {
             title: L.kpiCustomerPays,
             key: "ลูกค้าจ่าย",
-            color: "success",
+            hexColor: "#4D74EE",
+            gradient: { start: "#D8E2FF", end: "#F6F8FF" },
             icon: "wallet2",
             amount: () => getTotalByPaymentType("ลูกค้าจ่าย"),
           },
+
           {
             title: L.kpiAdvance,
             key: "จ่ายแทน",
-            color: "primary",
+            hexColor: "#5A8BFF",
+            gradient: { start: "#E0EBFF", end: "#F7F9FF" },
             icon: "person-check",
             amount: () => getTotalByPaymentType("จ่ายแทน"),
           },
+
           {
             title: L.kpiDepositCollect,
             key: "ฝากจ่าย",
-            color: "warning",
+            hexColor: "#678CF2",
+            gradient: { start: "#E4EBFF", end: "#FAFAFF" },
             icon: "arrow-repeat",
             amount: () => getTotalByPaymentType("ฝากจ่าย"),
           },
+
           {
             title: L.kpiReceived,
             key: "ยอดรับ",
-            color: "#bfff00",
+            hexColor: "#745AF8",
+            gradient: { start: "#E9E3FF", end: "#F7F5FF" },
             icon: "arrow-repeat",
             amount: () => getTotalByPaymentType("ยอดรับ"),
           },
@@ -2455,46 +2461,65 @@ export default function TaxMonthlyCards() {
           {
             title: L.kpiOutstanding,
             key: "ยอดค้าง",
-            color: "danger",
+            hexColor: "#3A47A9",
+            gradient: { start: "#D7DBFF", end: "#F2F3FF" },
             icon: "exclamation-circle",
             amount: () => getTotalOutstanding(),
           },
-        ].map(({ title, key, color, icon, amount }) => {
-          const isHex = typeof color === "string" && color.startsWith("#");
-          const isActive = filterPaymentType === key;
+
+
+        ].map((item) => {
+
+          const isActive = filterPaymentType === item.key;
+
           return (
-            <Col md={3} key={key}>
+            <Col md={3} key={item.key}>
               <Card
-                className={`text-center shadow-sm rounded-3 ${!isHex && !isActive ? `bg-${color} text-white` : ""
-                  } ${isActive
-                    ? "border border-primary border-2 bg-white text-dark"
-                    : ""
-                  }`}
-                onClick={() => handlePaymentTypeClick(key)}
+                className={`
+          text-center shadow-sm rounded-3
+          ${isActive ? "border border-primary border-2 bg-white text-dark" : ""}
+        `}
+                onClick={() => handlePaymentTypeClick(item.key)}
                 style={{
                   cursor: "pointer",
                   transition: "transform .2s",
-                  backgroundColor: !isActive && isHex ? color : undefined,
-                  color: !isActive && isHex ? "#000" : undefined,
+
+                  // ถ้ามี gradient
+                  backgroundImage:
+                    !isActive && item.gradient
+                      ? `linear-gradient(135deg, ${item.gradient.start}, ${item.gradient.end})`
+                      : undefined,
+
+                  // ถ้ามี hexColor ธรรมดา
+                  background:
+                    !isActive && item.hexColor && !item.gradient
+                      ? item.hexColor
+                      : undefined,
+
+                  // ถ้าสีแบบ color ธรรมดา
+                  backgroundColor:
+                    !isActive && item.color && !item.hexColor && !item.gradient
+                      ? item.color
+                      : undefined,
+
+                  color: !isActive ? "#000" : undefined,
                 }}
-                onMouseEnter={(e) =>
-                  (e.currentTarget.style.transform = "scale(1.02)")
-                }
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.transform = "scale(1)")
-                }
+                onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.02)")}
+                onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
               >
                 <Card.Body>
                   <Card.Title>
-                    <i className={`bi bi-${icon} me-2`} />
-                    {title}
+                    <i className={`bi bi-${item.icon} me-2`} />
+                    {item.title}
                   </Card.Title>
                   <div className="fs-5 fw-bold">
-                    {amount().toLocaleString()} {L.currency}
+                    {item.amount().toLocaleString()} {L.currency}
                   </div>
                 </Card.Body>
               </Card>
             </Col>
+
+
           );
         })}
       </Row>
@@ -2914,7 +2939,7 @@ export default function TaxMonthlyCards() {
                       cursor: "pointer",
                       transition: "transform 0.2s ease",
                       animation: isFullyPaid
-                        ? "pulse 1.5s ease-in-out infinite"
+                        ? "no"
                         : "none",
                     }}
                   >
