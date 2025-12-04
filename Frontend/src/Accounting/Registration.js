@@ -16,6 +16,9 @@ const whtModes = [
 
 const baseVatRates = ["0", "7"];
 
+const isVatLocked = (productCode = "") =>
+  String(productCode || "").toUpperCase().startsWith("G3");
+
 const BLANK_LINE_ITEM = {
   id: null,
   product_code: "",
@@ -34,10 +37,18 @@ const normalizeLineItem = (item = {}) => {
   const unit = Number(item.unit_price ?? item.amount ?? 0) || 0;
   const disc = Number(item.item_discount ?? 0) || 0;
   const whtVal = Number(item.item_wht_value ?? 0) || 0;
+  const rawVat = item.item_vat_percent;
+  const parsedVat = Number(rawVat);
+  const vatLocked = isVatLocked(item.product_code);
+  const defaultVat = vatLocked ? null : 7;
   const vatPercent =
-    item.item_vat_percent !== undefined && item.item_vat_percent !== null
-      ? Number(item.item_vat_percent)
-      : 7;
+    rawVat === null || rawVat === ""
+      ? null
+      : rawVat === undefined
+        ? defaultVat
+        : Number.isFinite(parsedVat)
+          ? parsedVat
+          : defaultVat;
 
   return {
     ...BLANK_LINE_ITEM,
@@ -692,12 +703,16 @@ export default function Registration() {
           : [normalizeLineItem()];
 
       if (!catalogItem) {
-        list[idx] = normalizeLineItem({ ...list[idx], product_code: code });
+        const nextData = { ...list[idx], product_code: code };
+        if (isVatLocked(code)) {
+          nextData.item_vat_percent = null;
+        }
+        list[idx] = normalizeLineItem(nextData);
         cacheHelpers.save(LINE_ITEMS_CACHE_KEY, list);
         return list;
       }
 
-      list[idx] = normalizeLineItem({
+      const nextData = {
         ...list[idx],
         product_code: catalogItem.code,
         description: catalogItem.name,
@@ -705,7 +720,13 @@ export default function Registration() {
           list[idx].unit_price && list[idx].unit_price > 0
             ? list[idx].unit_price
             : catalogItem.default_price || 0,
-      });
+      };
+
+      if (isVatLocked(catalogItem.code)) {
+        nextData.item_vat_percent = null;
+      }
+
+      list[idx] = normalizeLineItem(nextData);
 
       cacheHelpers.save(LINE_ITEMS_CACHE_KEY, list);
       return list;
@@ -903,7 +924,7 @@ export default function Registration() {
               item_discount: Number(it.item_discount || 0) || 0,
               item_wht_mode: it.item_wht_mode || "none",
               item_wht_value: Number(it.item_wht_value || 0) || 0,
-              item_vat_percent: Number(it.item_vat_percent ?? 7),
+              item_vat_percent: it.item_vat_percent,
               remark: it.remark || "",
             })
           )
@@ -1098,7 +1119,10 @@ export default function Registration() {
           item_discount: Number(it.item_discount) || 0,
           item_wht_mode: it.item_wht_mode || "none",
           item_wht_value: Number(it.item_wht_value) || 0,
-          item_vat_percent: Number(it.item_vat_percent) || 0,
+          item_vat_percent:
+            it.item_vat_percent === null || it.item_vat_percent === ""
+              ? null
+              : Number(it.item_vat_percent) || 0,
           remark: it.remark || "",
         })),
       };
@@ -2284,7 +2308,8 @@ export default function Registration() {
                                       }
                                       onChange={(e) => {
                                         const val = e.target.value;
-                                        const next = val === "" ? 0 : Number(val);
+                                        const next =
+                                          val === "" ? null : Number(val);
                                         handleLineChange(idx, "item_vat_percent", next);
                                       }}
                                     >

@@ -10,6 +10,9 @@ import './RegistrationSidebar.css';
 const MIN_SIDEBAR_WIDTH = 480;
 const MAX_SIDEBAR_WIDTH = 1600;
 
+const isVatLocked = (productCode = "") =>
+  String(productCode || "").toUpperCase().startsWith("G3");
+
 // ===== Helper ประกอบที่อยู่ลูกค้า ให้ครบทุกส่วน =====
 const buildCustomerAddress = (cust = {}) =>
   [
@@ -33,6 +36,34 @@ const buildAddressFromRegisRow = (row = {}) =>
     .filter(Boolean)
     .join(" ");
 
+
+const normalizeLineItem = (item = {}) => {
+  const rawVat = item.item_vat_percent;
+  const parsedVat = Number(rawVat);
+  const locked = isVatLocked(item.product_code);
+  const defaultVat = locked ? null : 7;
+  const vatPercent =
+    rawVat === null || rawVat === ""
+      ? null
+      : rawVat === undefined
+        ? defaultVat
+        : Number.isFinite(parsedVat)
+          ? parsedVat
+          : defaultVat;
+
+  return {
+    id: item.id || null,
+    product_code: item.product_code || "",
+    description: item.description || "",
+    quantity: Number(item.quantity || 1),
+    unit_price: Number(item.amount ?? item.unit_price ?? 0),
+    item_discount: Number(item.item_discount || 0),
+    item_wht_mode: item.item_wht_mode || "none",
+    item_wht_value: Number(item.item_wht_value || 0),
+    item_vat_percent: vatPercent,
+    remark: item.remark || "",
+  };
+};
 
 export default function RegistrationSidebar({
   show,
@@ -106,18 +137,12 @@ export default function RegistrationSidebar({
 
     if (e.items?.length > 0) {
       setLineItems(
-        e.items.map((it) => ({
-          id: it.id || null,
-          product_code: it.product_code || "",
-          description: it.description || "",
-          quantity: Number(it.quantity || 1),
-          unit_price: Number(it.amount || 0),
-          item_discount: Number(it.item_discount || 0),
-          item_wht_mode: it.item_wht_mode || "none",
-          item_wht_value: Number(it.item_wht_value || 0),
-          item_vat_percent: Number(it.item_vat_percent ?? 7),
-          remark: it.remark || "",
-        }))
+        e.items.map((it) =>
+          normalizeLineItem({
+            ...it,
+            unit_price: it.amount ?? it.unit_price,
+          })
+        )
       );
     }
   };
@@ -258,18 +283,13 @@ export default function RegistrationSidebar({
 
       if (items.length > 0) {
         setLineItems(
-          items.map((item) => ({
-            id: item.id,
-            product_code: item.product_code || '',
-            description: item.description || item.product_label || '',
-            quantity: Number(item.quantity || 1),
-            unit_price: Number(item.amount || item.unit_price || 0),
-            item_discount: Number(item.item_discount || 0),
-            item_wht_mode: item.item_wht_mode || 'none',
-            item_wht_value: Number(item.item_wht_value || 0),
-            item_vat_percent: Number(item.item_vat_percent ?? 7),
-            remark: item.remark || '',
-          }))
+          items.map((item) =>
+            normalizeLineItem({
+              ...item,
+              description: item.description || item.product_label || '',
+              unit_price: item.amount ?? item.unit_price,
+            })
+          )
         );
       } else {
         handleAddItem();
@@ -317,7 +337,13 @@ export default function RegistrationSidebar({
   // =========================================================
   const handleItemChange = (index, field, value) => {
     const newItems = [...lineItems];
-    newItems[index][field] = value;
+    let nextVal = value;
+
+    if (field === "item_vat_percent") {
+      nextVal = value === "" ? null : Number(value);
+    }
+
+    newItems[index][field] = nextVal;
 
     if (field === 'product_code') {
       const product = itemCatalog.find((p) => p.code === value);
@@ -326,14 +352,20 @@ export default function RegistrationSidebar({
         // ใช้ default_price หรือ price ตามที่ map มา
         newItems[index].unit_price = product.default_price || product.price || 0;
       }
+
+      if (isVatLocked(value) && newItems[index].item_vat_percent !== null) {
+        newItems[index].item_vat_percent = null;
+      }
     }
+
+    newItems[index] = normalizeLineItem(newItems[index]);
     setLineItems(newItems);
   };
 
   const handleAddItem = () => {
     setLineItems([
       ...lineItems,
-      {
+      normalizeLineItem({
         id: null,
         product_code: '',
         description: '',
@@ -342,9 +374,9 @@ export default function RegistrationSidebar({
         item_discount: 0,
         item_wht_mode: 'none',
         item_wht_value: 0,
-        item_vat_percent: 7,
+        item_vat_percent: undefined,
         remark: '',
-      },
+      }),
     ]);
   };
 
@@ -380,7 +412,10 @@ export default function RegistrationSidebar({
           item_discount: Number(it.item_discount),
           item_wht_mode: it.item_wht_mode || "none",
           item_wht_value: Number(it.item_wht_value),
-          item_vat_percent: Number(it.item_vat_percent),
+          item_vat_percent:
+            it.item_vat_percent === null || it.item_vat_percent === ""
+              ? null
+              : Number(it.item_vat_percent),
           remark: it.remark || "",
         })),
       };
@@ -813,7 +848,12 @@ export default function RegistrationSidebar({
                             <td>
                               <select
                                 className="manual-select text-center w-100"
-                                value={item.item_vat_percent}
+                                value={
+                                  item.item_vat_percent === null ||
+                                  item.item_vat_percent === undefined
+                                    ? ""
+                                    : String(item.item_vat_percent)
+                                }
                                 onChange={(e) =>
                                   handleItemChange(idx, "item_vat_percent", e.target.value)
                                 }
