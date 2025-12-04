@@ -510,27 +510,47 @@
 
 .regis-card-close-btn {
   position: absolute;
-  bottom: 8px;
-  right: 8px;
-  margin: 9px;
-  background: transparent;
-  border: none;
-  color: #888;
-  font-size: 25px;
-  font-weight: bold;
+  bottom: 12px;
+  right: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #fff5f5;
+  border: 1px solid #f8acb5;
+  color: #d90429;
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
   z-index: 10;
-  padding: 0;
-  line-height: 1;
-  transition: transform 0.2s ease, color 0.2s ease;
+  line-height: 1.2;
+  border-radius: 999px;
+  box-shadow: 0 10px 24px rgba(217, 4, 41, 0.12);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, color 0.2s ease;
 }
 
 .regis-card-close-btn:hover {
-  color: #e63946;
-  transform: scale(1.2);
+  background: #ffe0e0;
+  border-color: #fff1f1;
+  color: #e41c41;
+  transform: translateY(-1px);
+  box-shadow: 0 14px 30px rgba(217, 4, 41, 0.18);
 }
 
+.regis-card-close-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: inherit;
+  font-size: 12px;
+}
 
+.regis-card-close-label {
+  letter-spacing: 0.1px;
+}
 
 .regis-summary-card {
   position: relative;
