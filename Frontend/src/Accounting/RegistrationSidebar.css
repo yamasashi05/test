@@ -28,3 +28,41 @@
 .regis-sidebar-table-wrapper--scroll::-webkit-scrollbar-thumb:hover {
   background: #9ca3af;
 }
+.regis-btn-action {
+  padding: 6px 14px;
+  font-size: 0.9rem;
+  border-radius: 6px;
+  font-weight: 600;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #374151;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.regis-btn-action:hover {
+  background: #f3f4f6;
+  border-color: #9ca3af;
+  transform: translateY(-1px);
+}
+
+.regis-btn-action:active {
+  background: #e5e7eb;
+  transform: translateY(0);
+}
+
+.regis-btn-detail {
+  border-color: #93c5fd;
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.regis-btn-detail:hover {
+  background: #dbeafe;
+  border-color: #60a5fa;
+}
+
+.regis-btn-detail:active {
+  background: #bfdbfe;
+}

@@ -1276,7 +1276,7 @@ router.post('/from-monthly-tax', authenticateToken, async (req, res) => {
     if (error?.status) {
       return res.status(error.status).json({ error: error.message, ...(error.meta ? { meta: error.meta } : {}) });
     }
-    console.error('❌ from-monthly-tax error:', error);
+    console.error('❌ from-regis error:', error);
     res.status(500).json({ error: 'Failed to create invoice' });
   }
 });
@@ -1284,77 +1284,174 @@ router.post('/from-monthly-tax', authenticateToken, async (req, res) => {
 
 
 
+// ⚡️ POST /api/invoices/from-regis — สร้างใบแจ้งหนี้จากงานทะเบียน (Regis)
+// ⚡️ POST /api/invoices/from-regis — สร้างใบแจ้งหนี้จากงานทะเบียน (Regis)
+router.post('/from-regis', authenticateToken, async (req, res) => {
+  const { regis_id, invoice_date, due_date, sme_company_id } = req.body;
+  const created_by = req.user.id;
 
-// 📄 GET /api/invoices — รายการใบแจ้งหนี้ของทีม (aggregate receipts กันซ้ำแถว)
-router.get('/', authenticateToken, async (req, res) => {
-  const { company_id, team_id, page = 1, limit = 25 } = req.query;
-  const userId = req.user.id;
+  if (!regis_id || !invoice_date) {
+    return res.status(400).json({ error: "Missing required fields (regis_id, invoice_date)" });
+  }
 
-  if (!company_id) return res.status(400).json({ error: 'company_id is required' });
-  if (!team_id) return res.status(400).json({ error: 'team_id is required' });
+  const connection = await db.promise().getConnection();
 
   try {
-    // ตรวจสอบสิทธิ์ทีม
-    const [check] = await db.promise().query(
-      'SELECT 1 FROM teams_users WHERE user_id = ? AND team_id = ?',
-      [userId, team_id]
+    await connection.beginTransaction();
+
+    // 1) ดึงข้อมูล Regis Header
+    const [[regis]] = await connection.query(
+      `SELECT r.*, 
+              c.name AS customer_name, 
+              c.tax_id AS customer_tax_id, 
+              c.address AS customer_address,
+              c.subdistrict, c.district, c.province, c.zipcode
+       FROM regis r
+       LEFT JOIN customers c ON c.id = r.customer_id
+       WHERE r.id = ? FOR UPDATE`,
+      [regis_id]
     );
-    if (check.length === 0) {
-      return res.status(403).json({ error: 'คุณไม่มีสิทธิ์ดูทีมนี้' });
+
+    if (!regis) {
+      await connection.rollback();
+      return res.status(404).json({ error: "ไม่พบข้อมูลงานทะเบียน (Regis ID invalid)" });
     }
 
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    // เช็คว่าสถานะเป็น invoice_issued หรือมีเลข ref แล้วหรือยัง
+    if (regis.invoice_status === 'invoice_issued' || (regis.invoice_ref && regis.invoice_ref !== '')) {
+       await connection.rollback();
+       return res.status(400).json({ error: `รายการนี้ถูกสร้างใบแจ้งหนี้ไปแล้ว (${regis.invoice_ref})` });
+    }
 
-    const sql = `
-      SELECT 
-        q.*,
-        u.username AS created_by_username,
-        qi.description,
-        qi.product_code,
-        r.receipt_refs
-      FROM quotations q
-      LEFT JOIN users u ON q.created_by = u.id
-      LEFT JOIN (
-        SELECT quotation_id, description, product_code
-        FROM quotation_items
-        WHERE id IN (SELECT MIN(id) FROM quotation_items GROUP BY quotation_id)
-      ) qi ON qi.quotation_id = q.id
-      LEFT JOIN (
-        SELECT invoice_id, GROUP_CONCAT(receipt_ref ORDER BY receipt_date ASC SEPARATOR ', ') AS receipt_refs
-        FROM receipts
-        GROUP BY invoice_id
-      ) r ON r.invoice_id = q.id
-      WHERE q.company_id = ?
-        AND q.team_id = ?
-        AND q.is_invoice = 1
-        AND q.invoice_ref IS NOT NULL AND q.invoice_ref != ''
-      ORDER BY q.created_at DESC
-      LIMIT ? OFFSET ?;
-    `;
+    // 2) หา Team ID (เนื่องจากในตาราง regis ไม่มี team_id)
+    let teamId = null;
+    // หาจาก User ที่ Login ก่อน
+    const [[userTeam]] = await connection.query(
+      'SELECT team_id FROM teams_users WHERE user_id = ? LIMIT 1', 
+      [created_by]
+    );
+    teamId = userTeam?.team_id;
 
-    const params = [company_id, team_id, parseInt(limit), (parseInt(page) - 1) * parseInt(limit)];
-    const [rows] = await db.promise().query(sql, params);
+    // ถ้าหาไม่เจอ ให้ไปหาจากใบเสนอราคาล่าสุดของบริษัท SME นี้ (Fallback)
+    if (!teamId) {
+      const [[lastQuote]] = await connection.query(
+          'SELECT team_id FROM quotations WHERE company_id = ? ORDER BY id DESC LIMIT 1',
+          [sme_company_id || regis.sme_company_id]
+      );
+      teamId = lastQuote?.team_id;
+    }
 
-    const [countRes] = await db.promise().query(
-      `
-      SELECT COUNT(*) AS total
-      FROM quotations 
-      WHERE company_id = ? AND team_id = ? 
-        AND is_invoice = 1
-        AND invoice_ref IS NOT NULL AND invoice_ref != ''
-      `,
-      [company_id, team_id]
+    if (!teamId) {
+      await connection.rollback();
+      return res.status(400).json({ error: "ไม่พบข้อมูล Team ID (User ไม่อยู่ในทีม หรือ SME ไม่เคยสร้างเอกสาร)" });
+    }
+
+    // 3) ดึงรายการ Items (ดูจากภาพน่าจะชื่อตาราง regis_items และ FK คือ regis_id)
+    const [regisItems] = await connection.query(
+      "SELECT * FROM regis_items WHERE regis_id = ?", 
+      [regis_id]
     );
 
-    res.json({
-      data: rows,
-      total: countRes[0].total,
-      page: parseInt(page),
-      limit: parseInt(limit),
+    if (regisItems.length === 0) {
+      await connection.rollback();
+      return res.status(400).json({ error: "ไม่พบรายการสินค้าในงานทะเบียนนี้" });
+    }
+
+    // 4) เตรียมข้อมูล Header Invoice
+    const fullAddress = formatThaiAddress({
+        address: regis.customer_address || '', 
+        subdistrict: regis.subdistrict,
+        district: regis.district,
+        province: regis.province,
+        zipcode: regis.zipcode
     });
+
+    const targetCompanyId = sme_company_id || regis.sme_company_id;
+
+    // เตรียม Object เพื่อสร้าง Quotation
+    const invoiceData = {
+      company_id: targetCompanyId,
+      team_id: teamId,
+      invoice_date: invoice_date,
+      due_date: due_date || invoice_date,
+      
+      customer_id: regis.customer_id,
+      customer_name: regis.customer_name || 'ลูกค้าทั่วไป',
+      customer_tax_id: regis.customer_tax_id || '',
+      customer_address: fullAddress || '',
+      
+      project_name: regis.project_name || `งานทะเบียน Order: ${regis.regis_order_id}`,
+      contact_name: regis.prepared_by || '', // ใช้ prepared_by เป็น contact ชั่วคราว
+      
+      subtotal: Number(regis.subtotal || 0),
+      discount: Number(regis.discount || 0),
+      vat: Number(regis.vat || 0),
+      total: Number(regis.total || 0),
+      withholding_amount: Number(regis.wht || 0),
+      
+      payment_method: 'โอนเงิน',
+      // ถ้ามียอดหัก WHT ให้ถือว่าเป็น mode 'amount'
+      wht_mode: Number(regis.wht) > 0 ? 'amount' : 'none', 
+      notes: `สร้างจากงานทะเบียน (Regis ID: ${regis_id})`,
+      created_by: created_by
+    };
+
+    // 5) สร้าง Quotation Header (ฟังก์ชันนี้มีอยู่แล้วในไฟล์ของคุณ)
+    const { invoice_id, invoice_ref } = await insertInvoiceWithRetry(connection, invoiceData);
+
+    // 6) Insert Items
+    for (const it of regisItems) {
+      await connection.query(
+        `INSERT INTO quotation_items 
+          (quotation_id, product_code, description, quantity, unit_price, 
+           item_discount, item_wht_mode, item_wht_value, item_vat_percent, item_vat_amount, remark)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          invoice_id,
+          it.product_code || '',
+          it.description || '',
+          it.quantity || 1,
+          it.unit_price || 0, // ในภาพ data ของคุณ column ชื่อ unit_price
+          0, // discount per item (ในภาพไม่มี column นี้ ใส่ 0)
+          it.item_wht_mode || 'none', // ในภาพมี item_wht_mode
+          it.item_wht_value || 0,     // ในภาพมี item_wht_value
+          it.item_vat_percent || 7,   // ในภาพมี item_vat_percent
+          it.item_vat_amount || 0,    // ในภาพมี item_vat_amount
+          it.remark || ''
+        ]
+      );
+    }
+
+    // 7) อัปเดตกลับไปที่ตาราง Regis
+    // ** จุดสำคัญ: ใช้ invoice_status = 'invoice_issued' ตาม ENUM ของคุณ **
+    await connection.query(
+      `UPDATE regis 
+       SET invoice_status = 'invoice_issued', 
+           invoice_id = ?, 
+           invoice_ref = ? 
+       WHERE id = ?`,
+      [invoice_id, invoice_ref, regis_id]
+    );
+
+    await connection.commit();
+
+    // แจ้งเตือน Socket
+    const io = req.app.get('io');
+    if(io) io.emit('invoiceCreated', { id: invoice_id, invoice_ref });
+
+    res.json({ 
+        success: true, 
+        message: "สร้างใบแจ้งหนี้สำเร็จ", 
+        invoice_id, 
+        invoice_ref 
+    });
+
   } catch (err) {
-    console.error('❌ GET invoices error:', err);
-    res.status(500).json({ error: 'Failed to fetch invoices' });
+    await connection.rollback();
+    console.error("❌ Error creating invoice from regis:", err);
+    res.status(500).json({ error: err.message || "Failed to create invoice" });
+  } finally {
+    connection.release();
   }
 });
 
