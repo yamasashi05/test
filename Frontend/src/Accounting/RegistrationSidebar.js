@@ -63,6 +63,12 @@ const normalizeLineItem = (item = {}) => {
     item_wht_value: Number(item.item_wht_value || 0),
     item_vat_percent: vatPercent,
     remark: item.remark || "",
+
+    // ⭐⭐ สำคัญที่สุด — ถ้าไม่มีบรรทัดนี้ จะไม่มีวันแสดงใน table ⭐⭐
+    is_description_only:
+      item.is_description_only === true ||
+      item.is_description_only === 1 ||
+      item.item_type === "DESCRIPTION",
   };
 };
 
@@ -360,11 +366,10 @@ export default function RegistrationSidebar({
   }, [lineItems, billDiscount]);
 
   const handleItemChange = (index, field, value) => {
-
     if (lineItems[index]?.is_description_only && field !== "description") {
-    return;
-  }
-  
+      return;
+    }
+
     const newItems = [...lineItems];
     let nextVal = value;
 
@@ -448,6 +453,7 @@ export default function RegistrationSidebar({
               ? null
               : Number(it.item_vat_percent),
           remark: it.remark || "",
+          is_description_only: it.is_description_only ? 1 : 0,
         })),
       };
 

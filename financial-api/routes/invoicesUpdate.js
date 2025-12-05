@@ -224,7 +224,7 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
       return { invoice_id: result.insertId, invoice_ref: invoiceRef };
     } catch (err) {
       if (err.code === 'ER_DUP_ENTRY') {
-        // ... (โค้ดเดิม) ...
+         console.warn(`🔁 Duplicate (company_id, team_id, invoice_ref) ${data.company_id}/${data.team_id}/${invoiceRef}, retrying... (#${attempt + 1})`);
         attempt++;
       } else {
         throw err;
@@ -237,6 +237,8 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
 /* ────────────────────────────────────────────────────────────
  * Routes
  * ──────────────────────────────────────────────────────────── */
+
+
 
 // ➕ POST /api/invoices — สร้างใบแจ้งหนี้ + รายการ
 router.post('/', authenticateToken, async (req, res) => {
@@ -1452,6 +1454,101 @@ router.post('/from-regis', authenticateToken, async (req, res) => {
     res.status(500).json({ error: err.message || "Failed to create invoice" });
   } finally {
     connection.release();
+  }
+});
+
+// 📄 GET / — รายการใบแจ้งหนี้ (List)
+router.get('/', authenticateToken, async (req, res) => {
+  const { company_id, team_id, page = 1, limit = 25, search = '' } = req.query;
+  const userId = req.user.id;
+
+  // Validate parameters
+  if (!company_id) return res.status(400).json({ error: 'company_id is required' });
+  if (!team_id) return res.status(400).json({ error: 'team_id is required' });
+
+  const offset = (parseInt(page) - 1) * parseInt(limit);
+  const searchTerm = `%${search}%`;
+
+  try {
+    const connection = await db.promise().getConnection();
+
+    // Check User Permission
+    const [[tu]] = await connection.query(
+      'SELECT 1 FROM teams_users WHERE user_id = ? AND team_id = ?',
+      [userId, team_id]
+    );
+    if (!tu) {
+      connection.release();
+      return res.status(403).json({ error: 'Access denied for this team' });
+    }
+
+    // Query หลัก: ดึงข้อมูลจาก quotations และ join ใบเสร็จ (ถ้ามี)
+    let query = `
+      SELECT 
+        q.*,
+        u.username AS created_by_username,
+        (
+          SELECT GROUP_CONCAT(receipt_ref SEPARATOR ', ') 
+          FROM receipts 
+          WHERE invoice_id = q.id
+        ) AS receipt_refs
+      FROM quotations q
+      LEFT JOIN users u ON q.created_by = u.id
+      WHERE q.team_id = ? 
+        AND q.is_invoice = 1
+    `;
+    
+    const queryParams = [team_id];
+
+    // Filter by Company
+    if (company_id !== 'all') {
+      query += ` AND q.company_id = ?`;
+      queryParams.push(company_id);
+    }
+
+    // Search Filter
+    if (search) {
+      query += ` AND (q.invoice_ref LIKE ? OR q.customer_name LIKE ? OR q.quotation_no LIKE ?)`;
+      queryParams.push(searchTerm, searchTerm, searchTerm);
+    }
+
+    // Order & Limit
+    query += ` ORDER BY q.created_at DESC LIMIT ? OFFSET ?`;
+    queryParams.push(parseInt(limit), offset);
+
+    const [rows] = await connection.query(query, queryParams);
+
+    // Count Total for Pagination
+    let countSql = `
+      SELECT COUNT(*) as total 
+      FROM quotations q 
+      WHERE q.team_id = ? AND q.is_invoice = 1
+    `;
+    const countParams = [team_id];
+
+    if (company_id !== 'all') {
+      countSql += ` AND q.company_id = ?`;
+      countParams.push(company_id);
+    }
+    if (search) {
+      countSql += ` AND (q.invoice_ref LIKE ? OR q.customer_name LIKE ? OR q.quotation_no LIKE ?)`;
+      countParams.push(searchTerm, searchTerm, searchTerm);
+    }
+
+    const [[countRes]] = await connection.query(countSql, countParams);
+    
+    connection.release();
+
+    res.json({
+      data: rows,
+      total: countRes.total,
+      page: parseInt(page),
+      limit: parseInt(limit)
+    });
+
+  } catch (err) {
+    console.error('GET /api/invoices error:', err);
+    res.status(500).json({ error: 'Failed to fetch invoices' });
   }
 });
 
