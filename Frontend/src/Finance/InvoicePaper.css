@@ -663,7 +663,7 @@ b { font-size: 12px; }
   /* The main paper component */
   .idoc-a4-paper {
     width: 210mm !important;
-    min-height: auto !important;
+    min-height: 285mm !important;
     max-height: 296.5mm !important;
     height: auto !important;
     padding: 2mm 6mm 5mm 6mm !important;
@@ -712,6 +712,8 @@ b { font-size: 12px; }
     font-size: 11.5px !important;
     /* Reduce side/bottom padding to gain vertical space */
     padding: 2mm 6mm 5mm 6mm !important;
+    min-height: 285mm !important;
+    max-height: 296.5mm !important;
   }
 
   /* Tighten header spacing */

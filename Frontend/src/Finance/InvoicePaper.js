@@ -110,7 +110,11 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                     .reduce((count, it) => count + (isDescriptionRow(it) ? 0 : 1), 0);
                 let lineCounter = nonDescBeforePage;
                 return (
-                    <div key={pageIndex} className="idoc-a4-paper" style={{ position: "relative" }}>
+                    <div
+                        key={pageIndex}
+                        className="idoc-a4-paper"
+                        style={{ position: "relative" }}
+                    >
                         {/* Header */}
                         <div className="idoc-row idoc-header">
                             <div className="idoc-row-logo-company">
