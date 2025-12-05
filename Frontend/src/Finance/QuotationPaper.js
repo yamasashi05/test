@@ -331,41 +331,7 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
             )}
 
 
-            {/* Remark */}
-            {/* Remark + Payment Info */}
-            {/* {(quotation.notes || company.bank) && ( */}
-            {/* <div className="qdoc-row-remark qdoc-remark"> */}
-            {/* Label เฉพาะเมื่อมีหมายเหตุ */}
-            {/* {quotation.notes && <b>หมายเหตุ/เงื่อนไขการชำระเงิน:</b>} */}
-            {/* <div style={{ marginTop: quotation.notes ? 3 : 0 }}> */}
-            {/* หมายเหตุ (ถ้ามี) */}
-            {/* {quotation.notes && ( */}
-            {/* <div style={{ marginBottom: company.bank ? 6 : 0 }}> */}
-            {/* {quotation.notes} */}
-            {/* </div> */}
-            {/* )} */}
-            {/* Section สำหรับแสดงข้อมูลโอนเงินและ QR code */}
-            {/* {company.bank && ( */}
-            {/* <div className="qdoc-payment">
-                <div className="qdoc-bank-info">
-                  <div><b>ชื่อบัญชี:</b> {company.account_name}</div>
-                  <div><b>ธนาคาร:</b> {company.bank}</div>
-                  <div><b>เลขที่บัญชี:</b> {company.account_id}</div>
-                </div> */}
-            {/* {company.qr_code && ( */}
-            {/* <div className="qdoc-bank-qr"> */}
-            {/* <img src={company.qr_code} alt="QR Code" className="qdoc-qr-img" /> */}
-            {/* <div className="qdoc-qr-caption">สแกนเพื่อชำระเงิน</div> */}
-            {/* </div> */}
-            {/* )} */}
-
-            {/* </div> */}
-            {/* )} */}
-            {/* </div> */}
-            {/* </div> */}
-            {/* )} */}
-
-            {/* Signature - only on last page */}
+          
             {pageIndex === pages.length - 1 && (
               <div className="qdoc-row qdoc-signature" style={{ marginTop: 70 }}>
                 <div className="qdoc-sign">
@@ -381,11 +347,7 @@ export default function QuotationPaper({ quotation = {}, items = [], company = {
                 </div>
               </div>
             )}
-            {/* Footer */}
-            {/* <div className="qdoc-footer">
-        {company.name} • โทร. {company.tel} • {company.address}
-      </div> */}
-            {/* Page number */}
+    
             <div style={pageNumberStyle}>หน้า {pageIndex + 1}/{pages.length}</div>
           </div>
         )

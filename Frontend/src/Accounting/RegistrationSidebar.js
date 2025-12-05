@@ -43,6 +43,7 @@ const normalizeLineItem = (item = {}) => {
   const parsedVat = Number(rawVat);
   const locked = isVatLocked(item.product_code);
   const defaultVat = locked ? null : 7;
+
   const vatPercent =
     rawVat === null || rawVat === ""
       ? null
@@ -51,6 +52,21 @@ const normalizeLineItem = (item = {}) => {
       : Number.isFinite(parsedVat)
       ? parsedVat
       : defaultVat;
+
+  // 🟦 Helper สำหรับตรวจว่าเป็น description-only ไหม
+  const descValues = [
+    "DESCRIPTION",
+    "DESC",
+    "description",
+    true,
+    "true",
+    1,
+    "1",
+  ];
+
+  const isDesc =
+    descValues.includes(item.is_description_only) ||
+    descValues.includes(item.item_type);
 
   return {
     id: item.id || null,
@@ -64,11 +80,8 @@ const normalizeLineItem = (item = {}) => {
     item_vat_percent: vatPercent,
     remark: item.remark || "",
 
-    // ⭐⭐ สำคัญที่สุด — ถ้าไม่มีบรรทัดนี้ จะไม่มีวันแสดงใน table ⭐⭐
-    is_description_only:
-      item.is_description_only === true ||
-      item.is_description_only === 1 ||
-      item.item_type === "DESCRIPTION",
+    // ⭐ ใช้ค่าที่ตรวจแล้ว ง่าย สะอาด ใช้งานได้ทุกแบบ
+    is_description_only: isDesc,
   };
 };
 
@@ -92,6 +105,9 @@ export default function RegistrationSidebar({
   const [activeTab, setActiveTab] = useState(defaultTab);
   const [copyType, setCopyType] = useState("ต้นฉบับ");
   const [isResizing, setIsResizing] = useState(false);
+
+  const [showDesc, setShowDesc] = useState(false);
+  const [descText, setDescText] = useState("");
 
   // ---------------- States ----------------
   const [loading, setLoading] = useState(false);
@@ -148,24 +164,6 @@ export default function RegistrationSidebar({
 
     fetchUsers();
   }, [apiBase, token]);
-  const handleAddDescriptionOnly = () => {
-    setLineItems([
-      ...lineItems,
-      {
-        id: null,
-        product_code: "",
-        description: "",
-        quantity: 1,
-        unit_price: 0,
-        item_discount: 0,
-        item_wht_mode: "none",
-        item_wht_value: 0,
-        item_vat_percent: null, // ไม่มี VAT
-        remark: "",
-        is_description_only: true, // ⭐ สำคัญมาก
-      },
-    ]);
-  };
 
   const fillFormFromEntry = (e) => {
     if (!e || !e.form) return;
@@ -412,7 +410,28 @@ export default function RegistrationSidebar({
         item_wht_value: 0,
         item_vat_percent: undefined,
         remark: "",
+        is_description_only: false,
       }),
+    ]);
+  };
+
+  // ✅ ฟังก์ชันใหม่: เพิ่มแถวรายละเอียดอย่างเดียวต่อท้ายรายการ
+  const handleAddDescriptionOnly = () => {
+    setLineItems([
+      ...lineItems,
+      {
+        id: null,
+        product_code: "",
+        description: "", // เริ่มต้นเป็นค่าว่าง
+        quantity: 1, // ใส่ค่า Default เพื่อกัน Error ตอนคำนวณ (แต่ไม่โชว์)
+        unit_price: 0,
+        item_discount: 0,
+        item_wht_mode: "none",
+        item_wht_value: 0,
+        item_vat_percent: null,
+        remark: "",
+        is_description_only: true, // ⭐ Key สำคัญ
+      },
     ]);
   };
 
@@ -453,7 +472,11 @@ export default function RegistrationSidebar({
               ? null
               : Number(it.item_vat_percent),
           remark: it.remark || "",
-          is_description_only: it.is_description_only ? 1 : 0,
+
+          // ⭐⭐ เปลี่ยนจาก 0/1 เป็นข้อความ
+          is_description_only: it.is_description_only
+            ? "DESCRIPTION"
+            : "NORMAL",
         })),
       };
 
@@ -840,15 +863,30 @@ export default function RegistrationSidebar({
 
                       <tbody>
                         {lineItems.map((item, idx) => {
-                          // ⭐ CASE 1: แถวรายละเอียดอย่างเดียว
-                          if (item.is_description_only) {
+                          // ⭐ CASE 1: แถวรายละเอียดอย่างเดียว (Description Only)
+                          if (
+                            item.is_description_only === true ||
+                            item.is_description_only === "1" ||
+                            item.is_description_only === "DESCRIPTION"
+                          ) {
                             return (
-                              <tr key={idx}>
-                                <td className="text-center">{idx + 1}</td>
+                              <tr
+                                key={idx}
+                                style={{ backgroundColor: "#fffcf5" }}
+                              >
+                                <td className="text-center align-middle">
+                                  {idx + 1}
+                                </td>
+                                {/* colSpan=8 เพื่อยุบช่อง Product, Qty, Price... ให้เหลือช่องเดียว */}
                                 <td colSpan={8}>
                                   <textarea
                                     className="manual-input w-100"
-                                    placeholder="รายละเอียดเพิ่มเติม..."
+                                    style={{
+                                      border: "1px dashed #ced4da",
+                                      backgroundColor: "transparent",
+                                      minHeight: "38px",
+                                    }}
+                                    placeholder="ระบุรายละเอียดเพิ่มเติม..."
                                     value={item.description}
                                     onChange={(e) =>
                                       handleItemChange(
@@ -857,12 +895,12 @@ export default function RegistrationSidebar({
                                         e.target.value
                                       )
                                     }
-                                    rows={2}
+                                    rows={1}
                                   />
                                 </td>
-                                <td className="text-center">
+                                <td className="text-center align-middle">
                                   <button
-                                    className="btn-link"
+                                    className="btn-link text-danger"
                                     onClick={() => handleRemoveItem(idx)}
                                   >
                                     <i className="bi bi-trash"></i>
@@ -872,12 +910,14 @@ export default function RegistrationSidebar({
                             );
                           }
 
-                          // ⭐ CASE 2: แถวรายการสินค้าแบบปกติ
+                          // ⭐ CASE 2: แถวรายการสินค้าแบบปกติ (Normal Item)
                           return (
                             <tr key={idx}>
-                              <td className="text-center">{idx + 1}</td>
+                              <td className="text-center align-middle">
+                                {idx + 1}
+                              </td>
 
-                              {/* Product */}
+                              {/* Product + Description */}
                               <td>
                                 <select
                                   className="manual-select mb-1 w-100"
@@ -901,7 +941,7 @@ export default function RegistrationSidebar({
                                 <input
                                   type="text"
                                   className="manual-input w-100"
-                                  placeholder="รายละเอียดเพิ่มเติม..."
+                                  placeholder="รายละเอียด..."
                                   value={item.description}
                                   onChange={(e) =>
                                     handleItemChange(
@@ -919,6 +959,7 @@ export default function RegistrationSidebar({
                                   type="number"
                                   className="manual-input text-center w-100"
                                   value={item.quantity}
+                                  onFocus={(e) => e.target.select()}
                                   onChange={(e) =>
                                     handleItemChange(
                                       idx,
@@ -935,6 +976,7 @@ export default function RegistrationSidebar({
                                   type="number"
                                   className="manual-input text-end w-100"
                                   value={item.unit_price}
+                                  onFocus={(e) => e.target.select()}
                                   onChange={(e) =>
                                     handleItemChange(
                                       idx,
@@ -951,6 +993,7 @@ export default function RegistrationSidebar({
                                   type="number"
                                   className="manual-input text-end w-100"
                                   value={item.item_discount}
+                                  onFocus={(e) => e.target.select()}
                                   onChange={(e) =>
                                     handleItemChange(
                                       idx,
@@ -987,6 +1030,7 @@ export default function RegistrationSidebar({
                                   className="manual-input text-end w-100"
                                   value={item.item_wht_value}
                                   disabled={item.item_wht_mode === "none"}
+                                  onFocus={(e) => e.target.select()}
                                   onChange={(e) =>
                                     handleItemChange(
                                       idx,
@@ -1038,9 +1082,9 @@ export default function RegistrationSidebar({
                               </td>
 
                               {/* Remove */}
-                              <td className="text-center">
+                              <td className="text-center align-middle">
                                 <button
-                                  className="btn-link"
+                                  className="btn-link text-danger"
                                   onClick={() => handleRemoveItem(idx)}
                                 >
                                   <i className="bi bi-trash"></i>
@@ -1051,20 +1095,23 @@ export default function RegistrationSidebar({
                         })}
                       </tbody>
                     </table>
-                    <div className="manual-header d-flex justify-content-between">
+
+                    {/* ส่วนปุ่มกดด้านล่างตาราง */}
+                    <div className="manual-header d-flex justify-content-between mt-3">
                       <div className="d-flex gap-3">
                         <button
                           className="regis-btn-action"
                           onClick={handleAddItem}
                         >
-                          + เพิ่มรายการ
+                          + เพิ่มรายการสินค้า
                         </button>
 
+                        {/* ✅ เปลี่ยนให้เรียกฟังก์ชันเพิ่มแถวใน Array แทนการเปิด Modal */}
                         <button
                           className="regis-btn-action regis-btn-detail"
                           onClick={handleAddDescriptionOnly}
                         >
-                          + เพิ่มรายละเอียด
+                          + เพิ่มข้อความ (Description)
                         </button>
                       </div>
                     </div>

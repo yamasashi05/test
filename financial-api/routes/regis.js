@@ -560,6 +560,7 @@ router.post("/", authenticateToken, async (req, res) => {
             );
         }
 
+        // 1. Insert Header
         const [insertResult] = await conn.query(
             `
         INSERT INTO regis (
@@ -600,6 +601,7 @@ router.post("/", authenticateToken, async (req, res) => {
 
         const newRegisId = insertResult.insertId;
 
+        // 2. Insert Items
         if (Array.isArray(items) && items.length > 0) {
             for (const rawItem of items) {
                 if (!rawItem) continue;
@@ -608,15 +610,23 @@ router.post("/", authenticateToken, async (req, res) => {
                     quantity,
                     amount,
                     description,
-
                     item_discount,
                     item_wht_mode,
                     item_wht_value,
                     item_vat_percent,
                     remark,
+                    is_description_only, // ✅ รับค่า Flag มาด้วย
                 } = rawItem;
 
-                if (!product_code) continue;
+                // ✅ ตรวจสอบว่าเป็น Description Only หรือไม่
+                const isDesc =
+                    is_description_only === true ||
+                    is_description_only === 1 ||
+                    is_description_only === "1" ||
+                    is_description_only === "DESCRIPTION";
+
+                // ✅ ถ้าไม่ใช่ Desc Only และไม่มี product code ให้ข้าม
+                if (!isDesc && !product_code) continue;
 
                 const qty = Number(quantity) || 1;
                 const amt = Number(amount) || 0;
@@ -626,7 +636,8 @@ router.post("/", authenticateToken, async (req, res) => {
                         ? item_wht_mode
                         : "none";
                 const whtVal = Number(item_wht_value) || 0;
-                const vatPct = Number(item_vat_percent) || 0;
+                // ถ้าเป็น desc only ให้ vat เป็น 0 หรือ null ไปเลยก็ได้
+                const vatPct = isDesc ? 0 : (Number(item_vat_percent) || 0);
 
                 await conn.query(
                     `
@@ -641,13 +652,14 @@ router.post("/", authenticateToken, async (req, res) => {
               item_wht_value,
               item_vat_percent,
               remark,
+              is_description_only, -- ✅ เพิ่มคอลัมน์
               created_by
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `,
                     [
                         newRegisId,
-                        product_code,
+                        product_code || "", // ถ้า desc only อาจไม่มี code
                         qty,
                         amt,
                         description || null,
@@ -656,6 +668,7 @@ router.post("/", authenticateToken, async (req, res) => {
                         whtVal,
                         vatPct,
                         remark || null,
+                        isDesc ? 1 : 0, // ✅ บันทึกค่า 1/0
                         createdBy,
                     ]
                 );
@@ -666,6 +679,7 @@ router.post("/", authenticateToken, async (req, res) => {
         conn.release();
         conn = null;
 
+        // 3. Fetch Created Data (เพื่อ Return กลับไปให้ Frontend)
         const [headerRows] = await db.promise().query(
             `
         SELECT
@@ -735,6 +749,7 @@ router.post("/", authenticateToken, async (req, res) => {
           i.item_wht_value,
           i.item_vat_percent,
           i.remark,
+          i.is_description_only, -- ✅ อย่าลืม Select กลับไปให้ Frontend ด้วย
           i.created_by,
           i.created_at,
           i.updated_at

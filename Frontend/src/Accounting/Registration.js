@@ -52,6 +52,15 @@ const normalizeLineItem = (item = {}) => {
       ? parsedVat
       : defaultVat;
 
+  // ✅ Logic ตรวจสอบ Description Only
+  // เช็คจาก flag โดยตรง หรือจาก item_type (ถ้ามี)
+  const isDesc =
+    item.is_description_only === true ||
+    item.is_description_only === 1 ||
+    item.is_description_only === "1" ||
+    item.is_description_only === "DESCRIPTION" ||
+    (item.product_code === "" && item.description !== "" && unit === 0);
+
   return {
     ...BLANK_LINE_ITEM,
     ...item,
@@ -60,6 +69,8 @@ const normalizeLineItem = (item = {}) => {
     item_discount: disc,
     item_wht_value: whtVal,
     item_vat_percent: vatPercent,
+    // ✅ เก็บค่า is_description_only ที่คำนวณได้
+    is_description_only: isDesc,
   };
 };
 
@@ -126,13 +137,61 @@ export default function Registration() {
   const step2Ref = useRef(null);
   const step3Ref = useRef(null);
 
+  const normalizeItem = (item = {}) => ({
+  ...BLANK_LINE_ITEM,
+  ...item,
+  is_description_only: isDescriptionRow(item),
+});
+
+  const isDescriptionRow = (item = {}) => {
+  const normalizeText = (val) =>
+    typeof val === "string" ? val.trim().toLowerCase() : "";
+
+  const flag = item?.is_description_only;
+  const normalizedFlag = normalizeText(flag);
+  if (
+    flag === true ||
+    flag === 1 ||
+    normalizedFlag === "1" ||
+    normalizedFlag === "true"
+  ) {
+    return true;
+  }
+
+  const typeFields = [
+    normalizeText(item?.item_type),
+    normalizeText(item?.type),
+    normalizeText(item?.line_type),
+    normalizeText(item?.lineType),
+  ];
+  if (
+    typeFields.some((t) =>
+      ["description", "description-only", "description_only", "desc"].includes(
+        t
+      )
+    )
+  ) {
+    return true;
+  }
+
+  const hasProductCode = Boolean(item?.product_code);
+  const qty = Number(item?.quantity) || 0;
+  const price = Number(item?.unit_price) || 0;
+  const amount = qty * price;
+  const hasVat = Number(item?.item_vat_percent) > 0;
+  const hasWht = Number(item?.item_wht_value) > 0;
+  const hasDiscount = Number(item?.item_discount) > 0;
+
+  return !hasProductCode && amount === 0 && !hasVat && !hasWht && !hasDiscount;
+};
+
   const handleAddDescriptionOnly = () => {
     setLineItems((prev) => {
       const next = [
         ...prev,
         {
           ...BLANK_LINE_ITEM,
-          is_description_only: true, // ⭐ KEY สำคัญ
+          is_description_only: true, 
           product_code: "",
           description: "",
           quantity: 1,
@@ -168,20 +227,16 @@ export default function Registration() {
     }
   };
 
-  const handleCreateInvoice = async (entry, e) => {
-    // 🔍 [DEBUG 1] ดูข้อมูลที่รับเข้ามาตอนกดปุ่ม
-    console.log(
-      "🟢 [DEBUG] 1. handleCreateInvoice clicked. Entry Data:",
-      entry
-    );
+  
 
+  const handleCreateInvoice = async (entry, e) => {
+    
     // 1. หยุด Event ไม่ให้คลิกทะลุไปโดนการ์ดด้านหลัง
     if (e) e.stopPropagation();
 
     // ดึงข้อมูลจาก form object
     const formData = entry.form || {};
-    // 🔍 [DEBUG 2] ดูข้อมูลใน Form
-    console.log("🔎 [DEBUG] 2. Extracted formData:", formData);
+   
 
     // 2. เช็ค ID
     if (!entry.id) {
@@ -232,11 +287,11 @@ export default function Registration() {
       },
     });
 
-    // 🔍 [DEBUG 3] ดูค่าที่ User เลือกใน Popup
-    console.log("📝 [DEBUG] 3. Swal Result:", { isConfirmed, formValues });
+  
+   
 
     if (!isConfirmed || !formValues) {
-      console.log("🚫 [DEBUG] User cancelled or invalid input");
+     
       return;
     }
 
@@ -249,8 +304,8 @@ export default function Registration() {
         due_date: formValues.due_date,
       };
 
-      // 🔍 [DEBUG 4] ดู Payload จริงๆ ที่กำลังจะส่งไปหลังบ้าน
-      console.log("🚀 [DEBUG] 4. Sending Payload to API:", payload);
+   
+    
 
       // รับ response กลับมาดูด้วย
       const res = await axios.post(
@@ -261,8 +316,7 @@ export default function Registration() {
         }
       );
 
-      // 🔍 [DEBUG 5] ดู Response ถ้าสำเร็จ
-      console.log("✅ [DEBUG] 5. API Success Response:", res.data);
+    
 
       Swal.fire("สำเร็จ", "สร้างใบแจ้งหนี้เรียบร้อยแล้ว", "success");
 
@@ -320,7 +374,7 @@ export default function Registration() {
           : [];
 
         setUsers(list);
-        console.log("users from api:", list);
+     
       } catch (err) {
         console.error("Failed to load users", err);
         setUsers([]);
@@ -1261,36 +1315,29 @@ export default function Registration() {
         wht: Number(summary.wht.toFixed(2)),
         total: Number(summary.total.toFixed(2)),
 
-        items: cleanedItems.map((it) => {
-          // ⭐ ถ้าเป็นแถวรายละเอียดเท่านั้น ให้ส่งเฉพาะ description
-          if (it.is_description_only) {
-            return {
-              is_description_only: true,
-              description: it.description || "",
-            };
-          }
-
-          // ⭐ แถวปกติ
-          return {
-            product_code: it.product_code,
-            quantity: Number(it.quantity) || 1,
-            amount: Number(it.unit_price) || 0,
-            description: it.description || "",
-            item_discount: Number(it.item_discount) || 0,
-            item_wht_mode: it.item_wht_mode || "none",
-            item_wht_value: Number(it.item_wht_value) || 0,
-            item_vat_percent:
-              it.item_vat_percent === null || it.item_vat_percent === ""
-                ? null
-                : Number(it.item_vat_percent) || 0,
-            remark: it.remark || "",
-          };
-        }),
+        items: cleanedItems.map((it) => ({
+          product_code: it.product_code,
+          quantity: Number(it.quantity) || 1,
+          amount: Number(it.unit_price) || 0,
+          description: it.description || "",
+          item_discount: Number(it.item_discount) || 0,
+          item_wht_mode: it.item_wht_mode || "none",
+          item_wht_value: Number(it.item_wht_value) || 0,
+          item_vat_percent:
+            it.item_vat_percent === null || it.item_vat_percent === ""
+              ? null
+              : Number(it.item_vat_percent) || 0,
+          remark: it.remark || "",
+          
+          
+          is_description_only: it.is_description_only ? 1 : 0 
+        })),
       };
 
       const res = await axios.post(`${apiBase}/api/regis`, payload, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
+      console.log(res)
 
       alert("บันทึกงานทะเบียนสำเร็จ");
 

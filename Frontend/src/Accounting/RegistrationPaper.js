@@ -181,6 +181,8 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
           net,
         };
 
+        console.log(mapped)
+
         setRegis(mapped);
       })
       .catch((err) => {
