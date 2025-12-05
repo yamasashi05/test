@@ -98,10 +98,9 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                 const pageNumberStyle = {
                     position: "absolute",
                     right: 24,
-                    bottom: 36,
+                    bottom: 16,
                     fontSize: 12,
                     opacity: 0.85,
-
                     pointerEvents: "none",
                 };
                 const fillerRowTarget = Math.max(chunkSize, 8);
