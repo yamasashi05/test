@@ -655,11 +655,18 @@ export default function InvoiceFormCreate({
                 </Row>
                 <FloatingLabel className="mt-2" label="หมายเหตุ">
                     <Form.Control
-                        type="text"
+                        as="textarea"
+                        rows={2}
+                        maxLength={100}
                         name="notes"
                         value={form.notes}
+                        placeholder="จำกัด 2 บรรทัด (แสดงบางส่วนหากเกิน)"
                         onChange={handleChange}
+                        style={{ resize: 'none' }}
                     />
+                    <Form.Text className="text-muted">
+                        {(form.notes || "").length}/100 ตัวอักษร
+                    </Form.Text>
                 </FloatingLabel>
 
                 {/* --- รายการสินค้า/บริการ แบบแก้ไขได้ในตาราง (Inline Edit) --- */}

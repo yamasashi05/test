@@ -400,7 +400,8 @@ b {
 .qdoc-bahttext-block-outside {
   /* min-width: 220px; */
   /* max-width: 340px; */
-  flex: 0 0 467px;
+  flex: 1 1 0%;
+  min-width: 260px;
   height: 100%;
   /* min-height: 41px; */
   font-size: 1.01em;
