@@ -98,7 +98,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                 const pageNumberStyle = {
                     position: "absolute",
                     right: 24,
-                    bottom: 24,
+                    bottom: 36,
                     fontSize: 12,
                     opacity: 0.85,
 
@@ -319,7 +319,7 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                                             {quotation.notes && (
                                                 <div className="idoc-remark-notes">
                                                     <b>หมายเหตุ/เงื่อนไขการชำระเงิน:</b>
-                                                    <div>{quotation.notes}</div>
+                                                    <div className="idoc-remark-text">{quotation.notes}</div>
                                                 </div>
                                             )}
                                             {company.bank && (
