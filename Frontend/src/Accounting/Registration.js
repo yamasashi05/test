@@ -938,8 +938,6 @@ export default function Registration() {
   const validateForm = () => {
     const errors = [];
 
-    if (it.is_description_only) return;
-
     if (!selectedType) {
       errors.push("กรุณาเลือกประเภทงานทะเบียน");
     }
@@ -968,6 +966,9 @@ export default function Registration() {
       errors.push("กรุณาเลือกรายการสินค้า/บริการอย่างน้อย 1 รายการ");
     } else {
       cleanedItems.forEach((it, idx) => {
+        
+        if (it.is_description_only) return;
+
         if (!it.product_code) {
           errors.push(`แถวที่ ${idx + 1}: กรุณาเลือกรหัสสินค้า/บัญชี`);
         }

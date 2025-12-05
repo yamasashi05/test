@@ -191,15 +191,15 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
         [
           data.company_id,
           data.team_id,
-          null,                               // quotation_no (ไม่ใช้สำหรับ invoice ตรง)
-          toDateOnly(data.invoice_date),      // quotation_date = invoice_date
+          data.quotation_no || null, // ✅ แก้ตรงนี้: จาก null เป็นรับค่าจาก data
+          toDateOnly(data.invoice_date),
           toDateOnly(data.invoice_date),
           toDateOnly(data.due_date),
           invoiceRef,
-          'approved',                         // quotation_status
-          'issued',                           // invoice_status
-          1,                                  // is_invoice = 1
-          data.customer_id || null,            // customer_id (ถ้ามี)
+          'approved',
+          'issued',
+          1,
+          data.customer_id || null,
           data.customer_name,
           data.customer_tax_id || '',
           data.customer_address || '',
@@ -212,28 +212,27 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
           data.subtotal || 0,
           data.discount || 0,
           data.vat || 0,
-          data.vat_percent,                   // อนุญาต null ถ้า multi-rate
+          data.vat_percent,
           data.total || 0,
           data.withholding_percent || 0,
           data.withholding_amount || 0,
           data.wht_mode || 'none',
           data.notes || '',
-          data.created_by                     // <-- ตัวนี้จะ bind กับ ? ตัวสุดท้าย
+          data.created_by
         ]
       );
       return { invoice_id: result.insertId, invoice_ref: invoiceRef };
     } catch (err) {
       if (err.code === 'ER_DUP_ENTRY') {
-        console.warn(`🔁 Duplicate (company_id, team_id, invoice_ref) ${data.company_id}/${data.team_id}/${invoiceRef}, retrying... (#${attempt + 1})`);
+        // ... (โค้ดเดิม) ...
         attempt++;
       } else {
         throw err;
       }
     }
   }
-  throw new Error('Exceeded retry limit for generating unique (company_id, team_id, invoice_ref)');
+  throw new Error('Exceeded retry limit');
 }
-
 
 /* ────────────────────────────────────────────────────────────
  * Routes
@@ -1284,7 +1283,7 @@ router.post('/from-monthly-tax', authenticateToken, async (req, res) => {
 
 
 
-// ⚡️ POST /api/invoices/from-regis — สร้างใบแจ้งหนี้จากงานทะเบียน (Regis)
+
 // ⚡️ POST /api/invoices/from-regis — สร้างใบแจ้งหนี้จากงานทะเบียน (Regis)
 router.post('/from-regis', authenticateToken, async (req, res) => {
   const { regis_id, invoice_date, due_date, sme_company_id } = req.body;
@@ -1372,6 +1371,7 @@ router.post('/from-regis', authenticateToken, async (req, res) => {
     const invoiceData = {
       company_id: targetCompanyId,
       team_id: teamId,
+      quotation_no: regis.regis_order_id,
       invoice_date: invoice_date,
       due_date: due_date || invoice_date,
       
