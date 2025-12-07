@@ -64,11 +64,18 @@ const isDescriptionRow = (item = {}) => {
     return !hasProductCode && amount === 0 && !hasVat && !hasWht && !hasDiscount;
 };
 
-const normalizeItem = (item = {}) => ({
-    ...blankItem,
-    ...item,
-    is_description_only: isDescriptionRow(item),
-});
+const normalizeItem = (item = {}) => {
+    const normalizedVatPercent = Number.isFinite(Number(item?.item_vat_percent))
+        ? Number(item.item_vat_percent)
+        : blankItem.item_vat_percent;
+
+    return {
+        ...blankItem,
+        ...item,
+        item_vat_percent: normalizedVatPercent,
+        is_description_only: isDescriptionRow(item),
+    };
+};
 
 // เพิ่มฟังก์ชันสำหรับ format ชื่อลูกค้า
 function formatCustomerName(customer) {
@@ -127,10 +134,11 @@ export default function InvoiceFormCreate({
         whtValue: blankItem.item_wht_value,
     });
 
-    // เตรียม Options สำหรับ VAT Select
+    // เตรียม Options สำหรับ VAT Select (รวมค่าที่มีอยู่ในรายการ เพื่อให้ dropdown แสดงค่าที่เคยเลือกไว้)
     const vatRates = Array.from(new Set([
         ...baseVatRates,
-        String(taxDefaults.vatPercent)
+        String(taxDefaults.vatPercent),
+        ...form.items.map(it => String(it?.item_vat_percent ?? taxDefaults.vatPercent))
     ])).map(value => ({ value, label: value }));
 
     // โหลดบัญชี/สินค้า
@@ -801,7 +809,7 @@ export default function InvoiceFormCreate({
                                                 <td>
                                                     <Form.Select
                                                         size="sm"
-                                                        value={it.item_vat_percent}
+                                                        value={String(it.item_vat_percent ?? '')}
                                                         onChange={e => handleItemChange(idx, 'item_vat_percent', e.target.value)}
                                                     >
                                                         {vatRates.map(v => (
