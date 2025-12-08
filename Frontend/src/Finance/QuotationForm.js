@@ -82,11 +82,18 @@ const isDescriptionRow = (item = {}) => {
   return !hasProductCode && amount === 0 && !hasVat && !hasWht && !hasDiscount;
 };
 
-const normalizeItem = (item = {}) => ({
-  ...blankItem,
-  ...item,
-  is_description_only: isDescriptionRow(item),
-});
+const normalizeItem = (item = {}) => {
+  const normalizedVatPercent = Number.isFinite(Number(item?.item_vat_percent))
+    ? Number(item.item_vat_percent)
+    : blankItem.item_vat_percent;
+
+  return {
+    ...blankItem,
+    ...item,
+    item_vat_percent: normalizedVatPercent,
+    is_description_only: isDescriptionRow(item),
+  };
+};
 
 function formatCustomerName(customer) {
   if (!customer) return "";
@@ -140,11 +147,13 @@ export default function QuotationForm({
   const [deleting, setDeleting] = useState(false);
   const [apiError, setApiError] = useState("");
 
-  // เตรียม Options สำหรับ VAT Select
+  // เตรียม Options สำหรับ VAT Select (รวมค่าที่มีอยู่ในรายการ เพื่อให้ dropdown แสดงค่าที่เคยเลือกไว้)
   const vatRates = Array.from(
     new Set([
       ...baseVatRates,
-      // เพิ่ม VAT ที่อาจจะติดมากับข้อมูลเก่า
+      ...form.items.map((it) =>
+        String(it?.item_vat_percent ?? blankItem.item_vat_percent)
+      ),
     ])
   ).map((value) => ({ value, label: value }));
 
@@ -772,8 +781,8 @@ export default function QuotationForm({
                           type="number"
                           size="sm"
                           className="text-end"
-                          placeholder="0"
-                          value={displayZeroAsEmpty(it.quantity)}
+                          min="1"
+                          value={it.quantity}
                           onChange={(e) =>
                             handleItemChange(idx, "quantity", e.target.value)
                           }
@@ -785,8 +794,9 @@ export default function QuotationForm({
                           type="number"
                           size="sm"
                           className="text-end"
-                          placeholder="0"
-                          value={displayZeroAsEmpty(it.unit_price)}
+                          min="0"
+                          step="0.01"
+                          value={it.unit_price}
                           onChange={(e) =>
                             handleItemChange(idx, "unit_price", e.target.value)
                           }
@@ -796,10 +806,11 @@ export default function QuotationForm({
                       <td>
                         <Form.Control
                           type="number"
-                           size="sm"
+                          size="sm"
                           className="text-end"
-                          placeholder="0"
-                          value={displayZeroAsEmpty(it.item_discount)}
+                          min="0"
+                          step="0.01"
+                          value={it.item_discount}
                           onChange={(e) =>
                             handleItemChange(
                               idx,
@@ -832,27 +843,26 @@ export default function QuotationForm({
 
                       <td>
                         <Form.Control
-                                                      type="number"
-                                                      inputMode="decimal"
-                                                      size="sm"
-                                                      className="text-end"
-                                                      placeholder="0"
-                                                      value={displayZeroAsEmpty(it.item_wht_value)}
-                                                     onChange={(e) =>
-                                                      handleItemChange(
-                                                        idx,
-                                                        "item_wht_value",
-                                                        e.target.value
-                                                      )
-                                                    }
-                                                      disabled={it.item_wht_mode === "none"}
-                                                    />
+                          type="number"
+                          size="sm"
+                          className="text-end"
+                          min="0"
+                          value={it.item_wht_value}
+                          onChange={(e) =>
+                            handleItemChange(
+                              idx,
+                              "item_wht_value",
+                              e.target.value
+                            )
+                          }
+                          disabled={it.item_wht_mode === "none"}
+                        />
                       </td>
 
                       <td>
                         <Form.Select
                           size="sm"
-                          value={it.item_vat_percent}
+                          value={String(it.item_vat_percent ?? "")}
                           onChange={(e) =>
                             handleItemChange(
                               idx,

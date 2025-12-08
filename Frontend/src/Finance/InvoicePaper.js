@@ -98,10 +98,9 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                 const pageNumberStyle = {
                     position: "absolute",
                     right: 24,
-                    bottom: 24,
+                    bottom: 16,
                     fontSize: 12,
                     opacity: 0.85,
-
                     pointerEvents: "none",
                 };
                 const fillerRowTarget = Math.max(chunkSize, 8);
@@ -111,7 +110,11 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                     .reduce((count, it) => count + (isDescriptionRow(it) ? 0 : 1), 0);
                 let lineCounter = nonDescBeforePage;
                 return (
-                    <div key={pageIndex} className="idoc-a4-paper" style={{ position: "relative" }}>
+                    <div
+                        key={pageIndex}
+                        className="idoc-a4-paper"
+                        style={{ position: "relative" }}
+                    >
                         {/* Header */}
                         <div className="idoc-row idoc-header">
                             <div className="idoc-row-logo-company">
@@ -284,61 +287,67 @@ export default function InvoicePaper({ quotation = {}, items = [], company = {},
                         {/* Only show summary, payment, signature on last page */}
                         {pageIndex === pages.length - 1 && (
                             <>
-                                <div className="idoc-row idoc-summary">
-                                    <div className="qdoc-bahttext-block-outside">
-                                        <b>จำนวนเงิน:</b>
-                                        <span className="idoc-bahttext">
-                                            {bahtTxt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}
-                                        </span>
+                                <div className="idoc-summary-section">
+                                    <div className="idoc-row idoc-summary">
+                                        <div className="qdoc-bahttext-block-outside">
+                                            <b>จำนวนเงิน:</b>
+                                            <span className="idoc-bahttext">
+                                                {bahtTxt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}
+                                            </span>
+                                        </div>
+                                        <div className="idoc-summary-block idoc-summary-block-right">
+
+                                            <div className="idoc-summary-row"><span>มูลค่ายกเว้นภาษี</span><span>{fmt(vatExemptAmount)}</span></div>
+                                            <div className="idoc-summary-row"><span>มูลค่าสินค้าที่ต้องเสียภาษี</span><span>{fmt(vatableAmount)}</span></div>
+
+                                            {(+quotation.discount || 0) > 0 && (
+                                                <div className="idoc-summary-row"><span>ส่วนลด</span><span>{fmt(quotation.discount)}</span></div>
+                                            )}
+                                            {(+quotation.vat || 0) > 0 && (
+                                                <div className="idoc-summary-row"><span>ภาษีมูลค่าเพิ่ม</span><span>{fmt(quotation.vat)}</span></div>
+                                            )}
+                                            <div className="idoc-summary-row"><span>รวมเป็นเงินทั้งสิ้น</span><span>{fmt((+quotation.vat || 0) + (+vatExemptAmount || 0) + (+vatableAmount || 0))}</span></div>
+
+                                            {/* <div className="idoc-summary-row"><span>มูลค่ารวมภาษี</span><span>{fmt((+quotation.subtotal || 0) - (+quotation.discount || 0) + (+quotation.vat || 0))}</span></div> */}
+
+                                            {/* <div className="idoc-summary-row"><span>&nbsp;</span><span>&nbsp;</span></div> */}
+                                            <div className="idoc-summary-row"><span>หัก ณ ที่จ่าย</span><span>{fmt(whtAmount)}</span></div>
+                                            {/* <div className="idoc-summary-row"><span>จำนวนเงินรวมทั้งสิ้น</span><span>{fmt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}</span></div> */}
+                                            <div className="idoc-summary-row idoc-net"><span>ยอดชำระ</span><span>{fmt(quotation.total)} บาท</span></div>
+                                        </div>
                                     </div>
-                                    <div className="idoc-summary-block idoc-summary-block-right">
 
-                                        <div className="idoc-summary-row"><span>มูลค่ายกเว้นภาษี</span><span>{fmt(vatExemptAmount)}</span></div>
-                                        <div className="idoc-summary-row"><span>มูลค่าสินค้าที่ต้องเสียภาษี</span><span>{fmt(vatableAmount)}</span></div>
-
-                                        {(+quotation.discount || 0) > 0 && (
-                                            <div className="idoc-summary-row"><span>ส่วนลด</span><span>{fmt(quotation.discount)}</span></div>
-                                        )}
-                                        {(+quotation.vat || 0) > 0 && (
-                                            <div className="idoc-summary-row"><span>ภาษีมูลค่าเพิ่ม</span><span>{fmt(quotation.vat)}</span></div>
-                                        )}
-                                        <div className="idoc-summary-row"><span>รวมเป็นเงินทั้งสิ้น</span><span>{fmt((+quotation.vat || 0) + (+vatExemptAmount || 0) + (+vatableAmount || 0))}</span></div>
-
-                                        {/* <div className="idoc-summary-row"><span>มูลค่ารวมภาษี</span><span>{fmt((+quotation.subtotal || 0) - (+quotation.discount || 0) + (+quotation.vat || 0))}</span></div> */}
-
-                                        {/* <div className="idoc-summary-row"><span>&nbsp;</span><span>&nbsp;</span></div> */}
-                                        <div className="idoc-summary-row"><span>หัก ณ ที่จ่าย</span><span>{fmt(whtAmount)}</span></div>
-                                        {/* <div className="idoc-summary-row"><span>จำนวนเงินรวมทั้งสิ้น</span><span>{fmt(((+quotation.subtotal || 0) - (+quotation.discount || 0)) + (+quotation.vat || 0))}</span></div> */}
-                                        <div className="idoc-summary-row idoc-net"><span>ยอดชำระ</span><span>{fmt(quotation.total)} บาท</span></div>
-                                    </div>
+                                    {(quotation.notes || company.bank) && (
+                                        <div className="idoc-row-remark idoc-remark idoc-remark-inline">
+                                            {quotation.notes && (
+                                                <div className="idoc-remark-notes">
+                                                    <b>หมายเหตุ/เงื่อนไขการชำระเงิน:</b>
+                                                    <div className="idoc-remark-text">{quotation.notes}</div>
+                                                </div>
+                                            )}
+                                            {company.bank && (
+                                                <div className="idoc-payment">
+                                                    <div className="idoc-bank-info">
+                                                        <div><b>ชื่อบัญชี:</b> {company.account_name}</div>
+                                                        <div><b>ธนาคาร:</b> {company.bank}</div>
+                                                        <div><b>เลขที่บัญชี:</b> {company.account_id}</div>
+                                                    </div>
+                                                    {company.qr_code && quotation.total > 0 && (
+                                                        <div className="idoc-bank-qr">
+                                                            <PromptPayQR baseEmv={company.qr_code} amount={quotation.total > 0 ? quotation.total : null} size={100} />
+                                                            <div className="idoc-qr-caption">สแกนเพื่อชำระเงิน</div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
                                 {console.log("Invoice QR debug:", {
                                     bank: company.bank,
                                     qr_code: company.qr_code,
                                     total: quotation.total
                                 })}
-
-                                {(quotation.notes || company.bank) && (
-                                    <div className="idoc-row-remark idoc-remark">
-                                        {quotation.notes && <b>หมายเหตุ/เงื่อนไขการชำระเงิน:</b>}
-                                        {quotation.notes && <div>{quotation.notes}</div>}
-                                        {company.bank && (
-                                            <div className="idoc-payment">
-                                                <div className="idoc-bank-info">
-                                                    <div><b>ชื่อบัญชี:</b> {company.account_name}</div>
-                                                    <div><b>ธนาคาร:</b> {company.bank}</div>
-                                                    <div><b>เลขที่บัญชี:</b> {company.account_id}</div>
-                                                </div>
-                                                {company.qr_code && quotation.total > 0 && (
-                                                    <div className="idoc-bank-qr">
-                                                        <PromptPayQR baseEmv={company.qr_code} amount={quotation.total > 0 ? quotation.total : null} size={100} />
-                                                        <div className="idoc-qr-caption">สแกนเพื่อชำระเงิน</div>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
 
                                 <div className="qdoc-row qdoc-signature">
                                     <div className="qdoc-sign">
