@@ -2358,15 +2358,65 @@ export default function TaxMonthlyCards() {
     return total.toLocaleString();
   };
 
+  const pageStyles = `
+    .tax-monthly-page {
+      background: #f6f7fb;
+    }
+    .kpi-hero {
+      background: linear-gradient(135deg, #4f8dfd 0%, #2563eb 100%) !important;
+      border: none;
+      border-radius: 16px;
+      box-shadow: 0 14px 34px rgba(37, 99, 235, 0.25);
+      color: #fff;
+    }
+    .kpi-hero .card-title {
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      opacity: 0.93;
+    }
+    .kpi-hero .fs-4 {
+      font-size: 1.68rem !important;
+      letter-spacing: 0.2px;
+    }
+    .kpi-card {
+      background: #fdfefe;
+      border: 1px solid #e5e7eb;
+      border-radius: 14px;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border 0.18s ease, background 0.18s ease;
+    }
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.1);
+    }
+    .kpi-card.active {
+      border: 1.4px solid #2563eb;
+      box-shadow: 0 16px 40px rgba(37, 99, 235, 0.16);
+      background: #f1f5ff;
+    }
+    .kpi-card .card-title {
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .kpi-card .fs-5 {
+      color: #0b1224;
+      font-weight: 800;
+      letter-spacing: 0.1px;
+    }
+  `;
+
   return (
-    <Container className="mt-4">
+    <Container className="mt-4 tax-monthly-page">
+      <style>{pageStyles}</style>
       {/* ปุ่มล้างฟิลเตอร์หัวข้อเดิม (single filter) */}
       {filterItem && (
         <div className="mb-3 text-end">
           <Button
-            variant="outline-secondary"
+            variant="outline-danger"
             size="sm"
             onClick={() => setFilterItem(null)}
+            className="fw-semibold"
           >
             <i className="bi bi-x-circle me-1" /> {L.clearFilter}
           </Button>
@@ -2376,7 +2426,7 @@ export default function TaxMonthlyCards() {
       {/* KPI Cards บนสุด */}
       <Row className="g-3 mb-3">
         <Col xs={12}>
-          <Card className="text-center bg-info text-white shadow-sm">
+          <Card className="text-center kpi-hero">
             <Card.Body>
               <Card.Title>
                 <i className="bi bi-bar-chart-line-fill me-2" />
@@ -2396,35 +2446,35 @@ export default function TaxMonthlyCards() {
           {
             title: L.kpiCustomerPays,
             key: "ลูกค้าจ่าย",
-            gradient: { start: "#D0D9E8", end: "#EEF1F6" }, // เข้มขึ้น
+            gradient: { start: "#e8eefc", end: "#dae7ff" }, // ฟ้าใสโทนอ่อน
             icon: "wallet2",
             amount: () => getTotalByPaymentType("ลูกค้าจ่าย"),
           },
           {
             title: L.kpiAdvance,
             key: "จ่ายแทน",
-            gradient: { start: "#C9D4E3", end: "#E8EBF1" },
+            gradient: { start: "#e5f4ff", end: "#d7eefc" }, // ฟ้าพาสเทลอมเขียว
             icon: "person-check",
             amount: () => getTotalByPaymentType("จ่ายแทน"),
           },
           {
             title: L.kpiDepositCollect,
             key: "ฝากจ่าย",
-            gradient: { start: "#D4DEEA", end: "#F4F6F8" },
+            gradient: { start: "#fff4e6", end: "#ffe8cc" }, // เหลืองครีมอ่อน
             icon: "arrow-repeat",
             amount: () => getTotalByPaymentType("ฝากจ่าย"),
           },
           {
             title: L.kpiReceived,
             key: "ยอดรับ",
-            gradient: { start: "#C7D3EA", end: "#E9ECF5" },
+            gradient: { start: "#e8f8f0", end: "#d9f2e7" }, // เขียวมิ้นต์นุ่ม
             icon: "arrow-repeat",
             amount: () => getTotalByPaymentType("ยอดรับ"),
           },
           {
             title: L.kpiOutstanding,
             key: "ยอดค้าง",
-            gradient: { start: "#E6D4D1", end: "#F7F2EF" },
+            gradient: { start: "#fdecef", end: "#f9d9df" }, // ชมพูอ่อนเตือน
             icon: "exclamation-circle",
             amount: () => getTotalOutstanding(),
           },
@@ -2434,10 +2484,9 @@ export default function TaxMonthlyCards() {
           return (
             <Col md={3} key={item.key}>
               <Card
-                className={`
-            text-center shadow-sm rounded-3
-            ${isActive ? "border border-primary border-2" : ""}
-          `}
+                className={`text-center shadow-sm rounded-3 kpi-card ${
+                  isActive ? "active" : ""
+                }`}
                 onClick={() => handlePaymentTypeClick(item.key)}
                 style={{
                   cursor: "pointer",
@@ -2506,7 +2555,7 @@ export default function TaxMonthlyCards() {
             </span>
 
             <div
-              className="btn-group"
+              className="d-flex align-items-center gap-2 flex-wrap"
               role="group"
               aria-label={L.filtersAriaLabel}
             >
