@@ -80,16 +80,16 @@ const isDescriptionRow = (item = {}) => {
 };
 
 const normalizeItem = (item = {}) => {
-    const normalizedVatPercent = Number.isFinite(Number(item?.item_vat_percent))
-        ? Number(item.item_vat_percent)
-        : blankItem.item_vat_percent;
+  const normalizedVatPercent = Number.isFinite(Number(item?.item_vat_percent))
+    ? Number(item.item_vat_percent)
+    : blankItem.item_vat_percent;
 
-    return {
-        ...blankItem,
-        ...item,
-        item_vat_percent: normalizedVatPercent,
-        is_description_only: isDescriptionRow(item),
-    };
+  return {
+    ...blankItem,
+    ...item,
+    item_vat_percent: normalizedVatPercent,
+    is_description_only: isDescriptionRow(item),
+  };
 };
 
 // เพิ่มฟังก์ชันสำหรับ format ชื่อลูกค้า
@@ -154,11 +154,15 @@ export default function InvoiceFormCreate({
   });
 
   // เตรียม Options สำหรับ VAT Select (รวมค่าที่มีอยู่ในรายการ เพื่อให้ dropdown แสดงค่าที่เคยเลือกไว้)
-   const vatRates = Array.from(new Set([
-        ...baseVatRates,
-        String(taxDefaults.vatPercent),
-        ...form.items.map(it => String(it?.item_vat_percent ?? taxDefaults.vatPercent))
-    ])).map(value => ({ value, label: value }));
+  const vatRates = Array.from(
+    new Set([
+      ...baseVatRates,
+      String(taxDefaults.vatPercent),
+      ...form.items.map((it) =>
+        String(it?.item_vat_percent ?? taxDefaults.vatPercent)
+      ),
+    ])
+  ).map((value) => ({ value, label: value }));
 
   // โหลดบัญชี/สินค้า
   useEffect(() => {
@@ -332,8 +336,6 @@ export default function InvoiceFormCreate({
           currentItem.description === currentItem.product_code
             ? option.label
             : currentItem.description,
-        // Apply defaults for new items if not set manually?
-        // Or keep blankItem defaults. Here we keep currentItem values unless you want to reset tax/vat.
       };
       return { ...prev, items: newItems };
     });
@@ -377,6 +379,7 @@ export default function InvoiceFormCreate({
     let subtotal = 0,
       vat = 0,
       wht = 0;
+
     for (const it of form.items) {
       const afterDisc =
         Number(it.unit_price) * Number(it.quantity) -
@@ -387,121 +390,11 @@ export default function InvoiceFormCreate({
         wht += afterDisc * (Number(it.item_wht_value || 0) / 100);
       if (it.item_wht_mode === "amount") wht += Number(it.item_wht_value || 0);
     }
+
     subtotal = subtotal || 0;
     vat = vat || 0;
     wht = wht || 0;
     const total = subtotal + vat - wht - Number(form.discount || 0);
-    {
-      /* ==== OTHER COLUMNS ==== */
-    }
-    {
-      /* ถ้าเป็น description-only → render ช่องว่าง (ไม่แตะโครงสร้าง UI) */
-    }
-    {
-      it.is_description_only ? (
-        <>
-          <td></td>
-          <td></td>
-          <td></td>
-          <td></td>
-          <td></td>
-          <td></td>
-          <td></td>
-        </>
-      ) : (
-        <>
-          <td>
-            <Form.Control
-              type="number"
-              size="sm"
-              className="text-end"
-              min="1"
-              value={it.quantity}
-              onChange={(e) =>
-                handleItemChange(idx, "quantity", e.target.value)
-              }
-            />
-          </td>
-          <td>
-            <Form.Control
-              type="number"
-              size="sm"
-              className="text-end"
-              min="0"
-              step="0.01"
-              value={it.unit_price}
-              onChange={(e) =>
-                handleItemChange(idx, "unit_price", e.target.value)
-              }
-            />
-          </td>
-          <td>
-            <Form.Control
-              type="number"
-              size="sm"
-              className="text-end"
-              min="0"
-              step="0.01"
-              value={it.item_discount}
-              onChange={(e) =>
-                handleItemChange(idx, "item_discount", e.target.value)
-              }
-            />
-          </td>
-          <td>
-            <Form.Select
-              size="sm"
-              value={it.item_wht_mode}
-              onChange={(e) =>
-                handleItemChange(idx, "item_wht_mode", e.target.value)
-              }
-            >
-              {whtModes.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </Form.Select>
-          </td>
-          <td>
-            <Form.Control
-              type="number"
-              size="sm"
-              className="text-end"
-              min="0"
-              value={it.item_wht_value}
-              onChange={(e) =>
-                handleItemChange(idx, "item_wht_value", e.target.value)
-              }
-              disabled={it.item_wht_mode === "none"}
-            />
-          </td>
-          <td>
-            <Form.Select
-              size="sm"
-              value={String(it.item_vat_percent ?? "")}
-              onChange={(e) =>
-                handleItemChange(idx, "item_vat_percent", e.target.value)
-              }
-            >
-              {vatRates.map((v) => (
-                <option key={v.value} value={v.value}>
-                  {v.label}
-                </option>
-              ))}
-            </Form.Select>
-          </td>
-          <td>
-            <Form.Control
-              type="text"
-              size="sm"
-              value={it.remark || ""}
-              onChange={(e) => handleItemChange(idx, "remark", e.target.value)}
-            />
-          </td>
-        </>
-      );
-    }
 
     if (field === "subtotal") return subtotal.toFixed(2);
     if (field === "vat") return vat.toFixed(2);
@@ -816,55 +709,56 @@ export default function InvoiceFormCreate({
               />
             </FloatingLabel>
           </Col>
-         <Col md={8}>
-                        <FloatingLabel label="ที่อยู่ลูกค้า">
-                            <Form.Control
-                                type="text"
-                                name="customer_address"
-                                value={form.customer_address}
-                                onChange={handleChange}
-                            />
-                        </FloatingLabel>
-                    </Col>
-                </Row>
+          <Col md={8}>
+            <FloatingLabel label="ที่อยู่ลูกค้า">
+              <Form.Control
+                type="text"
+                name="customer_address"
+                value={form.customer_address}
+                onChange={handleChange}
+              />
+            </FloatingLabel>
+          </Col>
+        </Row>
 
-                <Row className="mt-2">
-                    <Col md={6}>
-                        <FloatingLabel label="ชื่อโครงการ">
-                            <Form.Control
-                                type="text"
-                                name="project_name"
-                                value={form.project_name}
-                                onChange={handleChange}
-                            />
-                        </FloatingLabel>
-                    </Col>
-                    <Col md={6}>
-                        <FloatingLabel label="วิธีชำระเงิน">
-                            <Form.Control
-                                type="text"
-                                name="payment_method"
-                                value={form.payment_method}
-                                onChange={handleChange}
-                            />
-                        </FloatingLabel>
-                    </Col>
-                </Row>
-                <FloatingLabel className="mt-2" label="หมายเหตุ">
-                    <Form.Control
-                        as="textarea"
-                        rows={2}
-                        maxLength={100}
-                        name="notes"
-                        value={form.notes}
-                        placeholder="จำกัด 2 บรรทัด (แสดงบางส่วนหากเกิน)"
-                        onChange={handleChange}
-                        style={{ resize: 'none' }}
-                    />
-                    <Form.Text className="text-muted">
-                        {(form.notes || "").length}/100 ตัวอักษร
-                    </Form.Text>
-                </FloatingLabel>
+        <Row className="mt-2">
+          <Col md={6}>
+            <FloatingLabel label="ชื่อโครงการ">
+              <Form.Control
+                type="text"
+                name="project_name"
+                value={form.project_name}
+                onChange={handleChange}
+              />
+            </FloatingLabel>
+          </Col>
+          <Col md={6}>
+            <FloatingLabel label="วิธีชำระเงิน">
+              <Form.Control
+                type="text"
+                name="payment_method"
+                value={form.payment_method}
+                onChange={handleChange}
+              />
+            </FloatingLabel>
+          </Col>
+        </Row>
+
+        <FloatingLabel className="mt-2" label="หมายเหตุ">
+          <Form.Control
+            as="textarea"
+            rows={2}
+            maxLength={100}
+            name="notes"
+            value={form.notes}
+            placeholder="จำกัด 2 บรรทัด (แสดงบางส่วนหากเกิน)"
+            onChange={handleChange}
+            style={{ resize: "none" }}
+          />
+          <Form.Text className="text-muted">
+            {(form.notes || "").length}/100 ตัวอักษร
+          </Form.Text>
+        </FloatingLabel>
 
         {/* --- รายการสินค้า/บริการ แบบแก้ไขได้ในตาราง (Inline Edit) --- */}
         <Card className="mb-2 shadow-sm mt-3">
@@ -902,7 +796,6 @@ export default function InvoiceFormCreate({
 
                     {/* ==== DESCRIPTION COLUMN ==== */}
                     <td>
-                      {/* ถ้าเป็น description-only → ให้โชว์เฉพาะ input description */}
                       {it.is_description_only ? (
                         <Form.Control
                           type="text"
@@ -986,7 +879,6 @@ export default function InvoiceFormCreate({
                     </td>
 
                     {/* ==== OTHER COLUMNS ==== */}
-                    {/* ถ้าเป็น description-only → render ช่องว่าง (ไม่แตะโครงสร้าง UI) */}
                     {it.is_description_only ? (
                       <>
                         <td></td>
@@ -1004,7 +896,6 @@ export default function InvoiceFormCreate({
                             type="number"
                             size="sm"
                             className="text-end"
-                            // min="1"
                             placeholder="0"
                             value={displayZeroAsEmpty(it.quantity)}
                             onChange={(e) =>
@@ -1048,10 +939,7 @@ export default function InvoiceFormCreate({
                         </td>
                         <td>
                           <Form.Select
-                            type="number"
-                            inputMode="decimal"
                             size="sm"
-                            placeholder="0"
                             value={it.item_wht_mode || ""}
                             onChange={(e) =>
                               handleItemChange(
@@ -1089,7 +977,6 @@ export default function InvoiceFormCreate({
                         <td>
                           <Form.Select
                             size="sm"
-                            placeholder="0"
                             value={it.item_vat_percent || ""}
                             onChange={(e) =>
                               handleItemChange(
@@ -1119,7 +1006,7 @@ export default function InvoiceFormCreate({
                       </>
                     )}
 
-                    {/* Delete button (เหมือนเดิม) */}
+                    {/* Delete button */}
                     <td className="text-center">
                       <Button
                         variant="outline-danger"
@@ -1143,8 +1030,7 @@ export default function InvoiceFormCreate({
                       onClick={handleAddItem}
                     >
                       <i className="bi bi-plus-circle me-1" /> เพิ่มรายการ
-                    </Button>
-
+                    </Button>{" "}
                     <Button
                       variant="outline-secondary"
                       size="sm"

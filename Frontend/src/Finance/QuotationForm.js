@@ -794,9 +794,10 @@ export default function QuotationForm({
                           type="number"
                           size="sm"
                           className="text-end"
+                          placeholder="0"
                           min="0"
                           step="0.01"
-                          value={it.unit_price}
+                          value={displayZeroAsEmpty(it.unit_price)}
                           onChange={(e) =>
                             handleItemChange(idx, "unit_price", e.target.value)
                           }
@@ -810,7 +811,8 @@ export default function QuotationForm({
                           className="text-end"
                           min="0"
                           step="0.01"
-                          value={it.item_discount}
+                          placeholder="0"
+                          value={displayZeroAsEmpty(it.item_discount)}
                           onChange={(e) =>
                             handleItemChange(
                               idx,
@@ -847,7 +849,8 @@ export default function QuotationForm({
                           size="sm"
                           className="text-end"
                           min="0"
-                          value={it.item_wht_value}
+                          placeholder="0"
+                          value={displayZeroAsEmpty(it.item_wht_value)}
                           onChange={(e) =>
                             handleItemChange(
                               idx,
