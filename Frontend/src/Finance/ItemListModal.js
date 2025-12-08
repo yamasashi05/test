@@ -31,7 +31,8 @@ export default function ItemListModal({
     const normalizedWhtMode = defaultWhtMode || 'none';
     const vatRates = Array.from(new Set([
         ...baseVatRates,
-        String(normalizedVatPercent)
+        String(normalizedVatPercent),
+        ...editItems.map(it => String(it?.item_vat_percent ?? normalizedVatPercent))
     ].filter(Boolean))).map(value => ({ value, label: value }));
 
     useEffect(() => {
@@ -237,7 +238,7 @@ export default function ItemListModal({
                                 <td>
                                     <Form.Select
                                         className="rounded-3"
-                                        value={it.item_vat_percent}
+                                        value={String(it.item_vat_percent ?? '')}
                                         onChange={e => handleChange(idx, 'item_vat_percent', e.target.value)}
                                     >
                                         {vatRates.map(opt => (

@@ -67,11 +67,18 @@ const isDescriptionRow = (item = {}) => {
     return !hasProductCode && amount === 0 && !hasVat && !hasWht && !hasDiscount;
 };
 
-const normalizeItem = (item = {}) => ({
-    ...blankItem,
-    ...item,
-    is_description_only: isDescriptionRow(item),
-});
+const normalizeItem = (item = {}) => {
+    const normalizedVatPercent = Number.isFinite(Number(item?.item_vat_percent))
+        ? Number(item.item_vat_percent)
+        : blankItem.item_vat_percent;
+
+    return {
+        ...blankItem,
+        ...item,
+        item_vat_percent: normalizedVatPercent,
+        is_description_only: isDescriptionRow(item),
+    };
+};
 
 function formatCustomerName(customer) {
     if (!customer) return '';
@@ -121,10 +128,10 @@ export default function QuotationForm({
     const [deleting, setDeleting] = useState(false);
     const [apiError, setApiError] = useState('');
 
-    // เตรียม Options สำหรับ VAT Select
+    // เตรียม Options สำหรับ VAT Select (รวมค่าที่มีอยู่ในรายการ เพื่อให้ dropdown แสดงค่าที่เคยเลือกไว้)
     const vatRates = Array.from(new Set([
         ...baseVatRates,
-        // เพิ่ม VAT ที่อาจจะติดมากับข้อมูลเก่า
+        ...form.items.map(it => String(it?.item_vat_percent ?? blankItem.item_vat_percent))
     ])).map(value => ({ value, label: value }));
 
     // โหลดบัญชี/สินค้า
@@ -696,7 +703,7 @@ export default function QuotationForm({
                                             <td>
                                                 <Form.Select
                                                     size="sm"
-                                                    value={it.item_vat_percent}
+                                                    value={String(it.item_vat_percent ?? '')}
                                                     onChange={e => handleItemChange(idx, 'item_vat_percent', e.target.value)}
                                                 >
                                                     {vatRates.map(v => (
