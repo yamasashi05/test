@@ -2748,7 +2748,7 @@ export default function Registration() {
                             className="btn btn-outline-secondary btn-sm"
                             onClick={handleAddRow}
                           >
-                            + เพิ่มแถว (สินค้า)d
+                            + เพิ่มแถว (สินค้า)
                           </button>
 
                           <button

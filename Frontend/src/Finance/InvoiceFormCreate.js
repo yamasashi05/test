@@ -871,8 +871,9 @@ export default function InvoiceFormCreate({
                             type="number"
                             size="sm"
                             className="text-end"
-                            min="1"
-                            value={it.quantity}
+                            // min="1"
+                            placeholder="0"
+                            value={it.quantity || ""}
                             onChange={(e) =>
                               handleItemChange(idx, "quantity", e.target.value)
                             }
@@ -883,9 +884,10 @@ export default function InvoiceFormCreate({
                             type="number"
                             size="sm"
                             className="text-end"
-                            min="0"
-                            step="0.01"
-                            value={it.unit_price}
+                            // min="0"
+                            // step="0.01"
+                            placeholder="0"
+                            value={it.unit_price || ""}
                             onChange={(e) =>
                               handleItemChange(
                                 idx,
@@ -895,27 +897,27 @@ export default function InvoiceFormCreate({
                             }
                           />
                         </td>
-                        <td>
-                          <Form.Control
-                            type="number"
-                            size="sm"
-                            className="text-end"
-                            min="0"
-                            step="0.01"
-                            value={it.item_discount}
-                            onChange={(e) =>
-                              handleItemChange(
-                                idx,
-                                "item_discount",
-                                e.target.value
-                              )
-                            }
-                          />
-                        </td>
+                       <td>
+  <Form.Control
+    type="text"
+    inputMode="decimal"   // ให้มือถือโชว์ keyboard แบบตัวเลข
+    className="text-end"
+    placeholder="0.00"
+    value={
+      it.item_discount === 0.00 || it.item_discount === "0.00"
+        ? ""
+        : it.item_discount
+    }
+    onChange={(e) =>
+      handleItemChange(idx, "item_discount", e.target.value)
+    }
+  />
+</td>
                         <td>
                           <Form.Select
                             size="sm"
-                            value={it.item_wht_mode}
+                            placeholder="0"
+                            value={it.item_wht_mode || ""}
                             onChange={(e) =>
                               handleItemChange(
                                 idx,
@@ -936,8 +938,9 @@ export default function InvoiceFormCreate({
                             type="number"
                             size="sm"
                             className="text-end"
-                            min="0"
-                            value={it.item_wht_value}
+                            // min="0"
+                            placeholder="0"
+                            value={it.item_wht_value || ""}
                             onChange={(e) =>
                               handleItemChange(
                                 idx,
@@ -951,7 +954,8 @@ export default function InvoiceFormCreate({
                         <td>
                           <Form.Select
                             size="sm"
-                            value={it.item_vat_percent}
+                            placeholder="0"
+                            value={it.item_vat_percent || ""}
                             onChange={(e) =>
                               handleItemChange(
                                 idx,
