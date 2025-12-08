@@ -1275,19 +1275,23 @@ export default function Registration() {
     refreshRegisList();
   }, [refreshRegisList]);
 
-  const handleFormSave = async () => {
-    try {
-      const { errors, cleanedItems } = validateForm();
-      if (errors.length > 0) {
-        setFormErrors(errors);
-        alert(errors[0]);
-        return;
-      }
+ const handleFormSave = async () => {
+  try {
+    const { errors, cleanedItems } = validateForm();
+    if (errors.length > 0) {
+      setFormErrors(errors);
+      Swal.fire({
+        icon: "error",
+        title: "ข้อมูลไม่ครบถ้วน",
+        text: errors[0],
+      });
+      return;
+    }
 
-      setFormErrors([]);
-      setSaving(true);
+    setFormErrors([]);
+    setSaving(true);
 
-      const payload = {
+    const payload = {
         sme_company_id: manualForm.smeCompanyId
           ? Number(manualForm.smeCompanyId)
           : null,
@@ -1322,34 +1326,48 @@ export default function Registration() {
         })),
       };
 
-      const res = await axios.post(`${apiBase}/api/regis`, payload, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      console.log(res);
 
-      alert("บันทึกงานทะเบียนสำเร็จ");
+    const res = await axios.post(`${apiBase}/api/regis`, payload, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    console.log(res);
 
-      handleFormClear();
-      setIsDrawerOpen(false);
+    Swal.fire({
+      icon: "success",
+      title: "สำเร็จ",
+      text: "บันทึกงานทะเบียนสำเร็จแล้ว",
+      timer: 1500,
+      showConfirmButton: false,
+    });
 
-      try {
-        await refreshRegisList();
-      } catch (refreshErr) {
-        console.error("Failed to refresh regis list:", refreshErr);
-      }
-    } catch (err) {
-      console.error("Save error:", err);
-      const msg =
-        err.response?.data?.message ||
-        err.response?.data?.error ||
-        err.message ||
-        "เกิดข้อผิดพลาดระหว่างบันทึก";
-      alert(msg);
-      setFormErrors([msg]);
-    } finally {
-      setSaving(false);
+    handleFormClear();
+    setIsDrawerOpen(false);
+
+    try {
+      await refreshRegisList();
+    } catch (refreshErr) {
+      console.error("Failed to refresh regis list:", refreshErr);
     }
-  };
+  } catch (err) {
+    console.error("Save error:", err);
+    const msg =
+      err.response?.data?.message ||
+      err.response?.data?.error ||
+      err.message ||
+      "เกิดข้อผิดพลาดระหว่างบันทึก";
+
+    Swal.fire({
+      icon: "error",
+      title: "เกิดข้อผิดพลาด",
+      text: msg,
+    });
+
+    setFormErrors([msg]);
+  } finally {
+    setSaving(false);
+  }
+};
+
 
   const vatRateOptions = useMemo(() => {
     const set = new Set(baseVatRates);
