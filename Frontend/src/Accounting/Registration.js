@@ -52,8 +52,7 @@ const normalizeLineItem = (item = {}) => {
       ? parsedVat
       : defaultVat;
 
-  // ✅ Logic ตรวจสอบ Description Only
-  // เช็คจาก flag โดยตรง หรือจาก item_type (ถ้ามี)
+
   const isDesc =
     item.is_description_only === true ||
     item.is_description_only === 1 ||
@@ -69,7 +68,7 @@ const normalizeLineItem = (item = {}) => {
     item_discount: disc,
     item_wht_value: whtVal,
     item_vat_percent: vatPercent,
-    // ✅ เก็บค่า is_description_only ที่คำนวณได้
+
     is_description_only: isDesc,
   };
 };
@@ -2749,7 +2748,7 @@ export default function Registration() {
                             className="btn btn-outline-secondary btn-sm"
                             onClick={handleAddRow}
                           >
-                            + เพิ่มแถว (สินค้า)
+                            + เพิ่มแถว (สินค้า)d
                           </button>
 
                           <button
