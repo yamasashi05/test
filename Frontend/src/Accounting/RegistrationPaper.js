@@ -89,6 +89,7 @@ export default function RegistrationPaper({ copyType = "สำเนา", propId
         const order = data.order || data.regis || data;
         const items = data.items || data.regis_items || [];
 
+        // ============ MAP ITEMS ============
         const mappedItems = items.map((i) => {
           const price = Number(i.amount || 0);
           const qty = Number(i.quantity || 0);
@@ -109,6 +110,7 @@ export default function RegistrationPaper({ copyType = "สำเนา", propId
           return {
             desc: i.product_label,
             remark: i.remark,
+            description: i.description,
             qty,
             price,
             productCode,
@@ -120,18 +122,25 @@ export default function RegistrationPaper({ copyType = "สำเนา", propId
             lineTotal,
             wht,
             vat,
+            isDescriptionOnly: i.is_description_only, // ADD this field
           };
         });
 
+        // ============ TOTAL SUMMARY ============
         const total = mappedItems.reduce((sum, i) => sum + i.lineTotal, 0);
         const totalWht = mappedItems.reduce((sum, i) => sum + i.wht, 0);
         const totalVat = mappedItems.reduce((sum, i) => sum + i.vat, 0);
-        const totalDiscount = mappedItems.reduce((sum, i) => sum + (i.discountAmount || 0), 0);
+        const totalDiscount = mappedItems.reduce(
+          (sum, i) => sum + (i.discountAmount || 0),
+          0
+        );
+
         const taxExemptTotal = mappedItems.reduce((sum, i) => {
           const code = (i.productCode || "").toUpperCase();
           const isExempt = i.vatPercent === 0 || code.startsWith("G3");
           return isExempt ? sum + i.lineTotal : sum;
         }, 0);
+
         const taxableTotal = mappedItems.reduce((sum, i) => {
           const code = (i.productCode || "").toUpperCase();
           const vat = i.vatPercent;
@@ -142,6 +151,7 @@ export default function RegistrationPaper({ copyType = "สำเนา", propId
 
         const net = total + totalVat - totalWht - totalDiscount;
 
+        // ============ FINAL STRUCT ============
         const mapped = {
           orderNo: order.regis_order_id,
           smeaddress: order.sme_company_address,
@@ -172,12 +182,49 @@ export default function RegistrationPaper({ copyType = "สำเนา", propId
           net,
         };
 
-        console.log(mapped)
+        // ============ DEBUG *** CONSOLE OUTPUT *** ============
+        console.group("📌 REGIS DATA LOADED");
+        console.log("🧾 HEADER SUMMARY:", {
+          order_id: order.regis_order_id,
+          customer: order.customer_name,
+          project: order.project_name,
+          due: order.date_finish,
+        });
+
+        console.log("📦 RAW ITEMS FROM SERVER:", items);
+
+        console.table(
+          mappedItems.map((x, idx) => ({
+            "#": idx + 1,
+            desc: x.desc,
+            qty: x.qty,
+            price: x.price,
+            discount: x.discountAmount,
+            vat: x.vat,
+            wht: x.wht,
+            lineTotal: x.lineTotal,
+            isDescriptionOnly: x.isDescriptionOnly ? "Yes" : "No", // Check for description-only
+          }))
+        );
+
+        console.log("📊 SUMMARY:", {
+          total,
+          totalVat,
+          totalWht,
+          totalDiscount,
+          taxableTotal,
+          taxExemptTotal,
+          net,
+        });
+
+        console.log("⬇️ MAPPED (ใช้จริงในระบบ):", mapped);
+        console.groupEnd();
+        // ========================================
 
         setRegis(mapped);
       })
       .catch((err) => {
-        console.warn("ใช้ Mock Data แทนเพราะโหลด API ไม่ได้", err);
+        console.warn("ใช้ Mock Data เพราะโหลด API ไม่ได้:", err);
       })
       .finally(() => setLoading(false));
   }, [id, apiBase, token]);
@@ -198,58 +245,74 @@ export default function RegistrationPaper({ copyType = "สำเนา", propId
   const totalPages = pages.length;
 
   const renderTableRows = (pageItems, pageIdx) => {
-    const rows = [...pageItems];
-    while (rows.length < ITEMS_PER_PAGE) {
-      rows.push({ __empty: true });
-    }
+  let lineCounter = pageIdx * ITEMS_PER_PAGE; // เริ่มนับจากหมายเลขแถวแรกในแต่ละหน้า
 
-    return rows.map((item, idx) => {
-      const displayIndex = pageIdx * ITEMS_PER_PAGE + idx + 1;
-      if (item.__empty) {
-        return (
-          <tr key={`empty-${pageIdx}-${idx}`}>
-            <td className="rdoc-td-center">&nbsp;</td>
-            <td className="rdoc-td-desc">&nbsp;</td>
-            <td className="rdoc-td-center">&nbsp;</td>
-            <td className="rdoc-td-right">&nbsp;</td>
-            <td className="qdoc-text-right">&nbsp;</td>
-            <td className="qdoc-text-right">&nbsp;</td>
-            <td className="qdoc-text-right">&nbsp;</td>
-            <td className="rdoc-td-right">&nbsp;</td>
-          </tr>
-        );
-      }
+  const rows = [...pageItems];
+  while (rows.length < ITEMS_PER_PAGE) {
+    rows.push({ __empty: true });
+  }
 
+  return rows.map((item, idx) => {
+    if (item.__empty) {
       return (
-        <tr key={`${pageIdx}-${idx}`}>
-          <td className="rdoc-td-center">{displayIndex}</td>
-          <td className="rdoc-td-desc">
-            <div className="rdoc-bold">{item.desc}</div>
-            {item.remark && (
-              <div className="rdoc-details">: {item.remark}</div>
-            )}
-          </td>
-          <td className="rdoc-td-center">{item.qty}</td>
-          <td className="rdoc-td-right">
-            {item.price?.toLocaleString()}
-          </td>
-          <td className="qdoc-text-right">
-            {Number(item.dcText) === 0 ? "-" : item.dcText}
-          </td>
-          <td className="qdoc-text-right">
-            {Number(item.whtText) === 0 ? "-" : item.whtText}
-          </td>
-
-          <td className="qdoc-text-right">
-            {Number(item.vatText) === 0 ? "-" : item.vatText}
-          </td>
-          <td className="rdoc-td-right">
-            {item.lineTotal?.toLocaleString()}
-          </td>
+        <tr key={`empty-${pageIdx}-${idx}`}>
+          <td className="rdoc-td-center">&nbsp;</td>
+          <td className="rdoc-td-desc">&nbsp;</td>
+          <td className="rdoc-td-center">&nbsp;</td>
+          <td className="rdoc-td-right">&nbsp;</td>
+          <td className="qdoc-text-right">&nbsp;</td>
+          <td className="qdoc-text-right">&nbsp;</td>
+          <td className="qdoc-text-right">&nbsp;</td>
+          <td className="rdoc-td-right">&nbsp;</td>
         </tr>
       );
-    });
-  };
+    }
+
+    // ถ้าเป็นแถวที่เป็นคำอธิบาย (is_description_only = 1) จะไม่แสดงหมายเลขแถว
+    if (item.isDescriptionOnly) {
+      return (
+        <tr key={`${pageIdx}-${idx}`}>
+          <td className="rdoc-td-center">&nbsp;</td>
+          <td className="rdoc-td-desc">
+            <div className="rdoc-bold">{item.description}</div>
+            {item.remark && <div className="rdoc-details">: {item.remark}</div>}
+          </td>
+          <td className="rdoc-td-center">&nbsp;</td>
+          <td className="rdoc-td-right">&nbsp;</td>
+          <td className="qdoc-text-right">&nbsp;</td>
+          <td className="qdoc-text-right">&nbsp;</td>
+          <td className="qdoc-text-right">&nbsp;</td>
+          <td className="rdoc-td-right">&nbsp;</td>
+        </tr>
+      );
+    }
+
+    // สำหรับแถวปกติจะคำนวณเลขที่แถว (NO)
+    lineCounter++;
+
+    return (
+      <tr key={`${pageIdx}-${idx}`}>
+        <td className="rdoc-td-center">{lineCounter}</td> {/* แสดงหมายเลขแถวที่นับจาก lineCounter */}
+        <td className="rdoc-td-desc">
+          <div className="rdoc-bold">{item.desc}</div>
+          {item.remark && <div className="rdoc-details">: {item.remark}</div>}
+        </td>
+        <td className="rdoc-td-center">{item.qty}</td>
+        <td className="rdoc-td-right">{item.price?.toLocaleString()}</td>
+        <td className="qdoc-text-right">
+          {Number(item.dcText) === 0 ? "-" : item.dcText}
+        </td>
+        <td className="qdoc-text-right">
+          {Number(item.whtText) === 0 ? "-" : item.whtText}
+        </td>
+        <td className="qdoc-text-right">
+          {Number(item.vatText) === 0 ? "-" : item.vatText}
+        </td>
+        <td className="rdoc-td-right">{item.lineTotal?.toLocaleString()}</td>
+      </tr>
+    );
+  });
+};
 
   return (
     <>
@@ -312,8 +375,6 @@ export default function RegistrationPaper({ copyType = "สำเนา", propId
                   </div>
                   <div >
                     <b>วันที่ดำเนินการ:</b> {fmt(regis.dueDate)}
-
-
                   </div>
                 </div>
               </div>
@@ -343,7 +404,6 @@ export default function RegistrationPaper({ copyType = "สำเนา", propId
                 </div>
 
               </div>
-
 
               {/* RIGHT */}
               <div className="rdoc-meta-col">
@@ -411,6 +471,7 @@ export default function RegistrationPaper({ copyType = "สำเนา", propId
                   {/* RIGHT : SUMMARY BOX */}
                   <div className="rdoc-summary"
                     style={{
+
                       flex: "1",
                       display: "flex",
                       justifyContent: "flex-end"
@@ -485,4 +546,4 @@ export default function RegistrationPaper({ copyType = "สำเนา", propId
       })}
     </>
   );
-}
+}  

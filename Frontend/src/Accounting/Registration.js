@@ -135,11 +135,11 @@ export default function Registration() {
   const step2Ref = useRef(null);
   const step3Ref = useRef(null);
 
-  const normalizeItem = (item = {}) => ({
-    ...BLANK_LINE_ITEM,
-    ...item,
-    is_description_only: isDescriptionRow(item),
-  });
+  // const normalizeItem = (item = {}) => ({
+  //   ...BLANK_LINE_ITEM,
+  //   ...item,
+  //   is_description_only: isDescriptionRow(item),
+  // });
 
   const isDescriptionRow = (item = {}) => {
     const normalizeText = (val) =>
@@ -795,7 +795,7 @@ export default function Registration() {
         : [];
 
       setAllRegis(list);
-      console.log(list)
+      console.log(list);
     } catch (err) {
       console.error("Failed to load all regis:", err);
       setAllRegis([]);
@@ -1275,23 +1275,23 @@ export default function Registration() {
     refreshRegisList();
   }, [refreshRegisList]);
 
- const handleFormSave = async () => {
-  try {
-    const { errors, cleanedItems } = validateForm();
-    if (errors.length > 0) {
-      setFormErrors(errors);
-      Swal.fire({
-        icon: "error",
-        title: "ข้อมูลไม่ครบถ้วน",
-        text: errors[0],
-      });
-      return;
-    }
+  const handleFormSave = async () => {
+    try {
+      const { errors, cleanedItems } = validateForm();
+      if (errors.length > 0) {
+        setFormErrors(errors);
+        Swal.fire({
+          icon: "error",
+          title: "ข้อมูลไม่ครบถ้วน",
+          text: errors[0],
+        });
+        return;
+      }
 
-    setFormErrors([]);
-    setSaving(true);
+      setFormErrors([]);
+      setSaving(true);
 
-    const payload = {
+      const payload = {
         sme_company_id: manualForm.smeCompanyId
           ? Number(manualForm.smeCompanyId)
           : null,
@@ -1326,48 +1326,46 @@ export default function Registration() {
         })),
       };
 
+      const res = await axios.post(`${apiBase}/api/regis`, payload, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      console.log(res);
 
-    const res = await axios.post(`${apiBase}/api/regis`, payload, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    console.log(res);
+      Swal.fire({
+        icon: "success",
+        title: "สำเร็จ",
+        text: "บันทึกงานทะเบียนสำเร็จแล้ว",
+        timer: 1500,
+        showConfirmButton: false,
+      });
 
-    Swal.fire({
-      icon: "success",
-      title: "สำเร็จ",
-      text: "บันทึกงานทะเบียนสำเร็จแล้ว",
-      timer: 1500,
-      showConfirmButton: false,
-    });
+      handleFormClear();
+      setIsDrawerOpen(false);
 
-    handleFormClear();
-    setIsDrawerOpen(false);
+      try {
+        await refreshRegisList();
+      } catch (refreshErr) {
+        console.error("Failed to refresh regis list:", refreshErr);
+      }
+    } catch (err) {
+      console.error("Save error:", err);
+      const msg =
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        err.message ||
+        "เกิดข้อผิดพลาดระหว่างบันทึก";
 
-    try {
-      await refreshRegisList();
-    } catch (refreshErr) {
-      console.error("Failed to refresh regis list:", refreshErr);
+      Swal.fire({
+        icon: "error",
+        title: "เกิดข้อผิดพลาด",
+        text: msg,
+      });
+
+      setFormErrors([msg]);
+    } finally {
+      setSaving(false);
     }
-  } catch (err) {
-    console.error("Save error:", err);
-    const msg =
-      err.response?.data?.message ||
-      err.response?.data?.error ||
-      err.message ||
-      "เกิดข้อผิดพลาดระหว่างบันทึก";
-
-    Swal.fire({
-      icon: "error",
-      title: "เกิดข้อผิดพลาด",
-      text: msg,
-    });
-
-    setFormErrors([msg]);
-  } finally {
-    setSaving(false);
-  }
-};
-
+  };
 
   const vatRateOptions = useMemo(() => {
     const set = new Set(baseVatRates);
@@ -2471,7 +2469,7 @@ export default function Registration() {
                               : [normalizeLineItem()]
                             ).map((row, idx, arr) => {
                               // ถ้าเป็นแถว description-only → แสดงเฉพาะ textarea สำหรับรายละเอียด
-                              if (row.is_description_only ) {
+                              if (row.is_description_only) {
                                 return (
                                   <tr key={idx}>
                                     <td colSpan={9}>
@@ -2489,7 +2487,6 @@ export default function Registration() {
                                         style={{ minHeight: "60px" }}
                                       />
                                     </td>
-                                    
 
                                     {/* DELETE BUTTON */}
                                     <td className="text-center">
