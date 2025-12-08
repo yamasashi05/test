@@ -17,7 +17,9 @@ const whtModes = [
 const baseVatRates = ["0", "7"];
 
 const isVatLocked = (productCode = "") =>
-  String(productCode || "").toUpperCase().startsWith("G3");
+  String(productCode || "")
+    .toUpperCase()
+    .startsWith("G3");
 
 const BLANK_LINE_ITEM = {
   id: null,
@@ -45,10 +47,17 @@ const normalizeLineItem = (item = {}) => {
     rawVat === null || rawVat === ""
       ? null
       : rawVat === undefined
-        ? defaultVat
-        : Number.isFinite(parsedVat)
-          ? parsedVat
-          : defaultVat;
+      ? defaultVat
+      : Number.isFinite(parsedVat)
+      ? parsedVat
+      : defaultVat;
+
+  const isDesc =
+    item.is_description_only === true ||
+    item.is_description_only === 1 ||
+    item.is_description_only === "1" ||
+    item.is_description_only === "DESCRIPTION" ||
+    (item.product_code === "" && item.description !== "" && unit === 0);
 
   return {
     ...BLANK_LINE_ITEM,
@@ -58,6 +67,8 @@ const normalizeLineItem = (item = {}) => {
     item_discount: disc,
     item_wht_value: whtVal,
     item_vat_percent: vatPercent,
+
+    is_description_only: isDesc,
   };
 };
 
@@ -105,8 +116,8 @@ export default function Registration() {
   const [modalCompanyId, setModalCompanyId] = useState("");
   const [selectedRegisId, setSelectedRegisId] = useState(null);
   const [showSidebar, setShowSidebar] = useState(false);
-  const [linkCompanyError, setLinkCompanyError] = useState(false)
-  const [linkingCompany, setLinkingCompany] = useState(false)
+  const [linkCompanyError, setLinkCompanyError] = useState(false);
+  const [linkingCompany, setLinkingCompany] = useState(false);
   const [filterType, setFilterType] = useState("");
   const [filterCustomer, setFilterCustomer] = useState("");
   const [filterOrderNo, setFilterOrderNo] = useState("");
@@ -124,19 +135,197 @@ export default function Registration() {
   const step2Ref = useRef(null);
   const step3Ref = useRef(null);
 
+  const normalizeItem = (item = {}) => ({
+    ...BLANK_LINE_ITEM,
+    ...item,
+    is_description_only: isDescriptionRow(item),
+  });
+
+  const isDescriptionRow = (item = {}) => {
+    const normalizeText = (val) =>
+      typeof val === "string" ? val.trim().toLowerCase() : "";
+
+    const flag = item?.is_description_only;
+    const normalizedFlag = normalizeText(flag);
+    if (
+      flag === true ||
+      flag === 1 ||
+      normalizedFlag === "1" ||
+      normalizedFlag === "true"
+    ) {
+      return true;
+    }
+
+    const typeFields = [
+      normalizeText(item?.item_type),
+      normalizeText(item?.type),
+      normalizeText(item?.line_type),
+      normalizeText(item?.lineType),
+    ];
+    if (
+      typeFields.some((t) =>
+        [
+          "description",
+          "description-only",
+          "description_only",
+          "desc",
+        ].includes(t)
+      )
+    ) {
+      return true;
+    }
+
+    const hasProductCode = Boolean(item?.product_code);
+    const qty = Number(item?.quantity) || 0;
+    const price = Number(item?.unit_price) || 0;
+    const amount = qty * price;
+    const hasVat = Number(item?.item_vat_percent) > 0;
+    const hasWht = Number(item?.item_wht_value) > 0;
+    const hasDiscount = Number(item?.item_discount) > 0;
+
+    return (
+      !hasProductCode && amount === 0 && !hasVat && !hasWht && !hasDiscount
+    );
+  };
+
+  const handleAddDescriptionOnly = () => {
+    setLineItems((prev) => {
+      const next = [
+        ...prev,
+        {
+          ...BLANK_LINE_ITEM,
+          is_description_only: true,
+          product_code: "",
+          description: "",
+          quantity: 1,
+          unit_price: 0,
+          item_discount: 0,
+          item_wht_mode: "none",
+          item_wht_value: 0,
+          item_vat_percent: 0,
+          remark: "",
+        },
+      ];
+
+      cacheHelpers.save(LINE_ITEMS_CACHE_KEY, next);
+      return next;
+    });
+  };
+
   const goToStep = (step) => {
     setCurrentStep(step);
 
     const targetRef =
-      step === 1 ? step1Ref.current :
-        step === 2 ? step2Ref.current :
-          step3Ref.current;
+      step === 1
+        ? step1Ref.current
+        : step === 2
+        ? step2Ref.current
+        : step3Ref.current;
 
     if (targetRef) {
       targetRef.scrollIntoView({
         behavior: "smooth",
         block: "start",
       });
+    }
+  };
+
+  const handleCreateInvoice = async (entry, e) => {
+    // 1. หยุด Event ไม่ให้คลิกทะลุไปโดนการ์ดด้านหลัง
+    if (e) e.stopPropagation();
+
+    // ดึงข้อมูลจาก form object
+    const formData = entry.form || {};
+
+    // 2. เช็ค ID
+    if (!entry.id) {
+      console.error("❌ [DEBUG] Error: Entry ID is missing");
+      return Swal.fire("Error", "ไม่พบ ID ของรายการนี้", "error");
+    }
+
+    // 3. เช็ค SME
+    if (!formData.smeCompanyId) {
+      console.warn("⚠️ [DEBUG] Warning: SME Company ID is missing in formData");
+      return Swal.fire(
+        "แจ้งเตือน",
+        "กรุณาเลือกบริษัท SME ในการแก้ไขงานทะเบียนก่อนสร้าง Invoice",
+        "warning"
+      );
+    }
+
+    const today = new Date().toISOString().split("T")[0];
+
+    // 4. Popup
+    const { value: formValues, isConfirmed } = await Swal.fire({
+      title: "สร้างใบแจ้งหนี้",
+      html: `
+        <div class="text-start">
+           <div class="mb-2"><strong>ลูกค้า:</strong> ${
+             formData.customer || "-"
+           }</div>
+           <div class="row g-2">
+             <div class="col-6">
+               <label class="form-label small">วันที่เอกสาร</label>
+               <input id="swal-iv-date" type="date" value="${today}" class="form-control">
+             </div>
+             <div class="col-6">
+               <label class="form-label small">วันครบกำหนด</label>
+               <input id="swal-due-date" type="date" value="${today}" class="form-control">
+             </div>
+           </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: "ยืนยันสร้าง",
+      cancelButtonText: "ยกเลิก",
+      preConfirm: () => {
+        return {
+          invoice_date: document.getElementById("swal-iv-date").value,
+          due_date: document.getElementById("swal-due-date").value,
+        };
+      },
+    });
+
+    if (!isConfirmed || !formValues) {
+      return;
+    }
+
+    try {
+      const payload = {
+        regis_id: entry.id,
+        // ✅ แก้จุดผิด: ส่ง sme_company_id จาก formData
+        sme_company_id: Number(formData.smeCompanyId),
+        invoice_date: formValues.invoice_date,
+        due_date: formValues.due_date,
+      };
+
+      // รับ response กลับมาดูด้วย
+      const res = await axios.post(
+        `${apiBase}/api/invoices/from-regis`,
+        payload,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      Swal.fire("สำเร็จ", "สร้างใบแจ้งหนี้เรียบร้อยแล้ว", "success");
+
+      refreshRegisList();
+    } catch (err) {
+      // 🔍 [DEBUG 6] ดู Error ถ้าพัง
+      console.error("❌ [DEBUG] 6. API Error Details:", {
+        message: err.message,
+        responseStatus: err.response?.status,
+        responseData: err.response?.data,
+      });
+
+      Swal.fire(
+        "เกิดข้อผิดพลาด",
+        err.response?.data?.message ||
+          err.response?.data?.error ||
+          "สร้างไม่สำเร็จ",
+        "error"
+      );
     }
   };
 
@@ -171,8 +360,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-            ? payload
-            : [];
+          ? payload
+          : [];
 
         setUsers(list);
       } catch (err) {
@@ -238,12 +427,11 @@ export default function Registration() {
     resizeStartRef.current = {
       startX: e.clientX,
       startWidth: drawerWidth,
-      drawerLeft
+      drawerLeft,
     };
 
     e.preventDefault();
   };
-
 
   useEffect(() => {
     const handleMouseMove = (e) => {
@@ -331,8 +519,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-            ? payload
-            : [];
+          ? payload
+          : [];
         setTypes(list);
         cacheHelpers.save("regis_types_cache", list);
       } catch (err) {
@@ -362,8 +550,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-            ? payload
-            : [];
+          ? payload
+          : [];
         setCompanies(list);
         cacheHelpers.save("regis_companies_cache", list);
       } catch (err) {
@@ -386,8 +574,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-            ? payload
-            : [];
+          ? payload
+          : [];
         setCustomers(list);
         cacheHelpers.save("regis_customers_cache", list);
       } catch (err) {
@@ -407,8 +595,8 @@ export default function Registration() {
         const list = Array.isArray(res.data?.data)
           ? res.data.data
           : Array.isArray(res.data)
-            ? res.data
-            : [];
+          ? res.data
+          : [];
         const normalized = list
           .map((row) => ({
             code:
@@ -426,10 +614,10 @@ export default function Registration() {
             default_price:
               Number(
                 row.amount ||
-                row.unit_price ||
-                row.price ||
-                row.default_price ||
-                0
+                  row.unit_price ||
+                  row.price ||
+                  row.default_price ||
+                  0
               ) || 0,
           }))
           .filter((r) => r.code || r.name);
@@ -458,8 +646,8 @@ export default function Registration() {
         const list = Array.isArray(payload?.data)
           ? payload.data
           : Array.isArray(payload)
-            ? payload
-            : [];
+          ? payload
+          : [];
         const normalizedItems = list.map((row) =>
           normalizeLineItem({
             id: row.id,
@@ -603,10 +791,11 @@ export default function Registration() {
       const list = Array.isArray(payload?.data)
         ? payload.data
         : Array.isArray(payload)
-          ? payload
-          : [];
+        ? payload
+        : [];
 
       setAllRegis(list);
+      console.log(list)
     } catch (err) {
       console.error("Failed to load all regis:", err);
       setAllRegis([]);
@@ -637,8 +826,7 @@ export default function Registration() {
   };
 
   const displayValue = (idx, field, value) => {
-    const isFocused =
-      focusedField.idx === idx && focusedField.field === field;
+    const isFocused = focusedField.idx === idx && focusedField.field === field;
     return isFocused && Number(value) === 0 ? "" : value;
   };
 
@@ -647,7 +835,8 @@ export default function Registration() {
 
     const customerName =
       entry.form.customer ||
-      customers.find((c) => String(c.id) === String(entry.form.customerId))?.name ||
+      customers.find((c) => String(c.id) === String(entry.form.customerId))
+        ?.name ||
       "ไม่ทราบชื่อ";
 
     const confirm = await Swal.fire({
@@ -768,7 +957,7 @@ export default function Registration() {
   };
 
   const handleFormClear = () => {
-    setManualForm(prev => ({
+    setManualForm((prev) => ({
       ...prev,
       customer: "",
       purpose: "",
@@ -786,13 +975,13 @@ export default function Registration() {
     cacheHelpers.save(LINE_ITEMS_CACHE_KEY, []);
   };
 
-
   const handleCloseDrawer = () => {
     setIsDrawerOpen(false);
   };
 
   const validateForm = () => {
     const errors = [];
+
     if (!selectedType) {
       errors.push("กรุณาเลือกประเภทงานทะเบียน");
     }
@@ -811,7 +1000,8 @@ export default function Registration() {
     const cleanedItems = rawItems.filter(
       (it) =>
         it &&
-        (it.product_code ||
+        (it.is_description_only ||
+          it.product_code ||
           (it.quantity && it.quantity > 0) ||
           (it.unit_price && it.unit_price > 0))
     );
@@ -820,6 +1010,8 @@ export default function Registration() {
       errors.push("กรุณาเลือกรายการสินค้า/บริการอย่างน้อย 1 รายการ");
     } else {
       cleanedItems.forEach((it, idx) => {
+        if (it.is_description_only) return;
+
         if (!it.product_code) {
           errors.push(`แถวที่ ${idx + 1}: กรุณาเลือกรหัสสินค้า/บัญชี`);
         }
@@ -880,7 +1072,6 @@ export default function Registration() {
     const baseList = allRegis;
 
     return baseList.map((row) => {
-
       const typeObj =
         types.find(
           (t) =>
@@ -904,7 +1095,11 @@ export default function Registration() {
           purpose: row.project_name || row.project || "",
           dueDate: (row.date_finish || row.due_date || "").slice(0, 10),
           prepare: row.prepared_by || "",
-          createdByName: row.created_by_name || row.prepared_by_name || row.prepared_by || "",
+          createdByName:
+            row.created_by_name ||
+            row.prepared_by_name ||
+            row.prepared_by ||
+            "",
         },
         summary: {
           subtotal: Number(row.subtotal || 0),
@@ -915,19 +1110,19 @@ export default function Registration() {
         },
         items: Array.isArray(row.items || row.regis_items)
           ? (row.items || row.regis_items).map((it) =>
-            normalizeLineItem({
-              id: it.id,
-              product_code: it.product_code || "",
-              description: it.description || "",
-              unit_price: Number(it.amount || it.unit_price || 0) || 0,
-              quantity: Number(it.quantity || 1) || 1,
-              item_discount: Number(it.item_discount || 0) || 0,
-              item_wht_mode: it.item_wht_mode || "none",
-              item_wht_value: Number(it.item_wht_value || 0) || 0,
-              item_vat_percent: it.item_vat_percent,
-              remark: it.remark || "",
-            })
-          )
+              normalizeLineItem({
+                id: it.id,
+                product_code: it.product_code || "",
+                description: it.description || "",
+                unit_price: Number(it.amount || it.unit_price || 0) || 0,
+                quantity: Number(it.quantity || 1) || 1,
+                item_discount: Number(it.item_discount || 0) || 0,
+                item_wht_mode: it.item_wht_mode || "none",
+                item_wht_value: Number(it.item_wht_value || 0) || 0,
+                item_vat_percent: it.item_vat_percent,
+                remark: it.remark || "",
+              })
+            )
           : [],
       };
     });
@@ -998,9 +1193,7 @@ export default function Registration() {
 
   const modalEntry = useMemo(() => {
     if (!selectedRegisId) return null;
-    return previewEntries.find(
-      (e) => String(e.id) === String(selectedRegisId)
-    );
+    return previewEntries.find((e) => String(e.id) === String(selectedRegisId));
   }, [selectedRegisId, previewEntries]);
 
   const handleLinkCompany = async () => {
@@ -1042,13 +1235,13 @@ export default function Registration() {
         (prev || []).map((row) =>
           String(row.id) === String(modalEntry.id)
             ? {
-              ...row,
-              sme_company_id: Number(targetCompanyId),
-              sme_company_name:
-                companies.find(
-                  (c) => String(c.id) === String(targetCompanyId)
-                )?.company_name || row.sme_company_name,
-            }
+                ...row,
+                sme_company_id: Number(targetCompanyId),
+                sme_company_name:
+                  companies.find(
+                    (c) => String(c.id) === String(targetCompanyId)
+                  )?.company_name || row.sme_company_name,
+              }
             : row
         )
       );
@@ -1124,12 +1317,15 @@ export default function Registration() {
               ? null
               : Number(it.item_vat_percent) || 0,
           remark: it.remark || "",
+
+          is_description_only: it.is_description_only ? 1 : 0,
         })),
       };
 
       const res = await axios.post(`${apiBase}/api/regis`, payload, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
+      console.log(res);
 
       alert("บันทึกงานทะเบียนสำเร็จ");
 
@@ -1141,7 +1337,6 @@ export default function Registration() {
       } catch (refreshErr) {
         console.error("Failed to refresh regis list:", refreshErr);
       }
-
     } catch (err) {
       console.error("Save error:", err);
       const msg =
@@ -1216,7 +1411,6 @@ export default function Registration() {
         padding: "24px",
       }}
     >
-
       <div className="regis-container">
         <header className="regis-header">
           <div className="regis-title">งานทะเบียน</div>
@@ -1242,8 +1436,9 @@ export default function Registration() {
           <div className="regis-grid">
             {types.map((item) => (
               <div
-                className={`regis-card ${selectedType?.id === item.id ? "selected" : ""
-                  }`}
+                className={`regis-card ${
+                  selectedType?.id === item.id ? "selected" : ""
+                }`}
                 key={item.id || item.type_code}
                 onClick={() => handleSelectType(item)}
               >
@@ -1354,8 +1549,9 @@ export default function Registration() {
                   {showCustomerList && filteredCustomerOptions.length > 0 && (
                     <div className="regis-autocomplete-menu">
                       {filteredCustomerOptions.slice(0, 20).map((c) => {
-                        const label = `${c.name || ""}${c.code ? ` (${c.code})` : ""
-                          }`.trim();
+                        const label = `${c.name || ""}${
+                          c.code ? ` (${c.code})` : ""
+                        }`.trim();
                         return (
                           <button
                             type="button"
@@ -1447,8 +1643,9 @@ export default function Registration() {
                   {showCompanyList && filteredCompanyOptions.length > 0 && (
                     <div className="regis-autocomplete-menu">
                       {filteredCompanyOptions.slice(0, 20).map((c) => {
-                        const label = `${c.company_name || c.name || ""}${c.code ? ` (${c.code})` : ""
-                          }`.trim();
+                        const label = `${c.company_name || c.name || ""}${
+                          c.code ? ` (${c.code})` : ""
+                        }`.trim();
                         return (
                           <button
                             type="button"
@@ -1562,12 +1759,12 @@ export default function Registration() {
                     }}
                     disabled={
                       filterType ||
-                        filterCustomer ||
-                        filterOrderNo ||
-                        filterCompany ||
-                        filterPurpose ||
-                        filterDateFrom ||
-                        filterDateTo
+                      filterCustomer ||
+                      filterOrderNo ||
+                      filterCompany ||
+                      filterPurpose ||
+                      filterDateFrom ||
+                      filterDateTo
                         ? false
                         : true
                     }
@@ -1575,34 +1772,34 @@ export default function Registration() {
                       padding: "10px 14px",
                       background:
                         filterType ||
-                          filterCustomer ||
-                          filterOrderNo ||
-                          filterCompany ||
-                          filterPurpose ||
-                          filterDateFrom ||
-                          filterDateTo
+                        filterCustomer ||
+                        filterOrderNo ||
+                        filterCompany ||
+                        filterPurpose ||
+                        filterDateFrom ||
+                        filterDateTo
                           ? "linear-gradient(135deg, #ef4444 0%, #dc2626 100%)"
                           : "#e5e7eb",
                       color:
                         filterType ||
-                          filterCustomer ||
-                          filterOrderNo ||
-                          filterCompany ||
-                          filterPurpose ||
-                          filterDateFrom ||
-                          filterDateTo
+                        filterCustomer ||
+                        filterOrderNo ||
+                        filterCompany ||
+                        filterPurpose ||
+                        filterDateFrom ||
+                        filterDateTo
                           ? "#ffffff"
                           : "#9ca3af",
                       border: "none",
                       borderRadius: "8px",
                       cursor:
                         filterType ||
-                          filterCustomer ||
-                          filterOrderNo ||
-                          filterCompany ||
-                          filterPurpose ||
-                          filterDateFrom ||
-                          filterDateTo
+                        filterCustomer ||
+                        filterOrderNo ||
+                        filterCompany ||
+                        filterPurpose ||
+                        filterDateFrom ||
+                        filterDateTo
                           ? "pointer"
                           : "default",
                       fontSize: "13px",
@@ -1610,12 +1807,12 @@ export default function Registration() {
                       width: "100%",
                       boxShadow:
                         filterType ||
-                          filterCustomer ||
-                          filterOrderNo ||
-                          filterCompany ||
-                          filterPurpose ||
-                          filterDateFrom ||
-                          filterDateTo
+                        filterCustomer ||
+                        filterOrderNo ||
+                        filterCompany ||
+                        filterPurpose ||
+                        filterDateFrom ||
+                        filterDateTo
                           ? "0 2px 6px rgba(239, 68, 68, 0.2)"
                           : "none",
                       transition: "all 0.2s",
@@ -1655,39 +1852,55 @@ export default function Registration() {
                 >
                   {/* === Badge + จำนวนรายการ === */}
                   <div className="d-flex justify-content-between align-items-center flex-wrap ms-3 me-4">
-
                     <div className="regis-summary-badge">
                       {entry.type?.type_name || entry.type?.type_code || "-"}
-
                     </div>
 
                     <div className="regis-summary-orderbox">
                       <div className="regis-summary-orderbox-name">
-                       ผู้สร้าง: {entry.form.createdByName || "-"}
+                        ผู้สร้าง: {entry.form.createdByName || "-"}
                       </div>
-                        <div className="regis-summary-orderbox-name">
-                       ผู้จัดทำ: {entry.form.prepare || "-"}
+                      <div className="regis-summary-orderbox-name">
+                        ผู้จัดทำ: {entry.form.prepare || "-"}
                       </div>
                       <div className="regis-summary-orderbox-number">
                         {entry.form.orderNo || "-"}
                       </div>
-                    
                     </div>
-                    
 
-                    <button
-                      type="button"
-                      className="regis-card-close-btn delete-btn"
-                      onClick={(e) => handleDeleteRegis(entry, e)}
-                    >
-                      <span className="regis-card-close-icon" aria-hidden="true">
-                        <i className="bi bi-trash3-fill"></i>
-                      </span>
-                      <span className="regis-card-close-label">ลบงานทะเบียน</span>
-                    </button>
+                    <div className="d-flex gap-2 mt-2">
+                      {/* ✅ เพิ่มปุ่มสร้าง Invoice ตรงนี้ ✅ */}
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1"
+                        style={{
+                          border: "1px solid #e0e7ff",
+                          background: "#fff",
+                        }}
+                        onClick={(e) => handleCreateInvoice(entry, e)}
+                      >
+                        <i className="bi bi-receipt-cutoff"></i>
+                        <span>ออกบิล</span>
+                      </button>
 
+                      {/* ปุ่มลบอันเดิม */}
+                      <button
+                        type="button"
+                        className="regis-card-close-btn delete-btn"
+                        onClick={(e) => handleDeleteRegis(entry, e)}
+                      >
+                        <span
+                          className="regis-card-close-icon"
+                          aria-hidden="true"
+                        >
+                          <i className="bi bi-trash3-fill"></i>
+                        </span>
+                        <span className="regis-card-close-label">
+                          ลบงานทะเบียน
+                        </span>
+                      </button>
+                    </div>
                   </div>
-
 
                   {/* === Block รายละเอียดเอกสาร === */}
                   <div className="regis-summary-block">
@@ -1760,8 +1973,6 @@ export default function Registration() {
                         {entry.form.customerAddress || "ไม่ระบุ"}
                       </span>
                     </div> */}
-
-
                   </div>
                   <div className="regis-summary-block">
                     {(() => {
@@ -1769,28 +1980,39 @@ export default function Registration() {
                       if (!item) {
                         return (
                           <div className="regis-summary-chip">
-                            <span className="regis-summary-label">ไม่มีรายการสินค้า/บริการ</span>
+                            <span className="regis-summary-label">
+                              ไม่มีรายการสินค้า/บริการ
+                            </span>
                           </div>
                         );
                       }
 
-                      const amount = (item.quantity * item.unit_price).toFixed(2);
+                      const amount = (item.quantity * item.unit_price).toFixed(
+                        2
+                      );
 
                       return (
                         <div className="regis-items-grid">
                           {entry.items?.map((item, index) => {
-                            const amount = (item.quantity * item.unit_price).toFixed(2);
+                            const amount = (
+                              item.quantity * item.unit_price
+                            ).toFixed(2);
 
                             return (
                               <div key={index} className="regis-item-box">
-                                <span className="regis-item-head">{item.product_code || "-"}</span>
-                                <span className="regis-item-desc">{item.description || "-"}</span>
-                                <span className="regis-item-amount">{amount}</span>
+                                <span className="regis-item-head">
+                                  {item.product_code || "-"}
+                                </span>
+                                <span className="regis-item-desc">
+                                  {item.description || "-"}
+                                </span>
+                                <span className="regis-item-amount">
+                                  {amount}
+                                </span>
                               </div>
                             );
                           })}
                         </div>
-
                       );
                     })()}
                   </div>
@@ -1865,8 +2087,7 @@ export default function Registration() {
         {selectedType && (
           <>
             <div
-              className={`regis-drawer-backdrop ${isDrawerOpen ? "open" : ""
-                }`}
+              className={`regis-drawer-backdrop ${isDrawerOpen ? "open" : ""}`}
               onClick={handleCloseDrawer}
             />
             <aside
@@ -1885,7 +2106,9 @@ export default function Registration() {
                     <h5 className="manual-title mb-1">กรอกข้อมูลงานทะเบียน</h5>
                     <div className="d-flex flex-wrap align-items-center gap-2">
                       <span className="badge bg-primary-subtle text-primary fw-semibold px-3 py-2 rounded-pill">
-                        {selectedType?.type_name || selectedType?.type_code || ""}
+                        {selectedType?.type_name ||
+                          selectedType?.type_code ||
+                          ""}
                       </span>
 
                       {manualForm.orderNo && (
@@ -1909,34 +2132,46 @@ export default function Registration() {
                 {/* STEP INDICATOR */}
                 <ol className="regis-steps">
                   <li
-                    className={`regis-step ${currentStep === 1 ? "active" : ""}`}
+                    className={`regis-step ${
+                      currentStep === 1 ? "active" : ""
+                    }`}
                     onClick={() => goToStep(1)}
                   >
                     <span className="regis-step-index">1</span>
                     <div className="regis-step-text">
-                      <div className="regis-step-title">เลือกบริษัท SME & โปรเจ็กต์</div>
+                      <div className="regis-step-title">
+                        เลือกบริษัท SME & โปรเจ็กต์
+                      </div>
                       <div className="regis-step-sub">ข้อมูลหัวเอกสาร</div>
                     </div>
                   </li>
 
                   <li
-                    className={`regis-step ${currentStep === 2 ? "active" : ""}`}
+                    className={`regis-step ${
+                      currentStep === 2 ? "active" : ""
+                    }`}
                     onClick={() => goToStep(2)}
                   >
                     <span className="regis-step-index">2</span>
                     <div className="regis-step-text">
                       <div className="regis-step-title">ข้อมูลลูกค้า</div>
-                      <div className="regis-step-sub">ชื่อ / เลขผู้เสียภาษี / ที่อยู่</div>
+                      <div className="regis-step-sub">
+                        ชื่อ / เลขผู้เสียภาษี / ที่อยู่
+                      </div>
                     </div>
                   </li>
 
                   <li
-                    className={`regis-step ${currentStep === 3 ? "active" : ""}`}
+                    className={`regis-step ${
+                      currentStep === 3 ? "active" : ""
+                    }`}
                     onClick={() => goToStep(3)}
                   >
                     <span className="regis-step-index">3</span>
                     <div className="regis-step-text">
-                      <div className="regis-step-title">รายการสินค้า/บริการ</div>
+                      <div className="regis-step-title">
+                        รายการสินค้า/บริการ
+                      </div>
                       <div className="regis-step-sub">VAT · WHT · ส่วนลด</div>
                     </div>
                   </li>
@@ -1945,12 +2180,16 @@ export default function Registration() {
                 {/* ERROR LIST */}
                 {formErrors.length > 0 && (
                   <div className="error-list" role="alert">
-                    <div className="fw-semibold mb-1">กรุณาตรวจสอบข้อมูลต่อไปนี้:</div>
+                    <div className="fw-semibold mb-1">
+                      กรุณาตรวจสอบข้อมูลต่อไปนี้:
+                    </div>
                     <ul className="mb-0 ps-3">
                       {formErrors.slice(0, 5).map((msg, idx) => (
                         <li key={idx}>{msg}</li>
                       ))}
-                      {formErrors.length > 5 && <li>...และข้อผิดพลาดอื่นๆ อีก</li>}
+                      {formErrors.length > 5 && (
+                        <li>...และข้อผิดพลาดอื่นๆ อีก</li>
+                      )}
                     </ul>
                   </div>
                 )}
@@ -1958,11 +2197,15 @@ export default function Registration() {
                 {/* ข้อมูลคำขอ / โปรเจ็กต์ */}
                 <section
                   ref={step1Ref}
-                  className={`regis-form-section ${currentStep === 1 ? "active" : "inactive"}`}
+                  className={`regis-form-section ${
+                    currentStep === 1 ? "active" : "inactive"
+                  }`}
                 >
                   <div className="regis-form-section-header">
                     <div>
-                      <h6 className="regis-form-section-title">STEP 1 · ข้อมูลคำขอ / โปรเจ็กต์</h6>
+                      <h6 className="regis-form-section-title">
+                        STEP 1 · ข้อมูลคำขอ / โปรเจ็กต์
+                      </h6>
                       <p className="regis-form-section-description">
                         เลือกบริษัท SME และระบุชื่อโปรเจ็กต์ของงานนี้
                       </p>
@@ -1972,7 +2215,6 @@ export default function Registration() {
                   <div className="card shadow-sm regis-card-section">
                     <div className="card-body">
                       <div className="row g-3">
-
                         {/* บริษัท SME */}
                         <div className="col-md-5">
                           <label className="form-label fw-semibold small regis-label">
@@ -1984,7 +2226,10 @@ export default function Registration() {
                               className="form-select form-select-sm"
                               value={manualForm.smeCompanyId}
                               onChange={(e) => {
-                                handleFormChange("smeCompanyId", e.target.value);
+                                handleFormChange(
+                                  "smeCompanyId",
+                                  e.target.value
+                                );
                                 setLinkCompanyError("");
                               }}
                             >
@@ -2007,13 +2252,17 @@ export default function Registration() {
                           </div>
 
                           {linkCompanyError && (
-                            <div className="small text-danger mt-1">{linkCompanyError}</div>
+                            <div className="small text-danger mt-1">
+                              {linkCompanyError}
+                            </div>
                           )}
                         </div>
 
                         {/* ORDER NO */}
                         <div className="col-md-4">
-                          <label className="form-label fw-semibold small">Order No.</label>
+                          <label className="form-label fw-semibold small">
+                            Order No.
+                          </label>
                           <input
                             className="form-control form-control-sm"
                             value={manualForm.orderNo}
@@ -2029,7 +2278,9 @@ export default function Registration() {
                           <select
                             className="form-select form-select-sm"
                             value={manualForm.prepared}
-                            onChange={(e) => handleFormChange("prepared", e.target.value)}
+                            onChange={(e) =>
+                              handleFormChange("prepared", e.target.value)
+                            }
                           >
                             <option value="">-- เลือกผู้จัดทำ --</option>
                             {users.map((u) => (
@@ -2048,7 +2299,9 @@ export default function Registration() {
                           <input
                             className="form-control form-control-sm"
                             value={manualForm.purpose}
-                            onChange={(e) => handleFormChange("purpose", e.target.value)}
+                            onChange={(e) =>
+                              handleFormChange("purpose", e.target.value)
+                            }
                             placeholder="เช่น ต่ออายุ / ยื่นขอใหม่ / จดทะเบียน ฯลฯ"
                           />
                         </div>
@@ -2062,7 +2315,9 @@ export default function Registration() {
                             type="date"
                             className="form-control form-control-sm"
                             value={manualForm.dueDate}
-                            onChange={(e) => handleFormChange("dueDate", e.target.value)}
+                            onChange={(e) =>
+                              handleFormChange("dueDate", e.target.value)
+                            }
                           />
                         </div>
                       </div>
@@ -2073,13 +2328,18 @@ export default function Registration() {
                 {/* ข้อมูลลูกค้า */}
                 <section
                   ref={step2Ref}
-                  className={`regis-form-section ${currentStep === 2 ? "active" : "inactive"}`}
+                  className={`regis-form-section ${
+                    currentStep === 2 ? "active" : "inactive"
+                  }`}
                 >
                   <div className="regis-form-section-header">
                     <div>
-                      <h6 className="regis-form-section-title">STEP 2 · ข้อมูลลูกค้า</h6>
+                      <h6 className="regis-form-section-title">
+                        STEP 2 · ข้อมูลลูกค้า
+                      </h6>
                       <p className="regis-form-section-description">
-                        เลือกชื่อลูกค้า ระบบจะเติมที่อยู่และเลขผู้เสียภาษีอัตโนมัติ
+                        เลือกชื่อลูกค้า
+                        ระบบจะเติมที่อยู่และเลขผู้เสียภาษีอัตโนมัติ
                       </p>
                     </div>
                   </div>
@@ -2087,7 +2347,6 @@ export default function Registration() {
                   <div className="card shadow-sm regis-card-section">
                     <div className="card-body">
                       <div className="row g-3">
-
                         {/* ลูกค้า */}
                         <div className="col-md-5">
                           <label className="form-label fw-semibold small regis-label-required">
@@ -2096,7 +2355,9 @@ export default function Registration() {
                           <select
                             className="form-select form-select-sm"
                             value={manualForm.customerId}
-                            onChange={(e) => handleCustomerSelect(e.target.value)}
+                            onChange={(e) =>
+                              handleCustomerSelect(e.target.value)
+                            }
                           >
                             <option value="">เลือกจากรายชื่อ</option>
                             {customers.map((c) => (
@@ -2109,23 +2370,31 @@ export default function Registration() {
 
                         {/* เลขผู้เสียภาษี */}
                         <div className="col-md-3">
-                          <label className="form-label fw-semibold small">เลขผู้เสียภาษี</label>
+                          <label className="form-label fw-semibold small">
+                            เลขผู้เสียภาษี
+                          </label>
                           <input
                             className="form-control form-control-sm"
                             value={manualForm.customerTaxId}
-                            onChange={(e) => handleFormChange("customerTaxId", e.target.value)}
+                            onChange={(e) =>
+                              handleFormChange("customerTaxId", e.target.value)
+                            }
                           />
                         </div>
                       </div>
 
                       {/* ที่อยู่ */}
                       <div className="mt-3">
-                        <label className="form-label fw-semibold small">ที่อยู่ลูกค้า</label>
+                        <label className="form-label fw-semibold small">
+                          ที่อยู่ลูกค้า
+                        </label>
                         <textarea
                           rows={2}
                           className="form-control form-control-sm"
                           value={manualForm.customerAddress}
-                          onChange={(e) => handleFormChange("customerAddress", e.target.value)}
+                          onChange={(e) =>
+                            handleFormChange("customerAddress", e.target.value)
+                          }
                           placeholder="เลขที่ / แขวง / อำเภอ / จังหวัด / รหัสไปรษณีย์"
                         />
                       </div>
@@ -2136,11 +2405,15 @@ export default function Registration() {
                 {/* รายการสินค้า/บริการ */}
                 <section
                   ref={step3Ref}
-                  className={`regis-form-section ${currentStep === 3 ? "active" : "inactive"}`}
+                  className={`regis-form-section ${
+                    currentStep === 3 ? "active" : "inactive"
+                  }`}
                 >
                   <div className="regis-form-section-header">
                     <div>
-                      <h6 className="regis-form-section-title">STEP 3 · รายการสินค้า/บริการ</h6>
+                      <h6 className="regis-form-section-title">
+                        STEP 3 · รายการสินค้า/บริการ
+                      </h6>
                       <p className="regis-form-section-description">
                         ระบุรายการ ค่าบริการ VAT WHT และส่วนลดแต่ละรายการ
                       </p>
@@ -2175,22 +2448,68 @@ export default function Registration() {
                           </thead>
 
                           <tbody>
-                            {(lineItems.length > 0 ? lineItems : [normalizeLineItem()]).map(
-                              (row, idx, arr) => (
+                            {(lineItems.length > 0
+                              ? lineItems
+                              : [normalizeLineItem()]
+                            ).map((row, idx, arr) => {
+                              // ถ้าเป็นแถว description-only → แสดงเฉพาะ textarea สำหรับรายละเอียด
+                              if (row.is_description_only ) {
+                                return (
+                                  <tr key={idx}>
+                                    <td colSpan={9}>
+                                      <textarea
+                                        className="form-control form-control-sm"
+                                        placeholder="กรอกรายละเอียดเพิ่มเติม..."
+                                        value={row.description}
+                                        onChange={(e) =>
+                                          handleLineChange(
+                                            idx,
+                                            "description",
+                                            e.target.value
+                                          )
+                                        }
+                                        style={{ minHeight: "60px" }}
+                                      />
+                                    </td>
+                                    
+
+                                    {/* DELETE BUTTON */}
+                                    <td className="text-center">
+                                      <button
+                                        type="button"
+                                        className="btn btn-outline-danger btn-sm"
+                                        onClick={() => handleRemoveRow(idx)}
+                                      >
+                                        <i className="bi bi-trash"></i>
+                                      </button>
+                                    </td>
+                                  </tr>
+                                );
+                              }
+
+                              // ถ้าไม่ใช่ description-only → แสดงข้อมูลสินค้าปกติในตาราง
+                              return (
                                 <tr key={idx}>
-                                  <td className="text-center small">{idx + 1}</td>
+                                  <td className="text-center small">
+                                    {idx + 1}
+                                  </td>
 
                                   {/* PRODUCT */}
                                   <td>
                                     <select
                                       className="form-select form-select-sm mb-1"
                                       value={row.product_code}
-                                      onChange={(e) => handleSelectCatalog(idx, e.target.value)}
+                                      onChange={(e) =>
+                                        handleSelectCatalog(idx, e.target.value)
+                                      }
                                     >
-                                      <option value="">เลือกสินค้า/บริการ</option>
+                                      <option value="">
+                                        เลือกสินค้า/บริการ
+                                      </option>
                                       {itemCatalog.map((it) => (
                                         <option key={it.code} value={it.code}>
-                                          {it.code} {it.name ? `- ${it.name}` : ""}
+                                          {it.code}{" "}
+                                          {it.name ? `- ${it.name}` : ""}
                                         </option>
                                       ))}
                                     </select>
@@ -2200,7 +2519,11 @@ export default function Registration() {
                                       className="form-control form-control-sm"
                                       value={row.description}
                                       onChange={(e) =>
-                                        handleLineChange(idx, "description", e.target.value)
+                                        handleLineChange(
+                                          idx,
+                                          "description",
+                                          e.target.value
+                                        )
                                       }
                                       placeholder="รายละเอียด..."
                                     />
@@ -2211,12 +2534,25 @@ export default function Registration() {
                                     <input
                                       type="number"
                                       className="form-control form-control-sm text-end"
-                                      value={displayValue(idx, "quantity", row.quantity)}
+                                      value={displayValue(
+                                        idx,
+                                        "quantity",
+                                        row.quantity
+                                      )}
                                       onChange={(e) =>
-                                        handleLineChange(idx, "quantity", Number(e.target.value))
+                                        handleLineChange(
+                                          idx,
+                                          "quantity",
+                                          Number(e.target.value)
+                                        )
                                       }
                                       onFocus={(e) =>
-                                        handleNumericFocus(idx, "quantity", row.quantity, e)
+                                        handleNumericFocus(
+                                          idx,
+                                          "quantity",
+                                          row.quantity,
+                                          e
+                                        )
                                       }
                                       onBlur={handleNumericBlur}
                                     />
@@ -2227,12 +2563,25 @@ export default function Registration() {
                                     <input
                                       type="number"
                                       className="form-control form-control-sm text-end"
-                                      value={displayValue(idx, "unit_price", row.unit_price)}
+                                      value={displayValue(
+                                        idx,
+                                        "unit_price",
+                                        row.unit_price
+                                      )}
                                       onChange={(e) =>
-                                        handleLineChange(idx, "unit_price", Number(e.target.value))
+                                        handleLineChange(
+                                          idx,
+                                          "unit_price",
+                                          Number(e.target.value)
+                                        )
                                       }
                                       onFocus={(e) =>
-                                        handleNumericFocus(idx, "unit_price", row.unit_price, e)
+                                        handleNumericFocus(
+                                          idx,
+                                          "unit_price",
+                                          row.unit_price,
+                                          e
+                                        )
                                       }
                                       onBlur={handleNumericBlur}
                                     />
@@ -2243,7 +2592,11 @@ export default function Registration() {
                                     <input
                                       type="number"
                                       className="form-control form-control-sm text-end"
-                                      value={displayValue(idx, "item_discount", row.item_discount)}
+                                      value={displayValue(
+                                        idx,
+                                        "item_discount",
+                                        row.item_discount
+                                      )}
                                       onChange={(e) =>
                                         handleLineChange(
                                           idx,
@@ -2269,7 +2622,11 @@ export default function Registration() {
                                       className="form-select form-select-sm"
                                       value={row.item_wht_mode}
                                       onChange={(e) =>
-                                        handleLineChange(idx, "item_wht_mode", e.target.value)
+                                        handleLineChange(
+                                          idx,
+                                          "item_wht_mode",
+                                          e.target.value
+                                        )
                                       }
                                     >
                                       <option value="none">ไม่มี</option>
@@ -2283,7 +2640,11 @@ export default function Registration() {
                                     <input
                                       type="number"
                                       className="form-control form-control-sm text-end"
-                                      value={displayValue(idx, "item_wht_value", row.item_wht_value)}
+                                      value={displayValue(
+                                        idx,
+                                        "item_wht_value",
+                                        row.item_wht_value
+                                      )}
                                       onChange={(e) =>
                                         handleLineChange(
                                           idx,
@@ -2318,7 +2679,11 @@ export default function Registration() {
                                         const val = e.target.value;
                                         const next =
                                           val === "" ? null : Number(val);
-                                        handleLineChange(idx, "item_vat_percent", next);
+                                        handleLineChange(
+                                          idx,
+                                          "item_vat_percent",
+                                          next
+                                        );
                                       }}
                                     >
                                       <option value="">-</option>
@@ -2337,7 +2702,11 @@ export default function Registration() {
                                       className="form-control form-control-sm"
                                       value={row.remark}
                                       onChange={(e) =>
-                                        handleLineChange(idx, "remark", e.target.value)
+                                        handleLineChange(
+                                          idx,
+                                          "remark",
+                                          e.target.value
+                                        )
                                       }
                                     />
                                   </td>
@@ -2349,7 +2718,9 @@ export default function Registration() {
                                         type="button"
                                         className="btn btn-outline-danger btn-sm"
                                         onClick={() =>
-                                          confirmDelete().then((ok) => ok && handleRemoveRow(idx))
+                                          confirmDelete().then(
+                                            (ok) => ok && handleRemoveRow(idx)
+                                          )
                                         }
                                       >
                                         <i className="bi bi-trash" />
@@ -2357,10 +2728,28 @@ export default function Registration() {
                                     )}
                                   </td>
                                 </tr>
-                              )
-                            )}
+                              );
+                            })}
                           </tbody>
                         </table>
+                        <div className="mt-2 d-flex gap-2">
+                          <button
+                            type="button"
+                            className="btn btn-outline-secondary btn-sm"
+                            onClick={handleAddRow}
+                          >
+                            + เพิ่มแถว (สินค้า)
+                          </button>
+
+                          <button
+                            type="button"
+                            className="btn btn-outline-primary btn-sm"
+                            onClick={handleAddDescriptionOnly}
+                          >
+                            + เพิ่มรายละเอียด (ข้อความ)
+                          </button>
+                        </div>
+
                         <datalist id="vat-options-list">
                           <option value="" label="-" />
                           {vatInputOptions.map((v) => (
@@ -2373,12 +2762,16 @@ export default function Registration() {
                       <div className="row g-2 mt-2 regis-summary-row-inline">
                         <div className="col-md-3">
                           <div className="input-group input-group-sm">
-                            <span className="input-group-text">ส่วนลดทั้งบิล</span>
+                            <span className="input-group-text">
+                              ส่วนลดทั้งบิล
+                            </span>
                             <input
                               type="number"
                               className="form-control text-end"
                               value={billDiscount}
-                              onChange={(e) => setBillDiscount(Number(e.target.value))}
+                              onChange={(e) =>
+                                setBillDiscount(Number(e.target.value))
+                              }
                             />
                           </div>
                         </div>
@@ -2446,7 +2839,6 @@ export default function Registration() {
                   </div>
                 </div>
               </div>
-              
             </aside>
           </>
         )}

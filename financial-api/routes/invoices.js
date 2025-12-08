@@ -199,6 +199,137 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
  * Routes
  * ──────────────────────────────────────────────────────────── */
 
+// 📄 GET /api/invoices — รายการใบแจ้งหนี้ของทีม (aggregate receipts กันซ้ำแถว)
+router.get('/', authenticateToken, async (req, res) => {
+  const { company_id, team_id, page = 1, limit = 25 } = req.query;
+  const userId = req.user.id;
+
+  if (!company_id) return res.status(400).json({ error: 'company_id is required' });
+  if (!team_id) return res.status(400).json({ error: 'team_id is required' });
+
+  try {
+    // ตรวจสอบสิทธิ์ทีม
+    const [check] = await db.promise().query(
+      'SELECT 1 FROM teams_users WHERE user_id = ? AND team_id = ?',
+      [userId, team_id]
+    );
+    if (check.length === 0) {
+      return res.status(403).json({ error: 'คุณไม่มีสิทธิ์ดูทีมนี้' });
+    }
+
+    const offset = (parseInt(page) - 1) * parseInt(limit);
+
+    const sql = `
+      SELECT 
+        q.*,
+        u.username AS created_by_username,
+        qi.description,
+        qi.product_code,
+        r.receipt_refs
+      FROM quotations q
+      LEFT JOIN users u ON q.created_by = u.id
+      LEFT JOIN (
+        SELECT quotation_id, description, product_code
+        FROM quotation_items
+        WHERE id IN (SELECT MIN(id) FROM quotation_items GROUP BY quotation_id)
+      ) qi ON qi.quotation_id = q.id
+      LEFT JOIN (
+        SELECT invoice_id, GROUP_CONCAT(receipt_ref ORDER BY receipt_date ASC SEPARATOR ', ') AS receipt_refs
+        FROM receipts
+        GROUP BY invoice_id
+      ) r ON r.invoice_id = q.id
+      WHERE q.company_id = ?
+        AND q.team_id = ?
+        AND q.is_invoice = 1
+        AND q.invoice_ref IS NOT NULL AND q.invoice_ref != ''
+      ORDER BY q.created_at DESC
+      LIMIT ? OFFSET ?;
+    `;
+
+    const params = [company_id, team_id, parseInt(limit), (parseInt(page) - 1) * parseInt(limit)];
+    const [rows] = await db.promise().query(sql, params);
+
+    const [countRes] = await db.promise().query(
+      `
+      SELECT COUNT(*) AS total
+      FROM quotations 
+      WHERE company_id = ? AND team_id = ? 
+        AND is_invoice = 1
+        AND invoice_ref IS NOT NULL AND invoice_ref != ''
+      `,
+      [company_id, team_id]
+    );
+
+    res.json({
+      data: rows,
+      total: countRes[0].total,
+      page: parseInt(page),
+      limit: parseInt(limit),
+    });
+  } catch (err) {
+    console.error('❌ GET invoices error:', err);
+    res.status(500).json({ error: 'Failed to fetch invoices' });
+  }
+});
+
+// 📤 GET /api/invoices/:id — ดึงใบแจ้งหนี้ (กันสิทธิ์)
+router.get('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const [[row]] = await db.promise().query('SELECT * FROM quotations WHERE id = ? AND is_invoice = 1', [id]);
+    if (!row) return res.status(404).json({ error: 'ไม่พบข้อมูลใบแจ้งหนี้' });
+
+    const fmt = (d) => (d instanceof Date ? d.toLocaleDateString('sv-SE') : toDateOnly(d));
+    row.invoice_date = fmt(row.invoice_date);
+    row.due_date = fmt(row.due_date);
+
+    const [items] = await db.promise().query('SELECT * FROM quotation_items WHERE quotation_id = ?', [id]);
+    row.items = items;
+
+    res.json(row);
+  } catch (err) {
+    console.error('Fetch invoice error:', err);
+    res.status(500).json({ error: 'เกิดข้อผิดพลาดในการดึงข้อมูลใบแจ้งหนี้' });
+  }
+});
+
+// 🗑️ DELETE /api/invoices/:id — ลบใบแจ้งหนี้ (กันสิทธิ์)
+router.delete('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
+  const { id } = req.params;
+  const connection = await db.promise().getConnection();
+
+  try {
+    // ถ้ามีใบเสร็จแล้ว ไม่อนุญาตให้ลบ
+    const [[chk]] = await connection.query(
+      `SELECT (SELECT COUNT(*) FROM receipts r WHERE r.invoice_id = q.id) AS rc
+         FROM quotations q WHERE q.id = ? AND q.is_invoice = 1`,
+      [id]
+    );
+    if (!chk) return res.status(404).json({ error: 'ไม่พบใบแจ้งหนี้' });
+    if (Number(chk.rc) > 0) {
+      return res.status(400).json({ error: 'มีใบเสร็จผูกอยู่ ไม่สามารถลบใบแจ้งหนี้ได้' });
+    }
+
+    await connection.beginTransaction();
+    await connection.query('DELETE FROM quotation_items WHERE quotation_id = ?', [id]);
+    const [result] = await connection.query('DELETE FROM quotations WHERE id = ? AND is_invoice = 1', [id]);
+    await connection.commit();
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'ไม่พบใบแจ้งหนี้ที่ต้องการลบ' });
+    }
+
+    res.json({ success: true, message: '🗑️ ลบใบแจ้งหนี้สำเร็จ' });
+  } catch (err) {
+    await connection.rollback();
+    console.error('❌ Delete invoice error:', err);
+    res.status(500).json({ error: 'เกิดข้อผิดพลาดในการลบใบแจ้งหนี้' });
+  } finally {
+    connection.release();
+  }
+});
+
 // ➕ POST /api/invoices — สร้างใบแจ้งหนี้ + รายการ
 router.post('/', authenticateToken, async (req, res) => {
   const {
@@ -463,136 +594,9 @@ router.put('/:id/status', authenticateToken, ensureInvoiceAccess, async (req, re
   }
 });
 
-// 📄 GET /api/invoices — รายการใบแจ้งหนี้ของทีม (aggregate receipts กันซ้ำแถว)
-router.get('/', authenticateToken, async (req, res) => {
-  const { company_id, team_id, page = 1, limit = 25 } = req.query;
-  const userId = req.user.id;
 
-  if (!company_id) return res.status(400).json({ error: 'company_id is required' });
-  if (!team_id) return res.status(400).json({ error: 'team_id is required' });
 
-  try {
-    // ตรวจสอบสิทธิ์ทีม
-    const [check] = await db.promise().query(
-      'SELECT 1 FROM teams_users WHERE user_id = ? AND team_id = ?',
-      [userId, team_id]
-    );
-    if (check.length === 0) {
-      return res.status(403).json({ error: 'คุณไม่มีสิทธิ์ดูทีมนี้' });
-    }
 
-    const offset = (parseInt(page) - 1) * parseInt(limit);
-
-    const sql = `
-      SELECT 
-        q.*,
-        u.username AS created_by_username,
-        qi.description,
-        qi.product_code,
-        r.receipt_refs
-      FROM quotations q
-      LEFT JOIN users u ON q.created_by = u.id
-      LEFT JOIN (
-        SELECT quotation_id, description, product_code
-        FROM quotation_items
-        WHERE id IN (SELECT MIN(id) FROM quotation_items GROUP BY quotation_id)
-      ) qi ON qi.quotation_id = q.id
-      LEFT JOIN (
-        SELECT invoice_id, GROUP_CONCAT(receipt_ref ORDER BY receipt_date ASC SEPARATOR ', ') AS receipt_refs
-        FROM receipts
-        GROUP BY invoice_id
-      ) r ON r.invoice_id = q.id
-      WHERE q.company_id = ?
-        AND q.team_id = ?
-        AND q.is_invoice = 1
-        AND q.invoice_ref IS NOT NULL AND q.invoice_ref != ''
-      ORDER BY q.created_at DESC
-      LIMIT ? OFFSET ?;
-    `;
-
-    const params = [company_id, team_id, parseInt(limit), (parseInt(page) - 1) * parseInt(limit)];
-    const [rows] = await db.promise().query(sql, params);
-
-    const [countRes] = await db.promise().query(
-      `
-      SELECT COUNT(*) AS total
-      FROM quotations 
-      WHERE company_id = ? AND team_id = ? 
-        AND is_invoice = 1
-        AND invoice_ref IS NOT NULL AND invoice_ref != ''
-      `,
-      [company_id, team_id]
-    );
-
-    res.json({
-      data: rows,
-      total: countRes[0].total,
-      page: parseInt(page),
-      limit: parseInt(limit),
-    });
-  } catch (err) {
-    console.error('❌ GET invoices error:', err);
-    res.status(500).json({ error: 'Failed to fetch invoices' });
-  }
-});
-
-// 📤 GET /api/invoices/:id — ดึงใบแจ้งหนี้ (กันสิทธิ์)
-router.get('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
-  const { id } = req.params;
-
-  try {
-    const [[row]] = await db.promise().query('SELECT * FROM quotations WHERE id = ? AND is_invoice = 1', [id]);
-    if (!row) return res.status(404).json({ error: 'ไม่พบข้อมูลใบแจ้งหนี้' });
-
-    const fmt = (d) => (d instanceof Date ? d.toLocaleDateString('sv-SE') : toDateOnly(d));
-    row.invoice_date = fmt(row.invoice_date);
-    row.due_date = fmt(row.due_date);
-
-    const [items] = await db.promise().query('SELECT * FROM quotation_items WHERE quotation_id = ?', [id]);
-    row.items = items;
-
-    res.json(row);
-  } catch (err) {
-    console.error('Fetch invoice error:', err);
-    res.status(500).json({ error: 'เกิดข้อผิดพลาดในการดึงข้อมูลใบแจ้งหนี้' });
-  }
-});
-
-// 🗑️ DELETE /api/invoices/:id — ลบใบแจ้งหนี้ (กันสิทธิ์)
-router.delete('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
-  const { id } = req.params;
-  const connection = await db.promise().getConnection();
-
-  try {
-    // ถ้ามีใบเสร็จแล้ว ไม่อนุญาตให้ลบ
-    const [[chk]] = await connection.query(
-      `SELECT (SELECT COUNT(*) FROM receipts r WHERE r.invoice_id = q.id) AS rc
-         FROM quotations q WHERE q.id = ? AND q.is_invoice = 1`,
-      [id]
-    );
-    if (!chk) return res.status(404).json({ error: 'ไม่พบใบแจ้งหนี้' });
-    if (Number(chk.rc) > 0) {
-      return res.status(400).json({ error: 'มีใบเสร็จผูกอยู่ ไม่สามารถลบใบแจ้งหนี้ได้' });
-    }
-
-    await connection.beginTransaction();
-    await connection.query('DELETE FROM quotation_items WHERE quotation_id = ?', [id]);
-    const [result] = await connection.query('DELETE FROM quotations WHERE id = ? AND is_invoice = 1', [id]);
-    await connection.commit();
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ error: 'ไม่พบใบแจ้งหนี้ที่ต้องการลบ' });
-    }
-
-    res.json({ success: true, message: '🗑️ ลบใบแจ้งหนี้สำเร็จ' });
-  } catch (err) {
-    await connection.rollback();
-    console.error('❌ Delete invoice error:', err);
-    res.status(500).json({ error: 'เกิดข้อผิดพลาดในการลบใบแจ้งหนี้' });
-  } finally {
-    connection.release();
-  }
-});
 
 // 🗑️ DELETE /api/invoices/:id/items/:itemId — ลบ item เดี่ยว (กันสิทธิ์)
 router.delete('/:id/items/:itemId', authenticateToken, ensureInvoiceAccess, async (req, res) => {

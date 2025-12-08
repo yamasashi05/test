@@ -314,7 +314,8 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
                                             <Form.Control
                                                 type="number"
                                                 min={0}
-                                                value={it.quantity}
+                                                
+                                                value={it.quantity || ""}
                                                 onChange={e => handleItemChange(idx, 'quantity', Number(e.target.value))}
                                                 style={{ width: 80, background: '#f9f9f9' }}
                                                 placeholder="จำนวนใน IV"
@@ -326,7 +327,8 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
                                                 type="number"
                                                 min={0}
                                                 max={it.quantity}
-                                                value={it.cn_quantity}
+                                                placeholder = "0"
+                                                value={it.cn_quantity || ""}
                                                 onChange={e =>
                                                     handleItemChange(
                                                         idx,
@@ -335,7 +337,7 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
                                                     )
                                                 }
                                                 style={{ width: 80, background: '#fff3cd' }}
-                                                placeholder="จำนวนคืน"
+                                                // placeholder="จำนวนคืน"
                                             />
                                         </td>
                                         {/* ราคาต่อหน่วย */}
@@ -343,7 +345,8 @@ function CreditNoteForm({ quotation, company, teamId, onClose }) {
                                             <Form.Control
                                                 type="number"
                                                 min={0}
-                                                value={it.cn_unit_price}
+                                             
+                                                value={it.cn_unit_price || ""}
                                                 onChange={e => handleItemChange(idx, 'cn_unit_price', Number(e.target.value))}
                                                 style={{ width: 100, background: '#f9f9f9' }}
                                                 placeholder="ราคา/หน่วย"

@@ -1,15 +1,17 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect } from "react";
 import "./RegistrationPaper.css";
 import logo from "./favicon.jpg";
 import axios from "axios";
 import { useParams } from "react-router-dom";
+
+const ITEMS_PER_PAGE = 8;
 
 function ThaiBahtText(num) {
   num = Number(num);
   if (isNaN(num)) return "";
 
   const txtNumArr = ["ศูนย์", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"];
-  const txtDigitArr = ["", "", "ร้อย", "พัน", "หมื่น", "แสน", "ล้าน"];
+  const txtDigitArr = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน", "ล้าน"];
 
   let baht = Math.floor(num);
   let satang = Math.round((num - baht) * 100);
@@ -49,13 +51,11 @@ function ThaiBahtText(num) {
   return result;
 }
 
-
-export default function RegistrationPaper({ copyType = "ต้นฉบับ", propId = null }) {
+export default function RegistrationPaper({ copyType = "สำเนา", propId = null }) {
   const { id: paramId } = useParams();
   const id = propId || paramId;
   const [regis, setRegis] = useState({});
   const [loading, setLoading] = useState(true);
-
 
   const token = localStorage.getItem("token");
   const apiBase = process.env.REACT_APP_API_URL;
@@ -78,10 +78,6 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
     return `${day} ${month} ${year}`;
   }
 
-
-  const pageNumber = 1;
-  const totalPages = 1;
-
   useEffect(() => {
     if (!id) return;
     axios
@@ -93,8 +89,6 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
         const order = data.order || data.regis || data;
         const items = data.items || data.regis_items || [];
 
-     
-
         const mappedItems = items.map((i) => {
           const price = Number(i.amount || 0);
           const qty = Number(i.quantity || 0);
@@ -103,7 +97,6 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
           const productCode = i.product_code || "";
           const discountAmount = Number(i.item_discount || 0);
 
-          // WHT -----------------------------------------
           let wht = 0;
           if (i.item_wht_mode === "percent") {
             wht = lineTotal * (Number(i.item_wht_value || 0) / 100);
@@ -111,7 +104,6 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
             wht = Number(i.item_wht_value || 0);
           }
 
-          // VAT -----------------------------------------
           let vat = lineTotal * (vatPercent / 100);
 
           return {
@@ -131,7 +123,6 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
           };
         });
 
-        // SUMMARY รวมทั้งใบ -----------------------------
         const total = mappedItems.reduce((sum, i) => sum + i.lineTotal, 0);
         const totalWht = mappedItems.reduce((sum, i) => sum + i.wht, 0);
         const totalVat = mappedItems.reduce((sum, i) => sum + i.vat, 0);
@@ -181,12 +172,12 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
           net,
         };
 
+        console.log(mapped)
+
         setRegis(mapped);
       })
       .catch((err) => {
-        console.warn("ใช้ Mock Data เนื่องจาก API มีปัญหา", err);
-
-
+        console.warn("ใช้ Mock Data แทนเพราะโหลด API ไม่ได้", err);
       })
       .finally(() => setLoading(false));
   }, [id, apiBase, token]);
@@ -195,254 +186,303 @@ export default function RegistrationPaper({ copyType = "ต้นฉบับ", 
     return <div className="rdoc-loading">กำลังโหลด...</div>;
   }
 
-  return (
-    <div className="rdoc-a4-paper">
-      {/* ================= HEADER ================= */}
-      <div className="rdoc-header">
-        {/* LEFT SIDE */}
-        <div className="rdoc-left-block">
-          <div className="rdoc-header-top">
-            <img className="rdoc-logo" src={logo} alt="logo" />
-            <div className="rdoc-company-en">{regis.smecompanynameen}</div>
-          </div>
+  const allItems = regis.items || [];
+  const pages = (() => {
+    if (allItems.length === 0) return [[]];
+    const chunks = [];
+    for (let i = 0; i < allItems.length; i += ITEMS_PER_PAGE) {
+      chunks.push(allItems.slice(i, i + ITEMS_PER_PAGE));
+    }
+    return chunks;
+  })();
+  const totalPages = pages.length;
 
-          <div className="rdoc-header-bottom-left">
-            <div className="rdoc-company-th">{regis.smecompanyname}</div>
-            <div className="rdoc-address">
-              {regis.smeaddress}
-            </div>
-            <div className="rdoc-tax">
-              เลขผู้เสียภาษี {regis.sme_tax_id} | สำนักงานใหญ่
-            </div>
-            <div className="rdoc-contact">
-              📞 {regis.sme_tel} &nbsp;&nbsp; ✉️ {regis.sme_email} &nbsp;&nbsp; 🌐
-              {regis.sme_website}
-            </div>
-          </div>
-        </div>
+  const renderTableRows = (pageItems, pageIdx) => {
+    const rows = [...pageItems];
+    while (rows.length < ITEMS_PER_PAGE) {
+      rows.push({ __empty: true });
+    }
 
-        {/* RIGHT SIDE */}
-        <div className="rdoc-right">
-          <div className="rdoc-right-title">
-            งานทะเบียน
-            <span className="rdoc-right-title-gray">Registration</span>
-            <span style={{
-              color: "#6b7280",
-              fontWeight: "400",
-              fontSize: "14px",
-              margin: "0px 4px 0px 4px",
-            }}>|</span>
-            <span className="" style={{
-              color: "#6b7280",
-              fontWeight: "600",
-              fontSize: "12px",
-            }}>{copyType}</span>
-          </div>
-
-          <div className="rdoc-right-info">
-            <div>
-              <b>เลขที่เอกสาร:</b> {regis.orderNo || "-"}
-            </div>
-            <div>
-              <b>วันที่ออกเอกสาร:</b> {fmt(regis.createdAt)}
-            </div>
-            <div >
-              <b>วันที่นัดหมาย:</b> {fmt(regis.dueDate)}
-
-
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="rdoc-divider"></div>
-
-      {/* ================= DETAIL SECTION ================= */}
-      <div className="rdoc-section-title">รายละเอียดการลงทะเบียน</div>
-
-      <div className="rdoc-meta">
-        {/* LEFT */}
-        <div className="rdoc-meta-col">
-          <div className="rdoc-info-block">
-            <b>ชื่อลูกค้า:</b> {regis.customerName}
-            <div className="rdoc-meta-en">Customer Name</div>
-          </div>
-
-          <div className="rdoc-info-block">
-            <b>เลขที่ผู้เสียภาษี</b> {regis.customer_tax_id}
-            <div className="rdoc-meta-en">Tax ID</div>
-          </div>
-
-          <div className="rdoc-info-block">
-            <b>ที่อยู่ลูกค้า:</b> {regis.address} เขต {regis.district} กรุงเทพฯ {regis.zipcode}
-            <div className="rdoc-meta-en">Customer Address</div>
-          </div>
-
-        </div>
-
-
-        {/* RIGHT */}
-        <div className="rdoc-meta-col">
-          <div className="rdoc-info-block">
-            <b>ผู้เตรียมข้อมูล:</b> {regis.preparedBy}
-            <div className="rdoc-meta-en">Prepared By</div>
-          </div>
-
-          <div className="rdoc-info-block">
-            <b>ชื่อโปรเจ็ค</b> {regis.purpose}
-            <div className="rdoc-meta-en">Purpose</div>
-          </div>
-        </div>
-      </div>
-
-      {/* ================= TABLE ================= */}
-      <table className="rdoc-table">
-        <thead>
-          <tr>
-            <th style={{ width: 43 }}>เลขที่<br /><span className="qdoc-th-en">NO</span></th>
-            <th style={{ width: "30%" }}>รายการ<br /><span className="qdoc-th-en">Description</span></th>
-            <th style={{ width: 70 }}>จำนวน<br /><span className="qdoc-th-en">Quantity</span></th>
-            <th style={{ width: 94 }}>ราคา/หน่วย<br /><span className="qdoc-th-en">Unit Price</span></th>
-            <th style={{ width: 60 }}>ส่วนลด<br /><span className="qdoc-th-en">Discount</span></th>
-            <th style={{ width: 60 }}>หัก ณ ที่จ่าย<br /><span className="qdoc-th-en">WHT</span></th>
-            <th style={{ width: 60 }}>VAT<br /><span className="qdoc-th-en">VAT</span></th>
-            <th style={{ width: 110 }}>จำนวนเงิน (THB)<br /><span className="qdoc-th-en">Amount</span></th>
+    return rows.map((item, idx) => {
+      const displayIndex = pageIdx * ITEMS_PER_PAGE + idx + 1;
+      if (item.__empty) {
+        return (
+          <tr key={`empty-${pageIdx}-${idx}`}>
+            <td className="rdoc-td-center">&nbsp;</td>
+            <td className="rdoc-td-desc">&nbsp;</td>
+            <td className="rdoc-td-center">&nbsp;</td>
+            <td className="rdoc-td-right">&nbsp;</td>
+            <td className="qdoc-text-right">&nbsp;</td>
+            <td className="qdoc-text-right">&nbsp;</td>
+            <td className="qdoc-text-right">&nbsp;</td>
+            <td className="rdoc-td-right">&nbsp;</td>
           </tr>
-        </thead>
+        );
+      }
 
-        <tbody>
-          {(regis.items || []).map((item, idx) => (
-            <tr key={idx}>
-              <td className="rdoc-td-center">{idx + 1}</td>
-              <td className="rdoc-td-desc">
-                <div className="rdoc-bold">{item.desc}</div>
-                {item.remark && (
-                  <div className="rdoc-details">: {item.remark}</div>
-                )}
-              </td>
-              <td className="rdoc-td-center">{item.qty}</td>
-              <td className="rdoc-td-right">
-                {item.price?.toLocaleString()}
-              </td>
-              <td className="qdoc-text-right">
-                {Number(item.dcText) === 0 ? "-" : item.dcText}
-              </td>
-              <td className="qdoc-text-right">
-                {Number(item.whtText) === 0 ? "-" : item.whtText}
-              </td>
+      return (
+        <tr key={`${pageIdx}-${idx}`}>
+          <td className="rdoc-td-center">{displayIndex}</td>
+          <td className="rdoc-td-desc">
+            <div className="rdoc-bold">{item.desc}</div>
+            {item.remark && (
+              <div className="rdoc-details">: {item.remark}</div>
+            )}
+          </td>
+          <td className="rdoc-td-center">{item.qty}</td>
+          <td className="rdoc-td-right">
+            {item.price?.toLocaleString()}
+          </td>
+          <td className="qdoc-text-right">
+            {Number(item.dcText) === 0 ? "-" : item.dcText}
+          </td>
+          <td className="qdoc-text-right">
+            {Number(item.whtText) === 0 ? "-" : item.whtText}
+          </td>
 
-              <td className="qdoc-text-right">
-                {Number(item.vatText) === 0 ? "-" : item.vatText}
-              </td>
-              <td className="rdoc-td-right">
-                {item.lineTotal?.toLocaleString()}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {/* ================= AMOUNT IN WORDS (OUTSIDE TABLE) ================= */}
+          <td className="qdoc-text-right">
+            {Number(item.vatText) === 0 ? "-" : item.vatText}
+          </td>
+          <td className="rdoc-td-right">
+            {item.lineTotal?.toLocaleString()}
+          </td>
+        </tr>
+      );
+    });
+  };
+
+  return (
+    <>
+      {pages.map((pageItems, pageIdx) => {
+        const isLast = pageIdx === totalPages - 1;
+        return (
+          <div
+            className="rdoc-a4-paper"
+            key={pageIdx}
+            style={{ pageBreakAfter: isLast ? "auto" : "always" }}
+          >
+            {/* ================= HEADER ================= */}
+            <div className="rdoc-header">
+              {/* LEFT SIDE */}
+              <div className="rdoc-left-block">
+                <div className="rdoc-header-top">
+                  <img className="rdoc-logo" src={logo} alt="logo" />
+                  <div className="rdoc-company-en">{regis.smecompanynameen}</div>
+                </div>
+
+                <div className="rdoc-header-bottom-left">
+                  <div className="rdoc-company-th">{regis.smecompanyname}</div>
+                  <div className="rdoc-address">
+                    {regis.smeaddress}
+                  </div>
+                  <div className="rdoc-tax">
+                    เลขผู้เสียภาษี {regis.sme_tax_id} | สำนักงานใหญ่
+                  </div>
+                  <div className="rdoc-contact">
+                    โทร {regis.sme_tel} &nbsp;&nbsp; อีเมล {regis.sme_email} &nbsp;&nbsp; เว็บไซต์
+                    {regis.sme_website}
+                  </div>
+                </div>
+              </div>
+
+              {/* RIGHT SIDE */}
+              <div className="rdoc-right">
+                <div className="rdoc-right-title">
+                  งานทะเบียน
+                  <span className="rdoc-right-title-gray">Registration</span>
+                  <span style={{
+                    color: "#6b7280",
+                    fontWeight: "400",
+                    fontSize: "14px",
+                    margin: "0px 4px 0px 4px",
+                  }}>|</span>
+                  <span className="" style={{
+                    color: "#6b7280",
+                    fontWeight: "600",
+                    fontSize: "12px",
+                  }}>{copyType}</span>
+                </div>
+
+                <div className="rdoc-right-info">
+                  <div>
+                    <b>เลขที่เอกสาร:</b> {regis.orderNo || "-"}
+                  </div>
+                  <div>
+                    <b>วันที่ออกเอกสาร:</b> {fmt(regis.createdAt)}
+                  </div>
+                  <div >
+                    <b>วันที่ดำเนินการ:</b> {fmt(regis.dueDate)}
 
 
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          marginTop: "16px",
-          gap: "20px",
-        }}
-      >
-        {/* LEFT — จำนวนเงินเป็นข้อความ */}
-        <div
-          style={{
-            marginTop: "px",
-            border: "1px solid #e5e7eb",
-            padding: "12px 16px",
-            borderRadius: "8px",
-            fontSize: "14px",
-            color: "#374151",
-            background: "#f9fafb",
-            width: "fit-content",
-            minWidth: "300px",
-            flex: "1",
-          }}
-        >
-          <b>จำนวนเงิน:</b> {ThaiBahtText(regis.net)}
-        </div>
-
-        {/* RIGHT — SUMMARY BOX */}
-        <div className="rdoc-summary"
-          style={{
-            flex: "1",
-            display: "flex",
-            justifyContent: "flex-end"
-          }}>
-          <div className="rdoc-summary-box">
-            <div className="rdoc-summary-row">
-              <span>รวมเงิน</span>
-              <span>{(regis.total ?? 0).toLocaleString()}</span>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div className="rdoc-summary-row">
-              <span>มูลค่ายกเว้นภาษี</span>
-              <span>{(regis.taxExemptTotal ?? 0).toLocaleString()}</span>
+            <div className="rdoc-divider"></div>
+
+            {/* ================= DETAIL SECTION ================= */}
+            <div className="rdoc-section-title">รายละเอียดการลงทะเบียน</div>
+
+            <div className="rdoc-meta">
+              {/* LEFT */}
+              <div className="rdoc-meta-col">
+                <div className="rdoc-info-block">
+                  <b>ชื่อลูกค้า:</b> {regis.customerName}
+                  <div className="rdoc-meta-en">Customer Name</div>
+                </div>
+
+                <div className="rdoc-info-block">
+                  <b>เลขผู้เสียภาษี</b> {regis.customer_tax_id}
+                  <div className="rdoc-meta-en">Tax ID</div>
+                </div>
+
+                <div className="rdoc-info-block">
+                  <b>ที่อยู่ลูกค้า:</b> {regis.address} แขวง {regis.district} เขต/อำเภอ {regis.zipcode}
+                  <div className="rdoc-meta-en">Customer Address</div>
+                </div>
+
+              </div>
+
+
+              {/* RIGHT */}
+              <div className="rdoc-meta-col">
+                <div className="rdoc-info-block">
+                  <b>ผู้เตรียมข้อมูล:</b> {regis.preparedBy}
+                  <div className="rdoc-meta-en">Prepared By</div>
+                </div>
+
+                <div className="rdoc-info-block">
+                  <b>ชื่อโปรเจ็ก:</b> {regis.purpose}
+                  <div className="rdoc-meta-en">Purpose</div>
+                </div>
+              </div>
             </div>
 
-            <div className="rdoc-summary-row">
-              <span>มูลค่าสินค้าที่ต้องเสียภาษี</span>
-              <span>{(regis.taxableTotal ?? 0).toLocaleString()}</span>
-            </div>
+            {/* ================= TABLE ================= */}
+            <table className="rdoc-table">
+              <thead>
+                <tr>
+                  <th style={{ width: 43 }}>เลขที่<br /><span className="qdoc-th-en">NO</span></th>
+                  <th style={{ width: "30%" }}>รายการ<br /><span className="qdoc-th-en">Description</span></th>
+                  <th style={{ width: 70 }}>จำนวน<br /><span className="qdoc-th-en">Quantity</span></th>
+                  <th style={{ width: 94 }}>ราคา/หน่วย<br /><span className="qdoc-th-en">Unit Price</span></th>
+                  <th style={{ width: 60 }}>ส่วนลด<br /><span className="qdoc-th-en">Discount</span></th>
+                  <th style={{ width: 60 }}>หัก ณ ที่จ่าย<br /><span className="qdoc-th-en">WHT</span></th>
+                  <th style={{ width: 60 }}>VAT<br /><span className="qdoc-th-en">VAT</span></th>
+                  <th style={{ width: 110 }}>จำนวนเงิน (THB)<br /><span className="qdoc-th-en">Amount</span></th>
+                </tr>
+              </thead>
 
-            <div className="rdoc-summary-row">
-              <span>VAT</span>
-              <span>{(regis.vat ?? 0).toLocaleString()}</span>
-            </div>
+              <tbody>
+                {renderTableRows(pageItems, pageIdx)}
+              </tbody>
+            </table>
 
-            <div className="rdoc-summary-row">
-              <span>WHT</span>
-              <span>{(regis.wht ?? 0).toLocaleString()}</span>
-            </div>
+            {isLast && (
+              <>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
+                    marginTop: "16px",
+                    gap: "20px",
+                  }}
+                >
+                  {/* LEFT : จำนวนเงินทั้งสิ้นที่เป็นตัวหนังสือ */}
+                  <div
+                    style={{
+                      marginTop: "px",
+                      border: "1px solid #e5e7eb",
+                      padding: "12px 16px",
+                      borderRadius: "8px",
+                      fontSize: "14px",
+                      color: "#374151",
+                      background: "#f9fafb",
+                      width: "fit-content",
+                      minWidth: "300px",
+                      flex: "1",
+                    }}
+                  >
+                    <b>จำนวนเงินทั้งสิ้น:</b> {ThaiBahtText(regis.net)}
+                  </div>
 
-            <div className="rdoc-summary-row rdoc-summary-net">
-              <span>ยอดสุทธิ</span>
-              <span>{(regis.net ?? 0).toLocaleString()}</span>
+                  {/* RIGHT : SUMMARY BOX */}
+                  <div className="rdoc-summary"
+                    style={{
+                      flex: "1",
+                      display: "flex",
+                      justifyContent: "flex-end"
+                    }}>
+                    <div className="rdoc-summary-box">
+                      <div className="rdoc-summary-row">
+                        <span>รวมเงิน</span>
+                        <span>{(regis.total ?? 0).toLocaleString()}</span>
+                      </div>
+
+                      <div className="rdoc-summary-row">
+                        <span>มูลค่าก่อนภาษีมูลค่าเพิ่ม</span>
+                        <span>{(regis.taxExemptTotal ?? 0).toLocaleString()}</span>
+                      </div>
+
+                      <div className="rdoc-summary-row">
+                        <span>มูลค่าก่อนภาษีมูลค่าเพิ่มที่ต้องเสียภาษี</span>
+                        <span>{(regis.taxableTotal ?? 0).toLocaleString()}</span>
+                      </div>
+
+                      <div className="rdoc-summary-row">
+                        <span>VAT</span>
+                        <span>{(regis.vat ?? 0).toLocaleString()}</span>
+                      </div>
+
+                      <div className="rdoc-summary-row">
+                        <span>WHT</span>
+                        <span>{(regis.wht ?? 0).toLocaleString()}</span>
+                      </div>
+
+                      <div className="rdoc-summary-row rdoc-summary-net">
+                        <span>ยอดสุทธิ</span>
+                        <span>{(regis.net ?? 0).toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* ================= SIGNATURE ================= */}
+                <div className="rdoc-signature">
+                  {/* LEFT: Customer Signature */}
+                  <div className="rdoc-sign-block">
+                    <div className="rdoc-sign-line"></div>
+                    <div className="rdoc-sign-label">
+                      ผู้จัดทำข้อมูล / Customer Signature
+                    </div>
+                    <div className="rdoc-sign-date">
+                      วันที่ ______________________
+                    </div>
+                  </div>
+
+                  {/* RIGHT: Authorized Signature */}
+                  <div className="rdoc-sign-block">
+                    <div className="rdoc-sign-line"></div>
+                    <div className="rdoc-sign-label">
+                      ผู้อนุมัติ / Authorized Signature
+                    </div>
+                    <div className="rdoc-sign-date">
+                      วันที่ ______________________
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* ================= FOOTER ================= */}
+            <div className="rdoc-footer">
+              หน้า {pageIdx + 1} / {totalPages}
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* ================= SIGNATURE ================= */}
-      <div className="rdoc-signature">
-        {/* LEFT: Customer Signature */}
-        <div className="rdoc-sign-block">
-          <div className="rdoc-sign-line"></div>
-          <div className="rdoc-sign-label">
-            ผู้บันทึกข้อมูล / Customer Signature
-          </div>
-          <div className="rdoc-sign-date">
-            วันที่ ______________________
-          </div>
-        </div>
-
-        {/* RIGHT: Authorized Signature */}
-        <div className="rdoc-sign-block">
-          <div className="rdoc-sign-line"></div>
-          <div className="rdoc-sign-label">
-            ผู้อนุมัติ / Authorized Signature
-          </div>
-          <div className="rdoc-sign-date">
-            วันที่ ______________________
-          </div>
-        </div>
-      </div>
-
-
-
-      {/* ================= FOOTER ================= */}
-      <div className="rdoc-footer">
-        หน้า {pageNumber} / {totalPages}
-      </div>
-    </div>
+        );
+      })}
+    </>
   );
 }

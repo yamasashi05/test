@@ -196,9 +196,11 @@ function QuotationPage({
             `${process.env.REACT_APP_API_URL}/api/quotations`,
             { params, headers }
           );
+           console.log(res)
           const data = res.data?.data || [];
           allData.push(...data);
         }
+        
       } else {
         const params = { company_id: companyId, team_id: teamId, limit: 100 };
         const res = await axios.get(
@@ -238,6 +240,8 @@ function QuotationPage({
         receiptWith: withReceiptRef,
         receiptWithout: withoutReceiptRef,
       });
+
+     
     } catch (err) {
       console.error(err);
     } finally {
