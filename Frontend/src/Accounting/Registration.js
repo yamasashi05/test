@@ -52,7 +52,6 @@ const normalizeLineItem = (item = {}) => {
       ? parsedVat
       : defaultVat;
 
-
   const isDesc =
     item.is_description_only === true ||
     item.is_description_only === 1 ||
@@ -137,52 +136,57 @@ export default function Registration() {
   const step3Ref = useRef(null);
 
   const normalizeItem = (item = {}) => ({
-  ...BLANK_LINE_ITEM,
-  ...item,
-  is_description_only: isDescriptionRow(item),
-});
+    ...BLANK_LINE_ITEM,
+    ...item,
+    is_description_only: isDescriptionRow(item),
+  });
 
   const isDescriptionRow = (item = {}) => {
-  const normalizeText = (val) =>
-    typeof val === "string" ? val.trim().toLowerCase() : "";
+    const normalizeText = (val) =>
+      typeof val === "string" ? val.trim().toLowerCase() : "";
 
-  const flag = item?.is_description_only;
-  const normalizedFlag = normalizeText(flag);
-  if (
-    flag === true ||
-    flag === 1 ||
-    normalizedFlag === "1" ||
-    normalizedFlag === "true"
-  ) {
-    return true;
-  }
+    const flag = item?.is_description_only;
+    const normalizedFlag = normalizeText(flag);
+    if (
+      flag === true ||
+      flag === 1 ||
+      normalizedFlag === "1" ||
+      normalizedFlag === "true"
+    ) {
+      return true;
+    }
 
-  const typeFields = [
-    normalizeText(item?.item_type),
-    normalizeText(item?.type),
-    normalizeText(item?.line_type),
-    normalizeText(item?.lineType),
-  ];
-  if (
-    typeFields.some((t) =>
-      ["description", "description-only", "description_only", "desc"].includes(
-        t
+    const typeFields = [
+      normalizeText(item?.item_type),
+      normalizeText(item?.type),
+      normalizeText(item?.line_type),
+      normalizeText(item?.lineType),
+    ];
+    if (
+      typeFields.some((t) =>
+        [
+          "description",
+          "description-only",
+          "description_only",
+          "desc",
+        ].includes(t)
       )
-    )
-  ) {
-    return true;
-  }
+    ) {
+      return true;
+    }
 
-  const hasProductCode = Boolean(item?.product_code);
-  const qty = Number(item?.quantity) || 0;
-  const price = Number(item?.unit_price) || 0;
-  const amount = qty * price;
-  const hasVat = Number(item?.item_vat_percent) > 0;
-  const hasWht = Number(item?.item_wht_value) > 0;
-  const hasDiscount = Number(item?.item_discount) > 0;
+    const hasProductCode = Boolean(item?.product_code);
+    const qty = Number(item?.quantity) || 0;
+    const price = Number(item?.unit_price) || 0;
+    const amount = qty * price;
+    const hasVat = Number(item?.item_vat_percent) > 0;
+    const hasWht = Number(item?.item_wht_value) > 0;
+    const hasDiscount = Number(item?.item_discount) > 0;
 
-  return !hasProductCode && amount === 0 && !hasVat && !hasWht && !hasDiscount;
-};
+    return (
+      !hasProductCode && amount === 0 && !hasVat && !hasWht && !hasDiscount
+    );
+  };
 
   const handleAddDescriptionOnly = () => {
     setLineItems((prev) => {
@@ -190,7 +194,7 @@ export default function Registration() {
         ...prev,
         {
           ...BLANK_LINE_ITEM,
-          is_description_only: true, 
+          is_description_only: true,
           product_code: "",
           description: "",
           quantity: 1,
@@ -226,16 +230,12 @@ export default function Registration() {
     }
   };
 
-  
-
   const handleCreateInvoice = async (entry, e) => {
-    
     // 1. หยุด Event ไม่ให้คลิกทะลุไปโดนการ์ดด้านหลัง
     if (e) e.stopPropagation();
 
     // ดึงข้อมูลจาก form object
     const formData = entry.form || {};
-   
 
     // 2. เช็ค ID
     if (!entry.id) {
@@ -286,11 +286,7 @@ export default function Registration() {
       },
     });
 
-  
-   
-
     if (!isConfirmed || !formValues) {
-     
       return;
     }
 
@@ -303,9 +299,6 @@ export default function Registration() {
         due_date: formValues.due_date,
       };
 
-   
-    
-
       // รับ response กลับมาดูด้วย
       const res = await axios.post(
         `${apiBase}/api/invoices/from-regis`,
@@ -314,8 +307,6 @@ export default function Registration() {
           headers: { Authorization: `Bearer ${token}` },
         }
       );
-
-    
 
       Swal.fire("สำเร็จ", "สร้างใบแจ้งหนี้เรียบร้อยแล้ว", "success");
 
@@ -373,7 +364,6 @@ export default function Registration() {
           : [];
 
         setUsers(list);
-     
       } catch (err) {
         console.error("Failed to load users", err);
         setUsers([]);
@@ -805,6 +795,7 @@ export default function Registration() {
         : [];
 
       setAllRegis(list);
+      console.log(list)
     } catch (err) {
       console.error("Failed to load all regis:", err);
       setAllRegis([]);
@@ -1019,7 +1010,6 @@ export default function Registration() {
       errors.push("กรุณาเลือกรายการสินค้า/บริการอย่างน้อย 1 รายการ");
     } else {
       cleanedItems.forEach((it, idx) => {
-        
         if (it.is_description_only) return;
 
         if (!it.product_code) {
@@ -1327,16 +1317,15 @@ export default function Registration() {
               ? null
               : Number(it.item_vat_percent) || 0,
           remark: it.remark || "",
-          
-          
-          is_description_only: it.is_description_only ? 1 : 0 
+
+          is_description_only: it.is_description_only ? 1 : 0,
         })),
       };
 
       const res = await axios.post(`${apiBase}/api/regis`, payload, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
-      console.log(res)
+      console.log(res);
 
       alert("บันทึกงานทะเบียนสำเร็จ");
 
@@ -2463,14 +2452,14 @@ export default function Registration() {
                               ? lineItems
                               : [normalizeLineItem()]
                             ).map((row, idx, arr) => {
-                              // ⭐ ถ้าเป็นแถวรายละเอียดอย่างเดียว
-                              if (row.is_description_only) {
+                              // ถ้าเป็นแถว description-only → แสดงเฉพาะ textarea สำหรับรายละเอียด
+                              if (row.is_description_only ) {
                                 return (
                                   <tr key={idx}>
                                     <td colSpan={9}>
                                       <textarea
                                         className="form-control form-control-sm"
-                                        placeholder="รายละเอียดเพิ่มเติม..."
+                                        placeholder="กรอกรายละเอียดเพิ่มเติม..."
                                         value={row.description}
                                         onChange={(e) =>
                                           handleLineChange(
@@ -2482,6 +2471,7 @@ export default function Registration() {
                                         style={{ minHeight: "60px" }}
                                       />
                                     </td>
+                                    
 
                                     {/* DELETE BUTTON */}
                                     <td className="text-center">
@@ -2497,7 +2487,7 @@ export default function Registration() {
                                 );
                               }
 
-                              // ⭐ ถ้าเป็นแถวสินค้าปกติ → แสดงตารางปกติ
+                              // ถ้าไม่ใช่ description-only → แสดงข้อมูลสินค้าปกติในตาราง
                               return (
                                 <tr key={idx}>
                                   <td className="text-center small">

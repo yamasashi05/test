@@ -330,6 +330,12 @@ export default function InvoiceFormCreate({
     });
   };
 
+  const displayZeroAsEmpty = (value) => {
+    const num = Number(value);
+    if (!Number.isFinite(num) || num === 0) return "";
+    return num;
+  };
+
   const handleAddItem = () => {
     itemsTouchedRef.current = true;
     setForm((prev) => ({
@@ -540,6 +546,7 @@ export default function InvoiceFormCreate({
 
   return (
     <Card className="shadow-sm mb-3">
+   
       <Card.Header>
         {isEdit ? "แก้ไขใบแจ้งหนี้" : "สร้างใบแจ้งหนี้"}
       </Card.Header>
@@ -873,7 +880,7 @@ export default function InvoiceFormCreate({
                             className="text-end"
                             // min="1"
                             placeholder="0"
-                            value={it.quantity || ""}
+                            value={displayZeroAsEmpty(it.quantity)}
                             onChange={(e) =>
                               handleItemChange(idx, "quantity", e.target.value)
                             }
@@ -882,12 +889,11 @@ export default function InvoiceFormCreate({
                         <td>
                           <Form.Control
                             type="number"
+                              inputMode="decimal"
                             size="sm"
                             className="text-end"
-                            // min="0"
-                            // step="0.01"
                             placeholder="0"
-                            value={it.unit_price || ""}
+                            value={displayZeroAsEmpty(it.unit_price)}
                             onChange={(e) =>
                               handleItemChange(
                                 idx,
@@ -897,24 +903,27 @@ export default function InvoiceFormCreate({
                             }
                           />
                         </td>
-                       <td>
-  <Form.Control
-    type="text"
-    inputMode="decimal"   // ให้มือถือโชว์ keyboard แบบตัวเลข
-    className="text-end"
-    placeholder="0.00"
-    value={
-      it.item_discount === 0.00 || it.item_discount === "0.00"
-        ? ""
-        : it.item_discount
-    }
-    onChange={(e) =>
-      handleItemChange(idx, "item_discount", e.target.value)
-    }
-  />
-</td>
+                        <td>
+                          <Form.Control
+                            type="number"
+                            inputMode="decimal"
+                             size="sm"
+                            className="text-end"
+                            placeholder="0"
+                            value={displayZeroAsEmpty(it.item_discount)}
+                            onChange={(e) =>
+                              handleItemChange(
+                                idx,
+                                "item_discount",
+                                e.target.value
+                              )
+                            }
+                          />
+                        </td>
                         <td>
                           <Form.Select
+                          type="number"
+                              inputMode="decimal"
                             size="sm"
                             placeholder="0"
                             value={it.item_wht_mode || ""}
@@ -935,21 +944,21 @@ export default function InvoiceFormCreate({
                         </td>
                         <td>
                           <Form.Control
-                            type="number"
-                            size="sm"
-                            className="text-end"
-                            // min="0"
-                            placeholder="0"
-                            value={it.item_wht_value || ""}
-                            onChange={(e) =>
+                              type="number"
+                              inputMode="decimal"
+                              size="sm"
+                              className="text-end"
+                              placeholder="0"
+                              value={displayZeroAsEmpty(it.item_wht_value)}
+                             onChange={(e) =>
                               handleItemChange(
                                 idx,
                                 "item_wht_value",
                                 e.target.value
                               )
                             }
-                            disabled={it.item_wht_mode === "none"}
-                          />
+                              disabled={it.item_wht_mode === "none"}
+                            />
                         </td>
                         <td>
                           <Form.Select
