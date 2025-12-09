@@ -1891,7 +1891,7 @@ export default function Registration() {
                         className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1"
                         style={{
                           border: "1px solid #e0e7ff",
-                          background: "#fff",
+                          background: "#ffff",
                         }}
                         onClick={(e) => handleCreateInvoice(entry, e)}
                       >
