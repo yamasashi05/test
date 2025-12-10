@@ -81,7 +81,7 @@ const getLocalTimestamp = () => {
 async function askGemini(rawText, imageBuffer) {
   // Use a multimodal model like 'gemini-1.5-flash'
   const model = genAI.getGenerativeModel({
-    model: 'gemini-2.0-flash'
+    model: 'gemini-2.5-flash'
   });
 
   const prompt = `You are a Thai bank statement analyst specialized in UOB Bank statements. You will receive raw OCR text extracted from an image of a UOB bank statement, which may include line breaks, formatting issues, or incorrect characters. Your task is to carefully analyze this OCR text and reconstruct a clean, structured JSON array of transactions, correcting OCR errors and aligning all fields accurately. Carefully analyze the text and numbers provided from an image and make no mistakes. Afer analyzing the images, ensure the deposits and withdrawals are correctly identified and formatted by calculating the balance based on the transactions. When there are multiple images, they will be differentiated by a filename and you should process each image separately. Analyze the images one by one, and do not combine transactions from different images. Extract each transaction into an object with the following fields: Transaction Date (in format YYYY-MM-DD), Description, Withdrawal (-) (amount as string, empty if not present), Deposit (+) (amount as string, empty if not present), Balance (amount as string).
