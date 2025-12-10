@@ -1652,7 +1652,7 @@ export default function Registration() {
                       borderRadius: "8px",
                       fontSize: "13px",
                       width: "100%",
-                      backgroundColor: "#ffffff",
+                      backgroundColor: "#fffff",
                       boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
                     }}
                   />
