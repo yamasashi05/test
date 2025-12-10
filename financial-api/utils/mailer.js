@@ -49,7 +49,7 @@ async function generateWithGemini({
   try {
     const genAI = new GoogleGenerativeAI(apiKey);
     const model = genAI.getGenerativeModel({
-      model: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+      model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
     });
 
     const currency = (n) => Number(n || 0).toFixed(2);
