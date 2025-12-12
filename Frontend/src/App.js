@@ -42,6 +42,7 @@ import { isPathAllowedForRole } from './Components/accessControl';
 import { syncInternAccessCache } from './Components/internAccessClient';
 import RegistrationWork from "./Setting/RegistrationWork";
 import RegistrationPaperPage from "./Accounting/RegistrationPaperPage";
+import AiAnalyzeExcel from "./Ai/AiAnalyzeExcel";
 
 
 
@@ -186,6 +187,10 @@ function App() {
           path="/ai-assistant"
           element={renderProtected(<AIAssistantPage />)}
         />
+
+        <Route 
+        path="/AiAnalyzeExcel"
+        element={renderProtected(<AiAnalyzeExcel />)} />
 
         {/*Settings */}
         <Route

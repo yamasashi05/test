@@ -104,7 +104,19 @@ const lang = {
         path: "/reconcile",
       },
       { icon: <BsLine />, label: "ไลน์", path: "/linegroup" },
-      { icon: <FaRobot />, label: "ผู้ช่วย AI", action: "open-ai" },
+      {
+        icon: <FaRobot />,
+        label: "เอไอ",
+        isDropdown: true,
+        subItems: [
+           { icon: <FaRobot />, label: "ผู้ช่วย AI", action: "open-ai" },
+          {
+            icon: <FaRobot />,
+            label: "AI Agent",
+            path: "/AiAnalyzeExcel",
+          },
+        ],
+      },
       { icon: <FaUserGraduate />, label: "นักศึกษาฝึกงาน", path: "/intern-dashboard" },
       {
         icon: <FaBug />,
@@ -190,7 +202,20 @@ const lang = {
         path: "/reconcile",
       },
       { icon: <BsLine />, label: "Line", path: "/linegroup" },
-      { icon: <FaRobot />, label: "AI Assistant", action: "open-ai" },
+       {
+        icon: <FaRobot />,
+        label: "AI Assistant",
+        isDropdown: true,
+        subItems: [
+           { icon: <FaRobot />, label: "AI Assistant", action: "open-ai" },
+          {
+            icon: <FaRobot />,
+            label: "AI Agent",
+            path: "/AiAnalyzeExcel",
+          },
+        ],
+      },
+     
       { icon: <FaUserGraduate />, label: "Intern", path: "/intern-dashboard" },
       {
         icon: <FaBug />,

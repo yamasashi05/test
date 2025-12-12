@@ -2,15 +2,7 @@
 
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 
-function resolveApiKey() {
-  const key = process.env.GEMINI_API_KEY2 || process.env.GEMINI_API_KEY;
-  if (!key) {
-    const error = new Error('Gemini API key is not configured');
-    error.code = 'GEMINI_MISSING_KEY';
-    throw error;
-  }
-  return key;
-}
+
 
 /**
  * Build generationConfig with sane defaults.
@@ -39,38 +31,46 @@ function buildGenerationConfig(options = {}) {
   return merged;
 }
 
+function resolveApiKey() {
+  const key = process.env.GEMINI_API_KEY2 || process.env.GEMINI_API_KEY;
+  if (!key) throw new Error("Gemini API key is not configured");
+  return key;
+}
+
+function createModel(options = {}) {
+  const genAI = new GoogleGenerativeAI(resolveApiKey());
+
+  return genAI.getGenerativeModel({
+    model: options.model || "gemini-2.5-flash",
+    generationConfig: {
+      temperature: options.temperature ?? 0,
+      maxOutputTokens: options.maxOutputTokens ?? 4096,
+    },
+    ...(options.system
+      ? { systemInstruction: options.system }
+      : {}),
+  });
+}
+
+async function generateText(messages, options = {}) {
+  if (!Array.isArray(messages) || !messages.length) {
+    throw new Error("Messages must be array");
+  }
+
+  const model = createModel(options);
+  const resp = await model.generateContent({ contents: messages });
+  const text = resp?.response?.text?.();
+
+  if (!text) throw new Error("Gemini returned empty response");
+  return text.trim();
+}
+
+
 /**
  * Create a GenerativeModel.
  * - Supports passing a system prompt via options.system or env GEMINI_SYSTEM_PROMPT
  */
-function createModel(options = {}) {
-  const apiKey = resolveApiKey();
-  const genAI = new GoogleGenerativeAI(apiKey);
 
-  const modelName =
-    options.model ||
-    process.env.GEMINI_AUTOMATION_MODEL ||
-    process.env.GEMINI_MODEL ||
-    'gemini-2.0-flash';
-
-  const systemInstruction =
-    options.system ||
-    process.env.GEMINI_SYSTEM_PROMPT ||
-    undefined;
-
-  const generationConfig = buildGenerationConfig(options);
-
-  const modelOptions = {
-    model: modelName,
-    generationConfig,
-  };
-
-  if (systemInstruction) {
-    modelOptions.systemInstruction = systemInstruction;
-  }
-
-  return genAI.getGenerativeModel(modelOptions);
-}
 
 async function generateJson(prompt, options = {}) {
   if (!prompt || typeof prompt !== 'string') {
@@ -100,61 +100,46 @@ async function generateJson(prompt, options = {}) {
   try {
     return JSON.parse(cleaned);
   } catch (cause) {
-    const err = new Error('[generateJson] Failed to parse Gemini JSON response');
+  // retry 1 time with stricter instruction
+  const retryPrompt =
+    prompt +
+    "\n\nสำคัญ: ตอบ JSON ให้สมบูรณ์ ปิดวงเล็บ/ปิด quote ให้ครบ reason ห้ามเกิน 120 ตัวอักษร ห้ามขึ้นบรรทัดใหม่";
+
+  const response2 = await model.generateContent({
+    contents: [{ role: "user", parts: [{ text: retryPrompt }]}],
+  });
+  const raw2 = (response2?.response?.text?.() || "").trim();
+  const cleaned2 = raw2.replace(/^```(?:json)?\s*/i, "").replace(/```$/i, "").trim();
+  try {
+    return JSON.parse(cleaned2);
+  } catch {
+    const err = new Error("[generateJson] Failed to parse Gemini JSON response");
     err.cause = cause;
     err.raw = rawText;
     throw err;
   }
 }
+}
 
-async function generateText(messages, options = {}) {
-  const isArray = Array.isArray(messages);
-  if (!isArray || messages.length === 0) {
-    throw new Error('Messages must be a non-empty array');
-  }
-
+async function generateRawJson(prompt, options = {}) {
   const model = createModel({
     ...options,
-    responseMimeType: 'text/plain',
+    responseMimeType: "application/json", // ✅ บังคับ JSON
+    generationConfig: {
+      temperature: 0,
+      maxOutputTokens: 2048,
+      ...(options.generationConfig || {}),
+    },
   });
 
-  const req = { contents: messages };
+  const req = { contents: [{ role: "user", parts: [{ text: prompt }]}] };
   const resp = await model.generateContent(req);
-  const response = resp?.response;
-
-  if (!response) {
-    throw new Error('Gemini returned no response payload');
-  }
-
-  const partsText = typeof response.text === 'function' ? (response.text() || '').trim() : '';
-  const candidateText = extractCandidateText(response.candidates);
-  const text = partsText || candidateText;
-
-  if (text) {
-    return text;
-  }
-
-  const promptFeedback = response.promptFeedback;
-  if (promptFeedback?.blockReason) {
-    const error = new Error(`Gemini blocked the prompt: ${promptFeedback.blockReason}`);
-    error.code = 'GEMINI_PROMPT_BLOCKED';
-    error.promptFeedback = promptFeedback;
-    throw error;
-  }
-
-  const finishReason = response.candidates?.[0]?.finishReason;
-  if (finishReason && finishReason !== 'STOP') {
-    const error = new Error(`Gemini did not return content (finish reason: ${finishReason})`);
-    error.code = 'GEMINI_NO_CANDIDATE';
-    error.finishReason = finishReason;
-    error.candidates = response.candidates;
-    throw error;
-  }
-
-  const error = new Error('Gemini returned an empty response');
-  error.candidates = response.candidates;
-  throw error;
+  const rawText = (resp?.response?.text?.() || "").trim();
+  if (!rawText) throw new Error("Gemini returned empty response");
+  return rawText;
 }
+
+
 
 function extractCandidateText(candidates) {
   if (!Array.isArray(candidates)) return '';
@@ -175,4 +160,5 @@ module.exports = {
   createModel,
   generateJson,
   generateText,
+  generateRawJson,
 };

@@ -344,6 +344,9 @@ const bugTrackingRoutes = require("./routes/bugtracking");
 const regisTypeRoutes = require("./routes/regisType");
 const regisRoutes = require("./routes/regis");
 const regisItemsRoutes = require("./routes/regisItems");
+const fileExcel = require('./routes/filesExcel')
+const sheetsExcel = require('./routes/sheetsExcel')
+const aiAgent = require('./routes/aiagent')
 
 // const customerEmailsRouter = require('./routes/customerEmails');
 // NEW: LINE Group Sender router (prefix /api/linegroup)
@@ -487,6 +490,11 @@ app.use("/api", ledgerProcessRoute);
 app.use("/api/financials", financialRoutes);
 app.use("/api/merge", mergeRoutes);
 app.use("/api/compare", compareRoute);
+
+//AIAGENT
+app.use("/api/files", fileExcel)
+app.use("/api/sheets", sheetsExcel)
+app.use("/api/ai-jobs", aiAgent)
 
 // OCR & Exports
 app.use("/api/ocrKbank", ocrKbankRoute);
