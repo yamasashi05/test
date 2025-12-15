@@ -319,8 +319,15 @@ const wrongItems = Array.isArray(aiResult?.wrong_items) ? aiResult.wrong_items :
     if (!res.ok) throw new Error(await getErrorDetail(res, "AI วิเคราะห์ไม่สำเร็จ"));
 
     const data = await res.json();
-    setAiJobId(data?.job_id || null);
-    setAiResult(data?.result || null);
+setAiJobId(data?.job_id || null);
+
+// ✅ ให้ aiResult เก็บทั้งก้อน (เพราะคุณใช้งาน lead_column / group_column / wrong_items)
+setAiResult({
+  lead_column: data?.detected?.lead_column,
+  group_column: data?.detected?.group_column,
+  wrong_items: Array.isArray(data?.wrong_items) ? data.wrong_items : [],
+  result_text: data?.result_text || "",
+});
   } catch (err) {
     setError(err.message || "เกิดข้อผิดพลาด");
   } finally {
@@ -499,10 +506,10 @@ const aiItems = Array.isArray(aiResult?.items) ? aiResult.items : []
   {/* ถ้ามีผล */}
   {aiResult && (
     <>
-      <div className="text-xs text-gray-600">
-        Detected: lead_column = <b>{aiResult.lead_column || "-"}</b>, group_column ={" "}
-        <b>{aiResult.group_column || "-"}</b>
-      </div>
+     <div className="text-xs text-gray-600">
+  Detected: lead_column = <b>{aiResult?.detected?.lead_column || "-"}</b>, group_column ={" "}
+  <b>{aiResult?.detected?.group_column || "-"}</b>
+</div>
 
       {Array.isArray(aiResult.wrong_items) && aiResult.wrong_items.length > 0 ? (
         <div className="border rounded overflow-auto">

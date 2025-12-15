@@ -52,19 +52,57 @@ function createModel(options = {}) {
   });
 }
 
-async function generateText(messages, options = {}) {
-  if (!Array.isArray(messages) || !messages.length) {
-    throw new Error("Messages must be array");
+function normalizeMessages(input) {
+  // ถ้า caller ส่ง string มา ให้ wrap เป็น messages array
+  if (typeof input === "string") {
+    return [{ role: "user", content: input }];
+  }
+  // ถ้าเป็น array อยู่แล้วก็ใช้เลย
+  if (Array.isArray(input)) return input;
+
+  throw new Error("Messages must be array");
+}
+
+async function generateText(input, options = {}) {
+  let contents;
+
+  // 🔹 รองรับ string prompt
+  if (typeof input === "string") {
+    contents = [
+      {
+        role: "user",
+        parts: [{ text: input }],
+      },
+    ];
+  }
+  // 🔹 รองรับ messages array
+  else if (Array.isArray(input) && input.length) {
+    contents = input.map((m) => {
+      // ถ้าเป็น OpenAI-style → แปลงเป็น Gemini
+      if (m.content) {
+        return {
+          role: m.role || "user",
+          parts: [{ text: String(m.content) }],
+        };
+      }
+
+      // ถ้าเป็น Gemini-style อยู่แล้ว
+      if (m.parts) return m;
+
+      throw new Error("Invalid message format");
+    });
+  } else {
+    throw new Error("Messages must be array or string");
   }
 
   const model = createModel(options);
-  const resp = await model.generateContent({ contents: messages });
+
+  const resp = await model.generateContent({ contents });
   const text = resp?.response?.text?.();
 
   if (!text) throw new Error("Gemini returned empty response");
   return text.trim();
 }
-
 
 /**
  * Create a GenerativeModel.
