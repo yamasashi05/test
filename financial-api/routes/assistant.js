@@ -206,7 +206,7 @@ function systemFor(lang /* 'th' | 'en' */) {
 
 /** Health check (optional). */
 router.get('/assistant/health', authenticateToken, (_req, res) => {
-  res.json({ ok: true, model: process.env.GEMINI_MODEL || 'gemini-2.0-flash' });
+  res.json({ ok: true, model: process.env.GEMINI_MODEL  });
 });
 
 /**
