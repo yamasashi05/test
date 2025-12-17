@@ -6,20 +6,20 @@ const router = express.Router();
 const pool = require("../db");
 const db = pool.promise();
 
-const { generateJson } = require("../services/geminiClient");
+// IMPORTANT: ต้องมี generateText ใน geminiClient
+const { generateText } = require("../services/geminiClient");
 
 /* ---------------- helpers ---------------- */
 
 function pickFromNames(names, candidates) {
-  const lower = names.map(n => String(n || "").toLowerCase());
+  const lower = names.map((n) => String(n || "").toLowerCase());
   for (const key of candidates) {
-    const idx = lower.findIndex(x => x === key || x.includes(key));
+    const idx = lower.findIndex((x) => x === key || x.includes(key));
     if (idx >= 0) return names[idx];
   }
   return null;
 }
 
-// ให้คะแนนว่า column ไหน "น่าจะเป็น lead"
 function scoreColumnAsLead(rowsObjs, colName) {
   let score = 0;
   for (const obj of rowsObjs) {
@@ -36,13 +36,68 @@ function scoreColumnAsLead(rowsObjs, colName) {
   return score;
 }
 
+function safeString(v, maxLen = 220) {
+  if (v == null) return "";
+  const s = String(v);
+  return s.length > maxLen ? s.slice(0, maxLen) : s;
+}
+
+function buildContext(obj, cols, maxCols = 6, maxValLen = 140) {
+  const context = {};
+  let count = 0;
+
+  for (const c of cols) {
+    if (count >= maxCols) break;
+    const v = obj?.[c.column_name];
+    if (v != null && v !== "") {
+      context[c.column_name] = safeString(v, maxValLen);
+      count += 1;
+    }
+  }
+
+  return context;
+}
+
+function parseWrongItemsFromText(text) {
+  // Expected format per line:
+  // row_index | lead | suggested_group
+  const lines = String(text || "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const out = [];
+  for (const line of lines) {
+    const parts = line.split("|").map((p) => p.trim());
+    if (parts.length < 3) continue;
+
+    const rowIndex = Number(parts[0]);
+    const lead = parts[1] ?? "";
+    const suggestedGroup = parts[2] ?? "";
+
+    if (!Number.isFinite(rowIndex)) continue;
+    if (!suggestedGroup) continue;
+
+    out.push({
+      row_index: rowIndex,
+      lead,
+      suggested_group: suggestedGroup,
+      raw: line,
+    });
+  }
+  return out;
+}
+
 /* ---------------- route ---------------- */
 
 router.post("/classify-leads", async (req, res) => {
   const userId = req.user?.id ?? null;
   const fileId = req.body?.file_id ?? null;
   const sheetId = Number(req.body?.sheet_id);
+
+  // ป้องกัน token/limit บาน + กันยิงหนักเกิน
   const limit = Math.min(Number(req.body?.limit) || 50, 50);
+  const maxWrongItems = Math.min(Number(req.body?.max_wrong_items) || 30, 30);
 
   if (!sheetId) {
     return res.status(400).json({ message: "sheet_id is required" });
@@ -56,11 +111,12 @@ router.post("/classify-leads", async (req, res) => {
       userId,
       fileId,
       sheetId,
-      "Detect Wrong Lead Groups",
-      "detect wrong group classification from excel",
-      JSON.stringify({ limit }),
+      "Detect Wrong Lead Groups (Text Only)",
+      "detect wrong group classification from excel (text-only output)",
+      JSON.stringify({ limit, max_wrong_items: maxWrongItems }),
     ]
   );
+
   const jobId = jobIns.insertId;
 
   try {
@@ -77,14 +133,22 @@ router.post("/classify-leads", async (req, res) => {
        ORDER BY column_index ASC`,
       [sheetId]
     );
-    if (!cols.length) throw new Error("No columns found");
 
-    const colNames = cols.map(c => c.column_name);
+    if (!cols.length) {
+      throw new Error("No columns found");
+    }
+
+    const colNames = cols.map((c) => c.column_name);
 
     /* ---------- detect group column ---------- */
     const groupCol = pickFromNames(colNames, [
-      "group", "กลุ่ม", "category", "หมวด", "ประเภท"
+      "group",
+      "กลุ่ม",
+      "category",
+      "หมวด",
+      "ประเภท",
     ]);
+
     if (!groupCol) {
       throw new Error("Cannot detect group column (group/กลุ่ม/category)");
     }
@@ -99,19 +163,24 @@ router.post("/classify-leads", async (req, res) => {
       [sheetId, limit]
     );
 
+    if (!rows.length) {
+      throw new Error("No rows found");
+    }
+
     const rowObjs = [];
     for (const r of rows) {
       try {
         rowObjs.push(
-          typeof r.row_data === "string"
-            ? JSON.parse(r.row_data)
-            : r.row_data
+          typeof r.row_data === "string" ? JSON.parse(r.row_data) : r.row_data
         );
       } catch {
         // skip broken row
       }
     }
-    if (!rowObjs.length) throw new Error("No usable rows found");
+
+    if (!rowObjs.length) {
+      throw new Error("No usable rows found");
+    }
 
     /* ---------- auto detect lead column ---------- */
     let leadCol = null;
@@ -127,23 +196,17 @@ router.post("/classify-leads", async (req, res) => {
     }
 
     if (!leadCol || bestScore <= 0) {
-      throw new Error(
-        `Cannot auto-detect lead column (groupCol=${groupCol})`
-      );
+      throw new Error(`Cannot auto-detect lead column (groupCol=${groupCol})`);
     }
 
     /* ---------- build items + groups ---------- */
     const items = [];
     const groupSet = new Set();
 
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i];
+    for (const r of rows) {
       let obj;
       try {
-        obj =
-          typeof r.row_data === "string"
-            ? JSON.parse(r.row_data)
-            : r.row_data;
+        obj = typeof r.row_data === "string" ? JSON.parse(r.row_data) : r.row_data;
       } catch {
         continue;
       }
@@ -154,98 +217,73 @@ router.post("/classify-leads", async (req, res) => {
       if (currentGroup != null && currentGroup !== "") {
         groupSet.add(String(currentGroup).trim());
       }
+
       if (leadVal == null || leadVal === "") continue;
 
-      const context = {};
-      for (const c of cols.slice(0, 10)) {
-        const v = obj?.[c.column_name];
-        if (v != null && v !== "") context[c.column_name] = v;
-      }
+      // ลด context ให้ prompt สั้นลง
+      const context = buildContext(obj, cols.slice(0, 12), 6, 140);
 
       items.push({
         row_index: r.row_index,
-        lead: String(leadVal),
-        current_group:
-          currentGroup != null ? String(currentGroup).trim() : null,
+        lead: safeString(leadVal, 220),
+        current_group: currentGroup != null ? String(currentGroup).trim() : null,
         context,
       });
     }
 
     const groups = Array.from(groupSet).filter(Boolean);
+
     if (!groups.length) {
       throw new Error(`No group values found in column: ${groupCol}`);
     }
+
     if (!items.length) {
       throw new Error(`No lead values found in detected column: ${leadCol}`);
     }
 
-    /* ---------- Gemini prompt (wrong group only) ---------- */
+    /* ---------- Gemini prompt (TEXT ONLY) ---------- */
     const prompt = `
-คุณเป็นผู้ตรวจสอบการจัดกลุ่มบัญชี/รายการ (Group Code) ในไฟล์ Excel
+หน้าที่ของคุณคือ ตรวจว่าการจัดกลุ่ม (group) ของรายการถูกหรือไม่
 
-**ฐานอ้างอิง (ถูกต้องเสมอ):** group_reference ด้านล่าง
+กติกา:
+- รายงาน "เฉพาะรายการที่ผิด" เท่านั้น
+- ถ้าถูก ห้ามส่งมา
 - ห้ามสร้าง group ใหม่
 - suggested_group ต้องเป็นหนึ่งใน group_reference เท่านั้น
+- ตอบเป็นข้อความล้วนเท่านั้น (ห้าม JSON, ห้าม markdown, ห้ามใช้เครื่องหมาย \`\`\`)
 
-**งานของคุณ**
-สำหรับแต่ละ item:
-- ตรวจว่า current_group "เหมาะสม" กับ lead + context หรือไม่
-- ถ้า "ผิด" ให้รายงานใน wrong_items พร้อมอธิบายเหตุผลว่า "ทำไมผิด"
-- ถ้า "ถูก" ไม่ต้องใส่ใน wrong_items
+รูปแบบการตอบ (ต้องตรงตามนี้เท่านั้น):
+- 1 บรรทัด = 1 รายการที่ผิด
+- รูปแบบบรรทัด:
+row_index | lead | suggested_group
 
-**คำจำกัดความคำว่า 'ผิด'**
-ถือว่าผิดถ้า:
-- ความหมายของ lead/context ไม่สอดคล้องกับ group_name/ประเภท ของ current_group
-- หรือ current_group เป็นหมวดใหญ่/หมวดย่อยที่ไม่ตรงกับลักษณะของรายการ
-- หรือ current_group อยู่คนละประเภทหลัก (เช่น สินทรัพย์ vs หนี้สิน vs รายได้ vs ค่าใช้จ่าย)
-
-**ให้เหตุผลแบบชัดเจน**
-reason ต้องประกอบด้วย 2 ส่วน (รวมกันไม่เกิน 2 ประโยค):
-1) ทำไม current_group ไม่เหมาะ (อ้างคำ/แนวคิดจาก group_name/ประเภท)
-2) ทำไม suggested_group เหมาะกว่า (อ้างคำ/แนวคิดจาก group_name/ประเภท)
-
-ตอบกลับเป็น JSON เท่านั้น (ห้ามมีข้อความอื่น) ตาม schema:
-
-{
-  "lead_column": "${leadCol}",
-  "group_column": "${groupCol}",
-  "wrong_items": [
-    {
-      "row_index": number,
-      "lead": string,
-      "current_group": string | null,
-      "suggested_group": string,
-      "confidence": number,
-      "reason": string
-    }
-  ]
-}
-
-ข้อกำหนดเพิ่ม:
-- suggested_group ต้องตรงกับ code ใน group_reference เท่านั้น
-- confidence เป็น 0..1 (มั่นใจมาก=ใกล้ 1)
-- รายงานเฉพาะรายการที่ผิด (ห้ามใส่รายการที่ถูก)
-- ถ้า current_group ว่าง/null แต่เดาได้ ให้ถือว่าผิดและแนะนำ suggested_group ได้
+ข้อจำกัด:
+- ส่งไม่เกิน ${maxWrongItems} บรรทัด
+- ไม่ต้องอธิบายเหตุผลใด ๆ
+- suggested_group ต้องเป็น code ที่มีอยู่ใน group_reference เท่านั้น
 
 group_reference:
-${JSON.stringify(groups, null, 2)}
+${JSON.stringify(groups)}
 
 items:
-${JSON.stringify(items, null, 2)}
-`;
+${JSON.stringify(items)}
+`.trim();
 
-    const resultJson = await generateJson(prompt, {
+    const resultText = await generateText(prompt, {
       generationConfig: {
-        maxOutputTokens: 4096,
+        maxOutputTokens: 800,
         temperature: 0,
+        stopSequences: ["```"],
       },
     });
 
-    /* ---------- save result ---------- */
+    const wrongItems = parseWrongItemsFromText(resultText);
+
+    /* ---------- save result (TEXT ONLY) ---------- */
     await db.query(
       `INSERT INTO ai_results (job_id, result_type, result_text, result_json)
-       VALUES (?, 'json', NULL, ?)`,
-      [jobId, JSON.stringify(resultJson)]
+       VALUES (?, 'text', ?, NULL)`,
+      [jobId, String(resultText || "")]
     );
 
     await db.query(
@@ -253,14 +291,15 @@ ${JSON.stringify(items, null, 2)}
       [jobId]
     );
 
-    res.json({
+    return res.json({
       job_id: jobId,
       status: "completed",
       detected: {
         lead_column: leadCol,
         group_column: groupCol,
       },
-      result: resultJson,
+      result_text: String(resultText || ""),
+      wrong_items: wrongItems,
     });
   } catch (err) {
     console.error("AI CLASSIFY ERROR:", err);
@@ -274,7 +313,7 @@ ${JSON.stringify(items, null, 2)}
       [msg, jobId]
     );
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "AI classify failed",
       job_id: jobId,
       error: msg,
@@ -295,7 +334,7 @@ router.get("/:id/results", async (req, res) => {
     [jobId]
   );
 
-  res.json(rows);
+  return res.json(rows);
 });
 
 module.exports = router;
