@@ -314,108 +314,261 @@ router.get('/export-excel', authenticateToken, async (req, res) => {
     sql += ` ORDER BY q.quotation_date DESC, q.id DESC`;
 
     const [rows] = await db.promise().query(sql, params);
-
+    
     // ----------- สร้าง Excel -----------
     const wb = new ExcelJS.Workbook();
     wb.creator = 'OAoffice';
     wb.created = new Date();
     const ws = wb.addWorksheet('Quotations');
 
-    const headerRow = 10; // ตารางจริงจะเริ่มแถวนี้
-
-    // แถวหัวรายงาน 1–9
-    const thNow = new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
-    const rangeText = (from || to)
-      ? `ช่วงวันที่: ${from || '-'} ถึง ${to || '-'}`
-      : 'ช่วงวันที่: ทั้งหมด';
-
-    const mergeToCol = 'T'; // ให้ครอบคลุมจำนวนคอลัมน์ของตาราง
-    const merge = (rowNumber) => ws.mergeCells(`A${rowNumber}:${mergeToCol}${rowNumber}`);
-
-    ws.getCell('A1').value = 'รายงาน Quotation'; merge(1);
-    ws.getCell('A1').font = { bold: true, size: 14 };
-    ws.getCell('A1').alignment = { vertical: 'middle' };
-
-    ws.getCell('A2').value = `ผู้ส่งออกรายงาน: ${exporterUsername}`; merge(2);
-    ws.getCell('A3').value = `บริษัท: ${companyName}`; merge(3);
-    ws.getCell('A4').value = `เลขผู้เสียภาษี (Tax ID): ${companyTaxId}`; merge(4);
-    ws.getCell('A5').value = `สาขา (Branch): ${companyBranch}`; merge(5);
-    ws.getCell('A6').value = `ที่อยู่: ${companyAddress}`; merge(6);
-    ws.getCell('A7').value = `วันที่ออกรายงาน: ${thNow}`; merge(7);
-    ws.getCell('A8').value = rangeText; merge(8);
-    ws.getCell('A9').value = 'แสดงข้อมูลพื้นฐาน'; merge(9);
-    ws.getCell('A9').font = { bold: true };
-
-    // คอลัมน์ตารางข้อมูลจริง (เริ่มแถว 10)
-    ws.columns = [
-      { header: 'ID', key: 'id', width: 8 },
-      { header: 'เลขที่ใบเสนอราคา (No.)', key: 'quotation_no', width: 20 },
-      { header: 'วันที่เสนอราคา (Date)', key: 'quotation_date', width: 16 },
-      { header: 'สถานะ (Status)', key: 'status', width: 12 },
-      { header: 'ลูกค้า (Customer)', key: 'customer_name', width: 28 },
-      { header: 'โครงการ (Project)', key: 'project_name', width: 22 },
-      { header: 'ยอดก่อนส่วนลด (Subtotal)', key: 'subtotal', width: 16, style: { numFmt: '#,##0.00' } },
-      { header: 'ส่วนลด (Discount)', key: 'discount', width: 14, style: { numFmt: '#,##0.00' } },
-      { header: 'VAT %', key: 'vat_percent', width: 10, style: { numFmt: '0.00' } },
-      { header: 'VAT', key: 'vat', width: 14, style: { numFmt: '#,##0.00' } },
-      { header: 'ยอดสุทธิ (Total)', key: 'total', width: 16, style: { numFmt: '#,##0.00' } },
-      { header: 'WHT Mode', key: 'wht_mode', width: 10 },
-      { header: 'WHT %', key: 'withholding_percent', width: 10, style: { numFmt: '0.00' } },
-      { header: 'WHT Amount', key: 'withholding_amount', width: 14, style: { numFmt: '#,##0.00' } },
-      { header: 'วันครบกำหนด (Due)', key: 'due_date', width: 16 },
-      // ★ แก้ให้เป็นจำนวนเต็ม
-      { header: 'เกินกำหนด (วัน)', key: 'overdue_days', width: 14, style: { numFmt: '0' } },
-      { header: 'ออกใบแจ้งหนี้หรือยัง', key: 'is_invoice', width: 16 },
-      { header: 'Invoice Ref', key: 'invoice_ref', width: 20 },
-      { header: 'Invoice Status', key: 'invoice_status', width: 14 },
-      { header: 'ผู้สร้าง (Created By)', key: 'created_by_username', width: 18 },
-      { header: 'สร้างเมื่อ (Created At)', key: 'created_at', width: 20 },
-      { header: 'หมายเหตุ (Notes)', key: 'notes', width: 40 },
-    ];
-
-    // วางหัวคอลัมน์เองที่แถว 10
-    const tableHeaders = ws.columns.map(c => c.header);
-    ws.spliceRows(headerRow, 0, tableHeaders);
-
-    // สไตล์หัวคอลัมน์ + freeze panes
-    ws.getRow(headerRow).font = { bold: true };
-    ws.views = [{ state: 'frozen', ySplit: headerRow }];
-
+    // helper
     const toJSDate = (d) => {
       if (!d) return null;
       const dt = new Date(d);
       return new Date(dt.getTime() + 7 * 60 * 60 * 1000); // Asia/Bangkok
     };
-    const firstDataRow = headerRow + 1;
 
-    // เพิ่มแถวข้อมูล
+    // ✅ ซ่อน gridlines ให้ขาวเหมือน PEAK
+    ws.views = [{ showGridLines: false }];
+
+    // สี/เส้น
+    const FILL_GROUP = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9D9D9' } };
+    const FILL_HEADER = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } };
+
+    const BORDER_MED = {
+      top: { style: 'medium', color: { argb: 'FF000000' } },
+      left: { style: 'medium', color: { argb: 'FF000000' } },
+      bottom: { style: 'medium', color: { argb: 'FF000000' } },
+      right: { style: 'medium', color: { argb: 'FF000000' } },
+    };
+
+    const BORDER_THIN = {
+      top: { style: 'thin', color: { argb: 'FF000000' } },
+      left: { style: 'thin', color: { argb: 'FF000000' } },
+      bottom: { style: 'thin', color: { argb: 'FF000000' } },
+      right: { style: 'thin', color: { argb: 'FF000000' } },
+    };
+
+    // ===============================
+    // 1) Columns
+    //    ✅ Notes ต่อท้าย “มูลค่า (บาท)” + ✅ เพิ่มความกว้าง Notes
+    // ===============================
+    ws.columns = [
+      // ข้อมูลทั่วไป
+      { header: 'ID', key: 'id', width: 8 },
+      { header: 'เลขที่ใบเสนอราคา\n(No.)', key: 'quotation_no', width: 20 },
+      { header: 'วันที่เสนอราคา\n(Date)', key: 'quotation_date', width: 16 },
+      { header: 'สถานะ\n(Status)', key: 'status', width: 12 },
+
+      // ข้อมูลลูกค้า
+      { header: 'ลูกค้า\n(Customer)', key: 'customer_name', width: 28 },
+      { header: 'โครงการ\n(Project)', key: 'project_name', width: 22 },
+
+      // หัก ณ ที่จ่าย
+      { header: 'WHT\nMode', key: 'wht_mode', width: 10 },
+      { header: 'WHT\n%', key: 'withholding_percent', width: 10, style: { numFmt: '0.00' } },
+      { header: 'WHT\nAmount', key: 'withholding_amount', width: 14, style: { numFmt: '#,##0.00' } },
+
+      // กำหนดชำระ
+      { header: 'วันครบกำหนด\n(Due)', key: 'due_date', width: 16 },
+      { header: 'เกินกำหนด\n(วัน)', key: 'overdue_days', width: 12, style: { numFmt: '0' } },
+
+      // ข้อมูล Invoice
+      { header: 'ออกใบแจ้งหนี้\nหรือยัง', key: 'is_invoice', width: 14 },
+      { header: 'Invoice Ref', key: 'invoice_ref', width: 18 },
+
+      // สถานะระบบ
+      { header: 'Invoice\nStatus', key: 'invoice_status', width: 12 },
+      { header: 'ผู้สร้าง\n(Created By)', key: 'created_by_username', width: 16 },
+      { header: 'สร้างเมื่อ\n(Created At)', key: 'created_at', width: 18 },
+
+      // ✅ มูลค่า (บาท)
+      { header: 'ยอดก่อน\nส่วนลด', key: 'subtotal', width: 14, style: { numFmt: '#,##0.00' } },
+      { header: 'ส่วนลด\n(Discount)', key: 'discount', width: 12, style: { numFmt: '#,##0.00' } },
+      { header: 'VAT %', key: 'vat_percent', width: 8, style: { numFmt: '0.00' } },
+      { header: 'VAT', key: 'vat', width: 12, style: { numFmt: '#,##0.00' } },
+      { header: 'ยอดสุทธิ\n(Total)', key: 'total', width: 14, style: { numFmt: '#,##0.00' } },
+
+      // ✅ เพิ่มความยาว Notes ตรงนี้
+      { header: 'หมายเหตุ\n(Notes)', key: 'notes', width: 80 },
+    ];
+
+    const lastColLetter = ws.getColumn(ws.columnCount).letter;
+    const mergeFullRow = (r) => ws.mergeCells(`A${r}:${lastColLetter}${r}`);
+
+    // ===============================
+    // 2) Report Header + แถว 9 ว่าง
+    // ===============================
+    const thNow = new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
+    const rangeText = (from || to) ? `${from || '-'} ถึง ${to || '-'}` : 'ทั้งหมด';
+
+    ws.getCell('A1').value = 'รายงาน Quotation';
+    mergeFullRow(1);
+    ws.getCell('A1').font = { bold: true, size: 18 };
+    ws.getCell('A1').alignment = { vertical: 'middle', horizontal: 'left' };
+    ws.getCell('A1').fill = FILL_GROUP;
+    ws.getRow(1).height = 30;
+
+    ws.getCell('A2').value = `ผู้ส่งออกรายงาน: ${exporterUsername}`; mergeFullRow(2);
+    ws.getCell('A3').value = `บริษัท: ${companyName}`; mergeFullRow(3);
+    ws.getCell('A4').value = `เลขผู้เสียภาษี: ${companyTaxId}`; mergeFullRow(4);
+    ws.getCell('A5').value = `สาขา: ${companyBranch}`; mergeFullRow(5);
+    ws.getCell('A6').value = `ที่อยู่: ${companyAddress}`; mergeFullRow(6);
+    ws.getCell('A7').value = `วันที่ออกรายงาน: ${thNow}`; mergeFullRow(7);
+    ws.getCell('A8').value = `ช่วงวันที่: ${rangeText}`; mergeFullRow(8);
+
+    for (let r = 2; r <= 8; r++) {
+      ws.getCell(`A${r}`).font = { bold: true, size: 13 };
+      ws.getCell(`A${r}`).alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+    }
+    ws.getRow(6).height = 34;
+
+    // แถว 9 ว่าง
+    mergeFullRow(9);
+    ws.getRow(9).height = 12;
+
+    // ===============================
+    // 3) หัวตาราง 2 ชั้น (Grouped header) — ใช้ key กันหลุด
+    // ===============================
+    const groupHeaderRow = 10;
+    const headerRow = 11;
+    const firstDataRow = 12;
+
+    // หา col number จาก key
+    const cID = ws.getColumn('id').number;
+    const cStatus = ws.getColumn('status').number;
+
+    const cCustomer = ws.getColumn('customer_name').number;
+    const cProject = ws.getColumn('project_name').number;
+
+    const cWhtMode = ws.getColumn('wht_mode').number;
+    const cWhtAmount = ws.getColumn('withholding_amount').number;
+
+    const cDue = ws.getColumn('due_date').number;
+    const cOverdue = ws.getColumn('overdue_days').number;
+
+    const cIsInv = ws.getColumn('is_invoice').number;
+    const cInvRef = ws.getColumn('invoice_ref').number;
+
+    const cInvStatus = ws.getColumn('invoice_status').number;
+    const cCreatedAt = ws.getColumn('created_at').number;
+
+    const cSubtotal = ws.getColumn('subtotal').number;
+    const cNotes = ws.getColumn('notes').number;
+
+    const mergeByCols = (row, c1, c2, title) => {
+      const L1 = ws.getColumn(c1).letter;
+      const L2 = ws.getColumn(c2).letter;
+      ws.mergeCells(`${L1}${row}:${L2}${row}`);
+      const cell = ws.getCell(`${L1}${row}`);
+      cell.value = title;
+      cell.font = { bold: true, size: 13 };
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      cell.fill = FILL_GROUP;
+      cell.border = BORDER_MED;
+    };
+
+    mergeByCols(groupHeaderRow, cID, cStatus, 'ข้อมูลทั่วไป');
+    mergeByCols(groupHeaderRow, cCustomer, cProject, 'ข้อมูลลูกค้า');
+    mergeByCols(groupHeaderRow, cWhtMode, cWhtAmount, 'หัก ณ ที่จ่าย');
+    mergeByCols(groupHeaderRow, cDue, cOverdue, 'กำหนดชำระ');
+    mergeByCols(groupHeaderRow, cIsInv, cInvRef, 'ข้อมูล Invoice');
+    mergeByCols(groupHeaderRow, cInvStatus, cCreatedAt, 'สถานะระบบ');
+
+    // ✅ มูลค่า (บาท) ครอบคลุม subtotal..notes (รวม Notes)
+    mergeByCols(groupHeaderRow, cSubtotal, cNotes, 'มูลค่า (บาท)');
+
+    ws.getRow(groupHeaderRow).height = 24;
+
+    // Header row (ย่อย) — ✅ ลดขนาดตัวหนังสือให้อ่านง่ายขึ้น
+    const tableHeaders = ws.columns.map(c => c.header);
+    ws.spliceRows(headerRow, 0, tableHeaders);
+
+    ws.getRow(headerRow).height = 34;
+    ws.getRow(headerRow).font = { bold: true, size: 10 }; // ✅ ลดจาก 12 → 10
+    ws.getRow(headerRow).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+
+    for (let c = 1; c <= ws.columnCount; c++) {
+      const cell = ws.getCell(headerRow, c);
+      cell.fill = FILL_HEADER;
+      cell.border = BORDER_MED;
+    }
+
+    // Freeze หัวตาราง 2 ชั้น + ซ่อน gridlines
+    ws.views = [{ state: 'frozen', ySplit: headerRow, showGridLines: false }];
+
+    // ✅ Filter ยังอยู่ (ไม่เอาออก)
+    ws.autoFilter = {
+      from: { row: headerRow, column: 1 },
+      to: { row: headerRow, column: ws.columnCount },
+    };
+
+    // ===============================
+    // 4) Data (ไม่ยุ่งข้อมูลเดิม)
+    // ===============================
     for (const r of rows) {
       ws.addRow({
         id: r.id,
         quotation_no: r.quotation_no || '',
         quotation_date: toJSDate(r.quotation_date),
         status: r.quotation_status || '',
+
         customer_name: r.customer_name || '',
         project_name: r.project_name || '',
+
+        wht_mode: r.wht_mode || '',
+        withholding_percent: r.withholding_percent != null ? Number(r.withholding_percent) : null,
+        withholding_amount: r.withholding_amount != null ? Number(r.withholding_amount) : null,
+
+        due_date: toJSDate(r.due_date),
+        overdue_days: null,
+
+        is_invoice: r.is_invoice ? 'Yes' : 'No',
+        invoice_ref: r.invoice_ref || '',
+
+        invoice_status: r.invoice_status || '',
+        created_by_username: r.created_by_username || '',
+        created_at: toJSDate(r.created_at),
+
         subtotal: Number(r.subtotal || 0),
         discount: Number(r.discount || 0),
         vat_percent: r.vat_percent != null ? Number(r.vat_percent) : null,
         vat: Number(r.vat || 0),
         total: Number(r.total || 0),
-        wht_mode: r.wht_mode || '',
-        withholding_percent: r.withholding_percent != null ? Number(r.withholding_percent) : null,
-        withholding_amount: r.withholding_amount != null ? Number(r.withholding_amount) : null,
-        due_date: toJSDate(r.due_date),
-        is_invoice: r.is_invoice ? 'Yes' : 'No',
-        invoice_ref: r.invoice_ref || '',
-        invoice_status: r.invoice_status || '',
-        created_by_username: r.created_by_username || '',
-        created_at: toJSDate(r.created_at),
         notes: r.notes || '',
       });
     }
 
-    // จัดรูปแบบวันที่
+    // ===============================
+    // 5) เส้นตารางเฉพาะช่วงตารางจริง
+    // ===============================
+    const lastTableCol = ws.columnCount;
+
+    for (let r = firstDataRow; r <= ws.rowCount; r++) {
+      const row = ws.getRow(r);
+      row.height = 20;
+
+      for (let c = 1; c <= lastTableCol; c++) {
+        const cell = ws.getCell(r, c);
+        cell.border = BORDER_THIN;
+
+        // ตัวเลขชิดขวา / Notes ชิดซ้าย
+        if (typeof cell.value === 'number') {
+          cell.alignment = { vertical: 'middle', horizontal: 'right' };
+        } else if (ws.getColumn(c).key === 'notes') {
+          cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: false };
+        } else {
+          cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        }
+
+        // ตัวหนังสือข้อมูล
+        cell.font = { size: 11 };
+      }
+    }
+
+    // ===============================
+    // 6) Format วันที่
+    // ===============================
     const dateCols = ['quotation_date', 'due_date', 'created_at'];
     for (let i = firstDataRow; i <= ws.rowCount; i++) {
       for (const k of dateCols) {
@@ -426,42 +579,77 @@ router.get('/export-excel', authenticateToken, async (req, res) => {
       }
     }
 
-    // ★ สูตร Overdue: INT(TODAY()) - INT(due_date) เพื่อไม่ให้มีเศษทศนิยมจากเวลา
+    // ===============================
+    // 7) สูตร Overdue
+    // ===============================
     const overdueCol = ws.getColumn('overdue_days').number;
     const dueCol = ws.getColumn('due_date').number;
+
     for (let i = firstDataRow; i <= ws.rowCount; i++) {
       const dueAddr = ws.getCell(i, dueCol).address;
       ws.getCell(i, overdueCol).value = {
         formula: `IF(${dueAddr}="","",MAX(0,INT(TODAY())-INT(${dueAddr})))`
-        // หรือใช้เวอร์ชัน DATEDIF ก็ได้:
-        // formula: `IF(${dueAddr}="","",MAX(0,DATEDIF(INT(${dueAddr}),TODAY(),"D")))`
       };
     }
 
-    // AutoFilter
-    ws.autoFilter = {
-      from: { row: headerRow, column: 1 },
-      to: { row: headerRow, column: ws.columnCount },
-    };
+    // ===============================
+    // 8) Total row — แบบ PEAK
+    // ===============================
+    const lastDataRow = ws.rowCount;
 
-    // แถวสรุปด้านล่าง (SUBTOTAL)
-    const last = ws.rowCount;
-    ws.addRow([]);
-    ws.addRow(['', '', '', 'รวม (Total):', '', '',
-      { formula: `SUBTOTAL(9, ${ws.getCell(firstDataRow, ws.getColumn('subtotal').number).address}:${ws.getCell(last, ws.getColumn('subtotal').number).address})` },
-      { formula: `SUBTOTAL(9, ${ws.getCell(firstDataRow, ws.getColumn('discount').number).address}:${ws.getCell(last, ws.getColumn('discount').number).address})` },
-      '',
-      { formula: `SUBTOTAL(9, ${ws.getCell(firstDataRow, ws.getColumn('vat').number).address}:${ws.getCell(last, ws.getColumn('vat').number).address})` },
-      { formula: `SUBTOTAL(9, ${ws.getCell(firstDataRow, ws.getColumn('total').number).address}:${ws.getCell(last, ws.getColumn('total').number).address})` },
-    ]);
-    ws.getRow(ws.rowCount).font = { bold: true };
+    const totalRow = ws.addRow(new Array(ws.columnCount).fill(''));
+    const totalRowIdx = totalRow.number;
 
-    // ตอบเป็นไฟล์ .xlsx
+    const colSubtotal = ws.getColumn('subtotal').number;
+    const colDiscount = ws.getColumn('discount').number;
+    const colVatPercent = ws.getColumn('vat_percent').number;
+    const colVat = ws.getColumn('vat').number;
+    const colTotal = ws.getColumn('total').number;
+
+    const addr = (r, c) => ws.getCell(r, c).address;
+
+    // label อยู่ก่อน subtotal 1 ช่อง
+    const labelCol = colSubtotal - 1;
+    const labelCell = ws.getCell(totalRowIdx, labelCol);
+    labelCell.value = 'รวม (Total):';
+    labelCell.font = { bold: true, size: 11 };
+    labelCell.alignment = { horizontal: 'right', vertical: 'middle' };
+
+    // SUBTOTAL เฉพาะคอลัมน์มูลค่า
+    ws.getCell(totalRowIdx, colSubtotal).value = { formula: `SUBTOTAL(9,${addr(firstDataRow, colSubtotal)}:${addr(lastDataRow, colSubtotal)})` };
+    ws.getCell(totalRowIdx, colDiscount).value = { formula: `SUBTOTAL(9,${addr(firstDataRow, colDiscount)}:${addr(lastDataRow, colDiscount)})` };
+    ws.getCell(totalRowIdx, colVatPercent).value = ''; // ไม่รวม VAT%
+    ws.getCell(totalRowIdx, colVat).value = { formula: `SUBTOTAL(9,${addr(firstDataRow, colVat)}:${addr(lastDataRow, colVat)})` };
+    ws.getCell(totalRowIdx, colTotal).value = { formula: `SUBTOTAL(9,${addr(firstDataRow, colTotal)}:${addr(lastDataRow, colTotal)})` };
+
+    // เส้น/ตัวหนาเฉพาะช่วง label..total
+    for (let c = labelCol; c <= colTotal; c++) {
+      const cell = ws.getCell(totalRowIdx, c);
+      cell.font = { bold: true, size: 11 };
+      cell.border = BORDER_THIN;
+      cell.alignment = { vertical: 'middle', horizontal: 'right' };
+    }
+
+    // เส้นบนหนา
+    for (let c = labelCol; c <= colTotal; c++) {
+      const cell = ws.getCell(totalRowIdx, c);
+      cell.border = {
+        top: { style: 'medium', color: { argb: 'FF000000' } },
+        left: cell.border.left,
+        right: cell.border.right,
+        bottom: cell.border.bottom,
+      };
+    }
+
+    // ===============================
+    // 9) ส่งไฟล์
+    // ===============================
     const fileName = `quotations_company_${company_id}_${new Date().toISOString().slice(0, 10)}.xlsx`;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
     await wb.xlsx.write(res);
     res.end();
+
   } catch (err) {
     console.error('Export Excel error:', err);
     res.status(500).json({ error: 'เกิดข้อผิดพลาดในการส่งออก Excel' });
