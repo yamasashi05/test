@@ -6,12 +6,10 @@ const { generateQuotationNoPerCompanyTeam } = require('../utils/sequenceGenerato
 const { generateInvoiceNo } = require('../utils/sequenceGenerator');
 const { sendQuotationNotification } = require('../utils/lineNotifier');
 const ExcelJS = require('exceljs');
-// Email + upload (memory) for preview/send
 const mailer = require('../utils/mailer');
 const { getCompanyWithDefaultBank } = require('../utils/companyBank');
 const multer = require('multer');
 
-// Keep attachments in memory for emailing
 const emailStorage = multer.memoryStorage();
 function emailFileFilter(_req, _file, cb) { cb(null, true); }
 const upload = multer({
@@ -24,15 +22,14 @@ const upload = multer({
  * Helpers
  * ──────────────────────────────────────────────────────────── */
 
-// คำนวณยอดต่าง ๆ จาก items — คิดเป็น “ฐานหลังหักส่วนลดต่อรายการ”
 function summarizeItems(items = []) {
   let subtotal = 0;
   let vat = 0;
   let totalDiscount = 0;
   let withholding_amount = 0;
-  let withholding_percent = 0; // เอกสาร-level (ใส่ค่าล่าสุดถ้าต้องการ)
+  let withholding_percent = 0;
   let wht_mode = 'none';
-  let vat_percent = null; // ถ้า rate เดียวจะเป็นเลขนั้น ถ้าหลาย rate ให้เป็น null
+  let vat_percent = null;
   const vatRates = new Set();
 
   for (const it of items) {
@@ -66,7 +63,7 @@ function summarizeItems(items = []) {
 
   if (vatRates.size === 1) vat_percent = [...vatRates][0];
 
-  const total = subtotal + vat - withholding_amount; // ส่วนลดถูกหักใน base ไปแล้ว
+  const total = subtotal + vat - withholding_amount;
 
   return {
     subtotal,
@@ -80,7 +77,6 @@ function summarizeItems(items = []) {
   };
 }
 
-// ตรวจสิทธิ์เข้าถึงใบเสนอราคาตามทีม
 async function ensureQuotationAccess(req, res, next) {
   try {
     const id = Number(req.params.id || 0);
@@ -221,15 +217,11 @@ async function ensureCancelledInvoiceSnapshot(connection, invoiceId, invoiceRef,
 /* ────────────────────────────────────────────────────────────
  * Routes
  * ──────────────────────────────────────────────────────────── */
-
 router.get('/export-excel', authenticateToken, async (req, res) => {
   try {
-    const { company_id, from, to, status, ids } = req.query;
-    if (!company_id || isNaN(Number(company_id))) {
-      return res.status(400).json({ error: 'company_id ต้องเป็นตัวเลขและต้องระบุ' });
-    }
+    const { from, to, status, ids } = req.query;
+    const specifiedCompanyId = req.query.company_id ? Number(req.query.company_id) : null;
 
-    // parse ids ได้ทั้ง CSV และ JSON
     let selectedIds = [];
     if (ids) {
       try {
@@ -243,95 +235,32 @@ router.get('/export-excel', authenticateToken, async (req, res) => {
       }
     }
 
-    // ----------- ดึงข้อมูลผู้ส่งออก (username) + บริษัทจาก sme_company -----------
-    const [[me]] = await db.promise().query(
-      `SELECT username FROM users WHERE id = ? LIMIT 1`,
-      [req.user.id]
-    );
-    const [[co]] = await db.promise().query(
-      `SELECT company_name, tax_id, branch, address
-       FROM sme_company
-       WHERE id = ? LIMIT 1`,
-      [Number(company_id)]
-    );
-    const exporterUsername = me?.username || '';
-    const companyName = co?.company_name || '';
-    const companyTaxId = co?.tax_id || '';
-    const companyBranch = co?.branch || '';
-    const companyAddress = (co?.address || '').toString().trim();
+    const [[me]] = await db.promise().query(`SELECT username FROM users WHERE id = ? LIMIT 1`, [req.user.id]);
+    const exporterUsername = me?.username || 'Unknown';
 
-    // ----------- SQL + params -----------
-    const params = [Number(company_id)];
-    let sql = `
-      SELECT
-        q.id,
-        q.company_id,
-        q.team_id,
-        q.quotation_no,
-        q.quotation_date,
-        q.quotation_status,
-        q.invoice_status,
-        q.invoice_date,
-        q.due_date,
-        q.payment_method,
-        q.invoice_ref,
-        q.customer_name,
-        q.customer_tax_id,
-        q.contact_name,
-        q.contact_phone,
-        q.project_name,
-        q.sales_channel,
-        q.sales_person,
-        q.subtotal,
-        q.discount,
-        q.vat_percent,
-        q.vat,
-        q.total,
-        q.withholding_percent,
-        q.withholding_amount,
-        q.wht_mode,
-        q.notes,
-        q.created_by,
-        q.created_at,
-        q.updated_at,
-        q.customer_address,
-        q.approveIVBy,
-        q.is_invoice,
-        q.expire_date,
-        u.username AS created_by_username
-      FROM quotations q
-      LEFT JOIN users u ON q.created_by = u.id
-      WHERE q.company_id = ?
-    `;
-
-    if (from) { sql += ` AND q.quotation_date >= ?`; params.push(from); }
-    if (to) { sql += ` AND q.quotation_date <= ?`; params.push(to); }
-    if (status) { sql += ` AND q.quotation_status = ?`; params.push(status); }
-    if (selectedIds.length > 0) {
-      sql += ` AND q.id IN (${selectedIds.map(() => '?').join(',')})`;
-      params.push(...selectedIds);
+    let companySql = `SELECT id, company_name, tax_id, branch, address FROM sme_company`;
+    const companyParams = [];
+    if (specifiedCompanyId) {
+      companySql += ` WHERE id = ?`;
+      companyParams.push(specifiedCompanyId);
     }
-    sql += ` ORDER BY q.quotation_date DESC, q.id DESC`;
+    companySql += ` ORDER BY company_name`;
+    const [companies] = await db.promise().query(companySql, companyParams);
 
-    const [rows] = await db.promise().query(sql, params);
-    
-    // ----------- สร้าง Excel -----------
+    if (companies.length === 0) {
+      return res.status(404).json({ error: 'ไม่พบบริษัท' });
+    }
+
     const wb = new ExcelJS.Workbook();
     wb.creator = 'OAoffice';
     wb.created = new Date();
-    const ws = wb.addWorksheet('Quotations');
 
-    // helper
     const toJSDate = (d) => {
       if (!d) return null;
       const dt = new Date(d);
-      return new Date(dt.getTime() + 7 * 60 * 60 * 1000); // Asia/Bangkok
+      return new Date(dt.getTime() + 7 * 60 * 60 * 1000);
     };
 
-    // ✅ ซ่อน gridlines ให้ขาวเหมือน PEAK
-    ws.views = [{ showGridLines: false }];
-
-    // สี/เส้น
     const FILL_GROUP = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9D9D9' } };
     const FILL_HEADER = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } };
 
@@ -349,302 +278,286 @@ router.get('/export-excel', authenticateToken, async (req, res) => {
       right: { style: 'thin', color: { argb: 'FF000000' } },
     };
 
-    // ===============================
-    // 1) Columns
-    //    ✅ Notes ต่อท้าย “มูลค่า (บาท)” + ✅ เพิ่มความกว้าง Notes
-    // ===============================
-    ws.columns = [
-      // ข้อมูลทั่วไป
-      { header: 'ID', key: 'id', width: 8 },
-      { header: 'เลขที่ใบเสนอราคา\n(No.)', key: 'quotation_no', width: 20 },
-      { header: 'วันที่เสนอราคา\n(Date)', key: 'quotation_date', width: 16 },
-      { header: 'สถานะ\n(Status)', key: 'status', width: 12 },
+    const createCompanySheet = (company, rows) => {
+      let sheetName = (company.company_name || 'Unknown Company').trim();
+      sheetName = sheetName.replace(/[\\/*?[\]]/g, '_');
+      if (sheetName.length > 31) sheetName = sheetName.substring(0, 31);
 
-      // ข้อมูลลูกค้า
-      { header: 'ลูกค้า\n(Customer)', key: 'customer_name', width: 28 },
-      { header: 'โครงการ\n(Project)', key: 'project_name', width: 22 },
+      let finalName = sheetName;
+      let counter = 1;
+      while (wb.getWorksheet(finalName)) {
+        const suffix = `(${counter++})`;
+        finalName = sheetName.substring(0, 31 - suffix.length) + suffix;
+      }
 
-      // หัก ณ ที่จ่าย
-      { header: 'WHT\nMode', key: 'wht_mode', width: 10 },
-      { header: 'WHT\n%', key: 'withholding_percent', width: 10, style: { numFmt: '0.00' } },
-      { header: 'WHT\nAmount', key: 'withholding_amount', width: 14, style: { numFmt: '#,##0.00' } },
+      const ws = wb.addWorksheet(finalName);
 
-      // กำหนดชำระ
-      { header: 'วันครบกำหนด\n(Due)', key: 'due_date', width: 16 },
-      { header: 'เกินกำหนด\n(วัน)', key: 'overdue_days', width: 12, style: { numFmt: '0' } },
+      ws.views = [{ showGridLines: false }];
 
-      // ข้อมูล Invoice
-      { header: 'ออกใบแจ้งหนี้\nหรือยัง', key: 'is_invoice', width: 14 },
-      { header: 'Invoice Ref', key: 'invoice_ref', width: 18 },
+      const thNow = new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
+      const rangeText = (from || to) ? `${from || '-'} ถึง ${to || '-'}` : 'ทั้งหมด';
 
-      // สถานะระบบ
-      { header: 'Invoice\nStatus', key: 'invoice_status', width: 12 },
-      { header: 'ผู้สร้าง\n(Created By)', key: 'created_by_username', width: 16 },
-      { header: 'สร้างเมื่อ\n(Created At)', key: 'created_at', width: 18 },
+      const lastColLetter = 'V';
+      const mergeFullRow = (r) => ws.mergeCells(`A${r}:${lastColLetter}${r}`);
 
-      // ✅ มูลค่า (บาท)
-      { header: 'ยอดก่อน\nส่วนลด', key: 'subtotal', width: 14, style: { numFmt: '#,##0.00' } },
-      { header: 'ส่วนลด\n(Discount)', key: 'discount', width: 12, style: { numFmt: '#,##0.00' } },
-      { header: 'VAT %', key: 'vat_percent', width: 8, style: { numFmt: '0.00' } },
-      { header: 'VAT', key: 'vat', width: 12, style: { numFmt: '#,##0.00' } },
-      { header: 'ยอดสุทธิ\n(Total)', key: 'total', width: 14, style: { numFmt: '#,##0.00' } },
+      ws.getCell('A1').value = 'รายงาน Quotation';
+      mergeFullRow(1);
+      ws.getCell('A1').font = { bold: true, size: 18 };
+      ws.getCell('A1').alignment = { vertical: 'middle', horizontal: 'left' };
+      ws.getCell('A1').fill = FILL_GROUP;
+      ws.getRow(1).height = 30;
 
-      // ✅ เพิ่มความยาว Notes ตรงนี้
-      { header: 'หมายเหตุ\n(Notes)', key: 'notes', width: 80 },
-    ];
+      ws.getCell('A2').value = `ผู้ส่งออกรายงาน: ${exporterUsername}`; mergeFullRow(2);
+      ws.getCell('A3').value = `บริษัท: ${company.company_name || ''}`; mergeFullRow(3);
+      ws.getCell('A4').value = `เลขผู้เสียภาษี: ${company.tax_id || ''}`; mergeFullRow(4);
+      ws.getCell('A5').value = `สาขา: ${company.branch || ''}`; mergeFullRow(5);
+      ws.getCell('A6').value = `ที่อยู่: ${(company.address || '').toString().trim()}`; mergeFullRow(6);
+      ws.getCell('A7').value = `วันที่ออกรายงาน: ${thNow}`; mergeFullRow(7);
+      ws.getCell('A8').value = `ช่วงวันที่: ${rangeText}`; mergeFullRow(8);
 
-    const lastColLetter = ws.getColumn(ws.columnCount).letter;
-    const mergeFullRow = (r) => ws.mergeCells(`A${r}:${lastColLetter}${r}`);
+      for (let r = 2; r <= 8; r++) {
+        ws.getCell(`A${r}`).font = { bold: true, size: 13 };
+        ws.getCell(`A${r}`).alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+      }
+      ws.getRow(6).height = 34;
 
-    // ===============================
-    // 2) Report Header + แถว 9 ว่าง
-    // ===============================
-    const thNow = new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
-    const rangeText = (from || to) ? `${from || '-'} ถึง ${to || '-'}` : 'ทั้งหมด';
+      mergeFullRow(9);
+      ws.getRow(9).height = 12;
 
-    ws.getCell('A1').value = 'รายงาน Quotation';
-    mergeFullRow(1);
-    ws.getCell('A1').font = { bold: true, size: 18 };
-    ws.getCell('A1').alignment = { vertical: 'middle', horizontal: 'left' };
-    ws.getCell('A1').fill = FILL_GROUP;
-    ws.getRow(1).height = 30;
+      ws.columns = [
+        { header: 'ID', key: 'id', width: 8 },
+        { header: 'เลขที่ใบเสนอราคา\n(No.)', key: 'quotation_no', width: 20 },
+        { header: 'วันที่เสนอราคา\n(Date)', key: 'quotation_date', width: 16 },
+        { header: 'สถานะ\n(Status)', key: 'status', width: 12 },
+        { header: 'ลูกค้า\n(Customer)', key: 'customer_name', width: 28 },
+        { header: 'โครงการ\n(Project)', key: 'project_name', width: 22 },
+        { header: 'WHT\nMode', key: 'wht_mode', width: 10 },
+        { header: 'WHT\n%', key: 'withholding_percent', width: 10, style: { numFmt: '0.00' } },
+        { header: 'WHT\nAmount', key: 'withholding_amount', width: 14, style: { numFmt: '#,##0.00' } },
+        { header: 'วันครบกำหนด\n(Due)', key: 'due_date', width: 16 },
+        { header: 'เกินกำหนด\n(วัน)', key: 'overdue_days', width: 12, style: { numFmt: '0' } },
+        { header: 'ออกใบแจ้งหนี้\nหรือยัง', key: 'is_invoice', width: 14 },
+        { header: 'Invoice Ref', key: 'invoice_ref', width: 18 },
+        { header: 'Invoice\nStatus', key: 'invoice_status', width: 12 },
+        { header: 'ผู้สร้าง\n(Created By)', key: 'created_by_username', width: 16 },
+        { header: 'สร้างเมื่อ\n(Created At)', key: 'created_at', width: 18 },
+        { header: 'ยอดก่อน\nส่วนลด', key: 'subtotal', width: 14, style: { numFmt: '#,##0.00' } },
+        { header: 'ส่วนลด\n(Discount)', key: 'discount', width: 12, style: { numFmt: '#,##0.00' } },
+        { header: 'VAT %', key: 'vat_percent', width: 8, style: { numFmt: '0.00' } },
+        { header: 'VAT', key: 'vat', width: 12, style: { numFmt: '#,##0.00' } },
+        { header: 'ยอดสุทธิ\n(Total)', key: 'total', width: 14, style: { numFmt: '#,##0.00' } },
+        { header: 'หมายเหตุ\n(Notes)', key: 'notes', width: 80 },
+      ];
 
-    ws.getCell('A2').value = `ผู้ส่งออกรายงาน: ${exporterUsername}`; mergeFullRow(2);
-    ws.getCell('A3').value = `บริษัท: ${companyName}`; mergeFullRow(3);
-    ws.getCell('A4').value = `เลขผู้เสียภาษี: ${companyTaxId}`; mergeFullRow(4);
-    ws.getCell('A5').value = `สาขา: ${companyBranch}`; mergeFullRow(5);
-    ws.getCell('A6').value = `ที่อยู่: ${companyAddress}`; mergeFullRow(6);
-    ws.getCell('A7').value = `วันที่ออกรายงาน: ${thNow}`; mergeFullRow(7);
-    ws.getCell('A8').value = `ช่วงวันที่: ${rangeText}`; mergeFullRow(8);
+      const groupHeaderRow = 10;
+      const headerRow = 11;
+      const firstDataRow = 12;
 
-    for (let r = 2; r <= 8; r++) {
-      ws.getCell(`A${r}`).font = { bold: true, size: 13 };
-      ws.getCell(`A${r}`).alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
-    }
-    ws.getRow(6).height = 34;
+      const cID = ws.getColumn('id').number;
+      const cStatus = ws.getColumn('status').number;
+      const cCustomer = ws.getColumn('customer_name').number;
+      const cProject = ws.getColumn('project_name').number;
+      const cWhtMode = ws.getColumn('wht_mode').number;
+      const cWhtAmount = ws.getColumn('withholding_amount').number;
+      const cDue = ws.getColumn('due_date').number;
+      const cOverdue = ws.getColumn('overdue_days').number;
+      const cIsInv = ws.getColumn('is_invoice').number;
+      const cInvRef = ws.getColumn('invoice_ref').number;
+      const cInvStatus = ws.getColumn('invoice_status').number;
+      const cCreatedAt = ws.getColumn('created_at').number;
+      const cSubtotal = ws.getColumn('subtotal').number;
+      const cNotes = ws.getColumn('notes').number;
 
-    // แถว 9 ว่าง
-    mergeFullRow(9);
-    ws.getRow(9).height = 12;
+      const mergeByCols = (row, c1, c2, title) => {
+        const L1 = ws.getColumn(c1).letter;
+        const L2 = ws.getColumn(c2).letter;
+        ws.mergeCells(`${L1}${row}:${L2}${row}`);
+        const cell = ws.getCell(`${L1}${row}`);
+        cell.value = title;
+        cell.font = { bold: true, size: 13 };
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        cell.fill = FILL_GROUP;
+        cell.border = BORDER_MED;
+      };
 
-    // ===============================
-    // 3) หัวตาราง 2 ชั้น (Grouped header) — ใช้ key กันหลุด
-    // ===============================
-    const groupHeaderRow = 10;
-    const headerRow = 11;
-    const firstDataRow = 12;
+      mergeByCols(groupHeaderRow, cID, cStatus, 'ข้อมูลทั่วไป');
+      mergeByCols(groupHeaderRow, cCustomer, cProject, 'ข้อมูลลูกค้า');
+      mergeByCols(groupHeaderRow, cWhtMode, cWhtAmount, 'หัก ณ ที่จ่าย');
+      mergeByCols(groupHeaderRow, cDue, cOverdue, 'กำหนดชำระ');
+      mergeByCols(groupHeaderRow, cIsInv, cInvRef, 'ข้อมูล Invoice');
+      mergeByCols(groupHeaderRow, cInvStatus, cCreatedAt, 'สถานะระบบ');
+      mergeByCols(groupHeaderRow, cSubtotal, cNotes, 'มูลค่า (บาท)');
 
-    // หา col number จาก key
-    const cID = ws.getColumn('id').number;
-    const cStatus = ws.getColumn('status').number;
+      ws.getRow(groupHeaderRow).height = 24;
 
-    const cCustomer = ws.getColumn('customer_name').number;
-    const cProject = ws.getColumn('project_name').number;
+      const tableHeaders = ws.columns.map(c => c.header);
+      ws.spliceRows(headerRow, 0, tableHeaders);
 
-    const cWhtMode = ws.getColumn('wht_mode').number;
-    const cWhtAmount = ws.getColumn('withholding_amount').number;
+      ws.getRow(headerRow).height = 34;
+      ws.getRow(headerRow).font = { bold: true, size: 10 };
+      ws.getRow(headerRow).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
 
-    const cDue = ws.getColumn('due_date').number;
-    const cOverdue = ws.getColumn('overdue_days').number;
+      for (let c = 1; c <= ws.columnCount; c++) {
+        const cell = ws.getCell(headerRow, c);
+        cell.fill = FILL_HEADER;
+        cell.border = BORDER_MED;
+      }
 
-    const cIsInv = ws.getColumn('is_invoice').number;
-    const cInvRef = ws.getColumn('invoice_ref').number;
+      ws.views = [{ state: 'frozen', ySplit: headerRow, showGridLines: false }];
+      ws.autoFilter = {
+        from: { row: headerRow, column: 1 },
+        to: { row: headerRow, column: ws.columnCount },
+      };
 
-    const cInvStatus = ws.getColumn('invoice_status').number;
-    const cCreatedAt = ws.getColumn('created_at').number;
+      for (const r of rows) {
+        ws.addRow({
+          id: r.id,
+          quotation_no: r.quotation_no || '',
+          quotation_date: toJSDate(r.quotation_date),
+          status: r.quotation_status || '',
+          customer_name: r.customer_name || '',
+          project_name: r.project_name || '',
+          wht_mode: r.wht_mode || '',
+          withholding_percent: r.withholding_percent != null ? Number(r.withholding_percent) : null,
+          withholding_amount: r.withholding_amount != null ? Number(r.withholding_amount) : null,
+          due_date: toJSDate(r.due_date),
+          overdue_days: null,
+          is_invoice: r.is_invoice ? 'Yes' : 'No',
+          invoice_ref: r.invoice_ref || '',
+          invoice_status: r.invoice_status || '',
+          created_by_username: r.created_by_username || '',
+          created_at: toJSDate(r.created_at),
+          subtotal: Number(r.subtotal || 0),
+          discount: Number(r.discount || 0),
+          vat_percent: r.vat_percent != null ? Number(r.vat_percent) : null,
+          vat: Number(r.vat || 0),
+          total: Number(r.total || 0),
+          notes: r.notes || '',
+        });
+      }
 
-    const cSubtotal = ws.getColumn('subtotal').number;
-    const cNotes = ws.getColumn('notes').number;
+      const lastTableCol = ws.columnCount;
+      for (let r = firstDataRow; r <= ws.rowCount; r++) {
+        const row = ws.getRow(r);
+        row.height = 20;
+        for (let c = 1; c <= lastTableCol; c++) {
+          const cell = ws.getCell(r, c);
+          cell.border = BORDER_THIN;
+          if (typeof cell.value === 'number') {
+            cell.alignment = { vertical: 'middle', horizontal: 'right' };
+          } else if (ws.getColumn(c).key === 'notes') {
+            cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: false };
+          } else {
+            cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+          }
+          cell.font = { size: 11 };
+        }
+      }
 
-    const mergeByCols = (row, c1, c2, title) => {
-      const L1 = ws.getColumn(c1).letter;
-      const L2 = ws.getColumn(c2).letter;
-      ws.mergeCells(`${L1}${row}:${L2}${row}`);
-      const cell = ws.getCell(`${L1}${row}`);
-      cell.value = title;
-      cell.font = { bold: true, size: 13 };
-      cell.alignment = { horizontal: 'center', vertical: 'middle' };
-      cell.fill = FILL_GROUP;
-      cell.border = BORDER_MED;
-    };
+      const dateCols = ['quotation_date', 'due_date', 'created_at'];
+      for (let i = firstDataRow; i <= ws.rowCount; i++) {
+        for (const k of dateCols) {
+          const cell = ws.getCell(i, ws.getColumn(k).number);
+          if (cell.value instanceof Date) {
+            cell.numFmt = (k === 'created_at') ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy';
+          }
+        }
+      }
 
-    mergeByCols(groupHeaderRow, cID, cStatus, 'ข้อมูลทั่วไป');
-    mergeByCols(groupHeaderRow, cCustomer, cProject, 'ข้อมูลลูกค้า');
-    mergeByCols(groupHeaderRow, cWhtMode, cWhtAmount, 'หัก ณ ที่จ่าย');
-    mergeByCols(groupHeaderRow, cDue, cOverdue, 'กำหนดชำระ');
-    mergeByCols(groupHeaderRow, cIsInv, cInvRef, 'ข้อมูล Invoice');
-    mergeByCols(groupHeaderRow, cInvStatus, cCreatedAt, 'สถานะระบบ');
+      const overdueCol = ws.getColumn('overdue_days').number;
+      const dueCol = ws.getColumn('due_date').number;
+      for (let i = firstDataRow; i <= ws.rowCount; i++) {
+        const dueAddr = ws.getCell(i, dueCol).address;
+        ws.getCell(i, overdueCol).value = {
+          formula: `IF(${dueAddr}="","",MAX(0,INT(TODAY())-INT(${dueAddr})))`
+        };
+      }
 
-    // ✅ มูลค่า (บาท) ครอบคลุม subtotal..notes (รวม Notes)
-    mergeByCols(groupHeaderRow, cSubtotal, cNotes, 'มูลค่า (บาท)');
+      const lastDataRow = ws.rowCount;
+      const totalRow = ws.addRow(new Array(ws.columnCount).fill(''));
+      const totalRowIdx = totalRow.number;
 
-    ws.getRow(groupHeaderRow).height = 24;
+      const colSubtotal = ws.getColumn('subtotal').number;
+      const colDiscount = ws.getColumn('discount').number;
+      const colVat = ws.getColumn('vat').number;
+      const colTotal = ws.getColumn('total').number;
 
-    // Header row (ย่อย) — ✅ ลดขนาดตัวหนังสือให้อ่านง่ายขึ้น
-    const tableHeaders = ws.columns.map(c => c.header);
-    ws.spliceRows(headerRow, 0, tableHeaders);
+      const addr = (r, c) => ws.getCell(r, c).address;
 
-    ws.getRow(headerRow).height = 34;
-    ws.getRow(headerRow).font = { bold: true, size: 10 }; // ✅ ลดจาก 12 → 10
-    ws.getRow(headerRow).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      const labelCol = colSubtotal - 1;
+      ws.getCell(totalRowIdx, labelCol).value = 'รวม (Total):';
+      ws.getCell(totalRowIdx, labelCol).font = { bold: true, size: 11 };
+      ws.getCell(totalRowIdx, labelCol).alignment = { horizontal: 'right', vertical: 'middle' };
 
-    for (let c = 1; c <= ws.columnCount; c++) {
-      const cell = ws.getCell(headerRow, c);
-      cell.fill = FILL_HEADER;
-      cell.border = BORDER_MED;
-    }
+      ws.getCell(totalRowIdx, colSubtotal).value = { formula: `SUBTOTAL(9,${addr(firstDataRow, colSubtotal)}:${addr(lastDataRow, colSubtotal)})` };
+      ws.getCell(totalRowIdx, colDiscount).value = { formula: `SUBTOTAL(9,${addr(firstDataRow, colDiscount)}:${addr(lastDataRow, colDiscount)})` };
+      ws.getCell(totalRowIdx, colVat).value = { formula: `SUBTOTAL(9,${addr(firstDataRow, colVat)}:${addr(lastDataRow, colVat)})` };
+      ws.getCell(totalRowIdx, colTotal).value = { formula: `SUBTOTAL(9,${addr(firstDataRow, colTotal)}:${addr(lastDataRow, colTotal)})` };
 
-    // Freeze หัวตาราง 2 ชั้น + ซ่อน gridlines
-    ws.views = [{ state: 'frozen', ySplit: headerRow, showGridLines: false }];
-
-    // ✅ Filter ยังอยู่ (ไม่เอาออก)
-    ws.autoFilter = {
-      from: { row: headerRow, column: 1 },
-      to: { row: headerRow, column: ws.columnCount },
-    };
-
-    // ===============================
-    // 4) Data (ไม่ยุ่งข้อมูลเดิม)
-    // ===============================
-    for (const r of rows) {
-      ws.addRow({
-        id: r.id,
-        quotation_no: r.quotation_no || '',
-        quotation_date: toJSDate(r.quotation_date),
-        status: r.quotation_status || '',
-
-        customer_name: r.customer_name || '',
-        project_name: r.project_name || '',
-
-        wht_mode: r.wht_mode || '',
-        withholding_percent: r.withholding_percent != null ? Number(r.withholding_percent) : null,
-        withholding_amount: r.withholding_amount != null ? Number(r.withholding_amount) : null,
-
-        due_date: toJSDate(r.due_date),
-        overdue_days: null,
-
-        is_invoice: r.is_invoice ? 'Yes' : 'No',
-        invoice_ref: r.invoice_ref || '',
-
-        invoice_status: r.invoice_status || '',
-        created_by_username: r.created_by_username || '',
-        created_at: toJSDate(r.created_at),
-
-        subtotal: Number(r.subtotal || 0),
-        discount: Number(r.discount || 0),
-        vat_percent: r.vat_percent != null ? Number(r.vat_percent) : null,
-        vat: Number(r.vat || 0),
-        total: Number(r.total || 0),
-        notes: r.notes || '',
-      });
-    }
-
-    // ===============================
-    // 5) เส้นตารางเฉพาะช่วงตารางจริง
-    // ===============================
-    const lastTableCol = ws.columnCount;
-
-    for (let r = firstDataRow; r <= ws.rowCount; r++) {
-      const row = ws.getRow(r);
-      row.height = 20;
-
-      for (let c = 1; c <= lastTableCol; c++) {
-        const cell = ws.getCell(r, c);
+      for (let c = labelCol; c <= colTotal; c++) {
+        const cell = ws.getCell(totalRowIdx, c);
+        cell.font = { bold: true, size: 11 };
         cell.border = BORDER_THIN;
-
-        // ตัวเลขชิดขวา / Notes ชิดซ้าย
-        if (typeof cell.value === 'number') {
-          cell.alignment = { vertical: 'middle', horizontal: 'right' };
-        } else if (ws.getColumn(c).key === 'notes') {
-          cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: false };
-        } else {
-          cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-        }
-
-        // ตัวหนังสือข้อมูล
-        cell.font = { size: 11 };
+        cell.alignment = { vertical: 'middle', horizontal: 'right' };
       }
-    }
 
-    // ===============================
-    // 6) Format วันที่
-    // ===============================
-    const dateCols = ['quotation_date', 'due_date', 'created_at'];
-    for (let i = firstDataRow; i <= ws.rowCount; i++) {
-      for (const k of dateCols) {
-        const cell = ws.getCell(i, ws.getColumn(k).number);
-        if (cell.value instanceof Date) {
-          cell.numFmt = (k === 'created_at') ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy';
-        }
+      for (let c = labelCol; c <= colTotal; c++) {
+        const cell = ws.getCell(totalRowIdx, c);
+        cell.border = {
+          ...cell.border,
+          top: { style: 'medium', color: { argb: 'FF000000' } },
+        };
       }
+    };
+
+    for (const company of companies) {
+      const params = [company.id];
+      let sql = `
+        SELECT
+          q.id,
+          q.quotation_no,
+          q.quotation_date,
+          q.quotation_status,
+          q.invoice_status,
+          q.due_date,
+          q.invoice_ref,
+          q.customer_name,
+          q.project_name,
+          q.subtotal,
+          q.discount,
+          q.vat_percent,
+          q.vat,
+          q.total,
+          q.withholding_percent,
+          q.withholding_amount,
+          q.wht_mode,
+          q.notes,
+          q.created_at,
+          q.is_invoice,
+          u.username AS created_by_username
+        FROM quotations q
+        LEFT JOIN users u ON q.created_by = u.id
+        WHERE q.company_id = ?
+      `;
+
+      if (from) { sql += ` AND q.quotation_date >= ?`; params.push(from); }
+      if (to) { sql += ` AND q.quotation_date <= ?`; params.push(to); }
+      if (status) { sql += ` AND q.quotation_status = ?`; params.push(status); }
+      if (selectedIds.length > 0) {
+        sql += ` AND q.id IN (${selectedIds.map(() => '?').join(',')})`;
+        params.push(...selectedIds);
+      }
+      sql += ` ORDER BY q.quotation_date DESC, q.id DESC`;
+
+      const [rows] = await db.promise().query(sql, params);
+
+      createCompanySheet(company, rows);
     }
 
-    // ===============================
-    // 7) สูตร Overdue
-    // ===============================
-    const overdueCol = ws.getColumn('overdue_days').number;
-    const dueCol = ws.getColumn('due_date').number;
+    const fileName = specifiedCompanyId
+      ? `quotations_company_${specifiedCompanyId}_${new Date().toISOString().slice(0, 10)}.xlsx`
+      : `quotations_all_companies_${new Date().toISOString().slice(0, 10)}.xlsx`;
 
-    for (let i = firstDataRow; i <= ws.rowCount; i++) {
-      const dueAddr = ws.getCell(i, dueCol).address;
-      ws.getCell(i, overdueCol).value = {
-        formula: `IF(${dueAddr}="","",MAX(0,INT(TODAY())-INT(${dueAddr})))`
-      };
-    }
-
-    // ===============================
-    // 8) Total row — แบบ PEAK
-    // ===============================
-    const lastDataRow = ws.rowCount;
-
-    const totalRow = ws.addRow(new Array(ws.columnCount).fill(''));
-    const totalRowIdx = totalRow.number;
-
-    const colSubtotal = ws.getColumn('subtotal').number;
-    const colDiscount = ws.getColumn('discount').number;
-    const colVatPercent = ws.getColumn('vat_percent').number;
-    const colVat = ws.getColumn('vat').number;
-    const colTotal = ws.getColumn('total').number;
-
-    const addr = (r, c) => ws.getCell(r, c).address;
-
-    // label อยู่ก่อน subtotal 1 ช่อง
-    const labelCol = colSubtotal - 1;
-    const labelCell = ws.getCell(totalRowIdx, labelCol);
-    labelCell.value = 'รวม (Total):';
-    labelCell.font = { bold: true, size: 11 };
-    labelCell.alignment = { horizontal: 'right', vertical: 'middle' };
-
-    // SUBTOTAL เฉพาะคอลัมน์มูลค่า
-    ws.getCell(totalRowIdx, colSubtotal).value = { formula: `SUBTOTAL(9,${addr(firstDataRow, colSubtotal)}:${addr(lastDataRow, colSubtotal)})` };
-    ws.getCell(totalRowIdx, colDiscount).value = { formula: `SUBTOTAL(9,${addr(firstDataRow, colDiscount)}:${addr(lastDataRow, colDiscount)})` };
-    ws.getCell(totalRowIdx, colVatPercent).value = ''; // ไม่รวม VAT%
-    ws.getCell(totalRowIdx, colVat).value = { formula: `SUBTOTAL(9,${addr(firstDataRow, colVat)}:${addr(lastDataRow, colVat)})` };
-    ws.getCell(totalRowIdx, colTotal).value = { formula: `SUBTOTAL(9,${addr(firstDataRow, colTotal)}:${addr(lastDataRow, colTotal)})` };
-
-    // เส้น/ตัวหนาเฉพาะช่วง label..total
-    for (let c = labelCol; c <= colTotal; c++) {
-      const cell = ws.getCell(totalRowIdx, c);
-      cell.font = { bold: true, size: 11 };
-      cell.border = BORDER_THIN;
-      cell.alignment = { vertical: 'middle', horizontal: 'right' };
-    }
-
-    // เส้นบนหนา
-    for (let c = labelCol; c <= colTotal; c++) {
-      const cell = ws.getCell(totalRowIdx, c);
-      cell.border = {
-        top: { style: 'medium', color: { argb: 'FF000000' } },
-        left: cell.border.left,
-        right: cell.border.right,
-        bottom: cell.border.bottom,
-      };
-    }
-
-    // ===============================
-    // 9) ส่งไฟล์
-    // ===============================
-    const fileName = `quotations_company_${company_id}_${new Date().toISOString().slice(0, 10)}.xlsx`;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
     await wb.xlsx.write(res);
@@ -656,8 +569,6 @@ router.get('/export-excel', authenticateToken, async (req, res) => {
   }
 });
 
-
-
 router.get('/my-teams', authenticateToken, async (req, res) => {
   const [rows] = await db.promise().query(
     'SELECT t.id, t.name, tu.role FROM teams t JOIN teams_users tu ON t.id = tu.team_id WHERE tu.user_id = ?',
@@ -666,7 +577,6 @@ router.get('/my-teams', authenticateToken, async (req, res) => {
   res.json(rows);
 });
 
-// 📄 GET: ใบเสนอราคาทั้งหมดของทีม (กันซ้ำ receipts)
 router.get('/', authenticateToken, async (req, res) => {
   const { company_id, team_id, page = 1, limit = 25, is_invoice } = req.query;
   const userId = req.user.id;
@@ -719,7 +629,6 @@ router.get('/', authenticateToken, async (req, res) => {
 
     const [rows] = await db.promise().query(sql, params);
 
-    // COUNT
     let countSql = `
       SELECT COUNT(*) as total 
       FROM quotations 
@@ -744,7 +653,6 @@ router.get('/', authenticateToken, async (req, res) => {
   }
 });
 
-// ➕ POST: เพิ่มใบเสนอราคา (เลขแยกบริษัท + คำนวณต่อรายการ)
 router.post('/', authenticateToken, async (req, res) => {
   const {
     company_id, team_id, quotation_date, expire_date,
@@ -769,18 +677,15 @@ router.post('/', authenticateToken, async (req, res) => {
   const connection = await db.promise().getConnection();
   const created_by = req.user.id;
 
-  // Optional statuses from client; normalize and restrict for creation
   const rawQ = String((req.body.quotation_status || '')).trim().toLowerCase();
   const rawI = String((req.body.invoice_status || '')).trim().toLowerCase();
-  const allowQOnCreate = ['draft', 'sent']; // approved/cancelled handled by status endpoints
+  const allowQOnCreate = ['draft', 'sent'];
   const quotation_status = allowQOnCreate.includes(rawQ) ? rawQ : 'draft';
-  const invoice_status = ['issued', 'cancelled'].includes(rawI) ? rawI : null; // usually null on create
+  const invoice_status = ['issued', 'cancelled'].includes(rawI) ? rawI : null;
 
   try {
     await connection.beginTransaction();
 
-    // INSERT quotations
-    // Snapshot customer data by id
     const [[cust]] = await connection.query(
       'SELECT name, tax_id, address FROM customers WHERE id = ?',
       [customer_id]
@@ -811,7 +716,6 @@ router.post('/', authenticateToken, async (req, res) => {
       created_by
     });
 
-    // INSERT quotation_items (ฐานหลังส่วนลด)
     for (const item of items) {
       const {
         product_code, description, quantity, unit_price, remark,
@@ -860,13 +764,11 @@ router.post('/', authenticateToken, async (req, res) => {
   }
 });
 
-// ❌ DELETE: ยกเลิกใบเสนอราคา (Soft-cancel แทนการลบ)
 router.delete('/:id', authenticateToken, ensureQuotationAccess, async (req, res) => {
   const quotationId = Number(req.params.id);
   const connection = await db.promise().getConnection();
 
   try {
-    // กติกา: ไม่ยกเลิกได้ถ้ามีใบเสร็จแล้ว หรือเป็นใบแจ้งหนี้ที่ยังไม่ถูกยกเลิก
     const [[chk]] = await connection.query(
       `SELECT q.quotation_status, q.is_invoice, q.invoice_status,
               (SELECT COUNT(*) FROM receipts r WHERE r.invoice_id = q.id) AS rc
@@ -880,14 +782,12 @@ router.delete('/:id', authenticateToken, ensureQuotationAccess, async (req, res)
 
     await connection.beginTransaction();
 
-    // Load original quotation
     const [[q]] = await connection.query('SELECT * FROM quotations WHERE id = ?', [quotationId]);
     if (!q) {
       await connection.rollback();
       return res.status(404).json({ error: 'not found' });
     }
 
-    // Insert into cancelled_quotations
     const cancelled_reason = (req.body && req.body.reason) ? String(req.body.reason).slice(0, 255) : null;
     const cancelled_by = req.user && req.user.id ? req.user.id : null;
 
@@ -920,7 +820,6 @@ router.delete('/:id', authenticateToken, ensureQuotationAccess, async (req, res)
 
     const cancelled_quotation_id = insArch.insertId;
 
-    // Copy items
     const [items] = await connection.query('SELECT * FROM quotation_items WHERE quotation_id = ?', [quotationId]);
     for (const it of items) {
       await connection.query(
@@ -937,7 +836,6 @@ router.delete('/:id', authenticateToken, ensureQuotationAccess, async (req, res)
       );
     }
 
-    // Update live quotation status
     await connection.query(
       `UPDATE quotations SET quotation_status = 'cancelled', updated_at = NOW() WHERE id = ?`,
       [quotationId]
@@ -1073,7 +971,6 @@ router.post('/export-details', authenticateToken, async (req, res) => {
   }
 });
 
-// GET /api/quotations/:id
 router.get('/:id', authenticateToken, ensureQuotationAccess, async (req, res) => {
   const { id } = req.params;
 
@@ -1104,12 +1001,10 @@ router.get('/:id', authenticateToken, ensureQuotationAccess, async (req, res) =>
   }
 });
 
-// ✏️ PUT: อัปเดตใบเสนอราคา (ไม่อนุญาตแก้ invoice_ref ตรง ๆ)
 router.put('/:id', authenticateToken, ensureQuotationAccess, async (req, res) => {
   const quotationId = Number(req.params.id);
   const {
     quotation_date, expire_date,
-    /* invoice_ref, */ // ❌ ห้ามแก้ทางนี้
     customer_id, customer_name, customer_tax_id, customer_address,
     contact_name, contact_phone, project_name,
     sales_channel, sales_person, notes,
@@ -1129,8 +1024,6 @@ router.put('/:id', authenticateToken, ensureQuotationAccess, async (req, res) =>
   try {
     await connection.beginTransaction();
 
-    // อัปเดตใบเสนอราคาหลัก (ไม่มี invoice_ref)
-    // If customer_id provided, refresh snapshot from customers table
     let snap = { name: customer_name, tax_id: customer_tax_id, address: customer_address };
     if (customer_id) {
       const [[c]] = await connection.query('SELECT name, tax_id, address FROM customers WHERE id = ?', [customer_id]);
@@ -1155,10 +1048,8 @@ router.put('/:id', authenticateToken, ensureQuotationAccess, async (req, res) =>
       withholding_percent, withholding_amount, wht_mode, notes, quotationId
     ]);
 
-    // ลบ items เดิม
     await connection.query('DELETE FROM quotation_items WHERE quotation_id = ?', [quotationId]);
 
-    // เพิ่ม items ใหม่
     for (const item of items) {
       const {
         product_code, description, quantity, unit_price, remark,
@@ -1210,7 +1101,6 @@ router.put('/:id', authenticateToken, ensureQuotationAccess, async (req, res) =>
   }
 });
 
-// ✅ เปลี่ยนสถานะ + จัดการเลข invoice_ref/is_invoice (ยังเป็นเลขรวมทั้งระบบตามเดิม)
 router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
@@ -1220,7 +1110,6 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
   }
 
   try {
-    // Fetch current row
     const [[row]] = await db.promise().query(
       'SELECT id, company_id, team_id, is_invoice, invoice_status, invoice_ref, quotation_status FROM quotations WHERE id = ?',
       [id]
@@ -1236,7 +1125,6 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
     };
 
     if (status === 'approved') {
-      // Approve quotation => become invoice (issued)
       const newRef = await generateInvoiceNo(row.company_id, row.team_id);
       next.quotation_status = 'approved';
       next.invoice_status = 'issued';
@@ -1246,30 +1134,25 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
     } else if (status === 'sent') {
       next.quotation_status = 'sent';
     } else if (status === 'cancelled') {
-      // Cannot cancel approved quotation while invoice active
       if (Number(row.is_invoice) === 1 && row.invoice_status !== 'cancelled') {
         return res.status(400).json({ error: 'ยกเลิกไม่ได้: กรุณายกเลิกใบแจ้งหนี้ก่อน' });
       }
       next.quotation_status = 'cancelled';
     } else if (status === 'draft') {
-      // Only back to draft if invoice not active
       if (Number(row.is_invoice) === 1 && row.invoice_status !== 'cancelled') {
         return res.status(400).json({ error: 'เปลี่ยนเป็นฉบับร่างไม่ได้: กรุณายกเลิกใบแจ้งหนี้ก่อน' });
       }
       next.quotation_status = 'draft';
-      // Optionally clear invoice info if was cancelled
       next.is_invoice = 0;
       next.invoice_status = null;
       next.invoice_ref = null;
       next.approveIVBy = null;
     }
 
-    // Start transaction for status update and archiving
     const connection = await db.promise().getConnection();
     try {
       await connection.beginTransaction();
 
-      // Archive quotation data if cancelling
       if (next.quotation_status === 'cancelled') {
         const [[qrow]] = await connection.query('SELECT * FROM quotations WHERE id = ?', [id]);
         if (qrow) {
@@ -1297,7 +1180,6 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
           );
           const cancelledQuotationId = archQ.insertId;
 
-          // Archive quotation items
           const [items] = await connection.query('SELECT * FROM quotation_items WHERE quotation_id = ?', [id]);
           for (const it of items) {
             await connection.query(
@@ -1314,7 +1196,6 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
         }
       }
 
-      // Update quotation status
       await connection.query(
         `UPDATE quotations 
            SET quotation_status = ?, invoice_status = ?, is_invoice = ?, invoice_ref = ?, approveIVBy = ?, updated_at = NOW()
@@ -1346,16 +1227,11 @@ router.put('/:id/status', authenticateToken, ensureQuotationAccess, async (req, 
   }
 });
 
-
-
-// 🔎 GET /api/quotations/by-ref/:ref  → หาใบเสนอราคา/ใบแจ้งหนี้จากเลขเอกสาร (invoice_ref หรือ quotation_no)
-// ใช้ใน FE: เปิด ReceiptForm ด้วยเลข IV
 router.get('/by-ref/:ref', authenticateToken, async (req, res) => {
   try {
     const ref = String(req.params.ref || '').trim();
     if (!ref) return res.status(400).json({ error: 'missing ref' });
 
-    // หาให้ครอบคลุม: ก่อนอื่นลอง invoice_ref (เลข IV), ถ้าไม่เจอลอง quotation_no
     const [rows] = await db.promise().query(
       `
       SELECT 
@@ -1376,15 +1252,12 @@ router.get('/by-ref/:ref', authenticateToken, async (req, res) => {
     const q = rows[0];
     if (!q) return res.status(404).json({ error: 'not found' });
 
-    // ตรวจสิทธิ์ทีม (user ต้องอยู่ทีมของเอกสารนี้)
     const [[tu]] = await db.promise().query(
       'SELECT 1 FROM teams_users WHERE user_id = ? AND team_id = ?',
       [req.user.id, q.team_id]
     );
     if (!tu) return res.status(403).json({ error: 'forbidden' });
 
-    // รูปแบบผลลัพธ์ให้ FE ใช้ setReceiptInvoiceId()
-    // (FE ต้องการอย่างน้อย id; ที่เหลือส่งเผื่อ debug/UI)
     res.json({
       id: q.id,
       invoice_ref: q.invoice_ref,
@@ -1402,13 +1275,11 @@ router.get('/by-ref/:ref', authenticateToken, async (req, res) => {
 });
 
 
-// POST /api/quotations/:id/email-preview
 router.post('/:id/email-preview', authenticateToken, async (req, res) => {
   const { id } = req.params;
   const connection = await db.promise().getConnection();
 
   try {
-    // Load quotation (not invoice)
     const [[quotation]] = await connection.query(
       'SELECT * FROM quotations WHERE id = ?',
       [id]
@@ -1417,7 +1288,6 @@ router.post('/:id/email-preview', authenticateToken, async (req, res) => {
       return res.status(404).json({ error: 'Quotation not found' });
     }
 
-    // Load customer (with primary email if any)
     const [[customerRow]] = await connection.query(
       `SELECT c.id, c.name, ce.email
        FROM customers c
@@ -1429,13 +1299,11 @@ router.post('/:id/email-preview', authenticateToken, async (req, res) => {
       return res.status(404).json({ error: 'Customer not found' });
     }
 
-    // Load company
     const companyRow = await getCompanyWithDefaultBank(connection, quotation.company_id);
     if (!companyRow) {
       return res.status(404).json({ error: 'Company not found' });
     }
 
-    // Use Gemini to generate subject + body for quotation
     const gen = await mailer.generateWithGemini({
       docType: 'quotation',
       companyName: companyRow.company_name,
@@ -1460,7 +1328,6 @@ router.post('/:id/email-preview', authenticateToken, async (req, res) => {
   }
 });
 
-// POST /api/quotations/:id/send-email
 router.post(
   '/:id/send-email',
   authenticateToken,
@@ -1473,7 +1340,6 @@ router.post(
     const connection = await db.promise().getConnection();
 
     try {
-      // Get quotation (not invoice)
       const [[quotation]] = await connection.query(
         'SELECT * FROM quotations WHERE id = ?',
         [id]
@@ -1482,7 +1348,6 @@ router.post(
         return res.status(404).json({ error: 'Quotation not found' });
       }
 
-      // Load customer (with primary email if any)
       const [[customerRow]] = await connection.query(
         `SELECT c.id, c.name, ce.email
         FROM customers c
@@ -1494,29 +1359,24 @@ router.post(
         return res.status(404).json({ error: 'Customer not found' });
       }
 
-      // Allow FE to override recipient
       const bodyTo = req.body.to ? String(req.body.to).trim() : '';
       const customerEmail = customerRow.email ? String(customerRow.email).trim() : '';
 
-      // Company info
       const companyRow = await getCompanyWithDefaultBank(connection, quotation.company_id);
       if (!companyRow) {
         return res.status(404).json({ error: 'Company not found' });
       }
 
-      // Items
       const [itemsRows] = await connection.query(
         'SELECT * FROM quotation_items WHERE quotation_id = ?',
         [id]
       );
 
-      // Determine recipient
       const targetEmail = bodyTo || customerEmail;
       if (!targetEmail) {
         return res.status(400).json({ error: 'No recipient email', code: 'NO_EMAIL', hint: 'Provide "to" in request body.' });
       }
 
-      // Prepare attachments
       const attachments = [];
       if (req.files['invoice_pdf'] && req.files['invoice_pdf'].length > 0) {
         attachments.push({
@@ -1535,14 +1395,11 @@ router.post(
         });
       }
 
-      // Email body and subject
       const emailBody = req.body.body || '';
       const subject = req.body.subject || `Quotation ${quotation.quotation_no || ''}`;
-      // Optional cc/bcc from frontend
       const cc = req.body.cc ? String(req.body.cc).trim() : '';
       const bcc = req.body.bcc ? String(req.body.bcc).trim() : '';
 
-      // Send email
       await mailer.sendInvoiceEmail({
         to: targetEmail,
         cc: cc || undefined,
