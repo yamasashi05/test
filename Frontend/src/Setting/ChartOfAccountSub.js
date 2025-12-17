@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Container, Table, Button, Modal, Form, Row, Col, InputGroup } from 'react-bootstrap';
 import axios from 'axios';
 import Swal from 'sweetalert2';
+import * as XLSX from 'xlsx-js-style';
 
 function ChartOfAccountSub() {
   const [subAccounts, setSubAccounts] = useState([]);
@@ -33,6 +34,109 @@ function ChartOfAccountSub() {
     } catch {
       Swal.fire('ผิดพลาด', 'โหลดข้อมูลบัญชีย่อยไม่สำเร็จ', 'error');
     }
+  };
+
+  const exportToExcel = () => {
+    if (!subAccounts.length) {
+      Swal.fire('ไม่มีข้อมูล', 'ไม่พบข้อมูลสำหรับส่งออก', 'info');
+      return;
+    }
+
+    const header = [
+      'ลำดับ',
+      'sub_account_id',
+      'รหัสสินค้า',
+      'ประเภท',
+      'ชื่อสินค้า/บริการ',
+      'ประเภทรายได้',
+      'หน่วย',
+      'คำอธิบาย'
+    ];
+
+    const rows = subAccounts.map((item, idx) => [
+      idx + 1,
+      item.sub_account_id || '',
+      item.product_code || '',
+      item.product_type || '',
+      item.product_name || '',
+      item.income_type || '',
+      item.unit || '',
+      item.description || ''
+    ]);
+
+    const worksheet = XLSX.utils.aoa_to_sheet([header, ...rows]);
+
+    // กำหนดความกว้างคอลัมน์ให้พอดูง่าย
+    worksheet['!cols'] = [
+      { wch: 6 },
+      { wch: 14 },
+      { wch: 14 },
+      { wch: 12 },
+      { wch: 36 },
+      { wch: 20 },
+      { wch: 10 },
+      { wch: 40 }
+    ];
+
+    // ใส่เส้นขอบและไฮไลต์หัวตารางให้ชัด (เน้นสีเข้ม + เส้นหนาชัดเจน)
+    const applyTableStyles = (ws, headerRows = 1) => {
+      if (!ws['!ref']) return;
+      const range = XLSX.utils.decode_range(ws['!ref']);
+      const border = {
+        top: { style: 'thin', color: { rgb: '333333' } },
+        bottom: { style: 'thin', color: { rgb: '333333' } },
+        left: { style: 'thin', color: { rgb: '333333' } },
+        right: { style: 'thin', color: { rgb: '333333' } }
+      };
+      const headerBorder = {
+        top: { style: 'medium', color: { rgb: '111111' } },
+        bottom: { style: 'medium', color: { rgb: '111111' } },
+        left: { style: 'thin', color: { rgb: '333333' } },
+        right: { style: 'thin', color: { rgb: '333333' } }
+      };
+      const headerFill = { patternType: 'solid', fgColor: { rgb: '0A4FA5' } }; // น้ำเงินเข้มขึ้น
+      const zebraFill = { patternType: 'solid', fgColor: { rgb: 'EEF3FB' } }; // เทาอ่อน
+      const baseAlignment = { vertical: 'center', wrapText: true };
+
+      for (let r = range.s.r; r <= range.e.r; r += 1) {
+        for (let c = range.s.c; c <= range.e.c; c += 1) {
+          const addr = XLSX.utils.encode_cell({ r, c });
+          const cell = ws[addr];
+          if (!cell) continue;
+
+          const isHeader = r < headerRows;
+          const isOddRow = (r - headerRows) % 2 === 0; // เริ่มสลับสีตั้งแต่แถวข้อมูลแรก
+          cell.s = {
+            ...(cell.s || {}),
+            font: isHeader
+              ? { bold: true, color: { rgb: 'FFFFFF' }, sz: 12 }
+              : { color: { rgb: '111111' }, sz: 10 },
+            fill: isHeader
+              ? headerFill
+              : isOddRow
+              ? zebraFill
+              : { patternType: 'solid', fgColor: { rgb: 'FFFFFF' } },
+            alignment: {
+              ...baseAlignment,
+              horizontal: c === 0 ? 'center' : isHeader ? 'center' : 'left'
+            },
+            border: isHeader ? headerBorder : border
+          };
+        }
+      }
+
+      // เพิ่มความสูงหัวตารางเล็กน้อย
+      ws['!rows'] = ws['!rows'] || [];
+      ws['!rows'][0] = { hpt: 18 };
+    };
+
+    applyTableStyles(worksheet);
+
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'SubAccounts');
+    const timestamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    const filename = `chart_of_account_sub_${timestamp}.xlsx`;
+    XLSX.writeFile(workbook, filename);
   };
 
   useEffect(() => {
@@ -154,6 +258,24 @@ function ChartOfAccountSub() {
         <Col md="auto">
           <Button onClick={() => openModal()} className="mt-4">
             ➕ เพิ่มข้อมูลบัญชีย่อย
+          </Button>
+        </Col>
+        <Col md="auto">
+          <Button
+            onClick={exportToExcel}
+            className="mt-4 ms-2"
+            style={{
+              background: 'linear-gradient(90deg, #0fb36c, #0da95f)',
+              border: 'none',
+              color: '#fff',
+              fontWeight: 700,
+              padding: '10px 18px',
+              borderRadius: 12,
+              boxShadow: '0 6px 14px rgba(15, 179, 108, 0.28)',
+              letterSpacing: 0.2
+            }}
+          >
+            ⬇️ Export Excel
           </Button>
         </Col>
       </Row>
