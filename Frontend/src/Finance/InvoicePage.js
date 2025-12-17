@@ -1,6 +1,4 @@
-// src/pages/sales/InvoicePage.js
-
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import axios from "axios";
 import {
   Table,
@@ -25,7 +23,7 @@ import { motion } from "framer-motion";
 import dayjs from "dayjs";
 import { Dropdown, ButtonGroup } from "react-bootstrap";
 
-function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,onTeamChange, readOnly }) {
+function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, onTeamChange, readOnly }) {
   const params = useParams();
   const companyId = propCompanyId || params.companyId;
   const token = localStorage.getItem("token");
@@ -63,6 +61,13 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
   });
   const [sortConfig, setSortConfig] = useState({ key: "id", direction: "asc" });
 
+  const num = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  const fmtMoney = (n, locale = "th-TH") =>
+    num(n).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 
   const applySort = (data, key, direction) => {
@@ -167,33 +172,77 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
 
   // Fetch quotations (by teamId, companyId)
   const fetchQuotations = async () => {
-  if (!teamId || !companyId) return;
-  setLoading(true);
+    if (!teamId || !companyId) return;
+    setLoading(true);
 
-  const headers = { Authorization: `Bearer ${token}` };
-  let allInvoices = [];
+    const headers = { Authorization: `Bearer ${token}` };
+    let allInvoices = [];
 
-  try {
-    if (companyId === "all") {
-      // 🔹 ดึงรายการบริษัททั้งหมด
-      const listRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, { headers });
-      const companies = Array.isArray(listRes.data) ? listRes.data : [];
+    try {
+      if (companyId === "all") {
+        // 🔹 ดึงรายการบริษัททั้งหมด
+        const listRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, { headers });
+        const companies = Array.isArray(listRes.data) ? listRes.data : [];
 
-      // ดึงทุกบริษัทพร้อมกัน
-      const promises = companies.map(async (company) => {
-        const params = { company_id: company.id, team_id: teamId, limit: 100 };
+        // ดึงทุกบริษัทพร้อมกัน
+        const promises = companies.map(async (company) => {
+          const params = { company_id: company.id, team_id: teamId, limit: 100 };
 
-        // Active invoices
+          // Active invoices
+          const activeRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/invoices`, { params, headers });
+          const activeRows = activeRes.data?.data || [];
+
+          // Cancelled invoices
+          let archivedData = [];
+          try {
+            const cancelledRes = await axios.get(
+              `${process.env.REACT_APP_API_URL}/api/cancelled-documents/invoices`,
+              { params, headers }
+            );
+            archivedData = (cancelledRes.data?.data || []).map((row) => ({
+              ...row,
+              id: `arch-${row.id}`,
+              quotation_no: row.quotation_no || row.ref || null,
+              quotation_status: row.quotation_status || "cancelled",
+              invoice_status: row.invoice_status || "cancelled",
+              _archived: true,
+              orig_invoice_id: row.orig_invoice_id,
+            }));
+          } catch (err) {
+            console.warn("Failed to fetch cancelled invoices", err);
+          }
+
+          const archivedOrigIds = new Set(
+            archivedData
+              .map((row) => row.orig_invoice_id)
+              .filter((id) => id != null)
+              .map((id) => String(id))
+          );
+
+          const activeWithoutDuplicates = activeRows.filter((row) => {
+            const currentStatus = (row.invoice_status || row.status || "").toLowerCase();
+            if (currentStatus !== "cancelled") return true;
+            return !archivedOrigIds.has(String(row.id));
+          });
+
+          return [...activeWithoutDuplicates, ...archivedData];
+        });
+
+        const results = await Promise.all(promises);
+        allInvoices = results.flat();
+      } else {
+        // Company เดียว
+        const params = { company_id: companyId, team_id: teamId, limit: 100 };
+
         const activeRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/invoices`, { params, headers });
         const activeRows = activeRes.data?.data || [];
 
-        // Cancelled invoices
         let archivedData = [];
         try {
-          const cancelledRes = await axios.get(
-            `${process.env.REACT_APP_API_URL}/api/cancelled-documents/invoices`,
-            { params, headers }
-          );
+          const cancelledRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/cancelled-documents/invoices`, {
+            params,
+            headers,
+          });
           archivedData = (cancelledRes.data?.data || []).map((row) => ({
             ...row,
             id: `arch-${row.id}`,
@@ -208,85 +257,41 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
         }
 
         const archivedOrigIds = new Set(
-          archivedData
-            .map((row) => row.orig_invoice_id)
-            .filter((id) => id != null)
-            .map((id) => String(id))
+          archivedData.map((row) => row.orig_invoice_id).filter((id) => id != null).map((id) => String(id))
         );
-
         const activeWithoutDuplicates = activeRows.filter((row) => {
           const currentStatus = (row.invoice_status || row.status || "").toLowerCase();
           if (currentStatus !== "cancelled") return true;
           return !archivedOrigIds.has(String(row.id));
         });
 
-        return [...activeWithoutDuplicates, ...archivedData];
-      });
-
-      const results = await Promise.all(promises);
-      allInvoices = results.flat();
-    } else {
-      // Company เดียว
-      const params = { company_id: companyId, team_id: teamId, limit: 100 };
-
-      const activeRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/invoices`, { params, headers });
-      const activeRows = activeRes.data?.data || [];
-
-      let archivedData = [];
-      try {
-        const cancelledRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/cancelled-documents/invoices`, {
-          params,
-          headers,
-        });
-        archivedData = (cancelledRes.data?.data || []).map((row) => ({
-          ...row,
-          id: `arch-${row.id}`,
-          quotation_no: row.quotation_no || row.ref || null,
-          quotation_status: row.quotation_status || "cancelled",
-          invoice_status: row.invoice_status || "cancelled",
-          _archived: true,
-          orig_invoice_id: row.orig_invoice_id,
-        }));
-      } catch (err) {
-        console.warn("Failed to fetch cancelled invoices", err);
+        allInvoices = [...activeWithoutDuplicates, ...archivedData];
       }
 
-      const archivedOrigIds = new Set(
-        archivedData.map((row) => row.orig_invoice_id).filter((id) => id != null).map((id) => String(id))
-      );
-      const activeWithoutDuplicates = activeRows.filter((row) => {
-        const currentStatus = (row.invoice_status || row.status || "").toLowerCase();
-        if (currentStatus !== "cancelled") return true;
-        return !archivedOrigIds.has(String(row.id));
+      setQuotations(applySort([...allInvoices], sortConfig.key, sortConfig.direction));
+
+      // นับ stat เหมือนเดิม
+      const withQuotationNo = allInvoices.filter((q) => q.quotation_no).length;
+      const withoutQuotationNo = allInvoices.filter((q) => !q.quotation_no).length;
+      const withInvoiceRef = allInvoices.filter((q) => q.invoice_ref).length;
+      const withoutInvoiceRef = allInvoices.filter((q) => !q.invoice_ref).length;
+      const withReceiptRef = allInvoices.filter((q) => q.receipt_ref).length;
+      const withoutReceiptRef = allInvoices.filter((q) => !q.receipt_ref).length;
+
+      setQuotationNoCount({
+        with: withQuotationNo,
+        without: withoutQuotationNo,
+        invoiceWith: withInvoiceRef,
+        invoiceWithout: withoutInvoiceRef,
+        receiptWith: withReceiptRef,
+        receiptWithout: withoutReceiptRef,
       });
-
-      allInvoices = [...activeWithoutDuplicates, ...archivedData];
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
     }
-
-    setQuotations(applySort([...allInvoices], sortConfig.key, sortConfig.direction));
-
-    // นับ stat เหมือนเดิม
-    const withQuotationNo = allInvoices.filter((q) => q.quotation_no).length;
-    const withoutQuotationNo = allInvoices.filter((q) => !q.quotation_no).length;
-    const withInvoiceRef = allInvoices.filter((q) => q.invoice_ref).length;
-    const withoutInvoiceRef = allInvoices.filter((q) => !q.invoice_ref).length;
-    const withReceiptRef = allInvoices.filter((q) => q.receipt_ref).length;
-    const withoutReceiptRef = allInvoices.filter((q) => !q.receipt_ref).length;
-
-    setQuotationNoCount({
-      with: withQuotationNo,
-      without: withoutQuotationNo,
-      invoiceWith: withInvoiceRef,
-      invoiceWithout: withoutInvoiceRef,
-      receiptWith: withReceiptRef,
-      receiptWithout: withoutReceiptRef,
-    });
-  } catch (err) {
-    console.error(err);
-  } finally {
-    setLoading(false);
-  }
-};
+  };
 
   const handleApproveInvoice = async (id) => {
     try {
@@ -434,6 +439,38 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
     currentPage * rowsPerPage
   );
 
+  // locale สำหรับ format ตัวเลข
+  const locale = (localStorage.getItem("language") || "th")
+    .toLowerCase()
+    .startsWith("en")
+    ? "en-US"
+    : "th-TH";
+
+  // ✅ รวมยอดทั้งหมดที่ผ่าน filter (ทุกหน้า)
+  const sumFiltered = useMemo(() => {
+    return filtered.reduce(
+      (acc, inv) => {
+        acc.subtotal += num(inv.subtotal);
+        acc.total += num(inv.total);
+        return acc;
+      },
+      { subtotal: 0, total: 0 }
+    );
+  }, [filtered]);
+
+  // ✅ รวมเฉพาะหน้าที่กำลังแสดง (optional)
+  const sumDisplayed = useMemo(() => {
+    return displayed.reduce(
+      (acc, inv) => {
+        acc.subtotal += num(inv.subtotal);
+        acc.total += num(inv.total);
+        return acc;
+      },
+      { subtotal: 0, total: 0 }
+    );
+  }, [displayed]);
+
+
   return (
     <>
       {!hideNavbar && <NavbarWithSidebar />}
@@ -463,8 +500,8 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
           <Col>
             <Form.Select
               value={teamId || ""}
-  onChange={(e) => {
-    if (onTeamChange) onTeamChange(e.target.value);
+              onChange={(e) => {
+                if (onTeamChange) onTeamChange(e.target.value);
                 setCurrentPage(1);
               }}
               disabled={!user?.teams?.length}
@@ -493,18 +530,18 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
               🔄 Refresh
             </Button>
             {!readOnly && (
-            <Button
-              className="ms-2"
-              variant="primary"
-              onClick={() => {
-                setEditData(null);
-                setMode("iv-create");
-                setShowSidebar(true);
-              }}
-              disabled={!teamId}
-            >
-              ➕ สร้าง
-            </Button>
+              <Button
+                className="ms-2"
+                variant="primary"
+                onClick={() => {
+                  setEditData(null);
+                  setMode("iv-create");
+                  setShowSidebar(true);
+                }}
+                disabled={!teamId}
+              >
+                ➕ สร้าง
+              </Button>
             )}
             <Button
               variant="success"
@@ -530,147 +567,147 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
           </Row>
         )}
         <Row className="mb-2">
-            <Col xs={12} className="d-flex flex-column align-items-center">
-                <div
-                              className="d-flex flex-wrap justify-content-center gap-2 py-2 mb-3 shadow-sm rounded-pill"
-                              style={{
-                               
-                                borderRadius: 32,
-                                minWidth: 330,
-                                boxShadow: "0 2px 12px #d3e0f6",
-                              }}
-                            >
-                              <Button
-                                size="md"
-                                className="px-4 fw-bold"
-                                variant={tabFilter === "all" ? "primary" : "outline-primary"}
-                                style={{
-                                  borderRadius: 20,
-                                  minWidth: 110,
-                                  transition: "0.2s",
-                                  background:
-                                    tabFilter === "all"
-                                      ? "var(--bs-primary)"
-                                      : "var(--app-body-bg)",
-                                }}
-                                onClick={() => setTabFilter("all")}
-                              >
-                                ทั้งหมด{" "}
-                                <span className="badge bg-light text-dark ms-1">
-                                  {quotations.length}
-                                </span>
-                              </Button>
-                              <Button
-                                size="md"
-                                className="px-4 fw-bold"
-                                variant={tabFilter === "draft" ? "warning" : "outline-warning"}
-                                style={{
-                                  borderRadius: 20,
-                                  minWidth: 110,
-                                  transition: "0.2s",
-                                  background:
-                                    tabFilter === "draft"
-                                      ? "var(--bs-warning)"
-                                      : "var(--app-body-bg)",
-                                }}
-                                onClick={() => setTabFilter("draft")}
-                              >
-                                รอตอบรับ{" "}
-                                <span className="badge bg-light text-dark ms-1">
-                                  {countDraft}
-                                </span>
-                              </Button>
-                              <Button
-                                size="md"
-                                className="px-4 fw-bold"
-                                variant={tabFilter === "expired" ? "danger" : "outline-danger"}
-                                style={{
-                                  borderRadius: 20,
-                                  minWidth: 110,
-                                  transition: "0.2s",
-                                  background:
-                                    tabFilter === "expired"
-                                      ? "var(--bs-danger)"
-                                      : "var(--app-body-bg)",
-                                }}
-                                onClick={() => setTabFilter("expired")}
-                              >
-                                พ้นกำหนด{" "}
-                                <span className="badge bg-light text-dark ms-1">
-                                  {countExpired}
-                                </span>
-                              </Button>
-                              <Button
-                                size="md"
-                                className="px-4 fw-bold"
-                                variant={
-                                  tabFilter === "approved" ? "success" : "outline-success"
-                                }
-                                style={{
-                                  borderRadius: 20,
-                                  minWidth: 110,
-                                  transition: "0.2s",
-                                  background:
-                                    tabFilter === "approved"
-                                      ? "var(--bs-success)"
-                                      : "var(--app-body-bg)",
-                                }}
-                                onClick={() => setTabFilter("approved")}
-                              >
-                                ยอมรับแล้ว{" "}
-                                <span className="badge bg-light text-dark ms-1">
-                                  {countApproved}
-                                </span>
-                              </Button>
-                              <Button
-                                size="md"
-                                className="px-4 fw-bold"
-                                variant={
-                                  tabFilter === "cancelled" ? "secondary" : "outline-secondary"
-                                }
-                                style={{
-                                  borderRadius: 20,
-                                  minWidth: 110,
-                                  transition: "0.2s",
-                                  background:
-                                    tabFilter === "cancelled"
-                                      ? "var(--bs-secondary)"
-                                      : "var(--app-body-bg)",
-                                }}
-                                onClick={() => setTabFilter("cancelled")}
-                              >
-                                ปฎิเสธแล้ว{" "}
-                                <span className="badge bg-light text-dark ms-1">
-                                  {countCancelled}
-                                </span>
-                              </Button>
-                            </div>
-                            <div
-                              className="text-center shadow-sm"
-                              style={{
-                                background: "var(--app-body-bg)",
-                                border: "1px solid #012974ff",
-                                borderRadius: 18,
-                                padding: "12px 32px",
-                                display: "inline-block",
-                                fontSize: 16,
-                                marginTop: 0,
-                                boxShadow: "0 2px 8px #f3f5fb",
-                              }}
-                            >
-                    <span style={{ color: "#0d6efd", fontWeight: "bold" }}>
-                        📄 ทั้งหมด: {quotations.length}
-                    </span>
-                    <span style={{ margin: "0 16px" }}>|</span>
-                    <span style={{ color: "#6c757d", fontWeight: "bold" }}>
-                        ไม่มี Invoice: {quotationNoCount.invoiceWithout ?? 0}
-                    </span>
-                    <span style={{ margin: "0 16px" }}>|</span>
-                    <span style={{ color: "#6c757d", fontWeight: "bold" }}>
-                        ไม่มีใบเสร็จ: {quotationNoCount.receiptWithout ?? 0}
-                    </span>
-                </div>
-            </Col>
+          <Col xs={12} className="d-flex flex-column align-items-center">
+            <div
+              className="d-flex flex-wrap justify-content-center gap-2 py-2 mb-3 shadow-sm rounded-pill"
+              style={{
+
+                borderRadius: 32,
+                minWidth: 330,
+                boxShadow: "0 2px 12px #d3e0f6",
+              }}
+            >
+              <Button
+                size="md"
+                className="px-4 fw-bold"
+                variant={tabFilter === "all" ? "primary" : "outline-primary"}
+                style={{
+                  borderRadius: 20,
+                  minWidth: 110,
+                  transition: "0.2s",
+                  background:
+                    tabFilter === "all"
+                      ? "var(--bs-primary)"
+                      : "var(--app-body-bg)",
+                }}
+                onClick={() => setTabFilter("all")}
+              >
+                ทั้งหมด{" "}
+                <span className="badge bg-light text-dark ms-1">
+                  {quotations.length}
+                </span>
+              </Button>
+              <Button
+                size="md"
+                className="px-4 fw-bold"
+                variant={tabFilter === "draft" ? "warning" : "outline-warning"}
+                style={{
+                  borderRadius: 20,
+                  minWidth: 110,
+                  transition: "0.2s",
+                  background:
+                    tabFilter === "draft"
+                      ? "var(--bs-warning)"
+                      : "var(--app-body-bg)",
+                }}
+                onClick={() => setTabFilter("draft")}
+              >
+                รอตอบรับ{" "}
+                <span className="badge bg-light text-dark ms-1">
+                  {countDraft}
+                </span>
+              </Button>
+              <Button
+                size="md"
+                className="px-4 fw-bold"
+                variant={tabFilter === "expired" ? "danger" : "outline-danger"}
+                style={{
+                  borderRadius: 20,
+                  minWidth: 110,
+                  transition: "0.2s",
+                  background:
+                    tabFilter === "expired"
+                      ? "var(--bs-danger)"
+                      : "var(--app-body-bg)",
+                }}
+                onClick={() => setTabFilter("expired")}
+              >
+                พ้นกำหนด{" "}
+                <span className="badge bg-light text-dark ms-1">
+                  {countExpired}
+                </span>
+              </Button>
+              <Button
+                size="md"
+                className="px-4 fw-bold"
+                variant={
+                  tabFilter === "approved" ? "success" : "outline-success"
+                }
+                style={{
+                  borderRadius: 20,
+                  minWidth: 110,
+                  transition: "0.2s",
+                  background:
+                    tabFilter === "approved"
+                      ? "var(--bs-success)"
+                      : "var(--app-body-bg)",
+                }}
+                onClick={() => setTabFilter("approved")}
+              >
+                ยอมรับแล้ว{" "}
+                <span className="badge bg-light text-dark ms-1">
+                  {countApproved}
+                </span>
+              </Button>
+              <Button
+                size="md"
+                className="px-4 fw-bold"
+                variant={
+                  tabFilter === "cancelled" ? "secondary" : "outline-secondary"
+                }
+                style={{
+                  borderRadius: 20,
+                  minWidth: 110,
+                  transition: "0.2s",
+                  background:
+                    tabFilter === "cancelled"
+                      ? "var(--bs-secondary)"
+                      : "var(--app-body-bg)",
+                }}
+                onClick={() => setTabFilter("cancelled")}
+              >
+                ปฎิเสธแล้ว{" "}
+                <span className="badge bg-light text-dark ms-1">
+                  {countCancelled}
+                </span>
+              </Button>
+            </div>
+            <div
+              className="text-center shadow-sm"
+              style={{
+                background: "var(--app-body-bg)",
+                border: "1px solid #012974ff",
+                borderRadius: 18,
+                padding: "12px 32px",
+                display: "inline-block",
+                fontSize: 16,
+                marginTop: 0,
+                boxShadow: "0 2px 8px #f3f5fb",
+              }}
+            >
+              <span style={{ color: "#0d6efd", fontWeight: "bold" }}>
+                📄 ทั้งหมด: {quotations.length}
+              </span>
+              <span style={{ margin: "0 16px" }}>|</span>
+              <span style={{ color: "#6c757d", fontWeight: "bold" }}>
+                ไม่มี Invoice: {quotationNoCount.invoiceWithout ?? 0}
+              </span>
+              <span style={{ margin: "0 16px" }}>|</span>
+              <span style={{ color: "#6c757d", fontWeight: "bold" }}>
+                ไม่มีใบเสร็จ: {quotationNoCount.receiptWithout ?? 0}
+              </span>
+            </div>
+          </Col>
         </Row>
 
 
@@ -684,15 +721,15 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
             <thead >
               <tr className="align-middle text-center" style={{ fontSize: 16, fontWeight: 600 }}>
                 <th>
-                                    <Form.Check
-                                      type="checkbox"
-                                      onChange={(e) =>
-                                        setSelectedIds(
-                                          e.target.checked ? filtered.map((q) => q.id) : []
-                                        )
-                                      }
-                                    />
-                                  </th>
+                  <Form.Check
+                    type="checkbox"
+                    onChange={(e) =>
+                      setSelectedIds(
+                        e.target.checked ? filtered.map((q) => q.id) : []
+                      )
+                    }
+                  />
+                </th>
                 <th style={{ width: 120 }}>อัปเดตสถานะ</th>
                 <th onClick={() => handleSort("invoice_ref")} style={{ cursor: "pointer" }}>
                   เลขที่ใบแจ้งหนี้ {getSortIcon("invoice_ref")}
@@ -747,7 +784,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                       style={trStyle}
                       className="row-hover"
                       onDoubleClick={async () => {
-                         if (readOnly) return;
+                        if (readOnly) return;
                         if (inv._archived) {
                           Swal.fire("ใบแจ้งหนี้ยกเลิกแล้ว", "รายการนี้ถูกยกเลิกและเก็บในประวัติ ไม่สามารถเปิดแก้ไขได้", "info");
                           return;
@@ -764,14 +801,14 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                           Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดใบแจ้งหนี้ได้", "error");
                         }
                       }}
-                       title={
+                      title={
                         readOnly ? "" : "ดับเบิ้ลคลิกเพื่อดูรายละเอียด/แก้ไข"
                       }
                     >
                       <td className="text-center">
                         <Form.Check
                           checked={selectedIds.includes(inv.id)}
-                          
+
                           onChange={(e) =>
                             setSelectedIds((prev) =>
                               e.target.checked
@@ -784,47 +821,47 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                       </td>
                       <td className="text-center">
                         <Dropdown>
-                        <Dropdown.Toggle
-                          size="sm"
-                          
-                          variant={
-                            getInvoiceStatus(inv) === 'issued'
-                              ? 'success'
-                              : getInvoiceStatus(inv) === 'cancelled'
-                                ? 'secondary'
-                                : 'warning'
-                          }
-                          disabled={readOnly || inv._archived}
-                          id={`dropdown-${inv.id}`}
-                        >
-                          {getInvoiceStatus(inv) === 'cancelled' ? '🚫 Cancelled' : '✅ Approved'}
-                        </Dropdown.Toggle>
+                          <Dropdown.Toggle
+                            size="sm"
 
-                        <Dropdown.Menu>
-                          {inv._archived ? (
-                            <Dropdown.Item disabled>Archived</Dropdown.Item>
-                          ) : (
-                            <>
-                              {getInvoiceStatus(inv) !== 'cancelled' && (
-                                <Dropdown.Item
-                                  className="text-danger"
-                                  onClick={() => handleToggleStatus(inv.id, 'cancelled')}
-                                >
-                                  🚫 ยกเลิกใบแจ้งหนี้
-                                </Dropdown.Item>
-                              )}
-                              {getInvoiceStatus(inv) === 'cancelled' && (
-                                <Dropdown.Item
-                                  className="text-success"
-                                  onClick={() => handleToggleStatus(inv.id, 'approved')}
-                                >
-                                 ✅ Approved
-                                </Dropdown.Item>
-                              )}
-                            </>
-                          )}
-                        </Dropdown.Menu>
-                      </Dropdown>
+                            variant={
+                              getInvoiceStatus(inv) === 'issued'
+                                ? 'success'
+                                : getInvoiceStatus(inv) === 'cancelled'
+                                  ? 'secondary'
+                                  : 'warning'
+                            }
+                            disabled={readOnly || inv._archived}
+                            id={`dropdown-${inv.id}`}
+                          >
+                            {getInvoiceStatus(inv) === 'cancelled' ? '🚫 Cancelled' : '✅ Approved'}
+                          </Dropdown.Toggle>
+
+                          <Dropdown.Menu>
+                            {inv._archived ? (
+                              <Dropdown.Item disabled>Archived</Dropdown.Item>
+                            ) : (
+                              <>
+                                {getInvoiceStatus(inv) !== 'cancelled' && (
+                                  <Dropdown.Item
+                                    className="text-danger"
+                                    onClick={() => handleToggleStatus(inv.id, 'cancelled')}
+                                  >
+                                    🚫 ยกเลิกใบแจ้งหนี้
+                                  </Dropdown.Item>
+                                )}
+                                {getInvoiceStatus(inv) === 'cancelled' && (
+                                  <Dropdown.Item
+                                    className="text-success"
+                                    onClick={() => handleToggleStatus(inv.id, 'approved')}
+                                  >
+                                    ✅ Approved
+                                  </Dropdown.Item>
+                                )}
+                              </>
+                            )}
+                          </Dropdown.Menu>
+                        </Dropdown>
 
                       </td>
                       <td className="text-primary text-decoration-underline" style={{ cursor: "pointer" }}
@@ -903,7 +940,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
                       </td>
 
                       <td>{inv.customer_name}</td>
-                      
+
                       <td className="text-end">{parseFloat(inv.subtotal).toLocaleString()}</td>
                       <td className="text-end">{parseFloat(inv.total).toLocaleString()}</td>
                     </tr>
@@ -913,6 +950,45 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart,teamId ,o
             </tbody>
           </Table>
         )}
+        <div className="d-flex justify-content-end mt-3">
+          <div
+            style={{
+              minWidth: 340,
+              background: "#ffffff",
+              borderRadius: 16,
+              padding: "16px 20px",
+              border: "1px solid #dee2e6",
+              boxShadow: "0 8px 20px rgba(0,0,0,0.06)",
+            }}
+          >
+            <div className="d-flex justify-content-between mb-2">
+              <span className="fw-semibold text-secondary">
+                ยอดรวมทั้งหมด
+              </span>
+              <span className="fw-bold text-primary">
+                {fmtMoney(sumDisplayed.subtotal, locale)}
+              </span>
+            </div>
+
+            <div className="d-flex justify-content-between mb-2">
+              <span className="fw-semibold text-secondary">
+                ยอดสุทธิทั้งหมด
+              </span>
+              <span className="fw-bold text-success">
+                {fmtMoney(sumDisplayed.total, locale)}
+              </span>
+            </div>
+
+            <hr className="my-2" />
+
+            {/* <div className="d-flex justify-content-between" style={{ fontSize: 13 }}>
+              <span className="text-muted">รวมเฉพาะหน้านี้</span>
+              <span className="fw-semibold">
+                {fmtMoney(sumDisplayed.total, locale)}
+              </span>
+            </div> */}
+          </div>
+        </div>
         <Row className="justify-content-center align-items-center mb-3 gap-2">
           <Col xs="auto" className="d-flex align-items-center gap-2">
             <span className="fw-bold text-secondary" style={{ fontSize: 15 }}>

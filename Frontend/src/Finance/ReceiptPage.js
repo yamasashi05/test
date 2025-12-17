@@ -1,6 +1,4 @@
-// src/pages/sales/ReceiptPage.js
-
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import axios from "axios";
 import {
   Table,
@@ -62,6 +60,14 @@ function ReceiptPage({
     receiptWithout: 0,
   });
   const [sortConfig, setSortConfig] = useState({ key: "id", direction: "asc" });
+
+  const num = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  const fmtMoney = (n, locale = "th-TH") =>
+    num(n).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   const applySort = (data, key, direction) => {
     return data.sort((a, b) => {
@@ -334,8 +340,8 @@ function ReceiptPage({
       targetStatus === "approved"
         ? "อนุมัติ (Approve)"
         : targetStatus === "draft"
-        ? "กลับเป็นฉบับร่าง (Draft)"
-        : "ยกเลิก (Cancelled)";
+          ? "กลับเป็นฉบับร่าง (Draft)"
+          : "ยกเลิก (Cancelled)";
 
     const result = await Swal.fire({
       title: "ยืนยันการเปลี่ยนสถานะ?",
@@ -364,10 +370,10 @@ function ReceiptPage({
           prev.map((q) =>
             q.id === id
               ? {
-                  ...q,
-                  quotation_status: targetStatus,
-                  invoice_ref: invoice_ref || q.invoice_ref,
-                }
+                ...q,
+                quotation_status: targetStatus,
+                invoice_ref: invoice_ref || q.invoice_ref,
+              }
               : q
           ),
           sortConfig.key,
@@ -401,6 +407,37 @@ function ReceiptPage({
     (currentPage - 1) * rowsPerPage,
     currentPage * rowsPerPage
   );
+
+  // locale สำหรับ format ตัวเลข
+  const locale = (localStorage.getItem("language") || "th")
+    .toLowerCase()
+    .startsWith("en")
+    ? "en-US"
+    : "th-TH";
+
+  // ✅ รวมยอดทั้งหมดที่ผ่าน filter (ทุกหน้า)
+  const sumFiltered = useMemo(() => {
+    return filtered.reduce(
+      (acc, inv) => {
+        acc.subtotal += num(inv.subtotal);
+        acc.total += num(inv.total);
+        return acc;
+      },
+      { subtotal: 0, total: 0 }
+    );
+  }, [filtered]);
+
+  // ✅ รวมเฉพาะหน้าที่กำลังแสดง (optional)
+  const sumDisplayed = useMemo(() => {
+    return displayed.reduce(
+      (acc, inv) => {
+        acc.subtotal += num(inv.subtotal);
+        acc.total += num(inv.total);
+        return acc;
+      },
+      { subtotal: 0, total: 0 }
+    );
+  }, [displayed]);
 
   return (
     <>
@@ -464,19 +501,19 @@ function ReceiptPage({
             <Button variant="secondary" onClick={() => fetchQuotations()}>
               🔄 Refresh
             </Button>
-             {!readOnly && (
-            <Button
-              className="ms-2"
-              variant="primary"
-              onClick={() => {
-                setEditData(null);
-                setMode("iv-create");
-                setShowSidebar(true);
-              }}
-            >
-              ➕ สร้าง
-            </Button>
-             )}
+            {!readOnly && (
+              <Button
+                className="ms-2"
+                variant="primary"
+                onClick={() => {
+                  setEditData(null);
+                  setMode("iv-create");
+                  setShowSidebar(true);
+                }}
+              >
+                ➕ สร้าง
+              </Button>
+            )}
             <QuotationSidebar
               show={showSidebar}
               onHide={() => {
@@ -704,18 +741,18 @@ function ReceiptPage({
                                 ? "success"
                                 : getQStatus(q) === "cancelled" ||
                                   getInvoiceStatus(q) === "cancelled"
-                                ? "secondary"
-                                : "warning"
+                                  ? "secondary"
+                                  : "warning"
                             }
                             id={`dropdown-${q.id}`}
                           >
                             {getInvoiceStatus(q) === "cancelled"
                               ? "🚫 Cancelled (Invoice)"
                               : getQStatus(q) === "approved"
-                              ? "✅ Approved"
-                              : getQStatus(q) === "cancelled"
-                              ? "🚫 Cancelled"
-                              : "↩ Draft"}
+                                ? "✅ Approved"
+                                : getQStatus(q) === "cancelled"
+                                  ? "🚫 Cancelled"
+                                  : "↩ Draft"}
                           </Dropdown.Toggle>
 
                           <Dropdown.Menu>
@@ -753,7 +790,7 @@ function ReceiptPage({
                       </td>
                       <td>
                         {(q.receipt_refs && q.receipt_refs.length) ||
-                        (q.receipt_ref && q.receipt_ref.length) ? (
+                          (q.receipt_ref && q.receipt_ref.length) ? (
                           <div className="row gap-1">
                             {/* prefer receipt_refs (comma-separated string from API), otherwise fallback to receipt_ref which may also contain commas */}
                             {(
@@ -804,13 +841,12 @@ function ReceiptPage({
                       </td>
                       <td>
                         <span
-                          className={`badge bg-${
-                            getInvoiceStatus(q) === "cancelled"
-                              ? "secondary"
-                              : getQStatus(q) === "approved"
+                          className={`badge bg-${getInvoiceStatus(q) === "cancelled"
+                            ? "secondary"
+                            : getQStatus(q) === "approved"
                               ? "success"
                               : "secondary"
-                          }`}
+                            }`}
                         >
                           {getInvoiceStatus(q) === "cancelled"
                             ? "cancelled"
@@ -862,6 +898,45 @@ function ReceiptPage({
                 )}
               </tbody>
             </Table>
+            <div className="d-flex justify-content-end mt-3">
+              <div
+                style={{
+                  minWidth: 340,
+                  background: "#ffffff",
+                  borderRadius: 16,
+                  padding: "16px 20px",
+                  border: "1px solid #dee2e6",
+                  boxShadow: "0 8px 20px rgba(0,0,0,0.06)",
+                }}
+              >
+                <div className="d-flex justify-content-between mb-2">
+                  <span className="fw-semibold text-secondary">
+                    ยอดรวมทั้งหมด
+                  </span>
+                  <span className="fw-bold text-primary">
+                    {fmtMoney(sumDisplayed.subtotal, locale)}
+                  </span>
+                </div>
+
+                <div className="d-flex justify-content-between mb-2">
+                  <span className="fw-semibold text-secondary">
+                    ยอดสุทธิทั้งหมด
+                  </span>
+                  <span className="fw-bold text-success">
+                    {fmtMoney(sumDisplayed.total, locale)}
+                  </span>
+                </div>
+
+                <hr className="my-2" />
+
+                {/* <div className="d-flex justify-content-between" style={{ fontSize: 13 }}>
+              <span className="text-muted">รวมเฉพาะหน้านี้</span>
+              <span className="fw-semibold">
+                {fmtMoney(sumDisplayed.total, locale)}
+              </span>
+            </div> */}
+              </div>
+            </div>
             <Row className="justify-content-center align-items-center mb-3 gap-2">
               <Col xs="auto" className="d-flex align-items-center gap-2">
                 <span
