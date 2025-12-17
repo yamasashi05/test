@@ -281,6 +281,7 @@ router.get('/export-excel', authenticateToken, async (req, res) => {
     const mapQuotationStatusTH = (status) => {
       switch (status) {
         case 'draft': return 'ร่าง';
+        case 'sent': return 'ส่งแล้ว';
         case 'approved': return 'อนุมัติแล้ว';
         case 'cancelled': return 'ยกเลิกแล้ว';
         default: return status || '-';
