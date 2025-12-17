@@ -278,6 +278,23 @@ router.get('/export-excel', authenticateToken, async (req, res) => {
       right: { style: 'thin', color: { argb: 'FF000000' } },
     };
 
+    const mapQuotationStatusTH = (status) => {
+      switch (status) {
+        case 'draft': return 'ร่าง';
+        case 'approved': return 'อนุมัติแล้ว';
+        case 'cancelled': return 'ยกเลิกแล้ว';
+        default: return status || '-';
+      }
+    };
+
+    const mapInvoiceStatusTH = (status) => {
+      switch (status) {
+        case 'issued': return 'ออกใบแจ้งหนี้แล้ว';
+        case 'cancelled': return 'ยกเลิกแล้ว';
+        default: return status || '-';
+      }
+    };
+
     const createCompanySheet = (company, rows) => {
       let sheetName = (company.company_name || 'Unknown Company').trim();
       sheetName = sheetName.replace(/[\\/*?[\]]/g, '_');
@@ -300,30 +317,7 @@ router.get('/export-excel', authenticateToken, async (req, res) => {
       const lastColLetter = 'V';
       const mergeFullRow = (r) => ws.mergeCells(`A${r}:${lastColLetter}${r}`);
 
-      ws.getCell('A1').value = 'รายงาน Quotation';
-      mergeFullRow(1);
-      ws.getCell('A1').font = { bold: true, size: 18 };
-      ws.getCell('A1').alignment = { vertical: 'middle', horizontal: 'left' };
-      ws.getCell('A1').fill = FILL_GROUP;
-      ws.getRow(1).height = 30;
-
-      ws.getCell('A2').value = `ผู้ส่งออกรายงาน: ${exporterUsername}`; mergeFullRow(2);
-      ws.getCell('A3').value = `บริษัท: ${company.company_name || ''}`; mergeFullRow(3);
-      ws.getCell('A4').value = `เลขผู้เสียภาษี: ${company.tax_id || ''}`; mergeFullRow(4);
-      ws.getCell('A5').value = `สาขา: ${company.branch || ''}`; mergeFullRow(5);
-      ws.getCell('A6').value = `ที่อยู่: ${(company.address || '').toString().trim()}`; mergeFullRow(6);
-      ws.getCell('A7').value = `วันที่ออกรายงาน: ${thNow}`; mergeFullRow(7);
-      ws.getCell('A8').value = `ช่วงวันที่: ${rangeText}`; mergeFullRow(8);
-
-      for (let r = 2; r <= 8; r++) {
-        ws.getCell(`A${r}`).font = { bold: true, size: 13 };
-        ws.getCell(`A${r}`).alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
-      }
-      ws.getRow(6).height = 34;
-
-      mergeFullRow(9);
-      ws.getRow(9).height = 12;
-
+      // === ย้าย ws.columns ขึ้นมาด้านบนก่อนตั้งค่า row 1 ===
       ws.columns = [
         { header: 'ID', key: 'id', width: 8 },
         { header: 'เลขที่ใบเสนอราคา\n(No.)', key: 'quotation_no', width: 20 },
@@ -348,6 +342,30 @@ router.get('/export-excel', authenticateToken, async (req, res) => {
         { header: 'ยอดสุทธิ\n(Total)', key: 'total', width: 14, style: { numFmt: '#,##0.00' } },
         { header: 'หมายเหตุ\n(Notes)', key: 'notes', width: 80 },
       ];
+
+      ws.getCell('A1').value = 'รายงานใบเสนอราคา';
+      mergeFullRow(1);
+      ws.getCell('A1').font = { bold: true, size: 18 };
+      ws.getCell('A1').alignment = { vertical: 'middle', horizontal: 'left' };
+      ws.getCell('A1').fill = FILL_GROUP;
+      ws.getRow(1).height = 30;
+
+      ws.getCell('A2').value = `ผู้ส่งออกรายงาน: ${exporterUsername}`; mergeFullRow(2);
+      ws.getCell('A3').value = `บริษัท: ${company.company_name || ''}`; mergeFullRow(3);
+      ws.getCell('A4').value = `เลขผู้เสียภาษี: ${company.tax_id || ''}`; mergeFullRow(4);
+      ws.getCell('A5').value = `สาขา: ${company.branch || ''}`; mergeFullRow(5);
+      ws.getCell('A6').value = `ที่อยู่: ${(company.address || '').toString().trim()}`; mergeFullRow(6);
+      ws.getCell('A7').value = `วันที่ออกรายงาน: ${thNow}`; mergeFullRow(7);
+      ws.getCell('A8').value = `ช่วงวันที่: ${rangeText}`; mergeFullRow(8);
+
+      for (let r = 2; r <= 8; r++) {
+        ws.getCell(`A${r}`).font = { bold: true, size: 13 };
+        ws.getCell(`A${r}`).alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+      }
+      ws.getRow(6).height = 34;
+
+      mergeFullRow(9);
+      ws.getRow(9).height = 12;
 
       const groupHeaderRow = 10;
       const headerRow = 11;
@@ -390,18 +408,18 @@ router.get('/export-excel', authenticateToken, async (req, res) => {
 
       ws.getRow(groupHeaderRow).height = 24;
 
-      const tableHeaders = ws.columns.map(c => c.header);
-      ws.spliceRows(headerRow, 0, tableHeaders);
-
       ws.getRow(headerRow).height = 34;
       ws.getRow(headerRow).font = { bold: true, size: 10 };
       ws.getRow(headerRow).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
 
-      for (let c = 1; c <= ws.columnCount; c++) {
-        const cell = ws.getCell(headerRow, c);
-        cell.fill = FILL_HEADER;
-        cell.border = BORDER_MED;
-      }
+      ws.columns.forEach((col, index) => {
+        if (col.header) {
+          const cell = ws.getCell(headerRow, index + 1);
+          cell.value = col.header;
+          cell.fill = FILL_HEADER;
+          cell.border = BORDER_MED;
+        }
+      });
 
       ws.views = [{ state: 'frozen', ySplit: headerRow, showGridLines: false }];
       ws.autoFilter = {
@@ -414,7 +432,7 @@ router.get('/export-excel', authenticateToken, async (req, res) => {
           id: r.id,
           quotation_no: r.quotation_no || '',
           quotation_date: toJSDate(r.quotation_date),
-          status: r.quotation_status || '',
+          status: mapQuotationStatusTH(r.quotation_status),
           customer_name: r.customer_name || '',
           project_name: r.project_name || '',
           wht_mode: r.wht_mode || '',
@@ -424,7 +442,7 @@ router.get('/export-excel', authenticateToken, async (req, res) => {
           overdue_days: null,
           is_invoice: r.is_invoice ? 'Yes' : 'No',
           invoice_ref: r.invoice_ref || '',
-          invoice_status: r.invoice_status || '',
+          invoice_status: mapInvoiceStatusTH(r.invoice_status),
           created_by_username: r.created_by_username || '',
           created_at: toJSDate(r.created_at),
           subtotal: Number(r.subtotal || 0),
