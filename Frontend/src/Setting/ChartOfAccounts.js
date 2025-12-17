@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Container, Table, Button, Modal, Form } from 'react-bootstrap';
 import axios from 'axios';
 import Swal from 'sweetalert2';
+import * as XLSX from 'xlsx-js-style';
 
 function ChartOfAccounts() {
   const [accounts, setAccounts] = useState([]);
@@ -31,6 +32,95 @@ function ChartOfAccounts() {
     fetchAccounts();
     // eslint-disable-next-line
   }, []);
+
+  const exportToExcel = () => {
+    if (!accounts.length) {
+      Swal.fire('ไม่มีข้อมูล', 'ไม่พบรายการบัญชีสำหรับส่งออก', 'info');
+      return;
+    }
+
+    const header = [
+      '#',
+      'รหัสบัญชี',
+      'รหัสบัญชีย่อย',
+      'ชื่อบัญชี (ไทย)',
+      'ชื่อบัญชี (อังกฤษ)'
+    ];
+
+    const rows = accounts.map((acc, idx) => [
+      idx + 1,
+      acc.account_code || '',
+      acc.sub_account_code || '',
+      acc.account_name_th || '',
+      acc.account_name_en || ''
+    ]);
+
+    const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
+    ws['!cols'] = [
+      { wch: 6 },
+      { wch: 12 },
+      { wch: 14 },
+      { wch: 32 },
+      { wch: 28 }
+    ];
+
+    const applyTableStyles = (worksheet, headerRows = 1) => {
+      if (!worksheet['!ref']) return;
+      const range = XLSX.utils.decode_range(worksheet['!ref']);
+      const border = {
+        top: { style: 'thin', color: { rgb: '333333' } },
+        bottom: { style: 'thin', color: { rgb: '333333' } },
+        left: { style: 'thin', color: { rgb: '333333' } },
+        right: { style: 'thin', color: { rgb: '333333' } }
+      };
+      const headerBorder = {
+        top: { style: 'medium', color: { rgb: '111111' } },
+        bottom: { style: 'medium', color: { rgb: '111111' } },
+        left: { style: 'thin', color: { rgb: '333333' } },
+        right: { style: 'thin', color: { rgb: '333333' } }
+      };
+      const headerFill = { patternType: 'solid', fgColor: { rgb: '0A4FA5' } };
+      const zebraFill = { patternType: 'solid', fgColor: { rgb: 'EEF3FB' } };
+      const baseAlignment = { vertical: 'center', wrapText: true };
+
+      for (let r = range.s.r; r <= range.e.r; r += 1) {
+        for (let c = range.s.c; c <= range.e.c; c += 1) {
+          const addr = XLSX.utils.encode_cell({ r, c });
+          const cell = worksheet[addr];
+          if (!cell) continue;
+
+          const isHeader = r < headerRows;
+          const isOddRow = (r - headerRows) % 2 === 0;
+          cell.s = {
+            ...(cell.s || {}),
+            font: isHeader
+              ? { bold: true, color: { rgb: 'FFFFFF' }, sz: 12 }
+              : { color: { rgb: '111111' }, sz: 10 },
+            fill: isHeader
+              ? headerFill
+              : isOddRow
+              ? zebraFill
+              : { patternType: 'solid', fgColor: { rgb: 'FFFFFF' } },
+            alignment: {
+              ...baseAlignment,
+              horizontal: c === 0 ? 'center' : isHeader ? 'center' : 'left'
+            },
+            border: isHeader ? headerBorder : border
+          };
+        }
+      }
+
+      worksheet['!rows'] = worksheet['!rows'] || [];
+      worksheet['!rows'][0] = { hpt: 18 };
+    };
+
+    applyTableStyles(ws);
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'ChartOfAccounts');
+    const timestamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    XLSX.writeFile(wb, `chart_of_accounts_${timestamp}.xlsx`);
+  };
 
   // บันทึกบัญชี (ทั้งเพิ่มและแก้ไข)
   const handleSave = async () => {
@@ -112,12 +202,28 @@ function ChartOfAccounts() {
     );
   };
 
+  const exportBtnStyle = {
+    background: 'linear-gradient(90deg, #0fb36c, #0da95f)',
+    border: 'none',
+    color: '#fff',
+    fontWeight: 700,
+    padding: '10px 18px',
+    borderRadius: 12,
+    boxShadow: '0 6px 14px rgba(15, 179, 108, 0.28)',
+    letterSpacing: 0.2
+  };
+
   return (
     <Container className="py-4">
       <h4>📘 ผังบัญชี (Chart of Accounts)</h4>
-      <Button className="mb-3" onClick={() => openModal(null)}>
-        ➕ เพิ่มบัญชี
-      </Button>
+      <div className="d-flex gap-2 mb-3">
+        <Button onClick={() => openModal(null)}>
+          ➕ เพิ่มบัญชี
+        </Button>
+        <Button style={exportBtnStyle} onClick={exportToExcel}>
+          ⬇️ Export Excel
+        </Button>
+      </div>
 
       <Table striped bordered hover responsive>
         <thead>
