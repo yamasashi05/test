@@ -289,7 +289,9 @@ router.get('/export-excel', authenticateToken, async (req, res) => {
     };
 
     const mapInvoiceStatusTH = (status) => {
-      switch (status) {
+      switch ((status || '').toLowerCase()) {
+        case 'pending': return 'รอรับชำระ';
+        case 'paid': return 'ชำระแล้ว';
         case 'issued': return 'ออกใบแจ้งหนี้แล้ว';
         case 'cancelled': return 'ยกเลิกแล้ว';
         default: return status || '-';
