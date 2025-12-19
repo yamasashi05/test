@@ -12,6 +12,7 @@ function ExportModal({
 
     // ✅ เพิ่มข้อมูลส่วนหัวรายงาน (ส่งเข้ามาจากหน้าที่เรียกใช้ได้)
     // *หมายเหตุ*: ถึงจะส่งเข้ามาได้ แต่ด้านล่างเราจะ "ดึงข้อมูลจริง" จาก res.data มาเติมให้อัตโนมัติ
+    isAllCompanies = false,
     reportMeta = {
         issuer: '',         // ผู้ออกรายงาน
         companyName: '',    // ชื่อผู้ประกอบการ
@@ -26,6 +27,7 @@ function ExportModal({
     const [fields, setFields] = useState([
         { name: 'id', label: 'ID', checked: true },
         { name: 'company_id', label: 'Company ID', checked: true },
+        { name: 'company_name', label: 'บริษัท', checked: true },
         { name: 'team_id', label: 'Team ID', checked: true },
         { name: 'quotation_no', label: 'เลขที่ใบเสนอราคา', checked: true },
         { name: 'quotation_date', label: 'วันที่', checked: true },
@@ -350,7 +352,7 @@ function ExportModal({
         const first = (Array.isArray(data) && data.length > 0) ? data[0] : {};
         const thNowDate = new Date().toLocaleDateString('th-TH');
 
-        return {
+        const meta = {
             issuer: fallbackMeta?.issuer
                 || first.created_by_username
                 || first.sales_person
@@ -376,6 +378,15 @@ function ExportModal({
             dateRange: fallbackMeta?.dateRange || '-',
             type: fallbackMeta?.type || 'แสดงรายละเอียด',
         };
+
+        if (isAllCompanies) {
+            meta.companyName = '-';
+            meta.taxId = '-';
+            meta.branch = '-';
+            meta.address = '-';
+        }
+
+        return meta;
     };
 
     const handleExport = async () => {
@@ -392,7 +403,7 @@ function ExportModal({
             );
 
             const data = res.data;
-            const meta = buildMetaFromData(data, reportMeta);
+            const meta = buildMetaFromData(data, reportMeta, isAllCompanies);
 
             const workbook = new ExcelJS.Workbook();
 
@@ -444,7 +455,7 @@ function ExportModal({
                 dateKeys: ['quotation_date'],
                 dateTimeKeys: ['created_at', 'updated_at'],
                 centerKeys: ['status', 'invoice_ref', 'receipt_refs', 'customer_tax_id', 'contact_phone'],
-                leftKeys: ['customer_address', 'notes', 'customer_name', 'project_name'],
+                leftKeys: ['customer_address', 'notes', 'customer_name', 'project_name', 'company_name'],
                 startRow: quoteHeaderRowNumber + 1,
             });
 
