@@ -328,11 +328,11 @@ function ExportModal({
             const c2 = r.getCell(2);
 
             c1.value = label;
-            c1.font = { name: 'Calibri', size: 11, bold: true };
+            c1.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF000000' } };
             c1.alignment = { vertical: 'top', horizontal: 'left', wrapText: true };
 
             c2.value = value;
-            c2.font = { name: 'Calibri', size: 11 };
+            c2.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF000000' } };
             c2.alignment = { vertical: 'top', horizontal: 'left', wrapText: true };
 
             if (lastCol >= 2) ws.mergeCells(`B${insertAt}:${lastColLetter}${insertAt}`);
