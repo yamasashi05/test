@@ -427,6 +427,7 @@ function QuotationPage({ companyId: propCompanyId, hideNavbar, hideChart }) {
               show={showModal}
               onClose={() => setShowModal(false)}
               quotationIds={selectedIds}
+              reportTitle="รายงานใบเสร็จรับเงิน"
             />
           </Col>
         </Row>

@@ -528,6 +528,7 @@ function QuotationPage({
               show={showModal}
               onClose={() => setShowModal(false)}
               quotationIds={selectedIds}
+              reportTitle="รายงานใบเสนอราคา"
             />
           </Col>
         </Row>

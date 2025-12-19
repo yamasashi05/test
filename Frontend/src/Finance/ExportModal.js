@@ -1,10 +1,28 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Modal, Button, Form } from 'react-bootstrap';
 import axios from 'axios';
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 
-function ExportModal({ show, onClose, quotationIds }) {
+function ExportModal({
+    show,
+    onClose,
+    quotationIds,
+    reportTitle = 'รายงาน',
+
+    // ✅ เพิ่มข้อมูลส่วนหัวรายงาน (ส่งเข้ามาจากหน้าที่เรียกใช้ได้)
+    // *หมายเหตุ*: ถึงจะส่งเข้ามาได้ แต่ด้านล่างเราจะ "ดึงข้อมูลจริง" จาก res.data มาเติมให้อัตโนมัติ
+    reportMeta = {
+        issuer: '',         // ผู้ออกรายงาน
+        companyName: '',    // ชื่อผู้ประกอบการ
+        taxId: '',          // เลขประจำตัวผู้เสียภาษี
+        branch: '',         // สาขา
+        address: '',        // ที่อยู่
+        issuedDate: '',     // วันที่ออกรายงาน
+        dateRange: '',      // ช่วงวันที่
+        type: 'แสดงรายละเอียด', // ประเภท
+    },
+}) {
     const [fields, setFields] = useState([
         { name: 'id', label: 'ID', checked: true },
         { name: 'company_id', label: 'Company ID', checked: true },
@@ -82,10 +100,13 @@ function ExportModal({ show, onClose, quotationIds }) {
         });
     };
 
-    const autoWidthColumns = (ws, min = 12, max = 50, padding = 3) => {
+    // ✅ ปรับปรุง: autoWidth เฉพาะแถวตารางจริง (ไม่เอา meta block มาคิด)
+    const autoWidthColumns = (ws, min = 12, max = 50, padding = 3, startRow = 1) => {
         ws.columns.forEach((col) => {
             let longest = 0;
             col.eachCell({ includeEmpty: true }, (cell) => {
+                if (cell.row < startRow) return; // ✅ ข้ามแถวหัวรายงาน/meta
+
                 const val = cell.value;
                 const text =
                     val == null
@@ -130,7 +151,12 @@ function ExportModal({ show, onClose, quotationIds }) {
         if (lastRow >= headerRowNumber + 1) {
             const bottomRow = ws.getRow(lastRow);
             bottomRow.eachCell({ includeEmpty: true }, (cell) => {
-                cell.border = { ...(cell.border || {}), bottom: { style: 'medium' }, left: { style: 'medium' }, right: { style: 'medium' } };
+                cell.border = {
+                    ...(cell.border || {}),
+                    bottom: { style: 'medium' },
+                    left: { style: 'medium' },
+                    right: { style: 'medium' },
+                };
             });
         }
     };
@@ -173,11 +199,12 @@ function ExportModal({ show, onClose, quotationIds }) {
             centerKeys = [],
             rightKeys = [],
             leftKeys = [],
+            startRow = 2,
         } = options;
 
         const lastRow = ws.rowCount;
 
-        for (let r = 2; r <= lastRow; r++) {
+        for (let r = startRow; r <= lastRow; r++) {
             const row = ws.getRow(r);
 
             row.eachCell({ includeEmpty: true }, (cell) => {
@@ -265,6 +292,76 @@ function ExportModal({ show, onClose, quotationIds }) {
         );
     };
 
+    const colNumToLetter = (n) => {
+        let s = '';
+        while (n > 0) {
+            const m = (n - 1) % 26;
+            s = String.fromCharCode(65 + m) + s;
+            n = Math.floor((n - 1) / 26);
+        }
+        return s || 'A';
+    };
+
+    const addReportMetaBlock = (ws, meta, titleRowNumber = 1) => {
+        const lastCol = ws.columnCount || 1;
+        const lastColLetter = colNumToLetter(lastCol);
+
+        const rows = [
+            ['ผู้ออกรายงาน :', meta.issuer || '-'],
+            ['ชื่อผู้ประกอบการ :', meta.companyName || '-'],
+            ['เลขประจำตัวผู้เสียภาษี :', meta.taxId || '-'],
+            ['สาขา :', meta.branch || '-'],
+            ['ที่อยู่ :', meta.address || '-'],
+            ['วันที่ออกรายงาน :', meta.issuedDate || '-'],
+            ['ช่วงวันที่ :', meta.dateRange || '-'],
+            ['ประเภท :', meta.type || 'แสดงรายละเอียด'],
+        ];
+
+        let insertAt = titleRowNumber + 1;
+
+        rows.forEach(([label, value]) => {
+            ws.insertRow(insertAt, []);
+            const r = ws.getRow(insertAt);
+            r.height = 18;
+
+            const c1 = r.getCell(1);
+            const c2 = r.getCell(2);
+
+            c1.value = label;
+            c1.font = { name: 'Calibri', size: 11, bold: true };
+            c1.alignment = { vertical: 'top', horizontal: 'left', wrapText: true };
+
+            c2.value = value;
+            c2.font = { name: 'Calibri', size: 11 };
+            c2.alignment = { vertical: 'top', horizontal: 'left', wrapText: true };
+
+            if (lastCol >= 2) ws.mergeCells(`B${insertAt}:${lastColLetter}${insertAt}`);
+            insertAt += 1;
+        });
+
+        ws.insertRow(insertAt, []);
+        ws.getRow(insertAt).height = 10;
+
+        const headerRowNumber = titleRowNumber + 1 + rows.length + 1;
+        return headerRowNumber;
+    };
+
+    const buildMetaFromData = (data, fallbackMeta) => {
+        const first = (Array.isArray(data) && data.length > 0) ? data[0] : {};
+        const thNowDate = new Date().toLocaleDateString('th-TH');
+
+        return {
+            issuer: fallbackMeta?.issuer || first.sales_person || first.created_by || '-',
+            companyName: fallbackMeta?.companyName || first.customer_name || '-',
+            taxId: fallbackMeta?.taxId || first.customer_tax_id || '-',
+            branch: fallbackMeta?.branch || first.customer_branch || '-',
+            address: fallbackMeta?.address || first.customer_address || '-',
+            issuedDate: fallbackMeta?.issuedDate || thNowDate,
+            dateRange: fallbackMeta?.dateRange || '-',
+            type: fallbackMeta?.type || 'แสดงรายละเอียด',
+        };
+    };
+
     const handleExport = async () => {
         const selected = fields.filter((f) => f.checked);
         const selectedFieldNames = selected.map((f) => f.name);
@@ -279,8 +376,11 @@ function ExportModal({ show, onClose, quotationIds }) {
             );
 
             const data = res.data;
+            const meta = buildMetaFromData(data, reportMeta);
+
             const workbook = new ExcelJS.Workbook();
 
+            // ===================== Quotations Sheet =====================
             const quoteSheet = workbook.addWorksheet('Quotations', {
                 properties: { defaultRowHeight: 18 },
                 pageSetup: { fitToPage: true, fitToWidth: 1 },
@@ -290,6 +390,19 @@ function ExportModal({ show, onClose, quotationIds }) {
                 header: f.label,
                 key: f.name,
             }));
+
+            quoteSheet.insertRow(1, {});
+            const titleRow = quoteSheet.getRow(1);
+            titleRow.height = 25;
+            const firstCell = titleRow.getCell(1);
+            firstCell.value = reportTitle;
+            firstCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FF000000' } };
+            firstCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E0E0' } };
+            firstCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: false };
+
+            quoteSheet.mergeCells(`A1:${colNumToLetter(quoteSheet.columnCount)}1`);
+
+            const quoteHeaderRowNumber = addReportMetaBlock(quoteSheet, meta, 1);
 
             const grouped = groupBy(data, 'quotation_id');
             grouped.forEach((group) => {
@@ -306,8 +419,8 @@ function ExportModal({ show, onClose, quotationIds }) {
                 quoteKeyToColIndex[col.key] = idx + 1;
             });
 
-            applyPeakHeaderRow(quoteSheet, 1);
-            applyFreezeAndFilter(quoteSheet, 1);
+            applyPeakHeaderRow(quoteSheet, quoteHeaderRowNumber);
+            applyFreezeAndFilter(quoteSheet, quoteHeaderRowNumber);
 
             applyFormatsByKey(quoteSheet, quoteKeyToColIndex, {
                 moneyKeys: ['subtotal', 'discount', 'vat', 'total', 'withholding_amount'],
@@ -316,14 +429,17 @@ function ExportModal({ show, onClose, quotationIds }) {
                 dateTimeKeys: ['created_at', 'updated_at'],
                 centerKeys: ['status', 'invoice_ref', 'receipt_refs', 'customer_tax_id', 'contact_phone'],
                 leftKeys: ['customer_address', 'notes', 'customer_name', 'project_name'],
+                startRow: quoteHeaderRowNumber + 1,
             });
 
-            forceSingleLineDataRows(quoteSheet, 1, 18);
-
-            applyPeakTableBorders(quoteSheet, 1);
+            forceSingleLineDataRows(quoteSheet, quoteHeaderRowNumber, 18);
+            applyPeakTableBorders(quoteSheet, quoteHeaderRowNumber);
             setDefaultSheetFont(quoteSheet);
-            autoWidthColumns(quoteSheet, 10, 90, 2);
 
+            // ✅ ปรับปรุง: autoWidth เฉพาะแถวตารางจริง
+            autoWidthColumns(quoteSheet, 10, 90, 2, quoteHeaderRowNumber);
+
+            // ===================== Items Sheet =====================
             const itemSheet = workbook.addWorksheet('Items', {
                 properties: { defaultRowHeight: 18 },
                 pageSetup: { fitToPage: true, fitToWidth: 1 },
@@ -341,11 +457,24 @@ function ExportModal({ show, onClose, quotationIds }) {
                 { header: 'หมายเหตุ', key: 'remark' },
             ];
 
+            itemSheet.insertRow(1, {});
+            const itemTitleRow = itemSheet.getRow(1);
+            itemTitleRow.height = 25;
+            const itemFirstCell = itemTitleRow.getCell(1);
+            itemFirstCell.value = reportTitle + ' - รายละเอียดสินค้า';
+            itemFirstCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FF000000' } };
+            itemFirstCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E0E0' } };
+            itemFirstCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: false };
+
+            itemSheet.mergeCells(`A1:${colNumToLetter(itemSheet.columnCount)}1`);
+
+            const itemHeaderRowNumber = addReportMetaBlock(itemSheet, meta, 1);
+
             data.forEach((d) => {
                 if (d.product_code || d.description) {
                     itemSheet.addRow({
                         item_id: d.item_id,
-                        quotation_id: d.id,
+                        quotation_id: d.quotation_id ?? d.id,
                         quotation_no: d.quotation_no,
                         product_code: d.product_code,
                         description: d.description,
@@ -362,21 +491,23 @@ function ExportModal({ show, onClose, quotationIds }) {
                 itemKeyToColIndex[col.key] = idx + 1;
             });
 
-            applyPeakHeaderRow(itemSheet, 1);
-            applyFreezeAndFilter(itemSheet, 1);
+            applyPeakHeaderRow(itemSheet, itemHeaderRowNumber);
+            applyFreezeAndFilter(itemSheet, itemHeaderRowNumber);
 
             applyFormatsByKey(itemSheet, itemKeyToColIndex, {
                 moneyKeys: ['unit_price', 'item_total'],
                 centerKeys: ['product_code', 'quotation_no'],
                 rightKeys: ['quantity'],
                 leftKeys: ['description', 'remark'],
+                startRow: itemHeaderRowNumber + 1,
             });
 
-            forceSingleLineDataRows(itemSheet, 1, 18);
-
-            applyPeakTableBorders(itemSheet, 1);
+            forceSingleLineDataRows(itemSheet, itemHeaderRowNumber, 18);
+            applyPeakTableBorders(itemSheet, itemHeaderRowNumber);
             setDefaultSheetFont(itemSheet);
-            autoWidthColumns(itemSheet, 10, 90, 2);
+
+            // ✅ ปรับปรุง: autoWidth เฉพาะแถวตารางจริง
+            autoWidthColumns(itemSheet, 10, 90, 2, itemHeaderRowNumber);
 
             const buffer = await workbook.xlsx.writeBuffer();
             saveAs(new Blob([buffer]), 'quotation_export.xlsx');

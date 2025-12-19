@@ -530,6 +530,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
               show={showModal}
               onClose={() => setShowModal(false)}
               quotationIds={selectedIds}
+              reportTitle="รายงานใบแจ้งหนี้"
             />
           </Col>
         </Row>

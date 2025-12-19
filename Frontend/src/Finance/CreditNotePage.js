@@ -474,6 +474,7 @@ function CreditNotePage({
               show={showModal}
               onClose={() => setShowModal(false)}
               quotationIds={selectedIds}
+              reportTitle="รายงานใบลดหนี้"
             />
           </Col>
         </Row>
