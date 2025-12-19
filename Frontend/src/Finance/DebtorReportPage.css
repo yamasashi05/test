@@ -1,6 +1,3 @@
-/* src/Sme/DebtorsReportPage.css */
-
-/* ===== Theme vars (ปรับโทนได้ง่าย) ===== */
 .debtor-report {
     --bg: #f6f8fc;
     --card: #ffffff;
@@ -209,7 +206,7 @@
 .debtor-report__kpi-value {
     margin-top: 8px;
     font-size: 20px;
-    font-weight: 1000;
+    font-weight: 800;
     letter-spacing: -0.2px;
 }
 
@@ -292,8 +289,8 @@
     top: 0;
     z-index: 1;
     background: linear-gradient(180deg, rgba(37, 99, 235, 0.08), rgba(255, 255, 255, 0.95));
-    font-size: 12px;
-    font-weight: 1000;
+    font-size: 14px;
+    font-weight: 650;
     text-align: left;
     padding: 12px 12px;
     border-bottom: 1px solid var(--line);
@@ -327,16 +324,16 @@
 }
 
 .debtor-report__customer {
-    font-weight: 900;
+    font-weight: 600;
 }
 
 .debtor-report__invoice {
-    font-weight: 800;
+    font-weight: 600;
     opacity: 0.9;
 }
 
 .debtor-report__outstanding {
-    font-weight: 1000;
+    font-weight: 600;
 }
 
 /* Status pill */
@@ -388,4 +385,154 @@
     font-size: 13px;
     font-weight: 900;
     color: var(--muted);
+}
+
+/* .debtor-report__pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+} */
+
+/* page size label + select */
+.debtor-report__pagesize {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.9rem;
+    color: #555;
+}
+
+.debtor-report__pagesize-label {
+    white-space: nowrap;
+}
+
+.debtor-report__control--pagesize {
+    min-width: 90px;
+    height: 32px;
+    padding: 4px 8px;
+}
+
+.debtor-report__pagination--right {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+}
+
+.debtor-report__pagination-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Autocomplete (search dropdown in same input) */
+.debtor-report__autocomplete {
+    position: relative;
+    width: 100%;
+}
+
+.debtor-report__autocomplete-input {
+    width: 100%;
+}
+
+/* dropdown panel */
+.debtor-report__autocomplete-menu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 60;
+    background: #fff;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 14px;
+    box-shadow: 0 18px 34px rgba(15, 23, 42, 0.12);
+    overflow: hidden;
+}
+
+/* each row */
+.debtor-report__autocomplete-item {
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 750;
+    color: rgba(15, 23, 42, 0.92);
+    position: relative;
+}
+
+.debtor-report__autocomplete-item:last-child {
+    border-bottom: 0;
+}
+
+.debtor-report__autocomplete-item:hover,
+.debtor-report__autocomplete-item.is-active {
+    background: rgba(37, 99, 235, 0.14);
+}
+
+.debtor-report__autocomplete-item:hover::before,
+.debtor-report__autocomplete-item.is-active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: rgba(37, 99, 235, 0.75);
+}
+
+.debtor-report__autocomplete-menu {
+  position: absolute;
+  width: 100%;
+  margin-top: 6px;
+  border-radius: 14px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: #fff;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
+  overflow: hidden;
+  z-index: 50;
+}
+
+.debtor-report__autocomplete {
+  position: relative;
+}
+
+.debtor-report__autocomplete-item {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-weight: 800;
+  color: rgba(15, 23, 42, 0.9);
+}
+
+.debtor-report__autocomplete-item:hover,
+.debtor-report__autocomplete-item.is-active {
+  background: rgba(37, 99, 235, 0.14);
+  outline: 2px solid rgba(37, 99, 235, 0.25);
+  outline-offset: -2px;
+}
+
+
+/* ให้ dropdown ไม่ยาวเกิน ถ้ามีเยอะ */
+.debtor-report__autocomplete-menu {
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+/* scroll สวยขึ้นเล็กน้อย (optional) */
+.debtor-report__autocomplete-menu::-webkit-scrollbar {
+    width: 10px;
+}
+
+.debtor-report__autocomplete-menu::-webkit-scrollbar-thumb {
+    background: rgba(15, 23, 42, 0.16);
+    border-radius: 999px;
+    border: 3px solid #fff;
 }

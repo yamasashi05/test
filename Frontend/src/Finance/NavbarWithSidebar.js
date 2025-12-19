@@ -7,7 +7,6 @@ import { useParams, useNavigate } from "react-router-dom";
 import Sidebar from "../Components/Sidebar";
 import "./NavbarWithSidebar.css";
 
-// ... (Translations object เหมือนเดิม ไม่ต้องแก้) ...
 const translations = {
   th: {
     dashboardTitle: "แดชบอร์ดการขาย",
@@ -37,40 +36,53 @@ const getInitialLang = () => {
     "th";
   const v = String(raw).toLowerCase();
   if (v.startsWith("en")) return "en";
-  if (v.startsWith("th")) return "th";
   return "th";
+};
+
+// ✅ กันหลายรูปแบบ response: res.data.data / res.data / []
+const pickArray = (res) => {
+  const a = res?.data?.data ?? res?.data ?? res;
+  return Array.isArray(a) ? a : [];
+};
+
+// ✅ normalize ให้ companyId เป็น "all" หรือ id จริงเท่านั้น
+const normalizeCompanyId = (raw) => {
+  const v = String(raw ?? "").trim();
+  if (!v || v === ":companyId" || v === "undefined" || v === "null") return "all";
+  return v;
 };
 
 function NavbarWithSidebar() {
   const navigate = useNavigate();
+  const params = useParams();
+  const token = localStorage.getItem("token");
+
   const [user, setUser] = useState(null);
   const [companies, setCompanies] = useState([]);
   const [loadingCompanies, setLoadingCompanies] = useState(true);
-  const token = localStorage.getItem("token");
-  
-  const params = useParams();
 
-  // ✅ 1. Logic จัดการ companyId: 
-  // ถ้าไม่มีค่า หรือค่าเป็น string คำว่า ":companyId" ให้บังคับเป็น "all"
-  const rawId = params.companyId || params.id;
-  const companyId = (!rawId || rawId === ':companyId') ? "all" : rawId;
-  
-  const [currentCompany, setCurrentCompany] = useState(null);
   const [lang, setLang] = useState(getInitialLang());
   const t = (key) => (translations[lang] || translations.th)[key] || key;
 
-  // ... (Language effect เหมือนเดิม) ...
+  // ✅ ตัวจริงที่ใช้ทั้งไฟล์
+  const rawCompanyId = params.companyId ?? params.id; // fallback เฉย ๆ
+  const companyId = useMemo(() => normalizeCompanyId(rawCompanyId), [rawCompanyId]);
+
+  const [currentCompany, setCurrentCompany] = useState(null);
+
+  // language listeners
   useEffect(() => {
     const onLanguageChange = () => setLang(getInitialLang());
     const onStorage = (e) => {
-      if (e.key === "language" || e.key === "lang" || e.key === "i18nextLng")
-        onLanguageChange();
+      if (e.key === "language" || e.key === "lang" || e.key === "i18nextLng") onLanguageChange();
     };
+
     window.addEventListener("languageChange", onLanguageChange);
     window.addEventListener("language-changed", onLanguageChange);
     window.addEventListener("app:languageChange", onLanguageChange);
     window.addEventListener("languageChanged", onLanguageChange);
     window.addEventListener("storage", onStorage);
+
     return () => {
       window.removeEventListener("languageChange", onLanguageChange);
       window.removeEventListener("language-changed", onLanguageChange);
@@ -80,7 +92,7 @@ function NavbarWithSidebar() {
     };
   }, []);
 
-  // ... (Fetch User เหมือนเดิม) ...
+  // fetch user
   useEffect(() => {
     const fetchUser = async () => {
       try {
@@ -88,53 +100,49 @@ function NavbarWithSidebar() {
           headers: { Authorization: `Bearer ${token}` },
         });
         setUser(res.data);
-      } catch (err) {
+      } catch {
         setUser(null);
       }
     };
-    fetchUser();
+    if (token) fetchUser();
   }, [token]);
 
-  // ✅ 2. Redirect Logic: ถ้า URL เป็นค่าว่าง หรือเป็น ":companyId" ให้ดีดไป /all
+  // ✅ redirect ถ้า param แปลก (เช่น :companyId) ให้ไป all
   useEffect(() => {
-    const currentParam = params.companyId || params.id;
-    
-    if (!currentParam || currentParam === ':companyId') {
-      // ใช้ replace: true เพื่อไม่ให้กด Back แล้ววนกลับมาที่เดิม
+    const raw = params.companyId ?? params.id;
+    const normalized = normalizeCompanyId(raw);
+
+    // ถ้า normalize แล้วกลายเป็น all แต่ raw ไม่ใช่ all จริง -> แปลว่า URL เพี้ยน
+    if (normalized === "all" && String(raw ?? "") !== "all") {
       navigate(`/all/sme-dashboard`, { replace: true });
     }
-  }, [params, navigate]);
+  }, [params.companyId, params.id, navigate]);
 
-  // ... (Fetch Companies เหมือนเดิม) ...
+  // fetch companies
   useEffect(() => {
     const fetchCompanies = async () => {
       setLoadingCompanies(true);
       try {
-        const res = await axios.get(
-          `${process.env.REACT_APP_API_URL}/api/sme_company`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-        setCompanies(res.data || []);
-      } catch (err) {
+        const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setCompanies(pickArray(res));
+      } catch {
         setCompanies([]);
       } finally {
         setLoadingCompanies(false);
       }
     };
-    fetchCompanies();
+    if (token) fetchCompanies();
   }, [token]);
 
-  // Set current company name
+  // set current company name
   useEffect(() => {
-    // ถ้าเป็น all ไม่ต้องหาชื่อ
     if (companyId === "all") {
-        setCurrentCompany(null);
-        return;
+      setCurrentCompany(null);
+      return;
     }
-
-    if (companyId && companies.length > 0) {
+    if (companies.length > 0) {
       const found = companies.find((c) => String(c.id) === String(companyId));
       setCurrentCompany(found?.company_name || null);
     } else {
@@ -151,29 +159,18 @@ function NavbarWithSidebar() {
               <i className="bi bi-bar-chart-line" />
             </div>
             <div>
-              <div className="navbar-with-sidebar__brand-title">
-                {t("dashboardTitle")}
-              </div>
-              <div className="navbar-with-sidebar__brand-subtitle">
-                {t("dashboardSubtitle")}
-              </div>
+              <div className="navbar-with-sidebar__brand-title">{t("dashboardTitle")}</div>
+              <div className="navbar-with-sidebar__brand-subtitle">{t("dashboardSubtitle")}</div>
             </div>
           </div>
         </div>
 
         <div className="navbar-with-sidebar__right">
           <Dropdown className="navbar-with-sidebar__dropdown">
-            <Dropdown.Toggle
-              variant="light"
-              id="company-dropdown"
-              className="navbar-with-sidebar__toggle"
-            >
+            <Dropdown.Toggle variant="light" id="company-dropdown" className="navbar-with-sidebar__toggle">
               <span className="me-2">🏢</span>
-              {/* ✅ 3. แสดงผล: ถ้า companyId เป็น all (รวมถึงเคส :companyId ที่ถูกแก้แล้ว) ให้โชว์ บริษัททั้งหมด */}
-              <span style={{ fontWeight: "bold"}}>
-                {companyId === "all"
-                  ? t("allCompanies")
-                  : currentCompany || t("selectCompany")}
+              <span style={{ fontWeight: "bold" }}>
+                {companyId === "all" ? t("allCompanies") : currentCompany || t("selectCompany")}
               </span>
             </Dropdown.Toggle>
 
@@ -184,10 +181,7 @@ function NavbarWithSidebar() {
                 </Dropdown.Item>
               ) : (
                 <>
-                  <Dropdown.Item
-                    active={companyId === "all"}
-                    onClick={() => navigate(`/all/sme-dashboard`)}
-                  >
+                  <Dropdown.Item active={companyId === "all"} onClick={() => navigate(`/all/sme-dashboard`)}>
                     🏢 {t("allCompanies")}
                   </Dropdown.Item>
 

@@ -1133,7 +1133,7 @@ function CompanyDashboard() {
                   lang={lang}
                   t={t}
                   topProducts={tops.products}
-                  topCustomers={tops.customers}
+                  topCustomers={tops.customers} //////////////////////////////////// Piechart ///////////////////////////////////
                   topRevenue={tops.revenue}
                   limit={5}
                   loading={loadingDashboard}
