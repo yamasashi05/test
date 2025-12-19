@@ -351,11 +351,27 @@ function ExportModal({
         const thNowDate = new Date().toLocaleDateString('th-TH');
 
         return {
-            issuer: fallbackMeta?.issuer || first.sales_person || first.created_by || '-',
-            companyName: fallbackMeta?.companyName || first.customer_name || '-',
-            taxId: fallbackMeta?.taxId || first.customer_tax_id || '-',
-            branch: fallbackMeta?.branch || first.customer_branch || '-',
-            address: fallbackMeta?.address || first.customer_address || '-',
+            issuer: fallbackMeta?.issuer
+                || first.created_by_username
+                || first.sales_person
+                || first.created_by
+                || '-',
+            companyName: fallbackMeta?.companyName
+                || first.company_name
+                || first.customer_name
+                || '-',
+            taxId: fallbackMeta?.taxId
+                || first.company_tax_id
+                || first.customer_tax_id
+                || '-',
+            branch: fallbackMeta?.branch
+                || first.company_branch
+                || first.branch
+                || '-',
+            address: fallbackMeta?.address
+                || first.company_address
+                || first.customer_address
+                || '-',
             issuedDate: fallbackMeta?.issuedDate || thNowDate,
             dateRange: fallbackMeta?.dateRange || '-',
             type: fallbackMeta?.type || 'แสดงรายละเอียด',

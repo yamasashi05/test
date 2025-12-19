@@ -940,6 +940,11 @@ router.post('/export-details', authenticateToken, async (req, res) => {
         q.invoice_status AS invoice_status,
         q.invoice_ref,
         r.receipt_refs,
+        u.username AS created_by_username,
+        sc.company_name,
+        sc.tax_id AS company_tax_id,
+        sc.branch AS company_branch,
+        sc.address AS company_address,
         q.customer_name,
         q.customer_address,
         q.customer_tax_id,
@@ -978,6 +983,8 @@ router.post('/export-details', authenticateToken, async (req, res) => {
         FROM receipts
         GROUP BY invoice_id
       ) r ON r.invoice_id = q.id
+      LEFT JOIN users u ON q.created_by = u.id
+      LEFT JOIN sme_company sc ON sc.id = q.company_id
       LEFT JOIN quotation_items qi ON q.id = qi.quotation_id
       WHERE q.id IN (${placeholders})
       ORDER BY q.id ASC
