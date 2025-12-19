@@ -10,18 +10,16 @@ function ExportModal({
     quotationIds,
     reportTitle = 'รายงาน',
 
-    // ✅ เพิ่มข้อมูลส่วนหัวรายงาน (ส่งเข้ามาจากหน้าที่เรียกใช้ได้)
-    // *หมายเหตุ*: ถึงจะส่งเข้ามาได้ แต่ด้านล่างเราจะ "ดึงข้อมูลจริง" จาก res.data มาเติมให้อัตโนมัติ
     isAllCompanies = false,
     reportMeta = {
-        issuer: '',         // ผู้ออกรายงาน
-        companyName: '',    // ชื่อผู้ประกอบการ
-        taxId: '',          // เลขประจำตัวผู้เสียภาษี
-        branch: '',         // สาขา
-        address: '',        // ที่อยู่
-        issuedDate: '',     // วันที่ออกรายงาน
-        dateRange: '',      // ช่วงวันที่
-        type: 'แสดงรายละเอียด', // ประเภท
+        issuer: '',
+        companyName: '',
+        taxId: '',
+        branch: '',
+        address: '',
+        issuedDate: '',
+        dateRange: '',
+        type: 'แสดงรายละเอียด',
     },
 }) {
     const [fields, setFields] = useState([
@@ -102,12 +100,11 @@ function ExportModal({
         });
     };
 
-    // ✅ ปรับปรุง: autoWidth เฉพาะแถวตารางจริง (ไม่เอา meta block มาคิด)
     const autoWidthColumns = (ws, min = 12, max = 50, padding = 3, startRow = 1) => {
         ws.columns.forEach((col) => {
             let longest = 0;
             col.eachCell({ includeEmpty: true }, (cell) => {
-                if (cell.row < startRow) return; // ✅ ข้ามแถวหัวรายงาน/meta
+                if (cell.row < startRow) return;
 
                 const val = cell.value;
                 const text =
@@ -463,10 +460,8 @@ function ExportModal({
             applyPeakTableBorders(quoteSheet, quoteHeaderRowNumber);
             setDefaultSheetFont(quoteSheet);
 
-            // ✅ ปรับปรุง: autoWidth เฉพาะแถวตารางจริง
             autoWidthColumns(quoteSheet, 10, 90, 2, quoteHeaderRowNumber);
 
-            // ===================== Items Sheet =====================
             const itemSheet = workbook.addWorksheet('Items', {
                 properties: { defaultRowHeight: 18 },
                 pageSetup: { fitToPage: true, fitToWidth: 1 },
