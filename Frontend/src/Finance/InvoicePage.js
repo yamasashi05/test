@@ -1,6 +1,4 @@
-// src/pages/sales/InvoicePage.js
-
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import axios from "axios";
 import {
   Table,
@@ -63,6 +61,13 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
   });
   const [sortConfig, setSortConfig] = useState({ key: "id", direction: "asc" });
 
+  const num = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  const fmtMoney = (n, locale = "th-TH") =>
+    num(n).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 
   const applySort = (data, key, direction) => {
@@ -444,6 +449,38 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
     (currentPage - 1) * rowsPerPage,
     currentPage * rowsPerPage
   );
+
+  // locale สำหรับ format ตัวเลข
+  const locale = (localStorage.getItem("language") || "th")
+    .toLowerCase()
+    .startsWith("en")
+    ? "en-US"
+    : "th-TH";
+
+  // ✅ รวมยอดทั้งหมดที่ผ่าน filter (ทุกหน้า)
+  const sumFiltered = useMemo(() => {
+    return filtered.reduce(
+      (acc, inv) => {
+        acc.subtotal += num(inv.subtotal);
+        acc.total += num(inv.total);
+        return acc;
+      },
+      { subtotal: 0, total: 0 }
+    );
+  }, [filtered]);
+
+  // ✅ รวมเฉพาะหน้าที่กำลังแสดง (optional)
+  const sumDisplayed = useMemo(() => {
+    return displayed.reduce(
+      (acc, inv) => {
+        acc.subtotal += num(inv.subtotal);
+        acc.total += num(inv.total);
+        return acc;
+      },
+      { subtotal: 0, total: 0 }
+    );
+  }, [displayed]);
+
 
   return (
     <>
@@ -872,6 +909,46 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
                               </>
                             );
                           })()}
+                          <Dropdown.Toggle
+                            size="sm"
+
+                            variant={
+                              getInvoiceStatus(inv) === 'issued'
+                                ? 'success'
+                                : getInvoiceStatus(inv) === 'cancelled'
+                                  ? 'secondary'
+                                  : 'warning'
+                            }
+                            disabled={readOnly || inv._archived}
+                            id={`dropdown-${inv.id}`}
+                          >
+                            {getInvoiceStatus(inv) === 'cancelled' ? '🚫 Cancelled' : '✅ Approved'}
+                          </Dropdown.Toggle>
+
+                          <Dropdown.Menu>
+                            {inv._archived ? (
+                              <Dropdown.Item disabled>Archived</Dropdown.Item>
+                            ) : (
+                              <>
+                                {getInvoiceStatus(inv) !== 'cancelled' && (
+                                  <Dropdown.Item
+                                    className="text-danger"
+                                    onClick={() => handleToggleStatus(inv.id, 'cancelled')}
+                                  >
+                                    🚫 ยกเลิกใบแจ้งหนี้
+                                  </Dropdown.Item>
+                                )}
+                                {getInvoiceStatus(inv) === 'cancelled' && (
+                                  <Dropdown.Item
+                                    className="text-success"
+                                    onClick={() => handleToggleStatus(inv.id, 'approved')}
+                                  >
+                                    ✅ Approved
+                                  </Dropdown.Item>
+                                )}
+                              </>
+                            )}
+                          </Dropdown.Menu>
                         </Dropdown>
 
                       </td>
@@ -961,6 +1038,45 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
             </tbody>
           </Table>
         )}
+        <div className="d-flex justify-content-end mt-3">
+          <div
+            style={{
+              minWidth: 340,
+              background: "#ffffff",
+              borderRadius: 16,
+              padding: "16px 20px",
+              border: "1px solid #dee2e6",
+              boxShadow: "0 8px 20px rgba(0,0,0,0.06)",
+            }}
+          >
+            <div className="d-flex justify-content-between mb-2">
+              <span className="fw-semibold text-secondary">
+                ยอดรวมทั้งหมด
+              </span>
+              <span className="fw-bold text-primary">
+                {fmtMoney(sumDisplayed.subtotal, locale)}
+              </span>
+            </div>
+
+            <div className="d-flex justify-content-between mb-2">
+              <span className="fw-semibold text-secondary">
+                ยอดสุทธิทั้งหมด
+              </span>
+              <span className="fw-bold text-success">
+                {fmtMoney(sumDisplayed.total, locale)}
+              </span>
+            </div>
+
+            <hr className="my-2" />
+
+            {/* <div className="d-flex justify-content-between" style={{ fontSize: 13 }}>
+              <span className="text-muted">รวมเฉพาะหน้านี้</span>
+              <span className="fw-semibold">
+                {fmtMoney(sumDisplayed.total, locale)}
+              </span>
+            </div> */}
+          </div>
+        </div>
         <Row className="justify-content-center align-items-center mb-3 gap-2">
           <Col xs="auto" className="d-flex align-items-center gap-2">
             <span className="fw-bold text-secondary" style={{ fontSize: 15 }}>

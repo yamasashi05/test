@@ -17,6 +17,7 @@ import Graph from "./DashboardGraph";
 import PChart from "./PieChart";
 import DebtorsTracked from "./DebtorsTracked";
 import "./CompanyDashboard.css";
+import DebtorsReportPage from "./DebtorReportPage";
 
 const socket = io(process.env.REACT_APP_API_URL);
 
@@ -84,7 +85,7 @@ const translations = {
     panel_receipt_all: "ใบเสร็จที่ออก",
     panel_credit_all: "ใบลดหนี้ทั้งหมด",
     kpiOutstanding: "ยอดคงเหลือ",
-
+    reportdebtor: "รายงานลูกหนี้",
   },
   en: {
     months: ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
@@ -139,6 +140,7 @@ const translations = {
     panel_receipt_all: "Receipts issued",
     panel_credit_all: "All credit notes",
     kpiOutstanding: "Outstanding",
+    reportdebtor: "Debtor Report",
   },
 };
 const getInitialLang = () => {
@@ -955,6 +957,7 @@ function CompanyDashboard() {
     { key: "receipt", label: `🧾 ${t("tabReceipt")}` },
     { key: "creditnote", label: `🔁 ${t("tabCreditNote")}` },
     { key: "customer", label: `👥 ${t("tabCustomer")}` },
+    { key: "debtors", label: `📌 ${t("reportdebtor")}` },
   ];
 
   const mainTabs = [
@@ -971,7 +974,7 @@ function CompanyDashboard() {
       hideNavbar: true,
       hideChart: true, // หน้าเอกสารมักจะซ่อนกราฟหลัก
       onTeamChange: setSelectedTeamId,
-      readOnly: isAllMode // ส่งสถานะห้ามแก้ไขไป
+      // readOnly: isAllMode // ส่งสถานะห้ามแก้ไขไป
     };
 
     switch (activeTab) {
@@ -994,6 +997,15 @@ function CompanyDashboard() {
              readOnly={isAllMode} // ส่ง readOnly ไปด้วย
           />
         );
+        case "debtors":
+      return (
+        <DebtorsReportPage
+          companyId={isAllMode ? null : companyId}
+          teamId={selectedTeamId}
+          hideNavbar={true}
+          readOnly={isAllMode}
+        />
+      );
         
       default:
         return null;
@@ -1121,7 +1133,7 @@ function CompanyDashboard() {
                   lang={lang}
                   t={t}
                   topProducts={tops.products}
-                  topCustomers={tops.customers}
+                  topCustomers={tops.customers} //////////////////////////////////// Piechart ///////////////////////////////////
                   topRevenue={tops.revenue}
                   limit={5}
                   loading={loadingDashboard}

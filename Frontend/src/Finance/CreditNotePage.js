@@ -1,5 +1,5 @@
 // npmcd// src/pages/sales/CreditNotePage.js
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import axios from "axios";
 import {
   Table,
@@ -68,6 +68,14 @@ function CreditNotePage({
   const countCancelled = creditNotes.filter(
     (cn) => cn.status === "cancelled"
   ).length;
+
+  const num = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  const fmtMoney = (n, locale = "th-TH") =>
+    num(n).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   // Auth check
   useEffect(() => {
@@ -325,10 +333,10 @@ function CreditNotePage({
         prev.map((q) =>
           q.id === id
             ? {
-                ...q,
-                status: newStatus,
-                invoice_ref: invoice_ref || q.invoice_ref,
-              }
+              ...q,
+              status: newStatus,
+              invoice_ref: invoice_ref || q.invoice_ref,
+            }
             : q
         )
       );
@@ -386,6 +394,35 @@ function CreditNotePage({
     XLSX.utils.book_append_sheet(workbook, worksheet, "Credit Notes");
     XLSX.writeFile(workbook, "credit_notes.xlsx");
   };
+  const locale = (localStorage.getItem("language") || "th")
+    .toLowerCase()
+    .startsWith("en")
+    ? "en-US"
+    : "th-TH";
+
+  // ✅ รวมยอดทั้งหมดที่ผ่าน filter (ทุกหน้า)
+  const sumFiltered = useMemo(() => {
+    return filtered.reduce(
+      (acc, inv) => {
+        acc.subtotal += num(inv.subtotal);
+        acc.total += num(inv.total);
+        return acc;
+      },
+      { subtotal: 0, total: 0 }
+    );
+  }, [filtered]);
+
+  // ✅ รวมเฉพาะหน้าที่กำลังแสดง (optional)
+  const sumDisplayed = useMemo(() => {
+    return displayed.reduce(
+      (acc, inv) => {
+        acc.subtotal += num(inv.subtotal);
+        acc.total += num(inv.total);
+        return acc;
+      },
+      { subtotal: 0, total: 0 }
+    );
+  }, [displayed]);
 
   return (
     <>
@@ -708,6 +745,45 @@ function CreditNotePage({
                 )}
               </tbody>
             </Table>
+            <div className="d-flex justify-content-end mt-3">
+              <div
+                style={{
+                  minWidth: 340,
+                  background: "#ffffff",
+                  borderRadius: 16,
+                  padding: "16px 20px",
+                  border: "1px solid #dee2e6",
+                  boxShadow: "0 8px 20px rgba(0,0,0,0.06)",
+                }}
+              >
+                <div className="d-flex justify-content-between mb-2">
+                  <span className="fw-semibold text-secondary">
+                    ยอดรวมทั้งหมด
+                  </span>
+                  <span className="fw-bold text-primary">
+                    {fmtMoney(sumDisplayed.subtotal, locale)}
+                  </span>
+                </div>
+
+                <div className="d-flex justify-content-between mb-2">
+                  <span className="fw-semibold text-secondary">
+                    ยอดสุทธิทั้งหมด
+                  </span>
+                  <span className="fw-bold text-success">
+                    {fmtMoney(sumDisplayed.total, locale)}
+                  </span>
+                </div>
+
+                <hr className="my-2" />
+
+                {/* <div className="d-flex justify-content-between" style={{ fontSize: 13 }}>
+              <span className="text-muted">รวมเฉพาะหน้านี้</span>
+              <span className="fw-semibold">
+                {fmtMoney(sumDisplayed.total, locale)}
+              </span>
+            </div> */}
+              </div>
+            </div>
             <Row className="justify-content-center align-items-center mb-3 gap-2">
               <Col xs="auto" className="d-flex align-items-center gap-2">
                 <span

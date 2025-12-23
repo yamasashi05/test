@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import axios from "axios";
 import {
   Table,
@@ -62,6 +62,23 @@ function QuotationPage({
     receiptWithout: 0,
   });
   const [sortConfig, setSortConfig] = useState({ key: "id", direction: "asc" });
+
+  const num = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const locale = (localStorage.getItem("language") || "th")
+    .toLowerCase()
+    .startsWith("en")
+    ? "en-US"
+    : "th-TH";
+
+  // ✅ ฟอร์แมตเงินให้มีทศนิยม 2 ตำแหน่ง
+  const fmtMoney = (n) =>
+    num(n).toLocaleString(locale, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
 
   // ฟังก์ชันนับจำนวนแต่ละสถานะ
   const getQStatus = (q) =>
@@ -196,11 +213,11 @@ function QuotationPage({
             `${process.env.REACT_APP_API_URL}/api/quotations`,
             { params, headers }
           );
-           console.log(res)
+          console.log(res)
           const data = res.data?.data || [];
           allData.push(...data);
         }
-        
+
       } else {
         const params = { company_id: companyId, team_id: teamId, limit: 100 };
         const res = await axios.get(
@@ -241,7 +258,7 @@ function QuotationPage({
         receiptWithout: withoutReceiptRef,
       });
 
-     
+
     } catch (err) {
       console.error(err);
     } finally {
@@ -334,8 +351,8 @@ function QuotationPage({
       targetStatus === "approved"
         ? "อนุมัติ (Approve)"
         : targetStatus === "draft"
-        ? "กลับเป็นฉบับร่าง (Draft)"
-        : "ยกเลิก (Cancelled)";
+          ? "กลับเป็นฉบับร่าง (Draft)"
+          : "ยกเลิก (Cancelled)";
 
     const result = await Swal.fire({
       title: "ยืนยันการเปลี่ยนสถานะ?",
@@ -362,11 +379,11 @@ function QuotationPage({
           prev.map((q) =>
             q.id === id
               ? {
-                  ...q,
-                  status: targetStatus,
-                  quotation_status: targetStatus,
-                  invoice_ref: invoice_ref || q.invoice_ref,
-                }
+                ...q,
+                status: targetStatus,
+                quotation_status: targetStatus,
+                invoice_ref: invoice_ref || q.invoice_ref,
+              }
               : q
           ),
           sortConfig.key,
@@ -409,11 +426,11 @@ function QuotationPage({
           prev.map((q) =>
             q.id === id
               ? {
-                  ...q,
-                  status: newStatus,
-                  quotation_status: newStatus,
-                  invoice_ref,
-                }
+                ...q,
+                status: newStatus,
+                quotation_status: newStatus,
+                invoice_ref,
+              }
               : q
           ),
           sortConfig.key,
@@ -444,6 +461,28 @@ function QuotationPage({
     (currentPage - 1) * rowsPerPage,
     currentPage * rowsPerPage
   );
+  const sumFiltered = useMemo(() => {
+    return filtered.reduce(
+      (acc, inv) => {
+        acc.subtotal += num(inv.subtotal);
+        acc.total += num(inv.total);
+        return acc;
+      },
+      { subtotal: 0, total: 0 }
+    );
+  }, [filtered]);
+  // ✅ รวมยอดเฉพาะ "หน้าที่กำลังแสดง" (displayed)
+  const sumDisplayed = useMemo(() => {
+    return displayed.reduce(
+      (acc, q) => {
+        acc.subtotal += num(q.subtotal);
+        acc.total += num(q.total);
+        return acc;
+      },
+      { subtotal: 0, total: 0 }
+    );
+  }, [displayed]);
+
 
   return (
     <>
@@ -832,8 +871,8 @@ function QuotationPage({
                               getQStatus(q) === "approved"
                                 ? "success"
                                 : getQStatus(q) === "cancelled"
-                                ? "secondary"
-                                : "warning"
+                                  ? "secondary"
+                                  : "warning"
                             }
                             id={`dropdown-${q.id}`}
                             style={
@@ -845,8 +884,8 @@ function QuotationPage({
                             {getQStatus(q) === "approved"
                               ? "✅ Approved"
                               : getQStatus(q) === "cancelled"
-                              ? "🚫 Cancelled"
-                              : "↩ Draft"}
+                                ? "🚫 Cancelled"
+                                : "↩ Draft"}
                           </Dropdown.Toggle>
 
                           <Dropdown.Menu>
@@ -919,8 +958,8 @@ function QuotationPage({
                               color: isExpired
                                 ? "#be0000"
                                 : isNearlyExpired
-                                ? "#c6a800"
-                                : "#999",
+                                  ? "#c6a800"
+                                  : "#999",
                             }}
                           >
                             หมดอายุ: {dayjs(q.expire_date).format("DD/MM/YY")}
@@ -930,11 +969,10 @@ function QuotationPage({
                       <td className="text-center">
                         {q.invoice_ref ? (
                           <span
-                            className={`badge bg-${
-                              getInvoiceStatus(q) === "cancelled"
-                                ? "secondary"
-                                : "success"
-                            }`}
+                            className={`badge bg-${getInvoiceStatus(q) === "cancelled"
+                              ? "secondary"
+                              : "success"
+                              }`}
                             title="เชื่อมกับ Invoice แล้ว"
                           >
                             {q.invoice_ref}
@@ -965,6 +1003,45 @@ function QuotationPage({
             </tbody>
           </Table>
         )}
+        <div className="d-flex justify-content-end mt-3">
+          <div
+            style={{
+              minWidth: 340,
+              background: "#ffffff",
+              borderRadius: 16,
+              padding: "16px 20px",
+              border: "1px solid #dee2e6",
+              boxShadow: "0 8px 20px rgba(0,0,0,0.06)",
+            }}
+          >
+            <div className="d-flex justify-content-between mb-2">
+              <span className="fw-semibold text-secondary">
+                ยอดรวมทั้งหมด
+              </span>
+              <span className="fw-bold text-primary">
+                {fmtMoney(sumDisplayed.subtotal, locale)}
+              </span>
+            </div>
+
+            <div className="d-flex justify-content-between mb-2">
+              <span className="fw-semibold text-secondary">
+                ยอดสุทธิทั้งหมด
+              </span>
+              <span className="fw-bold text-success">
+                {fmtMoney(sumDisplayed.total, locale)}
+              </span>
+            </div>
+
+            <hr className="my-2" />
+
+            {/* <div className="d-flex justify-content-between" style={{ fontSize: 13 }}>
+              <span className="text-muted">รวมเฉพาะหน้านี้</span>
+              <span className="fw-semibold">
+                {fmtMoney(sumDisplayed.total, locale)}
+              </span>
+            </div> */}
+          </div>
+        </div>
         <Row className="justify-content-center align-items-center mb-3 gap-2">
           <Col xs="auto" className="d-flex align-items-center gap-2">
             <span className="fw-bold text-secondary" style={{ fontSize: 15 }}>
