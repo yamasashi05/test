@@ -726,6 +726,7 @@ function InvoicePage({
               show={showModal}
               onClose={() => setShowModal(false)}
               quotationIds={selectedIds}
+              isAllCompanies={companyId === "all"}
               reportTitle="รายงานใบแจ้งหนี้"
             />
           </Col>
