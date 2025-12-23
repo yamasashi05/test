@@ -232,20 +232,23 @@ export default function Sidebar() {
     JSON.parse(localStorage.getItem("sidebarCollapsed") || "false")
   );
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+
+  // NOTE: เราจะ sync state ตัวนี้ให้ตรงกับ route เสมอ (แก้บัคกด Setting ต้องกดสองที)
   const [settingsNavOpen, setSettingsNavOpen] = useState(false);
+
   const [language, setLanguage] = useState(() => localStorage.getItem("language") || "th");
   const [darkMode, setDarkMode] = useState(() =>
     JSON.parse(localStorage.getItem("darkMode") || "false")
   );
 
   const [bugCount, setBugCount] = useState(
-  () => Number(localStorage.getItem("bugCount")) || 0
-);
+    () => Number(localStorage.getItem("bugCount")) || 0
+  );
 
   const [openDropdown, setOpenDropdown] = useState(
     () => localStorage.getItem("openDropdown") || null
-  ); // tracks which dropdown is open
-  const [profileOpen, setProfileOpen] = useState(false); // profile panel open state
+  );
+  const [profileOpen, setProfileOpen] = useState(false);
   const dropdownRef = useRef(null);
   const dropdownButtonRefs = useRef({});
   const floatingMenuRef = useRef(null);
@@ -257,7 +260,6 @@ export default function Sidebar() {
 
   const navigate = useNavigate();
   const location = useLocation();
-
 
   useEffect(() => {
     const fetchPendingIntern = async () => {
@@ -273,42 +275,34 @@ export default function Sidebar() {
 
         const data = res.data || [];
 
-        const pending = data.filter(i =>
-          !i.status ||
-          i.status === "pending" ||
-          i.status === "รอดำเนินการ"
+        const pending = data.filter((i) =>
+          !i.status || i.status === "pending" || i.status === "รอดำเนินการ"
         ).length;
 
         setPendingIntern(pending);
-
       } catch (err) {
         console.error("❌ Error fetching pending intern count:", err);
       }
     };
 
-    fetchPendingIntern(); // ดึงทันทีตอนโหลดหน้า
-
-    const interval = setInterval(fetchPendingIntern, 30000); // ดึงซ้ำทุก 30 วินาที
+    fetchPendingIntern();
+    const interval = setInterval(fetchPendingIntern, 30000);
     return () => clearInterval(interval);
-
   }, []);
 
+  // รับ event จากหน้าอื่นให้ bugCount เปลี่ยนตาม
   useEffect(() => {
-    // รับ event จากหน้าอื่น
     const handleUpdate = () => {
       const count = Number(localStorage.getItem("bugCount")) || 0;
       setBugCount(count);
     };
 
-    // โหลดค่าเริ่มต้นตอนเปิดหน้า
     handleUpdate();
-
-    // ฟัง event bugCountUpdated
     window.addEventListener("bugCountUpdated", handleUpdate);
-
     return () => window.removeEventListener("bugCountUpdated", handleUpdate);
   }, []);
 
+  // ดึง bugCount จาก API อัปเดต localStorage แล้ว dispatch event
   useEffect(() => {
     const fetchBugCount = async () => {
       try {
@@ -323,75 +317,19 @@ export default function Sidebar() {
         const byProgress = res.data?.by_progress || {};
         const open = Number(byProgress.open || 0);
         const inProgress = Number(byProgress.in_progress || 0);
-
         const totalUnresolved = open + inProgress;
 
-
         localStorage.setItem("bugCount", totalUnresolved);
-
         window.dispatchEvent(new Event("bugCountUpdated"));
       } catch (err) {
         console.error("❌ Error fetching bug count:", err);
       }
     };
 
-
     fetchBugCount();
-
-    // ตั้ง interval ทุก 30 วินาที (อัปเดตอัตโนมัติ)
     const interval = setInterval(fetchBugCount, 30000);
     return () => clearInterval(interval);
   }, []);
-
-  useEffect(() => {
-  // รับ event จากหน้าอื่น
-  const handleUpdate = () => {
-    const count = Number(localStorage.getItem("bugCount")) || 0;
-    setBugCount(count);
-  };
-
-  // โหลดค่าเริ่มต้นตอนเปิดหน้า
-  handleUpdate();
-
-  // ฟัง event bugCountUpdated
-  window.addEventListener("bugCountUpdated", handleUpdate);
-
-  return () => window.removeEventListener("bugCountUpdated", handleUpdate);
-}, []);
-
-useEffect(() => {
-  const fetchBugCount = async () => {
-    try {
-      const token = localStorage.getItem("token");
-      const res = await axios.get(
-        `${process.env.REACT_APP_API_URL}/api/bug-tracking/stats/summary`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-
-      const byProgress = res.data?.by_progress || {};
-      const open = Number(byProgress.open || 0);
-      const inProgress = Number(byProgress.in_progress || 0);
-
-      const totalUnresolved = open + inProgress;
-
-    
-      localStorage.setItem("bugCount", totalUnresolved);
-      
-      window.dispatchEvent(new Event("bugCountUpdated"));
-    } catch (err) {
-      console.error("❌ Error fetching bug count:", err);
-    }
-  };
-
-
-  fetchBugCount();
-
-  // ตั้ง interval ทุก 30 วินาที (อัปเดตอัตโนมัติ)
-  const interval = setInterval(fetchBugCount, 30000);
-  return () => clearInterval(interval);
-}, []);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -412,7 +350,6 @@ useEffect(() => {
 
     const triggerEl = dropdownButtonRefs.current[openDropdown];
     const menuEl = floatingMenuRef.current;
-
     if (!triggerEl || !menuEl) return;
 
     const triggerRect = triggerEl.getBoundingClientRect();
@@ -493,15 +430,21 @@ useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await api.get('/me');
-        const raw = res?.data?.profile_picture_url || res?.data?.avatar_url || res?.data?.picture_url || null;
+        const res = await api.get("/me");
+        const raw =
+          res?.data?.profile_picture_url ||
+          res?.data?.avatar_url ||
+          res?.data?.picture_url ||
+          null;
         const resolved = resolveAvatarUrl(raw);
         if (!cancelled) setAvatarUrl(resolved);
       } catch (_) {
         // ignore
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [resolveAvatarUrl]);
 
   useEffect(() => {
@@ -512,11 +455,9 @@ useEffect(() => {
 
     if (typeof window !== "undefined") {
       try {
-        window.dispatchEvent(
-          new CustomEvent("theme-changed", { detail: theme })
-        );
+        window.dispatchEvent(new CustomEvent("theme-changed", { detail: theme }));
       } catch (error) {
-        // Ignore dispatch failures (e.g. older browsers without CustomEvent support).
+        // ignore
       }
     }
   }, [darkMode]);
@@ -541,8 +482,6 @@ useEffect(() => {
     return () => window.removeEventListener("settings-nav-close", closeHandler);
   }, []);
 
-
-
   useLayoutEffect(() => {
     if (isCollapsed) {
       document.body.classList.add("sidebar-collapsed");
@@ -556,26 +495,8 @@ useEffect(() => {
     };
   }, [isCollapsed]);
 
-  // Add/remove a body class while settings side nav is visible so we can push content right
-  useLayoutEffect(() => {
-    if (settingsNavOpen) {
-      document.body.classList.add("settings-nav-open");
-    } else {
-      document.body.classList.remove("settings-nav-open");
-    }
-    return () => document.body.classList.remove("settings-nav-open");
-  }, [settingsNavOpen]);
-
-  useLayoutEffect(() => {
-    if (isMobileOpen) {
-      document.body.classList.add("sidebar-mobile-open");
-    } else {
-      document.body.classList.remove("sidebar-mobile-open");
-    }
-    return () => {
-      document.body.classList.remove("sidebar-mobile-open");
-    };
-  }, [isMobileOpen]);
+  // Role for conditional UI bits
+  const role = (localStorage.getItem("role") || "").trim().toLowerCase();
 
   const handleLogout = useCallback(() => {
     MySwal.fire({
@@ -612,9 +533,7 @@ useEffect(() => {
     const newLang = language === "th" ? "en" : "th";
     setLanguage(newLang);
     localStorage.setItem("language", newLang);
-    window.dispatchEvent(
-      new CustomEvent("language-changed", { detail: newLang })
-    );
+    window.dispatchEvent(new CustomEvent("language-changed", { detail: newLang }));
   };
 
   // Read user info from localStorage and keep it in state so it updates after login without refresh
@@ -647,7 +566,7 @@ useEffect(() => {
         payload.preferred_username ||
         "";
       const email = lsEmail || payload.email || "";
-      const picture = null; // picture not supplied by current login flow; keep null
+      const picture = null;
       return { name, email, picture };
     } catch (_) {
       return { name: "", email: "", picture: null };
@@ -656,7 +575,6 @@ useEffect(() => {
 
   const [user, setUser] = useState(readUser);
 
-  // Update user when route changes (e.g., after login navigate('/')) or when a custom auth event fires
   useEffect(() => {
     setUser(readUser());
   }, [location.pathname, readUser]);
@@ -664,7 +582,7 @@ useEffect(() => {
   useEffect(() => {
     const handleAuthChanged = () => setUser(readUser());
     window.addEventListener("auth-changed", handleAuthChanged);
-    // Storage events don't fire in the same tab for setItem, but keep for cross-tab support
+
     const handleStorage = (e) => {
       if (["token", "username", "name", "email"].includes(e.key)) {
         setUser(readUser());
@@ -677,18 +595,15 @@ useEffect(() => {
     };
   }, [readUser]);
 
-  // Allow email to be updated after fetching from admin users endpoint
   const [fetchedEmail, setFetchedEmail] = useState("");
 
   useEffect(() => {
     const username = user.name;
-    if (!username || user.email) return; // already have email
+    if (!username || user.email) return;
 
     let cancelled = false;
     (async () => {
       try {
-        // try direct user lookup endpoint (if exists) else fetch /users and match
-        // Prefer /users?username=... if API supports query params
         let res;
         try {
           res = await api.get(`/users`, { params: { username } });
@@ -701,7 +616,7 @@ useEffect(() => {
           : list;
         if (!cancelled && found) setFetchedEmail(found.email || "");
       } catch (err) {
-        // ignore failures; leave email empty
+        // ignore
       }
     })();
 
@@ -737,10 +652,10 @@ useEffect(() => {
     const checkAllowed = (item) => {
       if (!item) return false;
       if (item.action === "open-ai") return isPathAllowedForRole(role, "/ai-assistant");
-      if (item.path === "/user-profile" && role === 'member') return false;
-      if (item.path === "/manage-users" && role !== 'admin') return false;
+      if (item.path === "/user-profile" && role === "member") return false;
+      if (item.path === "/manage-users" && role !== "admin") return false;
       if (item.path) return isPathAllowedForRole(role, item.path);
-      return true; // non-route items (e.g., logout handled elsewhere)
+      return true;
     };
 
     const filterDropdown = (dropdown) => {
@@ -750,18 +665,16 @@ useEffect(() => {
       return { ...dropdown, subItems: filteredSubs };
     };
 
-    // Filter main navigation items
     const filteredNav = nav
       .map((it) => {
         if (it.isDropdown) {
           const updated = filterDropdown(it);
-          return updated; // may be null if nothing allowed
+          return updated;
         }
         return checkAllowed(it) ? it : null;
       })
       .filter(Boolean);
 
-    // Filter settings dropdown separately for profile button logic
     const filteredSettings = filterDropdown(settings);
     const logout = {
       ...allItems.find((item) => item.label === logoutLabel),
@@ -770,12 +683,8 @@ useEffect(() => {
     return { navItems: filteredNav, logoutItem: logout, settingsItem: filteredSettings };
   }, [language, handleLogout]);
 
-  // Role for conditional UI bits
-  const role = (localStorage.getItem("role") || "").trim().toLowerCase();
-
   const isActive = (path) => path && location.pathname === path;
-  const isDropdownActive = (subItems = []) =>
-    subItems.some((item) => isActive(item.path));
+  const isDropdownActive = (subItems = []) => subItems.some((item) => isActive(item.path));
 
   // Settings routes (show secondary nav here)
   const settingsPaths = useMemo(
@@ -789,9 +698,20 @@ useEffect(() => {
       "/logsviewer",
       "/manage-users",
       "/user-profile",
+      "/intern-access",
     ],
     []
   );
+
+  // ✅ ตัวนี้คือแกนหลัก: อยู่ route settings เมื่อไหร่ ให้ settings side nav แสดงแน่นอน
+  const isOnSettingsRoute = useMemo(() => {
+    return location.pathname === "/settings" || settingsPaths.includes(location.pathname);
+  }, [location.pathname, settingsPaths]);
+
+  // ✅ sync settingsNavOpen ให้ตรงกับ route (เพื่อให้ body class/animation นิ่ง ไม่ต้องกดสองที)
+  useEffect(() => {
+    setSettingsNavOpen(isOnSettingsRoute);
+  }, [isOnSettingsRoute]);
 
   const closeMobileSidebar = useCallback(() => {
     setIsMobileOpen((prev) => {
@@ -799,10 +719,7 @@ useEffect(() => {
         const focusToggle = () => {
           mobileToggleRef.current?.focus();
         };
-        if (
-          typeof window !== "undefined" &&
-          typeof window.requestAnimationFrame === "function"
-        ) {
+        if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
           window.requestAnimationFrame(focusToggle);
         } else {
           setTimeout(focusToggle, 0);
@@ -820,6 +737,7 @@ useEffect(() => {
   };
 
   const handleMenuItemClick = (item, { shouldCloseDropdown = true } = {}) => {
+    // เมื่อกดเมนูอื่น ให้ settings panel ปิด (และ route จะทำให้ปิดเองด้วย)
     setSettingsNavOpen(false);
 
     if (item?.action === "open-ai") {
@@ -842,12 +760,31 @@ useEffect(() => {
     }
   };
 
+  // Add/remove a body class while settings side nav is visible so we can push content right
+  useLayoutEffect(() => {
+    if (settingsNavOpen) {
+      document.body.classList.add("settings-nav-open");
+    } else {
+      document.body.classList.remove("settings-nav-open");
+    }
+    return () => document.body.classList.remove("settings-nav-open");
+  }, [settingsNavOpen]);
+
+  useLayoutEffect(() => {
+    if (isMobileOpen) {
+      document.body.classList.add("sidebar-mobile-open");
+    } else {
+      document.body.classList.remove("sidebar-mobile-open");
+    }
+    return () => {
+      document.body.classList.remove("sidebar-mobile-open");
+    };
+  }, [isMobileOpen]);
+
   return (
     <>
-      {/* Render settings secondary sidebar only when explicitly toggled */}
-      {settingsNavOpen && (
-        <SettingsSideNav />
-      )}
+      {/* ✅ Render settings secondary sidebar based on ROUTE (แก้บัคกด Setting ต้องกดสองที) */}
+      {isOnSettingsRoute && <SettingsSideNav />}
 
       <button
         type="button"
@@ -867,17 +804,17 @@ useEffect(() => {
       />
 
       <nav
-        className={`gemini-sidebar ${isCollapsed ? "collapsed" : ""} ${isMobileOpen ? "open" : ""
-          }`}
+        className={`gemini-sidebar ${isCollapsed ? "collapsed" : ""} ${
+          isMobileOpen ? "open" : ""
+        }`}
         ref={dropdownRef}
         id={navId}
       >
         <div className="sidebar-header">
-          {/* Logo: click navigates to "/"; drag opens ornthai.com */}
+          {/* ✅ Logo: click => go to /my-timesheet (ไม่ไป ornthai.com) */}
           <a
             className="sidebar-brand"
-            href="https://ornthai.com"
-            rel="noopener noreferrer"
+            href="/my-timesheet"
             style={{
               display: "flex",
               alignItems: "center",
@@ -887,16 +824,15 @@ useEffect(() => {
             }}
             onClick={(e) => {
               e.preventDefault();
-              setSettingsNavOpen(false);
-              window.location.assign("https://ornthai.com");
-            }}
-            onDragStart={(e) => {
-              try {
-                e.dataTransfer.setData("text/uri-list", "https://ornthai.com");
-                e.dataTransfer.setData("text/plain", "https://ornthai.com");
-              } catch (_) {
-                /* noop */
-              }
+
+              // reset UI state ให้กลับสภาพเริ่มต้น
+              setOpenDropdown(null);
+              setFloatingMenuStyles(null);
+              setProfileOpen(false);
+
+              // ไปหน้าแรก
+              navigate("/my-timesheet");
+              closeMobileSidebar();
             }}
           >
             <img
@@ -910,6 +846,7 @@ useEffect(() => {
               }}
             />
           </a>
+
           <button
             type="button"
             className="sidebar-close"
@@ -929,19 +866,28 @@ useEffect(() => {
                 item.isDropdown &&
                 Array.isArray(item.subItems) &&
                 item.subItems.some((si) => settingsPaths.includes(si.path));
+
               if (isSettingsDropdown) {
-                const isActiveSettings =
-                  settingsNavOpen || location.pathname === "/settings";
+                const isActiveSettings = isOnSettingsRoute;
+
                 return (
                   <li key={idx}>
                     <button
                       type="button"
-                      className={`menu-item ${
-                        isActiveSettings ? "active" : ""
-                      }`}
-                      onClick={() => {
-                        setSettingsNavOpen(true);
+                      className={`menu-item ${isActiveSettings ? "active" : ""}`}
+                      onClick={(e) => {
+                        // ✅ กัน event ซ้อน + ทำให้กดครั้งเดียวเด้งชัวร์
+                        e.preventDefault();
+                        e.stopPropagation();
+
+                        // ปิดของที่มักชนกัน
+                        setOpenDropdown(null);
+                        setProfileOpen(false);
+                        setFloatingMenuStyles(null);
+
+                        // ไปหน้า settings
                         navigate("/settings");
+                        closeMobileSidebar();
                       }}
                       title={isCollapsed ? item.label : undefined}
                     >
@@ -951,44 +897,31 @@ useEffect(() => {
                   </li>
                 );
               }
+
               return item.isDropdown ? (
                 <li key={idx} className="dropdown-item">
                   <button
                     type="button"
-                    className={`menu-item w-100 ${isDropdownActive(item.subItems) ? "active" : ""
-                      }`}
+                    className={`menu-item w-100 ${
+                      isDropdownActive(item.subItems) ? "active" : ""
+                    }`}
                     onClick={() => {
-                      setSettingsNavOpen(false);
-                      setOpenDropdown((prev) =>
-                        prev === item.label ? null : item.label
-                      );
+                      setOpenDropdown((prev) => (prev === item.label ? null : item.label));
+                      setProfileOpen(false);
                     }}
                     title={isCollapsed ? item.label : undefined}
                     ref={(node) => {
-                      if (node) {
-                        dropdownButtonRefs.current[item.label] = node;
-                      } else {
-                        delete dropdownButtonRefs.current[item.label];
-                      }
+                      if (node) dropdownButtonRefs.current[item.label] = node;
+                      else delete dropdownButtonRefs.current[item.label];
                     }}
                   >
                     <span className="menu-icon position-relative">
                       {item.icon}
-                      {(item.label.toLowerCase().includes("bug") ||
-                        item.label.includes("แจ้งปัญหา")) &&
-                        bugCount > 0 && (
-                          <span
-                            className="bug-badge"
-                          >
-                            {bugCount}
-                          </span>
-                        )}
+                      {(item.label.toLowerCase().includes("bug") || item.label.includes("แจ้งปัญหา")) &&
+                        bugCount > 0 && <span className="bug-badge">{bugCount}</span>}
                     </span>
                     <span className="menu-label">{item.label}</span>
-                    <span
-                      className={`menu-chevron ${openDropdown === item.label ? "open" : ""
-                        }`}
-                    >
+                    <span className={`menu-chevron ${openDropdown === item.label ? "open" : ""}`}>
                       <BsChevronDown />
                     </span>
                   </button>
@@ -1000,12 +933,10 @@ useEffect(() => {
                         <li key={subIdx}>
                           <button
                             type="button"
-                            className={`menu-item w-100 ${isActive(subItem.path) ? "active" : ""
-                              }`}
+                            className={`menu-item w-100 ${isActive(subItem.path) ? "active" : ""}`}
                             onClick={() =>
                               handleMenuItemClick(subItem, {
-                                shouldCloseDropdown:
-                                  isCollapsed || isMobileOpen,
+                                shouldCloseDropdown: isCollapsed || isMobileOpen,
                               })
                             }
                           >
@@ -1026,10 +957,10 @@ useEffect(() => {
                       style={
                         floatingMenuStyles
                           ? {
-                            top: floatingMenuStyles.top,
-                            left: floatingMenuStyles.left,
-                            maxHeight: floatingMenuStyles.maxHeight,
-                          }
+                              top: floatingMenuStyles.top,
+                              left: floatingMenuStyles.left,
+                              maxHeight: floatingMenuStyles.maxHeight,
+                            }
                           : undefined
                       }
                     >
@@ -1037,12 +968,10 @@ useEffect(() => {
                         <li key={subIdx}>
                           <button
                             type="button"
-                            className={`menu-item w-100 ${isActive(subItem.path) ? "active" : ""
-                              }`}
+                            className={`menu-item w-100 ${isActive(subItem.path) ? "active" : ""}`}
                             onClick={() =>
                               handleMenuItemClick(subItem, {
-                                shouldCloseDropdown:
-                                  isCollapsed || isMobileOpen,
+                                shouldCloseDropdown: isCollapsed || isMobileOpen,
                               })
                             }
                           >
@@ -1058,21 +987,15 @@ useEffect(() => {
                 <li key={idx}>
                   <button
                     type="button"
-                    className={`menu-item ${
-                      isActive(item.path) ? "active" : ""
-                    }`}
+                    className={`menu-item ${isActive(item.path) ? "active" : ""}`}
                     onClick={() => handleMenuItemClick(item)}
                     title={isCollapsed ? item.label : undefined}
                   >
                     <span className="menu-icon position-relative">
                       {item.icon}
-
                       {(item.label.includes("นักศึกษาฝึกงาน") || item.label === "Intern") &&
-                        pendingIntern > 0 && (
-                          <span className="pending-badge">{pendingIntern}</span>
-                        )}
+                        pendingIntern > 0 && <span className="pending-badge">{pendingIntern}</span>}
                     </span>
-
                     <span className="menu-label">{item.label}</span>
                   </button>
                 </li>
@@ -1083,7 +1006,6 @@ useEffect(() => {
 
         <div className="sidebar-footer">
           <ul className="sidebar-menu">
-            {/* Profile button that opens the combined panel */}
             <li className="profile-footer-item">
               <div className="profile-wrapper">
                 <button
@@ -1095,26 +1017,16 @@ useEffect(() => {
                 >
                   <span className="menu-icon">
                     {avatarUrl || user.picture ? (
-                      <img
-                        src={avatarUrl || user.picture}
-                        alt="avatar"
-                        className="avatar-img"
-                      />
+                      <img src={avatarUrl || user.picture} alt="avatar" className="avatar-img" />
                     ) : (
                       <div className="avatar-fallback">
-                        {user.name
-                          ? user.name
-                              .replace(/\s+/g, "")
-                              .slice(0, 2)
-                              .toUpperCase()
-                          : ""}
+                        {user.name ? user.name.replace(/\s+/g, "").slice(0, 2).toUpperCase() : ""}
                       </div>
                     )}
                   </span>
                   <span className="menu-label">{user.name}</span>
                 </button>
 
-                {/* Expand/Collapse control at right corner of the profile row (only when expanded) */}
                 {!isCollapsed && (
                   <button
                     type="button"
@@ -1139,20 +1051,13 @@ useEffect(() => {
                           />
                         ) : (
                           <div className="profile-panel__avatar-fallback">
-                            {user.name
-                              ? user.name
-                                  .replace(/\s+/g, "")
-                                  .slice(0, 2)
-                                  .toUpperCase()
-                              : ""}
+                            {user.name ? user.name.replace(/\s+/g, "").slice(0, 2).toUpperCase() : ""}
                           </div>
                         )}
                       </div>
                       <div className="profile-panel__details">
                         <div className="profile-panel__name">{user.name}</div>
-                        <div className="profile-panel__email">
-                          {user.email || fetchedEmail}
-                        </div>
+                        <div className="profile-panel__email">{user.email || fetchedEmail}</div>
                       </div>
                     </div>
 
@@ -1162,24 +1067,25 @@ useEffect(() => {
                           type="button"
                           className="btn btn-sm profile-panel__action-btn"
                           onClick={() => {
-                            setSettingsNavOpen(false);
                             setOpenDropdown(null);
                             setProfileOpen(false);
                             navigate("/user-profile");
+                            closeMobileSidebar();
                           }}
                         >
-                          <FaUserEdit /> {language === 'th' ? 'โปรไฟล์ผู้ใช้' : 'User Profile'}
+                          <FaUserEdit /> {language === "th" ? "โปรไฟล์ผู้ใช้" : "User Profile"}
                         </button>
                       )}
+
                       {settingsItem && (
                         <button
                           type="button"
                           className="btn btn-sm profile-panel__action-btn"
                           onClick={() => {
-                            setSettingsNavOpen(true);
                             setOpenDropdown(null);
                             setProfileOpen(false);
                             navigate("/settings");
+                            closeMobileSidebar();
                           }}
                           title={settingsItem.label || "Setting"}
                         >
@@ -1199,16 +1105,10 @@ useEffect(() => {
                         type="button"
                         className="btn btn-sm profile-panel__action-btn"
                         onClick={() => setDarkMode((v) => !v)}
-                        title={
-                          darkMode
-                            ? lang[language].lightMode
-                            : lang[language].darkMode
-                        }
+                        title={darkMode ? lang[language].lightMode : lang[language].darkMode}
                       >
                         {darkMode ? <BsSun /> : <BsMoonStars />}
-                        {darkMode
-                          ? lang[language].lightMode
-                          : lang[language].darkMode}
+                        {darkMode ? lang[language].lightMode : lang[language].darkMode}
                       </button>
 
                       <button
@@ -1217,9 +1117,7 @@ useEffect(() => {
                         onClick={logoutItem ? logoutItem.onClick : handleLogout}
                       >
                         <BsBoxArrowRight />{" "}
-                        {logoutItem
-                          ? logoutItem.label
-                          : lang[language].logoutButton}
+                        {logoutItem ? logoutItem.label : lang[language].logoutButton}
                       </button>
                     </div>
                   </div>
@@ -1227,7 +1125,6 @@ useEffect(() => {
               </div>
             </li>
 
-            {/* When collapsed, render a dedicated toggle below the profile */}
             {isCollapsed && (
               <li>
                 <button
@@ -1237,11 +1134,7 @@ useEffect(() => {
                   title={"Expand sidebar"}
                   aria-label={"Expand sidebar"}
                 >
-                  <span
-                    className="menu-icon"
-                    aria-hidden="true"
-                    style={{ fontWeight: 700, fontSize: 16 }}
-                  >
+                  <span className="menu-icon" aria-hidden="true" style={{ fontWeight: 700, fontSize: 16 }}>
                     {">>"}
                   </span>
                   <span className="menu-label">Expand</span>
