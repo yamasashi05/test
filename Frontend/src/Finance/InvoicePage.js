@@ -292,7 +292,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
         { status: 'issued' },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      toast.success('Invoice status set to Approved');
+      toast.success('Invoice status set to Unpaid');
       await fetchQuotations();
     } catch (err) {
       const msg = err?.response?.data?.error || err?.message || 'Failed to change invoice status';
@@ -368,7 +368,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
 
   const handleToggleStatus = async (id, targetStatus) => {
     const statusText =
-      targetStatus === "approved" ? "อนุมัติ (Approve)" :
+      targetStatus === "approved" ? "Unpaid (Approve)" :
         targetStatus === "pending" ? "รอรับชำระ (Unpaid)" :
           targetStatus === "paid" ? "ชำระแล้ว (Paid)" :
             targetStatus === "draft" ? "กลับเป็นฉบับร่าง (Draft)" :
@@ -494,7 +494,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
               <option value="">-- ทุกสถานะ --</option>
               <option value="pending">Unpaid</option>
               <option value="paid">Paid</option>
-              <option value="issued">Approved</option>
+              <option value="issued">Unpaid</option>
               <option value="cancelled">Cancelled</option>
             </Form.Select>
           </Col>
@@ -827,14 +827,14 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
                             const s = getInvoiceStatus(inv);
 
                             const variant =
-                              s === "issued" ? "success" :
+                              s === "issued" ? "warning" :
                                 s === "paid" ? "primary" :
                                   s === "pending" ? "warning" :
                                     s === "cancelled" ? "secondary" :
                                       "warning";
 
                             const label =
-                              s === "issued" ? "✅ Approved" :
+                              s === "issued" ? "⏳ Unpaid" :
                                 s === "paid" ? "💰 Paid" :
                                   s === "pending" ? "⏳ Unpaid" :
                                     s === "cancelled" ? "🚫 Cancelled" :
@@ -857,7 +857,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
                                   ) : (
                                     <>
                                       {/* ตั้งเป็น Unpaid */}
-                                      {s !== "pending" && (
+                                      {s !== "pending" && s !== "issued" && (
                                         <Dropdown.Item onClick={() => handleToggleStatus(inv.id, "pending")}>
                                           ⏳ Unpaid
                                         </Dropdown.Item>
@@ -888,7 +888,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
                                           className="text-success"
                                           onClick={() => handleToggleStatus(inv.id, "approved")}
                                         >
-                                          ✅ Approved
+                                          ⏳ Unpaid
                                         </Dropdown.Item>
                                       )}
                                     </>
