@@ -311,6 +311,14 @@ function ExportModal({
             return 'ค้างชำระ';
         }
 
+        if (docType === 'receipt') {
+            const rawReceipt = (row.status || row.quotation_status || '').toLowerCase();
+            if (rawReceipt === 'cancelled') return 'ยกเลิก';
+            if (rawReceipt === 'draft') return 'ร่าง';
+            if (rawReceipt === 'approved' || rawReceipt === 'paid') return 'อนุมัติ';
+            return rawReceipt || '';
+        }
+
         const raw = (row.quotation_status || row.status || '').toLowerCase();
         if (raw === 'cancelled') return 'ยกเลิก';
         if (raw === 'draft') return 'ร่าง';

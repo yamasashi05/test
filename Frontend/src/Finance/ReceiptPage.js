@@ -542,6 +542,7 @@ function ReceiptPage({
               quotationIds={selectedIds}
               isAllCompanies={companyId === "all"}
               reportTitle="รายงานใบเสร็จรับเงิน"
+              docType="receipt"
             />
           </Col>
         </Row>
