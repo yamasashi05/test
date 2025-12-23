@@ -109,6 +109,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
 
   const getInvoiceStatus = (inv) => {
     const status = (inv.invoice_status || "").toLowerCase();
+    if (status === "pending" || status === "draft") return status;
     if (status !== "cancelled" && (inv.receipt_refs || inv.receipt_ref)) {
       return "paid";
     }
