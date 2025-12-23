@@ -21,6 +21,7 @@ function ExportModal({
         dateRange: '',
         type: 'แสดงรายละเอียด',
     },
+    docType = 'quotation', // 'quotation' or 'invoice'
 }) {
     const [fields, setFields] = useState([
         { name: 'id', label: 'ID', checked: true },
@@ -301,6 +302,22 @@ function ExportModal({
         return s || 'A';
     };
 
+    const deriveStatusLabel = (row) => {
+        if (docType === 'invoice') {
+            const rawInvoice = (row.invoice_status || row.status || '').toLowerCase();
+            const hasReceipt = Boolean(row.receipt_refs || row.receipt_ref);
+            if (rawInvoice === 'cancelled') return 'ยกเลิก';
+            if (rawInvoice === 'paid' || hasReceipt) return 'ชำระแล้ว';
+            return 'ค้างชำระ';
+        }
+
+        const raw = (row.quotation_status || row.status || '').toLowerCase();
+        if (raw === 'cancelled') return 'ยกเลิก';
+        if (raw === 'draft') return 'ร่าง';
+        if (raw === 'approved' || raw === 'issued' || raw === 'pending') return 'อนุมัติ';
+        return raw || '';
+    };
+
     const addReportMetaBlock = (ws, meta, titleRowNumber = 1) => {
         const lastCol = ws.columnCount || 1;
         const lastColLetter = colNumToLetter(lastCol);
@@ -434,6 +451,9 @@ function ExportModal({
                 selectedFieldNames.forEach((f) => {
                     row[f] = q[f] ?? '';
                 });
+                if (selectedFieldNames.includes('status')) {
+                    row.status = deriveStatusLabel(q);
+                }
                 quoteSheet.addRow(row);
             });
 
