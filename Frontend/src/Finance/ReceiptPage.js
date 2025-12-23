@@ -540,6 +540,7 @@ function ReceiptPage({
               show={showModal}
               onClose={() => setShowModal(false)}
               quotationIds={selectedIds}
+              reportTitle="รายงานใบเสร็จรับเงิน"
             />
           </Col>
         </Row>

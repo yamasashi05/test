@@ -568,6 +568,8 @@ function QuotationPage({
               show={showModal}
               onClose={() => setShowModal(false)}
               quotationIds={selectedIds}
+              isAllCompanies={companyId === "all"}
+              reportTitle="รายงานใบเสนอราคา"
             />
           </Col>
         </Row>

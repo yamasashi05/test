@@ -176,6 +176,18 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
     const [bankOptionsLoading, setBankOptionsLoading] = useState(false);
     const [bankOptionsError, setBankOptionsError] = useState('');
     const token = localStorage.getItem('token');
+    const markInvoicePaid = async () => {
+        if (!invoiceId) return;
+        try {
+            await axios.put(
+                `${process.env.REACT_APP_API_URL}/api/invoices/${invoiceId}/status`,
+                { status: 'paid' },
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+        } catch (err) {
+            console.error('Failed to set invoice as paid', err);
+        }
+    };
     const transformReceipts = (list = []) => (list || []).map(r => ({
         ...r,
         receipt_date: r.receipt_date?.slice(0, 10) || '',
@@ -565,6 +577,7 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                 setReceipts(mapped);
                 const idx = mapped.findIndex(r => r.id === re.id);
                 setActiveReceiptIndex(idx >= 0 ? idx : 0);
+                await markInvoicePaid();
                 if (onSuccess) onSuccess(updateRes.data);
                 Swal.fire({
                     title: t('saveSuccess'),
@@ -599,6 +612,7 @@ function ReceiptForm({ invoiceId: propInvoiceId, onSuccess, onClose, companyId, 
                 const mapped = transformReceipts(newRes.data);
                 setReceipts(mapped);
                 setActiveReceiptIndex(mapped.length - 1);
+                await markInvoicePaid();
                 if (onSuccess) onSuccess(createResults);
                 Swal.fire({
                     title: t('saveSuccess'),

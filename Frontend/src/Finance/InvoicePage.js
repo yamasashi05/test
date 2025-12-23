@@ -46,10 +46,9 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
   const [editData, setEditData] = useState(null);
   const [sidebarMode, setSidebarMode] = useState('iv-create');
   const [company, setCompany] = useState({});
-  const [mode, setMode] = useState("iv-create"); // Correctly manage mode state
+  const [mode, setMode] = useState("iv-create");
   const [tabFilter, setTabFilter] = useState("all");
-  // Local linkage map to show re-issue relations even if backend doesn't persist them
-  const [reissueMap, setReissueMap] = useState({}); // { oldRef: newRef, newRef: oldRef }
+  const [reissueMap, setReissueMap] = useState({});
 
   const [quotationNoCount, setQuotationNoCount] = useState({
     with: 0,
@@ -108,7 +107,14 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
     return sortConfig.direction === "asc" ? "⬇️" : "⬆️";
   };
 
-  const getInvoiceStatus = (inv) => (inv.invoice_status || '').toLowerCase();
+  const getInvoiceStatus = (inv) => {
+    const status = (inv.invoice_status || "").toLowerCase();
+    if (status === "pending" || status === "draft") return status;
+    if (status !== "cancelled" && (inv.receipt_refs || inv.receipt_ref)) {
+      return "paid";
+    }
+    return status;
+  };
   const getQStatus = (inv) => (inv.quotation_status || inv.status || '').toLowerCase();
   const countDraft = quotations.filter(q => getQStatus(q) === 'draft').length;
   const countApproved = quotations.filter(q => getInvoiceStatus(q) === 'issued').length;
@@ -170,7 +176,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
       .catch(() => setCompany({}));
   }, [companyId, token]);
 
-  // Fetch quotations (by teamId, companyId)
   const fetchQuotations = async () => {
     if (!teamId || !companyId) return;
     setLoading(true);
@@ -180,19 +185,15 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
 
     try {
       if (companyId === "all") {
-        // 🔹 ดึงรายการบริษัททั้งหมด
         const listRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, { headers });
         const companies = Array.isArray(listRes.data) ? listRes.data : [];
 
-        // ดึงทุกบริษัทพร้อมกัน
         const promises = companies.map(async (company) => {
           const params = { company_id: company.id, team_id: teamId, limit: 100 };
 
-          // Active invoices
           const activeRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/invoices`, { params, headers });
           const activeRows = activeRes.data?.data || [];
 
-          // Cancelled invoices
           let archivedData = [];
           try {
             const cancelledRes = await axios.get(
@@ -231,7 +232,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
         const results = await Promise.all(promises);
         allInvoices = results.flat();
       } else {
-        // Company เดียว
         const params = { company_id: companyId, team_id: teamId, limit: 100 };
 
         const activeRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/invoices`, { params, headers });
@@ -270,7 +270,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
 
       setQuotations(applySort([...allInvoices], sortConfig.key, sortConfig.direction));
 
-      // นับ stat เหมือนเดิม
       const withQuotationNo = allInvoices.filter((q) => q.quotation_no).length;
       const withoutQuotationNo = allInvoices.filter((q) => !q.quotation_no).length;
       const withInvoiceRef = allInvoices.filter((q) => q.invoice_ref).length;
@@ -293,15 +292,32 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
     }
   };
 
-  const handleApproveInvoice = async (id) => {
+  const openReceiptFormForInvoice = async (id) => {
+    try {
+      const res = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/invoices/${id}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setEditData(res.data);
+      setMode('re-create');
+      setShowSidebar(true);
+    } catch (err) {
+      toast.error('Failed to open receipt form');
+    }
+  };
+
+  const handleApproveInvoice = async (id, openReceipt = false) => {
     try {
       await axios.put(
         `${process.env.REACT_APP_API_URL}/api/invoices/${id}/status`,
         { status: 'issued' },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      toast.success('Invoice status set to Approved');
+      toast.success('Invoice status set to Unpaid');
       await fetchQuotations();
+      if (openReceipt) {
+        await openReceiptFormForInvoice(id);
+      }
     } catch (err) {
       const msg = err?.response?.data?.error || err?.message || 'Failed to change invoice status';
       toast.error(msg);
@@ -333,7 +349,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
     if (teamId && companyId) fetchQuotations();
   }, [teamId, companyId]);
 
-  // Filter display
   useEffect(() => {
     let data = [...quotations];
     if (tabFilter === "draft") {
@@ -377,46 +392,60 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
 
   const handleToggleStatus = async (id, targetStatus) => {
     const statusText =
-      targetStatus === 'approved'
-        ? '"อนุมัติ (Approve)'
-        : targetStatus === 'draft'
-          ? 'กลับเป็นฉบับร่าง (Draft)'
-          : 'ยกเลิก (Cancelled)';
+      targetStatus === "approved" ? "Unpaid (Approve)" :
+        targetStatus === "pending" ? "รอรับชำระ (Unpaid)" :
+          targetStatus === "paid" ? "ชำระแล้ว (Paid)" :
+            targetStatus === "draft" ? "กลับเป็นฉบับร่าง (Draft)" :
+              "ยกเลิก (Cancelled)";
 
     const invoice = quotations.find((q) => String(q.id) === String(id));
     if (invoice?._archived) {
-      toast.error('Archived invoices cannot be modified');
+      toast.error("Archived invoices cannot be modified");
       return;
     }
 
     const result = await Swal.fire({
-      title: 'ยืนยันการเปลี่ยนสถานะ?',
+      title: "ยืนยันการเปลี่ยนสถานะ?",
       text: `คุณต้องการเปลี่ยนสถานะเป็น "${statusText}" หรือไม่?`,
-      icon: 'question',
+      icon: "question",
       showCancelButton: true,
-      confirmButtonText: 'ใช่, เปลี่ยนสถานะ',
-      cancelButtonText: 'ยกเลิก',
+      confirmButtonText: "ใช่, เปลี่ยนสถานะ",
+      cancelButtonText: "ยกเลิก",
     });
 
     if (!result.isConfirmed) return;
 
     try {
-      if (targetStatus === 'cancelled') {
-        await axios.delete(
-          `${process.env.REACT_APP_API_URL}/api/invoices/${id}`,
+      if (targetStatus === "cancelled") {
+        await axios.delete(`${process.env.REACT_APP_API_URL}/api/invoices/${id}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        toast.success("Invoice cancelled");
+      } else if (targetStatus === "approved") {
+        await handleApproveInvoice(id, true);
+        return;
+      } else if (targetStatus === "pending" || targetStatus === "paid") {
+        await axios.put(
+          `${process.env.REACT_APP_API_URL}/api/invoices/${id}/status`,
+          { status: targetStatus },
           { headers: { Authorization: `Bearer ${token}` } }
         );
-        toast.success('Invoice cancelled');
-        await fetchQuotations();
-      } else if (targetStatus === 'approved') {
-        await handleApproveInvoice(id);
-      } else if (targetStatus === 'draft') {
-        toast('Invoices cannot be reverted to Draft');
+        toast.success(`Invoice status set to ${targetStatus}`);
+        if (targetStatus === "pending") {
+          await openReceiptFormForInvoice(id);
+        }
+      } else if (targetStatus === "draft") {
+        toast("Invoices cannot be reverted to Draft");
+        return;
       }
+
+      await fetchQuotations();
     } catch (err) {
-      toast.error('Failed to update status');
+      const msg = err?.response?.data?.error || err?.message || "Failed to update status";
+      toast.error(msg);
     }
   };
+
   useEffect(() => {
     const refresh = () => fetchQuotations();
     socket.on("invoiceCreated", refresh);
@@ -439,14 +468,12 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
     currentPage * rowsPerPage
   );
 
-  // locale สำหรับ format ตัวเลข
   const locale = (localStorage.getItem("language") || "th")
     .toLowerCase()
     .startsWith("en")
     ? "en-US"
     : "th-TH";
 
-  // ✅ รวมยอดทั้งหมดที่ผ่าน filter (ทุกหน้า)
   const sumFiltered = useMemo(() => {
     return filtered.reduce(
       (acc, inv) => {
@@ -458,7 +485,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
     );
   }, [filtered]);
 
-  // ✅ รวมเฉพาะหน้าที่กำลังแสดง (optional)
   const sumDisplayed = useMemo(() => {
     return displayed.reduce(
       (acc, inv) => {
@@ -493,7 +519,9 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
               onChange={(e) => setStatusFilter(e.target.value)}
             >
               <option value="">-- ทุกสถานะ --</option>
-              <option value="issued">Approved</option>
+              <option value="pending">Unpaid</option>
+              <option value="paid">Paid</option>
+              <option value="issued">Unpaid</option>
               <option value="cancelled">Cancelled</option>
             </Form.Select>
           </Col>
@@ -554,6 +582,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
               show={showModal}
               onClose={() => setShowModal(false)}
               quotationIds={selectedIds}
+              reportTitle="รายงานใบแจ้งหนี้"
             />
           </Col>
         </Row>
@@ -821,46 +850,80 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
                       </td>
                       <td className="text-center">
                         <Dropdown>
-                          <Dropdown.Toggle
-                            size="sm"
+                          {(() => {
+                            const s = getInvoiceStatus(inv);
 
-                            variant={
-                              getInvoiceStatus(inv) === 'issued'
-                                ? 'success'
-                                : getInvoiceStatus(inv) === 'cancelled'
-                                  ? 'secondary'
-                                  : 'warning'
-                            }
-                            disabled={readOnly || inv._archived}
-                            id={`dropdown-${inv.id}`}
-                          >
-                            {getInvoiceStatus(inv) === 'cancelled' ? '🚫 Cancelled' : '✅ Approved'}
-                          </Dropdown.Toggle>
+                            const variant =
+                              s === "issued" ? "warning" :
+                                s === "paid" ? "primary" :
+                                  s === "pending" ? "warning" :
+                                    s === "cancelled" ? "secondary" :
+                                      "warning";
 
-                          <Dropdown.Menu>
-                            {inv._archived ? (
-                              <Dropdown.Item disabled>Archived</Dropdown.Item>
-                            ) : (
+                            const label =
+                              s === "issued" ? "⏳ Unpaid" :
+                                s === "paid" ? "💰 Paid" :
+                                  s === "pending" ? "⏳ Unpaid" :
+                                    s === "cancelled" ? "🚫 Cancelled" :
+                                      "⚠️ Unknown";
+
+                            return (
                               <>
-                                {getInvoiceStatus(inv) !== 'cancelled' && (
-                                  <Dropdown.Item
-                                    className="text-danger"
-                                    onClick={() => handleToggleStatus(inv.id, 'cancelled')}
-                                  >
-                                    🚫 ยกเลิกใบแจ้งหนี้
-                                  </Dropdown.Item>
-                                )}
-                                {getInvoiceStatus(inv) === 'cancelled' && (
-                                  <Dropdown.Item
-                                    className="text-success"
-                                    onClick={() => handleToggleStatus(inv.id, 'approved')}
-                                  >
-                                    ✅ Approved
-                                  </Dropdown.Item>
-                                )}
+                                <Dropdown.Toggle
+                                  size="sm"
+                                  variant={variant}
+                                  disabled={readOnly || inv._archived}
+                                  id={`dropdown-${inv.id}`}
+                                >
+                                  {label}
+                                </Dropdown.Toggle>
+
+                                <Dropdown.Menu>
+                                  {inv._archived ? (
+                                    <Dropdown.Item disabled>Archived</Dropdown.Item>
+                                  ) : (
+                                    <>
+                                      {/* ตั้งเป็น Unpaid */}
+                                      {s !== "pending" && s !== "issued" && (
+                                        <Dropdown.Item onClick={() => handleToggleStatus(inv.id, "pending")}>
+                                          ⏳ Unpaid
+                                        </Dropdown.Item>
+                                      )}
+
+                                      {/* ตั้งเป็น Paid */}
+                                      {s !== "paid" && (
+                                        <Dropdown.Item onClick={() => handleToggleStatus(inv.id, "paid")}>
+                                          💰 Paid
+                                        </Dropdown.Item>
+                                      )}
+
+                                      <Dropdown.Divider />
+
+                                      {/* ยกเลิก */}
+                                      {s !== "cancelled" && (
+                                        <Dropdown.Item
+                                          className="text-danger"
+                                          onClick={() => handleToggleStatus(inv.id, "cancelled")}
+                                        >
+                                          🚫 ยกเลิกใบแจ้งหนี้
+                                        </Dropdown.Item>
+                                      )}
+
+                                      {/* ให้กด Approved ได้เฉพาะตอน cancelled (คง behavior เดิมของคุณ) */}
+                                      {s === "cancelled" && (
+                                        <Dropdown.Item
+                                          className="text-success"
+                                          onClick={() => handleToggleStatus(inv.id, "approved")}
+                                        >
+                                          ⏳ Unpaid
+                                        </Dropdown.Item>
+                                      )}
+                                    </>
+                                  )}
+                                </Dropdown.Menu>
                               </>
-                            )}
-                          </Dropdown.Menu>
+                            );
+                          })()}
                         </Dropdown>
 
                       </td>
