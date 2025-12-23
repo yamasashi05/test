@@ -107,7 +107,13 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
     return sortConfig.direction === "asc" ? "⬇️" : "⬆️";
   };
 
-  const getInvoiceStatus = (inv) => (inv.invoice_status || '').toLowerCase();
+  const getInvoiceStatus = (inv) => {
+    const status = (inv.invoice_status || "").toLowerCase();
+    if (status !== "cancelled" && (inv.receipt_refs || inv.receipt_ref)) {
+      return "paid";
+    }
+    return status;
+  };
   const getQStatus = (inv) => (inv.quotation_status || inv.status || '').toLowerCase();
   const countDraft = quotations.filter(q => getQStatus(q) === 'draft').length;
   const countApproved = quotations.filter(q => getInvoiceStatus(q) === 'issued').length;
