@@ -46,10 +46,9 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
   const [editData, setEditData] = useState(null);
   const [sidebarMode, setSidebarMode] = useState('iv-create');
   const [company, setCompany] = useState({});
-  const [mode, setMode] = useState("iv-create"); // Correctly manage mode state
+  const [mode, setMode] = useState("iv-create");
   const [tabFilter, setTabFilter] = useState("all");
-  // Local linkage map to show re-issue relations even if backend doesn't persist them
-  const [reissueMap, setReissueMap] = useState({}); // { oldRef: newRef, newRef: oldRef }
+  const [reissueMap, setReissueMap] = useState({});
 
   const [quotationNoCount, setQuotationNoCount] = useState({
     with: 0,
@@ -170,7 +169,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
       .catch(() => setCompany({}));
   }, [companyId, token]);
 
-  // Fetch quotations (by teamId, companyId)
   const fetchQuotations = async () => {
     if (!teamId || !companyId) return;
     setLoading(true);
@@ -180,19 +178,15 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
 
     try {
       if (companyId === "all") {
-        // 🔹 ดึงรายการบริษัททั้งหมด
         const listRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/sme_company`, { headers });
         const companies = Array.isArray(listRes.data) ? listRes.data : [];
 
-        // ดึงทุกบริษัทพร้อมกัน
         const promises = companies.map(async (company) => {
           const params = { company_id: company.id, team_id: teamId, limit: 100 };
 
-          // Active invoices
           const activeRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/invoices`, { params, headers });
           const activeRows = activeRes.data?.data || [];
 
-          // Cancelled invoices
           let archivedData = [];
           try {
             const cancelledRes = await axios.get(
@@ -231,7 +225,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
         const results = await Promise.all(promises);
         allInvoices = results.flat();
       } else {
-        // Company เดียว
         const params = { company_id: companyId, team_id: teamId, limit: 100 };
 
         const activeRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/invoices`, { params, headers });
@@ -270,7 +263,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
 
       setQuotations(applySort([...allInvoices], sortConfig.key, sortConfig.direction));
 
-      // นับ stat เหมือนเดิม
       const withQuotationNo = allInvoices.filter((q) => q.quotation_no).length;
       const withoutQuotationNo = allInvoices.filter((q) => !q.quotation_no).length;
       const withInvoiceRef = allInvoices.filter((q) => q.invoice_ref).length;
@@ -333,7 +325,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
     if (teamId && companyId) fetchQuotations();
   }, [teamId, companyId]);
 
-  // Filter display
   useEffect(() => {
     let data = [...quotations];
     if (tabFilter === "draft") {
@@ -450,14 +441,12 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
     currentPage * rowsPerPage
   );
 
-  // locale สำหรับ format ตัวเลข
   const locale = (localStorage.getItem("language") || "th")
     .toLowerCase()
     .startsWith("en")
     ? "en-US"
     : "th-TH";
 
-  // ✅ รวมยอดทั้งหมดที่ผ่าน filter (ทุกหน้า)
   const sumFiltered = useMemo(() => {
     return filtered.reduce(
       (acc, inv) => {
@@ -469,7 +458,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
     );
   }, [filtered]);
 
-  // ✅ รวมเฉพาะหน้าที่กำลังแสดง (optional)
   const sumDisplayed = useMemo(() => {
     return displayed.reduce(
       (acc, inv) => {
@@ -909,46 +897,6 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
                               </>
                             );
                           })()}
-                          <Dropdown.Toggle
-                            size="sm"
-
-                            variant={
-                              getInvoiceStatus(inv) === 'issued'
-                                ? 'success'
-                                : getInvoiceStatus(inv) === 'cancelled'
-                                  ? 'secondary'
-                                  : 'warning'
-                            }
-                            disabled={readOnly || inv._archived}
-                            id={`dropdown-${inv.id}`}
-                          >
-                            {getInvoiceStatus(inv) === 'cancelled' ? '🚫 Cancelled' : '✅ Approved'}
-                          </Dropdown.Toggle>
-
-                          <Dropdown.Menu>
-                            {inv._archived ? (
-                              <Dropdown.Item disabled>Archived</Dropdown.Item>
-                            ) : (
-                              <>
-                                {getInvoiceStatus(inv) !== 'cancelled' && (
-                                  <Dropdown.Item
-                                    className="text-danger"
-                                    onClick={() => handleToggleStatus(inv.id, 'cancelled')}
-                                  >
-                                    🚫 ยกเลิกใบแจ้งหนี้
-                                  </Dropdown.Item>
-                                )}
-                                {getInvoiceStatus(inv) === 'cancelled' && (
-                                  <Dropdown.Item
-                                    className="text-success"
-                                    onClick={() => handleToggleStatus(inv.id, 'approved')}
-                                  >
-                                    ✅ Approved
-                                  </Dropdown.Item>
-                                )}
-                              </>
-                            )}
-                          </Dropdown.Menu>
                         </Dropdown>
 
                       </td>

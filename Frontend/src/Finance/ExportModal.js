@@ -404,7 +404,6 @@ function ExportModal({
 
             const workbook = new ExcelJS.Workbook();
 
-            // ===================== Quotations Sheet =====================
             const quoteSheet = workbook.addWorksheet('Quotations', {
                 properties: { defaultRowHeight: 18 },
                 pageSetup: { fitToPage: true, fitToWidth: 1 },
@@ -528,7 +527,6 @@ function ExportModal({
             applyPeakTableBorders(itemSheet, itemHeaderRowNumber);
             setDefaultSheetFont(itemSheet);
 
-            // ✅ ปรับปรุง: autoWidth เฉพาะแถวตารางจริง
             autoWidthColumns(itemSheet, 10, 90, 2, itemHeaderRowNumber);
 
             const buffer = await workbook.xlsx.writeBuffer();
