@@ -285,7 +285,21 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
     }
   };
 
-  const handleApproveInvoice = async (id) => {
+  const openReceiptFormForInvoice = async (id) => {
+    try {
+      const res = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/invoices/${id}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setEditData(res.data);
+      setMode('re-create');
+      setShowSidebar(true);
+    } catch (err) {
+      toast.error('Failed to open receipt form');
+    }
+  };
+
+  const handleApproveInvoice = async (id, openReceipt = false) => {
     try {
       await axios.put(
         `${process.env.REACT_APP_API_URL}/api/invoices/${id}/status`,
@@ -294,6 +308,9 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
       );
       toast.success('Invoice status set to Unpaid');
       await fetchQuotations();
+      if (openReceipt) {
+        await openReceiptFormForInvoice(id);
+      }
     } catch (err) {
       const msg = err?.response?.data?.error || err?.message || 'Failed to change invoice status';
       toast.error(msg);
@@ -398,7 +415,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
         });
         toast.success("Invoice cancelled");
       } else if (targetStatus === "approved") {
-        await handleApproveInvoice(id);
+        await handleApproveInvoice(id, true);
         return;
       } else if (targetStatus === "pending" || targetStatus === "paid") {
         await axios.put(
@@ -407,6 +424,9 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
           { headers: { Authorization: `Bearer ${token}` } }
         );
         toast.success(`Invoice status set to ${targetStatus}`);
+        if (targetStatus === "pending") {
+          await openReceiptFormForInvoice(id);
+        }
       } else if (targetStatus === "draft") {
         toast("Invoices cannot be reverted to Draft");
         return;
