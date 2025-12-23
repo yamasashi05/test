@@ -369,7 +369,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
   const handleToggleStatus = async (id, targetStatus) => {
     const statusText =
       targetStatus === "approved" ? "อนุมัติ (Approve)" :
-        targetStatus === "pending" ? "รอรับชำระ (Pending)" :
+        targetStatus === "pending" ? "รอรับชำระ (Unpaid)" :
           targetStatus === "paid" ? "ชำระแล้ว (Paid)" :
             targetStatus === "draft" ? "กลับเป็นฉบับร่าง (Draft)" :
               "ยกเลิก (Cancelled)";
@@ -492,7 +492,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
               onChange={(e) => setStatusFilter(e.target.value)}
             >
               <option value="">-- ทุกสถานะ --</option>
-              <option value="pending">Pending</option>
+              <option value="pending">Unpaid</option>
               <option value="paid">Paid</option>
               <option value="issued">Approved</option>
               <option value="cancelled">Cancelled</option>
@@ -836,7 +836,7 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
                             const label =
                               s === "issued" ? "✅ Approved" :
                                 s === "paid" ? "💰 Paid" :
-                                  s === "pending" ? "⏳ Pending" :
+                                  s === "pending" ? "⏳ Unpaid" :
                                     s === "cancelled" ? "🚫 Cancelled" :
                                       "⚠️ Unknown";
 
@@ -856,10 +856,10 @@ function InvoicePage({ companyId: propCompanyId, hideNavbar, hideChart, teamId, 
                                     <Dropdown.Item disabled>Archived</Dropdown.Item>
                                   ) : (
                                     <>
-                                      {/* ตั้งเป็น Pending */}
+                                      {/* ตั้งเป็น Unpaid */}
                                       {s !== "pending" && (
                                         <Dropdown.Item onClick={() => handleToggleStatus(inv.id, "pending")}>
-                                          ⏳ Pending
+                                          ⏳ Unpaid
                                         </Dropdown.Item>
                                       )}
 
