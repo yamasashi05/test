@@ -540,7 +540,9 @@ function ReceiptPage({
               show={showModal}
               onClose={() => setShowModal(false)}
               quotationIds={selectedIds}
+              isAllCompanies={companyId === "all"}
               reportTitle="รายงานใบเสร็จรับเงิน"
+              docType="receipt"
             />
           </Col>
         </Row>

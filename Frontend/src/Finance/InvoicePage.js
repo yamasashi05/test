@@ -728,6 +728,7 @@ function InvoicePage({
               quotationIds={selectedIds}
               isAllCompanies={companyId === "all"}
               reportTitle="รายงานใบแจ้งหนี้"
+              docType="invoice"
             />
           </Col>
         </Row>
