@@ -57,8 +57,10 @@ function ExportModal({
 
     const initialFields = useMemo(() => {
         if (docType !== 'invoice') return baseFields;
+
         const clone = baseFields.filter((f) => f.name !== 'invoice_ref');
-        const invoiceField = baseFields.find((f) => f.name === 'invoice_ref') || { name: 'invoice_ref', label: 'เลขที่ใบแจ้งหนี้', checked: true };
+        const invoiceField =
+            baseFields.find((f) => f.name === 'invoice_ref') || { name: 'invoice_ref', label: 'เลขที่ใบแจ้งหนี้', checked: true };
 
         const companyIdx = clone.findIndex((f) => f.name === 'company_id');
         clone.splice(companyIdx + 1, 0, { ...invoiceField, label: 'เลขที่ใบแจ้งหนี้' });
@@ -85,10 +87,6 @@ function ExportModal({
             top: { style: 'medium' },
             left: { style: 'medium' },
             bottom: { style: 'medium' },
-            right: { style: 'medium' },
-        },
-        borderVerticalMedium: {
-            left: { style: 'medium' },
             right: { style: 'medium' },
         },
         headerAlignment: { vertical: 'middle', horizontal: 'center', wrapText: true },
@@ -153,7 +151,7 @@ function ExportModal({
         });
     };
 
-const applyPeakTableBorders = (ws, headerRowNumber = 1) => {
+    const applyPeakTableBorders = (ws, headerRowNumber = 1) => {
         const lastRow = ws.rowCount;
         const lastCol = ws.columnCount;
 
@@ -175,8 +173,8 @@ const applyPeakTableBorders = (ws, headerRowNumber = 1) => {
                 cell.border = {
                     ...(cell.border || {}),
                     bottom: { style: 'medium' },
-                    left: cell.col === 1 ? { style: 'medium' } : (cell.border.left || { style: 'thin' }),
-                    right: cell.col === lastCol ? { style: 'medium' } : (cell.border.right || { style: 'thin' }),
+                    left: cell.col === 1 ? { style: 'medium' } : cell.border.left || { style: 'thin' },
+                    right: cell.col === lastCol ? { style: 'medium' } : cell.border.right || { style: 'thin' },
                 };
             });
         }
@@ -212,17 +210,6 @@ const applyPeakTableBorders = (ws, headerRowNumber = 1) => {
                 from: { row: headerRowNumber, column: 1 },
                 to: { row: headerRowNumber, column: lastCol },
             };
-        }
-    };
-
-    const forceSingleLineDataRows = (ws, headerRowNumber = 1, rowHeight = 18) => {
-        for (let r = headerRowNumber + 1; r <= ws.rowCount; r++) {
-            const row = ws.getRow(r);
-            row.height = null;
-            row.eachCell({ includeEmpty: true }, (cell) => {
-                const prev = cell.alignment || {};
-                cell.alignment = { ...prev, wrapText: true };
-            });
         }
     };
 
@@ -407,31 +394,15 @@ const applyPeakTableBorders = (ws, headerRowNumber = 1) => {
     };
 
     const buildMetaFromData = (data, fallbackMeta) => {
-        const first = (Array.isArray(data) && data.length > 0) ? data[0] : {};
+        const first = Array.isArray(data) && data.length > 0 ? data[0] : {};
         const thNowDate = new Date().toLocaleDateString('th-TH');
 
         const meta = {
-            issuer: fallbackMeta?.issuer
-                || first.created_by_username
-                || first.sales_person
-                || first.created_by
-                || '-',
-            companyName: fallbackMeta?.companyName
-                || first.company_name
-                || first.customer_name
-                || '-',
-            taxId: fallbackMeta?.taxId
-                || first.company_tax_id
-                || first.customer_tax_id
-                || '-',
-            branch: fallbackMeta?.branch
-                || first.company_branch
-                || first.branch
-                || '-',
-            address: fallbackMeta?.address
-                || first.company_address
-                || first.customer_address
-                || '-',
+            issuer: fallbackMeta?.issuer || first.created_by_username || first.sales_person || first.created_by || '-',
+            companyName: fallbackMeta?.companyName || first.company_name || first.customer_name || '-',
+            taxId: fallbackMeta?.taxId || first.company_tax_id || first.customer_tax_id || '-',
+            branch: fallbackMeta?.branch || first.company_branch || first.branch || '-',
+            address: fallbackMeta?.address || first.company_address || first.customer_address || '-',
             issuedDate: fallbackMeta?.issuedDate || thNowDate,
             dateRange: fallbackMeta?.dateRange || '-',
             type: fallbackMeta?.type || 'แสดงรายละเอียด',
@@ -445,6 +416,57 @@ const applyPeakTableBorders = (ws, headerRowNumber = 1) => {
         }
 
         return meta;
+    };
+
+    // ✅ invoice key ให้แน่น (กัน invoice_ref ว่าง/ไม่สม่ำเสมอ)
+    const getInvoiceKey = (item) => {
+        const key =
+            item.invoice_ref ??
+            item.invoice_no ??
+            item.invoice_id ??
+            item.invoiceId ??
+            item.quotation_id ??
+            item.quotationId ??
+            item.quotation_no ??
+            item.id ??
+            'unknown';
+        return String(key).trim() || 'unknown';
+    };
+
+    // ✅ ข้อความเดียวกับที่ไปลงคอลัมน์ "ชื่อสินค้า/บริการ"
+    const getItemDisplayName = (item) => {
+        return String(item.description || item.product_code || '').trim();
+    };
+
+    // ✅ หา code G10xx จากข้อความ "ชื่อสินค้า/บริการ"
+    const extractG10Code = (text) => {
+        const s = String(text || '').toUpperCase();
+        const m = s.match(/G10\d{1,}/); // เจอ G10 + ตัวเลข
+        return m ? m[0] : null;
+    };
+
+    // ✅ applicable เมื่อ "ชื่อสินค้า/บริการ" มี G10xx
+    const isWhtApplicable = (item) => {
+        const name = getItemDisplayName(item);
+        return Boolean(extractG10Code(name));
+    };
+
+    // ✅ อ่าน WHT จาก item-level / invoice-level
+    const parseWhtCandidates = (item) => {
+        const itemWhtAmount =
+            item.item_wht_amount != null && item.item_wht_amount !== '' ? Number(item.item_wht_amount) : null;
+
+        const invoiceWhtAmount =
+            item.withholding_amount != null && item.withholding_amount !== '' ? Number(item.withholding_amount) : null;
+
+        const invoiceWhtPercent =
+            Number(item.withholding_percent ?? item.wht_percent ?? item.wht_value ?? 0) || 0;
+
+        return {
+            itemWhtAmount: Number.isFinite(itemWhtAmount) ? itemWhtAmount : null,
+            invoiceWhtAmount: Number.isFinite(invoiceWhtAmount) ? invoiceWhtAmount : null,
+            invoiceWhtPercent,
+        };
     };
 
     const handleExport = async () => {
@@ -475,6 +497,7 @@ const applyPeakTableBorders = (ws, headerRowNumber = 1) => {
                 key: f.name,
             }));
 
+            // Title row
             quoteSheet.insertRow(1, {});
             const titleRow = quoteSheet.getRow(1);
             titleRow.height = 25;
@@ -483,76 +506,177 @@ const applyPeakTableBorders = (ws, headerRowNumber = 1) => {
             firstCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FF000000' } };
             firstCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E0E0' } };
             firstCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: false };
-
             quoteSheet.mergeCells(`A1:${colNumToLetter(quoteSheet.columnCount)}1`);
 
             const quoteHeaderRowNumber = addReportMetaBlock(quoteSheet, meta, 1);
 
             if (docType === 'invoice') {
+                // 1) enrich
                 const enriched = data.map((item) => {
                     const qty = Number(item.quantity) || 0;
                     const unitPrice = Number(item.unit_price) || 0;
+
                     const lineSubtotal = qty * unitPrice;
                     const lineDiscount = Number(item.item_discount) || 0;
+
                     const vatPercentRaw = Number(item.item_vat_percent ?? item.item_vat_value ?? 0);
                     const vatAmount =
-                        item.item_vat_amount != null
-                            ? Number(item.item_vat_amount)
-                            : lineSubtotal * (vatPercentRaw / 100);
-                    const whtPercentRaw = Number(item.item_wht_value ?? item.item_wht_percent ?? 0);
-                    const whtAmount =
-                        item.item_wht_amount != null
-                            ? Number(item.item_wht_amount)
-                            : lineSubtotal * (whtPercentRaw / 100);
+                        item.item_vat_amount != null ? Number(item.item_vat_amount) : lineSubtotal * (vatPercentRaw / 100);
+
                     const lineTotal = lineSubtotal - lineDiscount + vatAmount;
+
+                    const { itemWhtAmount, invoiceWhtAmount, invoiceWhtPercent } = parseWhtCandidates(item);
+
+                    const itemName = getItemDisplayName(item);
+                    const g10 = extractG10Code(itemName);
+                    const whtApplicable = Boolean(g10);
+
+                    // ✅ ฐาน WHT: ก่อน VAT และหลังส่วนลดของรายการ (เฉพาะรายการที่มี G10xx)
+                    const whtBase = whtApplicable ? Math.max(0, lineSubtotal - lineDiscount) : 0;
+
                     return {
                         item,
+                        invoiceKey: getInvoiceKey(item),
+
+                        itemName,
+                        g10Code: g10,
+                        whtApplicable,
+                        whtBase,
+
                         lineSubtotal,
                         lineDiscount,
                         vatAmount,
-                        whtPercentRaw,
-                        whtAmount,
                         lineTotal,
+
+                        itemWhtAmount,
+                        invoiceWhtAmount,
+                        invoiceWhtPercent,
                     };
                 });
-                const grandTotalByInvoice = {};
-                if (selectedFieldNames.includes('grand_total')) {
-                    enriched.forEach((e) => {
-                        const key = (e.item.invoice_ref || e.item.invoice_no || 'unknown').toString();
-                        grandTotalByInvoice[key] = (grandTotalByInvoice[key] || 0) + Number(e.lineTotal || 0);
-                    });
-                }
 
-                enriched.forEach(({ item, lineSubtotal, lineDiscount, vatAmount, whtPercentRaw, whtAmount, lineTotal }) => {
+                // 2) aggregate per invoice
+                const invoiceAgg = {};
+                enriched.forEach((e) => {
+                    const k = e.invoiceKey;
+
+                    if (!invoiceAgg[k]) {
+                        invoiceAgg[k] = {
+                            total: 0,
+
+                            hasApplicable: false,
+                            whtBaseSum: 0,
+
+                            itemWhtSum: 0,
+                            invoiceWhtCandidate: null,
+                            invoiceWhtPercent: 0,
+
+                            whtAmount: 0,
+                            whtPercent: 0,
+                            grandTotal: 0,
+                        };
+                    }
+
+                    // รวมยอด invoice (ทุกบรรทัด)
+                    invoiceAgg[k].total += Number(e.lineTotal || 0);
+
+                    // เก็บ WHT ระดับ invoice จากทุกแถว (กัน WHT อยู่คนละแถวกับ G10xx)
+                    if (invoiceAgg[k].invoiceWhtCandidate == null && e.invoiceWhtAmount != null && e.invoiceWhtAmount > 0) {
+                        invoiceAgg[k].invoiceWhtCandidate = e.invoiceWhtAmount;
+                    }
+                    if ((invoiceAgg[k].invoiceWhtPercent || 0) <= 0 && (e.invoiceWhtPercent || 0) > 0) {
+                        invoiceAgg[k].invoiceWhtPercent = e.invoiceWhtPercent;
+                    }
+
+                    // ✅ ทำ WHT base / item-level sum เฉพาะรายการที่ชื่อสินค้า/บริการมี G10xx
+                    if (e.whtApplicable) {
+                        invoiceAgg[k].hasApplicable = true;
+                        invoiceAgg[k].whtBaseSum += Number(e.whtBase || 0);
+
+                        if (e.itemWhtAmount != null && e.itemWhtAmount > 0) {
+                            invoiceAgg[k].itemWhtSum += e.itemWhtAmount;
+                        }
+                    }
+                });
+
+                // 3) finalize per invoice
+                Object.keys(invoiceAgg).forEach((k) => {
+                    const a = invoiceAgg[k];
+
+                    // ไม่มีรายการ G10xx เลย => ไม่คิด WHT
+                    if (!a.hasApplicable) {
+                        a.whtAmount = 0;
+                        a.whtPercent = 0;
+                        a.grandTotal = a.total;
+                        return;
+                    }
+
+                    // มีรายการ G10xx => เลือกแหล่ง WHT ตามลำดับ
+                    // 1) item_wht_amount sum (เฉพาะรายการ G10xx)
+                    // 2) withholding_amount (invoice-level) ใช้ครั้งเดียว
+                    // 3) ถ้ามี % คิดจาก baseSum เฉพาะรายการ G10xx
+                    // 4) fallback 3% (ถ้าระบบแน่นอนว่ากลุ่มนี้ต้องมี แต่ API ไม่ส่ง)
+                    let whtAmount = 0;
+                    let whtPercent = 0;
+
+                    if (a.itemWhtSum > 0) {
+                        whtAmount = a.itemWhtSum;
+                        whtPercent = 0;
+                    } else if (a.invoiceWhtCandidate != null && a.invoiceWhtCandidate > 0) {
+                        whtAmount = a.invoiceWhtCandidate;
+                        whtPercent = a.invoiceWhtPercent || 0;
+                    } else if ((a.invoiceWhtPercent || 0) > 0) {
+                        whtPercent = a.invoiceWhtPercent || 0;
+                        whtAmount = (a.whtBaseSum || 0) * (whtPercent / 100);
+                    } else {
+                        whtPercent = 3;
+                        whtAmount = (a.whtBaseSum || 0) * (whtPercent / 100);
+                    }
+
+                    a.whtAmount = whtAmount;
+                    a.whtPercent = whtPercent;
+                    a.grandTotal = a.total - whtAmount;
+                });
+
+                // 4) write rows
+                // 4) write rows
+                enriched.forEach((e) => {
+                    const k = e.invoiceKey;
+
+                    // ✅ แสดง WHT เฉพาะแถวที่ชื่อสินค้า/บริการมี G10xx
+                    const showWhtOnThisRow = e.whtApplicable === true;
+
                     const row = {};
                     selectedFieldNames.forEach((f) => {
                         if (f === 'item_description') {
-                            row[f] = item.description || item.product_code || '';
+                            row[f] = e.itemName; // ชื่อสินค้า/บริการเดิม
                         } else if (f === 'subtotal') {
-                            row[f] = lineSubtotal;
+                            row[f] = e.lineSubtotal;
                         } else if (f === 'discount') {
-                            row[f] = lineDiscount;
+                            row[f] = e.lineDiscount;
                         } else if (f === 'vat') {
-                            row[f] = vatAmount;
+                            row[f] = e.vatAmount;
                         } else if (f === 'total') {
-                            row[f] = lineTotal;
+                            row[f] = e.lineTotal; // ต่อบรรทัด ไม่หัก WHT
                         } else if (f === 'grand_total') {
-                            const key = (item.invoice_ref || item.invoice_no || 'unknown').toString();
-                            row[f] = grandTotalByInvoice[key] || 0;
+                            row[f] = invoiceAgg[k]?.grandTotal ?? 0; // ต่อ invoice (หักครั้งเดียว)
                         } else if (f === 'withholding_percent') {
-                            row[f] = whtPercentRaw;
+                            row[f] = showWhtOnThisRow ? (invoiceAgg[k]?.whtPercent ?? 0) : 0;
                         } else if (f === 'withholding_amount') {
-                            row[f] = whtAmount;
+                            row[f] = showWhtOnThisRow ? (invoiceAgg[k]?.whtAmount ?? 0) : 0;
                         } else {
-                            row[f] = item[f] ?? '';
+                            row[f] = e.item[f] ?? '';
                         }
                     });
+
                     if (selectedFieldNames.includes('status')) {
-                        row.status = deriveStatusLabel(item);
+                        row.status = deriveStatusLabel(e.item);
                     }
+
                     quoteSheet.addRow(row);
                 });
+
             } else {
+                // non-invoice
                 const grouped = groupBy(data, 'quotation_id');
                 grouped.forEach((group) => {
                     const q = group[0];
@@ -576,24 +700,26 @@ const applyPeakTableBorders = (ws, headerRowNumber = 1) => {
             applyFreezeAndFilter(quoteSheet, quoteHeaderRowNumber);
 
             applyFormatsByKey(quoteSheet, quoteKeyToColIndex, {
-                moneyKeys: ['subtotal', 'discount', 'vat', 'total', 'withholding_amount'],
+                moneyKeys: ['subtotal', 'discount', 'vat', 'total', 'grand_total', 'withholding_amount'],
                 percentKeys: ['withholding_percent'],
                 dateKeys: ['quotation_date'],
                 dateTimeKeys: ['created_at', 'updated_at'],
                 centerKeys: ['status', 'invoice_ref', 'receipt_refs', 'customer_tax_id', 'contact_phone'],
-                leftKeys: ['customer_address', 'notes', 'customer_name', 'project_name', 'company_name'],
+                leftKeys: ['customer_address', 'notes', 'customer_name', 'project_name', 'company_name', 'item_description'],
                 startRow: quoteHeaderRowNumber + 1,
             });
 
-            forceSingleLineDataRows(quoteSheet, quoteHeaderRowNumber, 18);
             applyPeakTableBorders(quoteSheet, quoteHeaderRowNumber);
+
             if (docType === 'invoice') {
+                // ถ้ามี invoice_ref จริง ค่อยใช้เส้นคั่นกลุ่ม
                 addGroupSeparators(quoteSheet, quoteHeaderRowNumber, quoteKeyToColIndex.invoice_ref);
             }
-            setDefaultSheetFont(quoteSheet);
 
+            setDefaultSheetFont(quoteSheet);
             autoWidthColumns(quoteSheet, 10, 90, 2, quoteHeaderRowNumber);
 
+            // ===== Items sheet =====
             const itemSheet = workbook.addWorksheet('Items', {
                 properties: { defaultRowHeight: 18 },
                 pageSetup: { fitToPage: true, fitToWidth: 1 },
@@ -619,7 +745,6 @@ const applyPeakTableBorders = (ws, headerRowNumber = 1) => {
             itemFirstCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FF000000' } };
             itemFirstCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E0E0' } };
             itemFirstCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: false };
-
             itemSheet.mergeCells(`A1:${colNumToLetter(itemSheet.columnCount)}1`);
 
             const itemHeaderRowNumber = addReportMetaBlock(itemSheet, meta, 1);
@@ -634,7 +759,7 @@ const applyPeakTableBorders = (ws, headerRowNumber = 1) => {
                         description: d.description,
                         quantity: d.quantity,
                         unit_price: d.unit_price,
-                        item_total: (d.quantity || 0) * (d.unit_price || 0),
+                        item_total: (Number(d.quantity) || 0) * (Number(d.unit_price) || 0),
                         remark: d.remark || '',
                     });
                 }
@@ -656,10 +781,8 @@ const applyPeakTableBorders = (ws, headerRowNumber = 1) => {
                 startRow: itemHeaderRowNumber + 1,
             });
 
-            forceSingleLineDataRows(itemSheet, itemHeaderRowNumber, 18);
             applyPeakTableBorders(itemSheet, itemHeaderRowNumber);
             setDefaultSheetFont(itemSheet);
-
             autoWidthColumns(itemSheet, 10, 90, 2, itemHeaderRowNumber);
 
             const buffer = await workbook.xlsx.writeBuffer();
