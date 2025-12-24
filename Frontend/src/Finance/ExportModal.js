@@ -26,6 +26,7 @@ function ExportModal({
     const baseFields = [
         { name: 'id', label: 'ID', checked: true },
         { name: 'company_id', label: 'Company ID', checked: true },
+        { name: 'quotation_id', label: 'Quotation ID', checked: true },
         { name: 'company_name', label: 'บริษัท', checked: true },
         { name: 'team_id', label: 'Team ID', checked: true },
         { name: 'quotation_no', label: 'เลขที่ใบเสนอราคา', checked: true },
