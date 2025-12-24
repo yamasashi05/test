@@ -610,11 +610,6 @@ function ExportModal({
                         return;
                     }
 
-                    // มีรายการ G10xx => เลือกแหล่ง WHT ตามลำดับ
-                    // 1) item_wht_amount sum (เฉพาะรายการ G10xx)
-                    // 2) withholding_amount (invoice-level) ใช้ครั้งเดียว
-                    // 3) ถ้ามี % คิดจาก baseSum เฉพาะรายการ G10xx
-                    // 4) fallback 3% (ถ้าระบบแน่นอนว่ากลุ่มนี้ต้องมี แต่ API ไม่ส่ง)
                     let whtAmount = 0;
                     let whtPercent = 0;
 
@@ -628,8 +623,8 @@ function ExportModal({
                         whtPercent = a.invoiceWhtPercent || 0;
                         whtAmount = (a.whtBaseSum || 0) * (whtPercent / 100);
                     } else {
-                        whtPercent = 3;
-                        whtAmount = (a.whtBaseSum || 0) * (whtPercent / 100);
+                        whtPercent = 0;
+                        whtAmount = 0;
                     }
 
                     a.whtAmount = whtAmount;
@@ -637,18 +632,15 @@ function ExportModal({
                     a.grandTotal = a.total - whtAmount;
                 });
 
-                // 4) write rows
-                // 4) write rows
                 enriched.forEach((e) => {
                     const k = e.invoiceKey;
 
-                    // ✅ แสดง WHT เฉพาะแถวที่ชื่อสินค้า/บริการมี G10xx
                     const showWhtOnThisRow = e.whtApplicable === true;
 
                     const row = {};
                     selectedFieldNames.forEach((f) => {
                         if (f === 'item_description') {
-                            row[f] = e.itemName; // ชื่อสินค้า/บริการเดิม
+                            row[f] = e.itemName;
                         } else if (f === 'subtotal') {
                             row[f] = e.lineSubtotal;
                         } else if (f === 'discount') {
@@ -656,13 +648,13 @@ function ExportModal({
                         } else if (f === 'vat') {
                             row[f] = e.vatAmount;
                         } else if (f === 'total') {
-                            row[f] = e.lineTotal; // ต่อบรรทัด ไม่หัก WHT
+                            row[f] = e.lineTotal;
                         } else if (f === 'grand_total') {
-                            row[f] = invoiceAgg[k]?.grandTotal ?? 0; // ต่อ invoice (หักครั้งเดียว)
+                            row[f] = invoiceAgg[k]?.grandTotal ?? 0;
                         } else if (f === 'withholding_percent') {
-                            row[f] = showWhtOnThisRow ? (invoiceAgg[k]?.whtPercent ?? 0) : 0;
+                            row[f] = showWhtOnThisRow ? (Number(e.item.withholding_percent) || 0) : 0;
                         } else if (f === 'withholding_amount') {
-                            row[f] = showWhtOnThisRow ? (invoiceAgg[k]?.whtAmount ?? 0) : 0;
+                            row[f] = showWhtOnThisRow ? (Number(e.item.withholding_amount) || 0) : 0;
                         } else {
                             row[f] = e.item[f] ?? '';
                         }
