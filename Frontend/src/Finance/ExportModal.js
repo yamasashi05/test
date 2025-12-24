@@ -46,6 +46,7 @@ function ExportModal({
         { name: 'discount', label: 'ส่วนลด', checked: true },
         { name: 'vat', label: 'ภาษี', checked: true },
         { name: 'total', label: 'ยอดรวม', checked: true },
+        { name: 'grand_total', label: 'ต้องชำระ', checked: true },
         { name: 'withholding_percent', label: 'หัก ณ ที่จ่าย (%)', checked: true },
         { name: 'withholding_amount', label: 'หัก ณ ที่จ่าย (บาท)', checked: true },
         { name: 'notes', label: 'หมายเหตุ', checked: true },
@@ -488,11 +489,60 @@ const applyPeakTableBorders = (ws, headerRowNumber = 1) => {
             const quoteHeaderRowNumber = addReportMetaBlock(quoteSheet, meta, 1);
 
             if (docType === 'invoice') {
-                data.forEach((item) => {
+                const enriched = data.map((item) => {
+                    const qty = Number(item.quantity) || 0;
+                    const unitPrice = Number(item.unit_price) || 0;
+                    const lineSubtotal = qty * unitPrice;
+                    const lineDiscount = Number(item.item_discount) || 0;
+                    const vatPercentRaw = Number(item.item_vat_percent ?? item.item_vat_value ?? 0);
+                    const vatAmount =
+                        item.item_vat_amount != null
+                            ? Number(item.item_vat_amount)
+                            : lineSubtotal * (vatPercentRaw / 100);
+                    const whtPercentRaw = Number(item.item_wht_value ?? item.item_wht_percent ?? 0);
+                    const whtAmount =
+                        item.item_wht_amount != null
+                            ? Number(item.item_wht_amount)
+                            : lineSubtotal * (whtPercentRaw / 100);
+                    const lineTotal = lineSubtotal - lineDiscount + vatAmount;
+                    return {
+                        item,
+                        lineSubtotal,
+                        lineDiscount,
+                        vatAmount,
+                        whtPercentRaw,
+                        whtAmount,
+                        lineTotal,
+                    };
+                });
+                const grandTotalByInvoice = {};
+                if (selectedFieldNames.includes('grand_total')) {
+                    enriched.forEach((e) => {
+                        const key = (e.item.invoice_ref || e.item.invoice_no || 'unknown').toString();
+                        grandTotalByInvoice[key] = (grandTotalByInvoice[key] || 0) + Number(e.lineTotal || 0);
+                    });
+                }
+
+                enriched.forEach(({ item, lineSubtotal, lineDiscount, vatAmount, whtPercentRaw, whtAmount, lineTotal }) => {
                     const row = {};
                     selectedFieldNames.forEach((f) => {
                         if (f === 'item_description') {
                             row[f] = item.description || item.product_code || '';
+                        } else if (f === 'subtotal') {
+                            row[f] = lineSubtotal;
+                        } else if (f === 'discount') {
+                            row[f] = lineDiscount;
+                        } else if (f === 'vat') {
+                            row[f] = vatAmount;
+                        } else if (f === 'total') {
+                            row[f] = lineTotal;
+                        } else if (f === 'grand_total') {
+                            const key = (item.invoice_ref || item.invoice_no || 'unknown').toString();
+                            row[f] = grandTotalByInvoice[key] || 0;
+                        } else if (f === 'withholding_percent') {
+                            row[f] = whtPercentRaw;
+                        } else if (f === 'withholding_amount') {
+                            row[f] = whtAmount;
                         } else {
                             row[f] = item[f] ?? '';
                         }
