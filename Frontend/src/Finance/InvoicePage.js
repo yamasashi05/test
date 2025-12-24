@@ -742,6 +742,7 @@ function InvoicePage({
               onClose={() => setShowModal(false)}
               quotationIds={selectedIds}
               isAllCompanies={companyId === "all"}
+              reportMeta={{ issuer: user?.username || user?.name || user?.email || "-" }}
               reportTitle="รายงานใบแจ้งหนี้"
               docType="invoice"
             />
