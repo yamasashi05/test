@@ -47,9 +47,9 @@ function ExportModal({
         { name: 'vat7', label: 'VAT 7%', checked: true },
         { name: 'vat', label: 'ภาษี', checked: true },
         { name: 'total', label: 'ยอดรวม', checked: true },
-        { name: 'grand_total', label: 'ต้องชำระ', checked: true },
         { name: 'withholding_percent', label: 'หัก ณ ที่จ่าย (%)', checked: true },
         { name: 'withholding_amount', label: 'หัก ณ ที่จ่าย (บาท)', checked: true },
+        { name: 'grand_total', label: 'ต้องชำระ', checked: true },
         { name: 'notes', label: 'หมายเหตุ', checked: true },
         { name: 'created_by', label: 'ผู้สร้าง', checked: true },
         { name: 'created_at', label: 'สร้างเมื่อ', checked: true },
@@ -633,6 +633,8 @@ function ExportModal({
                     a.grandTotal = a.total - whtAmount;
                 });
 
+                const grandTotalShown = new Set();
+
                 enriched.forEach((e) => {
                     const k = e.invoiceKey;
 
@@ -653,7 +655,7 @@ function ExportModal({
                         } else if (f === 'total') {
                             row[f] = e.lineTotal;
                         } else if (f === 'grand_total') {
-                            row[f] = invoiceAgg[k]?.grandTotal ?? 0;
+                            row[f] = grandTotalShown.has(k) ? '' : invoiceAgg[k]?.grandTotal ?? 0;
                         } else if (f === 'withholding_percent') {
                             row[f] = showWhtOnThisRow
                                 ? (Number(e.item.withholding_percent) || 0)
@@ -673,6 +675,7 @@ function ExportModal({
                     }
 
                     quoteSheet.addRow(row);
+                    grandTotalShown.add(k);
                 });
 
             } else {
