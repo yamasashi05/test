@@ -44,6 +44,7 @@ function ExportModal({
         { name: 'sales_person', label: 'ผู้เสนอขาย', checked: true },
         { name: 'subtotal', label: 'ยอดก่อนส่วนลด', checked: true },
         { name: 'discount', label: 'ส่วนลด', checked: true },
+        { name: 'vat7', label: 'VAT 7%', checked: true },
         { name: 'vat', label: 'ภาษี', checked: true },
         { name: 'total', label: 'ยอดรวม', checked: true },
         { name: 'grand_total', label: 'ต้องชำระ', checked: true },
@@ -647,18 +648,25 @@ function ExportModal({
                             row[f] = e.lineDiscount;
                         } else if (f === 'vat') {
                             row[f] = e.vatAmount;
+                        } else if (f === 'vat7') {
+                            row[f] = Number(e.item.item_vat_percent) === 7 ? 7 : 0;
                         } else if (f === 'total') {
                             row[f] = e.lineTotal;
                         } else if (f === 'grand_total') {
                             row[f] = invoiceAgg[k]?.grandTotal ?? 0;
                         } else if (f === 'withholding_percent') {
-                            row[f] = showWhtOnThisRow ? (Number(e.item.withholding_percent) || 0) : 0;
+                            row[f] = showWhtOnThisRow
+                                ? (Number(e.item.withholding_percent) || 0)
+                                : 0;
                         } else if (f === 'withholding_amount') {
-                            row[f] = showWhtOnThisRow ? (Number(e.item.withholding_amount) || 0) : 0;
+                            row[f] = showWhtOnThisRow
+                                ? (Number(e.item.withholding_amount) || 0)
+                                : 0;
                         } else {
                             row[f] = e.item[f] ?? '';
                         }
                     });
+
 
                     if (selectedFieldNames.includes('status')) {
                         row.status = deriveStatusLabel(e.item);
@@ -693,7 +701,7 @@ function ExportModal({
 
             applyFormatsByKey(quoteSheet, quoteKeyToColIndex, {
                 moneyKeys: ['subtotal', 'discount', 'vat', 'total', 'grand_total', 'withholding_amount'],
-                percentKeys: ['withholding_percent'],
+                percentKeys: ['withholding_percent', 'vat7'],
                 dateKeys: ['quotation_date'],
                 dateTimeKeys: ['created_at', 'updated_at'],
                 centerKeys: ['status', 'invoice_ref', 'receipt_refs', 'customer_tax_id', 'contact_phone'],
