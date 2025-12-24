@@ -35,6 +35,9 @@ function QuotationPage({
   const companyId = propCompanyId || params.companyId;
   const token = localStorage.getItem("token");
 
+  const isCompanySelected = companyId && companyId !== "all";
+
+
   // State
   const [user, setUser] = useState(null);
 
@@ -532,7 +535,19 @@ function QuotationPage({
               <Button
                 className="ms-2"
                 variant="primary"
-                onClick={() => setShowSidebar(true)}
+                onClick={() => {
+                  if (!isCompanySelected) {
+                    Swal.fire({
+                      icon: "warning",
+                      title: "กรุณาเลือกบริษัท",
+                      text: "คุณต้องเลือกบริษัทก่อนจึงจะสามารถสร้างใบเสนอราคาได้",
+                      confirmButtonText: "ตกลง",
+                    });
+                    return;
+                  }
+
+                  setShowSidebar(true);
+                }}
                 disabled={!teamId}
               >
                 ➕ สร้าง
