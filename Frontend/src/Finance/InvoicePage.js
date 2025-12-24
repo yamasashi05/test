@@ -210,6 +210,9 @@ function InvoicePage({
   });
   const [sortConfig, setSortConfig] = useState({ key: "id", direction: "asc" });
 
+  const isCompanySelected = companyId && companyId !== "all";
+
+
   const num = (v) => {
     const n = Number(v);
     return Number.isFinite(n) ? n : 0;
@@ -703,20 +706,32 @@ function InvoicePage({
               {t.refresh}
             </Button>
 
-            {!readOnly && (
-              <Button
-                className="ms-2"
-                variant="primary"
-                onClick={() => {
-                  setEditData(null);
-                  setMode("iv-create");
-                  setShowSidebar(true);
-                }}
-                disabled={!teamId}
-              >
-                {t.create}
-              </Button>
-            )}
+            <Button
+              className="ms-2"
+              variant="primary"
+              onClick={() => {
+                if (!isCompanySelected) {
+                  Swal.fire({
+                    icon: "warning",
+                    title: lang === "en" ? "Please select a company" : "กรุณาเลือกบริษัท",
+                    text:
+                      lang === "en"
+                        ? "You must select a company before creating an invoice."
+                        : "คุณต้องเลือกบริษัทก่อนจึงจะสามารถสร้างใบแจ้งหนี้ได้",
+                    confirmButtonText: lang === "en" ? "OK" : "ตกลง",
+                  });
+                  return;
+                }
+
+                setEditData(null);
+                setMode("iv-create");
+                setShowSidebar(true);
+              }}
+              disabled={!teamId}
+            >
+              {t.create}
+            </Button>
+
 
             <Button variant="success" disabled={selectedIds.length === 0} onClick={() => setShowModal(true)}>
               {t.exportSelected}
