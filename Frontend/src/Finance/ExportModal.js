@@ -21,9 +21,9 @@ function ExportModal({
         dateRange: '',
         type: 'แสดงรายละเอียด',
     },
-    docType = 'quotation', // 'quotation' or 'invoice'
+    docType = 'quotation', // 'quotation' | 'invoice' | 'receipt'
 }) {
-    const [fields, setFields] = useState([
+    const baseFields = [
         { name: 'id', label: 'ID', checked: true },
         { name: 'company_id', label: 'Company ID', checked: true },
         { name: 'company_name', label: 'บริษัท', checked: true },
@@ -51,7 +51,23 @@ function ExportModal({
         { name: 'created_by', label: 'ผู้สร้าง', checked: true },
         { name: 'created_at', label: 'สร้างเมื่อ', checked: true },
         { name: 'updated_at', label: 'อัปเดตเมื่อ', checked: true },
-    ]);
+    ];
+
+    const initialFields = useMemo(() => {
+        if (docType !== 'invoice') return baseFields;
+        const clone = baseFields.filter((f) => f.name !== 'invoice_ref');
+        const invoiceField = baseFields.find((f) => f.name === 'invoice_ref') || { name: 'invoice_ref', label: 'เลขที่ใบแจ้งหนี้', checked: true };
+
+        const companyIdx = clone.findIndex((f) => f.name === 'company_id');
+        clone.splice(companyIdx + 1, 0, { ...invoiceField, label: 'เลขที่ใบแจ้งหนี้' });
+
+        const projectIdx = clone.findIndex((f) => f.name === 'project_name');
+        clone.splice(projectIdx + 1, 0, { name: 'item_description', label: 'ชื่อสินค้า/บริการ', checked: true });
+
+        return clone;
+    }, [docType]);
+
+    const [fields, setFields] = useState(initialFields);
 
     const toggleCheck = (index) => {
         const newFields = [...fields];
@@ -135,14 +151,17 @@ function ExportModal({
         });
     };
 
-    const applyPeakTableBorders = (ws, headerRowNumber = 1) => {
+const applyPeakTableBorders = (ws, headerRowNumber = 1) => {
         const lastRow = ws.rowCount;
         const lastCol = ws.columnCount;
 
         for (let r = headerRowNumber + 1; r <= lastRow; r++) {
             const row = ws.getRow(r);
             row.eachCell({ includeEmpty: true }, (cell) => {
-                cell.border = { ...(cell.border || {}), ...PEAK.borderVerticalMedium };
+                cell.border = {
+                    left: { style: 'thin' },
+                    right: { style: 'thin' },
+                };
             });
             row.getCell(1).border = { ...(row.getCell(1).border || {}), left: { style: 'medium' } };
             row.getCell(lastCol).border = { ...(row.getCell(lastCol).border || {}), right: { style: 'medium' } };
@@ -154,10 +173,25 @@ function ExportModal({
                 cell.border = {
                     ...(cell.border || {}),
                     bottom: { style: 'medium' },
-                    left: { style: 'medium' },
-                    right: { style: 'medium' },
+                    left: cell.col === 1 ? { style: 'medium' } : (cell.border.left || { style: 'thin' }),
+                    right: cell.col === lastCol ? { style: 'medium' } : (cell.border.right || { style: 'thin' }),
                 };
             });
+        }
+    };
+
+    const addGroupSeparators = (ws, headerRowNumber = 1, groupColIndex) => {
+        if (!groupColIndex) return;
+        const lastRow = ws.rowCount;
+        for (let r = headerRowNumber + 1; r <= lastRow; r++) {
+            const cur = ws.getRow(r).getCell(groupColIndex).value ?? '';
+            const next = r < lastRow ? ws.getRow(r + 1).getCell(groupColIndex).value ?? '' : null;
+            if (cur !== next) {
+                const row = ws.getRow(r);
+                row.eachCell({ includeEmpty: true }, (cell) => {
+                    cell.border = { ...(cell.border || {}), bottom: { style: 'medium' } };
+                });
+            }
         }
     };
 
@@ -452,18 +486,35 @@ function ExportModal({
 
             const quoteHeaderRowNumber = addReportMetaBlock(quoteSheet, meta, 1);
 
-            const grouped = groupBy(data, 'quotation_id');
-            grouped.forEach((group) => {
-                const q = group[0];
-                const row = {};
-                selectedFieldNames.forEach((f) => {
-                    row[f] = q[f] ?? '';
+            if (docType === 'invoice') {
+                data.forEach((item) => {
+                    const row = {};
+                    selectedFieldNames.forEach((f) => {
+                        if (f === 'item_description') {
+                            row[f] = item.description || item.product_code || '';
+                        } else {
+                            row[f] = item[f] ?? '';
+                        }
+                    });
+                    if (selectedFieldNames.includes('status')) {
+                        row.status = deriveStatusLabel(item);
+                    }
+                    quoteSheet.addRow(row);
                 });
-                if (selectedFieldNames.includes('status')) {
-                    row.status = deriveStatusLabel(q);
-                }
-                quoteSheet.addRow(row);
-            });
+            } else {
+                const grouped = groupBy(data, 'quotation_id');
+                grouped.forEach((group) => {
+                    const q = group[0];
+                    const row = {};
+                    selectedFieldNames.forEach((f) => {
+                        row[f] = q[f] ?? '';
+                    });
+                    if (selectedFieldNames.includes('status')) {
+                        row.status = deriveStatusLabel(q);
+                    }
+                    quoteSheet.addRow(row);
+                });
+            }
 
             const quoteKeyToColIndex = {};
             quoteSheet.columns.forEach((col, idx) => {
@@ -485,6 +536,9 @@ function ExportModal({
 
             forceSingleLineDataRows(quoteSheet, quoteHeaderRowNumber, 18);
             applyPeakTableBorders(quoteSheet, quoteHeaderRowNumber);
+            if (docType === 'invoice') {
+                addGroupSeparators(quoteSheet, quoteHeaderRowNumber, quoteKeyToColIndex.invoice_ref);
+            }
             setDefaultSheetFont(quoteSheet);
 
             autoWidthColumns(quoteSheet, 10, 90, 2, quoteHeaderRowNumber);
