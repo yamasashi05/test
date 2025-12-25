@@ -37,6 +37,19 @@ const blankItem = {
   remark: "",
 };
 
+const isG3Code = (code = "") =>
+  String(code || "").trim().toUpperCase().startsWith("G3");
+
+const enforceG3TaxLock = (item = {}) => {
+  if (!isG3Code(item.product_code)) return item;
+  return {
+    ...item,
+    item_wht_mode: "none",
+    item_wht_value: 0,
+    item_vat_percent: 0,
+  };
+};
+
 const isDescriptionRow = (item = {}) => {
   const normalizeText = (val) =>
     typeof val === "string" ? val.trim().toLowerCase() : "";
@@ -84,12 +97,12 @@ const normalizeItem = (item = {}) => {
     ? Number(item.item_vat_percent)
     : blankItem.item_vat_percent;
 
-  return {
+  return enforceG3TaxLock({
     ...blankItem,
     ...item,
     item_vat_percent: normalizedVatPercent,
     is_description_only: isDescriptionRow(item),
-  };
+  });
 };
 
 // เพิ่มฟังก์ชันสำหรับ format ชื่อลูกค้า
@@ -228,12 +241,14 @@ export default function InvoiceFormCreate({
             items: (curr.items && curr.items.length
               ? curr.items
               : [{ ...blankItem }]
-            ).map((item) => ({
-              ...item,
-              item_vat_percent: normalizedDefaults.vatPercent,
-              item_wht_mode: normalizedDefaults.whtMode,
-              item_wht_value: normalizedDefaults.whtValue,
-            })),
+            ).map((item) =>
+              enforceG3TaxLock({
+                ...item,
+                item_vat_percent: normalizedDefaults.vatPercent,
+                item_wht_mode: normalizedDefaults.whtMode,
+                item_wht_value: normalizedDefaults.whtValue,
+              })
+            ),
           }));
         }
       } catch (err) {
@@ -317,7 +332,7 @@ export default function InvoiceFormCreate({
     itemsTouchedRef.current = true;
     setForm((prev) => {
       const newItems = [...prev.items];
-      newItems[idx] = { ...newItems[idx], [field]: value };
+      newItems[idx] = enforceG3TaxLock({ ...newItems[idx], [field]: value });
       return { ...prev, items: newItems };
     });
   };
@@ -328,15 +343,15 @@ export default function InvoiceFormCreate({
       const newItems = [...prev.items];
       const currentItem = newItems[idx];
 
-      newItems[idx] = {
+      newItems[idx] = enforceG3TaxLock({
         ...currentItem,
-        product_code: option.value,
+        product_code: option?.value || "",
         description:
           !currentItem.description ||
           currentItem.description === currentItem.product_code
-            ? option.label
+            ? option?.label || ""
             : currentItem.description,
-      };
+      });
       return { ...prev, items: newItems };
     });
   };
@@ -790,8 +805,10 @@ export default function InvoiceFormCreate({
                 </tr>
               </thead>
               <tbody>
-                {form.items.map((it, idx) => (
-                  <tr key={idx}>
+                {form.items.map((it, idx) => {
+                  const isG3 = isG3Code(it.product_code);
+                  return (
+                    <tr key={idx}>
                     <td className="text-center">{idx + 1}</td>
 
                     {/* ==== DESCRIPTION COLUMN ==== */}
@@ -940,7 +957,7 @@ export default function InvoiceFormCreate({
                         <td>
                           <Form.Select
                             size="sm"
-                            value={it.item_wht_mode || ""}
+                            value={isG3 ? "none" : it.item_wht_mode || ""}
                             onChange={(e) =>
                               handleItemChange(
                                 idx,
@@ -948,6 +965,7 @@ export default function InvoiceFormCreate({
                                 e.target.value
                               )
                             }
+                            disabled={isG3}
                           >
                             {whtModes.map((m) => (
                               <option key={m.value} value={m.value}>
@@ -971,13 +989,13 @@ export default function InvoiceFormCreate({
                                 e.target.value
                               )
                             }
-                            disabled={it.item_wht_mode === "none"}
+                            disabled={isG3 || it.item_wht_mode === "none"}
                           />
                         </td>
                         <td>
                           <Form.Select
                             size="sm"
-                            value={it.item_vat_percent || ""}
+                            value={isG3 ? "0" : String(it.item_vat_percent ?? "")}
                             onChange={(e) =>
                               handleItemChange(
                                 idx,
@@ -985,6 +1003,7 @@ export default function InvoiceFormCreate({
                                 e.target.value
                               )
                             }
+                            disabled={isG3}
                           >
                             {vatRates.map((v) => (
                               <option key={v.value} value={v.value}>
@@ -1017,8 +1036,9 @@ export default function InvoiceFormCreate({
                         <i className="bi bi-trash" />
                       </Button>
                     </td>
-                  </tr>
-                ))}
+                    </tr>
+                  );
+                })}
 
                 {/* ปุ่มเพิ่มรายการ */}
                 <tr>
