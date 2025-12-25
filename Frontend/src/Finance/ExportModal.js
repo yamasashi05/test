@@ -78,7 +78,7 @@ function ExportModal({
             moveAfter(clone, "withholding_amount", "withholding_percent");
             moveAfter(clone, "grand_total", "withholding_amount");
 
-            // ⭐ ถ้าเป็น Quotation: เพิ่มคอลัมน์ชื่อสินค้า/บริการ + ตัด grand_total ทิ้ง
+            // ⭐ ถ้าเป็น Quotation: เพิ่มคอลัมน์ชื่อสินค้า/บริการ + ตัด grand_total + หัก ณ ที่จ่าย ออก
             if (docType === "quotation") {
                 // แทรก item_description หลัง project_name
                 const projectIdx = clone.findIndex((f) => f.name === "project_name");
@@ -90,8 +90,15 @@ function ExportModal({
                     });
                 }
 
-                // ไม่ให้มีคอลัมน์ "ต้องชำระ"
-                return clone.filter((f) => f.name !== "grand_total");
+                // ไม่ให้มีคอลัมน์ "ต้องชำระ" + หัก ณ ที่จ่าย (%) + หัก ณ ที่จ่าย (บาท)
+                return clone.filter(
+                    (f) =>
+                        ![
+                            "grand_total",
+                            "withholding_percent",
+                            "withholding_amount",
+                        ].includes(f.name)
+                );
             }
 
             return clone;
@@ -537,9 +544,16 @@ function ExportModal({
         // รายชื่อ field ที่เลือก
         let selectedFieldNames = selected.map((f) => f.name);
 
-        // 🔴 ถ้าเป็น Quotation ให้ตัด grand_total ออกจากการ export เสมอ
+        // 🔴 ถ้าเป็น Quotation ให้ตัด grand_total + withholding ออกจากการ export เสมอ
         if (docType === "quotation") {
-            selectedFieldNames = selectedFieldNames.filter((name) => name !== "grand_total");
+            selectedFieldNames = selectedFieldNames.filter(
+                (name) =>
+                    ![
+                        "grand_total",
+                        "withholding_percent",
+                        "withholding_amount",
+                    ].includes(name)
+            );
         }
 
         if (selectedFieldNames.length === 0 || quotationIds.length === 0) return;
@@ -552,7 +566,25 @@ function ExportModal({
                 { headers: { Authorization: `Bearer ${token}` } }
             );
 
-            const data = res.data || [];
+            // ใช้ let เพราะจะ filter ต่อ
+            let data = res.data || [];
+
+            // ✅ กรณี Quotation: เอาเฉพาะ record ที่มี "quotation_no" จริง ๆ เท่านั้น
+            if (docType === "quotation") {
+                data = data.filter((item) => {
+                    const qNo = item.quotation_no;
+                    if (qNo === null || qNo === undefined) return false;
+                    if (typeof qNo === "string") return qNo.trim() !== "";
+                    return String(qNo).trim() !== "";
+                });
+            }
+
+            // ถ้าไม่มีข้อมูลหลัง filter ก็ปิด modal ไปเลย
+            if (!data.length) {
+                onClose();
+                return;
+            }
+
             const meta = buildMetaFromData(data, reportMeta);
 
             const workbook = new ExcelJS.Workbook();
@@ -562,7 +594,7 @@ function ExportModal({
                 pageSetup: { fitToPage: true, fitToWidth: 1 },
             });
 
-            // ใช้เฉพาะ fields ที่ยังอยู่หลัง filter (ไม่มี grand_total ในกรณี quotation)
+            // ใช้เฉพาะ fields ที่ยังอยู่หลัง filter (ไม่มี grand_total / withholding ในกรณี quotation)
             quoteSheet.columns = selected
                 .filter((f) => selectedFieldNames.includes(f.name))
                 .map((f) => ({
@@ -724,7 +756,6 @@ function ExportModal({
                         } else if (f === "total") {
                             row[f] = e.lineTotal;
                         } else if (f === "grand_total") {
-                            // Quotation ไม่มาเข้าตรงนี้ เพราะตัด grand_total ทิ้งแล้ว
                             row[f] = grandTotalShown.has(k) ? "" : invoiceAgg[k]?.grandTotal ?? 0;
                         } else if (f === "withholding_percent") {
                             row[f] = showWhtOnThisRow
@@ -843,6 +874,7 @@ function ExportModal({
 
             const itemHeaderRowNumber = addReportMetaBlock(itemSheet, meta, 1);
 
+            // ใช้ data ที่ filter แล้วเหมือนกัน (เฉพาะที่มีเลขใบเสนอราคา)
             data.forEach((d) => {
                 if (d.product_code || d.description) {
                     itemSheet.addRow({
