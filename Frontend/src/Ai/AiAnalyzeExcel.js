@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 
-const BACKEND = "http://localhost:3000";
+const BACKEND = "http://192.168.0.120:3000";
 
 const AiAnalyzeExcel = ({ token: tokenFromProps }) => {
   const [files, setFiles] = useState([]);
@@ -9,8 +9,8 @@ const AiAnalyzeExcel = ({ token: tokenFromProps }) => {
   const [selectedSheetId, setSelectedSheetId] = useState("");
   const [columns, setColumns] = useState([]);
   const [previewRows, setPreviewRows] = useState([]);
-const [leadCol, setLeadCol] = useState("");
-const [groupCol, setGroupCol] = useState("");
+  const [leadCol, setLeadCol] = useState("");
+  const [groupCol, setGroupCol] = useState("");
 
   const [uploading, setUploading] = useState(false);
   const [loadingFiles, setLoadingFiles] = useState(false);
@@ -53,7 +53,7 @@ const [groupCol, setGroupCol] = useState("");
       try {
         const j = await res.json();
         msg = j?.error || j?.message || msg;
-      } catch {}
+      } catch { }
       setError(msg);
       return;
     }
@@ -83,7 +83,7 @@ const [groupCol, setGroupCol] = useState("");
       try {
         const j = await res.json();
         msg = j?.error || j?.message || msg;
-      } catch {}
+      } catch { }
       setError(msg);
       return;
     }
@@ -101,25 +101,25 @@ const [groupCol, setGroupCol] = useState("");
 
   // helper: parse error detail from backend
   const getErrorDetail = async (res, fallbackMsg) => {
-  try {
-    const text = await res.text(); // ✅ อ่านเป็น text ก่อนเสมอ
-    if (!text) return fallbackMsg;
-
-    // พยายาม parse เป็น JSON ถ้าได้
     try {
-      const j = JSON.parse(text);
-      const detail = j?.error || j?.message || "";
-      return detail ? `${fallbackMsg}: ${detail}` : fallbackMsg;
-    } catch {
-      // ไม่ใช่ JSON ก็โชว์ text ตรงๆ
-      return `${fallbackMsg}: ${text}`;
-    }
-  } catch {
-    return fallbackMsg;
-  }
-};
+      const text = await res.text(); // ✅ อ่านเป็น text ก่อนเสมอ
+      if (!text) return fallbackMsg;
 
-const wrongItems = Array.isArray(aiResult?.wrong_items) ? aiResult.wrong_items : [];
+      // พยายาม parse เป็น JSON ถ้าได้
+      try {
+        const j = JSON.parse(text);
+        const detail = j?.error || j?.message || "";
+        return detail ? `${fallbackMsg}: ${detail}` : fallbackMsg;
+      } catch {
+        // ไม่ใช่ JSON ก็โชว์ text ตรงๆ
+        return `${fallbackMsg}: ${text}`;
+      }
+    } catch {
+      return fallbackMsg;
+    }
+  };
+
+  const wrongItems = Array.isArray(aiResult?.wrong_items) ? aiResult.wrong_items : [];
 
 
   // load files on mount
@@ -293,47 +293,40 @@ const wrongItems = Array.isArray(aiResult?.wrong_items) ? aiResult.wrong_items :
 
   // ✅ Step 3: call AI classify
   const handleAnalyzeWithAI = async () => {
-  if (!selectedFileId || !selectedSheetId) {
-    setError("กรุณาเลือกไฟล์และ Sheet ก่อน");
-    return;
-  }
+    if (!selectedFileId || !selectedSheetId) {
+      setError("กรุณาเลือกไฟล์และ Sheet ก่อน");
+      return;
+    }
 
-  try {
-    setError("");
-    setAnalyzing(true);
-    setAiResult(null);
-    setAiJobId(null);
+    try {
+      setError("");
+      setAnalyzing(true);
+      setAiResult(null);
+      setAiJobId(null);
 
-    const res = await apiFetch(`${BACKEND}/api/ai-jobs/classify-leads`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        file_id: Number(selectedFileId),
-        sheet_id: Number(selectedSheetId),
-        // ✅ ส่งรายชื่อคอลัมน์ให้ backend ช่วยเดา
-        columns: columns.map((c) => c.column_name),
-        limit: 200,
-      }),
-    });
+      const res = await apiFetch(`${BACKEND}/api/ai-jobs/classify-leads`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          file_id: Number(selectedFileId),
+          sheet_id: Number(selectedSheetId),
+          // ✅ ส่งรายชื่อคอลัมน์ให้ backend ช่วยเดา
+          columns: columns.map((c) => c.column_name),
+          limit: 200,
+        }),
+      });
 
-    if (!res.ok) throw new Error(await getErrorDetail(res, "AI วิเคราะห์ไม่สำเร็จ"));
+      if (!res.ok) throw new Error(await getErrorDetail(res, "AI วิเคราะห์ไม่สำเร็จ"));
 
-    const data = await res.json();
-setAiJobId(data?.job_id || null);
-
-// ✅ ให้ aiResult เก็บทั้งก้อน (เพราะคุณใช้งาน lead_column / group_column / wrong_items)
-setAiResult({
-  lead_column: data?.detected?.lead_column,
-  group_column: data?.detected?.group_column,
-  wrong_items: Array.isArray(data?.wrong_items) ? data.wrong_items : [],
-  result_text: data?.result_text || "",
-});
-  } catch (err) {
-    setError(err.message || "เกิดข้อผิดพลาด");
-  } finally {
-    setAnalyzing(false);
-  }
-};
+      const data = await res.json();
+      setAiJobId(data?.job_id || null);
+      setAiResult(data?.result || null);
+    } catch (err) {
+      setError(err.message || "เกิดข้อผิดพลาด");
+    } finally {
+      setAnalyzing(false);
+    }
+  };
 
   // render-safe cell value (preview)
   const getCellValue = (rowDataStr, col) => {
@@ -354,7 +347,7 @@ setAiResult({
     }
   };
 
-const aiItems = Array.isArray(aiResult?.items) ? aiResult.items : []
+  const aiItems = Array.isArray(aiResult?.items) ? aiResult.items : []
 
   return (
     <div className="max-w-5xl mx-auto p-4 space-y-6">
@@ -432,11 +425,10 @@ const aiItems = Array.isArray(aiResult?.items) ? aiResult.items : []
             <button
               key={s.id}
               onClick={() => handleSelectSheet(s.id)}
-              className={`px-3 py-1 text-sm rounded border ${
-                String(selectedSheetId) === String(s.id)
+              className={`px-3 py-1 text-sm rounded border ${String(selectedSheetId) === String(s.id)
                   ? "bg-blue-600 text-white"
                   : "bg-white"
-              }`}
+                }`}
             >
               {s.sheet_name}
             </button>
@@ -486,76 +478,76 @@ const aiItems = Array.isArray(aiResult?.items) ? aiResult.items : []
 
       {/* Step 3 AI */}
       {/* Step 3: AI Result */}
-<section className="border rounded p-4 space-y-3">
-  <h2 className="font-semibold">3) ผลวิเคราะห์ของ AI</h2>
+      <section className="border rounded p-4 space-y-3">
+        <h2 className="font-semibold">3) ผลวิเคราะห์ของ AI</h2>
 
-  <div className="flex items-center gap-2">
-    <button
-      className="px-3 py-1 text-sm rounded border"
-      onClick={handleAnalyzeWithAI}
-      disabled={!selectedSheetId || analyzing}
-    >
-      {analyzing ? "กำลังประมวลผล..." : "วิเคราะห์ Group ที่ผิด"}
-    </button>
+        <div className="flex items-center gap-2">
+          <button
+            className="px-3 py-1 text-sm rounded border"
+            onClick={handleAnalyzeWithAI}
+            disabled={!selectedSheetId || analyzing}
+          >
+            {analyzing ? "กำลังประมวลผล..." : "วิเคราะห์ Group ที่ผิด"}
+          </button>
 
-    {analyzing && (
-      <span className="text-xs text-gray-500">รอสักครู่...</span>
-    )}
-  </div>
-
-  {/* ถ้ามีผล */}
-  {aiResult && (
-    <>
-     <div className="text-xs text-gray-600">
-  Detected: lead_column = <b>{aiResult?.detected?.lead_column || "-"}</b>, group_column ={" "}
-  <b>{aiResult?.detected?.group_column || "-"}</b>
-</div>
-
-      {Array.isArray(aiResult.wrong_items) && aiResult.wrong_items.length > 0 ? (
-        <div className="border rounded overflow-auto">
-          <table className="min-w-full text-xs border-collapse">
-            <thead className="bg-gray-100 sticky top-0">
-              <tr>
-                <th className="border px-2 py-1">row</th>
-                <th className="border px-2 py-1">lead</th>
-                <th className="border px-2 py-1">current</th>
-                <th className="border px-2 py-1">suggested</th>
-                <th className="border px-2 py-1">conf</th>
-                <th className="border px-2 py-1">reason</th>
-              </tr>
-            </thead>
-            <tbody>
-              {aiResult.wrong_items.map((it, idx) => (
-                <tr key={idx} className={idx % 2 ? "bg-gray-50" : "bg-white"}>
-                  <td className="border px-2 py-1 whitespace-nowrap">{it.row_index}</td>
-                  <td className="border px-2 py-1">{it.lead}</td>
-                  <td className="border px-2 py-1 whitespace-nowrap">{it.current_group ?? "-"}</td>
-                  <td className="border px-2 py-1 whitespace-nowrap font-semibold">
-                    {it.suggested_group}
-                  </td>
-                  <td className="border px-2 py-1 whitespace-nowrap">
-                    {typeof it.confidence === "number" ? it.confidence.toFixed(2) : "-"}
-                  </td>
-                  <td className="border px-2 py-1">{it.reason}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {analyzing && (
+            <span className="text-xs text-gray-500">รอสักครู่...</span>
+          )}
         </div>
-      ) : (
-        <div className="text-sm text-green-700 bg-green-50 border rounded p-2">
-          ✅ ไม่พบรายการที่ผิด (Group ถูกต้องทั้งหมด หรือ AI ไม่พบความผิดปกติ)
-        </div>
-      )}
 
-      {/* debug ดู raw */}
-      <details className="text-xs">
-        <summary className="cursor-pointer">ดูผลลัพธ์ดิบ (JSON)</summary>
-        <pre className="whitespace-pre-wrap">{JSON.stringify(aiResult, null, 2)}</pre>
-      </details>
-    </>
-  )}
-</section>
+        {/* ถ้ามีผล */}
+        {aiResult && (
+          <>
+            <div className="text-xs text-gray-600">
+              Detected: lead_column = <b>{aiResult.lead_column || "-"}</b>, group_column ={" "}
+              <b>{aiResult.group_column || "-"}</b>
+            </div>
+
+            {Array.isArray(aiResult.wrong_items) && aiResult.wrong_items.length > 0 ? (
+              <div className="border rounded overflow-auto">
+                <table className="min-w-full text-xs border-collapse">
+                  <thead className="bg-gray-100 sticky top-0">
+                    <tr>
+                      <th className="border px-2 py-1">row</th>
+                      <th className="border px-2 py-1">lead</th>
+                      <th className="border px-2 py-1">current</th>
+                      <th className="border px-2 py-1">suggested</th>
+                      <th className="border px-2 py-1">conf</th>
+                      <th className="border px-2 py-1">reason</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {aiResult.wrong_items.map((it, idx) => (
+                      <tr key={idx} className={idx % 2 ? "bg-gray-50" : "bg-white"}>
+                        <td className="border px-2 py-1 whitespace-nowrap">{it.row_index}</td>
+                        <td className="border px-2 py-1">{it.lead}</td>
+                        <td className="border px-2 py-1 whitespace-nowrap">{it.current_group ?? "-"}</td>
+                        <td className="border px-2 py-1 whitespace-nowrap font-semibold">
+                          {it.suggested_group}
+                        </td>
+                        <td className="border px-2 py-1 whitespace-nowrap">
+                          {typeof it.confidence === "number" ? it.confidence.toFixed(2) : "-"}
+                        </td>
+                        <td className="border px-2 py-1">{it.reason}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="text-sm text-green-700 bg-green-50 border rounded p-2">
+                ✅ ไม่พบรายการที่ผิด (Group ถูกต้องทั้งหมด หรือ AI ไม่พบความผิดปกติ)
+              </div>
+            )}
+
+            {/* debug ดู raw */}
+            <details className="text-xs">
+              <summary className="cursor-pointer">ดูผลลัพธ์ดิบ (JSON)</summary>
+              <pre className="whitespace-pre-wrap">{JSON.stringify(aiResult, null, 2)}</pre>
+            </details>
+          </>
+        )}
+      </section>
 
     </div>
   );
