@@ -71,7 +71,7 @@ function ExportModal({
         if (docType !== "invoice") {
             // ให้ VAT(%) อยู่หลัง vat เสมอ
             const clone = [...baseFields].map((f) => ({ ...f }));
-            moveAfter(clone, "vat_percent_7", "vat");
+            moveAfter(clone, "vat7", "vat");
             moveAfter(clone, "withholding_percent", "grand_total");
             moveAfter(clone, "withholding_amount", "withholding_percent");
             return clone;
@@ -88,7 +88,7 @@ function ExportModal({
         if (projectIdx >= 0) clone.splice(projectIdx + 1, 0, { name: "item_description", label: "ชื่อสินค้า/บริการ", checked: true });
 
         // จัดตำแหน่ง VAT(%) ให้อยู่หลัง vat
-        moveAfter(clone, "vat_percent_7", "vat");
+        moveAfter(clone, "vat7", "vat");
 
         // ย้ำให้ withholding อยู่หลัง grand_total
         moveAfter(clone, "withholding_percent", "grand_total");
@@ -704,9 +704,9 @@ function ExportModal({
                     selectedFieldNames.forEach((f) => {
                         if (f === "vat") {
                             row[f] = vatAmount;
-                        } else if (f === "vat_percent_7") {
+                        } else if (f === "vat7") {
                             // ✅ ว่างถ้าไม่มี VAT หรือไม่ใช่ 7%
-                            row[f] = vatAmount > 0 && vatPercent === 7 ? 0.07 : null;
+                            row[f] = vatAmount > 0 && vatPercent === 7 ? 7 : null;
                         } else {
                             row[f] = q[f] ?? "";
                         }
@@ -743,8 +743,12 @@ function ExportModal({
 
             applyPeakTableBorders(quoteSheet, quoteHeaderRowNumber);
 
-            if (docType === "invoice") {
-                addGroupSeparators(quoteSheet, quoteHeaderRowNumber, quoteKeyToColIndex.invoice_ref);
+            const groupColIndex =
+                docType === "invoice"
+                    ? quoteKeyToColIndex.invoice_ref
+                    : quoteKeyToColIndex.quotation_no || quoteKeyToColIndex.quotation_id || quoteKeyToColIndex.id;
+            if (groupColIndex) {
+                addGroupSeparators(quoteSheet, quoteHeaderRowNumber, groupColIndex);
             }
 
             setDefaultSheetFont(quoteSheet);
