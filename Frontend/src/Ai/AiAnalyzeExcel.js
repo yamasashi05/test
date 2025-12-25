@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 
-const BACKEND = "http://192.168.0.120:3000";
+const BACKEND = "http://localhost:3000";
 
 const AiAnalyzeExcel = ({ token: tokenFromProps }) => {
   const [files, setFiles] = useState([]);
