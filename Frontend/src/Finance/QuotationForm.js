@@ -40,6 +40,19 @@ const blankItem = {
   remark: "",
 };
 
+const isG3Code = (code = "") =>
+  String(code || "").trim().toUpperCase().startsWith("G3");
+
+const enforceG3TaxLock = (item = {}) => {
+  if (!isG3Code(item.product_code)) return item;
+  return {
+    ...item,
+    item_wht_mode: "none",
+    item_wht_value: 0,
+    item_vat_percent: 0,
+  };
+};
+
 const isDescriptionRow = (item = {}) => {
   const normalizeText = (val) =>
     typeof val === "string" ? val.trim().toLowerCase() : "";
@@ -87,12 +100,12 @@ const normalizeItem = (item = {}) => {
     ? Number(item.item_vat_percent)
     : blankItem.item_vat_percent;
 
-  return {
+  return enforceG3TaxLock({
     ...blankItem,
     ...item,
     item_vat_percent: normalizedVatPercent,
     is_description_only: isDescriptionRow(item),
-  };
+  });
 };
 
 function formatCustomerName(customer) {
@@ -223,7 +236,7 @@ export default function QuotationForm({
   const handleItemChange = (idx, field, value) => {
     setForm((prev) => {
       const newItems = [...prev.items];
-      newItems[idx] = { ...newItems[idx], [field]: value };
+      newItems[idx] = enforceG3TaxLock({ ...newItems[idx], [field]: value });
       return { ...prev, items: newItems };
     });
   };
@@ -239,16 +252,16 @@ export default function QuotationForm({
       const newItems = [...prev.items];
       const currentItem = newItems[idx];
 
-      newItems[idx] = {
+      newItems[idx] = enforceG3TaxLock({
         ...currentItem,
-        product_code: option.value,
+        product_code: option?.value || "",
         // ถ้า Description ว่าง หรือเหมือนรหัสสินค้าเดิม ให้เปลี่ยนตามชื่อบัญชีใหม่
         description:
           !currentItem.description ||
           currentItem.description === currentItem.product_code
-            ? option.label
+            ? option?.label || ""
             : currentItem.description,
-      };
+      });
       return { ...prev, items: newItems };
     });
   };
@@ -708,6 +721,7 @@ export default function QuotationForm({
                   }
 
                   // ⭐ แถวรายการปกติ
+                  const isG3 = isG3Code(it.product_code);
                   return (
                     <tr key={idx}>
                       <td className="text-center">{idx + 1}</td>
@@ -826,7 +840,7 @@ export default function QuotationForm({
                       <td>
                         <Form.Select
                           size="sm"
-                          value={it.item_wht_mode}
+                          value={isG3 ? "none" : it.item_wht_mode}
                           onChange={(e) =>
                             handleItemChange(
                               idx,
@@ -834,6 +848,7 @@ export default function QuotationForm({
                               e.target.value
                             )
                           }
+                          disabled={isG3}
                         >
                           {whtModes.map((m) => (
                             <option key={m.value} value={m.value}>
@@ -858,14 +873,14 @@ export default function QuotationForm({
                               e.target.value
                             )
                           }
-                          disabled={it.item_wht_mode === "none"}
+                          disabled={isG3 || it.item_wht_mode === "none"}
                         />
                       </td>
 
                       <td>
                         <Form.Select
                           size="sm"
-                          value={String(it.item_vat_percent ?? "")}
+                          value={isG3 ? "0" : String(it.item_vat_percent ?? "")}
                           onChange={(e) =>
                             handleItemChange(
                               idx,
@@ -873,6 +888,7 @@ export default function QuotationForm({
                               e.target.value
                             )
                           }
+                          disabled={isG3}
                         >
                           {vatRates.map((v) => (
                             <option key={v.value} value={v.value}>

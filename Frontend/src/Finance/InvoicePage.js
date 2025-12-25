@@ -658,6 +658,16 @@ function InvoicePage({
     );
   }, [displayed]);
 
+  const formatDateForMeta = (value) => {
+    if (!value) return "-";
+    const d = dayjs(value);
+    return d.isValid() ? d.format("DD/MM/YYYY") : "-";
+  };
+  const dateRangeLabel =
+    startDate || endDate
+      ? `${formatDateForMeta(startDate)} - ${formatDateForMeta(endDate)}`
+      : "-";
+
   return (
     <>
       {!hideNavbar && <NavbarWithSidebar />}
@@ -786,6 +796,10 @@ function InvoicePage({
               onClose={() => setShowModal(false)}
               quotationIds={selectedIds}
               isAllCompanies={companyId === "all"}
+              reportMeta={{
+                issuer: user?.username || user?.name || user?.email || "-",
+                dateRange: dateRangeLabel,
+              }}
               reportTitle="รายงานใบแจ้งหนี้"
               docType="invoice"
             />
