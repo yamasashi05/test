@@ -37,7 +37,6 @@ function QuotationPage({
 
   const isCompanySelected = companyId && companyId !== "all";
 
-
   // State
   const [user, setUser] = useState(null);
 
@@ -65,6 +64,18 @@ function QuotationPage({
     receiptWithout: 0,
   });
   const [sortConfig, setSortConfig] = useState({ key: "id", direction: "asc" });
+
+  // 🔹 helper แปลงวันที่ไว้ใช้กับ meta / dateRangeLabel
+  const formatDateForMeta = (value) => {
+    if (!value) return "-";
+    const d = dayjs(value);
+    return d.isValid() ? d.format("DD/MM/YYYY") : "-";
+  };
+
+  const dateRangeLabel =
+    startDate || endDate
+      ? `${formatDateForMeta(startDate)} - ${formatDateForMeta(endDate)}`
+      : "-";
 
   const num = (v) => {
     const n = Number(v);
@@ -127,7 +138,6 @@ function QuotationPage({
     return sortConfig.direction === "asc" ? "⬇️" : "⬆️";
   };
 
-
   const countExpired = quotations.filter(
     (q) =>
       q.expire_date &&
@@ -186,7 +196,6 @@ function QuotationPage({
       .catch(() => setCompany({}));
   }, [companyId, token]);
 
-
   const fetchQuotations = async () => {
     if (!teamId) return;
     setLoading(true);
@@ -196,7 +205,6 @@ function QuotationPage({
       let allData = [];
 
       if (companyId === "all") {
-
         const listRes = await axios.get(
           `${process.env.REACT_APP_API_URL}/api/sme_company`,
           { headers }
@@ -213,7 +221,6 @@ function QuotationPage({
           const data = res.data?.data || [];
           allData.push(...data);
         }
-
       } else {
         const params = { company_id: companyId, team_id: teamId, limit: 100 };
         const res = await axios.get(
@@ -222,7 +229,6 @@ function QuotationPage({
         );
         allData = res.data?.data || [];
       }
-
 
       const uniqueData = Object.values(
         allData.reduce((acc, cur) => {
@@ -248,8 +254,6 @@ function QuotationPage({
         receiptWith: withReceiptRef,
         receiptWithout: withoutReceiptRef,
       });
-
-
     } catch (err) {
       console.error(err);
     } finally {
@@ -482,7 +486,6 @@ function QuotationPage({
     );
   }, [displayed]);
 
-
   return (
     <>
       {!hideNavbar && <NavbarWithSidebar />}
@@ -611,7 +614,12 @@ function QuotationPage({
               onClose={() => setShowModal(false)}
               quotationIds={selectedIds}
               isAllCompanies={companyId === "all"}
+              reportMeta={{
+                issuer: user?.username || user?.name || user?.email || "-",
+                dateRange: dateRangeLabel,
+              }}
               reportTitle="รายงานใบเสนอราคา"
+              docType="quotation"
             />
           </Col>
         </Row>
@@ -781,11 +789,19 @@ function QuotationPage({
                 <th>รายละเอียด</th>
                 <th>รหัสสินค้า</th>
 
-                <th className="text-center" onClick={() => handleSort("subtotal")} style={{ cursor: "pointer" }}>
+                <th
+                  className="text-center"
+                  onClick={() => handleSort("subtotal")}
+                  style={{ cursor: "pointer" }}
+                >
                   ยอดรวม {getSortIcon("subtotal")}
                 </th>
 
-                <th className="text-center" onClick={() => handleSort("total")} style={{ cursor: "pointer" }}>
+                <th
+                  className="text-center"
+                  onClick={() => handleSort("total")}
+                  style={{ cursor: "pointer" }}
+                >
                   ยอดสุทธิ {getSortIcon("total")}
                 </th>
               </tr>
@@ -794,8 +810,16 @@ function QuotationPage({
             <tbody>
               {displayed.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="text-center text-muted py-5" style={{ fontSize: 18 }}>
-                    <i className="bi bi-clipboard-x" style={{ fontSize: 32, color: "#ced4da" }} /> <br />
+                  <td
+                    colSpan={10}
+                    className="text-center text-muted py-5"
+                    style={{ fontSize: 18 }}
+                  >
+                    <i
+                      className="bi bi-clipboard-x"
+                      style={{ fontSize: 32, color: "#ced4da" }}
+                    />{" "}
+                    <br />
                     ไม่พบข้อมูลใบเสนอราคา
                   </td>
                 </tr>
@@ -826,11 +850,8 @@ function QuotationPage({
                     <tr
                       key={q.id}
                       style={trStyle}
-
                       className={readOnly ? "" : "row-hover"}
-
                       onDoubleClick={async () => {
-
                         if (readOnly) return;
                         try {
                           const res = await axios.get(
@@ -840,7 +861,11 @@ function QuotationPage({
                           setEditData(res.data);
                           setShowSidebar(true);
                         } catch (err) {
-                          Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดใบเสนอราคาได้", "error");
+                          Swal.fire(
+                            "เกิดข้อผิดพลาด",
+                            "ไม่สามารถโหลดใบเสนอราคาได้",
+                            "error"
+                          );
                         }
                       }}
                       title={readOnly ? "" : "ดับเบิ้ลคลิกเพื่อดูรายละเอียด/แก้ไข"}
@@ -850,7 +875,9 @@ function QuotationPage({
                           checked={selectedIds.includes(q.id)}
                           onChange={(e) =>
                             setSelectedIds((prev) =>
-                              e.target.checked ? [...prev, q.id] : prev.filter((id) => id !== q.id)
+                              e.target.checked
+                                ? [...prev, q.id]
+                                : prev.filter((id) => id !== q.id)
                             )
                           }
                           aria-label="เลือก"
@@ -919,7 +946,11 @@ function QuotationPage({
                             setEditData(res.data);
                             setShowSidebar(true);
                           } catch (err) {
-                            Swal.fire("เกิดข้อผิดพลาด", "ไม่สามารถโหลดใบเสนอราคาได้", "error");
+                            Swal.fire(
+                              "เกิดข้อผิดพลาด",
+                              "ไม่สามารถโหลดใบเสนอราคาได้",
+                              "error"
+                            );
                           }
                         }}
                       >
@@ -927,19 +958,24 @@ function QuotationPage({
                       </td>
 
                       <td className="text-center">
-                        {q.quotation_date ? dayjs(q.quotation_date).format("DD/MM/YYYY") : "-"}
+                        {q.quotation_date
+                          ? dayjs(q.quotation_date).format("DD/MM/YYYY")
+                          : "-"}
                         {q.expire_date && (
                           <div
                             style={{
                               fontSize: 12,
-                              color: isExpired ? "#be0000" : isNearlyExpired ? "#c6a800" : "#999",
+                              color: isExpired
+                                ? "#be0000"
+                                : isNearlyExpired
+                                  ? "#c6a800"
+                                  : "#999",
                             }}
                           >
                             หมดอายุ: {dayjs(q.expire_date).format("DD/MM/YY")}
                           </div>
                         )}
                       </td>
-
 
                       <td className="text-center">
                         {q.invoice_ref ? (
@@ -960,8 +996,12 @@ function QuotationPage({
                       <td>{q.customer_name}</td>
                       <td>{q.description}</td>
                       <td>{q.product_code}</td>
-                      <td className="text-end">{parseFloat(q.subtotal || 0).toLocaleString(locale)}</td>
-                      <td className="text-end">{parseFloat(q.total || 0).toLocaleString(locale)}</td>
+                      <td className="text-end">
+                        {parseFloat(q.subtotal || 0).toLocaleString(locale)}
+                      </td>
+                      <td className="text-end">
+                        {parseFloat(q.total || 0).toLocaleString(locale)}
+                      </td>
                     </tr>
                   );
                 })
@@ -983,12 +1023,16 @@ function QuotationPage({
           >
             <div className="d-flex justify-content-between mb-2">
               <span className="fw-semibold text-secondary">ยอดรวมทั้งหมด</span>
-              <span className="fw-bold text-primary">{fmtMoney(sumDisplayed.subtotal)}</span>
+              <span className="fw-bold text-primary">
+                {fmtMoney(sumDisplayed.subtotal)}
+              </span>
             </div>
 
             <div className="d-flex justify-content-between mb-2">
               <span className="fw-semibold text-secondary">ยอดสุทธิทั้งหมด</span>
-              <span className="fw-bold text-success">{fmtMoney(sumDisplayed.total)}</span>
+              <span className="fw-bold text-success">
+                {fmtMoney(sumDisplayed.total)}
+              </span>
             </div>
 
             <hr className="my-2" />
@@ -1032,10 +1076,15 @@ function QuotationPage({
 
           <Col xs="auto">
             <Pagination className="mb-0 justify-content-center" style={{ borderRadius: 20 }}>
-              <Pagination.First disabled={currentPage === 1} onClick={() => setCurrentPage(1)} />
+              <Pagination.First
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage(1)}
+              />
               <Pagination.Prev
                 disabled={currentPage === 1}
-                onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                onClick={() =>
+                  setCurrentPage(Math.max(1, currentPage - 1))
+                }
               />
 
               {Array.from({ length: pageCount }, (_, i) => (
@@ -1051,7 +1100,8 @@ function QuotationPage({
                     fontWeight: 600,
                     background: i + 1 === currentPage ? "#4285f4" : undefined,
                     color: i + 1 === currentPage ? "#fff" : undefined,
-                    boxShadow: i + 1 === currentPage ? "0 2px 8px #e3edff" : undefined,
+                    boxShadow:
+                      i + 1 === currentPage ? "0 2px 8px #e3edff" : undefined,
                   }}
                 >
                   {i + 1}
@@ -1060,9 +1110,14 @@ function QuotationPage({
 
               <Pagination.Next
                 disabled={currentPage === pageCount}
-                onClick={() => setCurrentPage(Math.min(pageCount, currentPage + 1))}
+                onClick={() =>
+                  setCurrentPage(Math.min(pageCount, currentPage + 1))
+                }
               />
-              <Pagination.Last disabled={currentPage === pageCount} onClick={() => setCurrentPage(pageCount)} />
+              <Pagination.Last
+                disabled={currentPage === pageCount}
+                onClick={() => setCurrentPage(pageCount)}
+              />
             </Pagination>
           </Col>
         </Row>

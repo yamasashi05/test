@@ -22,38 +22,37 @@ function ExportModal({
     },
     docType = "quotation",
 }) {
-
     const baseFields = [
-        { name: 'id', label: 'ID', checked: true },
-        { name: 'company_id', label: 'Company ID', checked: true },
-        { name: 'quotation_id', label: 'Quotation ID', checked: true },
-        { name: 'company_name', label: 'บริษัท', checked: true },
-        { name: 'team_id', label: 'Team ID', checked: true },
-        { name: 'quotation_no', label: 'เลขที่ใบเสนอราคา', checked: true },
-        { name: 'quotation_date', label: 'วันที่', checked: true },
-        { name: 'status', label: 'สถานะ', checked: true },
-        { name: 'invoice_ref', label: 'ใบแจ้งหนี้/ส่งของ', checked: true },
-        { name: 'receipt_refs', label: 'เลขที่ใบเสร็จรับเงิน', checked: true },
-        { name: 'customer_name', label: 'ชื่อลูกค้า', checked: true },
-        { name: 'customer_tax_id', label: 'เลขประจำตัวผู้เสียภาษี', checked: true },
-        { name: 'customer_address', label: 'ที่อยู่ลูกค้า', checked: true },
-        { name: 'contact_name', label: 'ผู้ติดต่อ', checked: true },
-        { name: 'contact_phone', label: 'เบอร์โทร', checked: true },
-        { name: 'project_name', label: 'ชื่อโปรเจกต์', checked: true },
-        { name: 'sales_channel', label: 'ช่องทางขาย', checked: true },
-        { name: 'sales_person', label: 'ผู้เสนอขาย', checked: true },
-        { name: 'subtotal', label: 'ยอดก่อนส่วนลด', checked: true },
-        { name: 'discount', label: 'ส่วนลด', checked: true },
-        { name: 'vat7', label: 'VAT 7%', checked: true },
-        { name: 'vat', label: 'ภาษี', checked: true },
-        { name: 'total', label: 'ยอดรวม', checked: true },
-        { name: 'withholding_percent', label: 'หัก ณ ที่จ่าย (%)', checked: true },
-        { name: 'withholding_amount', label: 'หัก ณ ที่จ่าย (บาท)', checked: true },
-        { name: 'grand_total', label: 'ต้องชำระ', checked: true },
-        { name: 'notes', label: 'หมายเหตุ', checked: true },
-        { name: 'created_by', label: 'ผู้สร้าง', checked: true },
-        { name: 'created_at', label: 'สร้างเมื่อ', checked: true },
-        { name: 'updated_at', label: 'อัปเดตเมื่อ', checked: true },
+        { name: "id", label: "ID", checked: true },
+        { name: "company_id", label: "Company ID", checked: true },
+        { name: "quotation_id", label: "Quotation ID", checked: true },
+        { name: "company_name", label: "บริษัท", checked: true },
+        { name: "team_id", label: "Team ID", checked: true },
+        { name: "quotation_no", label: "เลขที่ใบเสนอราคา", checked: true },
+        { name: "quotation_date", label: "วันที่", checked: true },
+        { name: "status", label: "สถานะ", checked: true },
+        { name: "invoice_ref", label: "ใบแจ้งหนี้/ส่งของ", checked: true },
+        { name: "receipt_refs", label: "เลขที่ใบเสร็จรับเงิน", checked: true },
+        { name: "customer_name", label: "ชื่อลูกค้า", checked: true },
+        { name: "customer_tax_id", label: "เลขประจำตัวผู้เสียภาษี", checked: true },
+        { name: "customer_address", label: "ที่อยู่ลูกค้า", checked: true },
+        { name: "contact_name", label: "ผู้ติดต่อ", checked: true },
+        { name: "contact_phone", label: "เบอร์โทร", checked: true },
+        { name: "project_name", label: "ชื่อโปรเจกต์", checked: true },
+        { name: "sales_channel", label: "ช่องทางขาย", checked: true },
+        { name: "sales_person", label: "ผู้เสนอขาย", checked: true },
+        { name: "subtotal", label: "ยอดก่อนส่วนลด", checked: true },
+        { name: "discount", label: "ส่วนลด", checked: true },
+        { name: "vat7", label: "VAT 7%", checked: true },
+        { name: "vat", label: "ภาษี", checked: true },
+        { name: "total", label: "ยอดรวม", checked: true },
+        { name: "withholding_percent", label: "หัก ณ ที่จ่าย (%)", checked: true },
+        { name: "withholding_amount", label: "หัก ณ ที่จ่าย (บาท)", checked: true },
+        { name: "grand_total", label: "ต้องชำระ", checked: true },
+        { name: "notes", label: "หมายเหตุ", checked: true },
+        { name: "created_by", label: "ผู้สร้าง", checked: true },
+        { name: "created_at", label: "สร้างเมื่อ", checked: true },
+        { name: "updated_at", label: "อัปเดตเมื่อ", checked: true },
     ];
 
     const moveAfter = (arr, keyToMove, afterKey) => {
@@ -67,32 +66,55 @@ function ExportModal({
     };
 
     const initialFields = useMemo(() => {
-        // invoice: เปลี่ยน label invoice_ref + เพิ่ม item_description
+        // กรณีไม่ใช่ invoice (quotation / receipt)
         if (docType !== "invoice") {
-            // ให้ VAT(%) อยู่หลัง vat เสมอ
             const clone = [...baseFields].map((f) => ({ ...f }));
+
+            // VAT7 ให้อยู่หลัง VAT
             moveAfter(clone, "vat7", "vat");
-            moveAfter(clone, "withholding_percent", "grand_total");
+
+            // total → WHT% → WHT amount → grand_total
+            moveAfter(clone, "withholding_percent", "total");
             moveAfter(clone, "withholding_amount", "withholding_percent");
+            moveAfter(clone, "grand_total", "withholding_amount");
+
+            // 🔴 ถ้าเป็น Quotation ให้ตัดคอลัมน์ "ต้องชำระ" (grand_total) ทิ้งไปเลย
+            if (docType === "quotation") {
+                return clone.filter((f) => f.name !== "grand_total");
+            }
+
             return clone;
         }
 
+        // ✅ invoice mode
         const clone = [...baseFields].map((f) => ({ ...f }));
 
-        // ปรับ label invoice_ref ในโหมด invoice
+        // เปลี่ยน label invoice_ref
         const idxInvoiceRef = clone.findIndex((f) => f.name === "invoice_ref");
-        if (idxInvoiceRef >= 0) clone[idxInvoiceRef] = { ...clone[idxInvoiceRef], label: "เลขที่ใบแจ้งหนี้" };
+        if (idxInvoiceRef >= 0) {
+            clone[idxInvoiceRef] = {
+                ...clone[idxInvoiceRef],
+                label: "เลขที่ใบแจ้งหนี้",
+            };
+        }
 
         // เพิ่ม item_description หลัง project_name
         const projectIdx = clone.findIndex((f) => f.name === "project_name");
-        if (projectIdx >= 0) clone.splice(projectIdx + 1, 0, { name: "item_description", label: "ชื่อสินค้า/บริการ", checked: true });
+        if (projectIdx >= 0) {
+            clone.splice(projectIdx + 1, 0, {
+                name: "item_description",
+                label: "ชื่อสินค้า/บริการ",
+                checked: true,
+            });
+        }
 
-        // จัดตำแหน่ง VAT(%) ให้อยู่หลัง vat
+        // VAT7 หลัง VAT
         moveAfter(clone, "vat7", "vat");
 
-        // ย้ำให้ withholding อยู่หลัง grand_total
-        moveAfter(clone, "withholding_percent", "grand_total");
+        // total → WHT% → WHT amount → grand_total
+        moveAfter(clone, "withholding_percent", "total");
         moveAfter(clone, "withholding_amount", "withholding_percent");
+        moveAfter(clone, "grand_total", "withholding_amount");
 
         return clone;
     }, [docType]);
@@ -106,7 +128,7 @@ function ExportModal({
     };
 
     // -----------------------------
-    // ✅ Styling / Formats
+    // Styling / Formats
     // -----------------------------
     const PEAK = {
         font: { name: "Calibri", size: 11 },
@@ -261,7 +283,6 @@ function ExportModal({
                 if (!c) return;
                 const cell = row.getCell(c);
 
-                // ✅ null => ปล่อยว่าง (ไม่ต้องเซ็ต 0)
                 if (cell.value === null || cell.value === "") return;
 
                 if (typeof cell.value !== "number") {
@@ -277,7 +298,6 @@ function ExportModal({
                 if (!c) return;
                 const cell = row.getCell(c);
 
-                // ✅ null => ว่าง ไม่โชว์ 0.00%
                 if (cell.value === null || cell.value === "") return;
 
                 if (typeof cell.value === "number") {
@@ -355,7 +375,7 @@ function ExportModal({
     };
 
     // -----------------------------
-    // ✅ Status label (เหมือนเดิม)
+    // Status label
     // -----------------------------
     const deriveStatusLabel = (row) => {
         if (docType === "invoice") {
@@ -382,7 +402,7 @@ function ExportModal({
     };
 
     // -----------------------------
-    // ✅ Meta block
+    // Meta block
     // -----------------------------
     const addReportMetaBlock = (ws, meta, titleRowNumber = 1) => {
         const lastCol = ws.columnCount || 1;
@@ -454,7 +474,7 @@ function ExportModal({
     };
 
     // -----------------------------
-    // ✅ invoice helpers (เหมือนเดิม + ใช้ VAT% (7%) แบบไม่โชว์ 0.00%)
+    // invoice helpers
     // -----------------------------
     const getInvoiceKey = (item) => {
         const key =
@@ -479,9 +499,16 @@ function ExportModal({
     };
 
     const parseWhtCandidates = (item) => {
-        const itemWhtAmount = item.item_wht_amount != null && item.item_wht_amount !== "" ? Number(item.item_wht_amount) : null;
-        const invoiceWhtAmount = item.withholding_amount != null && item.withholding_amount !== "" ? Number(item.withholding_amount) : null;
-        const invoiceWhtPercent = Number(item.withholding_percent ?? item.wht_percent ?? item.wht_value ?? 0) || 0;
+        const itemWhtAmount =
+            item.item_wht_amount != null && item.item_wht_amount !== ""
+                ? Number(item.item_wht_amount)
+                : null;
+        const invoiceWhtAmount =
+            item.withholding_amount != null && item.withholding_amount !== ""
+                ? Number(item.withholding_amount)
+                : null;
+        const invoiceWhtPercent =
+            Number(item.withholding_percent ?? item.wht_percent ?? item.wht_value ?? 0) || 0;
 
         return {
             itemWhtAmount: Number.isFinite(itemWhtAmount) ? itemWhtAmount : null,
@@ -490,9 +517,20 @@ function ExportModal({
         };
     };
 
+    // -----------------------------
+    // handleExport
+    // -----------------------------
     const handleExport = async () => {
         const selected = fields.filter((f) => f.checked);
-        const selectedFieldNames = selected.map((f) => f.name);
+
+        // รายชื่อ field ที่เลือก
+        let selectedFieldNames = selected.map((f) => f.name);
+
+        // 🔴 ถ้าเป็น Quotation ให้ตัด grand_total ออกจากการ export เสมอ
+        if (docType === "quotation") {
+            selectedFieldNames = selectedFieldNames.filter((name) => name !== "grand_total");
+        }
+
         if (selectedFieldNames.length === 0 || quotationIds.length === 0) return;
 
         try {
@@ -513,10 +551,13 @@ function ExportModal({
                 pageSetup: { fitToPage: true, fitToWidth: 1 },
             });
 
-            quoteSheet.columns = selected.map((f) => ({
-                header: f.label,
-                key: f.name,
-            }));
+            // ใช้เฉพาะ fields ที่ยังอยู่หลัง filter (ไม่มี grand_total ในกรณี quotation)
+            quoteSheet.columns = selected
+                .filter((f) => selectedFieldNames.includes(f.name))
+                .map((f) => ({
+                    header: f.label,
+                    key: f.name,
+                }));
 
             // Title row
             quoteSheet.insertRow(1, {});
@@ -532,10 +573,9 @@ function ExportModal({
             const quoteHeaderRowNumber = addReportMetaBlock(quoteSheet, meta, 1);
 
             // -----------------------------
-            // ✅ เติมข้อมูลลง Sheet
+            // เติมข้อมูล: invoice + quotation ใช้ logic เดียวกัน (line item)
             // -----------------------------
-            if (docType === "invoice") {
-                // enrich item rows
+            if (docType === "invoice" || docType === "quotation") {
                 const enriched = data.map((item) => {
                     const qty = Number(item.quantity) || 0;
                     const unitPrice = Number(item.unit_price) || 0;
@@ -551,7 +591,8 @@ function ExportModal({
 
                     const lineTotal = lineSubtotal - lineDiscount + vatAmount;
 
-                    const { itemWhtAmount, invoiceWhtAmount, invoiceWhtPercent } = parseWhtCandidates(item);
+                    const { itemWhtAmount, invoiceWhtAmount, invoiceWhtPercent } =
+                        parseWhtCandidates(item);
 
                     const itemName = getItemDisplayName(item);
 
@@ -576,7 +617,6 @@ function ExportModal({
                     };
                 });
 
-                // aggregate per invoice
                 const invoiceAgg = {};
                 enriched.forEach((e) => {
                     const k = e.invoiceKey;
@@ -596,10 +636,17 @@ function ExportModal({
 
                     invoiceAgg[k].total += Number(e.lineTotal || 0);
 
-                    if (invoiceAgg[k].invoiceWhtCandidate == null && e.invoiceWhtAmount != null && e.invoiceWhtAmount > 0) {
+                    if (
+                        invoiceAgg[k].invoiceWhtCandidate == null &&
+                        e.invoiceWhtAmount != null &&
+                        e.invoiceWhtAmount > 0
+                    ) {
                         invoiceAgg[k].invoiceWhtCandidate = e.invoiceWhtAmount;
                     }
-                    if ((invoiceAgg[k].invoiceWhtPercent || 0) <= 0 && (e.invoiceWhtPercent || 0) > 0) {
+                    if (
+                        (invoiceAgg[k].invoiceWhtPercent || 0) <= 0 &&
+                        (e.invoiceWhtPercent || 0) > 0
+                    ) {
                         invoiceAgg[k].invoiceWhtPercent = e.invoiceWhtPercent;
                     }
 
@@ -613,7 +660,6 @@ function ExportModal({
                     }
                 });
 
-                // finalize per invoice
                 Object.keys(invoiceAgg).forEach((k) => {
                     const a = invoiceAgg[k];
 
@@ -650,7 +696,6 @@ function ExportModal({
 
                 enriched.forEach((e) => {
                     const k = e.invoiceKey;
-
                     const showWhtOnThisRow = e.whtApplicable === true;
 
                     const row = {};
@@ -661,29 +706,29 @@ function ExportModal({
                             row[f] = e.lineSubtotal;
                         } else if (f === "discount") {
                             row[f] = e.lineDiscount;
-                        } else if (f === 'vat') {
+                        } else if (f === "vat") {
                             row[f] = e.vatAmount;
-                        } else if (f === 'vat7') {
+                        } else if (f === "vat7") {
                             row[f] = Number(e.item.item_vat_percent) === 7 ? 7 : 0;
-                        } else if (f === 'total') {
+                        } else if (f === "total") {
                             row[f] = e.lineTotal;
-                        } else if (f === 'grand_total') {
-                            row[f] = grandTotalShown.has(k) ? '' : invoiceAgg[k]?.grandTotal ?? 0;
-                        } else if (f === 'withholding_percent') {
+                        } else if (f === "grand_total") {
+                            // ⚠️ Quotation จะไม่เข้าบรรทัดนี้ เพราะเรา filter ทิ้งแล้ว
+                            row[f] = grandTotalShown.has(k) ? "" : invoiceAgg[k]?.grandTotal ?? 0;
+                        } else if (f === "withholding_percent") {
                             row[f] = showWhtOnThisRow
-                                ? (Number(e.item.withholding_percent) || 0)
+                                ? Number(e.item.withholding_percent) || 0
                                 : 0;
-                        } else if (f === 'withholding_amount') {
+                        } else if (f === "withholding_amount") {
                             row[f] = showWhtOnThisRow
-                                ? (Number(e.item.withholding_amount) || 0)
+                                ? Number(e.item.withholding_amount) || 0
                                 : 0;
                         } else {
                             row[f] = e.item[f] ?? "";
                         }
                     });
 
-
-                    if (selectedFieldNames.includes('status')) {
+                    if (selectedFieldNames.includes("status")) {
                         row.status = deriveStatusLabel(e.item);
                     }
 
@@ -691,7 +736,7 @@ function ExportModal({
                     grandTotalShown.add(k);
                 });
             } else {
-                // quotation/receipt: group by quotation_id
+                // receipt / อื่น ๆ (ถ้ามี) ใช้แบบ group header
                 const grouped = groupBy(data, "quotation_id");
 
                 grouped.forEach((group) => {
@@ -705,7 +750,6 @@ function ExportModal({
                         if (f === "vat") {
                             row[f] = vatAmount;
                         } else if (f === "vat7") {
-                            // ✅ ว่างถ้าไม่มี VAT หรือไม่ใช่ 7%
                             row[f] = vatAmount > 0 && vatPercent === 7 ? 7 : null;
                         } else {
                             row[f] = q[f] ?? "";
@@ -721,7 +765,7 @@ function ExportModal({
             }
 
             // -----------------------------
-            // ✅ Apply Formats
+            // Apply formats
             // -----------------------------
             const quoteKeyToColIndex = {};
             quoteSheet.columns.forEach((col, idx) => {
@@ -732,21 +776,23 @@ function ExportModal({
             applyFreezeAndFilter(quoteSheet, quoteHeaderRowNumber);
 
             applyFormatsByKey(quoteSheet, quoteKeyToColIndex, {
-                moneyKeys: ['subtotal', 'discount', 'vat', 'total', 'grand_total', 'withholding_amount'],
-                percentKeys: ['withholding_percent', 'vat7'],
-                dateKeys: ['quotation_date'],
-                dateTimeKeys: ['created_at', 'updated_at'],
-                centerKeys: ['status', 'invoice_ref', 'receipt_refs', 'customer_tax_id', 'contact_phone'],
-                leftKeys: ['customer_address', 'notes', 'customer_name', 'project_name', 'company_name', 'item_description'],
+                moneyKeys: ["subtotal", "discount", "vat", "total", "grand_total", "withholding_amount"],
+                percentKeys: ["withholding_percent", "vat7"],
+                dateKeys: ["quotation_date"],
+                dateTimeKeys: ["created_at", "updated_at"],
+                centerKeys: ["status", "invoice_ref", "receipt_refs", "customer_tax_id", "contact_phone"],
+                leftKeys: ["customer_address", "notes", "customer_name", "project_name", "company_name", "item_description"],
                 startRow: quoteHeaderRowNumber + 1,
             });
 
             applyPeakTableBorders(quoteSheet, quoteHeaderRowNumber);
 
             const groupColIndex =
-                docType === "invoice"
-                    ? quoteKeyToColIndex.invoice_ref
-                    : quoteKeyToColIndex.quotation_no || quoteKeyToColIndex.quotation_id || quoteKeyToColIndex.id;
+                quoteKeyToColIndex.invoice_ref ||
+                quoteKeyToColIndex.quotation_no ||
+                quoteKeyToColIndex.quotation_id ||
+                quoteKeyToColIndex.id;
+
             if (groupColIndex) {
                 addGroupSeparators(quoteSheet, quoteHeaderRowNumber, groupColIndex);
             }
@@ -755,7 +801,7 @@ function ExportModal({
             autoWidthColumns(quoteSheet, 10, 90, 2, quoteHeaderRowNumber);
 
             // -----------------------------
-            // ✅ Items sheet (เหมือนเดิม)
+            // Items sheet
             // -----------------------------
             const itemSheet = workbook.addWorksheet("Items", {
                 properties: { defaultRowHeight: 18 },
