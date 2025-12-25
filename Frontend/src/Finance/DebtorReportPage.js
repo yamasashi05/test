@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { Spinner } from "react-bootstrap";
+import * as XLSX from "xlsx";
 import "./DebtorReportPage.css";
 
 const thisYear = new Date().getFullYear();
@@ -30,7 +31,7 @@ const langG = {
 
         searchPlaceholder: "ชื่อลูกค้า / เลขที่ใบแจ้งหนี้",
         refresh: "รีเฟรช",
-        exportCsv: "ส่งออก CSV",
+        exportCsv: "ส่งออก Excel",
 
         kpiOutstanding: "ยอดคงค้าง",
         kpiOverdue: "ยอดเกินกำหนด",
@@ -83,7 +84,7 @@ const langG = {
 
         searchPlaceholder: "Customer / Invoice no.",
         refresh: "Refresh",
-        exportCsv: "Export CSV",
+        exportCsv: "Export Excel",
 
         kpiOutstanding: "Outstanding",
         kpiOverdue: "Overdue",
@@ -172,7 +173,20 @@ const MOCK_DEBTORS = [
     },
 ];
 
-const months = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const months = [
+    "ม.ค.",
+    "ก.พ.",
+    "มี.ค.",
+    "เม.ย.",
+    "พ.ค.",
+    "มิ.ย.",
+    "ก.ค.",
+    "ส.ค.",
+    "ก.ย.",
+    "ต.ค.",
+    "พ.ย.",
+    "ธ.ค.",
+];
 
 const getMonthFromDate = (v) => {
     if (!v) return null;
@@ -186,7 +200,6 @@ const getMonthFromDate = (v) => {
     return Number.isFinite(mm) ? mm : null;
 };
 
-
 const daysDiff = (a, b) => {
     const A = a ? new Date(a) : null;
     const B = b ? new Date(b) : null;
@@ -196,17 +209,19 @@ const daysDiff = (a, b) => {
 };
 
 const fmtMoney = (n, locale = "th-TH") =>
-    Number(n || 0).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    Number(n || 0).toLocaleString(locale, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
 
-const fmtInt = (n, locale = "th-TH") => Number(n || 0).toLocaleString(locale);
+const fmtInt = (n, locale = "th-TH") =>
+    Number(n || 0).toLocaleString(locale);
 
-// ✅ แปลง ISO เช่น 2025-12-05T17:00:00.000Z -> 05/12/2025 (หรือ 5 ธ.ค. 2025)
+// ใช้แสดงในตารางหน้าเว็บ
 const fmtDate = (v, locale = "th-TH") => {
     if (!v) return "-";
     const d = new Date(v);
-    if (isNaN(d)) return String(v); // กันเคสข้อมูลแปลก
-
-    // แบบสั้น อ่านง่าย
+    if (isNaN(d)) return String(v);
     return d.toLocaleDateString(locale, {
         year: "numeric",
         month: "2-digit",
@@ -214,36 +229,25 @@ const fmtDate = (v, locale = "th-TH") => {
     });
 };
 
-
-const toCsv = (rows) => {
-    const headers = [
-        "customer_name",
-        "invoice_ref",
-        "invoice_date",
-        "due_date",
-        "days_past_due",
-        "invoice_total",
-        "paid_amount",
-        "outstanding_amount",
-        "status",
-    ];
-    const escape = (v) => {
-        const s = String(v ?? "");
-        if (s.includes('"') || s.includes(",") || s.includes("\n")) return `"${s.replace(/"/g, '""')}"`;
-        return s;
-    };
-    const lines = [headers.join(","), ...rows.map((r) => headers.map((h) => escape(r[h])).join(","))];
-    return lines.join("\n");
+// ใช้สำหรับ export Excel: dd/MM/yyyy (ปี ค.ศ.)
+const fmtDateCsv = (v) => {
+    if (!v) return "";
+    const d = new Date(v);
+    if (isNaN(d)) return String(v);
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
 };
 
-// ✅ กันหลายรูปแบบ response: res.data.data / res.data / []
+// กันหลายรูปแบบ response: res.data.data / res.data / []
 const pickArray = (res) => {
     const a = res?.data?.data ?? res?.data ?? res;
     return Array.isArray(a) ? a : [];
 };
 
 /**
- * ✅ กรองไม่ให้เป็น Quotation / เอกสารอื่น
+ * กรองไม่ให้เป็น Quotation / เอกสารอื่น
  */
 const isInvoiceDoc = (row) => {
     const docType = String(row?.document_type || row?.type || "").toLowerCase();
@@ -266,7 +270,7 @@ const isInvoiceDoc = (row) => {
     return true;
 };
 
-// ✅ normalize invoice_status เป็น paid/partial/current/overdue (fallback คำนวณได้)
+// normalize invoice_status เป็น paid/partial/current/overdue (fallback คำนวณได้)
 const normalizeInvoiceStatus = (raw) => {
     const s = String(raw || "").trim().toLowerCase();
     if (!s) return "";
@@ -274,7 +278,8 @@ const normalizeInvoiceStatus = (raw) => {
     if (s === "cancelled" || s === "canceled") return "cancelled";
 
     if (["paid", "settled", "completed", "done"].includes(s)) return "paid";
-    if (["partial", "partially_paid", "partial_paid", "partialpaid"].includes(s)) return "partial";
+    if (["partial", "partially_paid", "partial_paid", "partialpaid"].includes(s))
+        return "partial";
 
     if (["overdue", "late", "past_due", "pastdue"].includes(s)) return "overdue";
     if (["current"].includes(s)) return "current";
@@ -283,20 +288,33 @@ const normalizeInvoiceStatus = (raw) => {
     return "";
 };
 
-export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true, readOnly = true }) {
+export default function DebtorsReportPage({
+    companyId,
+    teamId,
+    hideNavbar = true,
+    readOnly = true,
+}) {
     // language
     const [language, setLanguage] = useState(
-        (localStorage.getItem("language") || "th").toLowerCase().startsWith("en") ? "en" : "th"
+        (localStorage.getItem("language") || "th").toLowerCase().startsWith("en")
+            ? "en"
+            : "th"
     );
 
     useEffect(() => {
         const onLangEvt = (e) => {
-            const next = (e.detail || localStorage.getItem("language") || "th").toLowerCase().startsWith("en") ? "en" : "th";
+            const next = (e.detail || localStorage.getItem("language") || "th")
+                .toLowerCase()
+                .startsWith("en")
+                ? "en"
+                : "th";
             setLanguage(next);
         };
         const onStorage = (e) => {
             if (e.key === "language") {
-                const next = (e.newValue || "th").toLowerCase().startsWith("en") ? "en" : "th";
+                const next = (e.newValue || "th").toLowerCase().startsWith("en")
+                    ? "en"
+                    : "th";
                 setLanguage(next);
             }
         };
@@ -314,8 +332,10 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
     const locale = language === "en" ? "en-US" : "th-TH";
     const apiBase = process.env.REACT_APP_API_URL;
 
-    // ✅ resolve teamId สำหรับเคส /all/... ที่มักไม่ได้ส่ง props ลงมา
-    const [resolvedTeamId, setResolvedTeamId] = useState(teamId || localStorage.getItem("team_id") || "");
+    // resolve teamId สำหรับเคส /all/...
+    const [resolvedTeamId, setResolvedTeamId] = useState(
+        teamId || localStorage.getItem("team_id") || ""
+    );
 
     useEffect(() => {
         if (teamId) setResolvedTeamId(teamId);
@@ -336,7 +356,10 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
                     localStorage.setItem("team_id", String(tid));
                 }
             } catch (e) {
-                console.warn("DebtorsReportPage: cannot resolve teamId from /api/me", e);
+                console.warn(
+                    "DebtorsReportPage: cannot resolve teamId from /api/me",
+                    e
+                );
             }
         };
         fetchMe();
@@ -364,13 +387,22 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
     const [loading, setLoading] = useState(true);
     const [rows, setRows] = useState([]);
 
-    // ✅ dropdown รายชื่อลูกค้า: เลือกแล้วก็ยังโชว์ทั้งหมดให้เปลี่ยนได้
+    // dropdown รายชื่อลูกค้า
     const customerSuggestions = useMemo(() => {
         const qq = q.trim().toLowerCase();
-        const names = Array.from(new Set((rows || []).map((r) => String(r.customer_name || "").trim()).filter(Boolean)));
+        const names = Array.from(
+            new Set(
+                (rows || [])
+                    .map((r) => String(r.customer_name || "").trim())
+                    .filter(Boolean)
+            )
+        );
 
         const isExactMatch = qq && names.some((n) => n.toLowerCase() === qq);
-        const filtered = !qq || isExactMatch ? names : names.filter((n) => n.toLowerCase().includes(qq));
+        const filtered =
+            !qq || isExactMatch
+                ? names
+                : names.filter((n) => n.toLowerCase().includes(qq));
 
         return filtered.slice(0, 12);
     }, [rows, q]);
@@ -379,7 +411,7 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
         setQ(name);
         setActiveIndex(-1);
         requestAnimationFrame(() => searchInputRef.current?.focus());
-        setIsSuggestOpen(true); // ✅ ไม่ปิด
+        setIsSuggestOpen(true);
     };
 
     const onSearchKeyDown = (e) => {
@@ -387,7 +419,9 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
 
         if (e.key === "ArrowDown") {
             e.preventDefault();
-            setActiveIndex((i) => Math.min(i + 1, customerSuggestions.length - 1));
+            setActiveIndex((i) =>
+                Math.min(i + 1, customerSuggestions.length - 1)
+            );
         } else if (e.key === "ArrowUp") {
             e.preventDefault();
             setActiveIndex((i) => Math.max(i - 1, 0));
@@ -412,20 +446,30 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
             }
         };
         document.addEventListener("mousedown", onClickOutside);
-        return () => document.removeEventListener("mousedown", onClickOutside);
+        return () =>
+            document.removeEventListener("mousedown", onClickOutside);
     }, []);
 
-    // KPI
+    // KPI summary
     const computeSummaryFromRows = (rs) => {
-        const outstanding_total = rs.reduce((s, r) => s + Number(r.outstanding_amount || 0), 0);
+        const outstanding_total = rs.reduce(
+            (s, r) => s + Number(r.outstanding_amount || 0),
+            0
+        );
 
         const overdue_total = rs.reduce((s, r) => {
             const dpd = Number(r.days_past_due || 0);
             return s + (dpd > 0 ? Number(r.outstanding_amount || 0) : 0);
         }, 0);
 
-        const invoices_count = rs.filter((r) => Number(r.outstanding_amount || 0) > 0).length;
-        const custSet = new Set(rs.filter((r) => Number(r.outstanding_amount || 0) > 0).map((r) => String(r.customer_name || "")));
+        const invoices_count = rs.filter(
+            (r) => Number(r.outstanding_amount || 0) > 0
+        ).length;
+        const custSet = new Set(
+            rs
+                .filter((r) => Number(r.outstanding_amount || 0) > 0)
+                .map((r) => String(r.customer_name || ""))
+        );
 
         const aging = { d0_30: 0, d31_60: 0, d61_90: 0, d90p: 0 };
         rs.forEach((r) => {
@@ -438,15 +482,23 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
             else aging.d90p += amt;
         });
 
-        return { outstanding_total, overdue_total, invoices_count, customers_count: custSet.size, aging };
+        return {
+            outstanding_total,
+            overdue_total,
+            invoices_count,
+            customers_count: custSet.size,
+            aging,
+        };
     };
 
-    // ✅ สถานะ: ใช้ invoice_status เป็นหลัก ถ้าไม่ชัด -> fallback คำนวณ
+    // normalize rows
     const computedRows = useMemo(() => {
         const now = new Date();
 
         const normalized = (rows || []).map((r) => {
-            const invoiceTotal = Number(r.total ?? r.invoice_total ?? r.total_amount ?? 0);
+            const invoiceTotal = Number(
+                r.total ?? r.invoice_total ?? r.total_amount ?? 0
+            );
             const paid = Number(r.paid_amount ?? 0);
             const outstanding = Math.max(0, invoiceTotal - paid);
 
@@ -456,14 +508,24 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
             const dpd = due ? daysDiff(now, due) : null;
 
             const statusAuto =
-                outstanding <= 0 ? "paid" : paid > 0 ? "partial" : dpd != null && dpd > 0 ? "overdue" : "current";
+                outstanding <= 0
+                    ? "paid"
+                    : paid > 0
+                        ? "partial"
+                        : dpd != null && dpd > 0
+                            ? "overdue"
+                            : "current";
 
             const invStatusNorm = normalizeInvoiceStatus(r.invoice_status);
-            const statusFinal = invStatusNorm && invStatusNorm !== "cancelled" ? invStatusNorm : statusAuto;
+            const statusFinal =
+                invStatusNorm && invStatusNorm !== "cancelled"
+                    ? invStatusNorm
+                    : statusAuto;
 
             return {
                 customer_name: r.customer_name || r.customer || "-",
-                invoice_ref: r.invoice_ref || r.invoice_no || r.ref || `#${r.id ?? ""}`,
+                invoice_ref:
+                    r.invoice_ref || r.invoice_no || r.ref || `#${r.id ?? ""}`,
                 invoice_date: invDate || "",
                 due_date: due || "",
                 days_past_due: dpd == null ? "" : dpd,
@@ -481,7 +543,10 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
             })
             : normalized;
 
-        const statusFiltered = status === "all" ? monthFiltered : monthFiltered.filter((r) => r.status === status);
+        const statusFiltered =
+            status === "all"
+                ? monthFiltered
+                : monthFiltered.filter((r) => r.status === status);
 
         const qq = q.trim().toLowerCase();
         const queryFiltered = !qq
@@ -501,10 +566,16 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
         return computedRows.slice(start, start + pageSize);
     }, [computedRows, page, pageSize]);
 
-    const totalPages = Math.max(1, Math.ceil((computedRows.length || 0) / pageSize));
-    const kpi = useMemo(() => computeSummaryFromRows(computedRows), [computedRows]);
+    const totalPages = Math.max(
+        1,
+        Math.ceil((computedRows.length || 0) / pageSize)
+    );
+    const kpi = useMemo(
+        () => computeSummaryFromRows(computedRows),
+        [computedRows]
+    );
 
-    // ✅ Fetch: ทำเหมือน fetchQuotations (loop companies เมื่อ all)
+    // fetch invoices (เหมือน fetchQuotations)
     const fetchData = async () => {
         setLoading(true);
 
@@ -528,9 +599,11 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
                 return;
             }
 
-            // ✅ สำคัญ: ใช้ resolvedTeamId
             if (!resolvedTeamId || !resolvedCompanyId) {
-                console.log("DebtorsReport missing ids:", { resolvedCompanyId, resolvedTeamId });
+                console.log("DebtorsReport missing ids:", {
+                    resolvedCompanyId,
+                    resolvedTeamId,
+                });
                 setRows([]);
                 setPage(1);
                 return;
@@ -539,16 +612,30 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
             const headers = { Authorization: `Bearer ${token}` };
             let allData = [];
 
-            console.log("Debtors fetchData ids:", { resolvedCompanyId, resolvedTeamId, year });
+            console.log("Debtors fetchData ids:", {
+                resolvedCompanyId,
+                resolvedTeamId,
+                year,
+            });
 
             if (resolvedCompanyId === "all") {
-                // 🔹 ดึงบริษัททั้งหมดก่อน
-                const listRes = await axios.get(`${apiBase}/api/sme_company`, { headers });
-                const companies = Array.isArray(listRes.data) ? listRes.data : [];
+                const listRes = await axios.get(`${apiBase}/api/sme_company`, {
+                    headers,
+                });
+                const companies = Array.isArray(listRes.data)
+                    ? listRes.data
+                    : [];
 
                 for (const company of companies) {
-                    const params = { company_id: company.id, team_id: resolvedTeamId, limit: 500 };
-                    const res = await axios.get(`${apiBase}/api/invoices`, { params, headers });
+                    const params = {
+                        company_id: company.id,
+                        team_id: resolvedTeamId,
+                        limit: 500,
+                    };
+                    const res = await axios.get(`${apiBase}/api/invoices`, {
+                        params,
+                        headers,
+                    });
 
                     const data = Array.isArray(res?.data?.data)
                         ? res.data.data
@@ -559,8 +646,15 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
                     allData.push(...data);
                 }
             } else {
-                const params = { company_id: resolvedCompanyId, team_id: resolvedTeamId, limit: 500 };
-                const res = await axios.get(`${apiBase}/api/invoices`, { params, headers });
+                const params = {
+                    company_id: resolvedCompanyId,
+                    team_id: resolvedTeamId,
+                    limit: 500,
+                };
+                const res = await axios.get(`${apiBase}/api/invoices`, {
+                    params,
+                    headers,
+                });
 
                 allData = Array.isArray(res?.data?.data)
                     ? res.data.data
@@ -569,16 +663,20 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
                         : [];
             }
 
-            // ✅ 1) กรองให้เหลือ Invoice จริง
-            let invoicesOnly = (allData || []).filter((row) => isInvoiceDoc(row));
+            // 1) invoice only
+            let invoicesOnly = (allData || []).filter((row) =>
+                isInvoiceDoc(row)
+            );
 
-            // ✅ 2) ตัด cancelled
+            // 2) remove cancelled
             invoicesOnly = invoicesOnly.filter((row) => {
-                const st = String(row.invoice_status || row.status || "").toLowerCase();
+                const st = String(
+                    row.invoice_status || row.status || ""
+                ).toLowerCase();
                 return st !== "cancelled" && st !== "canceled";
             });
 
-            // ✅ 3) filter ปี
+            // 3) filter by year
             const yearFiltered = invoicesOnly.filter((inv) => {
                 const d = inv.invoice_date || inv.date;
                 if (!d) return true;
@@ -586,25 +684,38 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
                 return Number.isFinite(y) ? y === Number(year) : true;
             });
 
-            // ✅ 4) normalize fields
+            // 4) normalize
             const normalizedForDebtors = yearFiltered.map((inv) => ({
                 id: inv.id,
                 customer_name: inv.customer_name || inv.customer || "-",
-                invoice_ref: inv.invoice_ref || inv.invoice_no || inv.ref || `#${inv.id ?? ""}`,
+                invoice_ref:
+                    inv.invoice_ref ||
+                    inv.invoice_no ||
+                    inv.ref ||
+                    `#${inv.id ?? ""}`,
                 invoice_date: inv.invoice_date || inv.date || "",
                 due_date: inv.due_date || inv.invoice_due_date || "",
-                total: Number(inv.total ?? inv.grand_total ?? inv.amount_total ?? 0),
+                total: Number(
+                    inv.total ?? inv.grand_total ?? inv.amount_total ?? 0
+                ),
                 paid_amount: Number(inv.paid_amount ?? inv.paid_total ?? 0),
-                invoice_status: String(inv.invoice_status || inv.status || "").toLowerCase(),
+                invoice_status: String(
+                    inv.invoice_status || inv.status || ""
+                ).toLowerCase(),
             }));
 
-            console.log("Debtors normalized:", normalizedForDebtors.length);
-            console.log("Debtors sample:", normalizedForDebtors.slice(0, 5));
+            console.log(
+                "Debtors normalized:",
+                normalizedForDebtors.length
+            );
 
             setRows(normalizedForDebtors);
             setPage(1);
         } catch (err) {
-            console.warn("DebtorsReportPage: API not available, using MOCK data.", err);
+            console.warn(
+                "DebtorsReportPage: API not available, using MOCK data.",
+                err
+            );
             setRows(MOCK_DEBTORS);
             setPage(1);
         } finally {
@@ -625,28 +736,44 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
         }
     }, [month, status, q, pageSize]);
 
+    // ✅ Export เป็นไฟล์ Excel (.xlsx) จากตารางหน้าปัจจุบัน
     const onExportCsv = () => {
-        const csv = toCsv(
-            computedRows.map((r) => ({
-                customer_name: r.customer_name,
-                invoice_ref: r.invoice_ref,
-                invoice_date: r.invoice_date,
-                due_date: r.due_date,
-                days_past_due: r.days_past_due,
-                invoice_total: r.invoice_total,
-                paid_amount: r.paid_amount,
-                outstanding_amount: r.outstanding_amount,
-                status: r.status,
-            }))
-        );
+        const data = pagedRows.map((r, idx) => ({
+            ลำดับ: (page - 1) * pageSize + idx + 1,
+            ลูกค้า: r.customer_name,
+            ใบแจ้งหนี้: r.invoice_ref,
+            "วันที่ออกใบแจ้งหนี้": fmtDateCsv(r.invoice_date),
+            วันครบกำหนด: fmtDateCsv(r.due_date),
+            "เกินกำหนด (วัน)": r.days_past_due === "" ? "" : r.days_past_due,
+            ยอดรวม: r.invoice_total,
+            ชำระแล้ว: r.paid_amount,
+            คงค้าง: r.outstanding_amount,
+            สถานะ: statusLabel(t, r.status),
+        }));
 
-        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `debtors_${year}${month ? `_${month}` : ""}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
+        const ws = XLSX.utils.json_to_sheet(data, { origin: "A1" });
+
+        // ตกแต่ง: กำหนดความกว้างคอลัมน์ให้โล่งอ่านง่าย
+        ws["!cols"] = [
+            { wch: 6 }, // ลำดับ
+            { wch: 30 }, // ลูกค้า
+            { wch: 18 }, // ใบแจ้งหนี้
+            { wch: 20 }, // วันที่ออกใบแจ้งหนี้
+            { wch: 20 }, // วันครบกำหนด
+            { wch: 18 }, // เกินกำหนด (วัน)
+            { wch: 18 }, // ยอดรวม
+            { wch: 18 }, // ชำระแล้ว
+            { wch: 18 }, // คงค้าง
+            { wch: 16 }, // สถานะ
+        ];
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Debtors");
+
+        XLSX.writeFile(
+            wb,
+            `debtors_${year}${month ? `_${month}` : ""}_page_${page}.xlsx`
+        );
     };
 
     if (loading) {
@@ -667,7 +794,9 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
                         {t("debtorReportSubtitle")}{" "}
                     </p>
                 </div>
-                {readOnly && <span className="debtor-report__badge">{t("readOnly")}</span>}
+                {readOnly && (
+                    <span className="debtor-report__badge">{t("readOnly")}</span>
+                )}
             </div>
 
             {/* Filters */}
@@ -675,7 +804,11 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
                 <div className="debtor-report__filters">
                     <label className="debtor-report__field">
                         <span className="debtor-report__label">{t("filterYear")}</span>
-                        <select className="debtor-report__control" value={year} onChange={(e) => setYear(Number(e.target.value))}>
+                        <select
+                            className="debtor-report__control"
+                            value={year}
+                            onChange={(e) => setYear(Number(e.target.value))}
+                        >
                             {[thisYear, thisYear - 1, thisYear - 2].map((y) => (
                                 <option key={y} value={y}>
                                     {y}
@@ -686,7 +819,11 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
 
                     <label className="debtor-report__field">
                         <span className="debtor-report__label">{t("filterMonth")}</span>
-                        <select className="debtor-report__control" value={month} onChange={(e) => setMonth(Number(e.target.value))}>
+                        <select
+                            className="debtor-report__control"
+                            value={month}
+                            onChange={(e) => setMonth(Number(e.target.value))}
+                        >
                             <option value={0}>{t("allYear")}</option>
                             {months.map((label, index) => (
                                 <option key={index + 1} value={index + 1}>
@@ -698,7 +835,11 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
 
                     <label className="debtor-report__field">
                         <span className="debtor-report__label">{t("filterStatus")}</span>
-                        <select className="debtor-report__control" value={status} onChange={(e) => setStatus(e.target.value)}>
+                        <select
+                            className="debtor-report__control"
+                            value={status}
+                            onChange={(e) => setStatus(e.target.value)}
+                        >
                             <option value="all">{t("statusAll")}</option>
                             <option value="current">{t("statusCurrent")}</option>
                             <option value="overdue">{t("statusOverdue")}</option>
@@ -707,7 +848,10 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
                         </select>
                     </label>
 
-                    <label className="debtor-report__field debtor-report__field--grow" ref={searchWrapRef}>
+                    <label
+                        className="debtor-report__field debtor-report__field--grow"
+                        ref={searchWrapRef}
+                    >
                         <span className="debtor-report__label">{t("filterSearch")}</span>
 
                         <div className="debtor-report__autocomplete">
@@ -735,7 +879,8 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
                                         <button
                                             key={`${name}-${idx}`}
                                             type="button"
-                                            className={`debtor-report__autocomplete-item ${idx === activeIndex ? "is-active" : ""}`}
+                                            className={`debtor-report__autocomplete-item ${idx === activeIndex ? "is-active" : ""
+                                                }`}
                                             onMouseDown={(e) => e.preventDefault()}
                                             onMouseEnter={() => setActiveIndex(idx)}
                                             onClick={() => pickSuggestion(name)}
@@ -749,13 +894,21 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
                     </label>
 
                     <div className="debtor-report__actions">
-                        <button type="button" className="debtor-report__btn debtor-report__btn--ghost" onClick={fetchData}>
+                        <button
+                            type="button"
+                            className="debtor-report__btn debtor-report__btn--ghost"
+                            onClick={fetchData}
+                        >
                             {t("refresh")}
                         </button>
 
-                        {/* <button type="button" className="debtor-report__btn debtor-report__btn--primary" onClick={onExportCsv}>
-              {t("exportCsv")}
-            </button> */}
+                        <button
+                            type="button"
+                            className="debtor-report__btn debtor-report__btn--primary"
+                            onClick={onExportCsv}
+                        >
+                            {t("exportCsv")}
+                        </button>
                     </div>
                 </div>
             </section>
@@ -764,32 +917,48 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
             <section className="dashboard-card debtor-report__card">
                 <div className="debtor-report__kpis">
                     <div className="debtor-report__kpi">
-                        <div className="debtor-report__kpi-label">{t("kpiOutstanding")}</div>
+                        <div className="debtor-report__kpi-label">
+                            {t("kpiOutstanding")}
+                        </div>
                         <div className="debtor-report__kpi-value">
-                            {fmtMoney(kpi.outstanding_total, locale)} <span>{t("baht")}</span>
+                            {fmtMoney(kpi.outstanding_total, locale)}{" "}
+                            <span>{t("baht")}</span>
                         </div>
                     </div>
 
                     <div className="debtor-report__kpi debtor-report__kpi--danger">
-                        <div className="debtor-report__kpi-label">{t("kpiOverdue")}</div>
+                        <div className="debtor-report__kpi-label">
+                            {t("kpiOverdue")}
+                        </div>
                         <div className="debtor-report__kpi-value">
-                            {fmtMoney(kpi.overdue_total, locale)} <span>{t("baht")}</span>
+                            {fmtMoney(kpi.overdue_total, locale)}{" "}
+                            <span>{t("baht")}</span>
                         </div>
                     </div>
 
                     <div className="debtor-report__kpi">
-                        <div className="debtor-report__kpi-label">{t("kpiOutstandingInvoices")}</div>
-                        <div className="debtor-report__kpi-value">{fmtInt(kpi.invoices_count, locale)}</div>
+                        <div className="debtor-report__kpi-label">
+                            {t("kpiOutstandingInvoices")}
+                        </div>
+                        <div className="debtor-report__kpi-value">
+                            {fmtInt(kpi.invoices_count, locale)}
+                        </div>
                     </div>
 
                     <div className="debtor-report__kpi">
-                        <div className="debtor-report__kpi-label">{t("kpiDebtors")}</div>
-                        <div className="debtor-report__kpi-value">{fmtInt(kpi.customers_count, locale)}</div>
+                        <div className="debtor-report__kpi-label">
+                            {t("kpiDebtors")}
+                        </div>
+                        <div className="debtor-report__kpi-value">
+                            {fmtInt(kpi.customers_count, locale)}
+                        </div>
                     </div>
                 </div>
 
                 <div className="debtor-report__aging">
-                    <div className="debtor-report__aging-title">{t("agingTitle")}</div>
+                    <div className="debtor-report__aging-title">
+                        {t("agingTitle")}
+                    </div>
                     <div className="debtor-report__aging-grid">
                         <div className="debtor-report__aging-item">
                             <span>0–30</span>
@@ -817,15 +986,25 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
                     <table className="debtor-report__table">
                         <thead>
                             <tr>
-                                <th className="debtor-report__col--no">{t("tableNo")}</th>
+                                <th className="debtor-report__col--no">
+                                    {t("tableNo")}
+                                </th>
                                 <th>{t("tableCustomer")}</th>
                                 <th>{t("tableInvoice")}</th>
                                 <th>{t("tableInvoiceDate")}</th>
                                 <th>{t("tableDueDate")}</th>
-                                <th className="debtor-report__col--num">{t("tableDPD")}</th>
-                                <th className="debtor-report__col--num">{t("tableTotal")}</th>
-                                <th className="debtor-report__col--num">{t("tablePaid")}</th>
-                                <th className="debtor-report__col--num">{t("tableOutstanding")}</th>
+                                <th className="debtor-report__col--num">
+                                    {t("tableDPD")}
+                                </th>
+                                <th className="debtor-report__col--num">
+                                    {t("tableTotal")}
+                                </th>
+                                <th className="debtor-report__col--num">
+                                    {t("tablePaid")}
+                                </th>
+                                <th className="debtor-report__col--num">
+                                    {t("tableOutstanding")}
+                                </th>
                                 <th>{t("tableStatus")}</th>
                             </tr>
                         </thead>
@@ -833,24 +1012,49 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
                         <tbody>
                             {pagedRows.length === 0 ? (
                                 <tr>
-                                    <td colSpan={10} className="debtor-report__empty">
+                                    <td
+                                        colSpan={10}
+                                        className="debtor-report__empty"
+                                    >
                                         {t("noDataFound")}
                                     </td>
                                 </tr>
                             ) : (
                                 pagedRows.map((r, idx) => (
-                                    <tr key={`${r.invoice_ref}-${idx}`} className="debtor-report__row">
-                                        <td className="debtor-report__col--no">{(page - 1) * pageSize + idx + 1}</td>
-                                        <td className="debtor-report__customer">{r.customer_name}</td>
-                                        <td className="debtor-report__invoice">{r.invoice_ref}</td>
+                                    <tr
+                                        key={`${r.invoice_ref}-${idx}`}
+                                        className="debtor-report__row"
+                                    >
+                                        <td className="debtor-report__col--no">
+                                            {(page - 1) * pageSize + idx + 1}
+                                        </td>
+                                        <td className="debtor-report__customer">
+                                            {r.customer_name}
+                                        </td>
+                                        <td className="debtor-report__invoice">
+                                            {r.invoice_ref}
+                                        </td>
                                         <td>{fmtDate(r.invoice_date, locale)}</td>
                                         <td>{fmtDate(r.due_date, locale)}</td>
-                                        <td className="debtor-report__col--num">{r.days_past_due === "" ? "-" : r.days_past_due}</td>
-                                        <td className="debtor-report__col--num">{fmtMoney(r.invoice_total, locale)}</td>
-                                        <td className="debtor-report__col--num">{fmtMoney(r.paid_amount, locale)}</td>
-                                        <td className="debtor-report__col--num debtor-report__outstanding">{fmtMoney(r.outstanding_amount, locale)}</td>
+                                        <td className="debtor-report__col--num">
+                                            {r.days_past_due === "" ? "-" : r.days_past_due}
+                                        </td>
+                                        <td className="debtor-report__col--num">
+                                            {fmtMoney(r.invoice_total, locale)}
+                                        </td>
+                                        <td className="debtor-report__col--num">
+                                            {fmtMoney(r.paid_amount, locale)}
+                                        </td>
+                                        <td className="debtor-report__col--num debtor-report__outstanding">
+                                            {fmtMoney(
+                                                r.outstanding_amount,
+                                                locale
+                                            )}
+                                        </td>
                                         <td>
-                                            <span className={`debtor-report__status debtor-report__status--${r.status}`}>
+                                            <span
+                                                className={`debtor-report__status debtor-report__status--${r.status}`}
+                                            >
                                                 {statusLabel(t, r.status)}
                                             </span>
                                         </td>
@@ -864,11 +1068,15 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
                 <div className="debtor-report__pagination debtor-report__pagination--right">
                     <div className="debtor-report__pagination-right">
                         <label className="debtor-report__pagesize">
-                            <span className="debtor-report__pagesize-label">{t("pageSizeLabel")}</span>
+                            <span className="debtor-report__pagesize-label">
+                                {t("pageSizeLabel")}
+                            </span>
                             <select
                                 className="debtor-report__control debtor-report__control--pagesize"
                                 value={pageSize}
-                                onChange={(e) => setPageSize(Number(e.target.value))}
+                                onChange={(e) =>
+                                    setPageSize(Number(e.target.value))
+                                }
                             >
                                 {[10, 20, 30, 40, 50].map((n) => (
                                     <option key={n} value={n}>
@@ -882,7 +1090,9 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
                             type="button"
                             className="debtor-report__btn debtor-report__btn--ghost"
                             disabled={page <= 1}
-                            onClick={() => setPage((p) => Math.max(1, p - 1))}
+                            onClick={() =>
+                                setPage((p) => Math.max(1, p - 1))
+                            }
                         >
                             {t("paginationPrev")}
                         </button>
@@ -895,7 +1105,11 @@ export default function DebtorsReportPage({ companyId, teamId, hideNavbar = true
                             type="button"
                             className="debtor-report__btn debtor-report__btn--ghost"
                             disabled={page >= totalPages}
-                            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                            onClick={() =>
+                                setPage((p) =>
+                                    Math.min(totalPages, p + 1)
+                                )
+                            }
                         >
                             {t("paginationNext")}
                         </button>
