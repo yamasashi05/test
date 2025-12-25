@@ -651,8 +651,7 @@ function ExportModal({
                 enriched.forEach((e) => {
                     const k = e.invoiceKey;
 
-                    const hasVat = Number(e.vatAmount || 0) > 0;
-                    const isVat7 = Number(e.vatPercentRaw || 0) === 7;
+                    const showWhtOnThisRow = e.whtApplicable === true;
 
                     const row = {};
                     selectedFieldNames.forEach((f) => {
