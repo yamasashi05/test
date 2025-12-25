@@ -296,11 +296,19 @@ function QuotationPage({
     }
 
     if (startDate) {
-      data = data.filter((q) => new Date(q.quotation_date) >= new Date(startDate));
+      data = data.filter((q) => {
+        if (!q.quotation_date) return false;
+        const qDate = dayjs(q.quotation_date).format("YYYY-MM-DD");
+        return qDate >= startDate;
+      });
     }
 
     if (endDate) {
-      data = data.filter((q) => new Date(q.quotation_date) <= new Date(endDate));
+      data = data.filter((q) => {
+        if (!q.quotation_date) return false;
+        const qDate = dayjs(q.quotation_date).format("YYYY-MM-DD");
+        return qDate <= endDate;
+      });
     }
 
     setFiltered(data);
@@ -883,7 +891,7 @@ function QuotationPage({
                       </td>
 
                       <td className="text-center">
-                        {q.quotation_date ? new Date(q.quotation_date).toLocaleDateString("th-TH") : "-"}
+                        {q.quotation_date ? dayjs(q.quotation_date).format("DD/MM/YYYY") : "-"}
                         {q.expire_date && (
                           <div
                             style={{
@@ -895,6 +903,7 @@ function QuotationPage({
                           </div>
                         )}
                       </td>
+
 
                       <td className="text-center">
                         {q.invoice_ref ? (

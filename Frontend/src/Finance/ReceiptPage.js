@@ -322,14 +322,21 @@ function ReceiptPage({
     }
     if (statusFilter)
       data = data.filter((q) => getQStatus(q) === statusFilter.toLowerCase());
-    if (startDate)
-      data = data.filter(
-        (q) => new Date(q.quotation_date) >= new Date(startDate)
-      );
-    if (endDate)
-      data = data.filter(
-        (q) => new Date(q.quotation_date) <= new Date(endDate)
-      );
+    if (startDate) {
+      data = data.filter((q) => {
+        if (!q.quotation_date) return false;
+        const qDate = dayjs(q.quotation_date).format("YYYY-MM-DD");
+        return qDate >= startDate; // เทียบเป็น string YYYY-MM-DD ตรงๆ
+      });
+    }
+
+    if (endDate) {
+      data = data.filter((q) => {
+        if (!q.quotation_date) return false;
+        const qDate = dayjs(q.quotation_date).format("YYYY-MM-DD");
+        return qDate <= endDate;
+      });
+    }
     setFiltered(data);
     setCurrentPage(1);
   }, [search, statusFilter, startDate, endDate, quotations, tabFilter]);

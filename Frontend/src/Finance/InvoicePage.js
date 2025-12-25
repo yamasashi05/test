@@ -546,11 +546,19 @@ function InvoicePage({
     }
 
     if (startDate) {
-      data = data.filter((q) => new Date(q.invoice_date || q.quotation_date) >= new Date(startDate));
+      data = data.filter((q) => {
+        if (!q.quotation_date) return false;
+        const qDate = dayjs(q.quotation_date).format("YYYY-MM-DD");
+        return qDate >= startDate; // เทียบเป็น string YYYY-MM-DD ตรงๆ
+      });
     }
 
     if (endDate) {
-      data = data.filter((q) => new Date(q.invoice_date || q.quotation_date) <= new Date(endDate));
+      data = data.filter((q) => {
+        if (!q.quotation_date) return false;
+        const qDate = dayjs(q.quotation_date).format("YYYY-MM-DD");
+        return qDate <= endDate;
+      });
     }
 
     setFiltered(data);
