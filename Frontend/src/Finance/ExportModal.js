@@ -78,8 +78,19 @@ function ExportModal({
             moveAfter(clone, "withholding_amount", "withholding_percent");
             moveAfter(clone, "grand_total", "withholding_amount");
 
-            // 🔴 ถ้าเป็น Quotation ให้ตัดคอลัมน์ "ต้องชำระ" (grand_total) ทิ้งไปเลย
+            // ⭐ ถ้าเป็น Quotation: เพิ่มคอลัมน์ชื่อสินค้า/บริการ + ตัด grand_total ทิ้ง
             if (docType === "quotation") {
+                // แทรก item_description หลัง project_name
+                const projectIdx = clone.findIndex((f) => f.name === "project_name");
+                if (projectIdx >= 0) {
+                    clone.splice(projectIdx + 1, 0, {
+                        name: "item_description",
+                        label: "ชื่อสินค้า/บริการ",
+                        checked: true,
+                    });
+                }
+
+                // ไม่ให้มีคอลัมน์ "ต้องชำระ"
                 return clone.filter((f) => f.name !== "grand_total");
             }
 
@@ -98,7 +109,7 @@ function ExportModal({
             };
         }
 
-        // เพิ่ม item_description หลัง project_name
+        // เพิ่ม item_description หลัง project_name (ของ Invoice)
         const projectIdx = clone.findIndex((f) => f.name === "project_name");
         if (projectIdx >= 0) {
             clone.splice(projectIdx + 1, 0, {
@@ -713,7 +724,7 @@ function ExportModal({
                         } else if (f === "total") {
                             row[f] = e.lineTotal;
                         } else if (f === "grand_total") {
-                            // ⚠️ Quotation จะไม่เข้าบรรทัดนี้ เพราะเรา filter ทิ้งแล้ว
+                            // Quotation ไม่มาเข้าตรงนี้ เพราะตัด grand_total ทิ้งแล้ว
                             row[f] = grandTotalShown.has(k) ? "" : invoiceAgg[k]?.grandTotal ?? 0;
                         } else if (f === "withholding_percent") {
                             row[f] = showWhtOnThisRow
