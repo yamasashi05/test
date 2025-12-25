@@ -433,54 +433,82 @@ function CreditNotePage({
             <QuotationChart team_id={teamId} company_id={companyId} />
           )}
           <Col>
-            <Form.Control
-              type="text"
-              placeholder="ค้นหาลูกค้า"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+            <Form.Group controlId="cnFilterSearch">
+              <Form.Label className="mb-1 small fw-semibold text-muted">
+                ค้นหาลูกค้า
+              </Form.Label>
+              <Form.Control
+                type="text"
+                placeholder="ค้นหาลูกค้า"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </Form.Group>
+          </Col>
+
+          <Col>
+            <Form.Group controlId="cnFilterStatus">
+              <Form.Label className="mb-1 small fw-semibold text-muted">
+                สถานะใบลดหนี้
+              </Form.Label>
+              <Form.Select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="">-- ทุกสถานะ --</option>
+                <option value="draft">Draft</option>
+                <option value="sent">Sent</option>
+                <option value="approved">Approved</option>
+                <option value="cancelled">Cancelled</option>
+              </Form.Select>
+            </Form.Group>
+          </Col>
+
+          <Col>
+            <Form.Group controlId="cnFilterTeam">
+              <Form.Label className="mb-1 small fw-semibold text-muted">
+                ทีม
+              </Form.Label>
+              <Form.Select
+                value={teamId || ""}
+                onChange={(e) => {
+                  if (onTeamChange) onTeamChange(e.target.value);
+                  setCurrentPage(1);
+                }}
+                disabled={!user?.teams?.length}
+              >
+                {user?.teams?.map((t) => (
+                  <option key={t.team_id} value={t.team_id}>
+                    {t.team_name}
+                  </option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+          </Col>
+
+          <Col>
+            <Form.Group controlId="cnFilterStartDate">
+              <Form.Label className="mb-1 small fw-semibold text-muted">
+                วันที่เริ่ม
+              </Form.Label>
+              <Form.Control
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+              />
+            </Form.Group>
           </Col>
           <Col>
-            <Form.Select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="">-- ทุกสถานะ --</option>
-              <option value="draft">Draft</option>
-              <option value="sent">Sent</option>
-              <option value="approved">Approved</option>
-              <option value="cancelled">Cancelled</option>
-            </Form.Select>
-          </Col>
-          <Col>
-            <Form.Select
-              value={teamId || ""}
-              onChange={(e) => {
-                if (onTeamChange) onTeamChange(e.target.value);
-                setCurrentPage(1);
-              }}
-              disabled={!user?.teams?.length}
-            >
-              {user?.teams?.map((t) => (
-                <option key={t.team_id} value={t.team_id}>
-                  {t.team_name}
-                </option>
-              ))}
-            </Form.Select>
-          </Col>
-          <Col>
-            <Form.Control
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-            />
-          </Col>
-          <Col>
-            <Form.Control
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-            />
+            <Form.Group controlId="cnFilterEndDate">
+              <Form.Label className="mb-1 small fw-semibold text-muted">
+                วันที่สิ้นสุด
+              </Form.Label>
+              <Form.Control
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+            </Form.Group>
           </Col>
           <Col className="text-end">
             <Button variant="secondary" onClick={() => fetchCreditNotes()}>
