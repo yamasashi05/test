@@ -666,47 +666,83 @@ function InvoicePage({
           {!hideChart && <QuotationChart team_id={teamId} company_id={companyId} />}
 
           <Col>
-            <Form.Control
-              type="text"
-              placeholder={t.searchCustomer}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+            <Form.Group controlId="invFilterSearch">
+              <Form.Label className="mb-1 small fw-semibold text-muted">
+                ค้นหาลูกค้า
+              </Form.Label>
+              <Form.Control
+                type="text"
+                placeholder={t.searchCustomer}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </Form.Group>
           </Col>
 
           <Col>
-            <Form.Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              <option value="">{t.allStatus}</option>
-              <option value="pending">{t.status_unpaid}</option>
-              <option value="paid">{t.status_paid}</option>
-              <option value="issued">{t.status_unpaid}</option>
-              <option value="cancelled">{t.status_cancelled}</option>
-            </Form.Select>
+            <Form.Group controlId="invFilterStatus">
+              <Form.Label className="mb-1 small fw-semibold text-muted">
+                สถานะใบแจ้งหนี้
+              </Form.Label>
+              <Form.Select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="">{t.allStatus}</option>
+                <option value="pending">{t.status_unpaid}</option>
+                <option value="paid">{t.status_paid}</option>
+                <option value="issued">{t.status_unpaid}</option>
+                <option value="cancelled">{t.status_cancelled}</option>
+              </Form.Select>
+            </Form.Group>
           </Col>
 
           <Col>
-            <Form.Select
-              value={teamId || ""}
-              onChange={(e) => {
-                if (onTeamChange) onTeamChange(e.target.value);
-                setCurrentPage(1);
-              }}
-              disabled={!user?.teams?.length}
-            >
-              {user?.teams?.map((tt) => (
-                <option key={tt.team_id} value={tt.team_id}>
-                  {tt.team_name}
-                </option>
-              ))}
-            </Form.Select>
+            <Form.Group controlId="invFilterTeam">
+              <Form.Label className="mb-1 small fw-semibold text-muted">
+                ทีม
+              </Form.Label>
+              <Form.Select
+                value={teamId || ""}
+                onChange={(e) => {
+                  if (onTeamChange) onTeamChange(e.target.value);
+                  setCurrentPage(1);
+                }}
+                disabled={!user?.teams?.length}
+              >
+                {user?.teams?.map((tt) => (
+                  <option key={tt.team_id} value={tt.team_id}>
+                    {tt.team_name}
+                  </option>
+                ))}
+              </Form.Select>
+            </Form.Group>
           </Col>
 
           <Col>
-            <Form.Control type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            <Form.Group controlId="invFilterStartDate">
+              <Form.Label className="mb-1 small fw-semibold text-muted">
+                วันที่เริ่ม
+              </Form.Label>
+              <Form.Control
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+              />
+            </Form.Group>
           </Col>
 
           <Col>
-            <Form.Control type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+            <Form.Group controlId="invFilterEndDate">
+              <Form.Label className="mb-1 small fw-semibold text-muted">
+                วันที่สิ้นสุด
+              </Form.Label>
+              <Form.Control
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+            </Form.Group>
           </Col>
 
           <Col className="text-end">
