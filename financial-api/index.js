@@ -344,6 +344,11 @@ const bugTrackingRoutes = require("./routes/bugtracking");
 const regisTypeRoutes = require("./routes/regisType");
 const regisRoutes = require("./routes/regis");
 const regisItemsRoutes = require("./routes/regisItems");
+
+//AILeadreviewqueue
+const leadGroupReviewQueue = require('./routes/leadGroupReviewQueue');
+
+//AIAGENT
 const fileExcel = require('./routes/filesExcel')
 const sheetsExcel = require('./routes/sheetsExcel')
 const aiAgent = require('./routes/aiagent')
@@ -490,6 +495,9 @@ app.use("/api", ledgerProcessRoute);
 app.use("/api/financials", financialRoutes);
 app.use("/api/merge", mergeRoutes);
 app.use("/api/compare", compareRoute);
+
+//AILeadreviewqueue
+app.use('/api/lead-group-review-queue', leadGroupReviewQueue);
 
 //AIAGENT
 app.use("/api/files", fileExcel)

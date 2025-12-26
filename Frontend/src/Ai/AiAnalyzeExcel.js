@@ -1,556 +1,384 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
 
-const BACKEND = "http://localhost:3000";
+// ปรับให้ตรงกับ Express ของคุณ
+const API_BASE_URL = 'http://localhost:3000/api';
 
-const AiAnalyzeExcel = ({ token: tokenFromProps }) => {
-  const [files, setFiles] = useState([]);
-  const [selectedFileId, setSelectedFileId] = useState("");
-  const [sheets, setSheets] = useState([]);
-  const [selectedSheetId, setSelectedSheetId] = useState("");
-  const [columns, setColumns] = useState([]);
-  const [previewRows, setPreviewRows] = useState([]);
-  const [leadCol, setLeadCol] = useState("");
-  const [groupCol, setGroupCol] = useState("");
-
+const LeadGroupReviewPage = () => {
+  const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
-  const [loadingFiles, setLoadingFiles] = useState(false);
-  const [loadingSheets, setLoadingSheets] = useState(false);
-  const [loadingPreview, setLoadingPreview] = useState(false);
-  const [error, setError] = useState("");
 
-  // ✅ Step 3 AI state
-  const [analyzing, setAnalyzing] = useState(false);
-  const [aiJobId, setAiJobId] = useState(null);
-  const [aiResult, setAiResult] = useState(null);
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [statusFilter, setStatusFilter] = useState(''); // '', pending, edited, approved, rejected
+  const [error, setError] = useState('');
 
-  // token
-  const token = useMemo(() => {
-    return (
-      tokenFromProps ||
-      localStorage.getItem("token") ||
-      localStorage.getItem("access_token") ||
-      ""
-    );
-  }, [tokenFromProps]);
+  // state สำหรับ edit แถว
+  const [editingId, setEditingId] = useState(null);
+  const [editForm, setEditForm] = useState({
+    suggested_group_id: '',
+    suggested_group_code: '',
+    suggested_group_name: '',
+  });
 
-  // fetch wrapper
-  const apiFetch = async (url, options = {}) => {
-    const headers = new Headers(options.headers || {});
-    if (token) headers.set("Authorization", `Bearer ${token}`);
-    return fetch(url, { ...options, headers });
-  };
-
-  const handleExportFile = async () => {
-    if (!selectedFileId) return;
-
-    const url = `${BACKEND}/api/files/${selectedFileId}/export`;
-    const res = await fetch(url, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-
-    if (!res.ok) {
-      let msg = "Export ไม่สำเร็จ";
-      try {
-        const j = await res.json();
-        msg = j?.error || j?.message || msg;
-      } catch { }
-      setError(msg);
-      return;
-    }
-
-    const blob = await res.blob();
-    const a = document.createElement("a");
-    const downloadUrl = window.URL.createObjectURL(blob);
-    a.href = downloadUrl;
-    a.download = `file-${selectedFileId}.xlsx`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.URL.revokeObjectURL(downloadUrl);
-  };
-
-  const handleExportSheet = async () => {
-    if (!selectedSheetId) return;
-
-    const url = `${BACKEND}/api/sheets/${selectedSheetId}/export`;
-
-    const res = await fetch(url, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-
-    if (!res.ok) {
-      let msg = "Export ไม่สำเร็จ";
-      try {
-        const j = await res.json();
-        msg = j?.error || j?.message || msg;
-      } catch { }
-      setError(msg);
-      return;
-    }
-
-    const blob = await res.blob();
-    const a = document.createElement("a");
-    const downloadUrl = window.URL.createObjectURL(blob);
-    a.href = downloadUrl;
-    a.download = `sheet-${selectedSheetId}.xlsx`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.URL.revokeObjectURL(downloadUrl);
-  };
-
-  // helper: parse error detail from backend
-  const getErrorDetail = async (res, fallbackMsg) => {
+  // ดึงข้อมูลจาก lead_group_review_queue
+  const fetchQueue = async () => {
     try {
-      const text = await res.text(); // ✅ อ่านเป็น text ก่อนเสมอ
-      if (!text) return fallbackMsg;
+      setLoading(true);
+      setError('');
 
-      // พยายาม parse เป็น JSON ถ้าได้
-      try {
-        const j = JSON.parse(text);
-        const detail = j?.error || j?.message || "";
-        return detail ? `${fallbackMsg}: ${detail}` : fallbackMsg;
-      } catch {
-        // ไม่ใช่ JSON ก็โชว์ text ตรงๆ
-        return `${fallbackMsg}: ${text}`;
-      }
-    } catch {
-      return fallbackMsg;
-    }
-  };
-
-  const wrongItems = Array.isArray(aiResult?.wrong_items) ? aiResult.wrong_items : [];
-
-
-  // load files on mount
-  useEffect(() => {
-    fetchFiles();
-    // eslint-disable-next-line
-  }, [token]);
-
-  const fetchFiles = async () => {
-    try {
-      setError("");
-      setLoadingFiles(true);
-
-      const res = await apiFetch(`${BACKEND}/api/files`);
-      if (!res.ok) {
-        throw new Error(await getErrorDetail(res, "โหลดไฟล์ไม่สำเร็จ"));
+      const params = {};
+      if (statusFilter) {
+        params.status = statusFilter;
       }
 
-      const data = await res.json();
-      setFiles(Array.isArray(data) ? data : []);
+      const res = await axios.get(`${API_BASE_URL}/lead-group-review-queue`, {
+        params,
+      });
+
+      setRows(res.data || []);
     } catch (err) {
-      setError(err.message || "เกิดข้อผิดพลาด");
+      console.error('fetchQueue error:', err);
+      setError('โหลดข้อมูลไม่สำเร็จ');
     } finally {
-      setLoadingFiles(false);
+      setLoading(false);
     }
   };
 
-  // wait until parsed (optional)
-  const waitUntilParsed = async (fileId, timeoutMs = 30000) => {
-    const start = Date.now();
+  // โหลดครั้งแรก + โหลดใหม่เมื่อเปลี่ยน filter
+  useEffect(() => {
+    fetchQueue();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusFilter]);
 
-    while (Date.now() - start < timeoutMs) {
-      const res = await apiFetch(`${BACKEND}/api/files`);
-      if (!res.ok) return;
-
-      const list = await res.json();
-      const f = (Array.isArray(list) ? list : []).find(
-        (x) => String(x.id) === String(fileId)
-      );
-      if (!f) return;
-
-      if (f.status === "parsed") return;
-      if (f.status === "error") {
-        throw new Error(f.parse_error || "Parse failed");
-      }
-
-      await new Promise((r) => setTimeout(r, 800));
-    }
+  // --- อัปโหลดไฟล์ Excel ไปที่ n8n ---
+  const handleFileChange = (e) => {
+    const f = e.target.files[0];
+    setFile(f || null);
   };
 
   const handleUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const formData = new FormData();
-    formData.append("file", file);
-
-    try {
-      setError("");
-      setUploading(true);
-
-      const res = await apiFetch(`${BACKEND}/api/files`, {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!res.ok) {
-        throw new Error(await getErrorDetail(res, "อัปโหลดไฟล์ไม่สำเร็จ"));
-      }
-
-      const data = await res.json();
-      const newId = data?.id;
-
-      await fetchFiles();
-
-      // reset AI
-      setAiJobId(null);
-      setAiResult(null);
-
-      // auto load sheets/preview after parsed (ถ้า parse async)
-      if (newId) {
-        try {
-          await waitUntilParsed(newId);
-          await fetchFiles();
-          await handleSelectFile(String(newId));
-        } catch (pollErr) {
-          console.warn(pollErr);
-        }
-      }
-    } catch (err) {
-      setError(err.message || "เกิดข้อผิดพลาด");
-    } finally {
-      setUploading(false);
-      e.target.value = "";
-    }
-  };
-
-  const handleSelectFile = async (fileId) => {
-    setSelectedFileId(fileId);
-
-    // reset
-    setSheets([]);
-    setSelectedSheetId("");
-    setColumns([]);
-    setPreviewRows([]);
-
-    // reset AI
-    setAiJobId(null);
-    setAiResult(null);
-
-    if (!fileId) return;
-
-    try {
-      setError("");
-      setLoadingSheets(true);
-
-      const res = await apiFetch(`${BACKEND}/api/sheets/files/${fileId}/sheets`);
-      if (!res.ok) {
-        throw new Error(await getErrorDetail(res, "โหลด sheets ไม่สำเร็จ"));
-      }
-
-      const data = await res.json();
-      setSheets(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setError(err.message || "เกิดข้อผิดพลาด");
-    } finally {
-      setLoadingSheets(false);
-    }
-  };
-
-  const handleSelectSheet = async (sheetId) => {
-    setSelectedSheetId(sheetId);
-
-    // reset preview
-    setColumns([]);
-    setPreviewRows([]);
-
-    // reset AI
-    setAiJobId(null);
-    setAiResult(null);
-
-    if (!sheetId) return;
-
-    try {
-      setError("");
-      setLoadingPreview(true);
-
-      const [colsRes, rowsRes] = await Promise.all([
-        apiFetch(`${BACKEND}/api/sheets/${sheetId}/columns`),
-        apiFetch(`${BACKEND}/api/sheets/${sheetId}/preview?limit=20`),
-      ]);
-
-      if (!colsRes.ok) {
-        throw new Error(await getErrorDetail(colsRes, "โหลด columns ไม่สำเร็จ"));
-      }
-      if (!rowsRes.ok) {
-        throw new Error(await getErrorDetail(rowsRes, "โหลด preview ไม่สำเร็จ"));
-      }
-
-      const cols = await colsRes.json();
-      const rows = await rowsRes.json();
-
-      setColumns(Array.isArray(cols) ? cols : []);
-      setPreviewRows(Array.isArray(rows) ? rows : []);
-    } catch (err) {
-      setError(err.message || "เกิดข้อผิดพลาด");
-    } finally {
-      setLoadingPreview(false);
-    }
-  };
-
-  // ✅ Step 3: call AI classify
-  const handleAnalyzeWithAI = async () => {
-    if (!selectedFileId || !selectedSheetId) {
-      setError("กรุณาเลือกไฟล์และ Sheet ก่อน");
+    e.preventDefault();
+    if (!file) {
+      alert('กรุณาเลือกไฟล์ Excel ก่อน');
       return;
     }
 
     try {
-      setError("");
-      setAnalyzing(true);
-      setAiResult(null);
-      setAiJobId(null);
+      setUploading(true);
+      setError('');
 
-      const res = await apiFetch(`${BACKEND}/api/ai-jobs/classify-leads`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          file_id: Number(selectedFileId),
-          sheet_id: Number(selectedSheetId),
-          // ✅ ส่งรายชื่อคอลัมน์ให้ backend ช่วยเดา
-          columns: columns.map((c) => c.column_name),
-          limit: 200,
-        }),
-      });
+      const formData = new FormData();
+      formData.append('data', file); // ชื่อ field "file" ฝั่ง n8n รับตามนี้
+      // ถ้าอยากส่ง data เพิ่ม:
+      formData.append(
+        'data',
+        JSON.stringify({
+          uploadedBy: 'admin',
+          note: 'upload from React',
+        })
+      );
 
-      if (!res.ok) throw new Error(await getErrorDetail(res, "AI วิเคราะห์ไม่สำเร็จ"));
+     const res = await axios.post("http://localhost:5678/webhook-test/A-excel", formData,{
+    headers: { "Content-Type": "multipart/form-data" }
+  });
 
-      const data = await res.json();
-      setAiJobId(data?.job_id || null);
-      setAiResult(data?.result || null);
+  console.log("📌 Response จาก n8n:", res.data);
+      
+
+      alert('อัปโหลดสำเร็จ ส่งไป n8n แล้ว');
+      // หลังอัปโหลดเสร็จ ถ้า n8n ไปเขียนลง DB แล้ว
+      // เราก็สั่งโหลด queue ใหม่
+      await fetchQueue();
     } catch (err) {
-      setError(err.message || "เกิดข้อผิดพลาด");
+      console.error('upload error:', err);
+      setError('อัปโหลดไฟล์ไม่สำเร็จ');
     } finally {
-      setAnalyzing(false);
+      setUploading(false);
     }
   };
 
-  // render-safe cell value (preview)
-  const getCellValue = (rowDataStr, col) => {
+  // --- จัดการ Edit แถว ---
+  const startEdit = (row) => {
+    setEditingId(row.id);
+    setEditForm({
+      suggested_group_id: row.suggested_group_id || '',
+      suggested_group_code: row.suggested_group_code || '',
+      suggested_group_name: row.suggested_group_name || '',
+    });
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditForm({
+      suggested_group_id: '',
+      suggested_group_code: '',
+      suggested_group_name: '',
+    });
+  };
+
+  const handleEditChange = (e) => {
+    const { name, value } = e.target;
+    setEditForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const saveEdit = async (id) => {
     try {
-      const row = typeof rowDataStr === "string" ? JSON.parse(rowDataStr) : rowDataStr;
-      let v = row?.[col.column_name];
+      setError('');
+      await axios.put(
+        `${API_BASE_URL}/lead-group-review-queue/${id}/edit`,
+        {
+          suggested_group_id: editForm.suggested_group_id || null,
+          suggested_group_code: editForm.suggested_group_code,
+          suggested_group_name: editForm.suggested_group_name,
+        }
+      );
 
-      if (v === null || v === undefined) return "";
-
-      if (typeof v === "object") {
-        if (v.result !== undefined && v.result !== null) return String(v.result);
-        return JSON.stringify(v);
-      }
-
-      return String(v);
-    } catch {
-      return "";
+      await fetchQueue();
+      cancelEdit();
+    } catch (err) {
+      console.error('saveEdit error:', err);
+      setError('บันทึกการแก้ไขไม่สำเร็จ');
     }
   };
 
-  const aiItems = Array.isArray(aiResult?.items) ? aiResult.items : []
+  // --- เปลี่ยน status (approved / rejected) ---
+  const updateStatus = async (id, status) => {
+    if (!window.confirm(`ยืนยันการเปลี่ยนสถานะเป็น ${status}?`)) return;
+
+    try {
+      setError('');
+      await axios.put(
+        `${API_BASE_URL}/lead-group-review-queue/${id}/status`,
+        { status }
+      );
+
+      await fetchQueue();
+    } catch (err) {
+      console.error('updateStatus error:', err);
+      setError('เปลี่ยนสถานะไม่สำเร็จ');
+    }
+  };
 
   return (
-    <div className="max-w-5xl mx-auto p-4 space-y-6">
-      <h1 className="text-2xl font-bold">Upload Excel + Preview</h1>
+    <div style={{ padding: '24px', fontFamily: 'sans-serif' }}>
+      <h1>Lead Group Review Queue</h1>
 
-      {error && (
-        <div className="bg-red-100 text-red-700 p-2 rounded text-sm">{error}</div>
-      )}
-
-      {/* Step 1 */}
-      <section className="border rounded p-4 space-y-3">
-        <h2 className="font-semibold">1) อัปโหลดไฟล์</h2>
-
-        <input
-          type="file"
-          accept=".xls,.xlsx,.xlsm"
-          onChange={handleUpload}
-          disabled={uploading}
-        />
-        {uploading && <p className="text-sm text-gray-500">กำลังอัปโหลด...</p>}
-
-        <div className="flex items-center flex-wrap gap-2">
-          <select
-            className="border px-2 py-1 text-sm"
-            value={selectedFileId}
-            onChange={(e) => handleSelectFile(e.target.value)}
-            disabled={loadingFiles}
-          >
-            <option value="">-- เลือกไฟล์ --</option>
-            {files.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.original_name} ({f.status})
-              </option>
-            ))}
-          </select>
-
+      {/* อัปโหลดไฟล์ Excel ไป n8n */}
+      <section
+        style={{
+          border: '1px solid #ddd',
+          padding: '16px',
+          marginBottom: '24px',
+          borderRadius: '8px',
+        }}
+      >
+        <h2>อัปโหลดไฟล์ Excel → ส่งไป n8n</h2>
+        <form onSubmit={handleUpload}>
+          <input
+            type="file"
+            accept=".xlsx,.xls"
+            onChange={handleFileChange}
+          />
           <button
-            className="border px-2 py-1 text-xs"
-            onClick={fetchFiles}
-            disabled={loadingFiles}
+            type="submit"
+            disabled={uploading}
+            style={{ marginLeft: '8px' }}
+          >
+            {uploading ? 'กำลังอัปโหลด...' : 'อัปโหลด'}
+          </button>
+        </form>
+        <p style={{ fontSize: '12px', color: '#666', marginTop: '8px' }}>
+          Endpoint: <code>POST http://localhost:5678/webhook-test/A-excel</code>
+        </p>
+      </section>
+
+      {/* Filter status */}
+      <section
+        style={{
+          border: '1px solid #ddd',
+          padding: '16px',
+          marginBottom: '16px',
+          borderRadius: '8px',
+        }}
+      >
+        <div style={{ marginBottom: '8px' }}>
+          <label>
+            สถานะ:{' '}
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="">(ทั้งหมด)</option>
+              <option value="pending">pending</option>
+              <option value="edited">edited</option>
+              <option value="approved">approved</option>
+              <option value="rejected">rejected</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            onClick={fetchQueue}
+            style={{ marginLeft: '8px' }}
           >
             รีเฟรช
           </button>
-
-          <button
-            className="border px-3 py-1 text-xs rounded"
-            onClick={handleExportSheet}
-            disabled={!selectedSheetId}
-          >
-            Export ชีท
-          </button>
-
-          <button
-            className="border px-2 py-1 text-xs"
-            onClick={handleExportFile}
-            disabled={!selectedFileId}
-          >
-            Export ทั้งไฟล์
-          </button>
-
-          {(loadingFiles || loadingSheets) && (
-            <span className="text-xs text-gray-500">
-              {loadingFiles ? "โหลดไฟล์..." : "โหลด sheets..."}
-            </span>
-          )}
         </div>
+        {loading && <div>กำลังโหลดข้อมูล...</div>}
+        {error && <div style={{ color: 'red' }}>{error}</div>}
       </section>
 
-      {/* Step 2 */}
-      <section className="border rounded p-4 space-y-3">
-        <h2 className="font-semibold">2) เลือก Sheet</h2>
+      {/* ตารางแสดง lead_group_review_queue */}
+      <section
+        style={{
+          border: '1px solid #ddd',
+          padding: '16px',
+          borderRadius: '8px',
+        }}
+      >
+        <h2>รายการในคิว</h2>
+        {rows.length === 0 && !loading && (
+          <div>ยังไม่มีข้อมูลในคิว</div>
+        )}
 
-        <div className="flex flex-wrap gap-2">
-          {sheets.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => handleSelectSheet(s.id)}
-              className={`px-3 py-1 text-sm rounded border ${String(selectedSheetId) === String(s.id)
-                  ? "bg-blue-600 text-white"
-                  : "bg-white"
-                }`}
+        {rows.length > 0 && (
+          <div style={{ overflowX: 'auto' }}>
+            <table
+              style={{
+                borderCollapse: 'collapse',
+                width: '100%',
+                marginTop: '8px',
+              }}
             >
-              {s.sheet_name}
-            </button>
-          ))}
-        </div>
-
-        {loadingPreview && <p className="text-sm text-gray-500">โหลด preview...</p>}
-
-        {columns.length > 0 && previewRows.length > 0 && (
-          <div className="border rounded max-h-80 overflow-auto">
-            <table className="min-w-full text-xs border-collapse">
-              <thead className="bg-gray-100 sticky top-0 z-10">
+              <thead>
                 <tr>
-                  {columns.map((c) => (
-                    <th
-                      key={c.id}
-                      className="px-2 py-1 border border-gray-300 text-left whitespace-nowrap"
-                    >
-                      {c.column_name}
-                    </th>
-                  ))}
+                  <th style={thStyle}>ID</th>
+                  <th style={thStyle}>Lead ID</th>
+                  <th style={thStyle}>Current Group</th>
+                  <th style={thStyle}>Suggested Group</th>
+                  <th style={thStyle}>Final Group</th>
+                  <th style={thStyle}>Status</th>
+                  <th style={thStyle}>Action</th>
                 </tr>
               </thead>
-
               <tbody>
-                {previewRows.map((r, idx) => (
-                  <tr key={r.row_index} className={idx % 2 ? "bg-gray-50" : "bg-white"}>
-                    {columns.map((c) => (
-                      <td
-                        key={c.id}
-                        className="px-2 py-1 border border-gray-300 whitespace-nowrap"
-                      >
-                        {getCellValue(r.row_data, c)}
+                {rows.map((row) => {
+                  const isEditing = editingId === row.id;
+                  return (
+                    <tr key={row.id}>
+                      <td style={tdStyle}>{row.id}</td>
+                      <td style={tdStyle}>{row.lead_id}</td>
+                      <td style={tdStyle}>
+                        <div>{row.current_group_code}</div>
+                        <div style={{ fontSize: '12px', color: '#666' }}>
+                          {row.current_group_name}
+                        </div>
                       </td>
-                    ))}
-                  </tr>
-                ))}
+                      <td style={tdStyle}>
+                        {isEditing ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                            <input
+                              type="text"
+                              name="suggested_group_id"
+                              placeholder="suggested_group_id"
+                              value={editForm.suggested_group_id}
+                              onChange={handleEditChange}
+                            />
+                            <input
+                              type="text"
+                              name="suggested_group_code"
+                              placeholder="suggested_group_code"
+                              value={editForm.suggested_group_code}
+                              onChange={handleEditChange}
+                            />
+                            <input
+                              type="text"
+                              name="suggested_group_name"
+                              placeholder="suggested_group_name"
+                              value={editForm.suggested_group_name}
+                              onChange={handleEditChange}
+                            />
+                          </div>
+                        ) : (
+                          <>
+                            <div>{row.suggested_group_code}</div>
+                            <div style={{ fontSize: '12px', color: '#666' }}>
+                              {row.suggested_group_name}
+                            </div>
+                          </>
+                        )}
+                      </td>
+                      <td style={tdStyle}>
+                        <div>{row.final_group_code}</div>
+                        <div style={{ fontSize: '12px', color: '#666' }}>
+                          {row.final_group_name}
+                        </div>
+                      </td>
+                      <td style={tdStyle}>{row.status}</td>
+                      <td style={tdStyle}>
+                        {/* ปุ่มแก้ไข */}
+                        {isEditing ? (
+                          <>
+                            <button
+                              onClick={() => saveEdit(row.id)}
+                              style={{ marginRight: '4px' }}
+                            >
+                              บันทึก
+                            </button>
+                            <button onClick={cancelEdit}>ยกเลิก</button>
+                          </>
+                        ) : (
+                          <button
+                            onClick={() => startEdit(row)}
+                            style={{ marginRight: '4px' }}
+                          >
+                            แก้ไข
+                          </button>
+                        )}
+
+                        {/* ปุ่ม Approve / Reject */}
+                        <div style={{ marginTop: '4px' }}>
+                          <button
+                            onClick={() => updateStatus(row.id, 'approved')}
+                            disabled={row.status === 'approved'}
+                            style={{ marginRight: '4px' }}
+                          >
+                            Approve
+                          </button>
+                          <button
+                            onClick={() => updateStatus(row.id, 'rejected')}
+                            disabled={row.status === 'rejected'}
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
-
-        {columns.length > 0 && previewRows.length === 0 && !loadingPreview && (
-          <p className="text-sm text-gray-500">ไม่มีข้อมูลแถวให้ preview</p>
-        )}
       </section>
-
-      {/* Step 3 AI */}
-      {/* Step 3: AI Result */}
-      <section className="border rounded p-4 space-y-3">
-        <h2 className="font-semibold">3) ผลวิเคราะห์ของ AI</h2>
-
-        <div className="flex items-center gap-2">
-          <button
-            className="px-3 py-1 text-sm rounded border"
-            onClick={handleAnalyzeWithAI}
-            disabled={!selectedSheetId || analyzing}
-          >
-            {analyzing ? "กำลังประมวลผล..." : "วิเคราะห์ Group ที่ผิด"}
-          </button>
-
-          {analyzing && (
-            <span className="text-xs text-gray-500">รอสักครู่...</span>
-          )}
-        </div>
-
-        {/* ถ้ามีผล */}
-        {aiResult && (
-          <>
-            <div className="text-xs text-gray-600">
-              Detected: lead_column = <b>{aiResult.lead_column || "-"}</b>, group_column ={" "}
-              <b>{aiResult.group_column || "-"}</b>
-            </div>
-
-            {Array.isArray(aiResult.wrong_items) && aiResult.wrong_items.length > 0 ? (
-              <div className="border rounded overflow-auto">
-                <table className="min-w-full text-xs border-collapse">
-                  <thead className="bg-gray-100 sticky top-0">
-                    <tr>
-                      <th className="border px-2 py-1">row</th>
-                      <th className="border px-2 py-1">lead</th>
-                      <th className="border px-2 py-1">current</th>
-                      <th className="border px-2 py-1">suggested</th>
-                      <th className="border px-2 py-1">conf</th>
-                      <th className="border px-2 py-1">reason</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {aiResult.wrong_items.map((it, idx) => (
-                      <tr key={idx} className={idx % 2 ? "bg-gray-50" : "bg-white"}>
-                        <td className="border px-2 py-1 whitespace-nowrap">{it.row_index}</td>
-                        <td className="border px-2 py-1">{it.lead}</td>
-                        <td className="border px-2 py-1 whitespace-nowrap">{it.current_group ?? "-"}</td>
-                        <td className="border px-2 py-1 whitespace-nowrap font-semibold">
-                          {it.suggested_group}
-                        </td>
-                        <td className="border px-2 py-1 whitespace-nowrap">
-                          {typeof it.confidence === "number" ? it.confidence.toFixed(2) : "-"}
-                        </td>
-                        <td className="border px-2 py-1">{it.reason}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="text-sm text-green-700 bg-green-50 border rounded p-2">
-                ✅ ไม่พบรายการที่ผิด (Group ถูกต้องทั้งหมด หรือ AI ไม่พบความผิดปกติ)
-              </div>
-            )}
-
-            {/* debug ดู raw */}
-            <details className="text-xs">
-              <summary className="cursor-pointer">ดูผลลัพธ์ดิบ (JSON)</summary>
-              <pre className="whitespace-pre-wrap">{JSON.stringify(aiResult, null, 2)}</pre>
-            </details>
-          </>
-        )}
-      </section>
-
     </div>
   );
 };
 
-export default AiAnalyzeExcel;
+const thStyle = {
+  border: '1px solid #ddd',
+  padding: '8px',
+  background: '#f5f5f5',
+  textAlign: 'left',
+};
+
+const tdStyle = {
+  border: '1px solid #ddd',
+  padding: '8px',
+  verticalAlign: 'top',
+};
+
+export default LeadGroupReviewPage;
