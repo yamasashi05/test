@@ -3,6 +3,11 @@ import axios from 'axios';
 
 // ปรับให้ตรงกับ Express ของคุณ
 const API_BASE_URL = 'http://localhost:3000/api';
+const token = localStorage.getItem('token');
+
+// เซ็ต default header ให้ axios ทุก request
+axios.defaults.baseURL = API_BASE_URL;
+axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
 
 const LeadGroupReviewPage = () => {
   const [file, setFile] = useState(null);
@@ -32,11 +37,13 @@ const LeadGroupReviewPage = () => {
         params.status = statusFilter;
       }
 
-      const res = await axios.get(`${API_BASE_URL}/lead-group-review-queue`, {
+      const res = await axios.get('/lead-group-review-queue', {
         params,
+        headers: { Authorization: `Bearer ${token}` },
       });
 
       setRows(res.data || []);
+      console.log('Fetched queue data:', res.data);
     } catch (err) {
       console.error('fetchQueue error:', err);
       setError('โหลดข้อมูลไม่สำเร็จ');
@@ -69,26 +76,27 @@ const LeadGroupReviewPage = () => {
       setError('');
 
       const formData = new FormData();
-      formData.append('data', file); // ชื่อ field "file" ฝั่ง n8n รับตามนี้
-      // ถ้าอยากส่ง data เพิ่ม:
+      // แนะนำให้ใช้คนละ key กัน เช่น "file" กับ "meta"
+      formData.append('file', file);
       formData.append(
-        'data',
+        'meta',
         JSON.stringify({
           uploadedBy: 'admin',
           note: 'upload from React',
         })
       );
 
-     const res = await axios.post("http://localhost:5678/webhook-test/A-excel", formData,{
-    headers: { "Content-Type": "multipart/form-data" }
-  });
+      const res = await axios.post(
+        'http://localhost:5678/webhook-test/A-excel',
+        formData,
+        {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        }
+      );
 
-  console.log("📌 Response จาก n8n:", res.data);
-      
+      console.log('📌 Response จาก n8n:', res.data);
 
       alert('อัปโหลดสำเร็จ ส่งไป n8n แล้ว');
-      // หลังอัปโหลดเสร็จ ถ้า n8n ไปเขียนลง DB แล้ว
-      // เราก็สั่งโหลด queue ใหม่
       await fetchQueue();
     } catch (err) {
       console.error('upload error:', err);
@@ -100,7 +108,8 @@ const LeadGroupReviewPage = () => {
 
   // --- จัดการ Edit แถว ---
   const startEdit = (row) => {
-    setEditingId(row.id);
+    // ใช้ queue_id เป็นตัวอ้างอิง
+    setEditingId(row.queue_id);
     setEditForm({
       suggested_group_id: row.suggested_group_id || '',
       suggested_group_code: row.suggested_group_code || '',
@@ -125,15 +134,18 @@ const LeadGroupReviewPage = () => {
     }));
   };
 
-  const saveEdit = async (id) => {
+  const saveEdit = async (queueId) => {
     try {
       setError('');
       await axios.put(
-        `${API_BASE_URL}/lead-group-review-queue/${id}/edit`,
+        `/lead-group-review-queue/${queueId}/edit`,
         {
           suggested_group_id: editForm.suggested_group_id || null,
-          suggested_group_code: editForm.suggested_group_code,
-          suggested_group_name: editForm.suggested_group_name,
+          suggested_group_code: editForm.suggested_group_code || null,
+          suggested_group_name: editForm.suggested_group_name || null,
+        },
+        {
+          headers: { Authorization: `Bearer ${token}` },
         }
       );
 
@@ -146,14 +158,17 @@ const LeadGroupReviewPage = () => {
   };
 
   // --- เปลี่ยน status (approved / rejected) ---
-  const updateStatus = async (id, status) => {
+  const updateStatus = async (queueId, status) => {
     if (!window.confirm(`ยืนยันการเปลี่ยนสถานะเป็น ${status}?`)) return;
 
     try {
       setError('');
       await axios.put(
-        `${API_BASE_URL}/lead-group-review-queue/${id}/status`,
-        { status }
+        `/lead-group-review-queue/${queueId}/status`,
+        { status },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
       );
 
       await fetchQueue();
@@ -192,47 +207,13 @@ const LeadGroupReviewPage = () => {
           </button>
         </form>
         <p style={{ fontSize: '12px', color: '#666', marginTop: '8px' }}>
-          Endpoint: <code>POST http://localhost:5678/webhook-test/A-excel</code>
+          Endpoint:{' '}
+          <code>POST http://localhost:5678/webhook-test/A-excel</code>
         </p>
       </section>
 
       {/* Filter status */}
-      <section
-        style={{
-          border: '1px solid #ddd',
-          padding: '16px',
-          marginBottom: '16px',
-          borderRadius: '8px',
-        }}
-      >
-        <div style={{ marginBottom: '8px' }}>
-          <label>
-            สถานะ:{' '}
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="">(ทั้งหมด)</option>
-              <option value="pending">pending</option>
-              <option value="edited">edited</option>
-              <option value="approved">approved</option>
-              <option value="rejected">rejected</option>
-            </select>
-          </label>
-          <button
-            type="button"
-            onClick={fetchQueue}
-            style={{ marginLeft: '8px' }}
-          >
-            รีเฟรช
-          </button>
-        </div>
-        {loading && <div>กำลังโหลดข้อมูล...</div>}
-        {error && <div style={{ color: 'red' }}>{error}</div>}
-      </section>
-
-      {/* ตารางแสดง lead_group_review_queue */}
-      <section
+     <section
         style={{
           border: '1px solid #ddd',
           padding: '16px',
@@ -240,9 +221,7 @@ const LeadGroupReviewPage = () => {
         }}
       >
         <h2>รายการในคิว</h2>
-        {rows.length === 0 && !loading && (
-          <div>ยังไม่มีข้อมูลในคิว</div>
-        )}
+        {rows.length === 0 && !loading && <div>ยังไม่มีข้อมูลในคิว</div>}
 
         {rows.length > 0 && (
           <div style={{ overflowX: 'auto' }}>
@@ -255,9 +234,10 @@ const LeadGroupReviewPage = () => {
             >
               <thead>
                 <tr>
-                  <th style={thStyle}>ID</th>
-                  <th style={thStyle}>Lead ID</th>
-                  <th style={thStyle}>Current Group</th>
+                  <th style={thStyle}>Queue ID</th>
+                  <th style={thStyle}>Account Code</th>
+                  <th style={thStyle}>Account Name</th>
+                  <th style={thStyle}>Reason</th>
                   <th style={thStyle}>Suggested Group</th>
                   <th style={thStyle}>Final Group</th>
                   <th style={thStyle}>Status</th>
@@ -266,20 +246,27 @@ const LeadGroupReviewPage = () => {
               </thead>
               <tbody>
                 {rows.map((row) => {
-                  const isEditing = editingId === row.id;
+                  const isEditing = editingId === row.queue_id;
                   return (
-                    <tr key={row.id}>
-                      <td style={tdStyle}>{row.id}</td>
-                      <td style={tdStyle}>{row.lead_id}</td>
-                      <td style={tdStyle}>
-                        <div>{row.current_group_code}</div>
-                        <div style={{ fontSize: '12px', color: '#666' }}>
-                          {row.current_group_name}
-                        </div>
-                      </td>
+                    <tr key={row.queue_id}>
+                      {/* Queue ID */}
+                      <td style={tdStyle}>{row.queue_id}</td>
+
+                      {/* Log จากที่ให้มา */}
+                      <td style={tdStyle}>{row.account_code}</td>
+                      <td style={tdStyle}>{row.account_name}</td>
+                      <td style={tdStyle}>{row.reason}</td>
+
+                      {/* Suggested Group */}
                       <td style={tdStyle}>
                         {isEditing ? (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          <div
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 4,
+                            }}
+                          >
                             <input
                               type="text"
                               name="suggested_group_id"
@@ -305,25 +292,34 @@ const LeadGroupReviewPage = () => {
                         ) : (
                           <>
                             <div>{row.suggested_group_code}</div>
-                            <div style={{ fontSize: '12px', color: '#666' }}>
+                            <div
+                              style={{ fontSize: '12px', color: '#666' }}
+                            >
                               {row.suggested_group_name}
                             </div>
                           </>
                         )}
                       </td>
+
+                      {/* Final Group */}
                       <td style={tdStyle}>
                         <div>{row.final_group_code}</div>
-                        <div style={{ fontSize: '12px', color: '#666' }}>
+                        <div
+                          style={{ fontSize: '12px', color: '#666' }}
+                        >
                           {row.final_group_name}
                         </div>
                       </td>
+
+                      {/* Status */}
                       <td style={tdStyle}>{row.status}</td>
+
+                      {/* Action */}
                       <td style={tdStyle}>
-                        {/* ปุ่มแก้ไข */}
                         {isEditing ? (
                           <>
                             <button
-                              onClick={() => saveEdit(row.id)}
+                              onClick={() => saveEdit(row.queue_id)}
                               style={{ marginRight: '4px' }}
                             >
                               บันทึก
@@ -339,17 +335,20 @@ const LeadGroupReviewPage = () => {
                           </button>
                         )}
 
-                        {/* ปุ่ม Approve / Reject */}
                         <div style={{ marginTop: '4px' }}>
                           <button
-                            onClick={() => updateStatus(row.id, 'approved')}
+                            onClick={() =>
+                              updateStatus(row.queue_id, 'approved')
+                            }
                             disabled={row.status === 'approved'}
                             style={{ marginRight: '4px' }}
                           >
                             Approve
                           </button>
                           <button
-                            onClick={() => updateStatus(row.id, 'rejected')}
+                            onClick={() =>
+                              updateStatus(row.queue_id, 'rejected')
+                            }
                             disabled={row.status === 'rejected'}
                           >
                             Reject
