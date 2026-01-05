@@ -1,0 +1,538 @@
+.debtor-report {
+    --bg: #f6f8fc;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: rgba(15, 23, 42, 0.65);
+    --line: rgba(15, 23, 42, 0.10);
+
+    --brand: #2563eb;
+    /* blue */
+    --brand2: #22c55e;
+    /* green */
+    --brandSoft: rgba(37, 99, 235, 0.10);
+
+    --danger: #ef4444;
+    --dangerSoft: rgba(239, 68, 68, 0.10);
+
+    --warn: #f59e0b;
+    --warnSoft: rgba(245, 158, 11, 0.14);
+
+    --success: #16a34a;
+    --successSoft: rgba(22, 163, 74, 0.12);
+
+    padding: 14px;
+    color: var(--text);
+}
+
+/* Loading */
+.debtor-report--loading {
+    padding: 22px;
+    display: grid;
+    gap: 10px;
+    justify-items: center;
+}
+
+.debtor-report__loading-text {
+    margin: 0;
+    opacity: 0.8;
+}
+
+/* Header */
+.debtor-report__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.debtor-report__title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: -0.2px;
+}
+
+.debtor-report__subtitle {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.debtor-report__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text);
+    background: linear-gradient(180deg, rgba(37, 99, 235, 0.10), rgba(34, 197, 94, 0.08));
+    border: 1px solid rgba(37, 99, 235, 0.18);
+}
+
+/* card spacing helper */
+.debtor-report__card {
+    padding: 14px;
+    margin-bottom: 14px;
+    background: var(--card);
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+/* Filters */
+.debtor-report__filters {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: end;
+}
+
+.debtor-report__field {
+    display: grid;
+    gap: 6px;
+    min-width: 160px;
+}
+
+.debtor-report__field--grow {
+    flex: 1;
+    min-width: 220px;
+}
+
+.debtor-report__label {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--muted);
+}
+
+.debtor-report__control {
+    height: 40px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    outline: none;
+    background: #fff;
+    color: var(--text);
+    transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.debtor-report__control:focus {
+    border-color: rgba(37, 99, 235, 0.40);
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14);
+}
+
+.debtor-report__actions {
+    display: flex;
+    gap: 10px;
+    align-items: end;
+}
+
+/* Buttons */
+.debtor-report__btn {
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    font-weight: 900;
+    font-size: 13px;
+    cursor: pointer;
+    transition: transform 0.05s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+.debtor-report__btn:active {
+    transform: translateY(1px);
+}
+
+.debtor-report__btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Refresh (ghost) */
+.debtor-report__btn--ghost {
+    background: #fff;
+    color: var(--text);
+}
+
+.debtor-report__btn--ghost:hover {
+    box-shadow: 0 10px 18px rgba(15, 23, 42, 0.08);
+}
+
+/* Export (primary) — ไม่ดำแล้ว ✅ */
+.debtor-report__btn--primary {
+    background: linear-gradient(135deg, var(--brand), #60a5fa);
+    color: #fff;
+    border-color: rgba(37, 99, 235, 0.15);
+    box-shadow: 0 12px 22px rgba(37, 99, 235, 0.22);
+}
+
+.debtor-report__btn--primary:hover {
+    box-shadow: 0 16px 28px rgba(37, 99, 235, 0.28);
+}
+
+/* KPI */
+.debtor-report__kpis {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 980px) {
+    .debtor-report__kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.debtor-report__kpi {
+    padding: 14px;
+    border-radius: 16px;
+    border: 1px solid rgba(37, 99, 235, 0.14);
+    background: linear-gradient(180deg, rgba(37, 99, 235, 0.10), rgba(255, 255, 255, 0.90));
+}
+
+.debtor-report__kpi--danger {
+    border-color: rgba(239, 68, 68, 0.18);
+    background: linear-gradient(180deg, rgba(239, 68, 68, 0.10), rgba(255, 255, 255, 0.92));
+}
+
+.debtor-report__kpi-label {
+    font-size: 12px;
+    font-weight: 900;
+    color: var(--muted);
+}
+
+.debtor-report__kpi-value {
+    margin-top: 8px;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+}
+
+.debtor-report__kpi-value span {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--muted);
+}
+
+/* Aging */
+.debtor-report__aging {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+}
+
+.debtor-report__aging-title {
+    font-size: 12px;
+    font-weight: 1000;
+    color: var(--muted);
+    margin-bottom: 10px;
+}
+
+.debtor-report__aging-grid {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 980px) {
+    .debtor-report__aging-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.debtor-report__aging-item {
+    padding: 12px 14px;
+    border-radius: 16px;
+    border: 1px solid rgba(15, 23, 42, 0.10);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #fff;
+}
+
+.debtor-report__aging-item--danger {
+    border-color: rgba(239, 68, 68, 0.18);
+    background: linear-gradient(180deg, rgba(239, 68, 68, 0.10), rgba(255, 255, 255, 0.95));
+}
+
+.debtor-report__aging-item span {
+    font-size: 12px;
+    font-weight: 900;
+    color: var(--muted);
+}
+
+.debtor-report__aging-item strong {
+    font-size: 14px;
+    font-weight: 1000;
+}
+
+/* Table */
+.debtor-report__table-wrap {
+    overflow-x: auto;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: #fff;
+}
+
+.debtor-report__table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    min-width: 980px;
+    background: #fff;
+}
+
+.debtor-report__table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: linear-gradient(180deg, rgba(37, 99, 235, 0.08), rgba(255, 255, 255, 0.95));
+    font-size: 14px;
+    font-weight: 650;
+    text-align: left;
+    padding: 12px 12px;
+    border-bottom: 1px solid var(--line);
+    color: rgba(15, 23, 42, 0.85);
+}
+
+.debtor-report__table tbody td {
+    padding: 12px 12px;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+    font-size: 13px;
+}
+
+.debtor-report__row:hover td {
+    background: rgba(37, 99, 235, 0.06);
+}
+
+.debtor-report__empty {
+    padding: 18px !important;
+    text-align: center;
+    color: var(--muted);
+}
+
+.debtor-report__col--num {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.debtor-report__col--no {
+    width: 52px;
+    opacity: 0.85;
+}
+
+.debtor-report__customer {
+    font-weight: 600;
+}
+
+.debtor-report__invoice {
+    font-weight: 600;
+    opacity: 0.9;
+}
+
+.debtor-report__outstanding {
+    font-weight: 600;
+}
+
+/* Status pill */
+.debtor-report__status {
+    display: inline-flex;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 900;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    background: rgba(15, 23, 42, 0.04);
+    color: rgba(15, 23, 42, 0.85);
+}
+
+.debtor-report__status--current {
+    background: var(--brandSoft);
+    border-color: rgba(37, 99, 235, 0.25);
+    color: rgba(37, 99, 235, 0.95);
+}
+
+.debtor-report__status--overdue {
+    background: var(--dangerSoft);
+    border-color: rgba(239, 68, 68, 0.25);
+    color: rgba(239, 68, 68, 0.95);
+}
+
+.debtor-report__status--partial {
+    background: var(--warnSoft);
+    border-color: rgba(245, 158, 11, 0.30);
+    color: rgba(180, 83, 9, 0.95);
+}
+
+.debtor-report__status--paid {
+    background: var(--successSoft);
+    border-color: rgba(22, 163, 74, 0.26);
+    color: rgba(22, 163, 74, 0.95);
+}
+
+/* Pagination */
+.debtor-report__pagination {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    align-items: center;
+    margin-top: 12px;
+}
+
+.debtor-report__pageinfo {
+    font-size: 13px;
+    font-weight: 900;
+    color: var(--muted);
+}
+
+/* .debtor-report__pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+} */
+
+/* page size label + select */
+.debtor-report__pagesize {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.9rem;
+    color: #555;
+}
+
+.debtor-report__pagesize-label {
+    white-space: nowrap;
+}
+
+.debtor-report__control--pagesize {
+    min-width: 90px;
+    height: 32px;
+    padding: 4px 8px;
+}
+
+.debtor-report__pagination--right {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+}
+
+.debtor-report__pagination-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Autocomplete (search dropdown in same input) */
+.debtor-report__autocomplete {
+    position: relative;
+    width: 100%;
+}
+
+.debtor-report__autocomplete-input {
+    width: 100%;
+}
+
+/* dropdown panel */
+.debtor-report__autocomplete-menu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 60;
+    background: #fff;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    border-radius: 14px;
+    box-shadow: 0 18px 34px rgba(15, 23, 42, 0.12);
+    overflow: hidden;
+}
+
+/* each row */
+.debtor-report__autocomplete-item {
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 750;
+    color: rgba(15, 23, 42, 0.92);
+    position: relative;
+}
+
+.debtor-report__autocomplete-item:last-child {
+    border-bottom: 0;
+}
+
+.debtor-report__autocomplete-item:hover,
+.debtor-report__autocomplete-item.is-active {
+    background: rgba(37, 99, 235, 0.14);
+}
+
+.debtor-report__autocomplete-item:hover::before,
+.debtor-report__autocomplete-item.is-active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: rgba(37, 99, 235, 0.75);
+}
+
+.debtor-report__autocomplete-menu {
+  position: absolute;
+  width: 100%;
+  margin-top: 6px;
+  border-radius: 14px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: #fff;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
+  overflow: hidden;
+  z-index: 50;
+}
+
+.debtor-report__autocomplete {
+  position: relative;
+}
+
+.debtor-report__autocomplete-item {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-weight: 800;
+  color: rgba(15, 23, 42, 0.9);
+}
+
+.debtor-report__autocomplete-item:hover,
+.debtor-report__autocomplete-item.is-active {
+  background: rgba(37, 99, 235, 0.14);
+  outline: 2px solid rgba(37, 99, 235, 0.25);
+  outline-offset: -2px;
+}
+
+
+/* ให้ dropdown ไม่ยาวเกิน ถ้ามีเยอะ */
+.debtor-report__autocomplete-menu {
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+/* scroll สวยขึ้นเล็กน้อย (optional) */
+.debtor-report__autocomplete-menu::-webkit-scrollbar {
+    width: 10px;
+}
+
+.debtor-report__autocomplete-menu::-webkit-scrollbar-thumb {
+    background: rgba(15, 23, 42, 0.16);
+    border-radius: 999px;
+    border: 3px solid #fff;
+}

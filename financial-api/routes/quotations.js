@@ -460,6 +460,11 @@ router.post('/export-details', authenticateToken, async (req, res) => {
         DATE_FORMAT(DATE_ADD(q.quotation_date, INTERVAL 7 HOUR), '%d/%m/%Y') AS quotation_date,
         q.status,
         q.invoice_ref,
+        u.username AS created_by_username,
+        sc.company_name,
+        sc.tax_id AS company_tax_id,
+        sc.branch AS company_branch,
+        sc.address AS company_address,
         q.customer_name,
         q.customer_address,
         q.customer_tax_id,
@@ -493,6 +498,8 @@ router.post('/export-details', authenticateToken, async (req, res) => {
         qi.remark
 
       FROM quotations q
+      LEFT JOIN users u ON q.created_by = u.id
+      LEFT JOIN sme_company sc ON sc.id = q.company_id
       LEFT JOIN quotation_items qi ON q.id = qi.quotation_id
       WHERE q.id IN (${placeholders})
       ORDER BY q.id ASC

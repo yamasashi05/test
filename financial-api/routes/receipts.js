@@ -61,24 +61,26 @@ router.post('/', authenticateToken, upload.single('attachment'), async (req, res
         amount,
         payment_date,
         receipt_note,
-        receipt_type = 'RE'   // <---- รับค่ามาจาก client
+        receipt_type = 'RE'   // <---- ??????????? client
     } = req.body;
 
-    const receipt_ref = await generateReceiptRef(receipt_type); // ใช้ prefix ตามประเภท
-
+    const receipt_ref = await generateReceiptRef(receipt_type); // ??? prefix ?????????
     const created_by = req.user.id;
 
+    const conn = await db.promise().getConnection();
     try {
+        await conn.beginTransaction();
+
         const sql = `
         INSERT INTO receipts
         (invoice_id, receipt_ref, receipt_type, receipt_date, payment_method, bank_account, amount, payment_date, attachment, receipt_note, created_by)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
 
-        const [result] = await db.promise().query(sql, [
+        const [result] = await conn.query(sql, [
             invoice_id,
             receipt_ref,
-            receipt_type, // <--- เพิ่มเข้า insert
+            receipt_type, // ????????? insert
             toThaiDateOnly(receipt_date),
             payment_method,
             bank_account,
@@ -89,10 +91,20 @@ router.post('/', authenticateToken, upload.single('attachment'), async (req, res
             created_by
         ]);
 
+        // ? ???????????????????? ??????????? invoice ???? paid ?????
+        await conn.query(
+            'UPDATE quotations SET invoice_status = ?, updated_at = NOW() WHERE id = ? AND (is_invoice = 1 OR is_invoice IS NULL)',
+            ['paid', invoice_id]
+        );
+
+        await conn.commit();
         res.json({ success: true, id: result.insertId, receipt_ref });
     } catch (err) {
+        try { await conn.rollback(); } catch (_) {}
         console.error('Insert receipt error:', err);
-        res.status(500).json({ error: 'ไม่สามารถบันทึกใบเสร็จได้' });
+        res.status(500).json({ error: '??????????????????????' });
+    } finally {
+        try { conn.release(); } catch (_) {}
     }
 });
 

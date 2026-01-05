@@ -118,6 +118,11 @@ async function ensureReceiptsForInvoice(invoiceId, {
       ]);
       created.push({ id: ret.insertId, receipt_ref, receipt_type: t });
     }
+    // ✅ เมื่อออกใบเสร็จให้ใบแจ้งหนี้แล้ว ปรับสถานะ invoice เป็น paid ทันที
+    await conn.query(
+      'UPDATE quotations SET invoice_status = ?, updated_at = NOW() WHERE id = ? AND (is_invoice = 1 OR is_invoice IS NULL)',
+      ['paid', invoiceId]
+    );
     await conn.commit();
 
     return { created };

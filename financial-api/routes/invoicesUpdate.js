@@ -224,7 +224,7 @@ async function insertInvoiceWithRetry(connection, data, maxRetries = 5) {
       return { invoice_id: result.insertId, invoice_ref: invoiceRef };
     } catch (err) {
       if (err.code === 'ER_DUP_ENTRY') {
-         console.warn(`🔁 Duplicate (company_id, team_id, invoice_ref) ${data.company_id}/${data.team_id}/${invoiceRef}, retrying... (#${attempt + 1})`);
+        console.warn(`🔁 Duplicate (company_id, team_id, invoice_ref) ${data.company_id}/${data.team_id}/${invoiceRef}, retrying... (#${attempt + 1})`);
         attempt++;
       } else {
         throw err;
@@ -484,149 +484,149 @@ router.post('/:id/line-preview', authenticateToken, async (req, res) => {
 
 // POST /api/invoices/:id/send-email
 router.post(
-    '/:id/send-email',
-    authenticateToken,
-    upload.fields([
-        { name: 'invoice_pdf', maxCount: 1 }, // Expect one invoice_pdf file
-        { name: 'attachments', maxCount: 10 } // Allow up to 10 additional attachments
-    ]),
-    async (req, res) => {
-        const { id } = req.params;
-        const connection = await db.promise().getConnection();
+  '/:id/send-email',
+  authenticateToken,
+  upload.fields([
+    { name: 'invoice_pdf', maxCount: 1 }, // Expect one invoice_pdf file
+    { name: 'attachments', maxCount: 10 } // Allow up to 10 additional attachments
+  ]),
+  async (req, res) => {
+    const { id } = req.params;
+    const connection = await db.promise().getConnection();
 
-        try {
-            // Get invoice
-            const [[invoice]] = await connection.query(
-                'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
-                [id]
-            );
-            if (!invoice) {
-                return res.status(404).json({ error: 'Invoice not found' });
-            }
+    try {
+      // Get invoice
+      const [[invoice]] = await connection.query(
+        'SELECT * FROM quotations WHERE id = ? AND is_invoice = 1',
+        [id]
+      );
+      if (!invoice) {
+        return res.status(404).json({ error: 'Invoice not found' });
+      }
 
-            // Load customer (with primary email if any)
-            const [[customerRow]] = await connection.query(
-              `SELECT c.id, c.name, c.short_name, ce.email
+      // Load customer (with primary email if any)
+      const [[customerRow]] = await connection.query(
+        `SELECT c.id, c.name, c.short_name, ce.email
               FROM customers c
               LEFT JOIN customer_emails ce ON ce.customer_id = c.id AND ce.is_primary = 1
               WHERE c.id = ?`,
-              [invoice.customer_id]
-            );
-            if (!customerRow) {
-              return res.status(404).json({ error: 'Customer not found' });
-            }
-            // Allow FE to provide an override recipient via body.to
-            const bodyTo = (req.body.to) ? String(req.body.to).trim() : '';
-            const customerEmail = customerRow.email ? String(customerRow.email).trim() : '';
+        [invoice.customer_id]
+      );
+      if (!customerRow) {
+        return res.status(404).json({ error: 'Customer not found' });
+      }
+      // Allow FE to provide an override recipient via body.to
+      const bodyTo = (req.body.to) ? String(req.body.to).trim() : '';
+      const customerEmail = customerRow.email ? String(customerRow.email).trim() : '';
 
-            // Get company info
-            const companyRow = await getCompanyWithDefaultBank(connection, invoice.company_id);
-            if (!companyRow) {
-                return res.status(404).json({ error: 'Company not found' });
-            }
+      // Get company info
+      const companyRow = await getCompanyWithDefaultBank(connection, invoice.company_id);
+      if (!companyRow) {
+        return res.status(404).json({ error: 'Company not found' });
+      }
 
-            // Get items
-            const [itemsRows] = await connection.query(
-                'SELECT * FROM quotation_items WHERE quotation_id = ?',
-                [id]
-            );
+      // Get items
+      const [itemsRows] = await connection.query(
+        'SELECT * FROM quotation_items WHERE quotation_id = ?',
+        [id]
+      );
 
-            // Determine final recipient: prefer FE-supplied 'to', then customer email
-            const targetEmail = bodyTo || customerEmail;
-            if (!targetEmail) {
-                return res.status(400).json({ error: 'No recipient email', code: 'NO_EMAIL', hint: 'Provide "to" in request body.' });
-            }
+      // Determine final recipient: prefer FE-supplied 'to', then customer email
+      const targetEmail = bodyTo || customerEmail;
+      if (!targetEmail) {
+        return res.status(400).json({ error: 'No recipient email', code: 'NO_EMAIL', hint: 'Provide "to" in request body.' });
+      }
 
-            // Prepare email attachments
-            const attachments = [];
-            if (req.files['invoice_pdf'] && req.files['invoice_pdf'].length > 0) {
-                attachments.push({
-                    filename: `${invoice.invoice_ref || invoice.quotation_no || 'invoice'}.pdf`,
-                    content: req.files['invoice_pdf'][0].buffer, // Raw buffer from multer
-                    contentType: 'application/pdf'
-                });
-            }
-            if (req.files['attachments']) {
-                req.files['attachments'].forEach((file) => {
-                    attachments.push({
-                        filename: file.originalname || `attachment_${attachments.length + 1}`,
-                        content: file.buffer,
-                        contentType: file.mimetype || 'application/octet-stream'
-                    });
-                });
-            }
+      // Prepare email attachments
+      const attachments = [];
+      if (req.files['invoice_pdf'] && req.files['invoice_pdf'].length > 0) {
+        attachments.push({
+          filename: `${invoice.invoice_ref || invoice.quotation_no || 'invoice'}.pdf`,
+          content: req.files['invoice_pdf'][0].buffer, // Raw buffer from multer
+          contentType: 'application/pdf'
+        });
+      }
+      if (req.files['attachments']) {
+        req.files['attachments'].forEach((file) => {
+          attachments.push({
+            filename: file.originalname || `attachment_${attachments.length + 1}`,
+            content: file.buffer,
+            contentType: file.mimetype || 'application/octet-stream'
+          });
+        });
+      }
 
-            // Prepare email body (use body from frontend)
-            const emailBody = req.body.body || '';
-            // Optional cc/bcc from frontend (comma-separated or single email)
-            const cc = req.body.cc ? String(req.body.cc).trim() : '';
-            const bcc = req.body.bcc ? String(req.body.bcc).trim() : '';
-            console.log('email body: ',emailBody);
+      // Prepare email body (use body from frontend)
+      const emailBody = req.body.body || '';
+      // Optional cc/bcc from frontend (comma-separated or single email)
+      const cc = req.body.cc ? String(req.body.cc).trim() : '';
+      const bcc = req.body.bcc ? String(req.body.bcc).trim() : '';
+      console.log('email body: ', emailBody);
 
-            const invoiceIdentifier = invoice.invoice_ref || invoice.quotation_no || '';
-            const shortName = customerRow.short_name && String(customerRow.short_name).trim();
-            let defaultSubject;
-            if (shortName) {
-              defaultSubject = invoiceIdentifier ? `${shortName} Invoice - ${invoiceIdentifier}` : `${shortName} Invoice -`;
-            } else {
-              defaultSubject = invoiceIdentifier ? `Invoice - ${invoiceIdentifier}` : 'Invoice -';
-            }
-            const emailSubject = req.body.subject || defaultSubject;
+      const invoiceIdentifier = invoice.invoice_ref || invoice.quotation_no || '';
+      const shortName = customerRow.short_name && String(customerRow.short_name).trim();
+      let defaultSubject;
+      if (shortName) {
+        defaultSubject = invoiceIdentifier ? `${shortName} Invoice - ${invoiceIdentifier}` : `${shortName} Invoice -`;
+      } else {
+        defaultSubject = invoiceIdentifier ? `Invoice - ${invoiceIdentifier}` : 'Invoice -';
+      }
+      const emailSubject = req.body.subject || defaultSubject;
 
-            // Send email
-            await mailer.sendInvoiceEmail({
-                to: targetEmail,
-                cc: cc || undefined,
-                bcc: bcc || undefined,
-                subject: emailSubject,
-                body: emailBody,
-                quotation: invoice,
-                company: companyRow,
-                items: itemsRows,
-                copyType: 'ต้นฉบับ',
-                attachments: attachments // Pass attachments to mailer
-            });
+      // Send email
+      await mailer.sendInvoiceEmail({
+        to: targetEmail,
+        cc: cc || undefined,
+        bcc: bcc || undefined,
+        subject: emailSubject,
+        body: emailBody,
+        quotation: invoice,
+        company: companyRow,
+        items: itemsRows,
+        copyType: 'ต้นฉบับ',
+        attachments: attachments // Pass attachments to mailer
+      });
 
-            let lineDelivery = { attempted: false, ok: false, reason: 'not_attempted' };
-            try {
-                lineDelivery = await lineNotifier.sendInvoiceNotification({
-                    connection,
-                    invoice,
-                    customer: customerRow,
-                    company: { ...companyRow, id: invoice.company_id }
-                });
-                if (lineDelivery.attempted && !lineDelivery.ok) {
-                    console.error('⚠️ LINE invoice notification failed', {
-                        invoiceId: invoice.id,
-                        invoiceRef: invoice.invoice_ref,
-                        results: lineDelivery.results
-                    });
-                }
-            } catch (lineErr) {
-                console.error('❌ LINE invoice notification error:', lineErr);
-                lineDelivery = {
-                    attempted: true,
-                    ok: false,
-                    error: lineErr.message || 'unknown_error'
-                };
-            }
-
-            res.json({
-                success: true,
-                message: 'Invoice email sent',
-                email: {
-                    to: targetEmail,
-                    subject: emailSubject
-                },
-                line: lineDelivery
-            });
-        } catch (err) {
-            console.error('❌ Send invoice email error:', err.message);
-            res.status(500).json({ error: 'Failed to send invoice email', details: err.message });
-        } finally {
-            connection.release();
+      let lineDelivery = { attempted: false, ok: false, reason: 'not_attempted' };
+      try {
+        lineDelivery = await lineNotifier.sendInvoiceNotification({
+          connection,
+          invoice,
+          customer: customerRow,
+          company: { ...companyRow, id: invoice.company_id }
+        });
+        if (lineDelivery.attempted && !lineDelivery.ok) {
+          console.error('⚠️ LINE invoice notification failed', {
+            invoiceId: invoice.id,
+            invoiceRef: invoice.invoice_ref,
+            results: lineDelivery.results
+          });
         }
+      } catch (lineErr) {
+        console.error('❌ LINE invoice notification error:', lineErr);
+        lineDelivery = {
+          attempted: true,
+          ok: false,
+          error: lineErr.message || 'unknown_error'
+        };
+      }
+
+      res.json({
+        success: true,
+        message: 'Invoice email sent',
+        email: {
+          to: targetEmail,
+          subject: emailSubject
+        },
+        line: lineDelivery
+      });
+    } catch (err) {
+      console.error('❌ Send invoice email error:', err.message);
+      res.status(500).json({ error: 'Failed to send invoice email', details: err.message });
+    } finally {
+      connection.release();
     }
+  }
 );
 
 
@@ -853,13 +853,15 @@ router.put('/:id', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   }
 });
 
-// PUT /api/invoices/:id/status -- restore a cancelled invoice without cloning
+// PUT /api/invoices/:id/status
 router.put('/:id/status', authenticateToken, ensureInvoiceAccess, async (req, res) => {
   const { id } = req.params;
   const { status } = req.body || {};
 
   const targetStatus = String(status || '').toLowerCase();
-  if (targetStatus !== 'issued') {
+
+  const allowed = ['pending', 'paid', 'issued'];
+  if (!allowed.includes(targetStatus)) {
     return res.status(400).json({ error: 'Invalid status' });
   }
 
@@ -876,29 +878,36 @@ router.put('/:id/status', authenticateToken, ensureInvoiceAccess, async (req, re
       return res.status(404).json({ error: 'Invoice not found' });
     }
 
-    if (invoice.invoice_status === 'issued') {
+    if (String(invoice.invoice_status || '').toLowerCase() === targetStatus) {
       await connection.rollback();
       return res.json({ success: true });
     }
 
-    await connection.query(
-      'UPDATE quotations SET invoice_status = ?, quotation_status = ?, approveIVBy = ?, updated_at = NOW() WHERE id = ? AND is_invoice = 1',
-      ['issued', 'approved', req.user.id || null, id]
-    );
-
-    const [archived] = await connection.query(
-      'SELECT id FROM cancelled_invoices WHERE orig_invoice_id = ?',
-      [id]
-    );
-    if (archived.length) {
-      const ids = archived.map((row) => row.id);
+    if (targetStatus === 'issued') {
       await connection.query(
-        'DELETE FROM cancelled_invoice_items WHERE cancelled_invoice_id IN (?)',
-        [ids]
+        'UPDATE quotations SET invoice_status = ?, quotation_status = ?, approveIVBy = ?, updated_at = NOW() WHERE id = ? AND is_invoice = 1',
+        ['issued', 'approved', req.user.id || null, id]
       );
+
+      const [archived] = await connection.query(
+        'SELECT id FROM cancelled_invoices WHERE orig_invoice_id = ?',
+        [id]
+      );
+      if (archived.length) {
+        const ids = archived.map((row) => row.id);
+        await connection.query(
+          'DELETE FROM cancelled_invoice_items WHERE cancelled_invoice_id IN (?)',
+          [ids]
+        );
+        await connection.query(
+          'DELETE FROM cancelled_invoices WHERE id IN (?)',
+          [ids]
+        );
+      }
+    } else {
       await connection.query(
-        'DELETE FROM cancelled_invoices WHERE id IN (?)',
-        [ids]
+        'UPDATE quotations SET invoice_status = ?, updated_at = NOW() WHERE id = ? AND is_invoice = 1',
+        [targetStatus, id]
       );
     }
 
@@ -910,7 +919,7 @@ router.put('/:id/status', authenticateToken, ensureInvoiceAccess, async (req, re
     );
 
     const io = req.app.get('io');
-    io.emit('invoiceStatusUpdated', { id: Number(id), status: 'issued' });
+    if (io) io.emit('invoiceStatusUpdated', { id: Number(id), status: targetStatus });
 
     return res.json({ success: true, data: updated });
   } catch (err) {
@@ -1102,7 +1111,7 @@ async function createInvoiceFromMonthlyTax({
       }
     }
 
-    const ym = `${hdr.year}-${String(hdr.month-1).padStart(2, '0')}`;
+    const ym = `${hdr.year}-${String(hdr.month - 1).padStart(2, '0')}`;
 
     const depositItems = (depositRows || []).map(r => ({
       product_code: r.item_type,
@@ -1282,10 +1291,6 @@ router.post('/from-monthly-tax', authenticateToken, async (req, res) => {
   }
 });
 
-
-
-
-
 // ⚡️ POST /api/invoices/from-regis — สร้างใบแจ้งหนี้จากงานทะเบียน (Regis)
 router.post('/from-regis', authenticateToken, async (req, res) => {
   const { regis_id, invoice_date, due_date, sme_company_id } = req.body;
@@ -1320,15 +1325,15 @@ router.post('/from-regis', authenticateToken, async (req, res) => {
 
     // เช็คว่าสถานะเป็น invoice_issued หรือมีเลข ref แล้วหรือยัง
     if (regis.invoice_status === 'invoice_issued' || (regis.invoice_ref && regis.invoice_ref !== '')) {
-       await connection.rollback();
-       return res.status(400).json({ error: `รายการนี้ถูกสร้างใบแจ้งหนี้ไปแล้ว (${regis.invoice_ref})` });
+      await connection.rollback();
+      return res.status(400).json({ error: `รายการนี้ถูกสร้างใบแจ้งหนี้ไปแล้ว (${regis.invoice_ref})` });
     }
 
     // 2) หา Team ID (เนื่องจากในตาราง regis ไม่มี team_id)
     let teamId = null;
     // หาจาก User ที่ Login ก่อน
     const [[userTeam]] = await connection.query(
-      'SELECT team_id FROM teams_users WHERE user_id = ? LIMIT 1', 
+      'SELECT team_id FROM teams_users WHERE user_id = ? LIMIT 1',
       [created_by]
     );
     teamId = userTeam?.team_id;
@@ -1336,8 +1341,8 @@ router.post('/from-regis', authenticateToken, async (req, res) => {
     // ถ้าหาไม่เจอ ให้ไปหาจากใบเสนอราคาล่าสุดของบริษัท SME นี้ (Fallback)
     if (!teamId) {
       const [[lastQuote]] = await connection.query(
-          'SELECT team_id FROM quotations WHERE company_id = ? ORDER BY id DESC LIMIT 1',
-          [sme_company_id || regis.sme_company_id]
+        'SELECT team_id FROM quotations WHERE company_id = ? ORDER BY id DESC LIMIT 1',
+        [sme_company_id || regis.sme_company_id]
       );
       teamId = lastQuote?.team_id;
     }
@@ -1349,7 +1354,7 @@ router.post('/from-regis', authenticateToken, async (req, res) => {
 
     // 3) ดึงรายการ Items (ดูจากภาพน่าจะชื่อตาราง regis_items และ FK คือ regis_id)
     const [regisItems] = await connection.query(
-      "SELECT * FROM regis_items WHERE regis_id = ?", 
+      "SELECT * FROM regis_items WHERE regis_id = ?",
       [regis_id]
     );
 
@@ -1360,11 +1365,11 @@ router.post('/from-regis', authenticateToken, async (req, res) => {
 
     // 4) เตรียมข้อมูล Header Invoice
     const fullAddress = formatThaiAddress({
-        address: regis.customer_address || '', 
-        subdistrict: regis.subdistrict,
-        district: regis.district,
-        province: regis.province,
-        zipcode: regis.zipcode
+      address: regis.customer_address || '',
+      subdistrict: regis.subdistrict,
+      district: regis.district,
+      province: regis.province,
+      zipcode: regis.zipcode
     });
 
     const targetCompanyId = sme_company_id || regis.sme_company_id;
@@ -1376,24 +1381,24 @@ router.post('/from-regis', authenticateToken, async (req, res) => {
       quotation_no: regis.regis_order_id,
       invoice_date: invoice_date,
       due_date: due_date || invoice_date,
-      
+
       customer_id: regis.customer_id,
       customer_name: regis.customer_name || 'ลูกค้าทั่วไป',
       customer_tax_id: regis.customer_tax_id || '',
       customer_address: fullAddress || '',
-      
+
       project_name: regis.project_name || `งานทะเบียน Order: ${regis.regis_order_id}`,
       contact_name: regis.prepared_by || '', // ใช้ prepared_by เป็น contact ชั่วคราว
-      
+
       subtotal: Number(regis.subtotal || 0),
       discount: Number(regis.discount || 0),
       vat: Number(regis.vat || 0),
       total: Number(regis.total || 0),
       withholding_amount: Number(regis.wht || 0),
-      
+
       payment_method: 'โอนเงิน',
       // ถ้ามียอดหัก WHT ให้ถือว่าเป็น mode 'amount'
-      wht_mode: Number(regis.wht) > 0 ? 'amount' : 'none', 
+      wht_mode: Number(regis.wht) > 0 ? 'amount' : 'none',
       notes: `สร้างจากงานทะเบียน (Regis ID: ${regis_id})`,
       created_by: created_by
     };
@@ -1439,13 +1444,13 @@ router.post('/from-regis', authenticateToken, async (req, res) => {
 
     // แจ้งเตือน Socket
     const io = req.app.get('io');
-    if(io) io.emit('invoiceCreated', { id: invoice_id, invoice_ref });
+    if (io) io.emit('invoiceCreated', { id: invoice_id, invoice_ref });
 
-    res.json({ 
-        success: true, 
-        message: "สร้างใบแจ้งหนี้สำเร็จ", 
-        invoice_id, 
-        invoice_ref 
+    res.json({
+      success: true,
+      message: "สร้างใบแจ้งหนี้สำเร็จ",
+      invoice_id,
+      invoice_ref
     });
 
   } catch (err) {
@@ -1497,7 +1502,7 @@ router.get('/', authenticateToken, async (req, res) => {
       WHERE q.team_id = ? 
         AND q.is_invoice = 1
     `;
-    
+
     const queryParams = [team_id];
 
     // Filter by Company
@@ -1536,7 +1541,7 @@ router.get('/', authenticateToken, async (req, res) => {
     }
 
     const [[countRes]] = await connection.query(countSql, countParams);
-    
+
     connection.release();
 
     res.json({
