@@ -501,6 +501,8 @@ app.use('/api/lead-group-review-queue', leadGroupReviewQueue);
 
 //AIAGENT
 app.use("/api/files", fileExcel)
+
+app.use("/api", sheetsExcel); 
 app.use("/api/sheets", sheetsExcel)
 app.use("/api/ai-jobs", aiAgent)
 

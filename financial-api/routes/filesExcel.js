@@ -1,4 +1,3 @@
-// routes/filesExcel.js
 const express = require("express");
 const ExcelJS = require("exceljs");
 const router = express.Router();
@@ -6,9 +5,8 @@ const multer = require("multer");
 
 const upload = multer({ dest: "uploadfiles/" });
 
-// ✅ ให้ตรงกับ routes อื่น (sheetsExcel.js ใช้ ../db) :contentReference[oaicite:3]{index=3}
 const pool = require("../db");
-const db = pool.promise(); // ✅ แปลงเป็น promise
+const db = pool.promise();
 
 const { parseExcel } = require("../services/parseExcel");
 
@@ -17,7 +15,6 @@ router.get("/:fileId/export", async (req, res) => {
     const fileId = Number(req.params.fileId);
     if (!fileId) return res.status(400).json({ message: "Invalid fileId" });
 
-    // ดึงชื่อไฟล์
     const [fileRows] = await db.query(
       `SELECT id, original_name FROM excel_files WHERE id = ?`,
       [fileId]
@@ -25,7 +22,6 @@ router.get("/:fileId/export", async (req, res) => {
     const file = fileRows?.[0];
     if (!file) return res.status(404).json({ message: "File not found" });
 
-    // ดึงทุก sheet ของไฟล์นี้
     const [sheets] = await db.query(
       `SELECT id, sheet_name, sheet_index
        FROM excel_sheets
@@ -39,7 +35,6 @@ router.get("/:fileId/export", async (req, res) => {
     for (const sh of sheets) {
       const ws = wb.addWorksheet(sh.sheet_name || `Sheet${sh.sheet_index + 1}`);
 
-      // columns
       const [cols] = await db.query(
         `SELECT column_name, column_index
          FROM excel_columns
@@ -51,7 +46,6 @@ router.get("/:fileId/export", async (req, res) => {
       const header = cols.map((c) => c.column_name || `Col ${c.column_index}`);
       ws.addRow(header);
 
-      // rows
       const [rows] = await db.query(
         `SELECT row_index, row_data
          FROM excel_rows
@@ -62,12 +56,11 @@ router.get("/:fileId/export", async (req, res) => {
 
       // เขียนทีละแถว
       for (const r of rows) {
-        const obj = typeof r.row_data === "string" ? JSON.parse(r.row_data) : r.row_data;
+        const obj =
+          typeof r.row_data === "string" ? JSON.parse(r.row_data) : r.row_data;
         const formulas = obj?.__formulas || {};
 
-        const excelRow = ws.addRow(
-          cols.map((c) => obj?.[c.column_name] ?? "")
-        );
+        const excelRow = ws.addRow(cols.map((c) => obj?.[c.column_name] ?? ""));
 
         // ใส่สูตรกลับ
         cols.forEach((c, idx) => {
@@ -103,7 +96,9 @@ router.get("/:fileId/export", async (req, res) => {
     res.end();
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: "Export failed", error: String(err.message || err) });
+    res
+      .status(500)
+      .json({ message: "Export failed", error: String(err.message || err) });
   }
 });
 
@@ -127,7 +122,9 @@ router.post("/", upload.single("file"), async (req, res) => {
     res.json({ id: result.insertId, message: "uploaded_and_parsed" });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: "Upload failed", error: String(err?.message || err) });
+    res
+      .status(500)
+      .json({ message: "Upload failed", error: String(err?.message || err) });
   }
 });
 
@@ -148,6 +145,27 @@ router.get("/", async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Cannot load files" });
+  }
+});
+
+// ✅ GET /api/files/:fileId/sheets
+router.get("/:fileId/sheets", async (req, res) => {
+  try {
+    const fileId = Number(req.params.fileId);
+    if (!fileId) return res.status(400).json({ message: "Invalid fileId" });
+
+    const [sheets] = await db.query(
+      `SELECT id, sheet_name, sheet_index, row_count, col_count
+       FROM excel_sheets
+       WHERE file_id = ?
+       ORDER BY sheet_index ASC`,
+      [fileId]
+    );
+
+    return res.json(sheets);
+  } catch (err) {
+    console.error("GET /api/files/:fileId/sheets error:", err);
+    return res.status(500).json({ message: "Cannot load sheets" });
   }
 });
 

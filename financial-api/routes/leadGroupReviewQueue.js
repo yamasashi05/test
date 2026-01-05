@@ -11,27 +11,55 @@ const pool = db.promise();
  * แสดง list queue ที่ต้อง review
  * ?status=pending|edited|approved|rejected (optional)
  */
-router.get('/', async (req, res) => {
-  const { status } = req.query;
-
+router.get("/", async (req, res) => {
   try {
-    let sql = 'SELECT * FROM lead_group_review_queue';
+    const { status } = req.query;
+
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 500); // กัน limit เกิน
+    const offset = (page - 1) * limit;
+
+    let whereSql = "";
     const params = [];
 
     if (status) {
-      sql += ' WHERE status = ?';
+      whereSql = " WHERE status = ?";
       params.push(status);
     }
 
-    sql += ' ORDER BY updated_at DESC';
+    // ✅ (optional) นับ total เพื่อทำ pagination แบบครบ ๆ
+    const [[countRow]] = await pool.query(
+      `SELECT COUNT(*) AS total
+       FROM lead_group_review_queue
+       ${whereSql}`,
+      params
+    );
+    const total = countRow?.total ?? 0;
 
-    const [rows] = await pool.query(sql, params);
-    res.json(rows);
+    // ✅ ดึงข้อมูลตาม page/limit
+    const [rows] = await pool.query(
+      `SELECT *
+       FROM lead_group_review_queue
+       ${whereSql}
+       ORDER BY updated_at DESC
+       LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
+    );
+
+    res.json({
+      page,
+      limit,
+      total,
+      rows,
+      total_pages: Math.ceil(total / limit),
+      has_more: page * limit < total,
+    });
   } catch (err) {
-    console.error('GET /lead-group-review-queue error:', err);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error("GET /lead-group-review-queue error:", err);
+    res.status(500).json({ error: "Internal server error" });
   }
 });
+
 
 /**
  * PUT /lead-group-review-queue/:queueId/edit

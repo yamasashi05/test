@@ -1,15 +1,33 @@
-// routes/sheets.js
-const express = require('express');
+const express = require("express");
 const router = express.Router();
 const pool = require("../db");
 const ExcelJS = require("exceljs");
-const db = pool.promise(); // ✅ แปลงเป็น promise
+const db = pool.promise();
+
+/** ===== pagination helpers ===== */
+const clampInt = (v, { min = 1, max = 500, fallback = 50 } = {}) => {
+  const n = parseInt(v, 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(Math.max(n, min), max);
+};
+
+const getLimit = (req, fallback = 50) =>
+  clampInt(req.query.limit, { min: 1, max: 500, fallback });
+
+const getPage = (req) => clampInt(req.query.page, { min: 1, max: 1_000_000, fallback: 1 });
+
+/** ===== CONFIG DEFAULTS =====
+ * อยากให้ default เท่าไหร่ ปรับตรงนี้จุดเดียว
+ */
+const DEFAULT_PREVIEW_LIMIT = 20;
+const DEFAULT_ROWS_LIMIT = 50;
+const DEFAULT_DEBUG_LIMIT = 5;
 
 /**
  * 1) GET /api/files/:fileId/sheets
  *    ดึงรายการ sheet ทั้งหมดของไฟล์
  */
-router.get('/files/:fileId/sheets', async (req, res) => {
+router.get("/files/:fileId/sheets", async (req, res) => {
   try {
     const fileId = req.params.fileId;
 
@@ -24,7 +42,7 @@ router.get('/files/:fileId/sheets', async (req, res) => {
     res.json(sheets);
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: 'Cannot load sheets' });
+    res.status(500).json({ message: "Cannot load sheets" });
   }
 });
 
@@ -32,7 +50,7 @@ router.get('/files/:fileId/sheets', async (req, res) => {
  * 2) GET /api/sheets/:sheetId/columns
  *    ดึง column meta สำหรับ sheet นี้
  */
-router.get('/:sheetId/columns', async (req, res) => {
+router.get("/:sheetId/columns", async (req, res) => {
   try {
     const sheetId = req.params.sheetId;
 
@@ -47,42 +65,59 @@ router.get('/:sheetId/columns', async (req, res) => {
     res.json(cols);
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: 'Cannot load columns' });
+    res.status(500).json({ message: "Cannot load columns" });
   }
 });
 
+/**
+ * debug keys (รับ limit ได้)
+ * GET /api/sheets/:sheetId/debug-rowkeys?limit=5
+ */
 router.get("/:sheetId/debug-rowkeys", async (req, res) => {
-  const sheetId = Number(req.params.sheetId);
-  const [rows] = await db.query(
-    `SELECT row_index, row_data
-     FROM excel_rows
-     WHERE sheet_id = ?
-     ORDER BY row_index ASC
-     LIMIT 5`,
-    [sheetId]
-  );
+  try {
+    const sheetId = Number(req.params.sheetId);
+    if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
 
-  const samples = rows.map(r => {
-    let obj = {};
-    try { obj = JSON.parse(r.row_data); } catch {}
-    return {
-      row_index: r.row_index,
-      keys: Object.keys(obj),
-      sample: obj,
-    };
-  });
+    const limit = getLimit(req, DEFAULT_DEBUG_LIMIT);
 
-  res.json(samples);
+    const [rows] = await db.query(
+      `SELECT row_index, row_data
+       FROM excel_rows
+       WHERE sheet_id = ?
+       ORDER BY row_index ASC
+       LIMIT ?`,
+      [sheetId, limit]
+    );
+
+    const samples = rows.map((r) => {
+      let obj = {};
+      try {
+        obj = JSON.parse(r.row_data);
+      } catch {}
+      return {
+        row_index: r.row_index,
+        keys: Object.keys(obj),
+        sample: obj,
+      };
+    });
+
+    res.json(samples);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Cannot load debug rowkeys" });
+  }
 });
 
 /**
  * 3) GET /api/sheets/:sheetId/preview?limit=20
- *    ดึง preview แถวแรก ๆ ของ sheet (จาก excel_rows.row_data)
+ *    ดึง preview แถวแรก ๆ ของ sheet
  */
-router.get('/:sheetId/preview', async (req, res) => {
+router.get("/:sheetId/preview", async (req, res) => {
   try {
-    const sheetId = req.params.sheetId;
-    const limit = Number(req.query.limit) || 20;
+    const sheetId = Number(req.params.sheetId);
+    if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
+
+    const limit = getLimit(req, DEFAULT_PREVIEW_LIMIT);
 
     const [rows] = await db.query(
       `SELECT row_index, row_data
@@ -96,20 +131,31 @@ router.get('/:sheetId/preview', async (req, res) => {
     res.json(rows);
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: 'Cannot load preview' });
+    res.status(500).json({ message: "Cannot load preview" });
   }
 });
 
 /**
- * 4) (optional) GET /api/sheets/:sheetId/rows?page=1&limit=50
- *    สำหรับหน้า table เต็ม ๆ
+ * 4) GET /api/sheets/:sheetId/rows?page=1&limit=50
+ *    ดึง rows แบบ pagination
  */
-router.get('/:sheetId/rows', async (req, res) => {
+router.get("/:sheetId/rows", async (req, res) => {
   try {
-    const sheetId = req.params.sheetId;
-    const page = Number(req.query.page) || 1;
-    const limit = Number(req.query.limit) || 50;
+    const sheetId = Number(req.params.sheetId);
+    if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
+
+    const page = getPage(req);
+    const limit = getLimit(req, DEFAULT_ROWS_LIMIT);
     const offset = (page - 1) * limit;
+
+    // total (ไว้ทำ pagination)
+    const [[countRow]] = await db.query(
+      `SELECT COUNT(*) AS total
+       FROM excel_rows
+       WHERE sheet_id = ?`,
+      [sheetId]
+    );
+    const total = countRow?.total ?? 0;
 
     const [rows] = await db.query(
       `SELECT row_index, row_data
@@ -123,20 +169,27 @@ router.get('/:sheetId/rows', async (req, res) => {
     res.json({
       page,
       limit,
-      rows
+      total,
+      rows,
+      total_pages: Math.ceil(total / limit),
+      has_more: page * limit < total,
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ message: 'Cannot load rows' });
+    res.status(500).json({ message: "Cannot load rows" });
   }
 });
 
+/**
+ * Export single sheet
+ * GET /api/sheets/:sheetId/export
+ */
 router.get("/:sheetId/export", async (req, res) => {
   try {
     const sheetId = Number(req.params.sheetId);
     if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
 
-    // 1) ดึงข้อมูล sheet
+    // 1) sheet
     const [sheetRows] = await db.query(
       `SELECT s.id, s.sheet_name, s.file_id
        FROM excel_sheets s
@@ -146,7 +199,7 @@ router.get("/:sheetId/export", async (req, res) => {
     const sheet = sheetRows?.[0];
     if (!sheet) return res.status(404).json({ message: "Sheet not found" });
 
-    // 2) ดึง columns (เรียงตาม column_index)
+    // 2) columns
     const [cols] = await db.query(
       `SELECT column_name, column_index
        FROM excel_columns
@@ -155,7 +208,7 @@ router.get("/:sheetId/export", async (req, res) => {
       [sheetId]
     );
 
-    // 3) ดึง rows (เรียงตาม row_index)
+    // 3) rows
     const [rows] = await db.query(
       `SELECT row_index, row_data
        FROM excel_rows
@@ -164,7 +217,7 @@ router.get("/:sheetId/export", async (req, res) => {
       [sheetId]
     );
 
-    // 4) สร้าง workbook
+    // 4) build workbook
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet(sheet.sheet_name || "Sheet1");
 
@@ -175,16 +228,17 @@ router.get("/:sheetId/export", async (req, res) => {
       const obj = typeof r.row_data === "string" ? JSON.parse(r.row_data) : r.row_data;
       const line = cols.map((c) => {
         const v = obj?.[c.column_name];
-        // กัน object หลุด (สูตร/richText) — แต่คุณแก้ parse แล้วก็แทบไม่เจอ
         if (v && typeof v === "object") return JSON.stringify(v);
         return v ?? "";
       });
       ws.addRow(line);
     }
 
-    // 5) ส่งเป็นไฟล์ .xlsx
     const filename = `${(sheet.sheet_name || "sheet").replace(/[^\w\-]+/g, "_")}.xlsx`;
-    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
     res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
 
     await wb.xlsx.write(res);
