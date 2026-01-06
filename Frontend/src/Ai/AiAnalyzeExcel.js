@@ -50,6 +50,8 @@ const LeadGroupReviewPage = () => {
   const [rowsLimit, setRowsLimit] = useState(10);
   const [rowsHasMore, setRowsHasMore] = useState(true);
 
+  const token = localStorage.getItem("token");
+
   // ===== EDIT STATE =====
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -58,13 +60,42 @@ const LeadGroupReviewPage = () => {
     suggested_group_name: "",
   });
 
+  const decodeToken = (token) => {
+    try {
+      const base64Url = token.split(".")[1];
+      const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+      const jsonPayload = decodeURIComponent(
+        atob(base64)
+          .split("")
+          .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+          .join("")
+      );
+      return JSON.parse(jsonPayload);
+    } catch (e) {
+      console.error("❌ Error decoding token:", e);
+      return null;
+    }
+  };
+
+  const getUserInfo = () => {
+    const usernameLocal = localStorage.getItem("username");
+
+    if (!token) {
+      return { id: null, username: usernameLocal || "ไม่ทราบชื่อผู้ใช้" };
+    }
+
+    const decoded = decodeToken(token);
+    return {
+      id: decoded?.id || null,
+      username: decoded?.username || usernameLocal || "ไม่ทราบชื่อผู้ใช้",
+    };
+  };
+
   // ---- auth header helper (อ่าน token ล่าสุดทุกครั้ง) ----
   const getAuthHeader = () => {
     const token = localStorage.getItem("token");
     return token ? { Authorization: `Bearer ${token}` } : {};
   };
-
-  
 
   // ===== FETCH QUEUE =====
   const fetchQueue = async (pageNo = queuePage, limitNo = queueLimit) => {
@@ -88,7 +119,9 @@ const LeadGroupReviewPage = () => {
       setQueueLimit(data?.limit ?? limitNo);
 
       const hasMore =
-        typeof data?.has_more === "boolean" ? data.has_more : list.length === limitNo;
+        typeof data?.has_more === "boolean"
+          ? data.has_more
+          : list.length === limitNo;
       setQueueHasMore(hasMore);
     } catch (err) {
       console.error(err);
@@ -224,7 +257,9 @@ const LeadGroupReviewPage = () => {
       setPage(data?.page ?? pageNo);
 
       const hasMore =
-        typeof data?.has_more === "boolean" ? data.has_more : list.length === limitNo;
+        typeof data?.has_more === "boolean"
+          ? data.has_more
+          : list.length === limitNo;
       setRowsHasMore(hasMore);
     } catch (err) {
       console.error(err);
@@ -255,7 +290,8 @@ const LeadGroupReviewPage = () => {
       a.href = url;
 
       const base =
-        (originalName || `export_${fileId}`).replace(/\.[^/.]+$/, "") || "export";
+        (originalName || `export_${fileId}`).replace(/\.[^/.]+$/, "") ||
+        "export";
       a.download = `${base}.xlsx`;
 
       document.body.appendChild(a);
@@ -265,6 +301,53 @@ const LeadGroupReviewPage = () => {
     } catch (err) {
       console.error(err);
       setFilesError("Export ไม่สำเร็จ");
+    }
+  };
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const fetchSheetsForFile = async (fileId) => {
+  const res = await api.get(`/sheets/files/${fileId}/sheets`, {
+    headers: getAuthHeader(),
+  });
+  return Array.isArray(res.data) ? res.data : [];
+};
+
+// รอจน sheets ถูกสร้าง (กันกรณี backend parse async)
+const waitForSheets = async (fileId, { retries = 10, delayMs = 800 } = {}) => {
+  for (let i = 0; i < retries; i++) {
+    const list = await fetchSheetsForFile(fileId);
+    if (list.length > 0) return list;
+    await sleep(delayMs);
+  }
+  return [];
+};
+
+const pickSheetId = (sheets, preferName = "Lead") => {
+  if (!Array.isArray(sheets) || sheets.length === 0) return null;
+
+  const preferred =
+    sheets.find((s) => (s.sheet_name || "").toLowerCase() === preferName.toLowerCase()) ||
+    sheets.find((s) => String(s.sheet_name || "").toLowerCase().includes(preferName.toLowerCase())) ||
+    null;
+
+  return Number(preferred?.id || sheets[0]?.id) || null;
+};
+
+  const renderCell = (v) => {
+    if (v === null || v === undefined) return "";
+    if (
+      typeof v === "string" ||
+      typeof v === "number" ||
+      typeof v === "boolean"
+    ) {
+      return String(v);
+    }
+    // ถ้าเป็น array/object ให้ stringify
+    try {
+      return JSON.stringify(v);
+    } catch {
+      return String(v);
     }
   };
 
@@ -319,53 +402,90 @@ const LeadGroupReviewPage = () => {
   };
 
   const handleUpload = async (e) => {
-    e.preventDefault();
-    if (!file) return alert("กรุณาเลือกไฟล์ Excel");
+  e.preventDefault();
+  if (!file) return alert("กรุณาเลือกไฟล์ Excel");
 
-    try {
-      setUploading(true);
-      setError("");
+  try {
+    setUploading(true);
+    setError("");
 
-      await extractColumnsFromExcel(file); // optional
+    const { id: userId, username } = getUserInfo();
 
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append(
-        "meta",
-        JSON.stringify({
-          uploadedBy: "admin",
-          note: "upload from React",
-        })
-      );
+    // ---------- A) อัปโหลดเข้า DB ก่อน ----------
+    // ทำ FormData แยก (ปลอดภัยกว่า reuse)
+    const dbForm = new FormData();
+    dbForm.append("userId", userId);
+    dbForm.append("file", file);
+    dbForm.append(
+      "meta",
+      JSON.stringify({
+        userId,
+        username,
+        uploadedBy: username,
+        note: `created by ${username || "someone"}`,
+        originalFileName: file?.name,
+        uploadedAt: new Date().toISOString(),
+      })
+    );
 
-      // 1) ส่งไป n8n
-      const n8nReq = axios.post("http://localhost:5678/webhook-test/A-excel", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+    const saveRes = await api.post("/files", dbForm, {
+      headers: {
+        ...getAuthHeader(),
+        "Content-Type": "multipart/form-data",
+      },
+    });
 
-      // 2) เก็บเข้า DB ผ่าน /api/files
-      const saveReq = api.post("/files", formData, {
-        headers: {
-          ...getAuthHeader(),
-          "Content-Type": "multipart/form-data",
-        },
-      });
+    const excelFileId = saveRes?.data?.id;
+    if (!excelFileId) throw new Error("Upload DB สำเร็จแต่ไม่ได้ file id กลับมา");
 
-      const [, saveRes] = await Promise.all([n8nReq, saveReq]);
+    // ---------- B) รอให้ backend parse สร้าง sheets เสร็จ ----------
+    const sheetList = await waitForSheets(excelFileId, { retries: 12, delayMs: 800 });
+    const excelSheetId = pickSheetId(sheetList, "Lead");
 
-      alert("อัปโหลดสำเร็จ");
-
-      await fetchFiles();
-      if (saveRes?.data?.id) setSelectedFileId(String(saveRes.data.id));
-
-      fetchQueue(1, queueLimit);
-    } catch (err) {
-      console.error(err);
-      setError("อัปโหลดไฟล์ไม่สำเร็จ");
-    } finally {
-      setUploading(false);
+    if (!excelSheetId) {
+      throw new Error("ยังไม่พบ excel_sheet_id (อาจ parse ยังไม่เสร็จ หรือไม่มี sheet)");
     }
-  };
+
+    // ---------- C) ค่อยยิง n8n พร้อม excel_file_id + excel_sheet_id ----------
+    const n8nForm = new FormData();
+    n8nForm.append("userId", userId);
+    n8nForm.append("excel_file_id", String(excelFileId));
+    n8nForm.append("excel_sheet_id", String(excelSheetId));
+    n8nForm.append("file", file); // ถ้า n8n ต้องใช้ไฟล์จริง
+    n8nForm.append(
+      "meta",
+      JSON.stringify({
+        userId,
+        username,
+        uploadedBy: username,
+        note: `upload from React`,
+        originalFileName: file?.name,
+        uploadedAt: new Date().toISOString(),
+        excel_file_id: excelFileId,
+        excel_sheet_id: excelSheetId,
+      })
+    );
+
+    await axios.post(
+      "http://localhost:5678/webhook-test/A-excel",
+      n8nForm,
+      { headers: { "Content-Type": "multipart/form-data" } }
+    );
+
+    alert("อัปโหลดสำเร็จ");
+
+    // refresh UI
+    await fetchFiles();
+    setSelectedFileId(String(excelFileId));
+    await fetchSheets(String(excelFileId));
+    fetchQueue(1, queueLimit);
+  } catch (err) {
+    console.error(err);
+    setError(err?.message || "อัปโหลดไฟล์ไม่สำเร็จ");
+  } finally {
+    setUploading(false);
+  }
+};
 
   // ===== EDIT ROW =====
   const startEdit = (row) => {
@@ -438,7 +558,9 @@ const LeadGroupReviewPage = () => {
   }, [columns]);
 
   return (
-    <div style={{ padding: 20, fontFamily: "sans-serif", background: "#fafafa" }}>
+    <div
+      style={{ padding: 20, fontFamily: "sans-serif", background: "#fafafa" }}
+    >
       <h1 style={{ marginTop: 0 }}>Lead Group Review</h1>
 
       {/* ===== UPLOAD + FILE PICKER ===== */}
@@ -454,7 +576,12 @@ const LeadGroupReviewPage = () => {
             {selectedFileId && (
               <button
                 style={btnPrimary}
-                onClick={() => downloadExportFile(selectedFileId, selectedFile?.original_name)}
+                onClick={() =>
+                  downloadExportFile(
+                    selectedFileId,
+                    selectedFile?.original_name
+                  )
+                }
               >
                 Export
               </button>
@@ -462,22 +589,38 @@ const LeadGroupReviewPage = () => {
           </div>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <div
+          style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}
+        >
           <div style={cardStyle}>
             <div style={cardTitle}>อัปโหลดไฟล์</div>
             <form onSubmit={handleUpload}>
-              <input type="file" accept=".xlsx,.xls" onChange={handleFileChange} />
-              <button type="submit" disabled={uploading} style={{ ...btn, marginLeft: 8 }}>
+              <input
+                type="file"
+                accept=".xlsx,.xls"
+                onChange={handleFileChange}
+              />
+              <button
+                type="submit"
+                disabled={uploading}
+                style={{ ...btn, marginLeft: 8 }}
+              >
                 {uploading ? "กำลังอัปโหลด..." : "อัปโหลด"}
               </button>
             </form>
-            {error && <div style={{ marginTop: 8, color: "crimson" }}>{error}</div>}
+            {error && (
+              <div style={{ marginTop: 8, color: "crimson" }}>{error}</div>
+            )}
           </div>
 
           <div style={cardStyle}>
             <div style={cardTitle}>เลือกไฟล์</div>
 
-            {filesError && <div style={{ color: "crimson" }}>{filesError}</div>}
+            {error && (
+              <div style={{ marginTop: 8, color: "crimson" }}>
+                {renderCell(error)}
+              </div>
+            )}
 
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <select
@@ -493,7 +636,12 @@ const LeadGroupReviewPage = () => {
                 ))}
               </select>
 
-              <button style={btn} onClick={fetchFiles} disabled={filesLoading} type="button">
+              <button
+                style={btn}
+                onClick={fetchFiles}
+                disabled={filesLoading}
+                type="button"
+              >
                 {filesLoading ? "โหลด..." : "รีเฟรช"}
               </button>
             </div>
@@ -514,7 +662,13 @@ const LeadGroupReviewPage = () => {
 
         {/* ===== SHEET TABS ===== */}
         <div style={{ marginTop: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              gap: 12,
+            }}
+          >
             <div style={{ fontWeight: 700 }}>Sheets</div>
             <button
               type="button"
@@ -526,7 +680,9 @@ const LeadGroupReviewPage = () => {
             </button>
           </div>
 
-          {sheetsError && <div style={{ color: "crimson", marginTop: 6 }}>{sheetsError}</div>}
+          {sheetsError && (
+            <div style={{ color: "crimson", marginTop: 6 }}>{sheetsError}</div>
+          )}
 
           <div style={tabsBarStyle}>
             {sheets.length === 0 && !sheetsLoading && (
@@ -543,7 +699,9 @@ const LeadGroupReviewPage = () => {
                   type="button"
                   onClick={() => setActiveSheetId(sh.id)}
                   style={{ ...tabStyle, ...(active ? tabActiveStyle : {}) }}
-                  title={`rows: ${sh.row_count ?? "-"} cols: ${sh.col_count ?? "-"}`}
+                  title={`rows: ${sh.row_count ?? "-"} cols: ${
+                    sh.col_count ?? "-"
+                  }`}
                 >
                   {sh.sheet_name || `Sheet ${Number(sh.sheet_index) + 1}`}
                 </button>
@@ -553,12 +711,21 @@ const LeadGroupReviewPage = () => {
 
           {/* ===== Active sheet content ===== */}
           <div style={{ ...cardStyle, marginTop: 10 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                gap: 12,
+              }}
+            >
               <div>
-                <div style={cardTitle}>{activeSheet?.sheet_name || "เลือกชีท"}</div>
+                <div style={cardTitle}>
+                  {activeSheet?.sheet_name || "เลือกชีท"}
+                </div>
                 {activeSheet && (
                   <div style={{ fontSize: 12, color: "#666" }}>
-                    sheetId: {activeSheet.id} | rows: {activeSheet.row_count ?? "-"} | cols:{" "}
+                    sheetId: {activeSheet.id} | rows:{" "}
+                    {activeSheet.row_count ?? "-"} | cols:{" "}
                     {activeSheet.col_count ?? "-"}
                   </div>
                 )}
@@ -600,28 +767,36 @@ const LeadGroupReviewPage = () => {
               </div>
             </div>
 
-            {columnsError && <div style={{ color: "crimson", marginTop: 8 }}>{columnsError}</div>}
-            {rowsError && <div style={{ color: "crimson", marginTop: 8 }}>{rowsError}</div>}
+            {columnsError && (
+              <div style={{ color: "crimson", marginTop: 8 }}>
+                {columnsError}
+              </div>
+            )}
+            {rowsError && (
+              <div style={{ color: "crimson", marginTop: 8 }}>{rowsError}</div>
+            )}
 
             <div style={{ marginTop: 10, overflowX: "auto" }}>
               {columnsLoading || rowsLoading ? (
-                <div style={{ padding: 10, color: "#666" }}>กำลังโหลดข้อมูล...</div>
+                <div style={{ padding: 10, color: "#666" }}>
+                  กำลังโหลดข้อมูล...
+                </div>
               ) : tableHeaders.length === 0 ? (
                 <div style={{ padding: 10, color: "#666" }}>ไม่มีคอลัมน์</div>
               ) : (
                 <table style={excelTable}>
                   <thead>
-  <tr>
-    {tableHeaders.map((h) => (
-      <th key={`hdr-${h}`} style={excelHeaderTh}>
-        <div style={excelHeaderCell}>
-          <span>{h}</span>
-          <span style={excelFilterIcon}>▾</span>
-        </div>
-      </th>
-    ))}
-  </tr>
-</thead>
+                    <tr>
+                      {tableHeaders.map((h) => (
+                        <th key={`hdr-${h}`} style={excelHeaderTh}>
+                          <div style={excelHeaderCell}>
+                            <span>{h}</span>
+                            <span style={excelFilterIcon}>▾</span>
+                          </div>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
 
                   <tbody>
                     {sheetRows.length === 0 ? (
@@ -646,7 +821,7 @@ const LeadGroupReviewPage = () => {
                           <tr key={r.row_index}>
                             {tableHeaders.map((h) => (
                               <td key={`${r.row_index}-${h}`} style={excelTd}>
-                                {obj?.[h] ?? ""}
+                                {renderCell(obj?.[h])}
                               </td>
                             ))}
                           </tr>
@@ -659,7 +834,14 @@ const LeadGroupReviewPage = () => {
             </div>
 
             {/* Sheet pagination (✅ like Queue) */}
-            <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center" }}>
+            <div
+              style={{
+                display: "flex",
+                gap: 8,
+                marginTop: 8,
+                alignItems: "center",
+              }}
+            >
               <button
                 style={btn}
                 disabled={page === 1 || rowsLoading || !activeSheetId}
@@ -698,7 +880,9 @@ const LeadGroupReviewPage = () => {
       <div style={{ ...panelStyle, marginTop: 16 }}>
         <div style={panelHeaderStyle}>
           <div>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>Lead Group Review Queue</div>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>
+              Lead Group Review Queue
+            </div>
             <div style={{ color: "#666", fontSize: 12 }}>
               แสดง {queueLimit} รายการ / หน้า (หน้า {queuePage})
             </div>
@@ -751,13 +935,18 @@ const LeadGroupReviewPage = () => {
           </div>
         </div>
 
-        {error && <p style={{ color: "crimson" }}>{error}</p>}
+        {error && <p style={{ color: "crimson" }}>{renderCell(error)}</p>}
+
         {loading && <p style={{ color: "#666" }}>กำลังโหลด...</p>}
-        {rows.length === 0 && !loading && <p style={{ color: "#666" }}>ยังไม่มีข้อมูล</p>}
+        {rows.length === 0 && !loading && (
+          <p style={{ color: "#666" }}>ยังไม่มีข้อมูล</p>
+        )}
 
         {rows.length > 0 && (
           <>
-            <div style={{ overflowX: "auto", overflowY: "auto", maxHeight: 500 }}>
+            <div
+              style={{ overflowX: "auto", overflowY: "auto", maxHeight: 500 }}
+            >
               <table style={excelTable}>
                 <thead>
                   <tr>
@@ -773,100 +962,137 @@ const LeadGroupReviewPage = () => {
                 </thead>
 
                 <tbody>
-                  {(statusFilter === "" ? sortByStatusOrder(rows) : rows).map((row) => {
-                    const isEditing = editingId === row.queue_id;
+                  {(statusFilter === "" ? sortByStatusOrder(rows) : rows).map(
+                    (row) => {
+                      const isEditing = editingId === row.queue_id;
 
-                    return (
-                      <tr key={row.queue_id}>
-                        <td style={excelTd}>{row.queue_id}</td>
-                        <td style={excelTd}>{row.account_code}</td>
-                        <td style={excelTd}>{row.account_name}</td>
-                        <td style={excelTd}>{row.reason}</td>
+                      return (
+                        <tr key={row.queue_id}>
+                          <td style={excelTd}>{row.queue_id}</td>
+                          <td style={excelTd}>{row.account_code}</td>
+                          <td style={excelTd}>{row.account_name}</td>
+                          <td style={excelTd}>{row.reason}</td>
 
-                        <td style={excelTd}>
-                          {isEditing ? (
-                            <div style={{ display: "grid", gap: 6 }}>
-                              <input
-                                name="suggested_group_id"
-                                value={editForm.suggested_group_id}
-                                onChange={handleEditChange}
-                                placeholder="group_id"
-                                style={inputSmall}
-                              />
-                              <input
-                                name="suggested_group_code"
-                                value={editForm.suggested_group_code}
-                                onChange={handleEditChange}
-                                placeholder="group_code"
-                                style={inputSmall}
-                              />
-                              <input
-                                name="suggested_group_name"
-                                value={editForm.suggested_group_name}
-                                onChange={handleEditChange}
-                                placeholder="group_name"
-                                style={inputSmall}
-                              />
+                          <td style={excelTd}>
+                            {isEditing ? (
+                              <div style={{ display: "grid", gap: 6 }}>
+                                <input
+                                  name="suggested_group_id"
+                                  value={editForm.suggested_group_id}
+                                  onChange={handleEditChange}
+                                  placeholder="group_id"
+                                  style={inputSmall}
+                                />
+                                <input
+                                  name="suggested_group_code"
+                                  value={editForm.suggested_group_code}
+                                  onChange={handleEditChange}
+                                  placeholder="group_code"
+                                  style={inputSmall}
+                                />
+                                <input
+                                  name="suggested_group_name"
+                                  value={editForm.suggested_group_name}
+                                  onChange={handleEditChange}
+                                  placeholder="group_name"
+                                  style={inputSmall}
+                                />
+                              </div>
+                            ) : (
+                              <>
+                                <div style={{ fontWeight: 600 }}>
+                                  {row.suggested_group_code}
+                                </div>
+                                <small style={{ color: "#666" }}>
+                                  {row.suggested_group_name}
+                                </small>
+                              </>
+                            )}
+                          </td>
+
+                          <td style={excelTd}>
+                            <div style={{ fontWeight: 600 }}>
+                              {row.final_group_code}
                             </div>
-                          ) : (
-                            <>
-                              <div style={{ fontWeight: 600 }}>{row.suggested_group_code}</div>
-                              <small style={{ color: "#666" }}>{row.suggested_group_name}</small>
-                            </>
-                          )}
-                        </td>
+                            <small style={{ color: "#666" }}>
+                              {row.final_group_name}
+                            </small>
+                          </td>
 
-                        <td style={excelTd}>
-                          <div style={{ fontWeight: 600 }}>{row.final_group_code}</div>
-                          <small style={{ color: "#666" }}>{row.final_group_name}</small>
-                        </td>
+                          <td style={excelTd}>
+                            <span style={statusPill(row.status)}>
+                              {row.status}
+                            </span>
+                          </td>
 
-                        <td style={excelTd}>
-                          <span style={statusPill(row.status)}>{row.status}</span>
-                        </td>
-
-                        <td style={excelTd}>
-                          {isEditing ? (
-                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                              <button style={btnPrimary} onClick={() => saveEdit(row.queue_id)}>
-                                บันทึก
+                          <td style={excelTd}>
+                            {isEditing ? (
+                              <div
+                                style={{
+                                  display: "flex",
+                                  gap: 8,
+                                  flexWrap: "wrap",
+                                }}
+                              >
+                                <button
+                                  style={btnPrimary}
+                                  onClick={() => saveEdit(row.queue_id)}
+                                >
+                                  บันทึก
+                                </button>
+                                <button style={btn} onClick={cancelEdit}>
+                                  ยกเลิก
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                style={btn}
+                                onClick={() => startEdit(row)}
+                              >
+                                แก้ไข
                               </button>
-                              <button style={btn} onClick={cancelEdit}>
-                                ยกเลิก
+                            )}
+
+                            <div
+                              style={{ marginTop: 8, display: "flex", gap: 8 }}
+                            >
+                              <button
+                                style={btnPrimary}
+                                disabled={row.status === "approved"}
+                                onClick={() =>
+                                  updateStatus(row.queue_id, "approved")
+                                }
+                              >
+                                Approve
+                              </button>
+                              <button
+                                style={btnDanger}
+                                disabled={row.status === "rejected"}
+                                onClick={() =>
+                                  updateStatus(row.queue_id, "rejected")
+                                }
+                              >
+                                Reject
                               </button>
                             </div>
-                          ) : (
-                            <button style={btn} onClick={() => startEdit(row)}>
-                              แก้ไข
-                            </button>
-                          )}
-
-                          <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
-                            <button
-                              style={btnPrimary}
-                              disabled={row.status === "approved"}
-                              onClick={() => updateStatus(row.queue_id, "approved")}
-                            >
-                              Approve
-                            </button>
-                            <button
-                              style={btnDanger}
-                              disabled={row.status === "rejected"}
-                              onClick={() => updateStatus(row.queue_id, "rejected")}
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                          </td>
+                        </tr>
+                      );
+                    }
+                  )}
                 </tbody>
               </table>
             </div>
 
             {/* Queue pagination */}
-            <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center" }}>
+            <div
+              style={{
+                display: "flex",
+                gap: 8,
+                marginTop: 8,
+                alignItems: "center",
+              }}
+            >
               <button
                 style={btn}
                 disabled={queuePage === 1 || loading}
@@ -876,7 +1102,9 @@ const LeadGroupReviewPage = () => {
                 ◀ ก่อนหน้า
               </button>
 
-              <span style={{ color: "#666", fontSize: 12 }}>หน้า {queuePage}</span>
+              <span style={{ color: "#666", fontSize: 12 }}>
+                หน้า {queuePage}
+              </span>
 
               <button
                 style={btn}
@@ -1032,8 +1260,6 @@ const statusPill = (status) => {
   return base;
 };
 
-
-
 const excelHeaderTh = {
   position: "sticky",
   top: 0,
@@ -1045,7 +1271,6 @@ const excelHeaderTh = {
   textAlign: "left",
   whiteSpace: "nowrap",
 };
-
 
 const excelHeaderCell = {
   display: "flex",

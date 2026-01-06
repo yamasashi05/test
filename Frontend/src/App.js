@@ -343,7 +343,7 @@ function App() {
         <Route path="/:id/sales/customers" element={token ? <CustomerPage /> : <Navigate to="/login" />} />
         */}
       </Routes>
-      {shouldShowAIAgent && <AIAgent />}
+      {/*shouldShowAIAgent && <AIAgent />*/}
     </main>
   );
   // return (
