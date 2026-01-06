@@ -1,5 +1,5 @@
 // npmcd// src/pages/sales/CreditNotePage.js
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import axios from "axios";
 import {
   Table,
@@ -68,6 +68,14 @@ function CreditNotePage({
   const countCancelled = creditNotes.filter(
     (cn) => cn.status === "cancelled"
   ).length;
+
+  const num = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  const fmtMoney = (n, locale = "th-TH") =>
+    num(n).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   // Auth check
   useEffect(() => {
@@ -325,10 +333,10 @@ function CreditNotePage({
         prev.map((q) =>
           q.id === id
             ? {
-                ...q,
-                status: newStatus,
-                invoice_ref: invoice_ref || q.invoice_ref,
-              }
+              ...q,
+              status: newStatus,
+              invoice_ref: invoice_ref || q.invoice_ref,
+            }
             : q
         )
       );
@@ -386,6 +394,35 @@ function CreditNotePage({
     XLSX.utils.book_append_sheet(workbook, worksheet, "Credit Notes");
     XLSX.writeFile(workbook, "credit_notes.xlsx");
   };
+  const locale = (localStorage.getItem("language") || "th")
+    .toLowerCase()
+    .startsWith("en")
+    ? "en-US"
+    : "th-TH";
+
+  // ✅ รวมยอดทั้งหมดที่ผ่าน filter (ทุกหน้า)
+  const sumFiltered = useMemo(() => {
+    return filtered.reduce(
+      (acc, inv) => {
+        acc.subtotal += num(inv.subtotal);
+        acc.total += num(inv.total);
+        return acc;
+      },
+      { subtotal: 0, total: 0 }
+    );
+  }, [filtered]);
+
+  // ✅ รวมเฉพาะหน้าที่กำลังแสดง (optional)
+  const sumDisplayed = useMemo(() => {
+    return displayed.reduce(
+      (acc, inv) => {
+        acc.subtotal += num(inv.subtotal);
+        acc.total += num(inv.total);
+        return acc;
+      },
+      { subtotal: 0, total: 0 }
+    );
+  }, [displayed]);
 
   return (
     <>
@@ -396,54 +433,82 @@ function CreditNotePage({
             <QuotationChart team_id={teamId} company_id={companyId} />
           )}
           <Col>
-            <Form.Control
-              type="text"
-              placeholder="ค้นหาลูกค้า"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+            <Form.Group controlId="cnFilterSearch">
+              <Form.Label className="mb-1 small fw-semibold text-muted">
+                ค้นหาลูกค้า
+              </Form.Label>
+              <Form.Control
+                type="text"
+                placeholder="ค้นหาลูกค้า"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </Form.Group>
+          </Col>
+
+          <Col>
+            <Form.Group controlId="cnFilterStatus">
+              <Form.Label className="mb-1 small fw-semibold text-muted">
+                สถานะใบลดหนี้
+              </Form.Label>
+              <Form.Select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="">-- ทุกสถานะ --</option>
+                <option value="draft">Draft</option>
+                <option value="sent">Sent</option>
+                <option value="approved">Approved</option>
+                <option value="cancelled">Cancelled</option>
+              </Form.Select>
+            </Form.Group>
+          </Col>
+
+          <Col>
+            <Form.Group controlId="cnFilterTeam">
+              <Form.Label className="mb-1 small fw-semibold text-muted">
+                ทีม
+              </Form.Label>
+              <Form.Select
+                value={teamId || ""}
+                onChange={(e) => {
+                  if (onTeamChange) onTeamChange(e.target.value);
+                  setCurrentPage(1);
+                }}
+                disabled={!user?.teams?.length}
+              >
+                {user?.teams?.map((t) => (
+                  <option key={t.team_id} value={t.team_id}>
+                    {t.team_name}
+                  </option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+          </Col>
+
+          <Col>
+            <Form.Group controlId="cnFilterStartDate">
+              <Form.Label className="mb-1 small fw-semibold text-muted">
+                วันที่เริ่ม
+              </Form.Label>
+              <Form.Control
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+              />
+            </Form.Group>
           </Col>
           <Col>
-            <Form.Select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="">-- ทุกสถานะ --</option>
-              <option value="draft">Draft</option>
-              <option value="sent">Sent</option>
-              <option value="approved">Approved</option>
-              <option value="cancelled">Cancelled</option>
-            </Form.Select>
-          </Col>
-          <Col>
-            <Form.Select
-              value={teamId || ""}
-              onChange={(e) => {
-                if (onTeamChange) onTeamChange(e.target.value);
-                setCurrentPage(1);
-              }}
-              disabled={!user?.teams?.length}
-            >
-              {user?.teams?.map((t) => (
-                <option key={t.team_id} value={t.team_id}>
-                  {t.team_name}
-                </option>
-              ))}
-            </Form.Select>
-          </Col>
-          <Col>
-            <Form.Control
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-            />
-          </Col>
-          <Col>
-            <Form.Control
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-            />
+            <Form.Group controlId="cnFilterEndDate">
+              <Form.Label className="mb-1 small fw-semibold text-muted">
+                วันที่สิ้นสุด
+              </Form.Label>
+              <Form.Control
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+            </Form.Group>
           </Col>
           <Col className="text-end">
             <Button variant="secondary" onClick={() => fetchCreditNotes()}>
@@ -474,6 +539,8 @@ function CreditNotePage({
               show={showModal}
               onClose={() => setShowModal(false)}
               quotationIds={selectedIds}
+              isAllCompanies={companyId === "all"}
+              reportTitle="รายงานใบลดหนี้"
             />
           </Col>
         </Row>
@@ -707,6 +774,45 @@ function CreditNotePage({
                 )}
               </tbody>
             </Table>
+            <div className="d-flex justify-content-end mt-3">
+              <div
+                style={{
+                  minWidth: 340,
+                  background: "#ffffff",
+                  borderRadius: 16,
+                  padding: "16px 20px",
+                  border: "1px solid #dee2e6",
+                  boxShadow: "0 8px 20px rgba(0,0,0,0.06)",
+                }}
+              >
+                <div className="d-flex justify-content-between mb-2">
+                  <span className="fw-semibold text-secondary">
+                    ยอดรวมทั้งหมด
+                  </span>
+                  <span className="fw-bold text-primary">
+                    {fmtMoney(sumDisplayed.subtotal, locale)}
+                  </span>
+                </div>
+
+                <div className="d-flex justify-content-between mb-2">
+                  <span className="fw-semibold text-secondary">
+                    ยอดสุทธิทั้งหมด
+                  </span>
+                  <span className="fw-bold text-success">
+                    {fmtMoney(sumDisplayed.total, locale)}
+                  </span>
+                </div>
+
+                <hr className="my-2" />
+
+                {/* <div className="d-flex justify-content-between" style={{ fontSize: 13 }}>
+              <span className="text-muted">รวมเฉพาะหน้านี้</span>
+              <span className="fw-semibold">
+                {fmtMoney(sumDisplayed.total, locale)}
+              </span>
+            </div> */}
+              </div>
+            </div>
             <Row className="justify-content-center align-items-center mb-3 gap-2">
               <Col xs="auto" className="d-flex align-items-center gap-2">
                 <span
