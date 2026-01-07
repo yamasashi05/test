@@ -385,6 +385,21 @@ const realFile = new File([blob], filename, {
     }
   };
 
+  const applyGroupsToSheet = async (sheetId) => {
+    if (!sheetId) return;
+
+    try {
+      await api.post(
+        "/lead-group-review-queue/apply-to-sheet",
+        { excel_sheet_id: sheetId },
+        { headers: getAuthHeader() }
+      );
+    } catch (err) {
+      console.error(err);
+      setError("Apply group to sheet failed");
+    }
+  };
+
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   const fetchSheetsForFile = async (fileId) => {
