@@ -221,4 +221,56 @@ router.put('/:queueId/status', async (req, res) => {
   }
 });
 
+router.post('/apply-to-sheet', async (req, res) => {
+  const sheetId = Number(req.body?.excel_sheet_id);
+  const preferFinal = Boolean(req.body?.prefer_final);
+
+  if (!sheetId) {
+    return res.status(400).json({ error: 'Invalid excel_sheet_id' });
+  }
+
+  const groupCodeExpr = preferFinal
+    ? 'q.final_group_code'
+    : 'COALESCE(q.final_group_code, q.suggested_group_code)';
+  const groupNameExpr = preferFinal
+    ? 'q.final_group_name'
+    : 'COALESCE(q.final_group_name, q.suggested_group_name)';
+
+  try {
+    const [result] = await pool.query(
+      `
+      UPDATE excel_rows r
+      JOIN lead_group_batch b
+        ON b.excel_sheet_id = r.sheet_id
+      JOIN lead_group_review_queue q
+        ON q.batch_id = b.batch_id
+       AND (
+            q.excel_row_id = r.id
+            OR (
+              q.excel_row_id IS NULL
+              AND q.account_code = JSON_UNQUOTE(JSON_EXTRACT(r.row_data, '$."Account code"'))
+            )
+          )
+      SET r.row_data = JSON_SET(
+        r.row_data,
+        '$."Group"', ${groupCodeExpr},
+        '$."Group Name"', ${groupNameExpr}
+      )
+      WHERE r.sheet_id = ?
+        AND (${groupCodeExpr} IS NOT NULL OR ${groupNameExpr} IS NOT NULL)
+      `,
+      [sheetId]
+    );
+
+    res.json({
+      message: 'Applied group values to sheet',
+      affected_rows: result.affectedRows ?? 0,
+      changed_rows: result.changedRows ?? 0,
+    });
+  } catch (err) {
+    console.error('POST /lead-group-review-queue/apply-to-sheet error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 module.exports = router;
