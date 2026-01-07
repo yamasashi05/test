@@ -126,6 +126,8 @@ const realFile = new File([blob], filename, {
   
     });
 
+     await applyGroupsToSheet(excelSheetId);
+
     if (!resp.ok) {
       const text = await resp.text().catch(() => "");
       throw new Error(`n8n error ${resp.status}: ${text}`);
