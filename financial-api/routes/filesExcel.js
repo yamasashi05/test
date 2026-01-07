@@ -154,6 +154,7 @@ router.get("/:fileId/sheets", async (req, res) => {
     const fileId = Number(req.params.fileId);
     if (!fileId) return res.status(400).json({ message: "Invalid fileId" });
 
+    // sheets ของไฟล์
     const [sheets] = await db.query(
       `SELECT id, sheet_name, sheet_index, row_count, col_count
        FROM excel_sheets
@@ -162,11 +163,136 @@ router.get("/:fileId/sheets", async (req, res) => {
       [fileId]
     );
 
-    return res.json(sheets);
+    if (!sheets.length) return res.json([]);
+
+    const sheetIds = sheets.map((s) => s.id);
+
+    // batch ล่าสุดต่อ sheet
+    const [batchRows] = await db.query(
+      `SELECT excel_sheet_id, MAX(batch_id) AS batch_id
+       FROM lead_group_batch
+       WHERE excel_sheet_id IN (?)
+       GROUP BY excel_sheet_id`,
+      [sheetIds]
+    );
+
+    const latestBatchBySheet = new Map(); // sheetId -> batchId
+    for (const b of batchRows) {
+      if (b?.excel_sheet_id && b?.batch_id) {
+        latestBatchBySheet.set(Number(b.excel_sheet_id), Number(b.batch_id));
+      }
+    }
+
+    const batchIds = Array.from(new Set([...latestBatchBySheet.values()]));
+
+    // summary groups ต่อ batch
+    // - group_count: จำนวนกรุ๊ป distinct
+    // - sample_*: เอาไว้โชว์ตัวอย่างใน list ได้ (เช่นแสดงว่า sheet นี้มี group ไหนบ้างแบบคร่าว ๆ)
+    let groupSummaryByBatch = new Map(); // batchId -> { group_count, sample_codes, sample_names }
+    if (batchIds.length) {
+      const [sumRows] = await db.query(
+        `SELECT
+            batch_id,
+            COUNT(DISTINCT COALESCE(final_group_code, final_group_name, final_group_id)) AS group_count,
+            GROUP_CONCAT(DISTINCT final_group_code ORDER BY final_group_code SEPARATOR ',') AS sample_codes,
+            GROUP_CONCAT(DISTINCT final_group_name ORDER BY final_group_name SEPARATOR ',') AS sample_names
+         FROM lead_group_review_queue
+         WHERE batch_id IN (?)
+           AND (final_group_code IS NOT NULL OR final_group_name IS NOT NULL OR final_group_id IS NOT NULL)
+         GROUP BY batch_id`,
+        [batchIds]
+      );
+
+      for (const r of sumRows) {
+        groupSummaryByBatch.set(Number(r.batch_id), {
+          group_count: Number(r.group_count || 0),
+          sample_codes: r.sample_codes ? String(r.sample_codes).split(",").filter(Boolean).slice(0, 20) : [],
+          sample_names: r.sample_names ? String(r.sample_names).split(",").filter(Boolean).slice(0, 20) : [],
+        });
+      }
+    }
+
+    // ประกอบผลลัพธ์ให้ sheet แต่ละอัน
+    const result = sheets.map((s) => {
+      const batchId = latestBatchBySheet.get(Number(s.id)) || null;
+      const summary = batchId ? groupSummaryByBatch.get(batchId) : null;
+
+      return {
+        ...s,
+        latest_batch_id: batchId,
+        final_group: summary
+          ? {
+              group_count: summary.group_count,
+              sample_codes: summary.sample_codes,
+              sample_names: summary.sample_names,
+            }
+          : { group_count: 0, sample_codes: [], sample_names: [] },
+      };
+    });
+
+    return res.json(result);
   } catch (err) {
     console.error("GET /api/files/:fileId/sheets error:", err);
     return res.status(500).json({ message: "Cannot load sheets" });
   }
 });
+
+// ✅ GET /api/files/:fileId/sheets/:sheetId/groups
+// ดึงกรุ๊ป (distinct) ของชีทที่กำหนด โดยอิง batch ล่าสุดของชีทนั้น
+router.get("/:fileId/sheets/:sheetId/groups", async (req, res) => {
+  try {
+    const fileId = Number(req.params.fileId);
+    const sheetId = Number(req.params.sheetId);
+
+    if (!fileId || !sheetId)
+      return res.status(400).json({ message: "Invalid fileId or sheetId" });
+
+    // confirm sheet belongs to file
+    const [srows] = await db.query(
+      `SELECT id, sheet_name
+       FROM excel_sheets
+       WHERE id = ? AND file_id = ?`,
+      [sheetId, fileId]
+    );
+    if (!srows?.[0]) return res.status(404).json({ message: "Sheet not found" });
+
+    // latest batch for this sheet
+    const [brows] = await db.query(
+      `SELECT MAX(batch_id) AS batch_id
+       FROM lead_group_batch
+       WHERE excel_sheet_id = ?`,
+      [sheetId]
+    );
+    const batchId = brows?.[0]?.batch_id ? Number(brows[0].batch_id) : null;
+    if (!batchId) return res.json({ sheet_id: sheetId, batch_id: null, groups: [] });
+
+    const [grows] = await db.query(
+      `SELECT DISTINCT
+          final_group_id,
+          final_group_code,
+          final_group_name
+       FROM lead_group_review_queue
+       WHERE batch_id = ?
+         AND (final_group_code IS NOT NULL OR final_group_name IS NOT NULL OR final_group_id IS NOT NULL)
+       ORDER BY final_group_code, final_group_name, final_group_id`,
+      [batchId]
+    );
+
+    return res.json({
+      sheet_id: sheetId,
+      batch_id: batchId,
+      groups: grows.map((g) => ({
+        final_group_id: g.final_group_id ?? null,
+        final_group_code: g.final_group_code ?? null,
+        final_group_name: g.final_group_name ?? null,
+      })),
+    });
+  } catch (err) {
+    console.error("GET /api/files/:fileId/sheets/:sheetId/groups error:", err);
+    return res.status(500).json({ message: "Cannot load groups" });
+  }
+});
+
+
 
 module.exports = router;

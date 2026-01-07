@@ -52,6 +52,8 @@ const LeadGroupReviewPage = () => {
 
   const token = localStorage.getItem("token");
 
+  const [sendingSheet, setSendingSheet] = useState(false);
+
   // ===== EDIT STATE =====
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -59,6 +61,85 @@ const LeadGroupReviewPage = () => {
     suggested_group_code: "",
     suggested_group_name: "",
   });
+
+  const fetchFileAsBlob = async (fileId) => {
+  const res = await api.get(`/files/${fileId}/export`, {
+    responseType: "blob",
+    headers: getAuthHeader(),
+  });
+  return res.data; // Blob
+};
+
+  const sendActiveSheetToProcess = async () => {
+  if (!selectedFileId) return alert("กรุณาเลือกไฟล์ก่อน");
+  if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
+
+  try {
+    setSendingSheet(true);
+    setError("");
+
+    const { id: userId, username } = getUserInfo();
+    const excelFileId = Number(selectedFileId);
+const blob = await fetchFileAsBlob(excelFileId);
+
+const filename = selectedFile?.original_name || `export_${excelFileId}.xlsx`;
+const realFile = new File([blob], filename, {
+  type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+});
+
+    // ต้องมี file จริง (ถ้า n8n ต้องรับไฟล์)
+    // สมมติคุณมี state: selectedFile (File object)
+    if (!selectedFile) return alert("กรุณาเลือกไฟล์ (File) ก่อน");
+
+    
+
+    
+    const excelSheetId = Number(activeSheetId);
+
+    const n8nForm = new FormData();
+    n8nForm.append("userId", String(userId));
+    n8nForm.append("excel_file_id", String(excelFileId));
+    n8nForm.append("excel_sheet_id", String(excelSheetId));
+    n8nForm.append("file", realFile);
+    n8nForm.append("sheet_name", activeSheet.sheet_name);
+
+    n8nForm.append(
+      "meta",
+      JSON.stringify({
+        userId,
+        username,
+        uploadedBy: username,
+        note: "upload from React",
+        originalFileName: selectedFile?.name,
+        uploadedAt: new Date().toISOString(),
+        excel_file_id: excelFileId,
+        excel_sheet_id: excelSheetId,
+        sheet_name: activeSheet?.sheet_name, 
+      })
+    );
+
+
+    const n8nUrl = 'http://localhost:5678/webhook-test/A-excel';
+    const resp = await fetch(n8nUrl, {
+      method: "POST",
+      body: n8nForm,
+  
+    });
+
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => "");
+      throw new Error(`n8n error ${resp.status}: ${text}`);
+    }
+
+    alert(`ส่งชีท "${activeSheet?.sheet_name || activeSheetId}" ไปประมวลผลแล้ว`);
+    fetchQueue(1, queueLimit);
+  } catch (err) {
+    console.error(err);
+    setError(err?.message || "ส่งชีทไม่สำเร็จ");
+  } finally {
+    setSendingSheet(false);
+  }
+};
 
   const decodeToken = (token) => {
     try {
@@ -306,33 +387,42 @@ const LeadGroupReviewPage = () => {
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const fetchSheetsForFile = async (fileId) => {
-  const res = await api.get(`/sheets/files/${fileId}/sheets`, {
-    headers: getAuthHeader(),
-  });
-  return Array.isArray(res.data) ? res.data : [];
-};
+  const fetchSheetsForFile = async (fileId) => {
+    const res = await api.get(`/sheets/files/${fileId}/sheets`, {
+      headers: getAuthHeader(),
+    });
+    return Array.isArray(res.data) ? res.data : [];
+  };
 
-// รอจน sheets ถูกสร้าง (กันกรณี backend parse async)
-const waitForSheets = async (fileId, { retries = 10, delayMs = 800 } = {}) => {
-  for (let i = 0; i < retries; i++) {
-    const list = await fetchSheetsForFile(fileId);
-    if (list.length > 0) return list;
-    await sleep(delayMs);
-  }
-  return [];
-};
+  // รอจน sheets ถูกสร้าง (กันกรณี backend parse async)
+  const waitForSheets = async (
+    fileId,
+    { retries = 10, delayMs = 800 } = {}
+  ) => {
+    for (let i = 0; i < retries; i++) {
+      const list = await fetchSheetsForFile(fileId);
+      if (list.length > 0) return list;
+      await sleep(delayMs);
+    }
+    return [];
+  };
 
-const pickSheetId = (sheets, preferName = "Lead") => {
-  if (!Array.isArray(sheets) || sheets.length === 0) return null;
+  const pickSheetId = (sheets, preferName = "Lead") => {
+    if (!Array.isArray(sheets) || sheets.length === 0) return null;
 
-  const preferred =
-    sheets.find((s) => (s.sheet_name || "").toLowerCase() === preferName.toLowerCase()) ||
-    sheets.find((s) => String(s.sheet_name || "").toLowerCase().includes(preferName.toLowerCase())) ||
-    null;
+    const preferred =
+      sheets.find(
+        (s) => (s.sheet_name || "").toLowerCase() === preferName.toLowerCase()
+      ) ||
+      sheets.find((s) =>
+        String(s.sheet_name || "")
+          .toLowerCase()
+          .includes(preferName.toLowerCase())
+      ) ||
+      null;
 
-  return Number(preferred?.id || sheets[0]?.id) || null;
-};
+    return Number(preferred?.id || sheets[0]?.id) || null;
+  };
 
   const renderCell = (v) => {
     if (v === null || v === undefined) return "";
@@ -402,90 +492,68 @@ const pickSheetId = (sheets, preferName = "Lead") => {
   };
 
   const handleUpload = async (e) => {
-  e.preventDefault();
-  if (!file) return alert("กรุณาเลือกไฟล์ Excel");
+    e.preventDefault();
+    if (!file) return alert("กรุณาเลือกไฟล์ Excel");
 
-  try {
-    setUploading(true);
-    setError("");
+    try {
+      setUploading(true);
+      setError("");
 
-    const { id: userId, username } = getUserInfo();
+      const { id: userId, username } = getUserInfo();
 
-    // ---------- A) อัปโหลดเข้า DB ก่อน ----------
-    // ทำ FormData แยก (ปลอดภัยกว่า reuse)
-    const dbForm = new FormData();
-    dbForm.append("userId", userId);
-    dbForm.append("file", file);
-    dbForm.append(
-      "meta",
-      JSON.stringify({
-        userId,
-        username,
-        uploadedBy: username,
-        note: `created by ${username || "someone"}`,
-        originalFileName: file?.name,
-        uploadedAt: new Date().toISOString(),
-      })
-    );
+      const dbForm = new FormData();
+      dbForm.append("userId", userId);
+      dbForm.append("file", file);
+      dbForm.append(
+        "meta",
+        JSON.stringify({
+          userId,
+          username,
+          uploadedBy: username,
+          note: `created by ${username || "someone"}`,
+          originalFileName: file?.name,
+          uploadedAt: new Date().toISOString(),
+        })
+      );
 
-    const saveRes = await api.post("/files", dbForm, {
-      headers: {
-        ...getAuthHeader(),
-        "Content-Type": "multipart/form-data",
-      },
-    });
+      const saveRes = await api.post("/files", dbForm, {
+        headers: {
+          ...getAuthHeader(),
+          "Content-Type": "multipart/form-data",
+        },
+      });
 
-    const excelFileId = saveRes?.data?.id;
-    if (!excelFileId) throw new Error("Upload DB สำเร็จแต่ไม่ได้ file id กลับมา");
+      const excelFileId = saveRes?.data?.id;
+      if (!excelFileId)
+        throw new Error("Upload DB สำเร็จแต่ไม่ได้ file id กลับมา");
 
-    // ---------- B) รอให้ backend parse สร้าง sheets เสร็จ ----------
-    const sheetList = await waitForSheets(excelFileId, { retries: 12, delayMs: 800 });
-    const excelSheetId = pickSheetId(sheetList, "Lead");
+      alert("อัปโหลดไฟล์สำเร็จ (ยังไม่ส่งชีท)");
 
-    if (!excelSheetId) {
-      throw new Error("ยังไม่พบ excel_sheet_id (อาจ parse ยังไม่เสร็จ หรือไม่มี sheet)");
+      // refresh UI
+      await fetchFiles();
+      setSelectedFileId(String(excelFileId));
+
+      // รอให้ backend parse สร้าง sheets (เพื่อให้แท็บขึ้นทันที)
+      const sheetList = await waitForSheets(excelFileId, {
+        retries: 12,
+        delayMs: 800,
+      });
+      if (sheetList.length > 0) {
+        setSheets(sheetList);
+        setActiveSheetId(sheetList[0].id);
+      } else {
+        await fetchSheets(String(excelFileId));
+      }
+
+      // โหลด queue ใหม่ (ถ้าต้องการ)
+      fetchQueue(1, queueLimit);
+    } catch (err) {
+      console.error(err);
+      setError(err?.message || "อัปโหลดไฟล์ไม่สำเร็จ");
+    } finally {
+      setUploading(false);
     }
-
-    // ---------- C) ค่อยยิง n8n พร้อม excel_file_id + excel_sheet_id ----------
-    const n8nForm = new FormData();
-    n8nForm.append("userId", userId);
-    n8nForm.append("excel_file_id", String(excelFileId));
-    n8nForm.append("excel_sheet_id", String(excelSheetId));
-    n8nForm.append("file", file); // ถ้า n8n ต้องใช้ไฟล์จริง
-    n8nForm.append(
-      "meta",
-      JSON.stringify({
-        userId,
-        username,
-        uploadedBy: username,
-        note: `upload from React`,
-        originalFileName: file?.name,
-        uploadedAt: new Date().toISOString(),
-        excel_file_id: excelFileId,
-        excel_sheet_id: excelSheetId,
-      })
-    );
-
-    await axios.post(
-      "http://localhost:5678/webhook-test/A-excel",
-      n8nForm,
-      { headers: { "Content-Type": "multipart/form-data" } }
-    );
-
-    alert("อัปโหลดสำเร็จ");
-
-    // refresh UI
-    await fetchFiles();
-    setSelectedFileId(String(excelFileId));
-    await fetchSheets(String(excelFileId));
-    fetchQueue(1, queueLimit);
-  } catch (err) {
-    console.error(err);
-    setError(err?.message || "อัปโหลดไฟล์ไม่สำเร็จ");
-  } finally {
-    setUploading(false);
-  }
-};
+  };
 
   // ===== EDIT ROW =====
   const startEdit = (row) => {
@@ -670,6 +738,16 @@ const pickSheetId = (sheets, preferName = "Lead") => {
             }}
           >
             <div style={{ fontWeight: 700 }}>Sheets</div>
+
+            <button
+              type="button"
+              style={btnPrimary}
+              disabled={!activeSheetId || sendingSheet}
+              onClick={sendActiveSheetToProcess}
+            >
+              {sendingSheet ? "กำลังส่ง..." : "ส่งชีทนี้ไปประมวลผล"}
+            </button>
+
             <button
               type="button"
               style={btn}
