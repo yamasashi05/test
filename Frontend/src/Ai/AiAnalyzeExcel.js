@@ -984,15 +984,15 @@ const LeadGroupReviewPage = () => {
                               <div
                                 style={{ marginTop: 8, display: "flex", gap: 8 }}
                               >
-                                <button
-                                  style={btnPrimary}
-                                  disabled={row.status === "approved"}
-                                  onClick={() =>
-                                    updateStatus(row.queue_id, "approved")
-                                  }
-                                >
-                                  Approve
-                                </button>
+                              <button
+                                style={btnPrimary}
+                                disabled={row.status === "correct"}
+                                onClick={() =>
+                                  updateStatus(row.queue_id, "approved")
+                                }
+                              >
+                                Approve
+                              </button>
                                 <button
                                   style={btnDanger}
                                   disabled={row.status === "rejected"}

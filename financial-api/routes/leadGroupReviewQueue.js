@@ -215,7 +215,7 @@ router.put('/:queueId/status', async (req, res) => {
           final_group_id = ?,
           final_group_code = ?,
           final_group_name = ?,
-          status = 'approved',
+          status = 'correct',
           reviewed_at = NOW()
         WHERE queue_id = ?
         `,
@@ -261,7 +261,12 @@ router.put('/:queueId/status', async (req, res) => {
 
     await conn.commit();
     conn.release();
-    res.json({ message: `Status updated to ${status}` });
+    res.json({
+      message:
+        status === 'approved'
+          ? 'Status updated to correct'
+          : `Status updated to ${status}`,
+    });
   } catch (err) {
     console.error(
       'PUT /lead-group-review-queue/:queueId/status error:',
