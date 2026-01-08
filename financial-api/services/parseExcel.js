@@ -37,10 +37,11 @@ function cellToValue(cell) {
 function normalizeHeaderText(v) {
   if (v == null) return "";
   if (typeof v === "object") {
-    if (v.richText) return v.richText.map(t => t.text).join("").trim();
+    if (v.richText) return v.richText.map((t) => t.text).join("").trim();
     if (v.text) return String(v.text).trim();
     if (v.hyperlink) return String(v.text || v.hyperlink).trim();
-    if (v.formula && v.result !== undefined && v.result !== null) return String(v.result).trim();
+    if (v.formula && v.result !== undefined && v.result !== null)
+      return String(v.result).trim();
   }
   return String(v).trim();
 }
@@ -68,7 +69,6 @@ function getMergedValue(ws, row, col) {
   }
 
   // case 2: Object (เก่า) -> values อยู่ที่ key ต่าง ๆ
-  // บางเวอร์ชันเก็บเป็น { [key]: {top,left,bottom,right} }
   for (const key of Object.keys(merges)) {
     const m = merges[key];
     if (!m) continue;
@@ -80,8 +80,14 @@ function getMergedValue(ws, row, col) {
     const right = m.right ?? m.model?.right;
 
     if (
-      top != null && left != null && bottom != null && right != null &&
-      row >= top && row <= bottom && col >= left && col <= right
+      top != null &&
+      left != null &&
+      bottom != null &&
+      right != null &&
+      row >= top &&
+      row <= bottom &&
+      col >= left &&
+      col <= right
     ) {
       return ws.getCell(top, left).value;
     }
@@ -90,6 +96,61 @@ function getMergedValue(ws, row, col) {
   return direct;
 }
 
+// ✅ หา merge range ที่ครอบ (row,col) และบอกได้ว่าเป็น master หรือ slave
+function getMergeRange(ws, row, col) {
+  const merges = ws._merges;
+  if (!merges) return null;
+
+  // case 1: Map
+  if (typeof merges.values === "function") {
+    for (const m of merges.values()) {
+      if (row >= m.top && row <= m.bottom && col >= m.left && col <= m.right) {
+        return { top: m.top, left: m.left, bottom: m.bottom, right: m.right };
+      }
+    }
+    return null;
+  }
+
+  // case 2: Object
+  for (const key of Object.keys(merges)) {
+    const m = merges[key];
+    if (!m) continue;
+
+    const top = m.top ?? m.model?.top;
+    const left = m.left ?? m.model?.left;
+    const bottom = m.bottom ?? m.model?.bottom;
+    const right = m.right ?? m.model?.right;
+
+    if (
+      top != null &&
+      left != null &&
+      bottom != null &&
+      right != null &&
+      row >= top &&
+      row <= bottom &&
+      col >= left &&
+      col <= right
+    ) {
+      return { top, left, bottom, right };
+    }
+  }
+
+  return null;
+}
+
+function isMergedSlave(ws, row, col) {
+  const rg = getMergeRange(ws, row, col);
+  if (!rg) return false;
+  // ถ้าอยู่ใน merge แต่ไม่ใช่ top-left -> slave
+  return row !== rg.top || col !== rg.left;
+}
+
+// ✅ helper: เช็คค่าว่างแบบเข้มขึ้น (กัน "   ")
+function isEmptyValue(v) {
+  if (v == null) return true;
+  if (typeof v === "string") return v.trim() === "";
+  return v === "";
+}
 
 // ทำ header ให้ไม่ซ้ำ + ไม่ว่าง
 function makeUniqueHeaders(rawHeaders) {
@@ -116,7 +177,11 @@ function detectHeaderRow(ws, maxScan = 30) {
 
   for (let r = 1; r <= scan; r++) {
     let score = 0;
-    for (let c = 1; c <= (ws.actualColumnCount || ws.columnCount || 0); c++) {
+    for (
+      let c = 1;
+      c <= (ws.actualColumnCount || ws.columnCount || 0);
+      c++
+    ) {
       const v = getMergedValue(ws, r, c);
       const s = normalizeHeaderText(v);
       if (s) score += 1;
@@ -130,13 +195,22 @@ function detectHeaderRow(ws, maxScan = 30) {
   return bestRow;
 }
 
-// normalize ค่าที่จะเก็บลง DB (preview) + ไม่ทำให้ React พัง
 function normalizeCellValueForPreview(cellValue) {
   if (cellValue == null) return null;
 
+  // ✅ Excel error เช่น { error: "#N/A" } -> ตัดทิ้ง
+  if (typeof cellValue === "object" && cellValue.error) {
+    return null; // หรือ return cellValue.error; ถ้าอยากเก็บเป็น "#N/A"
+  }
+
+  // ✅ sharedFormula stub -> ตัดทิ้ง
+  if (typeof cellValue === "object" && cellValue.sharedFormula && !cellValue.formula) {
+    if (cellValue.result !== undefined && cellValue.result !== null) return cellValue.result;
+    return null;
+  }
+
   // สูตร object
   if (typeof cellValue === "object" && cellValue.formula) {
-    // preview เอา result ถ้ามี
     if (cellValue.result !== undefined && cellValue.result !== null) return cellValue.result;
     return null;
   }
@@ -151,9 +225,7 @@ function normalizeCellValueForPreview(cellValue) {
     return cellValue.text || cellValue.hyperlink;
   }
 
-  // object แปลก ๆ -> stringify กัน React error
   if (typeof cellValue === "object") {
-    // บางที exceljs มี { result: ... } หรืออื่น ๆ
     if (cellValue.result !== undefined && cellValue.result !== null) return cellValue.result;
     try {
       return JSON.stringify(cellValue);
@@ -164,6 +236,7 @@ function normalizeCellValueForPreview(cellValue) {
 
   return cellValue;
 }
+
 
 /* ---------------- main ---------------- */
 
@@ -222,10 +295,15 @@ async function parseExcel(fileId, filePath) {
 
       for (let r = headerRowIndex + 1; r <= sampleEnd; r++) {
         for (let c = 1; c <= colCount; c++) {
+          // ✅ สำหรับ sample จะไหลค่าจาก merged master ก็ได้ (ไม่กระทบการตัด rows)
           const v = getMergedValue(ws, r, c);
           const normalized = normalizeCellValueForPreview(v);
 
-          if (normalized !== null && normalized !== "" && sampleMap[c - 1].length < 10) {
+          if (
+            normalized !== null &&
+            normalized !== "" &&
+            sampleMap[c - 1].length < 10
+          ) {
             sampleMap[c - 1].push(normalized);
           }
         }
@@ -260,29 +338,28 @@ async function parseExcel(fileId, filePath) {
         for (let c = 1; c <= colCount; c++) {
           const key = headers[c - 1];
 
-          // ✅ merged-safe value
-          // NOTE: สูตรจริง ๆ จะอยู่ที่ cell master เท่านั้น (top-left)
-          // แต่เราเก็บสูตรจาก cell จริง (row.getCell) ได้เฉพาะที่ไม่ถูก merge
-          const cell = ws.getRow(r).getCell(c);
-          const v = cell?.value;
-
-          // สูตร
-          if (v && typeof v === "object" && v.formula) {
-            const valueForPreview =
-              v.result !== undefined && v.result !== null ? v.result : null;
-
-            obj[key] = valueForPreview;
-            formulas[key] = v.formula;
-            hasAny = true;
+          // ✅ ถ้าเป็น merged slave -> ถือว่า "ว่าง" (ไม่ไหลค่าจาก master)
+          if (isMergedSlave(ws, r, c)) {
+            obj[key] = null;
             continue;
           }
 
-          // ค่า (รวม merged)
+          const cell = ws.getRow(r).getCell(c);
+          const v = cell?.value;
+
+// ✅ sharedFormula stub -> ถือว่าว่าง
+if (v && typeof v === "object" && v.sharedFormula && !v.formula) {
+  obj[key] = normalizeCellValueForPreview(v); // จะได้ null
+  continue;
+}
+
+
+          // ค่า (รวม merged เฉพาะ master) + normalize
           const mergedV = getMergedValue(ws, r, c);
           const value = normalizeCellValueForPreview(mergedV);
 
-          if (value !== null && value !== "") hasAny = true;
           obj[key] = value;
+          if (!isEmptyValue(value)) hasAny = true;
         }
 
         // ✅ ใส่สูตรลง obj แบบซ่อน (export เอาไปคืนสูตรได้)
@@ -290,6 +367,7 @@ async function parseExcel(fileId, filePath) {
           obj.__formulas = formulas;
         }
 
+        // ✅ ตัดแถวที่ไม่มี "ค่าจริง"
         if (!hasAny) continue;
 
         batch.push([sheetId, r, JSON.stringify(obj)]);
