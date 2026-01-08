@@ -14,7 +14,8 @@ const clampInt = (v, { min = 1, max = 500, fallback = 50 } = {}) => {
 const getLimit = (req, fallback = 50) =>
   clampInt(req.query.limit, { min: 1, max: 500, fallback });
 
-const getPage = (req) => clampInt(req.query.page, { min: 1, max: 1_000_000, fallback: 1 });
+const getPage = (req) =>
+  clampInt(req.query.page, { min: 1, max: 1_000_000, fallback: 1 });
 
 /** ===== CONFIG DEFAULTS =====
  * อยากให้ default เท่าไหร่ ปรับตรงนี้จุดเดียว
@@ -22,6 +23,43 @@ const getPage = (req) => clampInt(req.query.page, { min: 1, max: 1_000_000, fall
 const DEFAULT_PREVIEW_LIMIT = 20;
 const DEFAULT_ROWS_LIMIT = 50;
 const DEFAULT_DEBUG_LIMIT = 5;
+
+/** ===== helpers ===== */
+const escapeJsonKey = (k) =>
+  String(k)
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"');
+
+const safeJsonParse = (v, fallback = {}) => {
+  if (v == null) return fallback;
+  if (typeof v === "object") return v;
+  try {
+    return JSON.parse(v);
+  } catch {
+    return fallback;
+  }
+};
+
+const recalcSheetCounts = async (conn, sheetId) => {
+  const [[rc]] = await conn.query(
+    `SELECT COUNT(*) AS total FROM excel_rows WHERE sheet_id=?`,
+    [sheetId]
+  );
+  const [[cc]] = await conn.query(
+    `SELECT COUNT(*) AS total FROM excel_columns WHERE sheet_id=?`,
+    [sheetId]
+  );
+
+  const row_count = rc?.total ?? 0;
+  const col_count = cc?.total ?? 0;
+
+  await conn.query(
+    `UPDATE excel_sheets SET row_count=?, col_count=? WHERE id=?`,
+    [row_count, col_count, sheetId]
+  );
+
+  return { row_count, col_count };
+};
 
 /**
  * 1) GET /api/files/:fileId/sheets
@@ -90,10 +128,7 @@ router.get("/:sheetId/debug-rowkeys", async (req, res) => {
     );
 
     const samples = rows.map((r) => {
-      let obj = {};
-      try {
-        obj = JSON.parse(r.row_data);
-      } catch {}
+      const obj = safeJsonParse(r.row_data, {});
       return {
         row_index: r.row_index,
         keys: Object.keys(obj),
@@ -148,7 +183,6 @@ router.get("/:sheetId/rows", async (req, res) => {
     const limit = getLimit(req, DEFAULT_ROWS_LIMIT);
     const offset = (page - 1) * limit;
 
-    // total (ไว้ทำ pagination)
     const [[countRow]] = await db.query(
       `SELECT COUNT(*) AS total
        FROM excel_rows
@@ -179,6 +213,805 @@ router.get("/:sheetId/rows", async (req, res) => {
     res.status(500).json({ message: "Cannot load rows" });
   }
 });
+
+/** ======================================================================
+ *  EDIT: SHEET
+ * ====================================================================== */
+
+/**
+ * 5) PUT /api/sheets/:sheetId
+ *    แก้ชื่อ sheet
+ * body: { sheet_name: "New Name" }
+ */
+router.put("/:sheetId", async (req, res) => {
+  try {
+    const sheetId = Number(req.params.sheetId);
+    const sheet_name = (req.body?.sheet_name ?? "").toString().trim();
+
+    if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
+    if (!sheet_name) return res.status(400).json({ message: "sheet_name is required" });
+
+    const [result] = await db.query(
+      `UPDATE excel_sheets SET sheet_name = ? WHERE id = ?`,
+      [sheet_name, sheetId]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: "Sheet not found" });
+    }
+
+    return res.json({ message: "sheet_name updated", sheetId, sheet_name });
+  } catch (err) {
+    console.error("PUT /api/sheets/:sheetId error:", err);
+    return res.status(500).json({ message: "Cannot update sheet" });
+  }
+});
+
+/**
+ * 5.1) PUT /api/sheets/:sheetId/full
+ * FULL REPLACE ทั้งชีท (sheet_name + columns + rows) ใน transaction เดียว
+ * body:
+ * {
+ *   sheet_name: "Sheet1",
+ *   columns: [{ column_name, column_index?, data_type? }],
+ *   rows: [{ row_index?, row_data: {...} }]
+ * }
+ */
+router.put("/:sheetId/full", async (req, res) => {
+  const conn = await db.getConnection();
+  try {
+    const sheetId = Number(req.params.sheetId);
+    if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
+
+    const sheet_name = (req.body?.sheet_name ?? "").toString().trim();
+    const columns = Array.isArray(req.body?.columns) ? req.body.columns : null;
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
+
+    if (!sheet_name) return res.status(400).json({ message: "sheet_name is required" });
+    if (!columns) return res.status(400).json({ message: "columns array is required" });
+    if (!rows) return res.status(400).json({ message: "rows array is required" });
+
+    await conn.beginTransaction();
+
+    // ensure sheet exists + update name
+    const [s] = await conn.query(
+      `UPDATE excel_sheets SET sheet_name=? WHERE id=?`,
+      [sheet_name, sheetId]
+    );
+    if (s.affectedRows === 0) {
+      await conn.rollback();
+      return res.status(404).json({ message: "Sheet not found" });
+    }
+
+    // replace columns
+    await conn.query(`DELETE FROM excel_columns WHERE sheet_id=?`, [sheetId]);
+
+    const normCols = columns.map((c, i) => ({
+      column_name: (c?.column_name ?? "").toString().trim(),
+      column_index: Number.isFinite(c?.column_index) ? Number(c.column_index) : i,
+      data_type: c?.data_type ? String(c.data_type) : null,
+    }));
+
+    if (normCols.some((c) => !c.column_name)) {
+      await conn.rollback();
+      return res.status(400).json({ message: "Each column needs column_name" });
+    }
+
+    if (normCols.length) {
+      const values = normCols.map((c) => [sheetId, c.column_index, c.column_name, c.data_type]);
+      await conn.query(
+        `INSERT INTO excel_columns (sheet_id, column_index, column_name, data_type) VALUES ?`,
+        [values]
+      );
+    }
+
+    // replace rows
+    await conn.query(`DELETE FROM excel_rows WHERE sheet_id=?`, [sheetId]);
+
+    const normRows = rows.map((r, i) => ({
+      row_index: Number.isFinite(r?.row_index) ? Number(r.row_index) : i,
+      row_data: (r?.row_data && typeof r.row_data === "object") ? r.row_data : {},
+    }));
+
+    if (normRows.length) {
+      const values = normRows.map((r) => [sheetId, r.row_index, JSON.stringify(r.row_data)]);
+      await conn.query(
+        `INSERT INTO excel_rows (sheet_id, row_index, row_data) VALUES ?`,
+        [values]
+      );
+    }
+
+    const counts = await recalcSheetCounts(conn, sheetId);
+
+    await conn.commit();
+    return res.json({
+      message: "Sheet fully replaced (columns + rows)",
+      sheetId,
+      sheet_name,
+      columns: normCols.length,
+      rows: normRows.length,
+      ...counts,
+    });
+  } catch (err) {
+    try { await conn.rollback(); } catch {}
+    console.error("PUT /api/sheets/:sheetId/full error:", err);
+    return res.status(500).json({ message: "Cannot replace full sheet" });
+  } finally {
+    conn.release();
+  }
+});
+
+/** ======================================================================
+ *  EDIT: COLUMNS
+ * ====================================================================== */
+
+/**
+ * POST /api/sheets/:sheetId/columns
+ * เพิ่มคอลัมน์ 1 อัน (append หรือระบุ index)
+ * body: { column_name, column_index?, data_type? }
+ */
+router.post("/:sheetId/columns", async (req, res) => {
+  const conn = await db.getConnection();
+  try {
+    const sheetId = Number(req.params.sheetId);
+    if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
+
+    const column_name = (req.body?.column_name ?? "").toString().trim();
+    let column_index = req.body?.column_index;
+    const data_type = req.body?.data_type ? String(req.body.data_type) : null;
+
+    if (!column_name) return res.status(400).json({ message: "column_name is required" });
+
+    await conn.beginTransaction();
+
+    // ถ้าไม่ส่ง column_index -> append ท้ายสุด
+    if (!Number.isFinite(Number(column_index))) {
+      const [[mx]] = await conn.query(
+        `SELECT COALESCE(MAX(column_index), -1) AS max_idx FROM excel_columns WHERE sheet_id=?`,
+        [sheetId]
+      );
+      column_index = (mx?.max_idx ?? -1) + 1;
+    } else {
+      column_index = Number(column_index);
+      // ถ้าแทรกกลาง ให้ shift index ของตัวที่ >= column_index
+      await conn.query(
+        `UPDATE excel_columns SET column_index = column_index + 1
+         WHERE sheet_id=? AND column_index >= ?`,
+        [sheetId, column_index]
+      );
+    }
+
+    const [ins] = await conn.query(
+      `INSERT INTO excel_columns (sheet_id, column_index, column_name, data_type)
+       VALUES (?, ?, ?, ?)`,
+      [sheetId, column_index, column_name, data_type]
+    );
+
+    const counts = await recalcSheetCounts(conn, sheetId);
+
+    await conn.commit();
+    return res.json({
+      message: "column added",
+      sheetId,
+      id: ins.insertId,
+      column_index,
+      column_name,
+      data_type,
+      ...counts,
+    });
+  } catch (err) {
+    try { await conn.rollback(); } catch {}
+    console.error("POST /api/sheets/:sheetId/columns error:", err);
+    return res.status(500).json({ message: "Cannot add column" });
+  } finally {
+    conn.release();
+  }
+});
+
+/**
+ * PATCH /api/sheets/:sheetId/columns/:colId
+ * แก้ column meta บาง field (ชื่อ / index / type)
+ * body: { column_name?, column_index?, data_type? }
+ *
+ * - ถ้าเปลี่ยนชื่อ column_name และส่ง rename_in_rows=true
+ *   จะ migrate key ใน row_data + __formulas ให้ด้วย
+ */
+router.patch("/:sheetId/columns/:colId", async (req, res) => {
+  const conn = await db.getConnection();
+  try {
+    const sheetId = Number(req.params.sheetId);
+    const colId = Number(req.params.colId);
+    if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
+    if (!colId) return res.status(400).json({ message: "Invalid colId" });
+
+    const rename_in_rows = !!req.body?.rename_in_rows;
+
+    await conn.beginTransaction();
+
+    const [oldRows] = await conn.query(
+      `SELECT id, column_name, column_index, data_type
+       FROM excel_columns
+       WHERE id=? AND sheet_id=?`,
+      [colId, sheetId]
+    );
+    const old = oldRows?.[0];
+    if (!old) {
+      await conn.rollback();
+      return res.status(404).json({ message: "Column not found" });
+    }
+
+    const newName = req.body?.column_name != null ? String(req.body.column_name).trim() : old.column_name;
+    const newType = req.body?.data_type != null ? String(req.body.data_type) : old.data_type;
+
+    let newIndex = old.column_index;
+    if (req.body?.column_index != null && Number.isFinite(Number(req.body.column_index))) {
+      newIndex = Number(req.body.column_index);
+    }
+
+    // ถ้า index เปลี่ยน: จัด index ใหม่แบบง่าย (shift)
+    if (newIndex !== old.column_index) {
+      // เอาตัวเองออกก่อนชั่วคราว
+      await conn.query(`UPDATE excel_columns SET column_index = -999999 WHERE id=?`, [colId]);
+
+      if (newIndex > old.column_index) {
+        await conn.query(
+          `UPDATE excel_columns
+           SET column_index = column_index - 1
+           WHERE sheet_id=? AND column_index > ? AND column_index <= ?`,
+          [sheetId, old.column_index, newIndex]
+        );
+      } else {
+        await conn.query(
+          `UPDATE excel_columns
+           SET column_index = column_index + 1
+           WHERE sheet_id=? AND column_index >= ? AND column_index < ?`,
+          [sheetId, newIndex, old.column_index]
+        );
+      }
+    }
+
+    await conn.query(
+      `UPDATE excel_columns
+       SET column_name=?, column_index=?, data_type=?
+       WHERE id=? AND sheet_id=?`,
+      [newName, newIndex, newType, colId, sheetId]
+    );
+
+    // migrate key ใน row_data ถ้า rename_in_rows=true และชื่อเปลี่ยน
+    if (rename_in_rows && newName && newName !== old.column_name) {
+      const from = escapeJsonKey(old.column_name);
+      const to = escapeJsonKey(newName);
+
+      await conn.query(
+        `
+        UPDATE excel_rows
+        SET row_data =
+          JSON_SET(
+            JSON_REMOVE(row_data, '$."${from}"'),
+            '$."${to}"',
+            JSON_EXTRACT(row_data, '$."${from}"')
+          )
+        WHERE sheet_id=?
+        `,
+        [sheetId]
+      );
+
+      // migrate สูตรด้วย
+      await conn.query(
+        `
+        UPDATE excel_rows
+        SET row_data =
+          JSON_SET(
+            JSON_REMOVE(row_data, '$."__formulas"."${from}"'),
+            '$."__formulas"."${to}"',
+            JSON_EXTRACT(row_data, '$."__formulas"."${from}"')
+          )
+        WHERE sheet_id=?
+        `,
+        [sheetId]
+      );
+    }
+
+    const counts = await recalcSheetCounts(conn, sheetId);
+
+    await conn.commit();
+    return res.json({
+      message: "column updated",
+      sheetId,
+      colId,
+      before: old,
+      after: { column_name: newName, column_index: newIndex, data_type: newType },
+      ...counts,
+    });
+  } catch (err) {
+    try { await conn.rollback(); } catch {}
+    console.error("PATCH /api/sheets/:sheetId/columns/:colId error:", err);
+    return res.status(500).json({ message: "Cannot update column" });
+  } finally {
+    conn.release();
+  }
+});
+
+/**
+ * PUT /api/sheets/:sheetId/columns
+ * replace columns ทั้งชุด (เรียงใหม่/เปลี่ยนชื่อ/เปลี่ยน index)
+ *
+ * body:
+ * {
+ *   columns: [
+ *     { column_name, column_index?, data_type?, old_name? }  // old_name = ชื่อเก่า (ถ้าต้อง migrate)
+ *   ]
+ * }
+ */
+router.put("/:sheetId/columns", async (req, res) => {
+  const conn = await db.getConnection();
+  try {
+    const sheetId = Number(req.params.sheetId);
+    const columns = Array.isArray(req.body?.columns) ? req.body.columns : null;
+    if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
+    if (!columns) return res.status(400).json({ message: "columns array is required" });
+
+    await conn.beginTransaction();
+
+    // ดึงชื่อเดิม เพื่อเช็คว่ามีจริง
+    const [oldCols] = await conn.query(
+      `SELECT column_name FROM excel_columns WHERE sheet_id=?`,
+      [sheetId]
+    );
+    const oldNames = new Set(oldCols.map((c) => c.column_name));
+
+    const norm = columns.map((c, i) => ({
+      old_name: c?.old_name ? String(c.old_name) : null,
+      column_name: String(c?.column_name ?? "").trim(),
+      column_index: Number.isFinite(c?.column_index) ? Number(c.column_index) : i,
+      data_type: c?.data_type ? String(c.data_type) : null,
+    }));
+
+    if (norm.some((c) => !c.column_name)) {
+      await conn.rollback();
+      return res.status(400).json({ message: "Each column needs column_name" });
+    }
+
+    // replace columns table
+    await conn.query(`DELETE FROM excel_columns WHERE sheet_id=?`, [sheetId]);
+    if (norm.length) {
+      const values = norm.map((c) => [sheetId, c.column_index, c.column_name, c.data_type]);
+      await conn.query(
+        `INSERT INTO excel_columns (sheet_id, column_index, column_name, data_type) VALUES ?`,
+        [values]
+      );
+    }
+
+    // rename keys in row_data (ถ้ามี old_name -> new)
+    const renames = norm
+      .filter(
+        (c) =>
+          c.old_name &&
+          c.old_name !== c.column_name &&
+          oldNames.has(c.old_name)
+      )
+      .map((c) => ({ from: c.old_name, to: c.column_name }));
+
+    for (const { from, to } of renames) {
+      const f = escapeJsonKey(from);
+      const t = escapeJsonKey(to);
+
+      await conn.query(
+        `
+        UPDATE excel_rows
+        SET row_data =
+          JSON_SET(
+            JSON_REMOVE(row_data, '$."${f}"'),
+            '$."${t}"',
+            JSON_EXTRACT(row_data, '$."${f}"')
+          )
+        WHERE sheet_id=?
+        `,
+        [sheetId]
+      );
+
+      await conn.query(
+        `
+        UPDATE excel_rows
+        SET row_data =
+          JSON_SET(
+            JSON_REMOVE(row_data, '$."__formulas"."${f}"'),
+            '$."__formulas"."${t}"',
+            JSON_EXTRACT(row_data, '$."__formulas"."${f}"')
+          )
+        WHERE sheet_id=?
+        `,
+        [sheetId]
+      );
+    }
+
+    const counts = await recalcSheetCounts(conn, sheetId);
+
+    await conn.commit();
+    return res.json({
+      message: "columns replaced",
+      sheetId,
+      renamed: renames,
+      columns: norm.length,
+      ...counts,
+    });
+  } catch (err) {
+    try { await conn.rollback(); } catch {}
+    console.error("PUT /api/sheets/:sheetId/columns error:", err);
+    return res.status(500).json({ message: "Cannot replace columns" });
+  } finally {
+    conn.release();
+  }
+});
+
+/**
+ * DELETE /api/sheets/:sheetId/columns/:colId
+ * ลบคอลัมน์ + ลบ key ใน row_data ทุกแถว (รวม __formulas)
+ */
+router.delete("/:sheetId/columns/:colId", async (req, res) => {
+  const conn = await db.getConnection();
+  try {
+    const sheetId = Number(req.params.sheetId);
+    const colId = Number(req.params.colId);
+    if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
+    if (!colId) return res.status(400).json({ message: "Invalid colId" });
+
+    await conn.beginTransaction();
+
+    const [crows] = await conn.query(
+      `SELECT column_name, column_index FROM excel_columns WHERE id=? AND sheet_id=?`,
+      [colId, sheetId]
+    );
+    const col = crows?.[0];
+    if (!col) {
+      await conn.rollback();
+      return res.status(404).json({ message: "Column not found" });
+    }
+
+    const colName = col.column_name;
+    const idx = col.column_index;
+    const k = escapeJsonKey(colName);
+
+    // remove key from all row_data
+    await conn.query(
+      `
+      UPDATE excel_rows
+      SET row_data = JSON_REMOVE(row_data, '$."${k}"')
+      WHERE sheet_id=?
+      `,
+      [sheetId]
+    );
+
+    // remove formula key too
+    await conn.query(
+      `
+      UPDATE excel_rows
+      SET row_data = JSON_REMOVE(row_data, '$."__formulas"."${k}"')
+      WHERE sheet_id=?
+      `,
+      [sheetId]
+    );
+
+    // delete column meta
+    await conn.query(`DELETE FROM excel_columns WHERE id=? AND sheet_id=?`, [colId, sheetId]);
+
+    // shift remaining indexes
+    await conn.query(
+      `UPDATE excel_columns
+       SET column_index = column_index - 1
+       WHERE sheet_id=? AND column_index > ?`,
+      [sheetId, idx]
+    );
+
+    const counts = await recalcSheetCounts(conn, sheetId);
+
+    await conn.commit();
+    return res.json({
+      message: "column deleted",
+      sheetId,
+      colId,
+      deleted_column_name: colName,
+      ...counts,
+    });
+  } catch (err) {
+    try { await conn.rollback(); } catch {}
+    console.error("DELETE /api/sheets/:sheetId/columns/:colId error:", err);
+    return res.status(500).json({ message: "Cannot delete column" });
+  } finally {
+    conn.release();
+  }
+});
+
+/** ======================================================================
+ *  EDIT: ROWS
+ * ====================================================================== */
+
+/**
+ * POST /api/sheets/:sheetId/rows
+ * เพิ่มแถว (append หรือ insert)
+ *
+ * body:
+ * {
+ *   row_index?: number,   // ถ้าใส่ -> insert ที่ index นี้ (shift ลง)
+ *   row_data?: object
+ * }
+ */
+router.post("/:sheetId/rows", async (req, res) => {
+  const conn = await db.getConnection();
+  try {
+    const sheetId = Number(req.params.sheetId);
+    if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
+
+    const row_data = (req.body?.row_data && typeof req.body.row_data === "object") ? req.body.row_data : {};
+    let row_index = req.body?.row_index;
+
+    await conn.beginTransaction();
+
+    // ถ้าไม่ส่ง row_index -> append ท้ายสุด
+    if (!Number.isFinite(Number(row_index))) {
+      const [[mx]] = await conn.query(
+        `SELECT COALESCE(MAX(row_index), -1) AS max_idx FROM excel_rows WHERE sheet_id=?`,
+        [sheetId]
+      );
+      row_index = (mx?.max_idx ?? -1) + 1;
+    } else {
+      row_index = Number(row_index);
+      // shift rows ลง 1 ตั้งแต่ row_index เป็นต้นไป
+      await conn.query(
+        `UPDATE excel_rows
+         SET row_index = row_index + 1
+         WHERE sheet_id=? AND row_index >= ?
+         ORDER BY row_index DESC`,
+        [sheetId, row_index]
+      );
+    }
+
+    const [ins] = await conn.query(
+      `INSERT INTO excel_rows (sheet_id, row_index, row_data)
+       VALUES (?, ?, ?)`,
+      [sheetId, row_index, JSON.stringify(row_data)]
+    );
+
+    const counts = await recalcSheetCounts(conn, sheetId);
+
+    await conn.commit();
+    return res.json({
+      message: "row added",
+      sheetId,
+      id: ins.insertId,
+      row_index,
+      ...counts,
+    });
+  } catch (err) {
+    try { await conn.rollback(); } catch {}
+    console.error("POST /api/sheets/:sheetId/rows error:", err);
+    return res.status(500).json({ message: "Cannot add row" });
+  } finally {
+    conn.release();
+  }
+});
+
+/**
+ * PUT /api/sheets/:sheetId/rows
+ * replace rows ทั้งหมด
+ * body: { rows: [{ row_index?, row_data: {...} }, ...] }
+ */
+router.put("/:sheetId/rows", async (req, res) => {
+  const conn = await db.getConnection();
+  try {
+    const sheetId = Number(req.params.sheetId);
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
+
+    if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
+    if (!rows) return res.status(400).json({ message: "rows array is required" });
+
+    await conn.beginTransaction();
+
+    await conn.query(`DELETE FROM excel_rows WHERE sheet_id=?`, [sheetId]);
+
+    const normRows = rows.map((r, i) => ({
+      row_index: Number.isFinite(r?.row_index) ? Number(r.row_index) : i,
+      row_data: (r?.row_data && typeof r.row_data === "object") ? r.row_data : {},
+    }));
+
+    if (normRows.length) {
+      const values = normRows.map((r) => [sheetId, r.row_index, JSON.stringify(r.row_data)]);
+      await conn.query(
+        `INSERT INTO excel_rows (sheet_id, row_index, row_data) VALUES ?`,
+        [values]
+      );
+    }
+
+    const counts = await recalcSheetCounts(conn, sheetId);
+
+    await conn.commit();
+    return res.json({
+      message: "rows replaced",
+      sheetId,
+      rows: normRows.length,
+      ...counts,
+    });
+  } catch (err) {
+    try { await conn.rollback(); } catch {}
+    console.error("PUT /api/sheets/:sheetId/rows error:", err);
+    return res.status(500).json({ message: "Cannot replace rows" });
+  } finally {
+    conn.release();
+  }
+});
+
+/**
+ * 6) PUT /api/sheets/:sheetId/rows/:rowIndex
+ *    replace row_data ทั้งแถว
+ * body: { row_data: {...} }
+ */
+router.put("/:sheetId/rows/:rowIndex", async (req, res) => {
+  try {
+    const sheetId = Number(req.params.sheetId);
+    const rowIndex = Number(req.params.rowIndex);
+
+    if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
+    if (!Number.isFinite(rowIndex)) return res.status(400).json({ message: "Invalid rowIndex" });
+
+    const rowObj = req.body?.row_data;
+    if (!rowObj || typeof rowObj !== "object") {
+      return res.status(400).json({ message: "row_data (object) is required" });
+    }
+
+    const [result] = await db.query(
+      `UPDATE excel_rows
+       SET row_data = ?
+       WHERE sheet_id = ? AND row_index = ?`,
+      [JSON.stringify(rowObj), sheetId, rowIndex]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: "Row not found" });
+    }
+
+    return res.json({
+      message: "row_data replaced",
+      sheetId,
+      row_index: rowIndex,
+      affected_rows: result.affectedRows ?? 0,
+      changed_rows: result.changedRows ?? 0,
+    });
+  } catch (err) {
+    console.error("PUT /api/sheets/:sheetId/rows/:rowIndex error:", err);
+    return res.status(500).json({ message: "Cannot update row" });
+  }
+});
+
+/**
+ * 7) PATCH /api/sheets/:sheetId/rows/:rowIndex/cells
+ *    patch หลาย cell ในแถวเดียว + (optional) เก็บสูตรไว้ใน __formulas
+ *
+ * body:
+ * {
+ *   updates: { "Group": "A01", "Group Name": "Some Name", "Amount": 123 },
+ *   formulas: { "Amount": "SUM(A1:A10)" }   // optional
+ * }
+ */
+router.patch("/:sheetId/rows/:rowIndex/cells", async (req, res) => {
+  try {
+    const sheetId = Number(req.params.sheetId);
+    const rowIndex = Number(req.params.rowIndex);
+
+    if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
+    if (!Number.isFinite(rowIndex)) return res.status(400).json({ message: "Invalid rowIndex" });
+
+    const updates = req.body?.updates;
+    const formulas = req.body?.formulas;
+
+    if (!updates || typeof updates !== "object") {
+      return res.status(400).json({ message: "updates (object) is required" });
+    }
+    if (formulas && typeof formulas !== "object") {
+      return res.status(400).json({ message: "formulas must be an object" });
+    }
+
+    const keys = Object.keys(updates).filter((k) => k && k !== "__formulas");
+    if (!keys.length) return res.status(400).json({ message: "updates is empty" });
+
+    const setParts = [];
+    const params = [];
+
+    for (const k of keys) {
+      setParts.push(`'$."${escapeJsonKey(k)}"', CAST(? AS JSON)`);
+      params.push(JSON.stringify(updates[k]));
+    }
+
+    if (formulas) {
+      for (const k of Object.keys(formulas)) {
+        const f = formulas[k];
+        if (!k || typeof f !== "string" || !f.trim()) continue;
+
+        setParts.push(`'$."__formulas"."${escapeJsonKey(k)}"', CAST(? AS JSON)`);
+        params.push(JSON.stringify(f));
+      }
+    }
+
+    const sql = `
+      UPDATE excel_rows
+      SET row_data = JSON_SET(row_data, ${setParts.join(", ")})
+      WHERE sheet_id = ? AND row_index = ?
+    `;
+
+    const [result] = await db.query(sql, [...params, sheetId, rowIndex]);
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: "Row not found" });
+    }
+
+    return res.json({
+      message: "cells patched",
+      sheetId,
+      row_index: rowIndex,
+      updated_keys: keys,
+      formula_keys: formulas ? Object.keys(formulas) : [],
+      affected_rows: result.affectedRows ?? 0,
+      changed_rows: result.changedRows ?? 0,
+    });
+  } catch (err) {
+    console.error("PATCH /api/sheets/:sheetId/rows/:rowIndex/cells error:", err);
+    return res.status(500).json({ message: "Cannot patch cells" });
+  }
+});
+
+/**
+ * DELETE /api/sheets/:sheetId/rows/:rowIndex
+ * ลบแถว + reindex แถวถัดๆ ลงมา
+ */
+router.delete("/:sheetId/rows/:rowIndex", async (req, res) => {
+  const conn = await db.getConnection();
+  try {
+    const sheetId = Number(req.params.sheetId);
+    const rowIndex = Number(req.params.rowIndex);
+
+    if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
+    if (!Number.isFinite(rowIndex)) return res.status(400).json({ message: "Invalid rowIndex" });
+
+    await conn.beginTransaction();
+
+    const [del] = await conn.query(
+      `DELETE FROM excel_rows WHERE sheet_id=? AND row_index=?`,
+      [sheetId, rowIndex]
+    );
+    if (del.affectedRows === 0) {
+      await conn.rollback();
+      return res.status(404).json({ message: "Row not found" });
+    }
+
+    // shift up rows after deleted index
+    await conn.query(
+      `UPDATE excel_rows
+       SET row_index = row_index - 1
+       WHERE sheet_id=? AND row_index > ?
+       ORDER BY row_index ASC`,
+      [sheetId, rowIndex]
+    );
+
+    const counts = await recalcSheetCounts(conn, sheetId);
+
+    await conn.commit();
+    return res.json({
+      message: "row deleted",
+      sheetId,
+      deleted_row_index: rowIndex,
+      ...counts,
+    });
+  } catch (err) {
+    try { await conn.rollback(); } catch {}
+    console.error("DELETE /api/sheets/:sheetId/rows/:rowIndex error:", err);
+    return res.status(500).json({ message: "Cannot delete row" });
+  } finally {
+    conn.release();
+  }
+});
+
+/** ======================================================================
+ *  EXPORT
+ * ====================================================================== */
 
 /**
  * Export single sheet
@@ -225,7 +1058,7 @@ router.get("/:sheetId/export", async (req, res) => {
     ws.addRow(header);
 
     for (const r of rows) {
-      const obj = typeof r.row_data === "string" ? JSON.parse(r.row_data) : r.row_data;
+      const obj = safeJsonParse(r.row_data, {});
       const line = cols.map((c) => {
         const v = obj?.[c.column_name];
         if (v && typeof v === "object") return JSON.stringify(v);
