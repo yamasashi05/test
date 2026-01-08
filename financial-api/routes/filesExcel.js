@@ -10,6 +10,24 @@ const db = pool.promise();
 
 const { parseExcel } = require("../services/parseExcel");
 
+function makeDownloadFilename(originalName, ext = ".xlsx") {
+  const base = (originalName || "export").replace(/\.[^/.]+$/, "");
+
+  // กันตัวอักษรต้องห้ามในชื่อไฟล์ Windows
+  const safe = base.replace(/[\\\/:*?"<>|]/g, "_").trim() || "export";
+
+  const utf8Name = `${safe}${ext}`;
+  const asciiFallback = utf8Name.replace(/[^\x20-\x7E]/g, "_"); // fallback เผื่อบาง client
+
+  // RFC 5987
+  const encoded = encodeURIComponent(utf8Name);
+
+  return {
+    asciiFallback,
+    contentDisposition: `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encoded}`,
+  };
+}
+
 router.get("/:fileId/export", async (req, res) => {
   try {
     const fileId = Number(req.params.fileId);
@@ -54,51 +72,28 @@ router.get("/:fileId/export", async (req, res) => {
         [sh.id]
       );
 
-      // เขียนทีละแถว
       for (const r of rows) {
-        const obj =
-          typeof r.row_data === "string" ? JSON.parse(r.row_data) : r.row_data;
-        const formulas = obj?.__formulas || {};
-
-        const excelRow = ws.addRow(cols.map((c) => obj?.[c.column_name] ?? ""));
-
-        // ใส่สูตรกลับ
-        cols.forEach((c, idx) => {
-          const colName = c.column_name;
-          const f = formulas?.[colName];
-          if (f) {
-            const val = obj?.[colName];
-            // exceljs รับ {formula, result}
-            excelRow.getCell(idx + 1).value = {
-              formula: f,
-              // ใส่ result ถ้ามี (ช่วยให้เปิดแล้วเห็นค่าเร็ว)
-              ...(val !== null && val !== undefined ? { result: val } : {}),
-            };
-          }
-        });
+        const obj = typeof r.row_data === "string" ? JSON.parse(r.row_data) : r.row_data;
+        ws.addRow(cols.map((c) => obj?.[c.column_name] ?? ""));
       }
     }
 
-    const safeName = (file.original_name || "export")
-      .replace(/\.[^/.]+$/, "")
-      .replace(/[^\w\-]+/g, "_");
+    const { contentDisposition } = makeDownloadFilename(file.original_name, ".xlsx");
 
     res.setHeader(
       "Content-Type",
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     );
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="${safeName}.xlsx"`
-    );
+    res.setHeader("Content-Disposition", contentDisposition);
 
     await wb.xlsx.write(res);
     res.end();
   } catch (err) {
     console.error(err);
-    res
-      .status(500)
-      .json({ message: "Export failed", error: String(err.message || err) });
+    res.status(500).json({
+      message: "Export failed",
+      error: String(err.message || err),
+    });
   }
 });
 
@@ -110,13 +105,15 @@ router.post("/", upload.single("file"), async (req, res) => {
 
     const userId = req.user?.id ?? null;
 
+    // ✅ FIX: multer/or multipart มักส่ง filename เป็น latin1 -> แปลงเป็น utf8
+    const originalNameUtf8 = Buffer.from(file.originalname, "latin1").toString("utf8");
+
     const [result] = await db.query(
       `INSERT INTO excel_files (user_id, original_name, storage_path, file_size, status)
        VALUES (?, ?, ?, ?, 'uploaded')`,
-      [userId, file.originalname, file.path, file.size]
+      [userId, originalNameUtf8, file.path, file.size]
     );
 
-    // ✅ parse แล้ว insert ลง excel_sheets / excel_columns / excel_rows
     await parseExcel(result.insertId, file.path);
 
     res.json({ id: result.insertId, message: "uploaded_and_parsed" });
@@ -127,6 +124,7 @@ router.post("/", upload.single("file"), async (req, res) => {
       .json({ message: "Upload failed", error: String(err?.message || err) });
   }
 });
+
 
 // GET /api/files  (list ไฟล์ของ user)
 router.get("/", async (req, res) => {
