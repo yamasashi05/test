@@ -33,6 +33,9 @@ router.get('/', async (req, res) => {
     if (status) {
       whereSql = ' WHERE status = ?';
       params.push(status);
+    } else {
+      whereSql = ' WHERE status <> ?';
+      params.push('correct');
     }
 
     // count total
@@ -212,7 +215,7 @@ router.put('/:queueId/status', async (req, res) => {
           final_group_id = ?,
           final_group_code = ?,
           final_group_name = ?,
-          status = 'approved',
+          status = 'correct',
           reviewed_at = NOW()
         WHERE queue_id = ?
         `,
@@ -245,6 +248,28 @@ router.put('/:queueId/status', async (req, res) => {
           ]
         );
       }
+
+      if (
+        row.excel_row_id &&
+        (row.suggested_group_code || row.suggested_group_name)
+      ) {
+        await conn.query(
+          `
+          UPDATE excel_rows
+          SET row_data = JSON_SET(
+            row_data,
+            '$."Group"', ?,
+            '$."Group Name"', ?
+          )
+          WHERE id = ?
+          `,
+          [
+            row.suggested_group_code || null,
+            row.suggested_group_name || null,
+            row.excel_row_id,
+          ]
+        );
+      }
     } else {
       await conn.query(
         `
@@ -258,7 +283,12 @@ router.put('/:queueId/status', async (req, res) => {
 
     await conn.commit();
     conn.release();
-    res.json({ message: `Status updated to ${status}` });
+    res.json({
+      message:
+        status === 'approved'
+          ? 'Status updated to correct'
+          : `Status updated to ${status}`,
+    });
   } catch (err) {
     console.error(
       'PUT /lead-group-review-queue/:queueId/status error:',
