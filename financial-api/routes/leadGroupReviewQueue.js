@@ -19,6 +19,19 @@ const pool = db.promise();
 router.get('/', async (req, res) => {
   try {
     const { status } = req.query;
+    const excelFileIdRaw = req.query.excel_file_id;
+    const excelSheetIdRaw = req.query.excel_sheet_id;
+    const excelFileId =
+      excelFileIdRaw !== undefined ? Number(excelFileIdRaw) : null;
+    const excelSheetId =
+      excelSheetIdRaw !== undefined ? Number(excelSheetIdRaw) : null;
+
+    if (excelFileIdRaw !== undefined && !excelFileId) {
+      return res.status(400).json({ error: 'Invalid excel_file_id' });
+    }
+    if (excelSheetIdRaw !== undefined && !excelSheetId) {
+      return res.status(400).json({ error: 'Invalid excel_sheet_id' });
+    }
 
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
     const limit = Math.min(
@@ -27,22 +40,43 @@ router.get('/', async (req, res) => {
     );
     const offset = (page - 1) * limit;
 
-    let whereSql = '';
+    let fromSql = 'FROM lead_group_review_queue q';
+    const conditions = [];
     const params = [];
 
     if (status) {
-      whereSql = ' WHERE status = ?';
+      conditions.push('q.status = ?');
       params.push(status);
     } else {
-      whereSql = ' WHERE status <> ?';
+      conditions.push('q.status <> ?');
       params.push('correct');
     }
+
+    if (excelFileId || excelSheetId) {
+      fromSql +=
+        ' JOIN lead_group_batch b ON b.batch_id = q.batch_id' +
+        ' JOIN excel_sheets s ON s.id = b.excel_sheet_id';
+    }
+
+    if (excelFileId) {
+      conditions.push('s.file_id = ?');
+      params.push(excelFileId);
+    }
+
+    if (excelSheetId) {
+      conditions.push('s.id = ?');
+      params.push(excelSheetId);
+    }
+
+    const whereSql = conditions.length
+      ? ` WHERE ${conditions.join(' AND ')}`
+      : '';
 
     // count total
     const [[countRow]] = await pool.query(
       `
       SELECT COUNT(*) AS total
-      FROM lead_group_review_queue
+      ${fromSql}
       ${whereSql}
       `,
       params
@@ -53,10 +87,10 @@ router.get('/', async (req, res) => {
     // fetch rows
     const [rows] = await pool.query(
       `
-      SELECT *
-      FROM lead_group_review_queue
+      SELECT q.*
+      ${fromSql}
       ${whereSql}
-      ORDER BY updated_at DESC
+      ORDER BY q.updated_at DESC
       LIMIT ? OFFSET ?
       `,
       [...params, limit, offset]
