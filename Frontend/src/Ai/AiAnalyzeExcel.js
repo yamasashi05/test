@@ -10,7 +10,7 @@ const api = axios.create({
   baseURL: API_BASE_URL,
 });
 
-const STATUS_ORDER = ["pending", "edited", "rejected", "approved"];
+const STATUS_ORDER = ["pending", "edited", "rejected", "approved", "correct"];
 
 const LeadGroupReviewPage = () => {
   const [file, setFile] = useState(null);
@@ -26,6 +26,7 @@ const LeadGroupReviewPage = () => {
   const [queuePage, setQueuePage] = useState(1);
   const [queueLimit, setQueueLimit] = useState(10);
   const [queueHasMore, setQueueHasMore] = useState(true);
+  const [queueTotalPages, setQueueTotalPages] = useState(1);
 
   // ===== FILES (excel_files) =====
   const [files, setFiles] = useState([]);
@@ -187,6 +188,7 @@ const LeadGroupReviewPage = () => {
       }
 
       alert(`ส่งชีท "${activeSheet?.sheet_name || activeSheetId}" ไปประมวลผลแล้ว`);
+      setQueuePage(1);
       fetchQueue(1, queueLimit);
     } catch (err) {
       console.error(err);
@@ -254,10 +256,21 @@ const LeadGroupReviewPage = () => {
       setQueuePage(data?.page ?? pageNo);
       setQueueLimit(data?.limit ?? limitNo);
 
+      const totalPages =
+        Number.isFinite(data?.total_pages) && data.total_pages > 0
+          ? data.total_pages
+          : Number.isFinite(data?.total)
+            ? Math.max(1, Math.ceil(data.total / limitNo))
+            : null;
+      if (totalPages != null) setQueueTotalPages(totalPages);
+
+      const pageNow = data?.page ?? pageNo;
       const hasMore =
-        typeof data?.has_more === "boolean"
-          ? data.has_more
-          : list.length === limitNo;
+        totalPages != null
+          ? pageNow < totalPages
+          : typeof data?.has_more === "boolean"
+            ? data.has_more
+            : list.length === limitNo;
       setQueueHasMore(hasMore);
     } catch (err) {
       console.error(err);
@@ -515,7 +528,6 @@ const LeadGroupReviewPage = () => {
   useEffect(() => {
     // เปลี่ยน status -> รีเซ็ตหน้า + โหลดใหม่
     setQueuePage(1);
-    fetchQueue(1, queueLimit);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
 
@@ -616,6 +628,7 @@ const LeadGroupReviewPage = () => {
       }
 
       // โหลด queue ใหม่ (ถ้าต้องการ)
+      setQueuePage(1);
       fetchQueue(1, queueLimit);
     } catch (err) {
       console.error(err);
@@ -799,6 +812,240 @@ const LeadGroupReviewPage = () => {
         </div>
 
         {/* ===== SHEET TABS ===== */}
+        <div style={{ ...panelStyle, marginTop: 16 }}>
+          <div style={panelHeaderStyle}>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 16 }}>
+                Lead Group Review Queue
+              </div>
+              <div style={{ color: "#666", fontSize: 12 }}>
+                แสดง {queueLimit} รายการ / หน้า (หน้า {queuePage})
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <label style={{ fontSize: 12, color: "#666" }}>
+                Status:&nbsp;
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  style={selectSmall}
+                >
+                  <option value="">ทั้งหมด</option>
+                  {STATUS_ORDER.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label style={{ fontSize: 12, color: "#666" }}>
+                Limit:&nbsp;
+                <select
+                  value={queueLimit}
+                  onChange={(e) => {
+                    const v = Number(e.target.value) || 10;
+                    setQueuePage(1);
+                    setQueueLimit(v);
+                  }}
+                  style={selectSmall}
+                >
+                  {[10, 20, 50, 100].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <button
+                style={btn}
+                type="button"
+                disabled={loading}
+                onClick={() => fetchQueue(queuePage, queueLimit)}
+              >
+                รีเฟรช
+              </button>
+            </div>
+          </div>
+
+          {error && <p style={{ color: "crimson" }}>{renderCell(error)}</p>}
+
+          {loading && <p style={{ color: "#666" }}>กำลังโหลด...</p>}
+          {rows.length === 0 && !loading && (
+            <p style={{ color: "#666" }}>ยังไม่มีข้อมูล</p>
+          )}
+
+          {rows.length > 0 && (
+            <>
+              <div
+                style={{ overflowX: "auto", overflowY: "auto", maxHeight: 500 }}
+              >
+                <table style={excelTable}>
+                  <thead>
+                    <tr>
+                      <th style={excelTh}>Queue ID</th>
+                      <th style={excelTh}>Account Code</th>
+                      <th style={excelTh}>Account Name</th>
+                      <th style={excelTh}>Reason</th>
+                      <th style={excelTh}>Suggested Group</th>
+                      <th style={excelTh}>Final Group</th>
+                      <th style={excelTh}>Status</th>
+                      <th style={excelTh}>Action</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {(statusFilter === ""
+                      ? sortByStatusOrder(rows)
+                      : rows
+                    ).map(
+                      (row) => {
+                        const isEditing = editingId === row.queue_id;
+
+                        return (
+                          <tr key={row.queue_id}>
+                            <td style={excelTd}>{row.queue_id}</td>
+                            <td style={excelTd}>{row.account_code}</td>
+                            <td style={excelTd}>{row.account_name}</td>
+                            <td style={excelTd}>{row.reason}</td>
+
+                            <td style={excelTd}>
+                              {isEditing ? (
+                                <div style={{ display: "grid", gap: 6 }}>
+                                  <select
+                                    value={String(editForm.suggested_group_id || "")}
+                                    onChange={handleGroupSelect}
+                                    style={selectStyle}
+                                  >
+                                    <option value="">-- เลือก Group --</option>
+                                    {groups.map((g) => (
+                                      <option key={g.id} value={String(g.id)}>
+                                        {g.group_code} - {g.group_name}
+                                      </option>
+                                    ))}
+                                  </select>
+
+
+                                </div>
+                              ) : (
+                                <>
+                                  <div style={{ fontWeight: 600 }}>{row.suggested_group_code}</div>
+                                  <small style={{ color: "#666" }}>{row.suggested_group_name}</small>
+                                </>
+                              )}
+                            </td>
+
+
+                            <td style={excelTd}>
+                              <div style={{ fontWeight: 600 }}>
+                                {row.final_group_code}
+                              </div>
+                              <small style={{ color: "#666" }}>
+                                {row.final_group_name}
+                              </small>
+                            </td>
+
+                            <td style={excelTd}>
+                              <span style={statusPill(row.status)}>
+                                {row.status}
+                              </span>
+                            </td>
+
+                            <td style={excelTd}>
+                              {isEditing ? (
+                                <div
+                                  style={{
+                                    display: "flex",
+                                    gap: 8,
+                                    flexWrap: "wrap",
+                                  }}
+                                >
+                                  <button
+                                    style={btnPrimary}
+                                    onClick={() => saveEdit(row.queue_id)}
+                                  >
+                                    บันทึก
+                                  </button>
+                                  <button style={btn} onClick={cancelEdit}>
+                                    ยกเลิก
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  style={btn}
+                                  onClick={() => startEdit(row)}
+                                >
+                                  แก้ไข
+                                </button>
+                              )}
+
+                              <div
+                                style={{ marginTop: 8, display: "flex", gap: 8 }}
+                              >
+                                <button
+                                  style={btnPrimary}
+                                  disabled={row.status === "approved"}
+                                  onClick={() =>
+                                    updateStatus(row.queue_id, "approved")
+                                  }
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  style={btnDanger}
+                                  disabled={row.status === "rejected"}
+                                  onClick={() =>
+                                    updateStatus(row.queue_id, "rejected")
+                                  }
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      }
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Queue pagination */}
+              <div
+                style={{
+                  display: "flex",
+                  gap: 8,
+                  marginTop: 8,
+                  alignItems: "center",
+                }}
+              >
+                <button
+                  style={btn}
+                  disabled={queuePage === 1 || loading}
+                  onClick={() => setQueuePage((p) => Math.max(1, p - 1))}
+                  type="button"
+                >
+                  ◀ ก่อนหน้า
+                </button>
+
+                <span style={{ color: "#666", fontSize: 12 }}>
+                  หน้า {queuePage}
+                </span>
+
+                <button
+                  style={btn}
+                  disabled={!queueHasMore || loading}
+                  onClick={() => setQueuePage((p) => p + 1)}
+                  type="button"
+                >
+                  ถัดไป ▶
+                </button>
+              </div>
+            </>
+          )}
+        </div>
         <div style={{ marginTop: 12 }}>
           <div
             style={{
@@ -1021,242 +1268,6 @@ const LeadGroupReviewPage = () => {
             </div>
           </div>
         </div>
-      </div>
-
-      {/* ===== QUEUE ===== */}
-      <div style={{ ...panelStyle, marginTop: 16 }}>
-        <div style={panelHeaderStyle}>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>
-              Lead Group Review Queue
-            </div>
-            <div style={{ color: "#666", fontSize: 12 }}>
-              แสดง {queueLimit} รายการ / หน้า (หน้า {queuePage})
-            </div>
-          </div>
-
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <label style={{ fontSize: 12, color: "#666" }}>
-              Status:&nbsp;
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                style={selectSmall}
-              >
-                <option value="">ทั้งหมด</option>
-                {STATUS_ORDER.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label style={{ fontSize: 12, color: "#666" }}>
-              Limit:&nbsp;
-              <select
-                value={queueLimit}
-                onChange={(e) => {
-                  const v = Number(e.target.value) || 10;
-                  setQueuePage(1);
-                  setQueueLimit(v);
-                }}
-                style={selectSmall}
-              >
-                {[10, 20, 50, 100].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <button
-              style={btn}
-              type="button"
-              disabled={loading}
-              onClick={() => fetchQueue(queuePage, queueLimit)}
-            >
-              รีเฟรช
-            </button>
-          </div>
-        </div>
-
-        {error && <p style={{ color: "crimson" }}>{renderCell(error)}</p>}
-
-        {loading && <p style={{ color: "#666" }}>กำลังโหลด...</p>}
-        {rows.length === 0 && !loading && (
-          <p style={{ color: "#666" }}>ยังไม่มีข้อมูล</p>
-        )}
-
-        {rows.length > 0 && (
-          <>
-            <div
-              style={{ overflowX: "auto", overflowY: "auto", maxHeight: 500 }}
-            >
-              <table style={excelTable}>
-                <thead>
-                  <tr>
-                    <th style={excelTh}>Queue ID</th>
-                    <th style={excelTh}>Account Code</th>
-                    <th style={excelTh}>Account Name</th>
-                    <th style={excelTh}>Reason</th>
-                    <th style={excelTh}>Suggested Group</th>
-                    <th style={excelTh}>Final Group</th>
-                    <th style={excelTh}>Status</th>
-                    <th style={excelTh}>Action</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {(statusFilter === ""
-                    ? sortByStatusOrder(rows.filter((r) => r.status !== "correct"))
-                    : rows.filter((r) => r.status !== "correct")
-                  ).map(
-                    (row) => {
-                      const isEditing = editingId === row.queue_id;
-
-                      return (
-                        <tr key={row.queue_id}>
-                          <td style={excelTd}>{row.queue_id}</td>
-                          <td style={excelTd}>{row.account_code}</td>
-                          <td style={excelTd}>{row.account_name}</td>
-                          <td style={excelTd}>{row.reason}</td>
-
-                          <td style={excelTd}>
-                            {isEditing ? (
-                              <div style={{ display: "grid", gap: 6 }}>
-                                <select
-                                  value={String(editForm.suggested_group_id || "")}
-                                  onChange={handleGroupSelect}
-                                  style={selectStyle}
-                                >
-                                  <option value="">-- เลือก Group --</option>
-                                  {groups.map((g) => (
-                                    <option key={g.id} value={String(g.id)}>
-                                      {g.group_code} - {g.group_name}
-                                    </option>
-                                  ))}
-                                </select>
-
-
-                              </div>
-                            ) : (
-                              <>
-                                <div style={{ fontWeight: 600 }}>{row.suggested_group_code}</div>
-                                <small style={{ color: "#666" }}>{row.suggested_group_name}</small>
-                              </>
-                            )}
-                          </td>
-
-
-                          <td style={excelTd}>
-                            <div style={{ fontWeight: 600 }}>
-                              {row.final_group_code}
-                            </div>
-                            <small style={{ color: "#666" }}>
-                              {row.final_group_name}
-                            </small>
-                          </td>
-
-                          <td style={excelTd}>
-                            <span style={statusPill(row.status)}>
-                              {row.status}
-                            </span>
-                          </td>
-
-                          <td style={excelTd}>
-                            {isEditing ? (
-                              <div
-                                style={{
-                                  display: "flex",
-                                  gap: 8,
-                                  flexWrap: "wrap",
-                                }}
-                              >
-                                <button
-                                  style={btnPrimary}
-                                  onClick={() => saveEdit(row.queue_id)}
-                                >
-                                  บันทึก
-                                </button>
-                                <button style={btn} onClick={cancelEdit}>
-                                  ยกเลิก
-                                </button>
-                              </div>
-                            ) : (
-                              <button
-                                style={btn}
-                                onClick={() => startEdit(row)}
-                              >
-                                แก้ไข
-                              </button>
-                            )}
-
-                            <div
-                              style={{ marginTop: 8, display: "flex", gap: 8 }}
-                            >
-                              <button
-                                style={btnPrimary}
-                                disabled={row.status === "approved"}
-                                onClick={() =>
-                                  updateStatus(row.queue_id, "approved")
-                                }
-                              >
-                                Approve
-                              </button>
-                              <button
-                                style={btnDanger}
-                                disabled={row.status === "rejected"}
-                                onClick={() =>
-                                  updateStatus(row.queue_id, "rejected")
-                                }
-                              >
-                                Reject
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    }
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Queue pagination */}
-            <div
-              style={{
-                display: "flex",
-                gap: 8,
-                marginTop: 8,
-                alignItems: "center",
-              }}
-            >
-              <button
-                style={btn}
-                disabled={queuePage === 1 || loading}
-                onClick={() => setQueuePage((p) => Math.max(1, p - 1))}
-                type="button"
-              >
-                ◀ ก่อนหน้า
-              </button>
-
-              <span style={{ color: "#666", fontSize: 12 }}>
-                หน้า {queuePage}
-              </span>
-
-              <button
-                style={btn}
-                disabled={!queueHasMore || loading}
-                onClick={() => setQueuePage((p) => p + 1)}
-                type="button"
-              >
-                ถัดไป ▶
-              </button>
-            </div>
-          </>
-        )}
       </div>
     </div>
   );
