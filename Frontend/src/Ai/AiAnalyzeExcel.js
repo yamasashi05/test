@@ -31,6 +31,7 @@ const LeadGroupReviewPage = () => {
   // ===== FILES (excel_files) =====
   const [files, setFiles] = useState([]);
   const [filesLoading, setFilesLoading] = useState(false);
+  const [filesDeleting, setFilesDeleting] = useState(false);
   const [filesError, setFilesError] = useState("");
   const [selectedFileId, setSelectedFileId] = useState("");
 
@@ -54,6 +55,8 @@ const LeadGroupReviewPage = () => {
   const [rowsHasMore, setRowsHasMore] = useState(true);
 
   const token = localStorage.getItem("token");
+
+  const canShowSheets = Boolean(selectedFileId);
 
   const [sendingSheet, setSendingSheet] = useState(false);
 
@@ -311,12 +314,46 @@ const LeadGroupReviewPage = () => {
     }
   };
 
+  const deleteSelectedFile = async () => {
+    if (!selectedFileId) return alert("กรุณาเลือกไฟล์ก่อน");
+    if (!window.confirm("ยืนยันลบไฟล์และข้อมูลที่เกี่ยวข้องทั้งหมด?")) {
+      return;
+    }
+
+    try {
+      setFilesDeleting(true);
+      setError("");
+      await api.delete(`/files/${selectedFileId}`, {
+        headers: getAuthHeader(),
+      });
+
+      setSelectedFileId("");
+      setSheets([]);
+      setActiveSheetId(null);
+      setColumns([]);
+      setSheetRows([]);
+      setPage(1);
+      setRowsHasMore(true);
+
+      await fetchFiles();
+    } catch (err) {
+      console.error(err);
+      setError("ลบไฟล์ไม่สำเร็จ");
+    } finally {
+      setFilesDeleting(false);
+    }
+  };
+
   const selectedFile = useMemo(() => {
     const idNum = Number(selectedFileId);
     return files.find((f) => Number(f.id) === idNum) || null;
   }, [files, selectedFileId]);
 
-  // ===== SHEETS =====
+  const canShowQueue = useMemo(() => {
+    return Boolean(selectedFileId); // ใส่เงื่อนไขเพิ่มได้ เช่น selectedFile?.status === "uploaded"
+  }, [selectedFileId]);
+
+  // ===== SHEETS (✅ FIX PATH for app.use("/api/sheets", sheetsExcel)) =====
   const fetchSheets = async (fileId) => {
     if (!fileId) return;
 
@@ -629,9 +666,15 @@ const LeadGroupReviewPage = () => {
   }, [statusFilter]);
 
   useEffect(() => {
+    if (!canShowQueue) {
+      setRows([]);         // เคลียร์คิว
+      setError("");
+      return;
+    }
     fetchQueue(queuePage, queueLimit);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [queuePage, queueLimit]);
+  }, [canShowQueue, queuePage, queueLimit]);
+
 
   useEffect(() => {
     fetchFiles();
@@ -640,14 +683,38 @@ const LeadGroupReviewPage = () => {
 
   // เปลี่ยนไฟล์ -> โหลด sheets + reset sheet paging
   useEffect(() => {
-    if (!selectedFileId) return;
+    // รีเซ็ต Queue ทุกครั้งที่เปลี่ยนไฟล์
+    setQueuePage(1);
+    setRows([]);
+    setQueueHasMore(false);
+
+    // รีเซ็ต Sheet/Table ทุกครั้ง
+    setSheets([]);
+    setActiveSheetId(null);
+    setColumns([]);
+    setSheetRows([]);
     setPage(1);
+    setRowsHasMore(false);
+
+    // ถ้ายังไม่เลือกไฟล์ → จบเลย (ไม่ fetch อะไร)
+    if (!selectedFileId) return;
+
+    // ===== กรณีเลือกไฟล์แล้ว =====
+    setQueueHasMore(true);
     setRowsHasMore(true);
     setDirtyCells({});
     cancelEditCell();
+
+    // โหลด sheets ของไฟล์นี้
     fetchSheets(selectedFileId);
+
+    // โหลด queue หน้าแรก
+    fetchQueue(1, queueLimit);
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedFileId]);
+
+
 
   // เปลี่ยนชีท -> โหลด columns + rows หน้า 1
   useEffect(() => {
@@ -867,8 +934,22 @@ const LeadGroupReviewPage = () => {
                 ))}
               </select>
 
-              <button style={btn} onClick={fetchFiles} disabled={filesLoading} type="button">
-                {filesLoading ? "โหลด..." : "รีเฟรช"}
+              <button
+                style={btn}
+                onClick={fetchFiles}
+                disabled={filesLoading}
+                type="button"
+              >
+                {filesLoading ? "\u0e01\u0e33\u0e25\u0e31\u0e07\u0e23\u0e35\u0e40\u0e1f\u0e23\u0e0a..." : "\u0e23\u0e35\u0e40\u0e1f\u0e23\u0e0a"}
+              </button>
+
+              <button
+                style={btnDanger}
+                onClick={deleteSelectedFile}
+                disabled={!selectedFileId || filesDeleting}
+                type="button"
+              >
+                {filesDeleting ? "\u0e01\u0e33\u0e25\u0e31\u0e07\u0e25\u0e1a..." : "\u0e25\u0e1a\u0e44\u0e1f\u0e25\u0e4c"}
               </button>
             </div>
 
@@ -886,500 +967,512 @@ const LeadGroupReviewPage = () => {
 
         {/* ===== SHEET TABS ===== */}
         <div style={{ ...panelStyle, marginTop: 16 }}>
-          <div style={panelHeaderStyle}>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 16 }}>
-                Lead Group Review Queue
-              </div>
-              <div style={{ color: "#666", fontSize: 12 }}>
-                แสดง {queueLimit} รายการ / หน้า (หน้า {queuePage})
-              </div>
+          {!canShowQueue ? (
+            <div style={{ color: "#666", padding: "8px 10px" }}>
+              กรุณาเลือกไฟล์ก่อน แล้วคิวจะแสดงที่นี่
             </div>
-
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <label style={{ fontSize: 12, color: "#666" }}>
-                Status:&nbsp;
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  style={selectSmall}
-                >
-                  <option value="">ทั้งหมด</option>
-                  {STATUS_ORDER.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label style={{ fontSize: 12, color: "#666" }}>
-                Limit:&nbsp;
-                <select
-                  value={queueLimit}
-                  onChange={(e) => {
-                    const v = Number(e.target.value) || 10;
-                    setQueuePage(1);
-                    setQueueLimit(v);
-                  }}
-                  style={selectSmall}
-                >
-                  {[10, 20, 50, 100].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <button
-                style={btn}
-                type="button"
-                disabled={loading}
-                onClick={() => fetchQueue(queuePage, queueLimit)}
-              >
-                รีเฟรช
-              </button>
-            </div>
-          </div>
-
-          {error && <p style={{ color: "crimson" }}>{renderCell(error)}</p>}
-
-          {loading && <p style={{ color: "#666" }}>กำลังโหลด...</p>}
-          {rows.length === 0 && !loading && (
-            <p style={{ color: "#666" }}>ยังไม่มีข้อมูล</p>
-          )}
-
-          {rows.length > 0 && (
+          ) : (
             <>
-              <div
-                style={{ overflowX: "auto", overflowY: "auto", maxHeight: 500 }}
-              >
-                <table style={excelTable}>
-                  <thead>
-                    <tr>
-                      <th style={excelTh}>Queue ID</th>
-                      <th style={excelTh}>Account Code</th>
-                      <th style={excelTh}>Account Name</th>
-                      <th style={excelTh}>Reason</th>
-                      <th style={excelTh}>Suggested Group</th>
-                      <th style={excelTh}>Final Group</th>
-                      <th style={excelTh}>Status</th>
-                      <th style={excelTh}>Action</th>
-                    </tr>
-                  </thead>
+              <div style={panelHeaderStyle}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 16 }}>
+                    Lead Group Review Queue
+                  </div>
+                  <div style={{ color: "#666", fontSize: 12 }}>
+                    แสดง {queueLimit} รายการ / หน้า (หน้า {queuePage})
+                  </div>
+                </div>
 
-                  <tbody>
-                    {(statusFilter === ""
-                      ? sortByStatusOrder(rows)
-                      : rows
-                    ).map(
-                      (row) => {
-                        const isEditing = editingId === row.queue_id;
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <label style={{ fontSize: 12, color: "#666" }}>
+                    Status:&nbsp;
+                    <select
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
+                      style={selectSmall}
+                    >
+                      <option value="">ทั้งหมด</option>
+                      {STATUS_ORDER.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
 
-                        return (
-                          <tr key={row.queue_id}>
-                            <td style={excelTd}>{row.queue_id}</td>
-                            <td style={excelTd}>{row.account_code}</td>
-                            <td style={excelTd}>{row.account_name}</td>
-                            <td style={excelTd}>{row.reason}</td>
+                  <label style={{ fontSize: 12, color: "#666" }}>
+                    Limit:&nbsp;
+                    <select
+                      value={queueLimit}
+                      onChange={(e) => {
+                        const v = Number(e.target.value) || 10;
+                        setQueuePage(1);
+                        setQueueLimit(v);
+                      }}
+                      style={selectSmall}
+                    >
+                      {[10, 20, 50, 100].map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
 
-                            <td style={excelTd}>
-                              {isEditing ? (
-                                <div style={{ display: "grid", gap: 6 }}>
-                                  <select
-                                    value={String(editForm.suggested_group_id || "")}
-                                    onChange={handleGroupSelect}
-                                    style={selectStyle}
-                                  >
-                                    <option value="">-- เลือก Group --</option>
-                                    {groups.map((g) => (
-                                      <option key={g.id} value={String(g.id)}>
-                                        {g.group_code} - {g.group_name}
-                                      </option>
-                                    ))}
-                                  </select>
-
-
-                                </div>
-                              ) : (
-                                <>
-                                  <div style={{ fontWeight: 600 }}>{row.suggested_group_code}</div>
-                                  <small style={{ color: "#666" }}>{row.suggested_group_name}</small>
-                                </>
-                              )}
-                            </td>
-
-
-                            <td style={excelTd}>
-                              <div style={{ fontWeight: 600 }}>
-                                {row.final_group_code}
-                              </div>
-                              <small style={{ color: "#666" }}>
-                                {row.final_group_name}
-                              </small>
-                            </td>
-
-                            <td style={excelTd}>
-                              <span style={statusPill(row.status)}>
-                                {row.status}
-                              </span>
-                            </td>
-
-                            <td style={excelTd}>
-                              {isEditing ? (
-                                <div
-                                  style={{
-                                    display: "flex",
-                                    gap: 8,
-                                    flexWrap: "wrap",
-                                  }}
-                                >
-                                  <button
-                                    style={btnPrimary}
-                                    onClick={() => saveEdit(row.queue_id)}
-                                  >
-                                    บันทึก
-                                  </button>
-                                  <button style={btn} onClick={cancelEdit}>
-                                    ยกเลิก
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  style={btn}
-                                  onClick={() => startEdit(row)}
-                                >
-                                  แก้ไข
-                                </button>
-                              )}
-
-                              <div
-                                style={{ marginTop: 8, display: "flex", gap: 8 }}
-                              >
-                              <button
-                                style={btnPrimary}
-                                disabled={row.status === "correct"}
-                                onClick={() =>
-                                  updateStatus(row.queue_id, "approved")
-                                }
-                              >
-                                Approve
-                              </button>
-                                <button
-                                  style={btnDanger}
-                                  disabled={row.status === "rejected"}
-                                  onClick={() =>
-                                    updateStatus(row.queue_id, "rejected")
-                                  }
-                                >
-                                  Reject
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      }
-                    )}
-                  </tbody>
-                </table>
+                  <button
+                    style={btn}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => fetchQueue(queuePage, queueLimit)}
+                  >
+                    รีเฟรช
+                  </button>
+                </div>
               </div>
 
-              {/* Queue pagination */}
-              <div
-                style={{
-                  display: "flex",
-                  gap: 8,
-                  marginTop: 8,
-                  alignItems: "center",
-                }}
-              >
-                <button
-                  style={btn}
-                  disabled={queuePage === 1 || loading}
-                  onClick={() => setQueuePage((p) => Math.max(1, p - 1))}
-                  type="button"
-                >
-                  ◀ ก่อนหน้า
-                </button>
+              {error && <p style={{ color: "crimson" }}>{renderCell(error)}</p>}
 
-                <span style={{ color: "#666", fontSize: 12 }}>
-                  หน้า {queuePage}
-                </span>
+              {loading && <p style={{ color: "#666" }}>กำลังโหลด...</p>}
+              {rows.length === 0 && !loading && (
+                <p style={{ color: "#666" }}>ยังไม่มีข้อมูล</p>
+              )}
 
-                <button
-                  style={btn}
-                  disabled={!queueHasMore || loading}
-                  onClick={() => setQueuePage((p) => p + 1)}
-                  type="button"
-                >
-                  ถัดไป ▶
-                </button>
-              </div>
+              {rows.length > 0 && (
+                <>
+                  <div style={{ overflowX: "auto", overflowY: "auto", maxHeight: 500 }}>
+                    <table style={excelTable}>
+                      <thead>
+                        <tr>
+                          <th style={excelTh}>Queue ID</th>
+                          <th style={excelTh}>Account Code</th>
+                          <th style={excelTh}>Account Name</th>
+                          <th style={excelTh}>Reason</th>
+                          <th style={excelTh}>Suggested Group</th>
+                          <th style={excelTh}>Final Group</th>
+                          <th style={excelTh}>Status</th>
+                          <th style={excelTh}>Action</th>
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {(statusFilter === "" ? sortByStatusOrder(rows) : rows).map(
+                          (row) => {
+                            const isEditing = editingId === row.queue_id;
+
+                            return (
+                              <tr key={row.queue_id}>
+                                <td style={excelTd}>{row.queue_id}</td>
+                                <td style={excelTd}>{row.account_code}</td>
+                                <td style={excelTd}>{row.account_name}</td>
+                                <td style={excelTd}>{row.reason}</td>
+
+                                <td style={excelTd}>
+                                  {isEditing ? (
+                                    <div style={{ display: "grid", gap: 6 }}>
+                                      <select
+                                        value={String(editForm.suggested_group_id || "")}
+                                        onChange={handleGroupSelect}
+                                        style={selectStyle}
+                                      >
+                                        <option value="">-- เลือก Group --</option>
+                                        {groups.map((g) => (
+                                          <option key={g.id} value={String(g.id)}>
+                                            {g.group_code} - {g.group_name}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                  ) : (
+                                    <>
+                                      <div style={{ fontWeight: 600 }}>
+                                        {row.suggested_group_code}
+                                      </div>
+                                      <small style={{ color: "#666" }}>
+                                        {row.suggested_group_name}
+                                      </small>
+                                    </>
+                                  )}
+                                </td>
+
+                                <td style={excelTd}>
+                                  <div style={{ fontWeight: 600 }}>
+                                    {row.final_group_code}
+                                  </div>
+                                  <small style={{ color: "#666" }}>
+                                    {row.final_group_name}
+                                  </small>
+                                </td>
+
+                                <td style={excelTd}>
+                                  <span style={statusPill(row.status)}>
+                                    {row.status}
+                                  </span>
+                                </td>
+
+                                <td style={excelTd}>
+                                  {isEditing ? (
+                                    <div
+                                      style={{
+                                        display: "flex",
+                                        gap: 8,
+                                        flexWrap: "wrap",
+                                      }}
+                                    >
+                                      <button
+                                        style={btnPrimary}
+                                        onClick={() => saveEdit(row.queue_id)}
+                                        type="button"
+                                      >
+                                        บันทึก
+                                      </button>
+                                      <button style={btn} onClick={cancelEdit} type="button">
+                                        ยกเลิก
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      style={btn}
+                                      onClick={() => startEdit(row)}
+                                      type="button"
+                                    >
+                                      แก้ไข
+                                    </button>
+                                  )}
+
+                                  <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
+                                    <button
+                                      style={btnPrimary}
+                                      disabled={row.status === "correct"}
+                                      onClick={() => updateStatus(row.queue_id, "approved")}
+                                      type="button"
+                                    >
+                                      Approve
+                                    </button>
+                                    <button
+                                      style={btnDanger}
+                                      disabled={row.status === "rejected"}
+                                      onClick={() => updateStatus(row.queue_id, "rejected")}
+                                      type="button"
+                                    >
+                                      Reject
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          }
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Queue pagination */}
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: 8,
+                      marginTop: 8,
+                      alignItems: "center",
+                    }}
+                  >
+                    <button
+                      style={btn}
+                      disabled={queuePage === 1 || loading}
+                      onClick={() => setQueuePage((p) => Math.max(1, p - 1))}
+                      type="button"
+                    >
+                      ◀ ก่อนหน้า
+                    </button>
+
+                    <span style={{ color: "#666", fontSize: 12 }}>หน้า {queuePage}</span>
+
+                    <button
+                      style={btn}
+                      disabled={!queueHasMore || loading}
+                      onClick={() => setQueuePage((p) => p + 1)}
+                      type="button"
+                    >
+                      ถัดไป ▶
+                    </button>
+                  </div>
+                </>
+              )}
             </>
           )}
         </div>
         
-        <div style={{ marginTop: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-            <div style={{ fontWeight: 700 }}>Sheets</div>
+       {/* ===== SHEETS ===== */}
+<div style={{ marginTop: 12 }}>
+  {!canShowSheets ? (
+    <div style={{ color: "#666", padding: "8px 10px" }}>
+      กรุณาเลือกไฟล์ก่อน แล้วค่อยเลือกชีทเพื่อแสดงตาราง
+    </div>
+  ) : (
+    <>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+        <div style={{ fontWeight: 700 }}>Sheets</div>
 
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <button
-                type="button"
-                style={btnPrimary}
-                disabled={!activeSheetId || sendingSheet}
-                onClick={sendActiveSheetToProcess}
-              >
-                {sendingSheet ? "กำลังส่ง..." : "ส่งชีทนี้ไปประมวลผล"}
-              </button>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            style={btnPrimary}
+            disabled={!activeSheetId || sendingSheet}
+            onClick={sendActiveSheetToProcess}
+          >
+            {sendingSheet ? "กำลังส่ง..." : "ส่งชีทนี้ไปประมวลผล"}
+          </button>
 
-              <button
-                type="button"
-                style={btn}
-                disabled={!selectedFileId || sheetsLoading}
-                onClick={() => fetchSheets(selectedFileId)}
-              >
-                {sheetsLoading ? "โหลดชีท..." : "รีเฟรชชีท"}
-              </button>
+          <button
+            type="button"
+            style={btn}
+            disabled={!selectedFileId || sheetsLoading}
+            onClick={() => fetchSheets(selectedFileId)}
+          >
+            {sheetsLoading ? "โหลดชีท..." : "รีเฟรชชีท"}
+          </button>
 
-              <button
-                type="button"
-                style={btnPrimary}
-                disabled={!activeSheetId || dirtyCount === 0 || rowsLoading}
-                onClick={saveAllDirty}
-                title="บันทึกทุก cell ที่แก้ค้างไว้"
-              >
-                Save All ({dirtyCount})
-              </button>
+          <button
+            type="button"
+            style={btnPrimary}
+            disabled={!activeSheetId || dirtyCount === 0 || rowsLoading}
+            onClick={saveAllDirty}
+            title="บันทึกทุก cell ที่แก้ค้างไว้"
+          >
+            Save All ({dirtyCount})
+          </button>
 
-              <button
-                type="button"
-                style={btn}
-                disabled={dirtyCount === 0}
-                onClick={discardAllDirty}
-                title="ยกเลิกทุกการแก้ที่ยังไม่บันทึก"
-              >
-                Discard ({dirtyCount})
-              </button>
-            </div>
+          <button
+            type="button"
+            style={btn}
+            disabled={dirtyCount === 0}
+            onClick={discardAllDirty}
+            title="ยกเลิกทุกการแก้ที่ยังไม่บันทึก"
+          >
+            Discard ({dirtyCount})
+          </button>
+        </div>
+      </div>
+
+      {sheetsError && (
+        <div style={{ color: "crimson", marginTop: 6 }}>{sheetsError}</div>
+      )}
+
+      {/* tabs */}
+      <div style={tabsBarStyle}>
+        {sheets.length === 0 && !sheetsLoading && (
+          <div style={{ color: "#666", padding: "8px 10px" }}>
+            ยังไม่มีชีท (หรือ parse ยังไม่เสร็จ)
           </div>
+        )}
 
-          {sheetsError && <div style={{ color: "crimson", marginTop: 6 }}>{sheetsError}</div>}
+        {sheets.map((sh) => {
+          const active = Number(activeSheetId) === Number(sh.id);
+          return (
+            <button
+              key={sh.id}
+              type="button"
+              onClick={() => setActiveSheetId(sh.id)}
+              style={{ ...tabStyle, ...(active ? tabActiveStyle : {}) }}
+              title={`rows: ${sh.row_count ?? "-"} cols: ${sh.col_count ?? "-"}`}
+            >
+              {sh.sheet_name || `Sheet ${Number(sh.sheet_index) + 1}`}
+            </button>
+          );
+        })}
+      </div>
 
-          <div style={tabsBarStyle}>
-            {sheets.length === 0 && !sheetsLoading && (
-              <div style={{ color: "#666", padding: "8px 10px" }}>
-                ยังไม่มีชีท (หรือ parse ยังไม่เสร็จ)
+      {/* active sheet content */}
+      <div style={{ ...cardStyle, marginTop: 10 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+          <div>
+            <div style={cardTitle}>{activeSheet?.sheet_name || "เลือกชีท"}</div>
+            {activeSheet && (
+              <div style={{ fontSize: 12, color: "#666" }}>
+                sheetId: {activeSheet.id} | rows: {activeSheet.row_count ?? "-"} | cols:{" "}
+                {activeSheet.col_count ?? "-"}
               </div>
             )}
-
-            {sheets.map((sh) => {
-              const active = Number(activeSheetId) === Number(sh.id);
-              return (
-                <button
-                  key={sh.id}
-                  type="button"
-                  onClick={() => setActiveSheetId(sh.id)}
-                  style={{ ...tabStyle, ...(active ? tabActiveStyle : {}) }}
-                  title={`rows: ${sh.row_count ?? "-"} cols: ${sh.col_count ?? "-"}`}
-                >
-                  {sh.sheet_name || `Sheet ${Number(sh.sheet_index) + 1}`}
-                </button>
-              );
-            })}
           </div>
 
-          {/* ===== Active sheet content ===== */}
-          <div style={{ ...cardStyle, marginTop: 10 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-              <div>
-                <div style={cardTitle}>{activeSheet?.sheet_name || "เลือกชีท"}</div>
-                {activeSheet && (
-                  <div style={{ fontSize: 12, color: "#666" }}>
-                    sheetId: {activeSheet.id} | rows: {activeSheet.row_count ?? "-"} | cols:{" "}
-                    {activeSheet.col_count ?? "-"}
-                  </div>
-                )}
-              </div>
-
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                <label style={{ fontSize: 12, color: "#666" }}>
-                  Limit:&nbsp;
-                  <select
-                    value={rowsLimit}
-                    onChange={(e) => setRowsLimit(Number(e.target.value) || 10)}
-                    style={selectSmall}
-                  >
-                    {[10, 20, 50, 100].map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <button
-                  type="button"
-                  style={btn}
-                  disabled={!activeSheetId || columnsLoading}
-                  onClick={() => fetchColumns(activeSheetId)}
-                >
-                  {columnsLoading ? "โหลดคอลัมน์..." : "รีเฟรชคอลัมน์"}
-                </button>
-
-                <button
-                  type="button"
-                  style={btn}
-                  disabled={!activeSheetId || rowsLoading}
-                  onClick={() => fetchSheetRows(activeSheetId, page, rowsLimit)}
-                >
-                  {rowsLoading ? "โหลดแถว..." : "รีเฟรชแถว"}
-                </button>
-              </div>
-            </div>
-
-            {columnsError && <div style={{ color: "crimson", marginTop: 8 }}>{columnsError}</div>}
-            {rowsError && <div style={{ color: "crimson", marginTop: 8 }}>{rowsError}</div>}
-
-            <div style={{ marginTop: 10, overflowX: "auto" }}>
-              {columnsLoading || rowsLoading ? (
-                <div style={{ padding: 10, color: "#666" }}>กำลังโหลดข้อมูล...</div>
-              ) : tableHeaders.length === 0 ? (
-                <div style={{ padding: 10, color: "#666" }}>ไม่มีคอลัมน์</div>
-              ) : (
-                <div style={{ overflowX: "auto", overflowY: "auto", maxHeight: 500 }}>
-
-                <table style={excelTable}>
-                  <thead>
-                    <tr>
-                      {tableHeaders.map((h) => (
-                        <th key={`hdr-${h}`} style={excelHeaderTh}>
-                          <div style={excelHeaderCell}>
-                            <span>{h}</span>
-                            <span style={excelFilterIcon}>▾</span>
-                          </div>
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {sheetRows.length === 0 ? (
-                      <tr>
-                        <td colSpan={tableHeaders.length} style={excelTd}>
-                          ไม่มีข้อมูล
-                        </td>
-                      </tr>
-                    ) : (
-                      sheetRows.map((r) => {
-                        const obj = getRowObj(r);
-                        
-                        return (
-                          <tr key={r.row_index}>
-                            {tableHeaders.map((h) => {
-                              const isEditing =
-                              editingCell?.row_index === r.row_index &&
-                              editingCell?.col_name === h;
-                              
-                              const dirtyKey = getCellKey(r.row_index, h);
-                              const isDirty = !!dirtyCells[dirtyKey];
-
-                              const rawValue = obj?.[h];
-                              const display = getCellDisplayValue(r.row_index, h, rawValue);
-                              
-                              return (
-                                <td
-                                key={`${r.row_index}-${h}`}
-                                style={{
-                                  ...excelTd,
-                                  ...(isDirty ? excelTdDirty : {}),
-                                  ...(isEditing ? excelTdEditing : {}),
-                                }}
-                                onDoubleClick={() => startEditCell(r.row_index, h, rawValue)}
-                                onClick={() => startEditCell(r.row_index, h, rawValue)}
-                                title="คลิกเพื่อแก้ (Enter=save, Esc=cancel)"
-                                >
-                                  {isEditing ? (
-                                    <input
-                                      autoFocus
-                                      value={cellDraft}
-                                      onChange={(e) => setCellDraft(e.target.value)}
-                                      onBlur={() =>
-                                        commitCellDraft({
-                                          sheetId: Number(activeSheetId),
-                                          row_index: r.row_index,
-                                          col_name: h,
-                                        })
-                                      }
-                                      onKeyDown={(e) => {
-                                        if (e.key === "Enter") {
-                                          e.preventDefault();
-                                          commitCellDraft({
-                                            sheetId: Number(activeSheetId),
-                                            row_index: r.row_index,
-                                            col_name: h,
-                                          });
-                                        }
-                                        if (e.key === "Escape") {
-                                          e.preventDefault();
-                                          cancelEditCell();
-                                        }
-                                      }}
-                                      style={cellInputStyle}
-                                    />
-                                  ) : (
-                                    <span>{display}</span>
-                                  )}
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-                    </div>
-              )}
-            </div>
-
-            {/* Sheet pagination */}
-            <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center" }}>
-              <button
-                style={btn}
-                disabled={page === 1 || rowsLoading || !activeSheetId}
-                onClick={() => {
-                  const next = Math.max(1, page - 1);
-                  setPage(next);
-                  fetchSheetRows(activeSheetId, next, rowsLimit);
-                }}
-                type="button"
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <label style={{ fontSize: 12, color: "#666" }}>
+              Limit:&nbsp;
+              <select
+                value={rowsLimit}
+                onChange={(e) => setRowsLimit(Number(e.target.value) || 10)}
+                style={selectSmall}
               >
-                ◀ ก่อนหน้า
-              </button>
+                {[10, 20, 50, 100].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-              <span style={{ color: "#666", fontSize: 12 }}>หน้า {page} (limit {rowsLimit})</span>
+            <button
+              type="button"
+              style={btn}
+              disabled={!activeSheetId || columnsLoading}
+              onClick={() => fetchColumns(activeSheetId)}
+            >
+              {columnsLoading ? "โหลดคอลัมน์..." : "รีเฟรชคอลัมน์"}
+            </button>
 
-              <button
-                style={btn}
-                disabled={!rowsHasMore || rowsLoading || !activeSheetId}
-                onClick={() => {
-                  const next = page + 1;
-                  setPage(next);
-                  fetchSheetRows(activeSheetId, next, rowsLimit);
-                }}
-                type="button"
-              >
-                ถัดไป ▶
-              </button>
-            </div>
-
-            <div style={{ marginTop: 8, fontSize: 12, color: "#666" }}>
-              Tip: คลิก cell เพื่อแก้ → Enter เพื่อบันทึกทันที (ยิง API) | Esc ยกเลิก
-            </div>
+            <button
+              type="button"
+              style={btn}
+              disabled={!activeSheetId || rowsLoading}
+              onClick={() => fetchSheetRows(activeSheetId, page, rowsLimit)}
+            >
+              {rowsLoading ? "โหลดแถว..." : "รีเฟรชแถว"}
+            </button>
           </div>
         </div>
+
+        {columnsError && (
+          <div style={{ color: "crimson", marginTop: 8 }}>{columnsError}</div>
+        )}
+        {rowsError && (
+          <div style={{ color: "crimson", marginTop: 8 }}>{rowsError}</div>
+        )}
+
+        <div style={{ marginTop: 10, overflowX: "auto" }}>
+          {columnsLoading || rowsLoading ? (
+            <div style={{ padding: 10, color: "#666" }}>กำลังโหลดข้อมูล...</div>
+          ) : tableHeaders.length === 0 ? (
+            <div style={{ padding: 10, color: "#666" }}>ไม่มีคอลัมน์</div>
+          ) : (
+            <table style={excelTable}>
+              <thead>
+                <tr>
+                  {tableHeaders.map((h) => (
+                    <th key={`hdr-${h}`} style={excelHeaderTh}>
+                      <div style={excelHeaderCell}>
+                        <span>{h}</span>
+                        <span style={excelFilterIcon}>▾</span>
+                      </div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+
+              <tbody>
+                {sheetRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={tableHeaders.length} style={excelTd}>
+                      ไม่มีข้อมูล
+                    </td>
+                  </tr>
+                ) : (
+                  sheetRows.map((r) => {
+                    const obj = getRowObj(r);
+
+                    return (
+                      <tr key={r.row_index}>
+                        {tableHeaders.map((h) => {
+                          const isEditing =
+                            editingCell?.row_index === r.row_index &&
+                            editingCell?.col_name === h;
+
+                          const cellKey = getCellKey(r.row_index, h);
+                          const isDirty = Boolean(dirtyCells[cellKey]);
+
+                          const displayValue = getCellDisplayValue(
+                            r.row_index,
+                            h,
+                            obj?.[h]
+                          );
+
+                          const tdStyle = {
+                            ...excelTd,
+                            ...(isEditing ? excelTdEditing : {}),
+                            ...(isDirty ? excelTdDirty : {}),
+                          };
+
+                          return (
+                            <td
+                              key={`${r.row_index}-${h}`}
+                              style={tdStyle}
+                              onDoubleClick={() => startEditCell(r.row_index, h, obj?.[h])}
+                              title="ดับเบิลคลิกเพื่อแก้"
+                            >
+                              {isEditing ? (
+                                <input
+                                  autoFocus
+                                  value={cellDraft}
+                                  onChange={(e) => setCellDraft(e.target.value)}
+                                  style={cellInputStyle}
+                                  onBlur={() =>
+                                    commitCellDraft({
+                                      sheetId: Number(activeSheetId),
+                                      row_index: r.row_index,
+                                      col_name: h,
+                                    })
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      commitCellDraft({
+                                        sheetId: Number(activeSheetId),
+                                        row_index: r.row_index,
+                                        col_name: h,
+                                      });
+                                    }
+                                    if (e.key === "Escape") cancelEditCell();
+                                  }}
+                                />
+                              ) : (
+                                displayValue
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {/* pagination */}
+        <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center" }}>
+          <button
+            style={btn}
+            disabled={page === 1 || rowsLoading || !activeSheetId}
+            onClick={() => {
+              const next = Math.max(1, page - 1);
+              setPage(next);
+              fetchSheetRows(activeSheetId, next, rowsLimit);
+            }}
+            type="button"
+          >
+            ◀ ก่อนหน้า
+          </button>
+
+          <span style={{ color: "#666", fontSize: 12 }}>
+            หน้า {page} (limit {rowsLimit})
+          </span>
+
+          <button
+            style={btn}
+            disabled={!rowsHasMore || rowsLoading || !activeSheetId}
+            onClick={() => {
+              const next = page + 1;
+              setPage(next);
+              fetchSheetRows(activeSheetId, next, rowsLimit);
+            }}
+            type="button"
+          >
+            ถัดไป ▶
+          </button>
+        </div>
+      </div>
+    </>
+  )}
+</div>
+
       </div>
     </div>
   );

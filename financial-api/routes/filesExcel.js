@@ -294,5 +294,79 @@ router.get("/:fileId/sheets/:sheetId/groups", async (req, res) => {
 });
 
 
+// DELETE /api/files/:fileId (delete file + related data)
+router.delete("/:fileId", async (req, res) => {
+  const fileId = Number(req.params.fileId);
+  const userId = req.user?.id ?? null;
+
+  if (!fileId) return res.status(400).json({ message: "Invalid fileId" });
+
+  let conn;
+  try {
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+
+    const [fileRows] = await conn.query(
+      `SELECT id FROM excel_files WHERE id = ? AND user_id = ? FOR UPDATE`,
+      [fileId, userId]
+    );
+    if (!fileRows?.length) {
+      await conn.rollback();
+      conn.release();
+      return res.status(404).json({ message: "File not found" });
+    }
+
+    const [sheetRows] = await conn.query(
+      `SELECT id FROM excel_sheets WHERE file_id = ?`,
+      [fileId]
+    );
+    const sheetIds = sheetRows.map((s) => s.id);
+
+    if (sheetIds.length) {
+      await conn.query(
+        `DELETE FROM lead_group_review_queue WHERE excel_row_id IN (
+          SELECT r.id FROM excel_rows r WHERE r.sheet_id IN (?)
+        )`,
+        [sheetIds]
+      );
+
+      await conn.query(
+        `DELETE FROM lead_group_review_queue WHERE batch_id IN (
+          SELECT b.batch_id FROM lead_group_batch b WHERE b.excel_sheet_id IN (?)
+        )`,
+        [sheetIds]
+      );
+
+      await conn.query(
+        `DELETE FROM lead_group_batch WHERE excel_sheet_id IN (?)`,
+        [sheetIds]
+      );
+
+      await conn.query(`DELETE FROM excel_rows WHERE sheet_id IN (?)`, [
+        sheetIds,
+      ]);
+      await conn.query(`DELETE FROM excel_columns WHERE sheet_id IN (?)`, [
+        sheetIds,
+      ]);
+      await conn.query(`DELETE FROM excel_sheets WHERE id IN (?)`, [sheetIds]);
+    }
+
+    await conn.query(`DELETE FROM excel_files WHERE id = ?`, [fileId]);
+
+    await conn.commit();
+    conn.release();
+    res.json({ message: "Deleted file and related data" });
+  } catch (err) {
+    if (conn) {
+      await conn.rollback();
+      conn.release();
+    }
+    console.error("DELETE /api/files/:fileId error:", err);
+    res
+      .status(500)
+      .json({ message: "Delete failed", error: String(err.message || err) });
+  }
+});
+
 
 module.exports = router;
