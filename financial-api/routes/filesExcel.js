@@ -134,7 +134,6 @@ router.get("/", async (req, res) => {
     const [rows] = await db.query(
       `SELECT id, user_id, original_name, storage_path, file_size, status, parse_error, created_at, updated_at
        FROM excel_files
-       WHERE user_id = ?
        ORDER BY created_at DESC`,
       [userId]
     );

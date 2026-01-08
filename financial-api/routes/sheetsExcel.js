@@ -85,6 +85,114 @@ router.get("/files/:fileId/sheets", async (req, res) => {
 });
 
 /**
+ * CREATE SHEET
+ * POST /api/sheets/files/:fileId/sheets
+ * body: { sheet_name?: "New Sheet" }
+ */
+router.post("/files/:fileId/sheets", async (req, res) => {
+  const conn = await db.getConnection();
+  try {
+    const fileId = Number(req.params.fileId);
+    if (!fileId) return res.status(400).json({ message: "Invalid fileId" });
+
+    const sheet_name = (req.body?.sheet_name ?? "New Sheet").toString().trim() || "New Sheet";
+
+    await conn.beginTransaction();
+
+    // sheet_index = append ท้ายสุด
+    const [[mx]] = await conn.query(
+      `SELECT COALESCE(MAX(sheet_index), -1) AS max_idx
+       FROM excel_sheets
+       WHERE file_id=?`,
+      [fileId]
+    );
+    const sheet_index = (mx?.max_idx ?? -1) + 1;
+
+    const [ins] = await conn.query(
+      `INSERT INTO excel_sheets (file_id, sheet_name, sheet_index, row_count, col_count)
+       VALUES (?, ?, ?, 0, 0)`,
+      [fileId, sheet_name, sheet_index]
+    );
+
+    await conn.commit();
+    return res.status(201).json({
+      message: "sheet created",
+      id: ins.insertId,
+      file_id: fileId,
+      sheet_name,
+      sheet_index,
+      row_count: 0,
+      col_count: 0,
+    });
+  } catch (err) {
+    try { await conn.rollback(); } catch {}
+    console.error("POST /api/sheets/files/:fileId/sheets error:", err);
+    return res.status(500).json({ message: "Cannot create sheet" });
+  } finally {
+    conn.release();
+  }
+});
+
+/**
+ * DELETE SHEET
+ * DELETE /api/sheets/:sheetId
+ * ลบ sheet + rows + columns (รวม reindex sheet_index ของ sheet ที่เหลือ)
+ */
+router.delete("/:sheetId", async (req, res) => {
+  const conn = await db.getConnection();
+  try {
+    const sheetId = Number(req.params.sheetId);
+    if (!sheetId) return res.status(400).json({ message: "Invalid sheetId" });
+
+    await conn.beginTransaction();
+
+    // หา file_id + sheet_index เพื่อ reindex หลังลบ
+    const [srows] = await conn.query(
+      `SELECT id, file_id, sheet_index FROM excel_sheets WHERE id=?`,
+      [sheetId]
+    );
+    const sheet = srows?.[0];
+    if (!sheet) {
+      await conn.rollback();
+      return res.status(404).json({ message: "Sheet not found" });
+    }
+
+    // ลบ rows / columns ก่อน (กัน FK ถ้ามี)
+    await conn.query(`DELETE FROM excel_rows WHERE sheet_id=?`, [sheetId]);
+    await conn.query(`DELETE FROM excel_columns WHERE sheet_id=?`, [sheetId]);
+
+    // ลบ sheet
+    const [del] = await conn.query(`DELETE FROM excel_sheets WHERE id=?`, [sheetId]);
+    if (del.affectedRows === 0) {
+      await conn.rollback();
+      return res.status(404).json({ message: "Sheet not found" });
+    }
+
+    // reindex sheet_index ของ sheet ที่เหลือ (ตัวที่มากกว่าเดิม เลื่อนลง 1)
+    await conn.query(
+      `UPDATE excel_sheets
+       SET sheet_index = sheet_index - 1
+       WHERE file_id=? AND sheet_index > ?`,
+      [sheet.file_id, sheet.sheet_index]
+    );
+
+    await conn.commit();
+    return res.json({
+      message: "sheet deleted",
+      sheetId,
+      file_id: sheet.file_id,
+    });
+  } catch (err) {
+    try { await conn.rollback(); } catch {}
+    console.error("DELETE /api/sheets/:sheetId error:", err);
+    return res.status(500).json({ message: "Cannot delete sheet" });
+  } finally {
+    conn.release();
+  }
+});
+
+
+/**
  * 2) GET /api/sheets/:sheetId/columns
  *    ดึง column meta สำหรับ sheet นี้
  */
