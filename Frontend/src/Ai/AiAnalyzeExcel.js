@@ -693,6 +693,9 @@ const LeadGroupReviewPage = () => {
         { headers: getAuthHeader() }
       );
       fetchQueue(queuePage, queueLimit);
+      if (status === "approved" && activeSheetId) {
+        fetchSheetRows(activeSheetId, page, rowsLimit);
+      }
     } catch (err) {
       console.error(err);
       setError("เปลี่ยนสถานะไม่สำเร็จ");

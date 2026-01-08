@@ -248,6 +248,28 @@ router.put('/:queueId/status', async (req, res) => {
           ]
         );
       }
+
+      if (
+        row.excel_row_id &&
+        (row.suggested_group_code || row.suggested_group_name)
+      ) {
+        await conn.query(
+          `
+          UPDATE excel_rows
+          SET row_data = JSON_SET(
+            row_data,
+            '$."Group"', ?,
+            '$."Group Name"', ?
+          )
+          WHERE id = ?
+          `,
+          [
+            row.suggested_group_code || null,
+            row.suggested_group_name || null,
+            row.excel_row_id,
+          ]
+        );
+      }
     } else {
       await conn.query(
         `
