@@ -10,7 +10,7 @@ const api = axios.create({
   baseURL: API_BASE_URL,
 });
 
-const STATUS_ORDER = ["pending", "edited", "rejected", "approved", "correct"];
+const STATUS_ORDER = ["pending", "edited", "rejected", "approved"];
 
 const LeadGroupReviewPage = () => {
   const [file, setFile] = useState(null);

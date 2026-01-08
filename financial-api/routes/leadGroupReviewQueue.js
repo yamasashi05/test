@@ -33,6 +33,9 @@ router.get('/', async (req, res) => {
     if (status) {
       whereSql = ' WHERE status = ?';
       params.push(status);
+    } else {
+      whereSql = ' WHERE status <> ?';
+      params.push('correct');
     }
 
     // count total
