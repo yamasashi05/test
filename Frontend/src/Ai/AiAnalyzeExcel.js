@@ -16,6 +16,8 @@ const LeadGroupReviewPage = () => {
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
 
+  const [groups, setGroups] = useState([]);
+
   // ===== QUEUE =====
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -63,85 +65,136 @@ const LeadGroupReviewPage = () => {
   });
 
   const fetchFileAsBlob = async (fileId) => {
-  const res = await api.get(`/files/${fileId}/export`, {
-    responseType: "blob",
-    headers: getAuthHeader(),
-  });
-  return res.data; // Blob
-};
+    const res = await api.get(`/files/${fileId}/export`, {
+      responseType: "blob",
+      headers: getAuthHeader(),
+    });
+    return res.data; // Blob
+  };
 
-  const sendActiveSheetToProcess = async () => {
-  if (!selectedFileId) return alert("กรุณาเลือกไฟล์ก่อน");
-  if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
-
-  try {
-    setSendingSheet(true);
-    setError("");
-
-    const { id: userId, username } = getUserInfo();
-    const excelFileId = Number(selectedFileId);
-const blob = await fetchFileAsBlob(excelFileId);
-
-const filename = selectedFile?.original_name || `export_${excelFileId}.xlsx`;
-const realFile = new File([blob], filename, {
-  type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-});
-
-    // ต้องมี file จริง (ถ้า n8n ต้องรับไฟล์)
-    // สมมติคุณมี state: selectedFile (File object)
-    if (!selectedFile) return alert("กรุณาเลือกไฟล์ (File) ก่อน");
-
-    
-
-    
-    const excelSheetId = Number(activeSheetId);
-
-    const n8nForm = new FormData();
-    n8nForm.append("userId", String(userId));
-    n8nForm.append("excel_file_id", String(excelFileId));
-    n8nForm.append("excel_sheet_id", String(excelSheetId));
-    n8nForm.append("file", realFile);
-    n8nForm.append("sheet_name", activeSheet.sheet_name);
-
-    n8nForm.append(
-      "meta",
-      JSON.stringify({
-        userId,
-        username,
-        uploadedBy: username,
-        note: "upload from React",
-        originalFileName: selectedFile?.name,
-        uploadedAt: new Date().toISOString(),
-        excel_file_id: excelFileId,
-        excel_sheet_id: excelSheetId,
-        sheet_name: activeSheet?.sheet_name, 
-      })
-    );
-
-
-    const n8nUrl = 'http://localhost:5678/webhook-test/A-excel';
-    const resp = await fetch(n8nUrl, {
-      method: "POST",
-      body: n8nForm,
-  
+  const fetchGroups = async () => {
+    const res = await api.get("/lead-group-review-queue/groups", {
+      headers: getAuthHeader(),
     });
 
-     await applyGroupsToSheet(excelSheetId);
+    // รองรับทั้งแบบ array ตรง ๆ และแบบ { rows: [...] }
+    if (Array.isArray(res.data)) return res.data;
+    if (Array.isArray(res.data?.rows)) return res.data.rows;
+    return [];
+  };
 
-    if (!resp.ok) {
-      const text = await resp.text().catch(() => "");
-      throw new Error(`n8n error ${resp.status}: ${text}`);
+  useEffect(() => {
+    (async () => {
+      try {
+        const g = await fetchGroups();
+        setGroups(g);
+      } catch (e) {
+        console.error(e);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleGroupSelect = (e) => {
+    const selectedId = e.target.value;
+
+    // ถ้าเลือก "-- ไม่เลือก --"
+    if (!selectedId) {
+      setEditForm((prev) => ({
+        ...prev,
+        suggested_group_id: "",
+        suggested_group_code: "",
+        suggested_group_name: "",
+      }));
+      return;
     }
 
-    alert(`ส่งชีท "${activeSheet?.sheet_name || activeSheetId}" ไปประมวลผลแล้ว`);
-    fetchQueue(1, queueLimit);
-  } catch (err) {
-    console.error(err);
-    setError(err?.message || "ส่งชีทไม่สำเร็จ");
-  } finally {
-    setSendingSheet(false);
-  }
-};
+    const g = groups.find((x) => String(x.id) === String(selectedId));
+    if (!g) return;
+
+    setEditForm((prev) => ({
+      ...prev,
+      suggested_group_id: String(g.id ?? ""),
+      suggested_group_code: String(g.group_code ?? ""),
+      suggested_group_name: String(g.group_name ?? ""),
+    }));
+  };
+
+
+
+
+  const sendActiveSheetToProcess = async () => {
+    if (!selectedFileId) return alert("กรุณาเลือกไฟล์ก่อน");
+    if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
+
+    try {
+      setSendingSheet(true);
+      setError("");
+
+      const { id: userId, username } = getUserInfo();
+      const excelFileId = Number(selectedFileId);
+      const blob = await fetchFileAsBlob(excelFileId);
+
+      const filename = selectedFile?.original_name || `export_${excelFileId}.xlsx`;
+      const realFile = new File([blob], filename, {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+
+      // ต้องมี file จริง (ถ้า n8n ต้องรับไฟล์)
+      // สมมติคุณมี state: selectedFile (File object)
+      if (!selectedFile) return alert("กรุณาเลือกไฟล์ (File) ก่อน");
+
+
+
+
+      const excelSheetId = Number(activeSheetId);
+
+      const n8nForm = new FormData();
+      n8nForm.append("userId", String(userId));
+      n8nForm.append("excel_file_id", String(excelFileId));
+      n8nForm.append("excel_sheet_id", String(excelSheetId));
+      n8nForm.append("file", realFile);
+      n8nForm.append("sheet_name", activeSheet.sheet_name);
+
+      n8nForm.append(
+        "meta",
+        JSON.stringify({
+          userId,
+          username,
+          uploadedBy: username,
+          note: "upload from React",
+          originalFileName: selectedFile?.name,
+          uploadedAt: new Date().toISOString(),
+          excel_file_id: excelFileId,
+          excel_sheet_id: excelSheetId,
+          sheet_name: activeSheet?.sheet_name,
+        })
+      );
+
+
+      const n8nUrl = 'http://localhost:5678/webhook-test/A-excel';
+      const resp = await fetch(n8nUrl, {
+        method: "POST",
+        body: n8nForm,
+
+      });
+
+      await applyGroupsToSheet(excelSheetId);
+
+      if (!resp.ok) {
+        const text = await resp.text().catch(() => "");
+        throw new Error(`n8n error ${resp.status}: ${text}`);
+      }
+
+      alert(`ส่งชีท "${activeSheet?.sheet_name || activeSheetId}" ไปประมวลผลแล้ว`);
+      fetchQueue(1, queueLimit);
+    } catch (err) {
+      console.error(err);
+      setError(err?.message || "ส่งชีทไม่เสร็จ");
+    } finally {
+      setSendingSheet(false);
+    }
+  };
 
   const decodeToken = (token) => {
     try {
@@ -572,15 +625,15 @@ const realFile = new File([blob], filename, {
     }
   };
 
-  // ===== EDIT ROW =====
   const startEdit = (row) => {
     setEditingId(row.queue_id);
     setEditForm({
-      suggested_group_id: row.suggested_group_id || "",
+      suggested_group_id: row.suggested_group_id ? String(row.suggested_group_id) : "",
       suggested_group_code: row.suggested_group_code || "",
       suggested_group_name: row.suggested_group_name || "",
     });
   };
+
 
   const cancelEdit = () => {
     setEditingId(null);
@@ -794,9 +847,8 @@ const realFile = new File([blob], filename, {
                   type="button"
                   onClick={() => setActiveSheetId(sh.id)}
                   style={{ ...tabStyle, ...(active ? tabActiveStyle : {}) }}
-                  title={`rows: ${sh.row_count ?? "-"} cols: ${
-                    sh.col_count ?? "-"
-                  }`}
+                  title={`rows: ${sh.row_count ?? "-"} cols: ${sh.col_count ?? "-"
+                    }`}
                 >
                   {sh.sheet_name || `Sheet ${Number(sh.sheet_index) + 1}`}
                 </button>
@@ -1057,7 +1109,10 @@ const realFile = new File([blob], filename, {
                 </thead>
 
                 <tbody>
-                  {(statusFilter === "" ? sortByStatusOrder(rows) : rows).map(
+                  {(statusFilter === ""
+                    ? sortByStatusOrder(rows.filter((r) => r.status !== "correct"))
+                    : rows.filter((r) => r.status !== "correct")
+                  ).map(
                     (row) => {
                       const isEditing = editingId === row.queue_id;
 
@@ -1071,39 +1126,29 @@ const realFile = new File([blob], filename, {
                           <td style={excelTd}>
                             {isEditing ? (
                               <div style={{ display: "grid", gap: 6 }}>
-                                <input
-                                  name="suggested_group_id"
-                                  value={editForm.suggested_group_id}
-                                  onChange={handleEditChange}
-                                  placeholder="group_id"
-                                  style={inputSmall}
-                                />
-                                <input
-                                  name="suggested_group_code"
-                                  value={editForm.suggested_group_code}
-                                  onChange={handleEditChange}
-                                  placeholder="group_code"
-                                  style={inputSmall}
-                                />
-                                <input
-                                  name="suggested_group_name"
-                                  value={editForm.suggested_group_name}
-                                  onChange={handleEditChange}
-                                  placeholder="group_name"
-                                  style={inputSmall}
-                                />
+                                <select
+                                  value={String(editForm.suggested_group_id || "")}
+                                  onChange={handleGroupSelect}
+                                  style={selectStyle}
+                                >
+                                  <option value="">-- เลือก Group --</option>
+                                  {groups.map((g) => (
+                                    <option key={g.id} value={String(g.id)}>
+                                      {g.group_code} - {g.group_name}
+                                    </option>
+                                  ))}
+                                </select>
+
+
                               </div>
                             ) : (
                               <>
-                                <div style={{ fontWeight: 600 }}>
-                                  {row.suggested_group_code}
-                                </div>
-                                <small style={{ color: "#666" }}>
-                                  {row.suggested_group_name}
-                                </small>
+                                <div style={{ fontWeight: 600 }}>{row.suggested_group_code}</div>
+                                <small style={{ color: "#666" }}>{row.suggested_group_name}</small>
                               </>
                             )}
                           </td>
+
 
                           <td style={excelTd}>
                             <div style={{ fontWeight: 600 }}>
