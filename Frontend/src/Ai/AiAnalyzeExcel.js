@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import * as XLSX from "xlsx";
 
@@ -69,11 +69,224 @@ const LeadGroupReviewPage = () => {
   });
 
   // ===== EDIT STATE (SHEET GRID) =====
-
   const [editingCell, setEditingCell] = useState(null);
   const [cellDraft, setCellDraft] = useState("");
-
   const [dirtyCells, setDirtyCells] = useState({});
+
+  // ===== EDIT SHEET + COLUMNS UI =====
+  const [showSheetEditor, setShowSheetEditor] = useState(false);
+  const [sheetNameDraft, setSheetNameDraft] = useState("");
+  const [renamingSheet, setRenamingSheet] = useState(false);
+
+  const [newColName, setNewColName] = useState("");
+  const [newColType, setNewColType] = useState("");
+  const [addingCol, setAddingCol] = useState(false);
+
+  const [renameColId, setRenameColId] = useState("");
+  const [renameColNewName, setRenameColNewName] = useState("");
+  const [renameColType, setRenameColType] = useState("");
+  const [renamingCol, setRenamingCol] = useState(false);
+
+  const [deleteColId, setDeleteColId] = useState("");
+  const [deletingCol, setDeletingCol] = useState(false);
+
+  const [creatingSheet, setCreatingSheet] = useState(false);
+  const [deletingSheet, setDeletingSheet] = useState(false);
+
+  const [queueEnabled, setQueueEnabled] = useState(false);
+
+  const createSheet = async () => {
+    if (!selectedFileId) return alert("กรุณาเลือกไฟล์ก่อน");
+    const name = prompt("ชื่อชีทใหม่", "New Sheet");
+    if (name == null) return;
+
+    try {
+      setCreatingSheet(true);
+      setError("");
+
+      await api.post(
+        `/sheets/files/${selectedFileId}/sheets`,
+        { sheet_name: name },
+        { headers: getAuthHeader() }
+      );
+
+      await fetchSheets(selectedFileId);
+      alert("สร้างชีทแล้ว");
+    } catch (e) {
+      console.error(e);
+      setError("สร้างชีทไม่สำเร็จ");
+    } finally {
+      setCreatingSheet(false);
+    }
+  };
+
+  const deleteActiveSheet = async () => {
+    if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
+    if (!window.confirm("ยืนยันลบชีทนี้? (rows/columns ในชีทจะถูกลบทั้งหมด)"))
+      return;
+
+    try {
+      setDeletingSheet(true);
+      setError("");
+
+      await api.delete(`/sheets/${activeSheetId}`, {
+        headers: getAuthHeader(),
+      });
+
+      // refresh tabs + clear view
+      await fetchSheets(selectedFileId);
+      setColumns([]);
+      setSheetRows([]);
+      setEditingCell(null);
+      setDirtyCells({});
+      alert("ลบชีทแล้ว");
+    } catch (e) {
+      console.error(e);
+      setError("ลบชีทไม่สำเร็จ");
+    } finally {
+      setDeletingSheet(false);
+    }
+  };
+
+  // sync draft when active sheet changes
+  useEffect(() => {
+    setSheetNameDraft(activeSheet?.sheet_name || "");
+    setNewColName("");
+    setNewColType("");
+    setRenameColId("");
+    setRenameColNewName("");
+    setRenameColType("");
+    setDeleteColId("");
+  }, [activeSheetId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const renameSheet = async () => {
+    if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
+    const name = String(sheetNameDraft || "").trim();
+    if (!name) return alert("กรุณากรอกชื่อชีทใหม่");
+
+    try {
+      setRenamingSheet(true);
+      setError("");
+
+      await api.put(
+        `/sheets/${activeSheetId}`,
+        { sheet_name: name },
+        { headers: getAuthHeader() }
+      );
+
+      // refresh sheets meta + keep active
+      await fetchSheets(selectedFileId);
+      alert("เปลี่ยนชื่อชีทแล้ว");
+    } catch (e) {
+      console.error(e);
+      setError("เปลี่ยนชื่อชีทไม่สำเร็จ");
+    } finally {
+      setRenamingSheet(false);
+    }
+  };
+
+  const addColumn = async () => {
+    if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
+    const name = String(newColName || "").trim();
+    if (!name) return alert("กรุณากรอกชื่อคอลัมน์");
+
+    try {
+      setAddingCol(true);
+      setError("");
+
+      await api.post(
+        `/sheets/${activeSheetId}/columns`,
+        { column_name: name, data_type: newColType || null },
+        { headers: getAuthHeader() }
+      );
+
+      setNewColName("");
+      setNewColType("");
+
+      // reload columns + rows + sheet meta counts
+      await fetchColumns(activeSheetId);
+      await fetchSheetRows(activeSheetId, page, rowsLimit);
+      await fetchSheets(selectedFileId);
+
+      alert("เพิ่มคอลัมน์แล้ว");
+    } catch (e) {
+      console.error(e);
+      setError("เพิ่มคอลัมน์ไม่สำเร็จ");
+    } finally {
+      setAddingCol(false);
+    }
+  };
+
+  const renameColumn = async () => {
+    if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
+    const colId = Number(renameColId);
+    if (!colId) return alert("กรุณาเลือกคอลัมน์ที่จะเปลี่ยนชื่อ");
+
+    const newName = String(renameColNewName || "").trim();
+    if (!newName) return alert("กรุณากรอกชื่อคอลัมน์ใหม่");
+
+    try {
+      setRenamingCol(true);
+      setError("");
+
+      await api.patch(
+        `/sheets/${activeSheetId}/columns/${colId}`,
+        {
+          column_name: newName,
+          data_type: renameColType || undefined,
+          rename_in_rows: true, // ✅ migrate key ใน row_data + __formulas
+        },
+        { headers: getAuthHeader() }
+      );
+
+      setRenameColId("");
+      setRenameColNewName("");
+      setRenameColType("");
+
+      await fetchColumns(activeSheetId);
+      await fetchSheetRows(activeSheetId, page, rowsLimit);
+      await fetchSheets(selectedFileId);
+
+      alert("เปลี่ยนชื่อคอลัมน์แล้ว");
+    } catch (e) {
+      console.error(e);
+      setError("เปลี่ยนชื่อคอลัมน์ไม่สำเร็จ");
+    } finally {
+      setRenamingCol(false);
+    }
+  };
+
+  const deleteColumn = async () => {
+    if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
+    const colId = Number(deleteColId);
+    if (!colId) return alert("กรุณาเลือกคอลัมน์ที่จะลบ");
+    if (
+      !window.confirm("ยืนยันลบคอลัมน์นี้? (ข้อมูลในทุกแถวจะถูกลบ key นี้ด้วย)")
+    )
+      return;
+
+    try {
+      setDeletingCol(true);
+      setError("");
+
+      await api.delete(`/sheets/${activeSheetId}/columns/${colId}`, {
+        headers: getAuthHeader(),
+      });
+
+      setDeleteColId("");
+
+      await fetchColumns(activeSheetId);
+      await fetchSheetRows(activeSheetId, page, rowsLimit);
+      await fetchSheets(selectedFileId);
+
+      alert("ลบคอลัมน์แล้ว");
+    } catch (e) {
+      console.error(e);
+      setError("ลบคอลัมน์ไม่สำเร็จ");
+    } finally {
+      setDeletingCol(false);
+    }
+  };
 
   const fetchFileAsBlob = async (fileId) => {
     const res = await api.get(`/files/${fileId}/export`, {
@@ -252,12 +465,22 @@ const LeadGroupReviewPage = () => {
   };
 
   // ===== FETCH QUEUE =====
-  const fetchQueue = async (pageNo = queuePage, limitNo = queueLimit) => {
+  const fetchQueue = async (
+    pageNo = queuePage,
+    limitNo = queueLimit,
+    fileId = selectedFileId
+  ) => {
+    if (!fileId) return;
+
     try {
       setLoading(true);
       setError("");
 
-      const params = { page: pageNo, limit: limitNo };
+      const params = {
+        page: pageNo,
+        limit: limitNo,
+        excel_file_id: Number(fileId),
+      };
       if (statusFilter) params.status = statusFilter;
 
       const res = await api.get("/lead-group-review-queue", {
@@ -269,6 +492,15 @@ const LeadGroupReviewPage = () => {
       const list = Array.isArray(data) ? data : data?.rows || [];
 
       setRows(list);
+
+      // ✅ เปิดคิวเฉพาะเมื่อมีข้อมูลคิวของไฟล์นี้จริง ๆ
+      // (ถ้า backend ส่ง total/total_pages มาด้วย ก็ใช้ร่วมได้)
+      const hasAny =
+        (Number.isFinite(data?.total) && data.total > 0) ||
+        (Array.isArray(list) && list.length > 0);
+
+      setQueueEnabled(hasAny);
+
       setQueuePage(data?.page ?? pageNo);
       setQueueLimit(data?.limit ?? limitNo);
 
@@ -291,6 +523,8 @@ const LeadGroupReviewPage = () => {
     } catch (err) {
       console.error(err);
       setError("โหลดข้อมูลไม่สำเร็จ");
+      setRows([]);
+      setQueueEnabled(false); // ✅ ถ้าโหลดไม่สำเร็จ ก็ไม่แสดงคิว
     } finally {
       setLoading(false);
     }
@@ -364,8 +598,8 @@ const LeadGroupReviewPage = () => {
   }, [files, selectedFileId]);
 
   const canShowQueue = useMemo(() => {
-    return Boolean(selectedFileId); // ใส่เงื่อนไขเพิ่มได้ เช่น selectedFile?.status === "uploaded"
-  }, [selectedFileId]);
+    return Boolean(selectedFileId) && queueEnabled;
+  }, [selectedFileId, queueEnabled]);
 
   // ===== SHEETS (✅ FIX PATH for app.use("/api/sheets", sheetsExcel)) =====
   const fetchSheets = async (fileId) => {
@@ -378,9 +612,6 @@ const LeadGroupReviewPage = () => {
       // ✅ จำชีทที่ผู้ใช้เลือกอยู่ตอนนี้ไว้
       const prevActiveId = activeSheetId;
 
-      // ❌ ไม่ล้าง setSheets([]) และไม่ setActiveSheetId(null)
-      // เพราะจะทำให้เด้ง/กระพริบ และทำให้ useEffect ของ activeSheetId ทำงานเกินจำเป็น
-
       const res = await api.get(`/sheets/files/${fileId}/sheets`, {
         headers: getAuthHeader(),
       });
@@ -388,16 +619,13 @@ const LeadGroupReviewPage = () => {
       const list = Array.isArray(res.data) ? res.data : [];
       setSheets(list);
 
-      // ✅ ถ้ามีชีทที่เลือกอยู่แล้ว และยังมีอยู่ใน list ใหม่ -> คงไว้
       const stillExists = list.some(
         (s) => Number(s.id) === Number(prevActiveId)
       );
       if (prevActiveId && stillExists) {
-        // ไม่ต้อง setActiveSheetId อะไร ปล่อยให้เป็นชีทเดิม
         return;
       }
 
-      // ✅ ถ้าไม่มีชีทเดิมแล้ว (หรือยังไม่เคยเลือก) ค่อยตั้งเป็นชีทแรก
       if (list.length > 0) setActiveSheetId(list[0].id);
       else setActiveSheetId(null);
     } catch (err) {
@@ -560,26 +788,19 @@ const LeadGroupReviewPage = () => {
   const parseUserValue = (raw) => {
     const s = String(raw ?? "");
 
-    // allow blank -> ""
     if (s === "") return "";
-
-    // special null
     if (s.toLowerCase() === "null") return null;
 
-    // boolean
     if (s.toLowerCase() === "true") return true;
     if (s.toLowerCase() === "false") return false;
 
-    // number (but avoid treating "001" as 1? -> ถ้าต้องการคง leading zeros ให้พิมพ์เป็นข้อความ)
     if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
 
-    // json object/array
     const first = s.trim()[0];
     if (first === "{" || first === "[") {
       try {
         return JSON.parse(s);
       } catch {
-        // keep as string if invalid json
         return s;
       }
     }
@@ -606,8 +827,16 @@ const LeadGroupReviewPage = () => {
   };
 
   const startEditCell = (row_index, col_name, currentValue) => {
+    // ถ้ากำลังแก้อีก cell อยู่แล้ว และคลิ๊ก cell ใหม่ → ยกเลิกของเดิมก่อน (กัน save ผิดช่อง)
+    if (
+      editingCell &&
+      (editingCell.row_index !== row_index || editingCell.col_name !== col_name)
+    ) {
+      cancelEditCell();
+    }
+
     setEditingCell({ row_index, col_name });
-    // draft should reflect dirty value if exists
+
     const k = getCellKey(row_index, col_name);
     const v = dirtyCells[k] ? dirtyCells[k].value : currentValue;
     setCellDraft(v === null || v === undefined ? "" : String(v));
@@ -621,15 +850,12 @@ const LeadGroupReviewPage = () => {
   const commitCellDraft = async ({ sheetId, row_index, col_name }) => {
     const valueParsed = parseUserValue(cellDraft);
 
-    // mark dirty first (optimistic)
     const k = getCellKey(row_index, col_name);
     setDirtyCells((prev) => ({
       ...prev,
       [k]: { row_index, col_name, value: valueParsed },
     }));
 
-    // auto-save single cell immediately (ตามคำขอ “เปิดให้แก้เลย”)
-    // ถ้าอยากให้เป็น manual save อย่างเดียว ให้คอมเมนต์บล็อคนี้ออก
     try {
       await api.patch(
         `/sheets/${sheetId}/rows/${row_index}/cells`,
@@ -637,19 +863,16 @@ const LeadGroupReviewPage = () => {
         { headers: getAuthHeader() }
       );
 
-      // success -> clear dirty for that cell
       setDirtyCells((prev) => {
         const cp = { ...prev };
         delete cp[k];
         return cp;
       });
 
-      // refresh current page to reflect server
       await fetchSheetRows(sheetId, page, rowsLimit);
     } catch (err) {
       console.error(err);
       setError("บันทึก cell ไม่สำเร็จ");
-      // keep dirty so user can retry
     } finally {
       cancelEditCell();
     }
@@ -662,7 +885,6 @@ const LeadGroupReviewPage = () => {
     const list = Object.values(dirtyCells);
     if (list.length === 0) return alert("ไม่มีรายการที่แก้ค้างไว้");
 
-    // group by row_index to reduce API calls
     const grouped = new Map();
     for (const it of list) {
       if (!grouped.has(it.row_index)) grouped.set(it.row_index, {});
@@ -701,21 +923,22 @@ const LeadGroupReviewPage = () => {
 
   // ===== LIFECYCLE =====
   useEffect(() => {
-    // เปลี่ยน status -> รีเซ็ตหน้า + โหลดใหม่
     setQueuePage(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
 
   useEffect(() => {
-    if (!canShowQueue) {
-      setRows([]); // เคลียร์คิว
+    if (!selectedFileId) {
+      setRows([]);
+      setQueueEnabled(false);
       setError("");
       return;
     }
-    fetchQueue(queuePage, queueLimit);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canShowQueue, queuePage, queueLimit]);
 
+    fetchQueue(queuePage, queueLimit, selectedFileId);
+
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedFileId, queuePage, queueLimit, statusFilter]);
   useEffect(() => {
     fetchFiles();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -723,12 +946,10 @@ const LeadGroupReviewPage = () => {
 
   // เปลี่ยนไฟล์ -> โหลด sheets + reset sheet paging
   useEffect(() => {
-    // รีเซ็ต Queue ทุกครั้งที่เปลี่ยนไฟล์
     setQueuePage(1);
     setRows([]);
     setQueueHasMore(false);
 
-    // รีเซ็ต Sheet/Table ทุกครั้ง
     setSheets([]);
     setActiveSheetId(null);
     setColumns([]);
@@ -736,20 +957,17 @@ const LeadGroupReviewPage = () => {
     setPage(1);
     setRowsHasMore(false);
 
-    // ถ้ายังไม่เลือกไฟล์ → จบเลย (ไม่ fetch อะไร)
     if (!selectedFileId) return;
 
-    // ===== กรณีเลือกไฟล์แล้ว =====
     setQueueHasMore(true);
     setRowsHasMore(true);
     setDirtyCells({});
     cancelEditCell();
 
-    // โหลด sheets ของไฟล์นี้
-    fetchSheets(selectedFileId);
+    setQueueEnabled(false);
 
-    // โหลด queue หน้าแรก
-    fetchQueue(1, queueLimit);
+    fetchSheets(selectedFileId);
+    fetchQueue(1, queueLimit, selectedFileId);
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedFileId]);
@@ -819,11 +1037,9 @@ const LeadGroupReviewPage = () => {
 
       alert("อัปโหลดไฟล์สำเร็จ (ยังไม่ส่งชีท)");
 
-      // refresh UI
       await fetchFiles();
       setSelectedFileId(String(excelFileId));
 
-      // รอให้ backend parse สร้าง sheets
       const sheetList = await waitForSheets(excelFileId, {
         retries: 12,
         delayMs: 800,
@@ -835,7 +1051,6 @@ const LeadGroupReviewPage = () => {
         await fetchSheets(String(excelFileId));
       }
 
-      // โหลด queue ใหม่ (ถ้าต้องการ)
       setQueuePage(1);
       fetchQueue(1, queueLimit);
     } catch (err) {
@@ -864,11 +1079,6 @@ const LeadGroupReviewPage = () => {
       suggested_group_code: "",
       suggested_group_name: "",
     });
-  };
-
-  const handleEditChange = (e) => {
-    const { name, value } = e.target;
-    setEditForm((prev) => ({ ...prev, [name]: value }));
   };
 
   const saveEdit = async (queueId) => {
@@ -1005,9 +1215,7 @@ const LeadGroupReviewPage = () => {
                 disabled={filesLoading}
                 type="button"
               >
-                {filesLoading
-                  ? "\u0e01\u0e33\u0e25\u0e31\u0e07\u0e23\u0e35\u0e40\u0e1f\u0e23\u0e0a..."
-                  : "\u0e23\u0e35\u0e40\u0e1f\u0e23\u0e0a"}
+                {filesLoading ? "กำลังรีเฟรช..." : "รีเฟรช"}
               </button>
 
               <button
@@ -1016,9 +1224,7 @@ const LeadGroupReviewPage = () => {
                 disabled={!selectedFileId || filesDeleting}
                 type="button"
               >
-                {filesDeleting
-                  ? "\u0e01\u0e33\u0e25\u0e31\u0e07\u0e25\u0e1a..."
-                  : "\u0e25\u0e1a\u0e44\u0e1f\u0e25\u0e4c"}
+                {filesDeleting ? "กำลังลบ..." : "ลบไฟล์"}
               </button>
             </div>
 
@@ -1405,6 +1611,15 @@ const LeadGroupReviewPage = () => {
                     gap: 12,
                   }}
                 >
+                  <button
+                    type="button"
+                    style={btn}
+                    onClick={() => setShowSheetEditor((v) => !v)}
+                  >
+                    {showSheetEditor
+                      ? "ซ่อนแก้ชีท/คอลัมน์ ▲"
+                      : "แก้ชีท/คอลัมน์ ▼"}
+                  </button>
                   <div>
                     <div style={cardTitle}>
                       {activeSheet?.sheet_name || "เลือกชีท"}
@@ -1476,6 +1691,238 @@ const LeadGroupReviewPage = () => {
                   </div>
                 )}
 
+                {/* ===== NEW: Sheet & Column Editor ===== */}
+                {showSheetEditor && (
+                  <div
+                    style={{
+                      marginTop: 10,
+                      display: "grid",
+                      gridTemplateColumns: "1fr 1fr",
+                      gap: 12,
+                    }}
+                  >
+                    {/* Rename Sheet */}
+                    <div style={cardStyle}>
+                      <div style={{ ...cardTitle, marginBottom: 6 }}>
+                        แก้ชื่อชีท
+                      </div>
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: 8,
+                          alignItems: "center",
+                        }}
+                      >
+                        <input
+                          value={sheetNameDraft}
+                          onChange={(e) => setSheetNameDraft(e.target.value)}
+                          placeholder="ชื่อชีทใหม่"
+                          style={{ ...cellInputStyle, minWidth: 180 }}
+                        />
+                        <button
+                          type="button"
+                          style={btnPrimary}
+                          disabled={!activeSheetId || renamingSheet}
+                          onClick={renameSheet}
+                        >
+                          {renamingSheet ? "กำลังบันทึก..." : "บันทึกชื่อชีท"}
+                        </button>
+
+                        <button
+                          type="button"
+                          style={btnPrimary}
+                          disabled={!selectedFileId || creatingSheet}
+                          onClick={createSheet}
+                        >
+                          {creatingSheet ? "กำลังเพิ่มชีท..." : "➕ เพิ่มชีท"}
+                        </button>
+
+                        <button
+                          type="button"
+                          style={btnDanger}
+                          disabled={!activeSheetId || deletingSheet}
+                          onClick={deleteActiveSheet}
+                        >
+                          {deletingSheet ? "กำลังลบชีท..." : "🗑️ ลบชีทนี้"}
+                        </button>
+                      </div>
+                      <div
+                        style={{ fontSize: 12, color: "#666", marginTop: 6 }}
+                      >
+                        ใช้ API: PUT /api/sheets/:sheetId
+                      </div>
+                    </div>
+
+                    {/* Columns Editor */}
+                    <div style={cardStyle}>
+                      <div style={{ ...cardTitle, marginBottom: 6 }}>
+                        แก้คอลัมน์
+                      </div>
+
+                      {/* Add column */}
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: 8,
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                        }}
+                      >
+                        <input
+                          value={newColName}
+                          onChange={(e) => setNewColName(e.target.value)}
+                          placeholder="ชื่อคอลัมน์ใหม่"
+                          style={{ ...cellInputStyle, minWidth: 160 }}
+                        />
+                        {/* <input
+        value={newColType}
+        onChange={(e) => setNewColType(e.target.value)}
+        placeholder="data_type (optional)"
+        style={{ ...cellInputStyle, minWidth: 140 }}
+      /> */}
+                        <button
+                          type="button"
+                          style={btnPrimary}
+                          disabled={!activeSheetId || addingCol}
+                          onClick={addColumn}
+                        >
+                          {addingCol ? "กำลังเพิ่ม..." : "เพิ่มคอลัมน์"}
+                        </button>
+                      </div>
+
+                      <hr
+                        style={{
+                          border: "none",
+                          borderTop: "1px solid #eee",
+                          margin: "10px 0",
+                        }}
+                      />
+
+                      {/* Rename column */}
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: 8,
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                        }}
+                      >
+                        <select
+                          value={renameColId}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setRenameColId(v);
+                            const c = columns.find(
+                              (x) => String(x.id) === String(v)
+                            );
+                            setRenameColNewName(c?.column_name || "");
+                            setRenameColType(c?.data_type || "");
+                          }}
+                          style={{ ...selectSmall, minWidth: 200 }}
+                        >
+                          <option value="">
+                            -- เลือกคอลัมน์ที่จะเปลี่ยนชื่อ --
+                          </option>
+                          {columns
+                            .slice()
+                            .sort(
+                              (a, b) =>
+                                (a.column_index ?? 0) - (b.column_index ?? 0)
+                            )
+                            .map((c) => (
+                              <option key={c.id} value={String(c.id)}>
+                                [{c.column_index}] {c.column_name}
+                              </option>
+                            ))}
+                        </select>
+
+                        <input
+                          value={renameColNewName}
+                          onChange={(e) => setRenameColNewName(e.target.value)}
+                          placeholder="ชื่อใหม่"
+                          style={{ ...cellInputStyle, minWidth: 160 }}
+                        />
+
+                        {/* <input
+        value={renameColType}
+        onChange={(e) => setRenameColType(e.target.value)}
+        placeholder="data_type (optional)"
+        style={{ ...cellInputStyle, minWidth: 140 }}
+      /> */}
+
+                        <button
+                          type="button"
+                          style={btnPrimary}
+                          disabled={
+                            !activeSheetId || !renameColId || renamingCol
+                          }
+                          onClick={renameColumn}
+                          title="จะ migrate key ใน row_data ให้ด้วย (rename_in_rows=true)"
+                        >
+                          {renamingCol
+                            ? "กำลังบันทึก..."
+                            : "เปลี่ยนชื่อคอลัมน์"}
+                        </button>
+                      </div>
+
+                      <hr
+                        style={{
+                          border: "none",
+                          borderTop: "1px solid #eee",
+                          margin: "10px 0",
+                        }}
+                      />
+
+                      {/* Delete column */}
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: 8,
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                        }}
+                      >
+                        <select
+                          value={deleteColId}
+                          onChange={(e) => setDeleteColId(e.target.value)}
+                          style={{ ...selectSmall, minWidth: 240 }}
+                        >
+                          <option value="">-- เลือกคอลัมน์ที่จะลบ --</option>
+                          {columns
+                            .slice()
+                            .sort(
+                              (a, b) =>
+                                (a.column_index ?? 0) - (b.column_index ?? 0)
+                            )
+                            .map((c) => (
+                              <option key={c.id} value={String(c.id)}>
+                                [{c.column_index}] {c.column_name}
+                              </option>
+                            ))}
+                        </select>
+
+                        <button
+                          type="button"
+                          style={btnDanger}
+                          disabled={
+                            !activeSheetId || !deleteColId || deletingCol
+                          }
+                          onClick={deleteColumn}
+                        >
+                          {deletingCol ? "กำลังลบ..." : "ลบคอลัมน์"}
+                        </button>
+                      </div>
+
+                      <div
+                        style={{ fontSize: 12, color: "#666", marginTop: 6 }}
+                      >
+                        ใช้ API: POST /columns, PATCH /columns/:colId, DELETE
+                        /columns/:colId
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div style={{ marginTop: 10, overflowX: "auto" }}>
                   {columnsLoading || rowsLoading ? (
                     <div style={{ padding: 10, color: "#666" }}>
@@ -1537,10 +1984,17 @@ const LeadGroupReviewPage = () => {
                                     <td
                                       key={`${r.row_index}-${h}`}
                                       style={tdStyle}
-                                      onDoubleClick={() =>
-                                        startEditCell(r.row_index, h, obj?.[h])
-                                      }
-                                      title="ดับเบิลคลิกเพื่อแก้"
+                                      // ✅ CLICK ONCE to edit
+                                      onClick={() => {
+                                        if (!isEditing) {
+                                          startEditCell(
+                                            r.row_index,
+                                            h,
+                                            obj?.[h]
+                                          );
+                                        }
+                                      }}
+                                      title="คลิ๊กเพื่อแก้"
                                     >
                                       {isEditing ? (
                                         <input
@@ -1550,6 +2004,8 @@ const LeadGroupReviewPage = () => {
                                             setCellDraft(e.target.value)
                                           }
                                           style={cellInputStyle}
+                                          // กันคลิ๊กบน input แล้ว trigger td onClick ซ้ำ
+                                          onClick={(e) => e.stopPropagation()}
                                           onBlur={() =>
                                             commitCellDraft({
                                               sheetId: Number(activeSheetId),
@@ -1691,7 +2147,6 @@ const tabActiveStyle = {
 const excelTable = {
   width: "100%",
   borderCollapse: "collapse",
-
   fontSize: 13,
 };
 
