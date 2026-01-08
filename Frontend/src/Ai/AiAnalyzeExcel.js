@@ -344,88 +344,103 @@ const LeadGroupReviewPage = () => {
     }));
   };
 
-  const sendActiveSheetToProcess = async () => {
-    if (!selectedFileId) return alert("กรุณาเลือกไฟล์ก่อน");
-    if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
+ const sendActiveSheetToProcess = async () => {
+  if (!selectedFileId) return alert("กรุณาเลือกไฟล์ก่อน");
+  if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
 
-    try {
-      setSendingSheet(true);
-      setError("");
+  try {
+    setSendingSheet(true);
+    setError("");
 
-      const { id: userId, username } = getUserInfo();
-      const excelFileId = Number(selectedFileId);
-      const blob = await fetchFileAsBlob(excelFileId);
+    const { id: userId, username } = getUserInfo();
+    const excelFileId = Number(selectedFileId);
+    const blob = await fetchFileAsBlob(excelFileId);
 
-      const filename =
-        selectedFile?.original_name || `export_${excelFileId}.xlsx`;
-      const realFile = new File([blob], filename, {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      });
+    const filename = selectedFile?.original_name || `export_${excelFileId}.xlsx`;
+    const realFile = new File([blob], filename, {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
 
-      // ต้องมี file จริง (ถ้า n8n ต้องรับไฟล์)
-      if (!selectedFile) return alert("กรุณาเลือกไฟล์ (File) ก่อน");
+    // ต้องมี file จริง (ถ้า n8n ต้องรับไฟล์)
+    if (!selectedFile) return alert("กรุณาเลือกไฟล์ (File) ก่อน");
 
-      const excelSheetId = Number(activeSheetId);
+    const excelSheetId = Number(activeSheetId);
 
-      const n8nForm = new FormData();
-      n8nForm.append("userId", String(userId));
-      n8nForm.append("excel_file_id", String(excelFileId));
-      n8nForm.append("excel_sheet_id", String(excelSheetId));
-      n8nForm.append("file", realFile);
-      n8nForm.append("sheet_name", activeSheet.sheet_name);
-
-      n8nForm.append(
-        "meta",
-        JSON.stringify({
-          userId,
-          username,
-          uploadedBy: username,
-          note: "upload from React",
-          originalFileName: selectedFile?.name,
-          uploadedAt: new Date().toISOString(),
-          excel_file_id: excelFileId,
-          excel_sheet_id: excelSheetId,
-          sheet_name: activeSheet?.sheet_name,
-        })
-      );
-
-      const n8nUrl = "http://localhost:5678/webhook-test/Make-Lead";
-      const resp = await fetch(n8nUrl, {
-        method: "POST",
-        body: n8nForm,
-      });
-
-      await applyGroupsToSheet(excelSheetId);
-
-      if (!resp.ok) {
-        const text = await resp.text().catch(() => "");
-        throw new Error(`n8n error ${resp.status}: ${text}`);
-      }
-
-      alert(
-        `ส่งชีท "${activeSheet?.sheet_name || activeSheetId}" ไปประมวลผลแล้ว`
-      );
-
-      setQueuePage(1);
-      fetchQueue(1, queueLimit);
-
-      const keepSheetId = Number(activeSheetId);
-
-      setPage(1);
-      fetchSheetRows(keepSheetId, 1, rowsLimit);
-
-      if (activeSheetId) {
-        fetchColumns(activeSheetId); // เผื่อโครงสร้างเปลี่ยน
-        fetchSheetRows(activeSheetId, 1, rowsLimit); // โหลดตารางใหม่
-        fetchSheets(selectedFileId); // อัปเดต meta ของชีท
-      }
-    } catch (err) {
-      console.error(err);
-      setError(err?.message || "ส่งชีทไม่เสร็จ");
-    } finally {
-      setSendingSheet(false);
+    const tokenNow = localStorage.getItem("token"); // ✅ อ่านล่าสุด
+    if (!tokenNow) {
+      return alert("ไม่พบ token กรุณา login ใหม่");
     }
-  };
+
+    const n8nForm = new FormData();
+    n8nForm.append("userId", String(userId));
+    n8nForm.append("excel_file_id", String(excelFileId));
+    n8nForm.append("excel_sheet_id", String(excelSheetId));
+    n8nForm.append("file", realFile);
+    n8nForm.append("sheet_name", activeSheet.sheet_name);
+
+    // ✅ เผื่อ n8n อ่านจาก body ได้ง่าย
+    n8nForm.append("token", tokenNow);
+
+    n8nForm.append(
+      "meta",
+      JSON.stringify({
+        userId,
+        username,
+        uploadedBy: username,
+        note: "upload from React",
+        originalFileName: selectedFile?.name,
+        uploadedAt: new Date().toISOString(),
+        excel_file_id: excelFileId,
+        excel_sheet_id: excelSheetId,
+        sheet_name: activeSheet?.sheet_name,
+
+        // ✅ ใส่ไว้ใน meta ด้วย (optional)
+        token: tokenNow,
+      })
+    );
+
+    const n8nUrl = "http://localhost:5678/webhook-test/7c1777aa-7b05-4ad7-90f2-12fe0f765e1"
+
+    // ✅ ส่ง token ไปที่ n8n ผ่าน header (แนะนำ)
+    const resp = await fetch(n8nUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${tokenNow}`,
+        "x-auth-token": tokenNow,
+        "x-user-id": String(userId),
+      },
+      body: n8nForm,
+    });
+
+    await applyGroupsToSheet(excelSheetId);
+
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => "");
+      throw new Error(`n8n error ${resp.status}: ${text}`);
+    }
+
+    alert(`ส่งชีท "${activeSheet?.sheet_name || activeSheetId}" ไปประมวลผลแล้ว`);
+
+    setQueuePage(1);
+    fetchQueue(1, queueLimit);
+
+    const keepSheetId = Number(activeSheetId);
+    setPage(1);
+    fetchSheetRows(keepSheetId, 1, rowsLimit);
+
+    if (activeSheetId) {
+      fetchColumns(activeSheetId);
+      fetchSheetRows(activeSheetId, 1, rowsLimit);
+      fetchSheets(selectedFileId);
+    }
+  } catch (err) {
+    console.error(err);
+    setError(err?.message || "ส่งชีทไม่เสร็จ");
+  } finally {
+    setSendingSheet(false);
+  }
+};
+
 
   const decodeToken = (token) => {
     try {
