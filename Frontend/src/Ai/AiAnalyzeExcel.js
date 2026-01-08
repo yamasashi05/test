@@ -1119,6 +1119,7 @@ const LeadGroupReviewPage = () => {
             </>
           )}
         </div>
+        
         <div style={{ marginTop: 12 }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
             <div style={{ fontWeight: 700 }}>Sheets</div>
