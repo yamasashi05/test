@@ -13,13 +13,11 @@ const { parseExcel } = require("../services/parseExcel");
 function makeDownloadFilename(originalName, ext = ".xlsx") {
   const base = (originalName || "export").replace(/\.[^/.]+$/, "");
 
-  // กันตัวอักษรต้องห้ามในชื่อไฟล์ Windows
   const safe = base.replace(/[\\\/:*?"<>|]/g, "_").trim() || "export";
 
   const utf8Name = `${safe}${ext}`;
-  const asciiFallback = utf8Name.replace(/[^\x20-\x7E]/g, "_"); // fallback เผื่อบาง client
+  const asciiFallback = utf8Name.replace(/[^\x20-\x7E]/g, "_");
 
-  // RFC 5987
   const encoded = encodeURIComponent(utf8Name);
 
   return {
@@ -97,7 +95,6 @@ router.get("/:fileId/export", async (req, res) => {
   }
 });
 
-// POST /api/files  (อัปโหลด + parse ลง DB)
 router.post("/", upload.single("file"), async (req, res) => {
   try {
     const file = req.file;
@@ -105,7 +102,6 @@ router.post("/", upload.single("file"), async (req, res) => {
 
     const userId = req.user?.id ?? null;
 
-    // ✅ FIX: multer/or multipart มักส่ง filename เป็น latin1 -> แปลงเป็น utf8
     const originalNameUtf8 = Buffer.from(file.originalname, "latin1").toString("utf8");
 
     const [result] = await db.query(
@@ -125,8 +121,6 @@ router.post("/", upload.single("file"), async (req, res) => {
   }
 });
 
-
-// GET /api/files  (list ไฟล์ของ user)
 router.get("/", async (req, res) => {
   try {
     const userId = req.user?.id ?? null;
@@ -134,7 +128,6 @@ router.get("/", async (req, res) => {
     const [rows] = await db.query(
       `SELECT id, user_id, original_name, storage_path, file_size, status, parse_error, created_at, updated_at
        FROM excel_files
-       WHERE user_id = ?
        ORDER BY created_at DESC`,
       [userId]
     );
@@ -146,13 +139,11 @@ router.get("/", async (req, res) => {
   }
 });
 
-// ✅ GET /api/files/:fileId/sheets
 router.get("/:fileId/sheets", async (req, res) => {
   try {
     const fileId = Number(req.params.fileId);
     if (!fileId) return res.status(400).json({ message: "Invalid fileId" });
 
-    // sheets ของไฟล์
     const [sheets] = await db.query(
       `SELECT id, sheet_name, sheet_index, row_count, col_count
        FROM excel_sheets
@@ -165,7 +156,6 @@ router.get("/:fileId/sheets", async (req, res) => {
 
     const sheetIds = sheets.map((s) => s.id);
 
-    // batch ล่าสุดต่อ sheet
     const [batchRows] = await db.query(
       `SELECT excel_sheet_id, MAX(batch_id) AS batch_id
        FROM lead_group_batch
@@ -174,7 +164,7 @@ router.get("/:fileId/sheets", async (req, res) => {
       [sheetIds]
     );
 
-    const latestBatchBySheet = new Map(); // sheetId -> batchId
+    const latestBatchBySheet = new Map();
     for (const b of batchRows) {
       if (b?.excel_sheet_id && b?.batch_id) {
         latestBatchBySheet.set(Number(b.excel_sheet_id), Number(b.batch_id));
@@ -183,10 +173,7 @@ router.get("/:fileId/sheets", async (req, res) => {
 
     const batchIds = Array.from(new Set([...latestBatchBySheet.values()]));
 
-    // summary groups ต่อ batch
-    // - group_count: จำนวนกรุ๊ป distinct
-    // - sample_*: เอาไว้โชว์ตัวอย่างใน list ได้ (เช่นแสดงว่า sheet นี้มี group ไหนบ้างแบบคร่าว ๆ)
-    let groupSummaryByBatch = new Map(); // batchId -> { group_count, sample_codes, sample_names }
+    let groupSummaryByBatch = new Map();
     if (batchIds.length) {
       const [sumRows] = await db.query(
         `SELECT
@@ -210,7 +197,6 @@ router.get("/:fileId/sheets", async (req, res) => {
       }
     }
 
-    // ประกอบผลลัพธ์ให้ sheet แต่ละอัน
     const result = sheets.map((s) => {
       const batchId = latestBatchBySheet.get(Number(s.id)) || null;
       const summary = batchId ? groupSummaryByBatch.get(batchId) : null;
@@ -220,10 +206,10 @@ router.get("/:fileId/sheets", async (req, res) => {
         latest_batch_id: batchId,
         final_group: summary
           ? {
-              group_count: summary.group_count,
-              sample_codes: summary.sample_codes,
-              sample_names: summary.sample_names,
-            }
+            group_count: summary.group_count,
+            sample_codes: summary.sample_codes,
+            sample_names: summary.sample_names,
+          }
           : { group_count: 0, sample_codes: [], sample_names: [] },
       };
     });
@@ -235,8 +221,6 @@ router.get("/:fileId/sheets", async (req, res) => {
   }
 });
 
-// ✅ GET /api/files/:fileId/sheets/:sheetId/groups
-// ดึงกรุ๊ป (distinct) ของชีทที่กำหนด โดยอิง batch ล่าสุดของชีทนั้น
 router.get("/:fileId/sheets/:sheetId/groups", async (req, res) => {
   try {
     const fileId = Number(req.params.fileId);
@@ -245,7 +229,6 @@ router.get("/:fileId/sheets/:sheetId/groups", async (req, res) => {
     if (!fileId || !sheetId)
       return res.status(400).json({ message: "Invalid fileId or sheetId" });
 
-    // confirm sheet belongs to file
     const [srows] = await db.query(
       `SELECT id, sheet_name
        FROM excel_sheets
@@ -254,7 +237,6 @@ router.get("/:fileId/sheets/:sheetId/groups", async (req, res) => {
     );
     if (!srows?.[0]) return res.status(404).json({ message: "Sheet not found" });
 
-    // latest batch for this sheet
     const [brows] = await db.query(
       `SELECT MAX(batch_id) AS batch_id
        FROM lead_group_batch
@@ -291,8 +273,6 @@ router.get("/:fileId/sheets/:sheetId/groups", async (req, res) => {
   }
 });
 
-
-// DELETE /api/files/:fileId (delete file + related data)
 router.delete("/:fileId", async (req, res) => {
   const fileId = Number(req.params.fileId);
   const userId = req.user?.id ?? null;
