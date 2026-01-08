@@ -73,12 +73,16 @@ router.get("/:fileId/export", async (req, res) => {
       );
 
       for (const r of rows) {
-        const obj = typeof r.row_data === "string" ? JSON.parse(r.row_data) : r.row_data;
+        const obj =
+          typeof r.row_data === "string" ? JSON.parse(r.row_data) : r.row_data;
         ws.addRow(cols.map((c) => obj?.[c.column_name] ?? ""));
       }
     }
 
-    const { contentDisposition } = makeDownloadFilename(file.original_name, ".xlsx");
+    const { contentDisposition } = makeDownloadFilename(
+      file.original_name,
+      ".xlsx"
+    );
 
     res.setHeader(
       "Content-Type",
@@ -106,7 +110,9 @@ router.post("/", upload.single("file"), async (req, res) => {
     const userId = req.user?.id ?? null;
 
     // ✅ FIX: multer/or multipart มักส่ง filename เป็น latin1 -> แปลงเป็น utf8
-    const originalNameUtf8 = Buffer.from(file.originalname, "latin1").toString("utf8");
+    const originalNameUtf8 = Buffer.from(file.originalname, "latin1").toString(
+      "utf8"
+    );
 
     const [result] = await db.query(
       `INSERT INTO excel_files (user_id, original_name, storage_path, file_size, status)
@@ -124,7 +130,6 @@ router.post("/", upload.single("file"), async (req, res) => {
       .json({ message: "Upload failed", error: String(err?.message || err) });
   }
 });
-
 
 // GET /api/files  (list ไฟล์ของ user)
 router.get("/", async (req, res) => {
@@ -203,8 +208,12 @@ router.get("/:fileId/sheets", async (req, res) => {
       for (const r of sumRows) {
         groupSummaryByBatch.set(Number(r.batch_id), {
           group_count: Number(r.group_count || 0),
-          sample_codes: r.sample_codes ? String(r.sample_codes).split(",").filter(Boolean).slice(0, 20) : [],
-          sample_names: r.sample_names ? String(r.sample_names).split(",").filter(Boolean).slice(0, 20) : [],
+          sample_codes: r.sample_codes
+            ? String(r.sample_codes).split(",").filter(Boolean).slice(0, 20)
+            : [],
+          sample_names: r.sample_names
+            ? String(r.sample_names).split(",").filter(Boolean).slice(0, 20)
+            : [],
         });
       }
     }
@@ -251,7 +260,8 @@ router.get("/:fileId/sheets/:sheetId/groups", async (req, res) => {
        WHERE id = ? AND file_id = ?`,
       [sheetId, fileId]
     );
-    if (!srows?.[0]) return res.status(404).json({ message: "Sheet not found" });
+    if (!srows?.[0])
+      return res.status(404).json({ message: "Sheet not found" });
 
     // latest batch for this sheet
     const [brows] = await db.query(
@@ -261,7 +271,8 @@ router.get("/:fileId/sheets/:sheetId/groups", async (req, res) => {
       [sheetId]
     );
     const batchId = brows?.[0]?.batch_id ? Number(brows[0].batch_id) : null;
-    if (!batchId) return res.json({ sheet_id: sheetId, batch_id: null, groups: [] });
+    if (!batchId)
+      return res.json({ sheet_id: sheetId, batch_id: null, groups: [] });
 
     const [grows] = await db.query(
       `SELECT DISTINCT
@@ -289,7 +300,6 @@ router.get("/:fileId/sheets/:sheetId/groups", async (req, res) => {
     return res.status(500).json({ message: "Cannot load groups" });
   }
 });
-
 
 // DELETE /api/files/:fileId (delete file + related data)
 router.delete("/:fileId", async (req, res) => {
@@ -364,6 +374,5 @@ router.delete("/:fileId", async (req, res) => {
       .json({ message: "Delete failed", error: String(err.message || err) });
   }
 });
-
 
 module.exports = router;
