@@ -5,12 +5,85 @@ import * as XLSX from "xlsx";
 // ===== CONFIG =====
 const API_BASE_URL = "http://localhost:3000/api";
 
+const SHEET_KIND = {
+  INPUT: "input",
+  LEAD: "lead",
+  OTHER: "other",
+};
+
+// ===== N8N WEBHOOKS =====
+const N8N_WEBHOOK_INPUT =
+  "http://localhost:5678/webhook/7c1777aa-7b05-4ad7-90f2-12fe0f765e1";
+
+const N8N_WEBHOOK_LEAD =
+  "http://localhost:5678/webhook/c6d10f99-23df-4878-8404-b5035268a411";
+
+// เลือก webhook ตามชนิดชีท
+const pickN8nUrlByKind = (kind) => {
+  if (kind === SHEET_KIND.INPUT) return N8N_WEBHOOK_INPUT;
+  if (kind === SHEET_KIND.LEAD) return N8N_WEBHOOK_LEAD;
+  return N8N_WEBHOOK_INPUT; // default เผื่อ OTHER
+};
+
 // สร้าง axios instance แยก (ไม่แก้ defaults global)
 const api = axios.create({
   baseURL: API_BASE_URL,
 });
 
 const STATUS_ORDER = ["pending", "edited", "rejected", "approved"];
+
+// ✅ ปรับ regex ตามชื่อชีทจริงของคุณได้
+// เช่น "Input", "INPUT_DATA", "sheet-input" -> INPUT
+//     "Lead", "LEADS", "lead_data" -> LEAD
+
+// const detectSheetKind = (sheetName = "") => {
+//   const name = String(sheetName || "")
+//     .trim()
+//     .toLowerCase();
+//   if (!name) return SHEET_KIND.OTHER;
+
+//   if (/(^|[\s_-])(input|inputs)([\s_-]|$)/i.test(name)) return SHEET_KIND.INPUT;
+//   if (/(^|[\s_-])(lead|leads)([\s_-]|$)/i.test(name)) return SHEET_KIND.LEAD;
+
+//   return SHEET_KIND.OTHER;
+// };
+const detectSheetKind = (sheetName = "") => {
+  const name = String(sheetName || "")
+    .trim()
+    .toLowerCase();
+  if (!name) return SHEET_KIND.OTHER;
+
+  // ให้ "input" มาก่อน กันชื่อที่มีทั้ง input+lead ปนกัน
+  if (name.includes("input")) return SHEET_KIND.INPUT;
+
+  // ครอบคลุม Lead, Sum Lead, TempSumLead, TempLead, Lead1 ฯลฯ
+  if (name.includes("lead")) return SHEET_KIND.LEAD;
+
+  return SHEET_KIND.OTHER;
+};
+
+const sheetSummaryText = (sheet) => {
+  if (!sheet) return "ไม่พบชีท";
+  const name = sheet.sheet_name || "";
+  return `"${name}" (sheetId: ${sheet.id}, index: ${sheet.sheet_index ?? "-"})`;
+};
+
+// ===== LAST SENT STORAGE (per excel file) =====
+const getLastSentKey = (excelFileId) => `last_sent_sheet::file_${excelFileId}`;
+
+const getLastSent = (excelFileId) => {
+  try {
+    return JSON.parse(
+      localStorage.getItem(getLastSentKey(excelFileId)) || "null"
+    );
+  } catch {
+    return null;
+  }
+};
+
+const setLastSent = (excelFileId, payload) => {
+  localStorage.setItem(getLastSentKey(excelFileId), JSON.stringify(payload));
+};
 
 const LeadGroupReviewPage = () => {
   const [file, setFile] = useState(null);
@@ -60,6 +133,8 @@ const LeadGroupReviewPage = () => {
 
   const [sendingSheet, setSendingSheet] = useState(false);
 
+  const [successOverlay, setSuccessOverlay] = useState(null);
+
   // ===== EDIT STATE (QUEUE) =====
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -95,6 +170,11 @@ const LeadGroupReviewPage = () => {
 
   const [queueEnabled, setQueueEnabled] = useState(false);
 
+  const showSuccess = (text, ms = 1200) => {
+    setSuccessOverlay({ text: text || "สำเร็จแล้ว" });
+    window.setTimeout(() => setSuccessOverlay(null), ms);
+  };
+
   const createSheet = async () => {
     if (!selectedFileId) return alert("กรุณาเลือกไฟล์ก่อน");
     const name = prompt("ชื่อชีทใหม่", "New Sheet");
@@ -111,7 +191,8 @@ const LeadGroupReviewPage = () => {
       );
 
       await fetchSheets(selectedFileId);
-      alert("สร้างชีทแล้ว");
+      // alert("สร้างชีทแล้ว");
+      showSuccess("สร้างชีทแล้ว ✅");
     } catch (e) {
       console.error(e);
       setError("สร้างชีทไม่สำเร็จ");
@@ -139,7 +220,7 @@ const LeadGroupReviewPage = () => {
       setSheetRows([]);
       setEditingCell(null);
       setDirtyCells({});
-      alert("ลบชีทแล้ว");
+      showSuccess("ลบชีทแล้ว 🗑️");
     } catch (e) {
       console.error(e);
       setError("ลบชีทไม่สำเร็จ");
@@ -176,7 +257,7 @@ const LeadGroupReviewPage = () => {
 
       // refresh sheets meta + keep active
       await fetchSheets(selectedFileId);
-      alert("เปลี่ยนชื่อชีทแล้ว");
+      showSuccess("เปลี่ยนชื่อชีทแล้ว ✏️");
     } catch (e) {
       console.error(e);
       setError("เปลี่ยนชื่อชีทไม่สำเร็จ");
@@ -208,7 +289,8 @@ const LeadGroupReviewPage = () => {
       await fetchSheetRows(activeSheetId, page, rowsLimit);
       await fetchSheets(selectedFileId);
 
-      alert("เพิ่มคอลัมน์แล้ว");
+      // alert("เพิ่มคอลัมน์แล้ว");
+      showSuccess("เพิ่มคอลัมน์แล้ว ➕");
     } catch (e) {
       console.error(e);
       setError("เพิ่มคอลัมน์ไม่สำเร็จ");
@@ -247,7 +329,8 @@ const LeadGroupReviewPage = () => {
       await fetchSheetRows(activeSheetId, page, rowsLimit);
       await fetchSheets(selectedFileId);
 
-      alert("เปลี่ยนชื่อคอลัมน์แล้ว");
+      // alert("เปลี่ยนชื่อคอลัมน์แล้ว");
+      showSuccess("เปลี่ยนชื่อคอลัมน์แล้ว ✏️");
     } catch (e) {
       console.error(e);
       setError("เปลี่ยนชื่อคอลัมน์ไม่สำเร็จ");
@@ -279,7 +362,8 @@ const LeadGroupReviewPage = () => {
       await fetchSheetRows(activeSheetId, page, rowsLimit);
       await fetchSheets(selectedFileId);
 
-      alert("ลบคอลัมน์แล้ว");
+      // alert("ลบคอลัมน์แล้ว");
+      showSuccess("ลบคอลัมน์แล้ว 🗑️");
     } catch (e) {
       console.error(e);
       setError("ลบคอลัมน์ไม่สำเร็จ");
@@ -352,27 +436,73 @@ const LeadGroupReviewPage = () => {
       setSendingSheet(true);
       setError("");
 
-      const { id: userId, username } = getUserInfo();
       const excelFileId = Number(selectedFileId);
-      const blob = await fetchFileAsBlob(excelFileId);
+      const excelSheetId = Number(activeSheetId);
 
+      const sheetName = activeSheet?.sheet_name || "";
+      const kind = detectSheetKind(sheetName);
+
+      // ✅ confirm ตาม kind
+      if (kind === SHEET_KIND.OTHER) {
+        const ok = window.confirm(
+          `⚠️ ชีทนี้ไม่ชัดว่าเป็น Input หรือ Lead\n` +
+          `กำลังจะส่งชีท: ${sheetSummaryText(activeSheet)}\n\n` +
+          `ต้องการส่งไปประมวลผลต่อหรือไม่?\n` +
+          `หมายเหตุ: OTHER จะส่งเข้า INPUT webhook (default)`
+        );
+        if (!ok) return;
+      } else {
+        const ok = window.confirm(
+          `กำลังจะส่งชีทประเภท: ${kind.toUpperCase()}\n` +
+          `ชีท: ${sheetSummaryText(activeSheet)}\n\n` +
+          `ยืนยันส่งไปประมวลผล?`
+        );
+        if (!ok) return;
+      }
+
+      // ✅ token ล่าสุด
+      const tokenNow = localStorage.getItem("token");
+      if (!tokenNow) return alert("ไม่พบ token กรุณา login ใหม่");
+
+      // ✅ ต้องมีไฟล์จริง (ไว้ส่งไป n8n)
+      if (!selectedFile) return alert("กรุณาเลือกไฟล์ (File) ก่อน");
+
+      // ✅ สร้างไฟล์ .xlsx จาก export API
+      const blob = await fetchFileAsBlob(excelFileId);
       const filename =
         selectedFile?.original_name || `export_${excelFileId}.xlsx`;
+
       const realFile = new File([blob], filename, {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       });
 
-      // ต้องมี file จริง (ถ้า n8n ต้องรับไฟล์)
-      if (!selectedFile) return alert("กรุณาเลือกไฟล์ (File) ก่อน");
+      const { id: userId, username } = getUserInfo();
 
-      const excelSheetId = Number(activeSheetId);
+      // ✅ (optional) กันส่งซ้ำ: ถ้าชีทเดิม -> confirm
+      const last = getLastSent(excelFileId);
+      if (last && Number(last.excel_sheet_id) === Number(excelSheetId)) {
+        const ok = window.confirm(
+          `⚠️ คุณกำลังจะส่งชีทเดิมซ้ำ\n` +
+          `ล่าสุดส่ง: "${last.sheet_name}" (${String(
+            last.kind || ""
+          ).toUpperCase()}) เวลา ${last.sent_at}\n\n` +
+          `ยืนยันส่งซ้ำหรือไม่?`
+        );
+        if (!ok) return;
+      }
 
+      // ✅ ฟอร์มส่งไป n8n
       const n8nForm = new FormData();
       n8nForm.append("userId", String(userId));
       n8nForm.append("excel_file_id", String(excelFileId));
       n8nForm.append("excel_sheet_id", String(excelSheetId));
       n8nForm.append("file", realFile);
-      n8nForm.append("sheet_name", activeSheet.sheet_name);
+      n8nForm.append("sheet_name", sheetName);
+
+      // ส่งข้อมูลช่วย debug/route
+      n8nForm.append("sheet_kind", kind);
+      n8nForm.append("last_sent", JSON.stringify(last || null));
+      n8nForm.append("token", tokenNow);
 
       n8nForm.append(
         "meta",
@@ -385,39 +515,67 @@ const LeadGroupReviewPage = () => {
           uploadedAt: new Date().toISOString(),
           excel_file_id: excelFileId,
           excel_sheet_id: excelSheetId,
-          sheet_name: activeSheet?.sheet_name,
+          sheet_name: sheetName,
+          sheet_kind: kind,
+          last_sent: last || null,
+          token: tokenNow,
         })
       );
 
-      const n8nUrl = "http://localhost:5678/webhook-test/A-excel";
-      const resp = await fetch(n8nUrl, {
-        method: "POST",
-        body: n8nForm,
+      // ✅ เลือก webhook ตาม kind (นี่แหละที่ต้องการ)
+      const n8nUrl = pickN8nUrlByKind(kind);
+
+      console.log("[sendActiveSheetToProcess]", {
+        excelFileId,
+        excelSheetId,
+        sheetName,
+        kind,
+        n8nUrl,
       });
 
-      await applyGroupsToSheet(excelSheetId);
+      const resp = await fetch(n8nUrl, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${tokenNow}`,
+          "x-auth-token": tokenNow,
+          "x-user-id": String(userId),
+        },
+        body: n8nForm,
+      });
 
       if (!resp.ok) {
         const text = await resp.text().catch(() => "");
         throw new Error(`n8n error ${resp.status}: ${text}`);
       }
 
-      alert(
-        `ส่งชีท "${activeSheet?.sheet_name || activeSheetId}" ไปประมวลผลแล้ว`
-      );
+      // ✅ เก็บ last_sent (ไว้กันส่งซ้ำ / debug เฉย ๆ)
+      setLastSent(excelFileId, {
+        excel_sheet_id: excelSheetId,
+        sheet_name: sheetName,
+        kind,
+        sent_at: new Date().toISOString(),
+      });
+
+      // ✅ apply หลังส่ง n8n สำเร็จ (เหมือนเดิม)
+      await applyGroupsToSheet(excelSheetId);
+
+      // alert(
+      //   `ส่งชีท "${
+      //     sheetName || activeSheetId
+      //   }" (${kind.toUpperCase()}) ไปประมวลผลแล้ว`
+      // );
+      showSuccess(`ส่งชีท "${sheetName || activeSheetId}" ไปประมวลผลแล้ว ✅`);
 
       setQueuePage(1);
       fetchQueue(1, queueLimit);
 
-      const keepSheetId = Number(activeSheetId);
-
       setPage(1);
-      fetchSheetRows(keepSheetId, 1, rowsLimit);
+      fetchSheetRows(excelSheetId, 1, rowsLimit);
 
       if (activeSheetId) {
-        fetchColumns(activeSheetId); // เผื่อโครงสร้างเปลี่ยน
-        fetchSheetRows(activeSheetId, 1, rowsLimit); // โหลดตารางใหม่
-        fetchSheets(selectedFileId); // อัปเดต meta ของชีท
+        fetchColumns(activeSheetId);
+        fetchSheetRows(activeSheetId, 1, rowsLimit);
+        fetchSheets(selectedFileId);
       }
     } catch (err) {
       console.error(err);
@@ -508,8 +666,8 @@ const LeadGroupReviewPage = () => {
         Number.isFinite(data?.total_pages) && data.total_pages > 0
           ? data.total_pages
           : Number.isFinite(data?.total)
-          ? Math.max(1, Math.ceil(data.total / limitNo))
-          : null;
+            ? Math.max(1, Math.ceil(data.total / limitNo))
+            : null;
       if (totalPages != null) setQueueTotalPages(totalPages);
 
       const pageNow = data?.page ?? pageNo;
@@ -517,8 +675,8 @@ const LeadGroupReviewPage = () => {
         totalPages != null
           ? pageNow < totalPages
           : typeof data?.has_more === "boolean"
-          ? data.has_more
-          : list.length === limitNo;
+            ? data.has_more
+            : list.length === limitNo;
       setQueueHasMore(hasMore);
     } catch (err) {
       console.error(err);
@@ -666,19 +824,44 @@ const LeadGroupReviewPage = () => {
 
   // ===== ROWS =====
   const fetchSheetRows = async (sheetId, pageNo = 1, limitNo = rowsLimit) => {
-    if (!sheetId) return;
+    if (!sheetId) {
+      console.warn("[fetchSheetRows] missing sheetId");
+      return;
+    }
 
     try {
       setRowsLoading(true);
       setRowsError("");
+
+      console.log("[fetchSheetRows] request", {
+        sheetId,
+        pageNo,
+        limitNo,
+        url: `/sheets/${sheetId}/rows`,
+      });
 
       const res = await api.get(`/sheets/${sheetId}/rows`, {
         params: { page: pageNo, limit: limitNo },
         headers: getAuthHeader(),
       });
 
+      console.log("[fetchSheetRows] response status", res.status);
+      console.log("[fetchSheetRows] response data", res.data);
+
       const data = res.data || {};
-      const list = Array.isArray(data?.rows) ? data.rows : [];
+      const list = Array.isArray(data?.rows)
+        ? data.rows
+        : Array.isArray(data)
+          ? data
+          : [];
+
+      console.log("[fetchSheetRows] parsed", {
+        page: data?.page,
+        limit: data?.limit,
+        total: data?.total,
+        rowsLength: list.length,
+        firstRow: list[0],
+      });
 
       setSheetRows(list);
       setPage(data?.page ?? pageNo);
@@ -687,9 +870,21 @@ const LeadGroupReviewPage = () => {
         typeof data?.has_more === "boolean"
           ? data.has_more
           : list.length === limitNo;
+
       setRowsHasMore(hasMore);
+
+      console.log("[fetchSheetRows] state set", {
+        setPage: data?.page ?? pageNo,
+        setRowsHasMore: hasMore,
+      });
     } catch (err) {
-      console.error(err);
+      console.error("[fetchSheetRows] error", err);
+      console.log(
+        "[fetchSheetRows] error response",
+        err?.response?.status,
+        err?.response?.data
+      );
+
       setRowsError("โหลดข้อมูลแถวไม่สำเร็จ");
       setSheetRows([]);
       setRowsHasMore(false);
@@ -1035,7 +1230,8 @@ const LeadGroupReviewPage = () => {
       if (!excelFileId)
         throw new Error("Upload DB สำเร็จแต่ไม่ได้ file id กลับมา");
 
-      alert("อัปโหลดไฟล์สำเร็จ (ยังไม่ส่งชีท)");
+      // alert("อัปโหลดไฟล์สำเร็จ (ยังไม่ส่งชีท)");
+      showSuccess("อัปโหลดไฟล์สำเร็จ ✨");
 
       await fetchFiles();
       setSelectedFileId(String(excelFileId));
@@ -1134,6 +1330,13 @@ const LeadGroupReviewPage = () => {
     <div
       style={{ padding: 20, fontFamily: "sans-serif", background: "#fafafa" }}
     >
+      {(uploading || sendingSheet) && (
+        <CuteLoadingOverlay
+          text={uploading ? "กำลังอัปโหลดไฟล์..." : "กำลังส่งไปประมวลผล..."}
+        />
+      )}
+      {successOverlay && <CuteSuccessOverlay text={successOverlay.text} />}
+
       <h1 style={{ marginTop: 0 }}>Lead Group Review</h1>
 
       {/* ===== UPLOAD + FILE PICKER ===== */}
@@ -1592,9 +1795,8 @@ const LeadGroupReviewPage = () => {
                       type="button"
                       onClick={() => setActiveSheetId(sh.id)}
                       style={{ ...tabStyle, ...(active ? tabActiveStyle : {}) }}
-                      title={`rows: ${sh.row_count ?? "-"} cols: ${
-                        sh.col_count ?? "-"
-                      }`}
+                      title={`rows: ${sh.row_count ?? "-"} cols: ${sh.col_count ?? "-"
+                        }`}
                     >
                       {sh.sheet_name || `Sheet ${Number(sh.sheet_index) + 1}`}
                     </button>
@@ -2089,6 +2291,91 @@ const LeadGroupReviewPage = () => {
 };
 
 // ===== STYLES =====
+
+const loadingOverlay = {
+  position: "fixed",
+  inset: 0,
+  background: "rgba(250,250,250,0.72)",
+  backdropFilter: "blur(6px)",
+  WebkitBackdropFilter: "blur(6px)",
+  zIndex: 9999,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: 16,
+};
+
+const loadingCard = {
+  width: "min(420px, 92vw)",
+  borderRadius: 18,
+  background: "#fff",
+  border: "1px solid rgba(0,0,0,0.08)",
+  boxShadow: "0 12px 40px rgba(0,0,0,0.10)",
+  padding: "18px 18px 16px",
+  animation: "popIn 160ms ease-out",
+  textAlign: "center",
+};
+
+const loadingIconWrap = {
+  position: "relative",
+  width: 72,
+  height: 72,
+  margin: "4px auto 10px",
+  display: "grid",
+  placeItems: "center",
+};
+
+const loadingSpinner = {
+  width: 56,
+  height: 56,
+  borderRadius: "50%",
+  border: "4px solid rgba(0,0,0,0.10)",
+  borderTopColor: "rgba(0,0,0,0.85)",
+  animation: "spin 0.9s linear infinite",
+};
+
+const loadingSparkle = {
+  position: "absolute",
+  right: 2,
+  top: 2,
+  fontSize: 18,
+  animation: "floaty 1.2s ease-in-out infinite",
+};
+
+const loadingTitle = {
+  fontWeight: 800,
+  fontSize: 16,
+  color: "#111",
+  marginTop: 4,
+};
+
+const loadingSub = {
+  fontSize: 13,
+  color: "#666",
+  marginTop: 6,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 6,
+};
+
+const loadingHint = {
+  fontSize: 12,
+  color: "#888",
+  marginTop: 8,
+};
+
+const dotBounceWrap = {
+  display: "inline-flex",
+  gap: 4,
+  marginLeft: 2,
+};
+
+const dotBounce = {
+  display: "inline-block",
+  animation: "bounceDot 650ms ease-in-out infinite",
+};
+
 const panelStyle = {
   border: "1px solid #e6e6e6",
   background: "#fff",
@@ -2225,6 +2512,78 @@ const selectSmall = {
   background: "#fff",
 };
 
+const successIconWrap = {
+  position: "relative",
+  width: 72,
+  height: 72,
+  margin: "4px auto 10px",
+  display: "grid",
+  placeItems: "center",
+};
+
+const successCircle = {
+  width: 56,
+  height: 56,
+  borderRadius: "50%",
+  border: "3px solid rgba(0,0,0,0.10)",
+  display: "grid",
+  placeItems: "center",
+  background: "rgba(0,0,0,0.02)",
+  animation: "popIn 160ms ease-out",
+};
+
+const successCheck = {
+  fontSize: 28,
+  fontWeight: 900,
+  lineHeight: "28px",
+  animation: "checkPop 420ms cubic-bezier(.2,1.4,.3,1) forwards",
+  transform: "scale(0.6)",
+  opacity: 0,
+};
+
+const successSparkle = {
+  position: "absolute",
+  right: 2,
+  top: 2,
+  fontSize: 18,
+  animation: "floaty 1.2s ease-in-out infinite",
+};
+
+const CuteSuccessOverlay = ({ text = "สำเร็จแล้ว ✅" }) => {
+  return (
+    <div style={loadingOverlay}>
+      <div style={loadingCard}>
+        <div style={successIconWrap}>
+          <div style={successCircle}>
+            <div style={successCheck}>✓</div>
+          </div>
+          <div style={successSparkle}>✨</div>
+        </div>
+
+        <div style={loadingTitle}>{text}</div>
+        <div style={loadingSub}>
+          เรียบร้อยแล้ว
+          <span style={dotBounceWrap}>
+            <span style={{ ...dotBounce, animationDelay: "0ms" }}>•</span>
+            <span style={{ ...dotBounce, animationDelay: "150ms" }}>•</span>
+            <span style={{ ...dotBounce, animationDelay: "300ms" }}>•</span>
+          </span>
+        </div>
+
+        <style>
+          {`
+            @keyframes checkPop {
+              0% { transform: scale(0.6); opacity: 0; }
+              60% { transform: scale(1.12); opacity: 1; }
+              100% { transform: scale(1); opacity: 1; }
+            }
+          `}
+        </style>
+      </div>
+    </div>
+  );
+};
+
 const statusPill = (status) => {
   const base = {
     display: "inline-block",
@@ -2271,6 +2630,41 @@ const excelFilterIcon = {
   background: "#fff",
   fontSize: 12,
   lineHeight: "12px",
+};
+
+const CuteLoadingOverlay = ({ text = "กำลังทำงาน..." }) => {
+  return (
+    <div style={loadingOverlay}>
+      <div style={loadingCard}>
+        <div style={loadingIconWrap}>
+          <div style={loadingSpinner} />
+          <div style={loadingSparkle}>✨</div>
+        </div>
+
+        <div style={loadingTitle}>{text}</div>
+
+        <div style={loadingSub}>
+          กรุณารอสักครู่
+          <span style={dotBounceWrap}>
+            <span style={{ ...dotBounce, animationDelay: "0ms" }}>•</span>
+            <span style={{ ...dotBounce, animationDelay: "150ms" }}>•</span>
+            <span style={{ ...dotBounce, animationDelay: "300ms" }}>•</span>
+          </span>
+        </div>
+
+        <div style={loadingHint}>อย่าปิดหน้านี้ระหว่างทำงานนะ</div>
+
+        <style>
+          {`
+            @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+            @keyframes floaty { 0%,100% { transform: translateY(0px); opacity: 0.9; } 50% { transform: translateY(-6px); opacity: 1; } }
+            @keyframes bounceDot { 0%,100% { transform: translateY(0px); opacity: 0.6; } 50% { transform: translateY(-6px); opacity: 1; } }
+            @keyframes popIn { from { transform: scale(0.98); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+          `}
+        </style>
+      </div>
+    </div>
+  );
 };
 
 export default LeadGroupReviewPage;

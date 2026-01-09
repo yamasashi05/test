@@ -391,5 +391,45 @@ router.post('/apply-to-sheet', async (req, res) => {
   }
 });
 
+router.post('/apply-lead-accounts-to-sheet', async (req, res) => {
+  // รับ sheet_id จาก Body
+  const sheetId = Number(req.body?.excel_sheet_id);
+
+  if (!sheetId) {
+    return res.status(400).json({ error: 'Invalid excel_sheet_id' });
+  }
+
+  try {
+    const [result] = await pool.query(
+      `
+      UPDATE excel_rows r
+      JOIN lead_accounts la
+        ON la.excel_row_id = r.id           -- Join ด้วย ID ของ Row (แม่นยำที่สุด)
+        AND la.excel_sheet_id = r.sheet_id  -- เพื่อความชัวร์ว่าอยู่ Sheet เดียวกัน
+      SET r.row_data = JSON_SET(
+        r.row_data,
+        '$."Group"', la.group_code,         -- อัปเดต Group Code
+        '$."Group Name"', la.group_name     -- อัปเดต Group Name
+      )
+      WHERE r.sheet_id = ?
+        AND la.status = 'approved'          -- ✅ กรองเฉพาะ Status Approved ตามที่ขอ
+        AND (la.group_code IS NOT NULL OR la.group_name IS NOT NULL) -- กันค่าว่าง
+      `,
+      [sheetId]
+    );
+
+    res.json({
+      message: 'Successfully applied approved lead accounts to sheet',
+      excel_sheet_id: sheetId,
+      affected_rows: result.affectedRows ?? 0, // จำนวนแถวที่ตรงเงื่อนไข
+      changed_rows: result.changedRows ?? 0,   // จำนวนแถวที่ข้อมูลมีการเปลี่ยนแปลงจริง
+    });
+
+  } catch (err) {
+    console.error('POST /apply-lead-accounts-to-sheet error:', err);
+    res.status(500).json({ error: 'Internal server error', details: err.message });
+  }
+});
+
 
 module.exports = router;

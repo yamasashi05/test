@@ -287,6 +287,7 @@ router.get("/:fileId/sheets/:sheetId/groups", async (req, res) => {
 });
 
 // DELETE /api/files/:fileId (delete file + related data)
+// DELETE /api/files/:fileId (delete file + related data)
 router.delete("/:fileId", async (req, res) => {
   const fileId = Number(req.params.fileId);
   const userId = req.user?.id ?? null;
@@ -298,6 +299,7 @@ router.delete("/:fileId", async (req, res) => {
     conn = await db.getConnection();
     await conn.beginTransaction();
 
+    // lock file row
     const [fileRows] = await conn.query(
       `SELECT id FROM excel_files WHERE id = ? AND user_id = ? FOR UPDATE`,
       [fileId, userId]
@@ -315,12 +317,27 @@ router.delete("/:fileId", async (req, res) => {
     const sheetIds = sheetRows.map((s) => s.id);
 
     if (sheetIds.length) {
-      await conn.query(
-        `DELETE FROM lead_group_review_queue WHERE excel_row_id IN (
-          SELECT r.id FROM excel_rows r WHERE r.sheet_id IN (?)
-        )`,
+      // 0) หา row ids ไว้ใช้ลบแบบเร็ว/ชัดเจน
+      const [rowRows] = await conn.query(
+        `SELECT id FROM excel_rows WHERE sheet_id IN (?)`,
         [sheetIds]
       );
+      const rowIds = rowRows.map((r) => r.id);
+
+      // 1) ลบ lead_accounts ก่อน (ติด FK RESTRICT ไปที่ batch/sheet/row)
+      // - ลบด้วย sheet_id ก็พอ แต่ใส่ rowIds ช่วยให้ชัดเจน
+      await conn.query(
+        `DELETE FROM lead_accounts WHERE excel_sheet_id IN (?)`,
+        [sheetIds]
+      );
+
+      // 2) ลบ queue (ของเดิม) โดยใช้ rowIds หรือ sheetIds
+      if (rowIds.length) {
+        await conn.query(
+          `DELETE FROM lead_group_review_queue WHERE excel_row_id IN (?)`,
+          [rowIds]
+        );
+      }
 
       await conn.query(
         `DELETE FROM lead_group_review_queue WHERE batch_id IN (
@@ -329,20 +346,19 @@ router.delete("/:fileId", async (req, res) => {
         [sheetIds]
       );
 
+      // 3) ลบ batch master
       await conn.query(
         `DELETE FROM lead_group_batch WHERE excel_sheet_id IN (?)`,
         [sheetIds]
       );
 
-      await conn.query(`DELETE FROM excel_rows WHERE sheet_id IN (?)`, [
-        sheetIds,
-      ]);
-      await conn.query(`DELETE FROM excel_columns WHERE sheet_id IN (?)`, [
-        sheetIds,
-      ]);
+      // 4) ลบ raw excel data
+      await conn.query(`DELETE FROM excel_rows WHERE sheet_id IN (?)`, [sheetIds]);
+      await conn.query(`DELETE FROM excel_columns WHERE sheet_id IN (?)`, [sheetIds]);
       await conn.query(`DELETE FROM excel_sheets WHERE id IN (?)`, [sheetIds]);
     }
 
+    // 5) ลบไฟล์
     await conn.query(`DELETE FROM excel_files WHERE id = ?`, [fileId]);
 
     await conn.commit();
@@ -359,5 +375,6 @@ router.delete("/:fileId", async (req, res) => {
       .json({ message: "Delete failed", error: String(err.message || err) });
   }
 });
+
 
 module.exports = router;
