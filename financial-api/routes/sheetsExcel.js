@@ -322,6 +322,45 @@ router.get("/:sheetId/rows", async (req, res) => {
   }
 });
 
+// POST /api/sheets/:sheetId/rows
+// หน้าที่: บันทึกข้อมูลดิบ (Raw Data) ลงตาราง excel_rows ทีละแถว
+router.post('/sheets/:sheetId/rows', async (req, res) => {
+  const sheetId = Number(req.params.sheetId);
+  const { row_index, row_data } = req.body;
+
+  // 1. Validate Input
+  if (!sheetId) {
+    return res.status(400).json({ error: 'Invalid sheetId' });
+  }
+  if (row_index === undefined || row_index === null) {
+    return res.status(400).json({ error: 'row_index is required' });
+  }
+  if (!row_data) {
+    return res.status(400).json({ error: 'row_data is required' });
+  }
+
+  try {
+    // 2. Insert ลงตาราง excel_rows
+    // ใช้ row_index จาก body (ที่แก้ใน n8n มาแล้ว) และแปลง row_data เป็น JSON string
+    const [result] = await db.query(
+      `INSERT INTO excel_rows (sheet_id, row_index, row_data) 
+       VALUES (?, ?, ?)`,
+      [sheetId, row_index, JSON.stringify(row_data)]
+    );
+
+    // 3. ส่ง Response กลับ
+    res.json({
+      success: true,
+      id: result.insertId, // ส่ง ID ของแถวที่เพิ่งสร้างกลับไป (เผื่อ n8n ต้องใช้)
+      message: `Row ${row_index} inserted`
+    });
+
+  } catch (err) {
+    console.error('POST /sheets/:sheetId/rows error:', err);
+    res.status(500).json({ error: 'Cannot insert row', details: err.message });
+  }
+});
+
 /** ======================================================================
  *  EDIT: SHEET
  * ====================================================================== */
@@ -515,6 +554,111 @@ router.post("/:sheetId/columns", async (req, res) => {
     conn.release();
   }
 });
+
+router.post("/:sheetId/columns/bulk", async (req, res) => {
+  const conn = await db.getConnection();
+  try {
+    const sheetId = Number(req.params.sheetId);
+    if (!Number.isFinite(sheetId) || sheetId <= 0) {
+      return res.status(400).json({ message: "Invalid sheetId" });
+    }
+
+    const columns = req.body?.columns;
+    if (!Array.isArray(columns) || columns.length === 0) {
+      return res.status(400).json({ message: "columns must be a non-empty array" });
+    }
+
+    // validate input
+    const normalized = columns.map((c, i) => {
+      const column_name = (c?.column_name ?? "").toString().trim();
+      const data_type = c?.data_type != null ? String(c.data_type) : null;
+
+      // allow undefined / null / non-number -> treated as append
+      const rawIdx = c?.column_index;
+      const hasIndex = Number.isFinite(Number(rawIdx));
+      const column_index = hasIndex ? Number(rawIdx) : null;
+
+      if (!column_name) {
+        throw Object.assign(new Error(`columns[${i}].column_name is required`), { status: 400 });
+      }
+      if (hasIndex && column_index < 0) {
+        throw Object.assign(new Error(`columns[${i}].column_index must be >= 0`), { status: 400 });
+      }
+
+      return { column_name, column_index, data_type };
+    });
+
+    await conn.beginTransaction();
+
+    // get current max index
+    const [[mx]] = await conn.query(
+      `SELECT COALESCE(MAX(column_index), -1) AS max_idx
+       FROM excel_columns
+       WHERE sheet_id=?`,
+      [sheetId]
+    );
+    let currentMax = Number(mx?.max_idx ?? -1);
+
+    const inserted = [];
+
+    for (const col of normalized) {
+      let idx;
+
+      if (Number.isFinite(col.column_index)) {
+        // clamp: if user gives too-large index, treat as append to avoid gaps
+        idx = Math.min(col.column_index, currentMax + 1);
+
+        // shift existing columns to make room
+        await conn.query(
+          `UPDATE excel_columns
+           SET column_index = column_index + 1
+           WHERE sheet_id=? AND column_index >= ?`,
+          [sheetId, idx]
+        );
+
+        // after shifting + inserting, max grows by 1
+        currentMax += 1;
+      } else {
+        // append at end
+        idx = currentMax + 1;
+        currentMax = idx;
+      }
+
+      const [ins] = await conn.query(
+        `INSERT INTO excel_columns (sheet_id, column_index, column_name, data_type)
+         VALUES (?, ?, ?, ?)`,
+        [sheetId, idx, col.column_name, col.data_type]
+      );
+
+      inserted.push({
+        id: ins.insertId,
+        column_index: idx,
+        column_name: col.column_name,
+        data_type: col.data_type,
+      });
+    }
+
+    const counts = await recalcSheetCounts(conn, sheetId);
+
+    await conn.commit();
+    return res.json({
+      message: "columns added",
+      sheetId,
+      inserted,
+      ...counts,
+    });
+  } catch (err) {
+    try { await conn.rollback(); } catch {}
+    const status = err?.status || 500;
+    console.error("POST /api/sheets/:sheetId/columns/bulk error:", err);
+    return res.status(status).json({
+      message: status === 400 ? err.message : "Cannot add columns",
+    });
+  } finally {
+    conn.release();
+  }
+});
+
 
 /**
  * PATCH /api/sheets/:sheetId/columns/:colId
@@ -844,7 +988,7 @@ router.delete("/:sheetId/columns/:colId", async (req, res) => {
  *   row_data?: object
  * }
  */
-router.post("/:sheetId/rows", async (req, res) => {
+router.post("/:sheetId/rowsv2", async (req, res) => {
   const conn = await db.getConnection();
   try {
     const sheetId = Number(req.params.sheetId);
