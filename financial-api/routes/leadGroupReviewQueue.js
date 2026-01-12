@@ -19,6 +19,19 @@ const pool = db.promise();
 router.get('/', async (req, res) => {
   try {
     const { status } = req.query;
+    const excelFileIdRaw = req.query.excel_file_id;
+    const excelSheetIdRaw = req.query.excel_sheet_id;
+    const excelFileId =
+      excelFileIdRaw !== undefined ? Number(excelFileIdRaw) : null;
+    const excelSheetId =
+      excelSheetIdRaw !== undefined ? Number(excelSheetIdRaw) : null;
+
+    if (excelFileIdRaw !== undefined && !excelFileId) {
+      return res.status(400).json({ error: 'Invalid excel_file_id' });
+    }
+    if (excelSheetIdRaw !== undefined && !excelSheetId) {
+      return res.status(400).json({ error: 'Invalid excel_sheet_id' });
+    }
 
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
     const limit = Math.min(
@@ -27,22 +40,43 @@ router.get('/', async (req, res) => {
     );
     const offset = (page - 1) * limit;
 
-    let whereSql = '';
+    let fromSql = 'FROM lead_group_review_queue q';
+    const conditions = [];
     const params = [];
 
     if (status) {
-      whereSql = ' WHERE status = ?';
+      conditions.push('q.status = ?');
       params.push(status);
     } else {
-      whereSql = ' WHERE status <> ?';
+      conditions.push('q.status <> ?');
       params.push('correct');
     }
+
+    if (excelFileId || excelSheetId) {
+      fromSql +=
+        ' JOIN lead_group_batch b ON b.batch_id = q.batch_id' +
+        ' JOIN excel_sheets s ON s.id = b.excel_sheet_id';
+    }
+
+    if (excelFileId) {
+      conditions.push('s.file_id = ?');
+      params.push(excelFileId);
+    }
+
+    if (excelSheetId) {
+      conditions.push('s.id = ?');
+      params.push(excelSheetId);
+    }
+
+    const whereSql = conditions.length
+      ? ` WHERE ${conditions.join(' AND ')}`
+      : '';
 
     // count total
     const [[countRow]] = await pool.query(
       `
       SELECT COUNT(*) AS total
-      FROM lead_group_review_queue
+      ${fromSql}
       ${whereSql}
       `,
       params
@@ -53,10 +87,10 @@ router.get('/', async (req, res) => {
     // fetch rows
     const [rows] = await pool.query(
       `
-      SELECT *
-      FROM lead_group_review_queue
+      SELECT q.*
+      ${fromSql}
       ${whereSql}
-      ORDER BY updated_at DESC
+      ORDER BY q.updated_at DESC
       LIMIT ? OFFSET ?
       `,
       [...params, limit, offset]
@@ -208,6 +242,10 @@ router.put('/:queueId/status', async (req, res) => {
     const row = rows[0];
 
     if (status === 'approved') {
+      const finalGroupId = row.suggested_group_id || null;
+      const finalGroupCode = row.suggested_group_code || null;
+      const finalGroupName = row.suggested_group_name || null;
+
       await conn.query(
         `
         UPDATE lead_group_review_queue
@@ -220,17 +258,17 @@ router.put('/:queueId/status', async (req, res) => {
         WHERE queue_id = ?
         `,
         [
-          row.suggested_group_id,
-          row.suggested_group_code,
-          row.suggested_group_name,
+          finalGroupId,
+          finalGroupCode,
+          finalGroupName,
           queueId,
         ]
       );
 
       if (
-        row.suggested_group_id &&
-        row.suggested_group_code &&
-        row.suggested_group_name &&
+        finalGroupId &&
+        finalGroupCode &&
+        finalGroupName &&
         row.account_name
       ) {
         await conn.query(
@@ -251,7 +289,7 @@ router.put('/:queueId/status', async (req, res) => {
 
       if (
         row.excel_row_id &&
-        (row.suggested_group_code || row.suggested_group_name)
+        (finalGroupCode || finalGroupName)
       ) {
         await conn.query(
           `
@@ -264,9 +302,216 @@ router.put('/:queueId/status', async (req, res) => {
           WHERE id = ?
           `,
           [
-            row.suggested_group_code || null,
-            row.suggested_group_name || null,
+            finalGroupCode,
+            finalGroupName,
             row.excel_row_id,
+          ]
+        );
+      }
+
+      let resolvedExcelRowId = row.excel_row_id || null;
+      if (!resolvedExcelRowId && row.batch_id && row.account_code) {
+        const [rowIdRows] = await conn.query(
+          `
+          SELECT r.id
+          FROM lead_group_batch b
+          JOIN excel_rows r
+            ON r.sheet_id = b.excel_sheet_id
+          WHERE b.batch_id = ?
+            AND TRIM(JSON_UNQUOTE(JSON_EXTRACT(r.row_data, '$."Account code"'))) = TRIM(?)
+          LIMIT 1
+          `,
+          [row.batch_id, row.account_code]
+        );
+        resolvedExcelRowId = rowIdRows?.[0]?.id || null;
+      }
+
+      const [inputRowRows] = resolvedExcelRowId
+        ? await conn.query(
+          'SELECT row_data FROM excel_rows WHERE id = ? LIMIT 1',
+          [resolvedExcelRowId]
+        )
+        : [[]];
+      const inputRowDataRaw = inputRowRows?.[0]?.row_data ?? null;
+      let inputRowData = {};
+      if (typeof inputRowDataRaw === 'string') {
+        try {
+          inputRowData = JSON.parse(inputRowDataRaw || '{}');
+        } catch {
+          inputRowData = {};
+        }
+      } else if (inputRowDataRaw && typeof inputRowDataRaw === 'object') {
+        inputRowData = inputRowDataRaw;
+      }
+
+      const getValueByAliases = (obj, aliases) => {
+        if (!obj) return null;
+        const keys = Object.keys(obj);
+        const map = new Map(
+          keys.map((k) => [String(k).trim().toLowerCase(), k])
+        );
+        for (const a of aliases) {
+          const hit = map.get(String(a).trim().toLowerCase());
+          if (hit) return obj[hit];
+        }
+        return null;
+      };
+
+      const accountCode =
+        row.account_code ||
+        getValueByAliases(inputRowData, ['Account code', 'Account Code']) ||
+        null;
+      const accountName =
+        row.account_name ||
+        getValueByAliases(inputRowData, ['Account name', 'Account Name']) ||
+        null;
+
+      const balanceCandidate =
+        getValueByAliases(inputRowData, [
+          'Balance',
+          'balance',
+          'Current balance',
+          'Current Balance',
+          'current_balance',
+        ]) ??
+        row.balance_raw ??
+        row.current_balance ??
+        null;
+
+      const parseNumber = (value) => {
+        if (value === null || value === undefined) return { num: null, raw: null };
+        const raw = String(value).trim();
+        if (raw === '' || raw === '-' || raw.toLowerCase() === 'null') {
+          return { num: null, raw };
+        }
+        const cleaned = raw.replace(/,/g, '');
+        const num = Number(cleaned);
+        if (Number.isNaN(num)) return { num: null, raw };
+        return { num, raw };
+      };
+
+      const { num: balanceNumber, raw: balanceRawText } = parseNumber(balanceCandidate);
+      const currentBalance = balanceNumber !== null
+        ? balanceNumber
+        : (Number.isFinite(Number(row.current_balance)) ? Number(row.current_balance) : null);
+
+      let leadSheetId = null;
+      if (row.batch_id) {
+        const [[batchRow]] = await conn.query(
+          'SELECT excel_sheet_id FROM lead_group_batch WHERE batch_id = ?',
+          [row.batch_id]
+        );
+        if (batchRow?.excel_sheet_id) {
+          const [[fileRow]] = await conn.query(
+            'SELECT file_id FROM excel_sheets WHERE id = ?',
+            [batchRow.excel_sheet_id]
+          );
+          if (fileRow?.file_id) {
+            const [[leadSheet]] = await conn.query(
+              `
+              SELECT id
+              FROM excel_sheets
+              WHERE file_id = ?
+                AND LOWER(sheet_name) LIKE '%lead%'
+              ORDER BY
+                CASE
+                  WHEN LOWER(sheet_name) = 'lead' THEN 0
+                  WHEN LOWER(sheet_name) LIKE 'lead%' THEN 1
+                  WHEN LOWER(sheet_name) LIKE '%lead%' THEN 2
+                  ELSE 3
+                END,
+                sheet_index ASC
+              LIMIT 1
+              `,
+              [fileRow.file_id]
+            );
+            leadSheetId = leadSheet?.id || null;
+          }
+        }
+      }
+
+      let leadRowId = null;
+      if (leadSheetId && accountCode) {
+        const [leadRows] = await conn.query(
+          `
+          SELECT id, row_index
+          FROM excel_rows
+          WHERE sheet_id = ?
+            AND JSON_UNQUOTE(JSON_EXTRACT(row_data, '$."Account code"')) = ?
+          LIMIT 1
+          `,
+          [leadSheetId, accountCode]
+        );
+        if (leadRows.length) {
+          leadRowId = leadRows[0].id;
+          await conn.query(
+            `
+            UPDATE excel_rows
+            SET row_data = JSON_SET(
+              row_data,
+              '$."Group"', ?,
+              '$."Group Name"', ?,
+              '$."Account name"', COALESCE(JSON_EXTRACT(row_data, '$."Account name"'), ?)
+            )
+            WHERE id = ?
+            `,
+            [finalGroupCode, finalGroupName, accountName, leadRowId]
+          );
+        }
+      }
+
+      if (leadSheetId && !leadRowId && accountCode) {
+        const [[maxRow]] = await conn.query(
+          'SELECT MAX(row_index) AS max_index FROM excel_rows WHERE sheet_id = ?',
+          [leadSheetId]
+        );
+        const nextRowIndex = Number(maxRow?.max_index || 0) + 1;
+        const newRowData = {
+          'Account code': accountCode,
+          'Account name': accountName,
+          'Group': finalGroupCode,
+          'Group Name': finalGroupName,
+          'Balance': currentBalance ?? balanceRaw ?? null,
+        };
+
+        const [insertRes] = await conn.query(
+          `
+          INSERT INTO excel_rows (sheet_id, row_index, row_data)
+          VALUES (?, ?, ?)
+          `,
+          [leadSheetId, nextRowIndex, JSON.stringify(newRowData)]
+        );
+        leadRowId = insertRes.insertId || null;
+        await conn.query(
+          'UPDATE excel_sheets SET row_count = COALESCE(row_count, 0) + 1 WHERE id = ?',
+          [leadSheetId]
+        );
+      }
+
+      if (leadSheetId && leadRowId && accountCode) {
+        await conn.query(
+          `
+          INSERT INTO lead_accounts
+            (batch_id, excel_sheet_id, excel_row_id, account_code, account_name, current_balance, balance_raw, status, group_code, group_name)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 'approved', ?, ?)
+          ON DUPLICATE KEY UPDATE
+            account_name = VALUES(account_name),
+            current_balance = VALUES(current_balance),
+            balance_raw = VALUES(balance_raw),
+            status = VALUES(status),
+            group_code = VALUES(group_code),
+            group_name = VALUES(group_name)
+          `,
+          [
+            row.batch_id || null,
+            leadSheetId,
+            leadRowId,
+            accountCode,
+            accountName,
+            currentBalance,
+            balanceRawText,
+            finalGroupCode,
+            finalGroupName,
           ]
         );
       }

@@ -8,7 +8,7 @@ const API_BASE_URL = "http://localhost:3000/api";
 const SHEET_KIND = {
   INPUT: "Input",
   LEAD: "Lead",
-  OTHER: "other",
+  OTHER: "Other",
 };
 
 // ===== N8N WEBHOOKS =====
@@ -517,10 +517,10 @@ const LeadGroupReviewPage = () => {
       if (last && Number(last.excel_sheet_id) === Number(excelSheetId)) {
         const ok = window.confirm(
           `⚠️ คุณกำลังจะส่งชีทเดิมซ้ำ\n` +
-            `ล่าสุดส่ง: "${last.sheet_name}" (${String(
-              last.kind || ""
-            ).toUpperCase()}) เวลา ${last.sent_at}\n\n` +
-            `ยืนยันส่งซ้ำหรือไม่?`
+          `ล่าสุดส่ง: "${last.sheet_name}" (${String(
+            last.kind || ""
+          ).toUpperCase()}) เวลา ${last.sent_at}\n\n` +
+          `ยืนยันส่งซ้ำหรือไม่?`
         );
         if (!ok) return;
       }
@@ -568,7 +568,7 @@ const LeadGroupReviewPage = () => {
         n8nUrl,
       });
 
-      const resp = await fetch(n8nUrl, {
+      const resp = await fetch('http://localhost:5678/webhook-test/7c1777aa-7b05-4ad7-90f2-12fe0f765e1', {
         method: "POST",
         headers: {
           Authorization: `Bearer ${tokenNow}`,
@@ -579,8 +579,14 @@ const LeadGroupReviewPage = () => {
       });
 
       if (!resp.ok) {
-        const text = await resp.text().catch(() => "");
-        throw new Error(`n8n error ${resp.status}: ${text}`);
+        let msg = "";
+        try {
+          const j = await resp.json();
+          msg = j?.message || JSON.stringify(j);
+        } catch {
+          msg = await resp.text().catch(() => "");
+        }
+        throw new Error(`n8n error ${resp.status}: ${msg}`);
       }
 
       // ✅ เก็บ last_sent (ไว้กันส่งซ้ำ / debug เฉย ๆ)
@@ -704,8 +710,8 @@ const LeadGroupReviewPage = () => {
         Number.isFinite(data?.total_pages) && data.total_pages > 0
           ? data.total_pages
           : Number.isFinite(data?.total)
-          ? Math.max(1, Math.ceil(data.total / limitNo))
-          : null;
+            ? Math.max(1, Math.ceil(data.total / limitNo))
+            : null;
       if (totalPages != null) setQueueTotalPages(totalPages);
 
       const pageNow = data?.page ?? pageNo;
@@ -713,8 +719,8 @@ const LeadGroupReviewPage = () => {
         totalPages != null
           ? pageNow < totalPages
           : typeof data?.has_more === "boolean"
-          ? data.has_more
-          : list.length === limitNo;
+            ? data.has_more
+            : list.length === limitNo;
       setQueueHasMore(hasMore);
     } catch (err) {
       console.error(err);
@@ -890,8 +896,8 @@ const LeadGroupReviewPage = () => {
       const list = Array.isArray(data?.rows)
         ? data.rows
         : Array.isArray(data)
-        ? data
-        : [];
+          ? data
+          : [];
 
       console.log("[fetchSheetRows] parsed", {
         page: data?.page,
@@ -1861,9 +1867,8 @@ const LeadGroupReviewPage = () => {
                       type="button"
                       onClick={() => setActiveSheetId(sh.id)}
                       style={{ ...tabStyle, ...(active ? tabActiveStyle : {}) }}
-                      title={`rows: ${sh.row_count ?? "-"} cols: ${
-                        sh.col_count ?? "-"
-                      }`}
+                      title={`rows: ${sh.row_count ?? "-"} cols: ${sh.col_count ?? "-"
+                        }`}
                     >
                       {sh.sheet_name || `Sheet ${Number(sh.sheet_index) + 1}`}
                     </button>
