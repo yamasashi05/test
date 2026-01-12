@@ -309,10 +309,27 @@ router.put('/:queueId/status', async (req, res) => {
         );
       }
 
-      const [inputRowRows] = row.excel_row_id
+      let resolvedExcelRowId = row.excel_row_id || null;
+      if (!resolvedExcelRowId && row.batch_id && row.account_code) {
+        const [rowIdRows] = await conn.query(
+          `
+          SELECT r.id
+          FROM lead_group_batch b
+          JOIN excel_rows r
+            ON r.sheet_id = b.excel_sheet_id
+          WHERE b.batch_id = ?
+            AND TRIM(JSON_UNQUOTE(JSON_EXTRACT(r.row_data, '$."Account code"'))) = TRIM(?)
+          LIMIT 1
+          `,
+          [row.batch_id, row.account_code]
+        );
+        resolvedExcelRowId = rowIdRows?.[0]?.id || null;
+      }
+
+      const [inputRowRows] = resolvedExcelRowId
         ? await conn.query(
           'SELECT row_data FROM excel_rows WHERE id = ? LIMIT 1',
-          [row.excel_row_id]
+          [resolvedExcelRowId]
         )
         : [[]];
       const inputRowDataRaw = inputRowRows?.[0]?.row_data ?? null;
@@ -327,26 +344,56 @@ router.put('/:queueId/status', async (req, res) => {
         inputRowData = inputRowDataRaw;
       }
 
+      const getValueByAliases = (obj, aliases) => {
+        if (!obj) return null;
+        const keys = Object.keys(obj);
+        const map = new Map(
+          keys.map((k) => [String(k).trim().toLowerCase(), k])
+        );
+        for (const a of aliases) {
+          const hit = map.get(String(a).trim().toLowerCase());
+          if (hit) return obj[hit];
+        }
+        return null;
+      };
+
       const accountCode =
         row.account_code ||
-        inputRowData['Account code'] ||
-        inputRowData['Account Code'] ||
+        getValueByAliases(inputRowData, ['Account code', 'Account Code']) ||
         null;
       const accountName =
         row.account_name ||
-        inputRowData['Account name'] ||
-        inputRowData['Account Name'] ||
+        getValueByAliases(inputRowData, ['Account name', 'Account Name']) ||
         null;
 
-      const balanceRaw =
-        inputRowData['Balance'] ??
-        inputRowData['balance'] ??
+      const balanceCandidate =
+        getValueByAliases(inputRowData, [
+          'Balance',
+          'balance',
+          'Current balance',
+          'Current Balance',
+          'current_balance',
+        ]) ??
+        row.balance_raw ??
+        row.current_balance ??
         null;
-      const balanceNumber = balanceRaw != null && balanceRaw !== ''
-        ? Number(balanceRaw)
-        : null;
-      const currentBalance = Number.isFinite(balanceNumber) ? balanceNumber : null;
-      const balanceRawText = balanceRaw != null ? String(balanceRaw) : null;
+
+      const parseNumber = (value) => {
+        if (value === null || value === undefined) return { num: null, raw: null };
+        const raw = String(value).trim();
+        if (raw === '' || raw === '-' || raw.toLowerCase() === 'null') {
+          return { num: null, raw };
+        }
+        const cleaned = raw.replace(/,/g, '');
+        const num = Number(cleaned);
+        if (Number.isNaN(num)) return { num: null, raw };
+        return { num, raw };
+      };
+
+      const { num: balanceNumber, raw: balanceRawText } = parseNumber(balanceCandidate);
+      const currentBalance = balanceNumber !== null
+        ? balanceNumber
+        : (Number.isFinite(Number(row.current_balance)) ? Number(row.current_balance) : null);
 
       let leadSheetId = null;
       if (row.batch_id) {
