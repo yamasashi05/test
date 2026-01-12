@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import axios from "axios";
 import * as XLSX from "xlsx";
 
@@ -6,8 +6,8 @@ import * as XLSX from "xlsx";
 const API_BASE_URL = "http://localhost:3000/api";
 
 const SHEET_KIND = {
-  INPUT: "input",
-  LEAD: "lead",
+  INPUT: "Input",
+  LEAD: "Lead",
   OTHER: "other",
 };
 
@@ -135,6 +135,10 @@ const LeadGroupReviewPage = () => {
 
   const [successOverlay, setSuccessOverlay] = useState(null);
 
+  const fileInputRef = useRef(null);
+
+  const [loadingMinimized, setLoadingMinimized] = useState(false);
+
   // ===== EDIT STATE (QUEUE) =====
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -174,6 +178,15 @@ const LeadGroupReviewPage = () => {
     setSuccessOverlay({ text: text || "สำเร็จแล้ว" });
     window.setTimeout(() => setSuccessOverlay(null), ms);
   };
+
+  // const [expandedReasons, setExpandedReasons] = useState({});
+
+  // const toggleReason = (id) => {
+  //   setExpandedReasons((prev) => ({
+  //     ...prev,
+  //     [id]: !prev[id],
+  //   }));
+  // };
 
   const createSheet = async () => {
     if (!selectedFileId) return alert("กรุณาเลือกไฟล์ก่อน");
@@ -433,32 +446,40 @@ const LeadGroupReviewPage = () => {
     if (!activeSheetId) return alert("กรุณาเลือกชีทก่อน");
 
     try {
+      setLoadingMinimized(false);
+
       setSendingSheet(true);
       setError("");
 
       const excelFileId = Number(selectedFileId);
       const excelSheetId = Number(activeSheetId);
 
-      const sheetName = activeSheet?.sheet_name || "";
-      const kind = detectSheetKind(sheetName);
+      // const sheetName = activeSheet?.sheet_name || "";
+      // const kind = detectSheetKind(sheetName);
 
       // ✅ confirm ตาม kind
-      if (kind === SHEET_KIND.OTHER) {
-        const ok = window.confirm(
-          `⚠️ ชีทนี้ไม่ชัดว่าเป็น Input หรือ Lead\n` +
-            `กำลังจะส่งชีท: ${sheetSummaryText(activeSheet)}\n\n` +
-            `ต้องการส่งไปประมวลผลต่อหรือไม่?\n` +
-            `หมายเหตุ: OTHER จะส่งเข้า INPUT webhook (default)`
-        );
-        if (!ok) return;
-      } else {
-        const ok = window.confirm(
-          `กำลังจะส่งชีทประเภท: ${kind.toUpperCase()}\n` +
-            `ชีท: ${sheetSummaryText(activeSheet)}\n\n` +
-            `ยืนยันส่งไปประมวลผล?`
-        );
-        if (!ok) return;
-      }
+      // if (kind === SHEET_KIND.OTHER) {
+      //   const ok = window.confirm(
+      //     `⚠️ ชีทนี้ไม่ชัดว่าเป็น Input หรือ Lead\n` +
+      //       `กำลังจะส่งชีท: ${sheetSummaryText(activeSheet)}\n\n` +
+      //       `ต้องการส่งไปประมวลผลต่อหรือไม่?\n` +
+      //       `หมายเหตุ: OTHER จะส่งเข้า INPUT webhook (default)`
+      //   );
+      //   if (!ok) return;
+      // } else {
+      //   const ok = window.confirm(
+      //     `กำลังจะส่งชีทประเภท: ${kind.toUpperCase()}\n` +
+      //       `ชีท: ${sheetSummaryText(activeSheet)}\n\n` +
+      //       `ยืนยันส่งไปประมวลผล?`
+      //   );
+      //   if (!ok) return;
+      // }
+
+      const sheetName = activeSheet?.sheet_name || "";
+      const ok = window.confirm(
+        `ยืนยันส่งชีท "${sheetName || activeSheetId}" ไปประมวลผล?`
+      );
+      if (!ok) return;
 
       // ✅ token ล่าสุด
       const tokenNow = localStorage.getItem("token");
@@ -500,7 +521,7 @@ const LeadGroupReviewPage = () => {
       n8nForm.append("sheet_name", sheetName);
 
       // ส่งข้อมูลช่วย debug/route
-      n8nForm.append("sheet_kind", kind);
+      // n8nForm.append("sheet_kind", kind);
       n8nForm.append("last_sent", JSON.stringify(last || null));
       n8nForm.append("token", tokenNow);
 
@@ -516,20 +537,21 @@ const LeadGroupReviewPage = () => {
           excel_file_id: excelFileId,
           excel_sheet_id: excelSheetId,
           sheet_name: sheetName,
-          sheet_kind: kind,
+          // sheet_kind: kind,
           last_sent: last || null,
           token: tokenNow,
         })
       );
 
       // ✅ เลือก webhook ตาม kind (นี่แหละที่ต้องการ)
-      const n8nUrl = pickN8nUrlByKind(kind);
+      const n8nUrl =
+        "http://localhost:5678/webhook-test/7c1777aa-7b05-4ad7-90f2-12fe0f765e1";
 
       console.log("[sendActiveSheetToProcess]", {
         excelFileId,
         excelSheetId,
         sheetName,
-        kind,
+        // kind,
         n8nUrl,
       });
 
@@ -552,7 +574,7 @@ const LeadGroupReviewPage = () => {
       setLastSent(excelFileId, {
         excel_sheet_id: excelSheetId,
         sheet_name: sheetName,
-        kind,
+        // kind,
         sent_at: new Date().toISOString(),
       });
 
@@ -582,6 +604,7 @@ const LeadGroupReviewPage = () => {
       setError(err?.message || "ส่งชีทไม่เสร็จ");
     } finally {
       setSendingSheet(false);
+      setLoadingMinimized(false);
     }
   };
 
@@ -1199,6 +1222,8 @@ const LeadGroupReviewPage = () => {
     if (!file) return alert("กรุณาเลือกไฟล์ Excel");
 
     try {
+      setLoadingMinimized(false);
+
       setUploading(true);
       setError("");
 
@@ -1235,6 +1260,8 @@ const LeadGroupReviewPage = () => {
 
       await fetchFiles();
       setSelectedFileId(String(excelFileId));
+      setFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
 
       const sheetList = await waitForSheets(excelFileId, {
         retries: 12,
@@ -1254,6 +1281,7 @@ const LeadGroupReviewPage = () => {
       setError(err?.message || "อัปโหลดไฟล์ไม่สำเร็จ");
     } finally {
       setUploading(false);
+      setLoadingMinimized(false);
     }
   };
 
@@ -1333,8 +1361,11 @@ const LeadGroupReviewPage = () => {
       {(uploading || sendingSheet) && (
         <CuteLoadingOverlay
           text={uploading ? "กำลังอัปโหลดไฟล์..." : "กำลังส่งไปประมวลผล..."}
+          minimized={loadingMinimized}
+          onMinimize={() => setLoadingMinimized(true)}
         />
       )}
+
       {successOverlay && <CuteSuccessOverlay text={successOverlay.text} />}
 
       <h1 style={{ marginTop: 0 }}>Lead Group Review</h1>
@@ -1366,24 +1397,27 @@ const LeadGroupReviewPage = () => {
         </div>
 
         <div
-          style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}
+          style={{ display: "grid", gridTemplateColumns: "0.5fr 1fr", gap: 12 }}
         >
           <div style={cardStyle}>
             <div style={cardTitle}>อัปโหลดไฟล์</div>
-            <form onSubmit={handleUpload}>
+            <form
+              onSubmit={handleUpload}
+              style={{ display: "flex", alignItems: "center", gap: 8 }}
+            >
               <input
+                ref={fileInputRef}
                 type="file"
-                accept=".xlsx,.xls"
+                accept=".xlsx,.xls,.xlsm"
                 onChange={handleFileChange}
+                style={{ flex: 1 }} // ✅ input กินพื้นที่ที่เหลือ
               />
-              <button
-                type="submit"
-                disabled={uploading}
-                style={{ ...btn, marginLeft: 8 }}
-              >
+
+              <button type="submit" disabled={uploading} style={btn}>
                 {uploading ? "กำลังอัปโหลด..." : "อัปโหลด"}
               </button>
             </form>
+
             {error && (
               <div style={{ marginTop: 8, color: "crimson" }}>{error}</div>
             )}
@@ -1398,11 +1432,22 @@ const LeadGroupReviewPage = () => {
               </div>
             )}
 
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <div
+              style={{
+                display: "flex",
+                gap: 8,
+                alignItems: "center",
+                flexWrap: "wrap",
+              }}
+            >
               <select
                 value={selectedFileId}
                 onChange={(e) => setSelectedFileId(e.target.value)}
-                style={selectStyle}
+                style={{
+                  ...selectStyle,
+                  flex: 1, // ✅ กินพื้นที่ที่เหลือ
+                  minWidth: 260, // ✅ กันเล็กเกิน (ปรับได้)
+                }}
               >
                 <option value="">-- เลือกไฟล์ --</option>
                 {files.map((f) => (
@@ -1523,10 +1568,23 @@ const LeadGroupReviewPage = () => {
                     style={{
                       overflowX: "auto",
                       overflowY: "auto",
-                      maxHeight: 500,
+                      maxHeight: 520,
+                      border: "1px solid #eee",
+                      borderRadius: 12,
                     }}
                   >
                     <table style={excelTable}>
+                      {/* ✅ คุมความกว้างคอลัมน์ */}
+                      <colgroup>
+                        <col style={{ width: 90 }} />
+                        <col style={{ width: 140 }} />
+                        <col style={{ width: 220 }} />
+                        <col style={{ width: 520 }} /> {/* Reason */}
+                        <col style={{ width: 240 }} />
+                        <col style={{ width: 120 }} />
+                        <col style={{ width: 220 }} />
+                      </colgroup>
+
                       <thead>
                         <tr>
                           <th style={excelTh}>Queue ID</th>
@@ -1534,7 +1592,7 @@ const LeadGroupReviewPage = () => {
                           <th style={excelTh}>Account Name</th>
                           <th style={excelTh}>Reason</th>
                           <th style={excelTh}>Suggested Group</th>
-                          <th style={excelTh}>Final Group</th>
+
                           <th style={excelTh}>Status</th>
                           <th style={excelTh}>Action</th>
                         </tr>
@@ -1546,34 +1604,33 @@ const LeadGroupReviewPage = () => {
                           : rows
                         ).map((row) => {
                           const isEditing = editingId === row.queue_id;
+                          // const expanded = !!expandedReasons[row.queue_id];
 
                           return (
                             <tr key={row.queue_id}>
                               <td style={excelTd}>{row.queue_id}</td>
                               <td style={excelTd}>{row.account_code}</td>
                               <td style={excelTd}>{row.account_name}</td>
+
+                              {/* ✅ Reason: ย่อ/ขยาย */}
                               <td style={excelTd}>{row.reason}</td>
 
                               <td style={excelTd}>
                                 {isEditing ? (
-                                  <div style={{ display: "grid", gap: 6 }}>
-                                    <select
-                                      value={String(
-                                        editForm.suggested_group_id || ""
-                                      )}
-                                      onChange={handleGroupSelect}
-                                      style={selectStyle}
-                                    >
-                                      <option value="">
-                                        -- เลือก Group --
+                                  <select
+                                    value={String(
+                                      editForm.suggested_group_id || ""
+                                    )}
+                                    onChange={handleGroupSelect}
+                                    style={selectStyle}
+                                  >
+                                    <option value="">-- เลือก Group --</option>
+                                    {groups.map((g) => (
+                                      <option key={g.id} value={String(g.id)}>
+                                        {g.group_code} - {g.group_name}
                                       </option>
-                                      {groups.map((g) => (
-                                        <option key={g.id} value={String(g.id)}>
-                                          {g.group_code} - {g.group_name}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </div>
+                                    ))}
+                                  </select>
                                 ) : (
                                   <>
                                     <div style={{ fontWeight: 600 }}>
@@ -1587,15 +1644,6 @@ const LeadGroupReviewPage = () => {
                               </td>
 
                               <td style={excelTd}>
-                                <div style={{ fontWeight: 600 }}>
-                                  {row.final_group_code}
-                                </div>
-                                <small style={{ color: "#666" }}>
-                                  {row.final_group_name}
-                                </small>
-                              </td>
-
-                              <td style={excelTd}>
                                 <span style={statusPill(row.status)}>
                                   {row.status}
                                 </span>
@@ -1603,25 +1651,14 @@ const LeadGroupReviewPage = () => {
 
                               <td style={excelTd}>
                                 {isEditing ? (
-                                  <div
-                                    style={{
-                                      display: "flex",
-                                      gap: 8,
-                                      flexWrap: "wrap",
-                                    }}
-                                  >
+                                  <div style={{ display: "flex", gap: 8 }}>
                                     <button
                                       style={btnPrimary}
                                       onClick={() => saveEdit(row.queue_id)}
-                                      type="button"
                                     >
                                       บันทึก
                                     </button>
-                                    <button
-                                      style={btn}
-                                      onClick={cancelEdit}
-                                      type="button"
-                                    >
+                                    <button style={btn} onClick={cancelEdit}>
                                       ยกเลิก
                                     </button>
                                   </div>
@@ -1629,7 +1666,6 @@ const LeadGroupReviewPage = () => {
                                   <button
                                     style={btn}
                                     onClick={() => startEdit(row)}
-                                    type="button"
                                   >
                                     แก้ไข
                                   </button>
@@ -1644,21 +1680,17 @@ const LeadGroupReviewPage = () => {
                                 >
                                   <button
                                     style={btnPrimary}
-                                    disabled={row.status === "correct"}
                                     onClick={() =>
                                       updateStatus(row.queue_id, "approved")
                                     }
-                                    type="button"
                                   >
                                     Approve
                                   </button>
                                   <button
                                     style={btnDanger}
-                                    disabled={row.status === "rejected"}
                                     onClick={() =>
                                       updateStatus(row.queue_id, "rejected")
                                     }
-                                    type="button"
                                   >
                                     Reject
                                   </button>
@@ -2434,6 +2466,7 @@ const tabActiveStyle = {
 
 const excelTable = {
   width: "100%",
+  tableLayout: "auto", // ❗ เปลี่ยนจาก fixed → auto
   borderCollapse: "collapse",
   fontSize: 13,
 };
@@ -2445,14 +2478,13 @@ const excelTh = {
   border: "1px solid #e1e1e1",
   padding: "8px 10px",
   textAlign: "left",
-  whiteSpace: "nowrap",
 };
 
 const excelTd = {
   border: "1px solid #eaeaea",
   padding: "8px 10px",
   verticalAlign: "top",
-  whiteSpace: "nowrap",
+  wordBreak: "break-word",
   cursor: "text",
 };
 
@@ -2633,10 +2665,71 @@ const excelFilterIcon = {
   lineHeight: "12px",
 };
 
-const CuteLoadingOverlay = ({ text = "กำลังทำงาน..." }) => {
+const CuteLoadingOverlay = ({
+  text = "กำลังทำงาน...",
+  minimized = false,
+  onMinimize,
+}) => {
+  // ✅ โหมดมุมขวาบน (คลิกทะลุ)
+  if (minimized) {
+    return (
+      <div
+        style={{
+          position: "fixed",
+          top: 12,
+          right: 12,
+          zIndex: 9999,
+          pointerEvents: "none", // ✅ สำคัญ: คลิกทะลุได้
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            padding: "10px 12px",
+            borderRadius: 14,
+            background: "rgba(255,255,255,0.92)",
+            border: "1px solid rgba(0,0,0,0.10)",
+            boxShadow: "0 10px 28px rgba(0,0,0,0.12)",
+            backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
+          }}
+        >
+          <div
+            style={{
+              width: 18,
+              height: 18,
+              borderRadius: "50%",
+              border: "3px solid rgba(0,0,0,0.12)",
+              borderTopColor: "rgba(0,0,0,0.85)",
+              animation: "spin 0.9s linear infinite",
+            }}
+          />
+          <div style={{ fontSize: 13, fontWeight: 700, color: "#111" }}>
+            {text}
+          </div>
+
+          <style>
+            {`
+              @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+            `}
+          </style>
+        </div>
+      </div>
+    );
+  }
+
+  // ✅ โหมด overlay เต็มจอ (คลิก “พื้นที่ว่าง” แล้วย่อ)
   return (
-    <div style={loadingOverlay}>
-      <div style={loadingCard}>
+    <div
+      style={loadingOverlay}
+      onClick={() => onMinimize?.()} // ✅ คลิกพื้นหลังเพื่อย่อ
+    >
+      <div
+        style={loadingCard}
+        onClick={(e) => e.stopPropagation()} // ✅ คลิกในกล่องไม่ย่อ
+      >
         <div style={loadingIconWrap}>
           <div style={loadingSpinner} />
           <div style={loadingSparkle}>✨</div>
@@ -2645,7 +2738,7 @@ const CuteLoadingOverlay = ({ text = "กำลังทำงาน..." }) => {
         <div style={loadingTitle}>{text}</div>
 
         <div style={loadingSub}>
-          กรุณารอสักครู่
+          คลิกพื้นที่ว่างเพื่อย่อ
           <span style={dotBounceWrap}>
             <span style={{ ...dotBounce, animationDelay: "0ms" }}>•</span>
             <span style={{ ...dotBounce, animationDelay: "150ms" }}>•</span>
@@ -2653,7 +2746,7 @@ const CuteLoadingOverlay = ({ text = "กำลังทำงาน..." }) => {
           </span>
         </div>
 
-        <div style={loadingHint}>อย่าปิดหน้านี้ระหว่างทำงานนะ</div>
+        <div style={loadingHint}>ระบบกำลังทำงานอยู่ (ย่อได้)</div>
 
         <style>
           {`
