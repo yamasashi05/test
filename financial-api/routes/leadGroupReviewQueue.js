@@ -366,7 +366,14 @@ router.put('/:queueId/status', async (req, res) => {
               FROM excel_sheets
               WHERE file_id = ?
                 AND LOWER(sheet_name) LIKE '%lead%'
-              ORDER BY sheet_index ASC
+              ORDER BY
+                CASE
+                  WHEN LOWER(sheet_name) = 'lead' THEN 0
+                  WHEN LOWER(sheet_name) LIKE 'lead%' THEN 1
+                  WHEN LOWER(sheet_name) LIKE '%lead%' THEN 2
+                  ELSE 3
+                END,
+                sheet_index ASC
               LIMIT 1
               `,
               [fileRow.file_id]
