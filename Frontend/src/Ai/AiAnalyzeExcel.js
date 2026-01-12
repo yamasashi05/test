@@ -533,7 +533,7 @@ const LeadGroupReviewPage = () => {
         n8nUrl,
       });
 
-      const resp = await fetch(n8nUrl, {
+      const resp = await fetch('http://localhost:5678/webhook-test/7c1777aa-7b05-4ad7-90f2-12fe0f765e1', {
         method: "POST",
         headers: {
           Authorization: `Bearer ${tokenNow}`,
