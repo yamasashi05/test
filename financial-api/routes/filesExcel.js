@@ -287,7 +287,6 @@ router.get("/:fileId/sheets/:sheetId/groups", async (req, res) => {
 });
 
 // DELETE /api/files/:fileId (delete file + related data)
-// DELETE /api/files/:fileId (delete file + related data)
 router.delete("/:fileId", async (req, res) => {
   const fileId = Number(req.params.fileId);
   const userId = req.user?.id ?? null;
@@ -301,7 +300,7 @@ router.delete("/:fileId", async (req, res) => {
 
     // lock file row
     const [fileRows] = await conn.query(
-      `SELECT id FROM excel_files WHERE id = ? AND user_id = ? FOR UPDATE`,
+      `SELECT id FROM excel_files WHERE id = ? FOR UPDATE`,
       [fileId, userId]
     );
     if (!fileRows?.length) {

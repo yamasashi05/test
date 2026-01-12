@@ -6,9 +6,9 @@ import * as XLSX from "xlsx";
 const API_BASE_URL = "http://localhost:3000/api";
 
 const SHEET_KIND = {
-  INPUT: "input",
-  LEAD: "lead",
-  OTHER: "other",
+  INPUT: "Input",
+  LEAD: "Lead",
+  OTHER: "Other",
 };
 
 // ===== N8N WEBHOOKS =====
@@ -544,8 +544,14 @@ const LeadGroupReviewPage = () => {
       });
 
       if (!resp.ok) {
-        const text = await resp.text().catch(() => "");
-        throw new Error(`n8n error ${resp.status}: ${text}`);
+        let msg = "";
+        try {
+          const j = await resp.json();
+          msg = j?.message || JSON.stringify(j);
+        } catch {
+          msg = await resp.text().catch(() => "");
+        }
+        throw new Error(`n8n error ${resp.status}: ${msg}`);
       }
 
       // ✅ เก็บ last_sent (ไว้กันส่งซ้ำ / debug เฉย ๆ)
