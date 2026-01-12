@@ -183,7 +183,7 @@ router.put('/:queueId/edit', async (req, res) => {
  */
 router.put('/:queueId/status', async (req, res) => {
   const { queueId } = req.params;
-  const { status } = req.body;
+  const { status, username } = req.body;
 
   if (!['approved', 'rejected'].includes(status)) {
     return res.status(400).json({ error: 'Invalid status' });
@@ -244,7 +244,7 @@ router.put('/:queueId/status', async (req, res) => {
             row.suggested_group_id,
             row.suggested_group_code,
             row.suggested_group_name,
-            row.reviewer || 'system',
+            username || row.reviewer || 'system',
           ]
         );
       }

@@ -68,6 +68,8 @@ const sheetSummaryText = (sheet) => {
   return `"${name}" (sheetId: ${sheet.id}, index: ${sheet.sheet_index ?? "-"})`;
 };
 
+
+
 // ===== LAST SENT STORAGE (per excel file) =====
 const getLastSentKey = (excelFileId) => `last_sent_sheet::file_${excelFileId}`;
 
@@ -139,6 +141,8 @@ const LeadGroupReviewPage = () => {
 
   const [loadingMinimized, setLoadingMinimized] = useState(false);
 
+  const minimizedDuringWorkRef = useRef(false);
+
   // ===== EDIT STATE (QUEUE) =====
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -174,10 +178,19 @@ const LeadGroupReviewPage = () => {
 
   const [queueEnabled, setQueueEnabled] = useState(false);
 
-  const showSuccess = (text, ms = 1200) => {
-    setSuccessOverlay({ text: text || "สำเร็จแล้ว" });
-    window.setTimeout(() => setSuccessOverlay(null), ms);
+  // const showSuccess = (text, ms = 1200) => {
+  //   setSuccessOverlay({ text: text || "สำเร็จแล้ว" });
+  //   window.setTimeout(() => setSuccessOverlay(null), ms);
+  // };
+
+  const showSuccess = (text) => {
+    setSuccessOverlay({
+      text: text || "สำเร็จแล้ว",
+      minimized: minimizedDuringWorkRef.current || loadingMinimized,
+    });
   };
+
+  const closeSuccess = () => setSuccessOverlay(null);
 
   // const [expandedReasons, setExpandedReasons] = useState({});
 
@@ -497,7 +510,7 @@ const LeadGroupReviewPage = () => {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       });
 
-      const { id: userId, username } = getUserInfo();
+      
 
       // ✅ (optional) กันส่งซ้ำ: ถ้าชีทเดิม -> confirm
       const last = getLastSent(excelFileId);
@@ -638,6 +651,8 @@ const LeadGroupReviewPage = () => {
       username: decoded?.username || usernameLocal || "ไม่ทราบชื่อผู้ใช้",
     };
   };
+
+   const { id: userId, username } = getUserInfo();
 
   // ---- auth header helper (อ่าน token ล่าสุดทุกครั้ง) ----
   const getAuthHeader = () => {
@@ -1222,12 +1237,14 @@ const LeadGroupReviewPage = () => {
     if (!file) return alert("กรุณาเลือกไฟล์ Excel");
 
     try {
+      minimizedDuringWorkRef.current = false;
+
       setLoadingMinimized(false);
 
       setUploading(true);
       setError("");
 
-      const { id: userId, username } = getUserInfo();
+      
 
       const dbForm = new FormData();
       dbForm.append("userId", userId);
@@ -1325,23 +1342,31 @@ const LeadGroupReviewPage = () => {
     }
   };
 
+ 
+
   // ===== UPDATE STATUS =====
-  const updateStatus = async (queueId, status) => {
-    try {
-      await api.put(
-        `/lead-group-review-queue/${queueId}/status`,
-        { status },
-        { headers: getAuthHeader() }
-      );
-      fetchQueue(queuePage, queueLimit);
-      if (status === "approved" && activeSheetId) {
-        fetchSheetRows(activeSheetId, page, rowsLimit);
-      }
-    } catch (err) {
-      console.error(err);
-      setError("เปลี่ยนสถานะไม่สำเร็จ");
+  const updateStatus = async (queueId, status, userId) => {
+  if (!userId) {
+    setError("กรุณาเข้าสู่ระบบก่อนทำรายการ");
+    return;
+  }
+
+  try {
+    await api.put(
+      `/lead-group-review-queue/${queueId}/status`,
+      { status, username },
+      { headers: getAuthHeader() }
+    );
+
+    fetchQueue(queuePage, queueLimit);
+    if (status === "approved" && activeSheetId) {
+      fetchSheetRows(activeSheetId, page, rowsLimit);
     }
-  };
+  } catch (err) {
+    console.error(err);
+    setError("เปลี่ยนสถานะไม่สำเร็จ");
+  }
+};
 
   // ===== table headers from columns =====
   const tableHeaders = useMemo(() => {
@@ -1362,11 +1387,20 @@ const LeadGroupReviewPage = () => {
         <CuteLoadingOverlay
           text={uploading ? "กำลังอัปโหลดไฟล์..." : "กำลังส่งไปประมวลผล..."}
           minimized={loadingMinimized}
-          onMinimize={() => setLoadingMinimized(true)}
+          onMinimize={() => {
+            setLoadingMinimized(true);
+            minimizedDuringWorkRef.current = true;
+          }}
         />
       )}
 
-      {successOverlay && <CuteSuccessOverlay text={successOverlay.text} />}
+      {successOverlay && (
+        <CuteSuccessOverlay
+          text={successOverlay.text}
+          minimized={!!successOverlay.minimized}
+          onClose={() => setSuccessOverlay(null)}
+        />
+      )}
 
       <h1 style={{ marginTop: 0 }}>Lead Group Review</h1>
 
@@ -1681,7 +1715,7 @@ const LeadGroupReviewPage = () => {
                                   <button
                                     style={btnPrimary}
                                     onClick={() =>
-                                      updateStatus(row.queue_id, "approved")
+                                      updateStatus(row.queue_id, "approved", userId)
                                     }
                                   >
                                     Approve
@@ -1689,7 +1723,7 @@ const LeadGroupReviewPage = () => {
                                   <button
                                     style={btnDanger}
                                     onClick={() =>
-                                      updateStatus(row.queue_id, "rejected")
+                                      updateStatus(row.queue_id, "rejected", userId)
                                     }
                                   >
                                     Reject
@@ -2582,10 +2616,80 @@ const successSparkle = {
   animation: "floaty 1.2s ease-in-out infinite",
 };
 
-const CuteSuccessOverlay = ({ text = "สำเร็จแล้ว ✅" }) => {
+const CuteSuccessOverlay = ({
+  text = "สำเร็จแล้ว ✅",
+  minimized = false,
+  onClose,
+}) => {
+  // ✅ โหมดขวาบน (ไม่บล็อคคลิกหน้าอื่น)
+  if (minimized) {
+    return (
+      <div
+        style={{
+          position: "fixed",
+          top: 12,
+          right: 12,
+          zIndex: 9999,
+          pointerEvents: "none", // ✅ ให้คลิกทะลุพื้นที่ว่าง
+        }}
+      >
+        <div
+          style={{
+            pointerEvents: "auto", // ✅ แต่ “ปุ่มปิด” กดได้
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            padding: "10px 12px",
+            borderRadius: 14,
+            background: "rgba(255,255,255,0.92)",
+            border: "1px solid rgba(0,0,0,0.10)",
+            boxShadow: "0 10px 28px rgba(0,0,0,0.12)",
+            backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
+          }}
+        >
+          <div
+            style={{
+              width: 22,
+              height: 22,
+              borderRadius: 999,
+              border: "2px solid rgba(0,0,0,0.10)",
+              display: "grid",
+              placeItems: "center",
+              fontWeight: 900,
+            }}
+          >
+            ✓
+          </div>
+
+          <div style={{ fontSize: 13, fontWeight: 700, color: "#111" }}>
+            {text}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onClose?.()}
+            style={{
+              marginLeft: 6,
+              border: "1px solid #ddd",
+              background: "#fff",
+              borderRadius: 10,
+              padding: "6px 10px",
+              cursor: "pointer",
+              fontSize: 12,
+            }}
+          >
+            ปิด
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ✅ โหมดใหญ่เดิม (กดปิดเองได้)
   return (
-    <div style={loadingOverlay}>
-      <div style={loadingCard}>
+    <div style={loadingOverlay} onClick={() => onClose?.()}>
+      <div style={loadingCard} onClick={(e) => e.stopPropagation()}>
         <div style={successIconWrap}>
           <div style={successCircle}>
             <div style={successCheck}>✓</div>
@@ -2594,6 +2698,7 @@ const CuteSuccessOverlay = ({ text = "สำเร็จแล้ว ✅" }) => 
         </div>
 
         <div style={loadingTitle}>{text}</div>
+
         <div style={loadingSub}>
           เรียบร้อยแล้ว
           <span style={dotBounceWrap}>
@@ -2601,6 +2706,14 @@ const CuteSuccessOverlay = ({ text = "สำเร็จแล้ว ✅" }) => 
             <span style={{ ...dotBounce, animationDelay: "150ms" }}>•</span>
             <span style={{ ...dotBounce, animationDelay: "300ms" }}>•</span>
           </span>
+        </div>
+
+        <div
+          style={{ marginTop: 12, display: "flex", justifyContent: "center" }}
+        >
+          <button style={btnPrimary} type="button" onClick={() => onClose?.()}>
+            ปิด
+          </button>
         </div>
 
         <style>
@@ -2687,7 +2800,7 @@ const CuteLoadingOverlay = ({
             display: "flex",
             alignItems: "center",
             gap: 10,
-            padding: "10px 12px",
+            padding: "14px 18px",
             borderRadius: 14,
             background: "rgba(255,255,255,0.92)",
             border: "1px solid rgba(0,0,0,0.10)",
@@ -2698,8 +2811,8 @@ const CuteLoadingOverlay = ({
         >
           <div
             style={{
-              width: 18,
-              height: 18,
+              width: 32,
+              height: 32,
               borderRadius: "50%",
               border: "3px solid rgba(0,0,0,0.12)",
               borderTopColor: "rgba(0,0,0,0.85)",
